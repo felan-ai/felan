@@ -788,7 +788,14 @@ impl Registry {
                     .ok_or_else(|| reject("resync_required"))
             })
             .transpose()?;
-        let mut rows = self.input.store.lock().unwrap().session_metadatas()?;
+        let mut rows = {
+            let store = self.input.store.lock().unwrap();
+            if let Some(root) = params["root"].as_str() {
+                store.session_metadatas_for_root(root)?
+            } else {
+                store.session_metadatas()?
+            }
+        };
         if params.get("root").is_none() {
             rows.extend(self.legacy_rows(&rows, None)?);
         }

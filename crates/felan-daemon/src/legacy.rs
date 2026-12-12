@@ -39,7 +39,7 @@ impl Registry {
                 return Ok(());
             }
             let registered = self.input.store.lock().unwrap().session_metadatas()?;
-            for row in self.discover_legacy(&registered, None, Some(&signal))? {
+            for row in self.discover_legacy(&registered, None, Some(&signal), None)? {
                 if signal.is_cancelled() {
                     return Ok(());
                 }
@@ -96,7 +96,14 @@ impl Registry {
         registered: &[Value],
         session_dir: Option<&Path>,
     ) -> Result<Vec<Value>> {
-        self.discover_legacy(registered, session_dir, None)
+        self.discover_legacy(registered, session_dir, None, None)
+    }
+
+    pub(crate) fn legacy_row(&self, id: &str, session_dir: Option<&Path>) -> Result<Option<Value>> {
+        Ok(self
+            .discover_legacy(&[], session_dir, None, Some(id))?
+            .into_iter()
+            .next())
     }
 
     fn discover_legacy(
@@ -104,6 +111,7 @@ impl Registry {
         registered: &[Value],
         session_dir: Option<&Path>,
         signal: Option<&CancellationToken>,
+        wanted: Option<&str>,
     ) -> Result<Vec<Value>> {
         let owner = &self.input.owner;
         owner.assert_current()?;
@@ -181,11 +189,22 @@ impl Registry {
                 let (Some(id), Some(cwd)) = (h["id"].as_str(), h["cwd"].as_str()) else {
                     continue;
                 };
-                if h["type"] != "session"
+                if wanted.is_some_and(|wanted| wanted != id)
+                    || h["type"] != "session"
                     || !matches!(h["version"].as_u64(), Some(1..=3))
                     || felan_session::assert_valid_session_id(id).is_err()
                     || id.len() > felan_protocol::limits::ID_BYTES
                     || !Path::new(cwd).is_absolute()
+                {
+                    continue;
+                }
+                if wanted.is_some()
+                    && self
+                        .input
+                        .store
+                        .lock()
+                        .unwrap()
+                        .has_session_transcript(&path)?
                 {
                     continue;
                 }

@@ -487,11 +487,14 @@ impl AgentRuntimeTasks for ProcessRuntime {
         {
             return;
         }
-        if let Ok(rows) = registry.input.store.lock().unwrap().session_metadatas() {
-            for row in rows
-                .iter()
-                .filter(|row| row["root"] == self.root_session && row.get("deletedAt").is_none())
-            {
+        if let Ok(rows) = registry
+            .input
+            .store
+            .lock()
+            .unwrap()
+            .session_metadatas_for_root(&self.root_session)
+        {
+            for row in rows.iter().filter(|row| row.get("deletedAt").is_none()) {
                 remote.observe(json!({"v":1,"session":row["id"],"rev":row["revision"],"change":{"type":"tasks.updated"}}));
             }
         }

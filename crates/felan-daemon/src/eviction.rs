@@ -99,7 +99,18 @@ impl Registry {
         let _opening = self.opening.lock().await;
         let residents = self.residents();
         let at = clock();
-        let rows = self.input.store.lock().unwrap().snapshot()?.sessions;
+        let rows = {
+            let s = self.input.store.lock().unwrap();
+            if expire_idle {
+                s.snapshot()?.sessions
+            } else {
+                let roots: HashSet<_> = residents
+                    .iter()
+                    .map(|(_, entry)| entry.process_runtime.root_session())
+                    .collect();
+                s.session_rows_for_roots(roots)?
+            }
+        };
         if expire_idle {
             let mut entries = self.entries.lock().unwrap();
             let early = &mut entries.early_evictions;
@@ -201,7 +212,12 @@ impl Registry {
                     {
                         return Ok(None);
                     }
-                    let rows = r.input.store.lock().unwrap().snapshot()?.sessions;
+                    let rows = r
+                        .input
+                        .store
+                        .lock()
+                        .unwrap()
+                        .session_rows_for_roots([entry.process_runtime.root_session()])?;
                     let Some(discard) = r.idle_candidate(&id, &entry, &rows, &warm_children)?
                     else {
                         return Ok(None);
@@ -263,7 +279,11 @@ impl Registry {
             {
                 return Ok(None);
             }
-            let pending = s.interactions()?;
+            let pending = if let Some(own) = own {
+                s.interactions_for_session(own)?
+            } else {
+                s.interactions_for_root(root)?
+            };
             if pending.iter().any(|v| {
                 v["scope"]["kind"] == "session"
                     && v["scope"]["root"] == root

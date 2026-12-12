@@ -253,8 +253,8 @@ impl Daemon for LocalDaemon {
             return Ok(None);
         };
         Ok(Some(entry.projection.with_state(|p, v, s| {
-            let interactions = s.interactions()?.into_iter().filter(|item| item["scope"]["session"] == session && matches!(item["state"].as_str(), Some("waiting" | "deferred"))).map(|item| (*item).clone()).collect::<Vec<_>>();
-            let children = s.session_metadatas()?.into_iter().filter(|row| row["parent"] == session && row.get("deletedAt").is_none()).map(|r| json!({"session":r["id"],"parent":session,"root":r["root"],"title":r["title"],"state":r["state"],"run":r["run"]})).collect::<Vec<_>>();
+            let interactions = s.interactions_for_session(session)?.into_iter().filter(|item| matches!(item["state"].as_str(), Some("waiting" | "deferred"))).map(|item| (*item).clone()).collect::<Vec<_>>();
+            let children = s.child_session_metadatas(session)?.into_iter().filter(|row| row.get("deletedAt").is_none()).map(|r| json!({"session":r["id"],"parent":session,"root":r["root"],"title":r["title"],"state":r["state"],"run":r["run"]})).collect::<Vec<_>>();
             p.snapshot(v, s, &json!({"children":children,"processes":registry.processes.views(&s.resources(s.session_metadata(session)?["root"].as_str())?),"interactions":interactions}))
         }).map_err(as_remote)?))
     }

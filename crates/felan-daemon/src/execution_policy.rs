@@ -12,11 +12,13 @@ pub(crate) fn initial_mode(params: &Value) -> &'static str {
 impl Registry {
     pub(crate) fn set_tree_policy(&self, root: &str, effective: &str) -> Result<()> {
         self.check()?;
-        let rows = self.input.store.lock().unwrap().session_metadatas()?;
-        for row in rows
-            .iter()
-            .filter(|row| row["root"] == root && row["state"] == "open")
-        {
+        let rows = self
+            .input
+            .store
+            .lock()
+            .unwrap()
+            .session_metadatas_for_root(root)?;
+        for row in rows.iter().filter(|row| row["state"] == "open") {
             if row["policy"]["effective"] == effective {
                 continue;
             }

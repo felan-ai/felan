@@ -1,4 +1,5 @@
 use crate::{
+    indexed::{Draft, Indexed, Link},
     rows::{Rows, assemble},
     *,
 };
@@ -65,9 +66,6 @@ impl ControlState {
             .find(|r| r["id"] == id)
             .map(Arc::as_ref)
     }
-    pub(crate) fn find(&self, t: Table, id: &str) -> Result<&Value> {
-        self.get(t, id).ok_or_else(|| not_found(t))
-    }
     pub(crate) fn edit(&mut self, t: Table, id: &str) -> Result<&mut Value> {
         self.table_mut(t)
             .iter_mut()
@@ -122,29 +120,10 @@ impl ControlState {
         changed: &HashSet<(Table, String)>,
     ) -> Result<()> {
         let refs = Refs::new(&self.sessions, &self.interactions);
-        for (t, msg) in [
-            (Table::Requests, "Invalid durable request state."),
-            (Table::Interactions, "Interaction scope mismatch."),
-            (
-                Table::Continuations,
-                "Continuation lacks a committed winning answer.",
-            ),
-            (
-                Table::Sessions,
-                "Session metadata or root lineage is inconsistent.",
-            ),
-            (Table::Resources, "Resource scope mismatch."),
-        ] {
+        for (t, msg) in REF_CHECKS {
             for r in self.table(t) {
                 let structural = changed.contains(&(t, string(&r["id"]).into()));
-                let ok = match t {
-                    Table::Requests => refs.valid_request(r, structural, p),
-                    Table::Interactions => refs.valid_interaction(r, structural, p),
-                    Table::Continuations => refs.valid_continuation(r),
-                    Table::Sessions => refs.valid_session(r, structural),
-                    _ => refs.scoped(r),
-                };
-                if !ok {
+                if !refs.valid(t, r, structural, p) {
                     return Err(failure(msg));
                 }
             }
@@ -232,9 +211,26 @@ impl ControlState {
         true
     }
 }
-struct Refs<'a> {
-    sessions: HashMap<&'a str, &'a Value>,
-    interactions: HashMap<&'a str, &'a Value>,
+const REF_CHECKS: [(Table, &str); 5] = [
+    (Table::Requests, "Invalid durable request state."),
+    (Table::Interactions, "Interaction scope mismatch."),
+    (
+        Table::Continuations,
+        "Continuation lacks a committed winning answer.",
+    ),
+    (
+        Table::Sessions,
+        "Session metadata or root lineage is inconsistent.",
+    ),
+    (Table::Resources, "Resource scope mismatch."),
+];
+
+enum Refs<'a> {
+    Direct(&'a Indexed),
+    Snapshot {
+        sessions: HashMap<&'a str, &'a Value>,
+        interactions: HashMap<&'a str, &'a Value>,
+    },
 }
 impl<'a> Refs<'a> {
     fn new(sessions: &'a [Arc<Value>], interactions: &'a [Arc<Value>]) -> Self {
@@ -243,9 +239,33 @@ impl<'a> Refs<'a> {
                 .map(|r| (string(&r["id"]), r.as_ref()))
                 .collect()
         }
-        Self {
+        Self::Snapshot {
             sessions: by_id(sessions),
             interactions: by_id(interactions),
+        }
+    }
+    fn lookup(&self, t: Table, id: &str) -> Option<&'a Value> {
+        match self {
+            Self::Direct(rows) => rows.get(t, id),
+            Self::Snapshot {
+                sessions,
+                interactions,
+            } => {
+                if t == Table::Sessions {
+                    sessions.get(id).copied()
+                } else {
+                    interactions.get(id).copied()
+                }
+            }
+        }
+    }
+    fn valid(&self, t: Table, r: &Value, structural: bool, p: &dyn Protocol) -> bool {
+        match t {
+            Table::Requests => self.valid_request(r, structural, p),
+            Table::Interactions => self.valid_interaction(r, structural, p),
+            Table::Continuations => self.valid_continuation(r),
+            Table::Sessions => self.valid_session(r, structural),
+            _ => self.scoped(r),
         }
     }
     fn valid_session(&self, s: &Value, structural: bool) -> bool {
@@ -281,7 +301,7 @@ impl<'a> Refs<'a> {
             let Some(parent) = row["parent"].as_str() else {
                 return row["id"] == s["root"];
             };
-            let Some(a) = self.sessions.get(parent).copied() else {
+            let Some(a) = self.lookup(Table::Sessions, parent) else {
                 return false;
             };
             row = a;
@@ -305,11 +325,10 @@ impl<'a> Refs<'a> {
     fn has_ref(&self, r: &Value) -> bool {
         r["session"]
             .as_str()
-            .is_none_or(|s| self.sessions.contains_key(s))
+            .is_none_or(|s| self.lookup(Table::Sessions, s).is_some())
     }
     fn scoped(&self, r: &Value) -> bool {
-        self.sessions
-            .get(string(&r["session"]))
+        self.lookup(Table::Sessions, string(&r["session"]))
             .is_some_and(|s| s["root"] == r["root"])
     }
     fn valid_interaction(&self, r: &Value, structural: bool, p: &dyn Protocol) -> bool {
@@ -319,8 +338,7 @@ impl<'a> Refs<'a> {
     fn valid_continuation(&self, r: &Value) -> bool {
         self.has_ref(r)
             && self
-                .interactions
-                .get(string(&r["interaction"]))
+                .lookup(Table::Interactions, string(&r["interaction"]))
                 .is_some_and(|i| {
                     i["state"] == "answered"
                         && i["deferrable"] == true
@@ -329,6 +347,76 @@ impl<'a> Refs<'a> {
                 })
     }
 }
+impl Draft<'_> {
+    pub(crate) fn validate_refs(
+        &self,
+        p: &dyn Protocol,
+        changed: &HashSet<(Table, String)>,
+    ) -> Result<()> {
+        use Table::{Interactions, Sessions};
+        let mut affected: HashMap<Table, HashSet<&str>> = HashMap::new();
+        let mut lineage = vec![];
+        for (t, rows) in &self.undo {
+            for (id, previous) in rows {
+                let old = previous.as_ref().map(|(_, r)| r.as_ref());
+                let new = self.get(*t, id);
+                affected.entry(*t).or_default().insert(id);
+                let changed_field =
+                    |field: &str| old.and_then(|r| r.get(field)) != new.and_then(|r| r.get(field));
+                if *t == Sessions {
+                    if old.is_some() != new.is_some() || changed_field("root") {
+                        for (dependent, key) in self.linked(Link::Session, id) {
+                            affected.entry(dependent).or_default().insert(key);
+                        }
+                    }
+                    if old.is_some() != new.is_some()
+                        || changed_field("root")
+                        || changed_field("parent")
+                    {
+                        lineage.push(id.as_str());
+                    }
+                } else if *t == Interactions
+                    && ["state", "deferrable", "scope"]
+                        .into_iter()
+                        .any(changed_field)
+                {
+                    for (dependent, key) in self.linked(Link::Interaction, id) {
+                        affected.entry(dependent).or_default().insert(key);
+                    }
+                }
+            }
+        }
+        let mut walked = HashSet::new();
+        while let Some(id) = lineage.pop() {
+            if walked.insert(id) {
+                for (_, child) in self.linked(Link::Parent, id) {
+                    affected.entry(Sessions).or_default().insert(child);
+                    lineage.push(child);
+                }
+            }
+        }
+        let refs = Refs::Direct(self);
+        for (t, msg) in REF_CHECKS {
+            if let Some(keys) = affected.get(&t) {
+                for id in keys {
+                    if let Some(r) = self.get(t, id)
+                        && !refs.valid(
+                            t,
+                            r,
+                            (t != Sessions || self.projects(id))
+                                && changed.contains(&(t, (*id).into())),
+                            p,
+                        )
+                    {
+                        return Err(failure(msg));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 pub(crate) fn metadata_copy(s: &Value) -> Value {
     Value::Object(
         s.as_object()
@@ -339,17 +427,6 @@ pub(crate) fn metadata_copy(s: &Value) -> Value {
             .collect(),
     )
 }
-fn collect_session_metadatas(
-    sessions: &[Arc<Value>],
-    root: Option<&str>,
-    mut copy: impl FnMut(&Value) -> Value,
-) -> Vec<Value> {
-    sessions
-        .iter()
-        .filter(|row| root.is_none_or(|id| row["root"] == id))
-        .map(|row| copy(row))
-        .collect()
-}
 pub(crate) fn written_at(p: &str) -> Option<i64> {
     let t = std::fs::metadata(p).ok()?.modified().ok()?;
     Some(match t.duration_since(UNIX_EPOCH) {
@@ -357,7 +434,7 @@ pub(crate) fn written_at(p: &str) -> Option<i64> {
         Err(e) => -(e.duration().as_nanos().div_ceil(1_000_000) as i64),
     })
 }
-fn not_found(t: Table) -> StoreError {
+pub(crate) fn not_found(t: Table) -> StoreError {
     missing(match t {
         Table::Sessions => "Session not found.",
         Table::Requests => "Request not found.",
@@ -397,7 +474,7 @@ impl Default for StoreOptions {
 pub struct ControlStore {
     pub(crate) file: ControlDatabase,
     pub(crate) protocol: Arc<dyn Protocol>,
-    pub(crate) state: ControlState,
+    pub(crate) state: Indexed,
     rows: Rows,
     pub(crate) ceilings: HashMap<String, i64>,
     unowned: IndexSet<PathBuf>,
@@ -449,14 +526,14 @@ impl ControlStore {
                         .ok_or_else(|| invalid("Invalid agent directory."))?,
                     now,
                 );
-                rows.persist(&file, &state, &HashMap::new(), protocol.as_ref())?;
+                rows.persist(&file, &state, &mut HashMap::new(), protocol.as_ref())?;
                 state
             }
         };
         Ok(Self {
             file,
             protocol,
-            state,
+            state: Indexed::new(state),
             rows,
             ceilings: HashMap::new(),
             unowned,
@@ -481,7 +558,7 @@ impl ControlStore {
     }
     pub fn snapshot(&self) -> Result<ControlState> {
         self.assert_current()?;
-        Ok(self.state.clone())
+        Ok(self.state.snapshot())
     }
     pub fn session(&self, id: &str) -> Result<Value> {
         self.assert_current()?;
@@ -492,18 +569,60 @@ impl ControlStore {
         self.state.find(Table::Sessions, id).map(metadata_copy)
     }
     pub fn session_metadatas(&self) -> Result<Vec<Value>> {
-        self.collect_session_metadatas(None)
+        self.assert_current()?;
+        Ok(self
+            .state
+            .table(Table::Sessions)
+            .values()
+            .map(|row| metadata_copy(row))
+            .collect())
     }
     pub fn session_metadatas_for_root(&self, root: &str) -> Result<Vec<Value>> {
-        self.collect_session_metadatas(Some(root))
+        self.session_metadatas_linked(Link::Root, root)
     }
-    fn collect_session_metadatas(&self, root: Option<&str>) -> Result<Vec<Value>> {
+    pub fn child_session_metadatas(&self, parent: &str) -> Result<Vec<Value>> {
+        self.session_metadatas_linked(Link::Parent, parent)
+    }
+    fn session_metadatas_linked(&self, link: Link, key: &str) -> Result<Vec<Value>> {
         self.assert_current()?;
-        Ok(collect_session_metadatas(
-            &self.state.sessions,
-            root,
-            metadata_copy,
-        ))
+        Ok(self
+            .state
+            .linked(link, key)
+            .filter_map(|(_, id)| self.state.get(Table::Sessions, id))
+            .map(metadata_copy)
+            .collect())
+    }
+    pub fn has_session_transcript(&self, path: &Path) -> Result<bool> {
+        self.assert_current()?;
+        Ok(path
+            .to_str()
+            .is_some_and(|path| self.state.linked(Link::Path, path).next().is_some()))
+    }
+    pub fn session_tree_metadatas(&self, id: &str) -> Result<Vec<Value>> {
+        self.assert_current()?;
+        Ok(self
+            .state
+            .tree(id)
+            .into_iter()
+            .filter_map(|id| self.state.get(Table::Sessions, &id))
+            .map(metadata_copy)
+            .collect())
+    }
+    pub fn session_rows_for_roots<'a>(
+        &self,
+        roots: impl IntoIterator<Item = &'a str>,
+    ) -> Result<Vec<Arc<Value>>> {
+        self.assert_current()?;
+        let rows = self.state.table(Table::Sessions);
+        Ok(roots
+            .into_iter()
+            .flat_map(|root| self.state.linked(Link::Root, root))
+            .filter_map(|(_, id)| rows.get(id).cloned())
+            .collect())
+    }
+    pub fn clock(&self) -> Result<i64> {
+        self.assert_current()?;
+        Ok(self.state.clock)
     }
     pub fn find_session_metadata(&self, id: &str) -> Result<Option<Value>> {
         self.assert_current()?;
@@ -511,7 +630,35 @@ impl ControlStore {
     }
     pub fn interactions(&self) -> Result<Vec<Arc<Value>>> {
         self.assert_current()?;
-        Ok(self.state.interactions.clone())
+        Ok(self
+            .state
+            .table(Table::Interactions)
+            .values()
+            .cloned()
+            .collect())
+    }
+    pub fn interaction(&self, id: &str) -> Result<Option<Arc<Value>>> {
+        self.assert_current()?;
+        Ok(self.state.table(Table::Interactions).get(id).cloned())
+    }
+    pub fn interactions_for_session(&self, id: &str) -> Result<Vec<Arc<Value>>> {
+        self.assert_current()?;
+        let rows = self.state.table(Table::Interactions);
+        Ok(self
+            .state
+            .linked(Link::Session, id)
+            .filter(|(t, _)| *t == Table::Interactions)
+            .filter_map(|(_, id)| rows.get(id).cloned())
+            .collect())
+    }
+    pub fn interactions_for_root(&self, root: &str) -> Result<Vec<Arc<Value>>> {
+        self.assert_current()?;
+        let rows = self.state.table(Table::Interactions);
+        Ok(self
+            .state
+            .linked(Link::InteractionRoot, root)
+            .filter_map(|(_, id)| rows.get(id).cloned())
+            .collect())
     }
     pub fn request(&self, id: &str) -> Result<Option<Value>> {
         self.assert_current()?;
@@ -523,20 +670,22 @@ impl ControlStore {
     }
     pub fn resources(&self, root: Option<&str>) -> Result<Vec<Arc<Value>>> {
         self.assert_current()?;
-        Ok(self
-            .state
-            .resources
-            .iter()
-            .filter(|r| root.is_none_or(|v| r["root"] == v))
-            .cloned()
-            .collect())
+        let rows = self.state.table(Table::Resources);
+        Ok(if let Some(root) = root {
+            self.state
+                .linked(Link::ResourceRoot, root)
+                .filter_map(|(_, id)| rows.get(id).cloned())
+                .collect()
+        } else {
+            rows.values().cloned().collect()
+        })
     }
     pub fn own_persisted_roots(&mut self) -> Result<()> {
         let mut dropped = HashSet::new();
         for dir in &self.unowned {
             if !dir.exists() || self.file.owner.own_root(dir).is_err() {
                 self.file.owner.assert_current()?;
-                for s in &self.state.sessions {
+                for s in self.state.table(Table::Sessions).values() {
                     if Path::new(string(&s["piPath"])).parent() == Some(dir) {
                         dropped.insert(string(&s["id"]).to_owned());
                     }
@@ -545,7 +694,7 @@ impl ControlStore {
         }
         self.unowned.clear();
         if !dropped.is_empty() {
-            let mut state = self.state.clone();
+            let mut state = self.state.snapshot();
             state.drop_sessions(dropped);
             self.install(state)?;
         }
@@ -567,38 +716,60 @@ impl ControlStore {
         }
     }
     pub(crate) fn install(&mut self, state: ControlState) -> Result<()> {
-        self.rows
-            .persist(&self.file, &state, &self.ceilings, self.protocol.as_ref())?;
-        self.ceilings
-            .retain(|id, _| state.get(Table::Sessions, id).is_some());
-        self.state = state;
+        self.rows.persist(
+            &self.file,
+            &state,
+            &mut self.ceilings,
+            self.protocol.as_ref(),
+        )?;
+        self.state = Indexed::new(state);
         Ok(())
     }
     pub(crate) fn commit<T>(
         &mut self,
-        f: impl FnOnce(&mut ControlState, &mut IndexSet<String>, i64) -> Result<T>,
+        f: impl FnOnce(&mut Draft<'_>, &mut IndexSet<String>, i64) -> Result<T>,
     ) -> Result<ControlCommit<T>> {
         self.ready()?;
         let now = self.time()?;
-        let mut state = self.state.clone();
+        let mut draft = Draft::new(&mut self.state);
         let mut touched = IndexSet::new();
-        let value = f(&mut state, &mut touched, now)?;
+        let value = f(&mut draft, &mut touched, now)?;
         let mut revisions = indexmap::IndexMap::new();
         for id in touched {
-            let s = state.edit(Table::Sessions, &id)?;
-            let rev = num(&s["revision"]) + 1;
-            s["revision"] = json!(rev);
-            s["updatedAt"] = json!(now);
-            revisions.insert(id, rev);
+            let row = draft.edit(Table::Sessions, &id)?;
+            revisions.insert(id, revise(row, now));
         }
-        state.clock = now;
-        self.install(state)?;
+        let plan = self
+            .rows
+            .plan(&draft, now, &self.ceilings, self.protocol.as_ref())?;
+        self.rows.apply(&self.file, plan, &mut self.ceilings)?;
+        draft.finish(now);
         Ok(ControlCommit { value, revisions })
     }
+
+    pub(crate) fn reserve_revision(&mut self, id: &str, revision: i64) -> Result<()> {
+        let mut draft = Draft::new(&mut self.state);
+        draft.edit(Table::Sessions, id)?["revision"] = json!(revision);
+        let previous = self.ceilings.insert(id.into(), revision + 4095);
+        let now = draft.clock;
+        let result = self
+            .rows
+            .plan(&draft, now, &self.ceilings, self.protocol.as_ref())
+            .and_then(|plan| self.rows.apply(&self.file, plan, &mut self.ceilings));
+        if result.is_ok() {
+            draft.finish(now);
+        } else if let Some(previous) = previous {
+            self.ceilings.insert(id.into(), previous);
+        } else {
+            self.ceilings.remove(id);
+        }
+        result
+    }
+
     pub(crate) fn change_session(
         &mut self,
         id: &str,
-        f: impl FnOnce(&mut ControlState, &mut IndexSet<String>, i64) -> Result<()>,
+        f: impl FnOnce(&mut Draft<'_>, &mut IndexSet<String>, i64) -> Result<()>,
     ) -> Result<ControlCommit<Value>> {
         let c = self.commit(f)?;
         Ok(ControlCommit {
@@ -613,24 +784,41 @@ impl ControlStore {
             ));
         }
         self.recovery_required = false;
-        let r = self.commit(|s, t, n| {
-            let plan = recovery::recover(s, n, held)?;
-            t.extend(plan.changed_sessions.iter().cloned());
-            recovery::prune(s, t, n);
-            Ok(plan)
-        });
+        let r = (|| {
+            self.ready()?;
+            let now = self.time()?;
+            let mut state = self.state.snapshot();
+            let plan = recovery::recover(&mut state, now, held)?;
+            let mut touched = plan.changed_sessions.clone();
+            recovery::prune(&mut state, &mut touched, now);
+            let mut revisions = indexmap::IndexMap::new();
+            for id in touched {
+                let row = state.edit(Table::Sessions, &id)?;
+                revisions.insert(id, revise(row, now));
+            }
+            state.clock = now;
+            self.install(state)?;
+            Ok(ControlCommit {
+                value: plan,
+                revisions,
+            })
+        })();
         if r.is_err() {
             self.recovery_required = true;
         }
         r
     }
     pub fn compact(&mut self) -> Result<ControlCommit<()>> {
-        self.commit(|s, t, n| {
-            recovery::prune(s, t, n);
-            Ok(())
-        })
+        self.commit(|s, t, n| s.prune(t, n))
     }
 }
+fn revise(row: &mut Value, now: i64) -> i64 {
+    let rev = num(&row["revision"]) + 1;
+    row["revision"] = json!(rev);
+    row["updatedAt"] = json!(now);
+    rev
+}
+
 fn check_clock(now: i64) -> Result<()> {
     if !(0..=MAX_SAFE).contains(&now) {
         Err(invalid("Invalid clock."))
@@ -645,19 +833,18 @@ mod tests {
 
     #[test]
     fn execution_scope_filters_before_copying_metadata() {
-        let rows = [
-            Arc::new(json!({"id":"a","root":"a","projections":[{"large":"ignored"}]})),
-            Arc::new(json!({"id":"b","root":"b"})),
-            Arc::new(json!({"id":"child-b","root":"b","parent":"b"})),
-            Arc::new(json!({"id":"child-a","root":"a","parent":"a"})),
-        ];
-        let mut copied = Vec::new();
-        let result = collect_session_metadatas(&rows, Some("a"), |row| {
-            copied.push(row["id"].as_str().unwrap().to_owned());
-            metadata_copy(row)
-        });
-        assert_eq!(copied, ["a", "child-a"]);
-        assert_eq!(result.len(), 2);
-        assert!(result.iter().all(|row| row.get("projections").is_none()));
+        let mut state = ControlState::empty("ns", "/tmp", 0);
+        state.sessions = [
+            json!({"id":"a","root":"a","projections":[{"large":"ignored"}]}),
+            json!({"id":"b","root":"b"}),
+            json!({"id":"child-b","root":"b","parent":"b"}),
+            json!({"id":"child-a","root":"a","parent":"a"}),
+        ]
+        .into_iter()
+        .map(Arc::new)
+        .collect();
+        let indexed = Indexed::new(state);
+        let ids: Vec<_> = indexed.linked(Link::Root, "a").map(|(_, id)| id).collect();
+        assert_eq!(ids, ["a", "child-a"]);
     }
 }

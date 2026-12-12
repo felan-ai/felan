@@ -212,15 +212,12 @@ mod local {
             // between would be in neither the snapshot nor this client's stream.
             let snapshot = e.projection.with_state(|p, v, s| {
                 let pending = s
-                    .interactions()?
+                    .interactions_for_session(sid)?
                     .into_iter()
-                    .filter(|i| {
-                        i["scope"]["session"] == sid
-                            && matches!(i["state"].as_str(), Some("waiting" | "deferred"))
-                    })
+                    .filter(|i| matches!(i["state"].as_str(), Some("waiting" | "deferred")))
                     .map(|i| (*i).clone())
                     .collect::<Vec<_>>();
-                let children = s.session_metadatas()?.into_iter().filter(|row| row["parent"] == sid && row.get("deletedAt").is_none()).map(|r| json!({"session":r["id"],"parent":sid,"root":r["root"],"title":r["title"],"state":r["state"],"run":r["run"]})).collect::<Vec<_>>();
+                let children = s.child_session_metadatas(sid)?.into_iter().filter(|row| row.get("deletedAt").is_none()).map(|r| json!({"session":r["id"],"parent":sid,"root":r["root"],"title":r["title"],"state":r["state"],"run":r["run"]})).collect::<Vec<_>>();
                 p.snapshot(
                     v,
                     s,

@@ -304,10 +304,7 @@ impl Registry {
         let row = if let Some(row) = stored {
             row
         } else {
-            let rows = self.input.store.lock().unwrap().session_metadatas()?;
-            self.legacy_rows(&rows, directory)?
-                .into_iter()
-                .find(|r| r["id"] == id)
+            self.legacy_row(id, directory)?
                 .ok_or_else(|| Error::new("not_found", "Session is not registered."))?
         };
         if row.get("deletedAt").is_some() {

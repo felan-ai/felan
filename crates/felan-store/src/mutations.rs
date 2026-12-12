@@ -1,5 +1,6 @@
 use crate::Table::{Continuations, Interactions, Requests, Resources, Sessions};
 use crate::{
+    indexed::{Draft, Link},
     store::{metadata_copy, retain_until, written_at},
     *,
 };
@@ -9,12 +10,14 @@ use std::{path::Path, sync::Arc};
 
 type Commit = Result<ControlCommit<Value>>;
 pub type BeforeAdmission<'a> = &'a mut dyn FnMut(&IndexMap<String, i64>) -> Result<()>;
-fn tombstone(s: &mut Value, now: i64) {
+fn tombstone(draft: &mut Draft<'_>, id: &str, now: i64) -> Result<()> {
+    let s = draft.edit(Sessions, id)?;
     s["deletedAt"] = json!(now);
     s["state"] = json!("closed");
     s["residency"] = json!("evicted");
     s["run"]["state"] = json!("idle");
-    s["projections"] = json!([]);
+    *draft.edit_projections(id)? = json!([]);
+    Ok(())
 }
 fn live(s: &Value) -> Result<()> {
     if s.get("deletedAt").is_some() {
@@ -102,11 +105,12 @@ impl ControlStore {
             .unwrap_or(now)
             .min(now);
         session["activityAt"] = json!(at);
-        if self
-            .state
-            .sessions
-            .iter()
-            .any(|r| r["id"] == session["id"] || r["piPath"] == session["piPath"])
+        if self.state.get(Sessions, string(&session["id"])).is_some()
+            || self
+                .state
+                .linked(Link::Path, string(&session["piPath"]))
+                .next()
+                .is_some()
         {
             return Err(conflict(
                 "Session identity or transcript path is already registered.",
@@ -114,7 +118,7 @@ impl ControlStore {
         }
         let id = string(&session["id"]).to_owned();
         self.change_session(&id, |s, t, _| {
-            s.sessions.push(Arc::new(session));
+            s.insert(Sessions, Arc::new(session))?;
             s.activity(&id, at);
             t.insert(id.clone());
             Ok(())
@@ -140,6 +144,9 @@ impl ControlStore {
         }
         let active = next["run"]["state"] == "running" && next["run"]["id"] != old["run"]["id"];
         self.change_session(id, |s, t, n| {
+            if next["id"] != id {
+                return Err(crate::store::not_found(Sessions));
+            }
             *s.edit(Sessions, id)? = next;
             if active {
                 s.activity(id, n);
@@ -150,11 +157,11 @@ impl ControlStore {
     }
     pub fn discard_draft(&mut self, id: &str) -> Commit {
         self.change_session(id, |s, t, n| {
-            let row = s.edit(Sessions, id)?;
+            let row = s.find(Sessions, id)?;
             if row["draft"] != true || row.get("deletedAt").is_some() {
                 return Err(invalid("Only an unused draft can be discarded."));
             }
-            tombstone(row, n);
+            tombstone(s, id, n)?;
             t.insert(id.into());
             Ok(())
         })
@@ -249,23 +256,13 @@ impl ControlStore {
         let revision = num(&row["revision"]) + 1;
         let old = self.ceilings.get(id).copied();
         if old.is_some_and(|c| revision <= c) {
-            self.state.edit(Sessions, id)?["revision"] = json!(revision);
+            self.state.edit_revision(id, revision)?;
             return Ok(revision);
         }
         if revision + 4095 > MAX_SAFE {
             return Err(failure("Session revision exhausted."));
         }
-        let mut s = self.state.clone();
-        s.edit(Sessions, id)?["revision"] = json!(revision);
-        self.ceilings.insert(id.into(), revision + 4095);
-        if let Err(e) = self.install(s) {
-            if let Some(c) = old {
-                self.ceilings.insert(id.into(), c);
-            } else {
-                self.ceilings.remove(id);
-            }
-            return Err(e);
-        }
+        self.reserve_revision(id, revision)?;
         Ok(revision)
     }
     pub fn project(&mut self, id: &str, values: &[Value], activity: bool) -> Commit {
@@ -274,7 +271,8 @@ impl ControlStore {
             if activity {
                 s.activity(id, n);
             }
-            let rows = s.edit(Sessions, id)?["projections"]
+            let rows = s
+                .edit_projections(id)?
                 .as_array_mut()
                 .ok_or_else(|| failure("Control state is invalid."))?;
             for value in values {
@@ -378,16 +376,16 @@ impl ControlStore {
         let maintenance = before.is_some();
         if let Some(f) = before {
             let c = self.commit(|s, t, _| {
-                recovery::prune(s, t, n);
+                s.prune(t, n)?;
                 Ok(())
             })?;
             f(&c.revisions)?;
         }
         self.commit(|s, t, _| {
             if !maintenance {
-                recovery::prune(s, t, n);
+                s.prune(t, n)?;
             }
-            s.requests.push(Arc::new(record.clone()));
+            s.insert(Requests, Arc::new(record.clone()))?;
             Ok(record)
         })
     }
@@ -453,20 +451,9 @@ impl ControlStore {
             r["phase"] = json!("dispatch_intent");
             let session = string(&r["session"]).to_owned();
             s.find(Sessions, &session)?;
-            let mut tree = vec![session.clone()];
-            let mut i = 0;
-            while i < tree.len() {
-                for row in &s.sessions {
-                    if row["parent"] == tree[i] && !tree.iter().any(|v| row["id"] == *v) {
-                        tree.push(string(&row["id"]).into());
-                    }
-                }
-                i += 1;
-            }
-            for id in tree {
-                let row = s.edit(Sessions, &id)?;
-                if row.get("deletedAt").is_none() {
-                    tombstone(row, n);
+            for id in s.tree(&session) {
+                if s.find(Sessions, &id)?.get("deletedAt").is_none() {
+                    tombstone(s, &id, n)?;
                     t.insert(id);
                 }
             }
@@ -483,7 +470,7 @@ impl ControlStore {
             if s.find(Requests, &id)?["phase"] != "intent" {
                 return Err(resolved("Only an undispatched request can be withdrawn."));
             }
-            s.requests.retain(|r| r["id"] != id);
+            s.remove(Requests, &id);
             Ok(())
         })?;
         Ok(())
@@ -526,7 +513,7 @@ impl ControlStore {
                 }
                 touch(t, &i);
             }
-            s.interactions.push(Arc::new(i.clone()));
+            s.insert(Interactions, Arc::new(i.clone()))?;
             Ok(i)
         })
     }
@@ -577,7 +564,7 @@ impl ControlStore {
 if r["op"]!="interaction.answer"||r["phase"]!="intent"{return Err(resolved("An answer requires its newly admitted request."));
 }
 let mut candidates=vec![];
-for i in &s.interactions{if verify_identity(p.as_ref(),r,json!({"interactionId":i["id"],"answer":answer}))?{candidates.push(i.as_ref());
+for i in s.table(Interactions).values(){if verify_identity(p.as_ref(),r,json!({"interactionId":i["id"],"answer":answer}))?{candidates.push(i.as_ref());
 }}
 let [i]=candidates.as_slice()else{return Err(conflict("Answer differs from admitted payload."))};
 pending(i)?;
@@ -593,8 +580,8 @@ next["responder"]=json!(responder.unwrap_or(string(&r["principal"])));
 next["result"]=if answer.get("cancelled").is_some(){answer.clone()}else{p.interaction_answer(i,answer)?};
 if let Some(cid)=continuation_id{if next["state"]!="answered"||i["deferrable"]!=true||i["scope"]["kind"]!="session"{return Err(invalid("Only answered deferrable session interactions have replayable continuations."));
 }
-if s.continuations.iter().any(|c|c["id"]==cid||c["interaction"]==i["id"]){return Err(conflict("Continuation identity already exists."));
-}s.continuations.push(Arc::new(json!({"id":cid,"interaction":i["id"],"session":i["scope"]["session"],"phase":"ready","createdAt":n,"updatedAt":n})));
+if s.get(Continuations,cid).is_some()||s.linked(Link::Interaction, string(&i["id"])).next().is_some(){return Err(conflict("Continuation identity already exists."));
+}s.insert(Continuations,Arc::new(json!({"id":cid,"interaction":i["id"],"session":i["scope"]["session"],"phase":"ready","createdAt":n,"updatedAt":n})))?;
 }*s.edit(Interactions,string(&next["id"]))?=next.clone();
 let r=s.edit(Requests,&id)?;
 r["phase"]=json!("terminal");
@@ -644,9 +631,9 @@ Ok(next)})
             if old == Some(&next) {
                 return Ok(next);
             }
-            s.resources.retain(|r| r["id"] != id);
+            s.remove(Resources, &id);
             t.insert(string(&next["session"]).into());
-            s.resources.push(Arc::new(next.clone()));
+            s.insert(Resources, Arc::new(next.clone()))?;
             Ok(next)
         })
     }

@@ -1,6 +1,8 @@
 //! Daemon control state in SQLite.
 mod database;
+mod indexed;
 mod mutations;
+mod ordered;
 mod paths;
 mod recovery;
 mod rows;

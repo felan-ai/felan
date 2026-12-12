@@ -8,9 +8,9 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 160 |
+| Defects of the Rust port | 161 |
 | Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 54 |
+| Defects of comparison tools, fixtures and recordings | 55 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -44,6 +44,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-models-google` | 0 | 0 | 1 |
 | `felan-models-responses` | 2 | 0 | 0 |
 | `felan-runtime` | 1 | 0 | 0 |
+| `felan-store` | 1 | 0 | 0 |
 | `felan-tls` | 2 | 0 | 0 |
 | `felan-tui` | 32 | 4 | 0 |
 | `felan-tui-agents` | 0 | 1 | 0 |
@@ -55,7 +56,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `linux-check` | 0 | 0 | 3 |
 | `packaging` | 0 | 0 | 1 |
 | `perf-compare` | 0 | 0 | 5 |
-| `session-compare` | 0 | 0 | 23 |
+| `session-compare` | 0 | 0 | 24 |
 | `store-copy` | 0 | 0 | 2 |
 | `tui-compare` | 0 | 0 | 6 |
 
@@ -1821,6 +1822,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Fix | In the commit of the unit K48. Recovery interrupts the held run through the path it already has for a failed restore. |
 | Held by | `held-work-resumes` in `migration/session-cases/k37`, which matches on both daemons. |
 
+### R-161 A commit of the control store cost as much as the store was large
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. The stress run in the gate of K48 ran into its limit: a round of 32 root sessions took 3.9 s in a new daemon and 24.6 s sixteen rounds later, where the original takes 12 to 16 s in every round. A profile of the daemon's main thread showed the control store. Every build since the store was ported had it. |
+| Where | `crates/felan-store/src/store.rs`, `src/rows.rs`, and callers in `crates/felan-daemon` that copied a whole table for one event |
+| Symptom | Each change of a session, so each revision, got slower with the number of sessions in the store. In a store of the size of the user's (3,000 sessions, 35,000 projection rows) an update of one session took 2.0 ms and an admitted request 5.7 ms, on the daemon's one thread. The daemon started three times faster than the original and fell behind it at about 800 sessions. The trial did not show it, because its store is small. |
+| Cause | After every commit the store checked each reserved revision ceiling against the sessions with a linear search that indexed the JSON of every row, which is sessions times ceilings. Every commit also cloned the whole state, visited every row of every table to plan the writes, allocated each row's id twice, and rechecked the references of every row. Lookups by id were linear searches. The original visits every row too, but a visit there is one identity comparison. |
+| Fix | In the commit of the unit PF7 (ADR-046). The store keeps its rows in ordered indexes with reverse references and expiry indexes, a commit edits in place with an undo log, and the plan of writes and the reference checks cover what the commit touched and what refers to it. A ceiling is removed where its session's row is deleted. The daemon asks for the children, the tree, the root's rows or the interactions of one session instead of copying a table. |
+| Held by | `indexed_commits_match_full_persist` in `crates/felan-store/tests/control`, which keeps the old planner and reference checks as a test-only reference and compares writes, refusals, state and ceilings over 3,000 random sequences. `control_commit_benchmark` (ignored by default) measures the common commits in a small and a large store; the numbers are in `migration/research/pf7`. The stress run over 20 rounds. |
+
 ## Bugs of the TypeScript original found while porting
 
 ### T-001 The original memory worker could read through a symlink outside staging
@@ -2629,6 +2641,17 @@ False matches come first. The other entries follow by date.
 | Cause | The lists of the working directories and extension files that exist on the user's machine are in the volume of the unpacked copy. A later pass takes the store of an earlier pass as its base, and that volume did not have the lists: the pass created every working directory and no stand-in for an extension file. |
 | Fix | In the commit of this entry: a pass that keeps its store copies the two lists beside it. |
 | Held by | Nothing automatic: the synthetic store names no extension file. The report of a run says for each pass how many working directories were created and how many extension files replaced, and the later passes must say the same as the first. |
+
+### C-055 Recorders refused to run under the verification script
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. The first verification after the recorded flows of `migration/session-cases` were added to its stage `extra`: `k37` failed with `The shared comparison runtime is still in use`. |
+| Where | `migration/session-cases/k37`, `k40`, `k42`, `k45`, `k46` (`record.mjs`) |
+| Symptom | Each of the five waits until no other comparison runs, and its list of comparisons names `migration/tools/verify/run.sh`. Started by that script, two failed after 45 and 90 s and two would have waited 20 minutes each. Until then the coordinating session had run them from its own scripts, after the verification. |
+| Cause | The check left out the recorder's own process and nothing else. |
+| Fix | In the commit before the one of this entry: `migration/session-cases/own-processes.mjs` gives the recorder's process and the processes that started it, and the five leave those out. |
+| Held by | The stage `extra` of `migration/tools/verify/run.sh`, which runs all five on both daemons. |
 
 ## What this ledger does not cover
 

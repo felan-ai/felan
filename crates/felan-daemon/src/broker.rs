@@ -79,9 +79,7 @@ impl Broker {
         if let Some(item) = self.transient.lock().unwrap().get(id) {
             return Ok((item.clone(), true));
         }
-        s.interactions()?
-            .into_iter()
-            .find(|i| i["id"] == id)
+        s.interaction(id)?
             .map(|item| (item, false))
             .ok_or_else(|| reject("not_found"))
     }
@@ -575,9 +573,9 @@ impl Registry {
         let mut s = self.input.store.lock().unwrap();
         let mut cancelled = Vec::new();
         for item in s
-            .interactions()?
+            .interactions_for_session(session)?
             .iter()
-            .filter(|item| item["scope"]["session"] == session && pending(item))
+            .filter(|item| pending(item))
         {
             let id = item["id"]
                 .as_str()
@@ -799,7 +797,7 @@ impl SessionUi {
             } else {
                 Some(s.session_metadata(sid)?)
             };
-            let at = now().max(s.snapshot()?.clock as u64);
+            let at = now().max(s.clock()? as u64);
             let scope = if let Some(m) = metadata {
                 if m["state"] != "open" {
                     return Err(reject("not_found"));

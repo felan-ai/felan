@@ -136,25 +136,18 @@ impl Registry {
     }
     pub(crate) async fn delete(&self, cmd: &Command, id: &str) -> Result<()> {
         let _opening = self.opening.lock().await;
-        let rows = self.input.store.lock().unwrap().session_metadatas()?;
-        let mut tree = vec![
-            rows.iter()
-                .find(|r| r["id"] == id)
-                .ok_or_else(|| reject("not_found"))?,
-        ];
-        let mut i = 0;
-        while i < tree.len() {
-            let parent = tree[i];
-            for child in rows.iter().filter(|r| r["parent"] == parent["id"]) {
-                if !tree.iter().any(|r| r["id"] == child["id"]) {
-                    tree.push(child);
-                }
-            }
-            i += 1;
+        let tree = self
+            .input
+            .store
+            .lock()
+            .unwrap()
+            .session_tree_metadatas(id)?;
+        if tree.is_empty() {
+            return Err(reject("not_found"));
         }
         let owner = &self.input.owner;
         let mut paths = Vec::new();
-        for row in tree.into_iter().rev() {
+        for row in tree.iter().rev() {
             let sid = row["id"].as_str().unwrap();
             if row["state"] != "closed" {
                 if self.entry(sid).is_ok() {
