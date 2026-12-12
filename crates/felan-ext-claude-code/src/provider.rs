@@ -1,8 +1,9 @@
 use crate::{
     detect::DetectedClaudeCodeCli,
     events::{self, Turn},
+    logging::Logs,
     models,
-    pipe::{self, Pipe},
+    pipe::Pipe,
     prompts::{self, Prompts},
     transcript,
 };
@@ -348,15 +349,17 @@ impl Provider {
                 {
                     Ok(prompt) => prompt,
                     Err(error) => {
-                        pipe::diagnostic(
-                            &json!(self.runtime.storage(StorageScope::Agent).root()),
+                        Logs::new(self.runtime.storage(StorageScope::Agent).root()).diagnostic(
                             "prompt_capture_unresolved",
                             json!({
                                 "promptChars":key.encode_utf16().count(),
+                                "knownKeys":self.prompts.len(),
+                                "reentrantUserQuery":state.live.as_ref().is_some_and(|l| !l.ids.is_empty())
+                                    && matches!(c.messages.last(), Some(Message::User(_)))
+                                    && transcript::results(c).is_empty(),
                                 "error":error,
                             }),
-                        )
-                        .await;
+                        );
                         return Err(error);
                     }
                 }
@@ -413,14 +416,24 @@ impl Provider {
                         if next_prompt && l.effort != effort {
                             control["effort"] = json!(effort);
                         }
-                        if l.pipe.send(&control).await.is_err() {
-                            if l.pipe.was_discarded() {
-                                state.rotate = true;
-                            } else if tool_result {
+                        match l.pipe.send(&control).await {
+                            Ok(Some(error)) => {
+                                let l = old.take().expect("query rejected its steer");
                                 state.resume = None;
+                                state.rewritten = true;
+                                l.pipe.finish_rejected_steer().await;
+                                return Err(events::describe_failure(error, l.inherited));
                             }
-                            retire(&mut state, old.take().unwrap()).await;
-                            continue 'attempt;
+                            Ok(None) => (),
+                            Err(_) => {
+                                if l.pipe.was_discarded() {
+                                    state.rotate = true;
+                                } else if tool_result {
+                                    state.resume = None;
+                                }
+                                retire(&mut state, old.take().unwrap()).await;
+                                continue 'attempt;
+                            }
                         }
                         steered = tool_result && prompt.is_some();
                         awaiting_tools = tool_result;
@@ -590,7 +603,7 @@ impl Provider {
                             &slot.cancel,
                         )
                         .await;
-                        t.accept(event, out, !steered);
+                        t.accept(event, out, !steered, held["resetTime"].as_str());
                     }
                     if frame.get("continued").is_some() {
                         continue;
@@ -656,7 +669,7 @@ impl Provider {
                     {
                         completed_steer = true;
                     }
-                    if t.accept(v, out, !steered) {
+                    if t.accept(v, out, !steered, frame["resetTime"].as_str()) {
                         if t.msg.stop_reason == StopReason::Error {
                             let _ = l.pipe.retire().await;
                             return Ok(());
@@ -766,6 +779,7 @@ impl StreamFn for Provider {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use crate::pipe;
     use felan_extension::ui::{Dialog, DialogAnswer, RequestOptions};
     use std::{
         fs,
@@ -798,7 +812,16 @@ mod tests {
     #[tokio::test]
     #[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
     async fn original_provider_tool_turns() {
-        const ROOT: &str = "FELAN_CLAUDE_PROVIDER_FIXTURE_ROOT";
+        if let Some(root) = fixture_root() {
+            replay_tool_turns(&root).await;
+        } else {
+            run_fixture_case("provider::tests::original_provider_tool_turns", None).await;
+        }
+    }
+
+    const ROOT: &str = "FELAN_CLAUDE_PROVIDER_FIXTURE_ROOT";
+
+    fn fixture_root() -> Option<PathBuf> {
         if let Some(root) = std::env::var_os(ROOT) {
             assert_eq!(std::env::var_os("HOME").as_deref(), Some(root.as_os_str()));
             assert_eq!(
@@ -813,9 +836,13 @@ mod tests {
                     .as_encoded_bytes()
                     .starts_with(b"cc-provider-replay-")
             );
-            replay_tool_turns(Path::new(&root)).await;
-            return;
+            Some(root.into())
+        } else {
+            None
         }
+    }
+
+    async fn run_fixture_case(test: &str, logging_mode: Option<&str>) {
         let dir = tempfile::Builder::new()
             .prefix("cc-provider-replay-")
             .tempdir_in("/tmp")
@@ -831,23 +858,36 @@ mod tests {
             fs::write(&path, "#!/bin/sh\nexit 127\n").unwrap();
             fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
         }
-        let cmd = tokio::process::Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
-                "provider::tests::original_provider_tool_turns",
-                "--nocapture",
-            ])
+        let mut cmd = tokio::process::Command::new(std::env::current_exe().unwrap());
+        cmd.args(["--exact", test, "--nocapture"])
             .env_clear()
             .env(ROOT, root)
             .env("HOME", root)
             .env("TMPDIR", root)
             .env("PATH", root)
+            .env("LC_ALL", "C")
+            .env("TZ", "UTC")
             .env("FELAN_DEPENDENCY_INSTALLS", "deny")
             .env("FELAN_AGENT_DIR", root.join("agent"))
             .env("CLAUDE_CONFIG_DIR", root.join("history"))
-            .kill_on_drop(true)
-            .output()
+            .current_dir(root)
+            .kill_on_drop(true);
+        if let Some(mode) = logging_mode {
+            cmd.env("FELAN_CLAUDE_LOGGING_MODE", mode)
+                .env("FAKE_CLAUDE_MODE", "logging")
+                .env("FAKE_CLAUDE_RECORD", root.join("calls.jsonl"))
+                .env("CLAUDE_BRIDGE_RECORD_STREAM", root.join("stream.jsonl"))
+                .env(
+                    "CLAUDE_BRIDGE_DEBUG",
+                    if mode == "disabled" { "0" } else { "1" },
+                );
+            if mode == "override" {
+                cmd.env("CLAUDE_BRIDGE_DEBUG_PATH", root.join("custom/test.log"));
+            }
+        }
+        let cmd = tokio::time::timeout(Duration::from_secs(60), cmd.output())
             .await
+            .expect("Timed out waiting for the CLI fixture child")
             .unwrap();
         assert!(
             cmd.status.success(),
@@ -855,6 +895,182 @@ mod tests {
             String::from_utf8_lossy(&cmd.stdout),
             String::from_utf8_lossy(&cmd.stderr)
         );
+    }
+
+    #[tokio::test]
+    #[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
+    async fn original_cli_logging() {
+        if let Some(root) = fixture_root() {
+            let mode = std::env::var("FELAN_CLAUDE_LOGGING_MODE").unwrap();
+            replay_logging(&root, &mode).await;
+        } else {
+            for mode in ["default", "override", "disabled"] {
+                run_fixture_case("provider::tests::original_cli_logging", Some(mode)).await;
+            }
+        }
+    }
+
+    async fn replay_logging(root: &Path, mode: &str) {
+        let cases = felan_json::parse(include_str!("../tests/cli-logging.json")).unwrap();
+        let case = cases
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["mode"] == mode)
+            .unwrap();
+        let agent_dir = root.join("agent");
+        fs::create_dir(&agent_dir).unwrap();
+        let mut fixture =
+            String::from_utf8_lossy(include_bytes!("../tests/fake-claude.mjs")).into_owned();
+        fixture.replace_range(
+            .."#!/usr/bin/env node".len(),
+            &format!("#!{}", root.join("node").display()),
+        );
+        let binary = root.join("fixture-claude");
+        fs::write(&binary, fixture).unwrap();
+        fs::set_permissions(&binary, fs::Permissions::from_mode(0o700)).unwrap();
+        let cli = DetectedClaudeCodeCli {
+            path: binary,
+            version: "2.1.332".into(),
+        };
+        let config = Arc::new(Config::new());
+        let runtime = Arc::new(
+            felan_runtime::HostAgentRuntime::new(
+                root,
+                felan_runtime::HostAgentRuntimeOptions::new(
+                    root.join("session"),
+                    agent_dir.clone(),
+                ),
+            )
+            .unwrap(),
+        );
+        pipe::probe(&cli, &config, &agent_dir).await.unwrap();
+        let provider = Provider::new(runtime, cli, config.clone(), None);
+        let model = models::selected(&config, None)
+            .into_iter()
+            .find(|m| m.id == "claude-haiku-4-5")
+            .unwrap();
+        let id = "logging-fixture";
+        provider
+            .sessions
+            .lock()
+            .unwrap()
+            .cwds
+            .insert(id.into(), root.to_str().unwrap().into());
+        let options = StreamOptions {
+            session_id: Some(id.into()),
+            ..Default::default()
+        };
+        let mut context: Context = serde_json::from_value(
+            json!({"messages":[{"role":"user","content":"hello","timestamp":0}]}),
+        )
+        .unwrap();
+        let normal = provider
+            .stream(&model, &context, options.clone())
+            .unwrap()
+            .result()
+            .await
+            .unwrap();
+        assert_eq!(normal.stop_reason, StopReason::Stop);
+        let compact = StreamOptions {
+            cache_retention: Some("none".into()),
+            ..options.clone()
+        };
+        let summary = provider
+            .stream(&model, &context, compact)
+            .unwrap()
+            .result()
+            .await
+            .unwrap();
+        assert_eq!(summary.stop_reason, StopReason::Stop);
+        context.system_prompt = Some("Not captured.".into());
+        let invalid = provider
+            .stream(&model, &context, options)
+            .unwrap()
+            .result()
+            .await
+            .unwrap();
+        assert_eq!(invalid.stop_reason, StopReason::Error);
+        provider.clear(id, true).await;
+
+        let records = |name| {
+            fs::read_to_string(root.join(name))
+                .unwrap()
+                .lines()
+                .map(|line| felan_json::parse(line).unwrap())
+                .collect::<Vec<_>>()
+        };
+        let expected = case["stream"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(felan_json::to_string)
+            .collect::<Vec<_>>()
+            .join("\n")
+            + "\n";
+        assert_eq!(
+            fs::read_to_string(root.join("stream.jsonl")).unwrap(),
+            expected
+        );
+
+        let mut diag = records("agent/claude-bridge-diag.log");
+        let timestamp = regex::Regex::new(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$").unwrap();
+        for row in &mut diag {
+            let row = row.as_object_mut().unwrap();
+            assert!(timestamp.is_match(row.shift_remove("ts").unwrap().as_str().unwrap()));
+            assert!(
+                !row.shift_remove("moduleInstanceId")
+                    .unwrap()
+                    .as_str()
+                    .unwrap()
+                    .is_empty()
+            );
+        }
+        assert_eq!(json!(diag), case["diag"]);
+
+        let files = regex::Regex::new(r"^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-([\w-]+)-\d+\.log$")
+            .unwrap();
+        let debug_path = root.join(if mode == "override" {
+            "custom/test.log"
+        } else {
+            "agent/claude-bridge.log"
+        });
+        let directory = debug_path.parent().unwrap().join("cc-cli-logs");
+        let debug_files = records("calls.jsonl")
+            .iter()
+            .filter_map(|row| {
+                let file = row["args"]
+                    .as_array()?
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .find_map(|arg| arg.strip_prefix("--debug-file="))?;
+                let file = Path::new(file);
+                assert_eq!(file.parent().unwrap(), directory);
+                let name = files
+                    .captures(file.file_name().unwrap().to_str().unwrap())
+                    .unwrap();
+                Some(json!({"role": &name[1], "text": fs::read_to_string(file).unwrap()}))
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(json!(debug_files), case["debugFiles"]);
+        let mut stderr = Vec::new();
+        let written_to = if let Ok(log) = fs::read_to_string(&debug_path) {
+            for line in log.lines() {
+                let (stamp, rest) = line.strip_prefix('[').unwrap().split_once("] [").unwrap();
+                assert!(timestamp.is_match(stamp));
+                let (instance, message) = rest.split_once("] ").unwrap();
+                assert!(!instance.is_empty());
+                if message.starts_with("[cli-stderr") {
+                    stderr.push(message.to_owned());
+                }
+            }
+            json!(debug_path.strip_prefix(root).unwrap())
+        } else {
+            Value::Null
+        };
+        stderr.sort_unstable();
+        assert_eq!(json!(stderr), case["stderr"]);
+        assert_eq!(written_to, case["debugPath"]);
     }
 
     async fn replay_tool_turns(root: &Path) {
@@ -916,19 +1132,21 @@ mod tests {
                 session_id: Some(name.into()),
                 ..Default::default()
             };
-            let asked = p
-                .stream(&model, &context, options.clone())
-                .unwrap()
-                .result()
-                .await
-                .unwrap();
-            assert_eq!(
-                json!({"reason":asked.stop_reason,"content":asked.content}),
-                case["asked"],
-                "{name}: {asked:?}"
-            );
-            context.messages.push(Message::Assistant(Box::new(asked)));
-            context.messages.push(serde_json::from_value(json!({"role":"toolResult","toolCallId":"toolu_fixture","toolName":"lookup","content":[{"type":"text","text":"local result"}],"isError":false,"timestamp":0})).unwrap());
+            if !case["asked"].is_null() {
+                let asked = p
+                    .stream(&model, &context, options.clone())
+                    .unwrap()
+                    .result()
+                    .await
+                    .unwrap();
+                assert_eq!(
+                    json!({"reason":asked.stop_reason,"content":asked.content}),
+                    case["asked"],
+                    "{name}: {asked:?}"
+                );
+                context.messages.push(Message::Assistant(Box::new(asked)));
+                context.messages.push(serde_json::from_value(json!({"role":"toolResult","toolCallId":"toolu_fixture","toolName":"lookup","content":[{"type":"text","text":"local result"}],"isError":false,"timestamp":0})).unwrap());
+            }
             let read_trace = || {
                 fs::read_to_string(&log)
                     .unwrap()
@@ -936,7 +1154,7 @@ mod tests {
                     .map(|line| felan_json::parse(line).unwrap())
                     .collect::<Vec<_>>()
             };
-            let result = if name == "steer" {
+            let result = if name.starts_with("steer") {
                 context.messages.push(
                     serde_json::from_value(
                         json!({"role":"user","content":"Keep it short.","timestamp":0}),
@@ -955,21 +1173,32 @@ mod tests {
                 fs::write(&release, []).unwrap();
                 turn.result().await.unwrap()
             } else {
-                fs::write(&release, []).unwrap();
-                wait_fixture(|| !ui.0.lock().unwrap().is_empty()).await;
+                if name == "parked-self-answer" {
+                    fs::write(&release, []).unwrap();
+                    wait_fixture(|| !ui.0.lock().unwrap().is_empty()).await;
+                }
                 p.stream(&model, &context, options)
                     .unwrap()
                     .result()
                     .await
                     .unwrap()
             };
-            assert_eq!(
-                json!({"reason":result.stop_reason,"content":result.content}),
-                case["result"],
-                "{name}: {result:?}"
-            );
+            let mut snapshot = json!({"reason":result.stop_reason,"content":result.content});
+            if let Some(error) = &result.error_message {
+                snapshot["error"] = json!(error);
+            }
+            assert_eq!(snapshot, case["result"], "{name}: {result:?}");
             assert_eq!(json!(*ui.0.lock().unwrap()), case["notices"], "{name}");
-            let resumes: Vec<_> = read_trace()
+            let rows = read_trace();
+            if let Some(expected) = case.get("toolReply") {
+                let reply = rows
+                    .iter()
+                    .find(|row| row["mcp"] == "tools/call")
+                    .map(|row| &row["result"])
+                    .unwrap_or(&Value::Null);
+                assert_eq!(reply, expected, "{name}");
+            }
+            let resumes: Vec<_> = rows
                 .into_iter()
                 .filter_map(|row| row["args"].as_array().cloned())
                 .map(|args| {

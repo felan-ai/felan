@@ -1,7 +1,9 @@
 use crate::{
     detect::DetectedClaudeCodeCli,
+    logging::Logs,
     mcp::{Bridge, Mailbox},
     query::{Environment, Observer, Query},
+    rebuild,
 };
 use felan_extension::{
     Result,
@@ -11,7 +13,7 @@ use felan_extension::{
 use serde_json::{Value, json};
 use std::{
     collections::VecDeque,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, LazyLock, Mutex},
     time::Duration,
 };
@@ -25,12 +27,14 @@ pub(crate) struct Pipe {
     idle: bool,
     steered: bool,
     turn: u64,
+    logs: Arc<Logs>,
+    record_stream: bool,
 }
 
 impl Pipe {
     pub(crate) async fn start(
         cli: &DetectedClaudeCodeCli,
-        request: Value,
+        mut request: Value,
         ui: Option<Arc<dyn ContextUi>>,
     ) -> Result<Self> {
         let mut options = request["options"].clone();
@@ -38,18 +42,37 @@ impl Pipe {
             .as_str()
             .ok_or("Missing Claude Code working directory")?
             .to_owned();
-        let agent_dir = &request["agentDir"];
+        let agent_dir = Path::new(
+            request["agentDir"]
+                .as_str()
+                .ok_or("Missing Felan agent directory")?,
+        );
+        let logs = Arc::new(Logs::new(agent_dir));
+        let summary = request["op"] == "summary";
         let mut frames = VecDeque::new();
         if !request["diagnostic"].is_null() {
-            diagnostic(agent_dir, "empty_prompt", request["diagnostic"].clone()).await;
+            logs.diagnostic("empty_prompt", request["diagnostic"].clone());
         }
-        if request["history"].is_array() {
-            let rebuilt = host_helper(&json!({"agentDir":agent_dir,"cwd":cwd,"model":options["extraArgs"]["model"],"history":request["history"],"previous":request["previous"],"rotate":request["rotate"]})).await?;
-            if let Some(resume) = rebuilt.get("resume") {
-                options["resume"] = resume.clone();
+        if let Value::Array(history) = request["history"].take() {
+            let cwd = Path::new(&cwd);
+            let claude_dir = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from);
+            let rebuilt = rebuild::rebuild(
+                history,
+                cwd,
+                options["extraArgs"]["model"].as_str(),
+                request["previous"].as_str(),
+                request["rotate"] == true,
+                claude_dir.as_deref(),
+            )?;
+            if let Some(resume) = rebuilt.resume {
+                options["resume"] = json!(resume);
             }
-            for warning in rebuilt["warnings"].as_array().into_iter().flatten() {
-                frames.push_back(json!({"sessionWarning":warning}));
+            for warning in rebuilt.integrity_warnings {
+                if let Some(notice) =
+                    logs.integrity(&warning.message, cwd, &warning.path, ui.is_some())
+                {
+                    frames.push_back(json!({"sessionWarning":notice}));
+                }
             }
         }
         let env = child_env(&request["settings"], false);
@@ -64,10 +87,14 @@ impl Pipe {
             .map(|tools| Bridge::start(tools, mailbox.clone()))
             .transpose()?;
         let calls = mailbox.clone();
+        let observer_logs = logs.clone();
         let observer: Observer = Box::new(move |message| {
             let names = calls.answered(message);
             if names.is_empty() {
                 return false;
+            }
+            if !summary {
+                observer_logs.record(message);
             }
             if let Some(ui) = &ui {
                 let names = names.join(", ");
@@ -76,7 +103,23 @@ impl Pipe {
             true
         });
         let live = request["live"] == true;
-        let mut query = Query::spawn(cli, Path::new(&cwd), &env, &options, bridge, Some(observer));
+        let cli_log = logs.configure_cli(
+            if summary {
+                "compact-summary"
+            } else {
+                "provider"
+            },
+            &mut options,
+        );
+        let mut query = Query::spawn(
+            cli,
+            Path::new(&cwd),
+            &env,
+            &options,
+            bridge,
+            Some(observer),
+            cli_log,
+        );
         if let Ok(q) = &query {
             if let Err(e) = q.models(&options).await {
                 query = Err(e);
@@ -101,6 +144,8 @@ impl Pipe {
             idle: false,
             steered: false,
             turn: 0,
+            logs,
+            record_stream: !summary,
         })
     }
 
@@ -112,7 +157,7 @@ impl Pipe {
         self.mailbox.was_discarded()
     }
 
-    pub(crate) async fn send(&mut self, control: &Value) -> Result<()> {
+    pub(crate) async fn send(&mut self, control: &Value) -> Result<Option<String>> {
         let query = self.query.as_mut().ok_or("Claude Code session closed")?;
         if self.mailbox.parked(false) {
             return Err("Claude Code session closed".into());
@@ -130,7 +175,7 @@ impl Pipe {
                 Ok(Ok(_))
             ) {
                 self.frames.push_back(json!({"retry":true}));
-                return Ok(());
+                return Ok(None);
             }
         }
         self.idle = false;
@@ -146,15 +191,30 @@ impl Pipe {
         if has_results {
             self.frames.push_back(json!({"continued":self.turn}));
         }
+        let mut missed_steer = None;
         if let Some(prompt) = prompt
             && let Err(error) = query.prompt(prompt.clone(), self.steered).await
         {
-            return Err(error);
+            if !self.steered {
+                return Err(error);
+            }
+            self.logs.debug(format_args!(
+                "provider: steer push rejected, delivering tool result anyway: {error}"
+            ));
+            missed_steer = Some(error);
         }
         for result in results {
             self.mailbox.deliver(result);
         }
-        Ok(())
+        Ok(missed_steer)
+    }
+
+    pub(crate) async fn finish_rejected_steer(mut self) {
+        if let Some(query) = self.query.take() {
+            // The CLI can still read the tool reply while its stdin is closing.
+            query.close().await;
+        }
+        self.mailbox.release("Query ended");
     }
 
     pub(crate) async fn next(&mut self) -> Result<Value> {
@@ -167,6 +227,9 @@ impl Pipe {
         let Some(message) = query.next().await? else {
             return Ok(json!({"end":true}));
         };
+        if self.record_stream {
+            self.logs.record(&message);
+        }
         if self.idle && message["type"] != "system" {
             query.end_input().await;
             return Ok(json!({"stale":true,"rotate":true}));
@@ -182,6 +245,13 @@ impl Pipe {
             }
         }
         let mut frame = json!({"turn":self.turn});
+        if message["type"] == "rate_limit_event"
+            && message["rate_limit_info"]["status"] == "rejected"
+            && let Some(seconds) = message["rate_limit_info"]["resetsAt"].as_f64()
+            && let Some(reset) = crate::rate_limit::reset_time(seconds).await
+        {
+            frame["resetTime"] = json!(reset);
+        }
         frame["message"] = message;
         Ok(frame)
     }
@@ -274,7 +344,11 @@ type Models = Arc<OnceCell<Result<Vec<Value>>>>;
 static SUPPORTED_MODELS: LazyLock<Mutex<Option<(ProbeKey, Models)>>> =
     LazyLock::new(|| Mutex::new(None));
 
-pub(crate) async fn probe(cli: &DetectedClaudeCodeCli, config: &Config) -> Result<Vec<Value>> {
+pub(crate) async fn probe(
+    cli: &DetectedClaudeCodeCli,
+    config: &Config,
+    agent_dir: &Path,
+) -> Result<Vec<Value>> {
     let inherit = config.get("inheritAnthropicEnvironment") == Some(&Value::Bool(true));
     let cell = {
         let mut current = SUPPORTED_MODELS.lock().unwrap();
@@ -295,7 +369,10 @@ pub(crate) async fn probe(cli: &DetectedClaudeCodeCli, config: &Config) -> Resul
             result
         }
     };
-    let result = cell.get_or_init(|| probe_once(cli, config)).await.clone();
+    let result = cell
+        .get_or_init(|| probe_once(cli, config, agent_dir))
+        .await
+        .clone();
     if result.is_err() {
         let mut current = SUPPORTED_MODELS.lock().unwrap();
         if current
@@ -308,11 +385,16 @@ pub(crate) async fn probe(cli: &DetectedClaudeCodeCli, config: &Config) -> Resul
     result
 }
 
-async fn probe_once(cli: &DetectedClaudeCodeCli, config: &Config) -> Result<Vec<Value>> {
+async fn probe_once(
+    cli: &DetectedClaudeCodeCli,
+    config: &Config,
+    agent_dir: &Path,
+) -> Result<Vec<Value>> {
     let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
-    let options = json!({"tools":[],"strictMcpConfig":true,"persistSession":false});
+    let mut options = json!({"tools":[],"strictMcpConfig":true,"persistSession":false});
     let env = child_env(&json!(config), true);
-    let query = Query::spawn(cli, &cwd, &env, &options, None, None)?;
+    let cli_log = Logs::new(agent_dir).configure_cli("supported-models", &mut options);
+    let query = Query::spawn(cli, &cwd, &env, &options, None, None, cli_log)?;
     let model_list = tokio::time::timeout(Duration::from_secs(20), query.models(&options))
         .await
         .map_err(|_| "Claude Code did not list its models within 20s".to_owned())
@@ -332,60 +414,4 @@ async fn probe_once(cli: &DetectedClaudeCodeCli, config: &Config) -> Result<Vec<
             row
         })
         .collect())
-}
-
-const HOST_HELPER: &str = concat!(
-    include_str!("../helper/history.mjs"),
-    "\n",
-    include_str!("../helper/logging.mjs"),
-    "\n",
-    include_str!("../helper/host.mjs")
-);
-
-async fn host_helper(request: &Value) -> Result<Value> {
-    use std::process::Stdio;
-    use tokio::{
-        io::{AsyncReadExt, AsyncWriteExt},
-        process::Command,
-    };
-    let result = tokio::time::timeout(Duration::from_secs(10), async {
-        let mut child = Command::new("node")
-            .args(["--input-type=module", "--eval", HOST_HELPER])
-            .env_remove("NODE_OPTIONS")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .kill_on_drop(true)
-            .spawn()?;
-        let mut input = child.stdin.take().expect("piped stdin");
-        let mut output = child
-            .stdout
-            .take()
-            .expect("piped stdout")
-            .take(1024 * 1024 + 1);
-        let mut data = Vec::new();
-        let send = async {
-            input
-                .write_all(felan_json::to_string(request).as_bytes())
-                .await?;
-            drop(input);
-            Ok::<_, std::io::Error>(())
-        };
-        tokio::try_join!(send, output.read_to_end(&mut data))?;
-        if data.len() > 1024 * 1024 || !child.wait().await?.success() {
-            return Err(std::io::Error::other("Claude Code history helper failed"));
-        }
-        Ok(data)
-    })
-    .await
-    .map_err(|_| "Claude Code history helper timed out".to_owned())?
-    .map_err(|e| e.to_string())?;
-    if result.is_empty() {
-        return Ok(Value::Null);
-    }
-    felan_json::parse(&String::from_utf8_lossy(&result)).map_err(|e| e.to_string())
-}
-
-pub(crate) async fn diagnostic(agent_dir: &Value, label: &str, data: Value) {
-    let _ = host_helper(&json!({"agentDir":agent_dir,"label":label,"data":data})).await;
 }

@@ -155,6 +155,7 @@ pub(crate) fn convert(c: &Context, prior: usize) -> Result<Vec<Value>> {
 mod tests {
     use super::*;
     use std::{
+        fs,
         io::{BufWriter, Write},
         path::Path,
         process::{Command, Stdio},
@@ -222,26 +223,60 @@ mod tests {
         }))
         .unwrap();
         let exotic: Context = serde_json::from_value(exotic.clone()).unwrap();
+        let scratch = tempfile::tempdir_in("/tmp").unwrap();
+        let cwd = scratch.path().canonicalize().unwrap();
+        let claude_dir = cwd.join("claude-history");
+        let node = std::env::split_paths(&std::env::var_os("PATH").expect("Node on PATH"))
+            .map(|dir| dir.join("node"))
+            .find(|path| path.is_absolute() && path.is_file())
+            .expect("Node on PATH");
+        for program in ["claude", "agy"] {
+            fs::write(cwd.join(program), "#!/bin/sh\nexit 127\n").unwrap();
+        }
         let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/history-import.mjs");
-        let mut child = match Command::new("node")
+        let mut child = Command::new(node)
             .arg(script)
             .arg("--replay-import")
+            .current_dir(&cwd)
+            .env_clear()
+            .env("HOME", &cwd)
+            .env("TMPDIR", &cwd)
+            .env("PATH", &cwd)
+            .env("FELAN_AGENT_DIR", &cwd)
+            .env("FELAN_DEPENDENCY_INSTALLS", "deny")
             .stdin(Stdio::piped())
             .spawn()
-        {
-            Ok(child) => child,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                eprintln!("Skipping Claude Code import replay: node is missing");
-                return;
-            }
-            Err(error) => panic!("Could not start Claude Code import replay: {error}"),
-        };
+            .unwrap();
         let written = (|| -> Result<()> {
             let mut input = BufWriter::new(child.stdin.take().unwrap());
             for (name, context) in [("corpus", corpus), ("exotic-import", exotic)] {
                 for prefix in 0..=context.messages.len() {
                     let converted = convert(&context, prefix)?;
-                    let row = json!({"name":name,"prefix":prefix,"converted":converted});
+                    let rebuilt = crate::rebuild::rebuild(
+                        converted.clone(),
+                        &cwd,
+                        Some("claude-sonnet-4-6"),
+                        None,
+                        false,
+                        Some(&claude_dir),
+                    )?;
+                    let mut records = Vec::new();
+                    if let Some(resume) = &rebuilt.resume
+                        && let Ok(projects) = fs::read_dir(claude_dir.join("projects"))
+                    {
+                        for project in projects {
+                            let file = project.unwrap().path().join(format!("{resume}.jsonl"));
+                            if let Ok(data) = fs::read_to_string(&file) {
+                                assert!(data.ends_with('\n'));
+                                assert!(rebuilt.integrity_warnings.is_empty());
+                                records.extend(
+                                    data.lines().map(|line| felan_json::parse(line).unwrap()),
+                                );
+                                fs::remove_file(file).unwrap();
+                            }
+                        }
+                    }
+                    let row = json!({"name":name,"prefix":prefix,"converted":converted,"cwd":cwd,"resume":rebuilt.resume,"records":records});
                     writeln!(input, "{}", felan_json::to_string(&row))
                         .map_err(|e| e.to_string())?;
                 }

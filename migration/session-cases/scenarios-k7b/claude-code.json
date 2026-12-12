@@ -1,5 +1,6 @@
 {
   "name": "Claude Code prompt and tool call using the installed CLI fixture",
+  "claudeCode": true,
   "steps": [
     {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":"$target"}}},
     {"send":{"op":"sessions.create","params":{"cwd":"$cwd"}},"save":{"session":"result.sessionId"}},

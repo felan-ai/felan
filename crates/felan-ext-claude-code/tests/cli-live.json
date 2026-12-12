@@ -1,0 +1,458 @@
+{
+  "turns": [
+    {
+      "context": {
+        "messages": [
+          {
+            "role": "user",
+            "timestamp": 0,
+            "content": "first"
+          }
+        ],
+        "tools": [
+          {
+            "name": "read",
+            "description": "Read",
+            "parameters": {
+              "type": "object",
+              "properties": {}
+            }
+          }
+        ]
+      },
+      "opts": {
+        "sessionId": "checked-session",
+        "reasoning": "high"
+      },
+      "result": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "alpha",
+            "name": "read",
+            "arguments": {
+              "path": "alpha"
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "beta",
+            "name": "read",
+            "arguments": {
+              "path": "beta"
+            }
+          }
+        ],
+        "api": "claude-code",
+        "provider": "claude-code",
+        "model": "claude-haiku-4-5",
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        },
+        "stopReason": "toolUse"
+      }
+    },
+    {
+      "context": {
+        "messages": [
+          {
+            "role": "user",
+            "timestamp": 0,
+            "content": "first"
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "toolCall",
+                "id": "alpha",
+                "name": "read",
+                "arguments": {
+                  "path": "alpha"
+                }
+              },
+              {
+                "type": "toolCall",
+                "id": "beta",
+                "name": "read",
+                "arguments": {
+                  "path": "beta"
+                }
+              }
+            ],
+            "api": "claude-code",
+            "provider": "claude-code",
+            "model": "claude-haiku-4-5",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "stopReason": "toolUse",
+            "timestamp": 0
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "alpha",
+            "toolName": "read",
+            "isError": false,
+            "timestamp": 0,
+            "content": [
+              {
+                "type": "text",
+                "text": "answer to alpha"
+              }
+            ]
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "beta",
+            "toolName": "read",
+            "isError": false,
+            "timestamp": 0,
+            "content": [
+              {
+                "type": "text",
+                "text": "answer to beta"
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "name": "read",
+            "description": "Read",
+            "parameters": {
+              "type": "object",
+              "properties": {}
+            }
+          }
+        ]
+      },
+      "opts": {
+        "sessionId": "checked-session",
+        "reasoning": "high"
+      },
+      "result": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "answer to beta/answer to alpha"
+          }
+        ],
+        "api": "claude-code",
+        "provider": "claude-code",
+        "model": "claude-haiku-4-5",
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        },
+        "stopReason": "stop"
+      }
+    },
+    {
+      "context": {
+        "messages": [
+          {
+            "role": "user",
+            "timestamp": 0,
+            "content": "first"
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "toolCall",
+                "id": "alpha",
+                "name": "read",
+                "arguments": {
+                  "path": "alpha"
+                }
+              },
+              {
+                "type": "toolCall",
+                "id": "beta",
+                "name": "read",
+                "arguments": {
+                  "path": "beta"
+                }
+              }
+            ],
+            "api": "claude-code",
+            "provider": "claude-code",
+            "model": "claude-haiku-4-5",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "stopReason": "toolUse",
+            "timestamp": 0
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "alpha",
+            "toolName": "read",
+            "isError": false,
+            "timestamp": 0,
+            "content": [
+              {
+                "type": "text",
+                "text": "answer to alpha"
+              }
+            ]
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "beta",
+            "toolName": "read",
+            "isError": false,
+            "timestamp": 0,
+            "content": [
+              {
+                "type": "text",
+                "text": "answer to beta"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "answer to beta/answer to alpha"
+              }
+            ],
+            "api": "claude-code",
+            "provider": "claude-code",
+            "model": "claude-haiku-4-5",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "stopReason": "stop",
+            "timestamp": 0
+          },
+          {
+            "role": "user",
+            "timestamp": 0,
+            "content": "second"
+          }
+        ],
+        "tools": [
+          {
+            "name": "read",
+            "description": "Read",
+            "parameters": {
+              "type": "object",
+              "properties": {}
+            }
+          }
+        ]
+      },
+      "opts": {
+        "sessionId": "checked-session",
+        "reasoning": "low"
+      },
+      "result": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "next answer"
+          }
+        ],
+        "api": "claude-code",
+        "provider": "claude-code",
+        "model": "claude-haiku-4-5",
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        },
+        "stopReason": "stop"
+      }
+    }
+  ],
+  "wire": [
+    {
+      "generation": 1,
+      "spawn": 1,
+      "cwd": "<runtime-cwd>",
+      "args": [
+        "--print",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--effort=high",
+        "--tools=",
+        "--mcp-config",
+        "--permission-mode=bypassPermissions",
+        "--include-partial-messages",
+        "--settings",
+        "{\"autoMemoryEnabled\":false,\"claudeMdExcludes\":[\"**/CLAUDE.md\",\"**/AGENTS.md\",\"**/.claude/rules/**\"],\"includeGitInstructions\":false}",
+        "--model=claude-haiku-4-5",
+        "--strict-mcp-config",
+        "--thinking-display=summarized"
+      ]
+    },
+    {
+      "generation": 1,
+      "control": {
+        "subtype": "initialize"
+      }
+    },
+    {
+      "generation": 1,
+      "prompt": {
+        "session_id": "",
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "first"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      }
+    },
+    {
+      "generation": 1,
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    {
+      "generation": 1,
+      "parked": [
+        "beta",
+        "alpha"
+      ]
+    },
+    {
+      "generation": 1,
+      "results": [
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "answer to beta"
+            }
+          ],
+          "isError": false
+        },
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "answer to alpha"
+            }
+          ],
+          "isError": false
+        }
+      ]
+    },
+    {
+      "generation": 1,
+      "control": {
+        "subtype": "apply_flag_settings",
+        "settings": {
+          "effortLevel": "low"
+        }
+      }
+    },
+    {
+      "generation": 1,
+      "prompt": {
+        "session_id": "",
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "second"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      }
+    },
+    {
+      "generation": 1,
+      "closed": 1
+    }
+  ]
+}

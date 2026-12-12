@@ -4,24 +4,30 @@ Felan uses the installed Claude Code CLI on macOS and Linux. It does not install
 
 Felan starts the CLI without a shell and removes `NODE_OPTIONS`. By default it also removes `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL`. Set `inheritAnthropicEnvironment` to keep those credentials. The model probe does not send a user message. The CLI runs on Felan's host. For non-host workspaces Felan uses its own `claude-code/workspace` for Claude's files.
 
-Felan validates and executes its own tools. The CLI starts a stdio MCP program that connects to a private Unix socket. The bridge pairs each `tools/call` request with Felan's result by `claudecode/toolUseId`. Each server advertises a timeout of 604,800,000 ms. This does not change Felan's tool deadlines. When a steer accompanies tool results, the CLI must acknowledge it before Felan sends the results on the MCP socket. If the CLI answers a parked call itself, Felan discards that process and rebuilds the next turn from Felan's history.
+Felan validates and executes its own tools. The CLI starts a stdio MCP program that connects to a private Unix socket. The bridge pairs each `tools/call` request with Felan's result by `claudecode/toolUseId`. Each server advertises a timeout of 604,800,000 ms. This does not change Felan's tool deadlines. When a steer accompanies tool results, Felan waits for the CLI's acknowledgment before it sends the results. If the CLI rejects the steer, Felan still sends the results, ends the failed turn and rebuilds before continuing. If the CLI answers a parked call itself, Felan discards that process and rebuilds the next turn from Felan's history.
 
 ## Build and run
 
-Build both binaries from the repository root:
+Build `felan` from the repository root. The CLI starts that same executable with `--internal-claude-code-mcp` when it needs the stdio bridge.
+
+```sh
+cargo build --locked --release -p felan-cli --bin felan
+```
+
+The standalone comparison daemon still needs `felan-claude-mcp` next to it:
 
 ```sh
 cargo build --locked --release -p felan-daemon-bin -p felan-ext-claude-code --bin felan-daemon --bin felan-claude-mcp
 ```
 
-Keep `felan-claude-mcp` next to the executable that loads the provider. The program only forwards stdio to the supplied socket. A later change to the executable entry point can use `run_claude_code_mcp_stdio` directly instead of shipping a separate program.
+The extension does not start Node. It rebuilds Claude's JSONL transcript under `CLAUDE_CONFIG_DIR` when it cannot keep using the live process or resume its transcript as written. The Rust writer uses the parts of `cc-session-io` 0.4.0 that the TypeScript bridge uses. Its license is in `LICENSE.cc-session-io`.
 
-Discovery, prompts and tool calls do not use Node. The host helper still uses Node to rebuild Claude's transcript when live reuse or ordinary resume cannot continue it. The helper also writes the bridge diagnostics for history and prompt-capture failures.
+Set `CLAUDE_BRIDGE_DEBUG=1` to write `claude-bridge.log` in the active agent directory. `CLAUDE_BRIDGE_DEBUG_PATH` overrides that path. The extension forwards CLI stderr there and asks each CLI process to write its own trace in the adjacent `cc-cli-logs` directory. `CLAUDE_BRIDGE_RECORD_STREAM` appends the messages consumed by provider turns to a file you choose. Diagnostics for prompt capture and transcript verification use `claude-bridge-diag.log` in the agent directory. These files can contain private data. Review them before sharing.
 
 ## Check
 
-Run `cargo test --locked -p felan-ext-claude-code` from the repository root. Add `--features migration` from an isolated shell with Node 22.23.4 on `PATH` to replay the CLI and provider fixtures and check the history importer. Run `node crates/felan-ext-claude-code/tests/record-all.mjs` to check the current recordings against the built TypeScript package. Add `--write` to update those recordings deliberately. The recorder sets an isolated home, denies dependency installation and uses only its fake CLIs.
+Run `cargo test --locked -p felan-ext-claude-code` from the repository root. Add `--features migration` from an isolated shell with Node 22.23.4 on `PATH` to replay the CLI and provider fixtures and check the history importer. To test the internal MCP mode, set `FELAN_MCP_TEST_BIN` to the absolute path of the built `felan` binary and run `cargo test --locked -p felan-ext-claude-code felan_internal_mcp_lists_tools -- --ignored`.
 
-The current recordings cover CLI detection and status, query arguments and protocol failures, socket tools and cancellation, activation and model-cache changes, steers, a parked call, and transcript ordering. The old Agent SDK recordings remain for reference. Recorders tied to SDK internals are not part of `record-all.mjs` now that the original no longer exports those APIs.
+Run `node crates/felan-ext-claude-code/tests/record-all.mjs` to check the recordings against the built TypeScript package. Add `--write` to update those recordings. The recorder sets an isolated home, denies dependency installation and uses only its fake CLIs. See `tests/transcript-rebuild/README.md` for the file format and normalization cases. The old Agent SDK recordings remain for reference.
 
 The two daemon cases use fake CLIs and temporary stores. The packaged case is `migration/session-cases/scenarios-packaged/claude-code-worker/record.mjs`. The standalone k7b fixture runner is `migration/session-cases/scenarios-k7b/claude-code.mjs`. Pass an absolute `--daemon-cmd` to use the release Rust daemon. The k7b runner compares against the recorded original by default. To make a fresh capture, run it against the original with `--write --reference=<new temporary directory>`, then pass the same `--reference` without `--write` to compare. Run the daemon cases one at a time because they share the session comparison directory.

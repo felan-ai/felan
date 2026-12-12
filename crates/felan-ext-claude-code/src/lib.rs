@@ -4,12 +4,16 @@ mod detect;
 mod events;
 mod history;
 mod lines;
+mod logging;
 mod mcp;
+mod mcp_stdio;
 mod models;
 mod pipe;
 mod prompts;
 mod provider;
 mod query;
+mod rate_limit;
+mod rebuild;
 mod transcript;
 use async_trait::async_trait;
 use felan_extension::{
@@ -38,7 +42,7 @@ pub struct InspectionError {
     pub reason: String,
     pub installed_version: Option<String>,
 }
-pub use mcp::run_claude_code_mcp_stdio;
+pub use mcp_stdio::{ENTRY_ARG as CLAUDE_CODE_MCP_ENTRY_ARG, run_claude_code_mcp_stdio};
 
 struct Worker(Option<Arc<provider::Provider>>);
 #[async_trait]
@@ -157,7 +161,8 @@ impl Extension for ClaudeCodeExtension {
             diagnostic,
         };
         *activation.lock().unwrap() = detected(false, false, None);
-        let offered = match pipe::probe(&cli, &config).await {
+        let offered = match pipe::probe(&cli, &config, rt.storage(StorageScope::Agent).root()).await
+        {
             Ok(rows) => rows,
             Err(error) => {
                 let diagnostic = error

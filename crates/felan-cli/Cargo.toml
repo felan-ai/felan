@@ -18,6 +18,7 @@ production-target = ["felan-daemon-bin/production-target"]
 felan-acp = { path = "../felan-acp" }
 felan-client = { path = "../felan-client", features = ["trial"] }
 felan-daemon-bin = { path = "../felan-daemon-bin" }
+felan-ext-claude-code.workspace = true
 felan-json.workspace = true
 felan-protocol.workspace = true
 felan-runtime.workspace = true

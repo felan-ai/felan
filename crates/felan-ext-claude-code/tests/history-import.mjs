@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {mkdtemp, readFile, realpath, rm, writeFile} from 'node:fs/promises';
 import {createInterface} from 'node:readline';
-import {getSessionPath, rebuild, repairToolPairing} from '../helper/history.mjs';
 
 export const pkg = new URL('../../../packages/ext-claude-code/', import.meta.url);
 export const originalSessionIo = () => import(new URL('node_modules/cc-session-io/dist/index.js', pkg));
@@ -118,40 +117,31 @@ export async function recordImportCases(histories, convert) {
 
 async function replay() {
   const cases = JSON.parse(await readFile(oracle, 'utf8'));
-  await withHistoryDir(async dir => {
-    process.env.CLAUDE_CONFIG_DIR = dir;
-    const rows = createInterface({input:process.stdin, crlfDelay:Infinity})[Symbol.asyncIterator]();
-    const stages = ['conversion', 'pairing repair', 'written records'];
-    async function importHistory(converted, label) {
-      const warnings = [];
-      const id = rebuild(dir, model, converted, undefined, false, warning => warnings.push(warning));
-      assert.deepEqual(warnings, [], label);
-      return id ? normalizeRecords(await readRecords(getSessionPath(id,dir)), dir, id) : [];
-    }
-    for (const [name, {settled, toolIds, prefixes}] of Object.entries(cases)) {
-      let previous = [];
-      for (const [n, expected] of prefixes.entries()) {
-        const label = `${name}[0..${n}]`;
-        const row = await rows.next();
-        assert.ok(!row.done, `Missing ${label}`);
-        const {name:inputName, prefix, converted} = JSON.parse(row.value);
-        assert.deepEqual([inputName,prefix],[name,n]);
-        const repaired = repairToolPairing(converted);
-        assert.equal(bytes(repairToolPairing(repaired)), bytes(repaired), `Repair is not idempotent at ${label}`);
-        const records = await importHistory(converted,label);
-        for (const [i, actual] of snapshot(converted,repaired,records).entries()) {
-          assert.equal(actual,expected[i],`${label} ${stages[i]}`);
-        }
-        checkPrefix(previous, records, label);
-        if (settled.includes(n)) previous = records;
-        if (n === prefixes.length - 1) {
-          assert.equal(bytes(await importHistory(converted,label)),bytes(records),`${label} rebuild changed`);
-          if (toolIds) checkToolResults(records,toolIds);
-        }
+  const {repairToolPairing} = await originalSessionIo();
+  const rows = createInterface({input:process.stdin, crlfDelay:Infinity})[Symbol.asyncIterator]();
+  const stages = ['conversion', 'pairing repair reference', 'written records'];
+  for (const [name, {settled, toolIds, prefixes}] of Object.entries(cases)) {
+    let previous = [];
+    for (const [n, expected] of prefixes.entries()) {
+      const label = `${name}[0..${n}]`;
+      const row = await rows.next();
+      assert.ok(!row.done, `Missing ${label}`);
+      const {name:inputName, prefix, converted, cwd, resume, records:raw} = JSON.parse(row.value);
+      assert.deepEqual([inputName,prefix],[name,n]);
+      const repaired = repairToolPairing(converted);
+      assert.equal(bytes(repairToolPairing(repaired)), bytes(repaired), `Repair is not idempotent at ${label}`);
+      const records = normalizeRecords(raw, cwd, resume);
+      for (const [i, actual] of snapshot(converted,repaired,records).entries()) {
+        assert.equal(actual,expected[i],`${label} ${stages[i]}`);
+      }
+      checkPrefix(previous, records, label);
+      if (settled.includes(n)) previous = records;
+      if (n === prefixes.length - 1 && toolIds) {
+        checkToolResults(records,toolIds);
       }
     }
-    assert.ok((await rows.next()).done,'Unexpected extra import cases');
-  });
+  }
+  assert.ok((await rows.next()).done,'Unexpected extra import cases');
 }
 
 if (process.argv.includes('--replay-import')) await replay();

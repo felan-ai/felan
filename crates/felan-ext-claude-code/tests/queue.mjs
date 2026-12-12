@@ -1,67 +1,60 @@
 import assert from 'node:assert/strict';
-import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
-import {join} from 'node:path';
+import { pkg, recording, until, withCliFixture } from './legacy-cli-fixture.mjs';
 
-const dir = await mkdtemp('/tmp/felan-claude-queue-');
-const replay = process.argv.includes('--replay');
-try {
-  process.chdir(dir);
-  for (const key of ['HOME','CLAUDE_CONFIG_DIR','FELAN_AGENT_DIR','PI_CODING_AGENT_DIR']) {
-    process.env[key]=join(dir,key); await mkdir(process.env[key]);
-  }
-  delete process.env.CLAUDE_BRIDGE_DEBUG;
-  delete process.env.CLAUDE_BRIDGE_RECORD_STREAM;
-  const sdk = {
-    McpServer: class { handlers=new Map(); server={setRequestHandler:(s,h)=>this.handlers.set(s.method,h)}; },
-    CallToolRequestSchema:{method:'tools/call'}, ListToolsRequestSchema:{method:'tools/list'},
-  };
-  const tools=['alpha','beta','gamma'].map(name=>({name,description:name,parameters:{type:'object',properties:{}}}));
-  let create;
-  if (replay) {
-    const {createToolServer,makeToolMailbox}=await import('../helper/mcp-server.mjs');
-    create=()=>{
-      const queue=makeToolMailbox();
-      const server=createToolServer(sdk,'custom-tools',tools.map(t=>({...t,inputSchema:t.parameters,handler:queue.take})));
-      return {server,pending:queue.pending,delivered:queue.delivered,deliver:queue.deliver,release:queue.release};
+await withCliFixture(async ({ bridge: { __test }, configure, toolQuery }) => {
+  const { QueryContext } = await import(new URL('dist/bridge/query-state.js', pkg));
+  const tools = ['alpha', 'beta', 'gamma'].map(name => ({ name, description: name, parameters: { type: 'object', properties: {} } }));
+  const id = n => `toolu_${n}`;
+  const call = n => ({ call: { name: tools[n - 1].name, id: id(n) } });
+  const reply = n => ({ reply: id(n) });
+  const cases = {};
+  async function session(name, steps, exercise) {
+    const ctx = new QueryContext();
+    ctx.turnToolCallIds = [1, 2, 3].map(id);
+    const servers = __test.buildMcpServers(tools, ctx);
+    const { trace, release } = await configure(name, { mode: 'tool', steps });
+    const run = toolQuery(servers);
+    void run.catch(() => {});
+    const rows = [];
+    const snapshot = () => rows.push({ parked: [...ctx.pendingToolCalls.keys()], queued: [...ctx.pendingResults.keys()] });
+    const gate = key => until(async () => (await trace()).some(row => row.gate === key), `${name}/${key}`);
+    const receive = async n => {
+      const row = await until(async () => (await trace()).find(row => row.reply === id(n)), `${name}/${id(n)}`);
+      assert(!row.result.error, JSON.stringify(row));
+      rows.push(row.result);
     };
-  } else {
-    const {setClaudeAgentSdk}=await import('../../../packages/ext-claude-code/dist/sdk/runtime.js');
-    const {QueryContext}=await import('../../../packages/ext-claude-code/dist/bridge/query-state.js');
-    const {__test}=await import('../../../packages/ext-claude-code/dist/bridge/index.js');
-    setClaudeAgentSdk(sdk);
-    create=()=>{
-      const c=new QueryContext(); c.turnToolCallIds=['toolu_1','toolu_2','toolu_3'];
-      const server=Object.values(__test.buildMcpServers(tools,c))[0];
-      return {server,pending:c.pendingToolCalls,delivered:c.pendingResults,deliver:r=>__test.deliverToolResults(c,[r],null,4),release:text=>c.releasePendingToolCalls(text)};
-    };
+    const deliver = (n, isError = false) => __test.deliverToolResults(ctx, [{
+      toolCallId: id(n), content: [{ type: 'text', text: `r${n}` }], isError,
+    }], null, 4);
+    try {
+      await exercise({ snapshot, gate, release, receive, deliver, ctx });
+      await run;
+    } finally {
+      ctx.releasePendingToolCalls('Fixture finished');
+    }
+    cases[name] = rows;
   }
-  const target=new URL('./queue.json',import.meta.url), cases={};
-  function session() {
-    const q=create(), trace=[];
-    return {
-      trace,
-      snapshot(){trace.push({parked:[...q.pending.keys()],queued:[...q.delivered.keys()]});},
-      call(n){return q.server.instance.handlers.get('tools/call')({params:{name:tools[n-1].name,_meta:{'claudecode/toolUseId':`toolu_${n}`}}});},
-      deliver(n,isError){return q.deliver({toolCallId:`toolu_${n}`,content:[{type:'text',text:`r${n}`}],isError});},
-      release:q.release,
-    };
-  }
-  {
-    const q=session();
-    const one=q.call(1);q.snapshot();await q.deliver(1,false);q.snapshot();q.trace.push(await one);
-    await q.deliver(2,true);q.snapshot();q.trace.push(await q.call(2));q.snapshot();cases.mixed=q.trace;
-  }
-  {
-    const q=session();
-    const one=q.call(1), two=q.call(2);await q.deliver(1,false);q.trace.push(await one);q.snapshot();
-    await q.deliver(3,false);q.snapshot();q.release('Query ended');q.trace.push(await two);q.snapshot();cases.abandoned=q.trace;
-  }
-  {
-    const q=session();
-    const three=q.call(3),one=q.call(1),two=q.call(2);q.snapshot();
-    for (const n of [2,3,1])await q.deliver(n,false);
-    q.trace.push(...await Promise.all([one,two,three]));q.snapshot();cases.parallel=q.trace;
-  }
-  const data=JSON.stringify(cases,null,2)+'\n';
-  if(!replay&&process.argv.includes('--write'))await writeFile(target,data);else assert.equal(data,await readFile(target,'utf8'));
-} finally {process.chdir('/tmp');await rm(dir,{recursive:true,force:true});}
+
+  await session('mixed', [call(1), { wait: 'one-parked' }, reply(1), { wait: 'two-queued' }, call(2), reply(2)],
+    async ({ snapshot, gate, release, receive, deliver }) => {
+      await gate('one-parked'); snapshot();
+      await deliver(1); snapshot(); await release('one-parked'); await receive(1);
+      await gate('two-queued'); await deliver(2, true); snapshot();
+      await release('two-queued'); await receive(2); snapshot();
+    });
+  await session('abandoned', [call(1), call(2), { wait: 'parked' }, reply(1), { wait: 'complete' }, reply(2)],
+    async ({ snapshot, gate, release, receive, deliver, ctx }) => {
+      await gate('parked'); await deliver(1); await release('parked'); await receive(1); snapshot();
+      await gate('complete'); await deliver(3); snapshot();
+      ctx.releasePendingToolCalls('Query ended'); await release('complete'); await receive(2); snapshot();
+    });
+  await session('parallel', [call(3), call(1), call(2), { wait: 'all-parked' }, reply(1), reply(2), reply(3)],
+    async ({ snapshot, gate, release, receive, deliver }) => {
+      await gate('all-parked'); snapshot();
+      for (const n of [2, 3, 1]) await deliver(n);
+      await release('all-parked');
+      for (const n of [1, 2, 3]) await receive(n);
+      snapshot();
+    });
+  await recording('queue', cases, Object.keys(cases).length);
+});

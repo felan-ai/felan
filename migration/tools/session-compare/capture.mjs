@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -45,20 +45,13 @@ function insightsReport(i) {
     totalSessions, totalMessages, totalTokens, markdownCounts: counts[1],
   }) + '\n';
 }
+function claudeCodeFixtureTools(tools) {
+  const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
+  const node = quote(realpathSync(process.execPath));
+  const cli = quote(join(cases, 'fixtures', 'claude-cli.mjs'));
+  return { ...tools, claude: { script: `exec ${node} ${cli} "$@"` } };
+}
 function seedClaudeCode(i) {
-  const lock = new URL('../../../packages/ext-claude-code/src/managed/agent-sdk-package-lock.json', import.meta.url);
-  const dependencies = JSON.parse(readFileSync(lock, 'utf8')).packages[''].dependencies;
-  const version = dependencies['@anthropic-ai/claude-agent-sdk'];
-  const sdk = join(i.agent, 'storage/agent/claude-code', `agent-sdk-${version}`);
-  const suffix = process.platform === 'linux' && !process.report.getReport().header.glibcVersionRuntime ? '-musl' : '';
-  const platformPackage = `@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}${suffix}`;
-  for (const [name, packageVersion] of Object.entries({ ...dependencies, [platformPackage]: version })) {
-    const dir = join(sdk, 'node_modules', name);
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-    writeFileSync(join(dir, 'package.json'), JSON.stringify({ version: packageVersion }), { flag: 'wx' });
-  }
-  writeFileSync(join(sdk, 'node_modules', platformPackage, 'claude'), '', { flag: 'wx' });
-  copyFileSync(join(cases, 'fixtures/claude-sdk.mjs'), join(sdk, 'felan-claude-agent-sdk.mjs'));
   const config = JSON.parse(readFileSync(i.host, 'utf8'));
   config.extensions.push({ package: '@felan-ai/ext-claude-code' });
   writeFileSync(i.host, JSON.stringify(config));
@@ -96,7 +89,8 @@ export async function capture(name, cmd, host = 'm1', includeFixture = false) {
 
 export async function captureScenario(scenario, cmd, host, includeFixture = false) {
   const exportFormat = scenario.captureExport === true ? 'jsonl' : scenario.captureExport;
-  const i = isolate(exportFormat, host, scenario.tools), art = { client: [], server: [], provider: [] };
+  const tools = scenario.claudeCode ? claudeCodeFixtureTools(scenario.tools) : scenario.tools;
+  const i = isolate(exportFormat, host, tools), art = { client: [], server: [], provider: [] };
   let p, web, mcp, platform;
   try {
     i.userHost = scenario.userHost;

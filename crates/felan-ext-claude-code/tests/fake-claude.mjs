@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, writeSync } from 'node:fs';
+import { appendFileSync, existsSync, writeFileSync, writeSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -39,6 +39,10 @@ if (!flags.get('--print') || !flags.get('--verbose') || flags.get('--input-forma
   process.exit(2);
 }
 const mode = process.env.FAKE_CLAUDE_MODE;
+if (mode === 'logging') {
+  if (flags.has('--debug-file')) writeFileSync(flags.get('--debug-file'), 'Fake CLI trace\n');
+  writeSync(2, 'Fixture stderr one\r\n\nFixture stderr two\n');
+}
 if (mode === 'exit-early') {
   writeSync(2, 'Claude exited before startup\n');
   process.exit(2);
@@ -127,7 +131,7 @@ async function callTool() {
     const reply = await request('tools/call', params);
     if (reply.isError) throw new Error('Felan tool failed');
     if (mode === 'steer' && !steerAcknowledged) throw new Error('The MCP result arrived before the steer acknowledgment');
-    return steer ? `${reply.content[0].text}; steer: ${steer}` : reply.content[0].text;
+    return steer && mode !== 'steer-rejected' ? `${reply.content[0].text}; steer: ${steer}` : reply.content[0].text;
   } finally {
     shim.stdin.end();
     await responses.return();
@@ -186,6 +190,10 @@ async function receive(line) {
       case 'get_settings':
         if (!steer) throw new Error('The settings request arrived before the steer');
         if (process.env.FAKE_CLAUDE_RELEASE) await waitForFile(process.env.FAKE_CLAUDE_RELEASE);
+        if (mode === 'steer-rejected') {
+          emit({ type: 'control_response', response: { subtype: 'error', request_id, error: 'The CLI rejected the steer' } });
+          return;
+        }
         steerAcknowledged = true;
         response = {};
         break;
@@ -207,6 +215,11 @@ async function receive(line) {
   if (mode === 'malformed-control-request') { emit({ type: 'control_request', request_id: 'fixture', request: {} }); return; }
   if (mode === 'non-string-type') { publish({ type: 42 }); return; }
   if (++turns === 1) publish({ type: 'system', subtype: 'init', per_turn_effort_active: true });
+  if (mode === 'rate-limit') {
+    publish({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour', resetsAt: 1767314096 } });
+    publish({ type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['Fixture quota failure'] });
+    return;
+  }
   if (mode === 'partial-exit') {
     writeSync(2, 'CLI stopped after partial output\n');
     writeSync(1, JSON.stringify({ type: 'system', subtype: 'final-line' }));

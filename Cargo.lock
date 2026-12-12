@@ -718,6 +718,7 @@ dependencies = [
  "felan-acp",
  "felan-client",
  "felan-daemon-bin",
+ "felan-ext-claude-code",
  "felan-json",
  "felan-protocol",
  "felan-runtime",

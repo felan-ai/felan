@@ -128,7 +128,7 @@ pub struct Turn {
     blocks: HashMap<u64, Active>,
     tools: HashMap<String, String>,
     pub inherited: bool,
-    rejection: Option<Value>,
+    rejection: Option<(String, Option<String>)>,
 }
 impl Turn {
     pub fn new(model: Model, tools: &[Tool]) -> Self {
@@ -384,16 +384,20 @@ impl Turn {
             false
         }
     }
-    pub fn accept(&mut self, v: &Value, out: &EventSender, finish_result: bool) -> bool {
+    pub fn accept(
+        &mut self,
+        v: &Value,
+        out: &EventSender,
+        finish_result: bool,
+        reset_time: Option<&str>,
+    ) -> bool {
         match s(&v["type"]) {
             "result" => {
                 if let Some(mut error) = failure(v, self.inherited) {
-                    if let Some(r) = self.rejection.take() {
-                        let kind = r["rateLimitType"]
-                            .as_str()
-                            .map(|s| format!(" ({s})"))
-                            .unwrap_or_default();
-                        error = format!("Claude quota exceeded — rate limit{kind}: {error}");
+                    if let Some((kind, reset)) = self.rejection.take() {
+                        let resets = reset.map(|s| format!(" — resets {s}")).unwrap_or_default();
+                        error =
+                            format!("Claude quota exceeded — rate limit{kind}{resets}: {error}");
                     }
                     self.start(out);
                     self.fail(error, false, out);
@@ -415,8 +419,14 @@ impl Turn {
                 return true;
             }
             "rate_limit_event" => {
-                if v["rate_limit_info"]["status"] == "rejected" {
-                    self.rejection = Some(v["rate_limit_info"].clone());
+                let info = &v["rate_limit_info"];
+                if info["status"] == "rejected" {
+                    let kind = info["rateLimitType"]
+                        .as_str()
+                        .filter(|s| !s.is_empty())
+                        .map(|s| format!(" ({s})"))
+                        .unwrap_or_default();
+                    self.rejection = Some((kind, reset_time.map(str::to_owned)));
                 }
             }
             "assistant" => {

@@ -68,5 +68,60 @@
         }
       ]
     }
+  },
+  {
+    "name": "steer-rejected",
+    "notices": [],
+    "processes": [
+      {
+        "resumed": false
+      }
+    ],
+    "asked": {
+      "reason": "toolUse",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "toolu_fixture",
+          "name": "lookup",
+          "arguments": {
+            "query": "example"
+          }
+        }
+      ]
+    },
+    "result": {
+      "reason": "error",
+      "content": [],
+      "error": "The CLI rejected the steer"
+    },
+    "toolReply": {
+      "content": [
+        {
+          "type": "text",
+          "text": "local result"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "rate-limit",
+    "notices": [
+      {
+        "text": "Claude subscription rate limit reached (five_hour) — resets at 12:34:56 AM",
+        "level": "warning"
+      }
+    ],
+    "processes": [
+      {
+        "resumed": false
+      }
+    ],
+    "result": {
+      "reason": "error",
+      "content": [],
+      "error": "Claude quota exceeded — rate limit (five_hour) — resets 12:34:56 AM: Fixture quota failure"
+    }
   }
 ]

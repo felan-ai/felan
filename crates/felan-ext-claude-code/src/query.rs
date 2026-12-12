@@ -1,6 +1,7 @@
 use crate::{
     detect::{DetectedClaudeCodeCli, js_space},
     lines::Lines,
+    logging::CliLog,
     mcp::Bridge,
 };
 use felan_runtime::CancellationToken;
@@ -244,6 +245,7 @@ impl Query {
         options: &Value,
         bridge: Option<Bridge>,
         observer: Option<Observer>,
+        cli_log: Option<CliLog>,
     ) -> Result<Self, String> {
         let mcp = bridge.as_ref().map(|b| &b.config);
         let mut child = Command::new(&cli.path)
@@ -278,7 +280,14 @@ impl Query {
             input_done: AtomicBool::new(false),
         });
         let (sender, output) = mpsc::channel(4096);
-        let task = tokio::spawn(supervise(child, state.clone(), sender, bridge, observer));
+        let task = tokio::spawn(supervise(
+            child,
+            state.clone(),
+            sender,
+            bridge,
+            observer,
+            cli_log,
+        ));
         Ok(Self {
             state,
             output,
@@ -402,9 +411,12 @@ impl Drop for Query {
     }
 }
 
-async fn capture_stderr(mut pipe: ChildStderr, shared: Arc<Shared>) {
+async fn capture_stderr(mut pipe: ChildStderr, shared: Arc<Shared>, log: Option<CliLog>) {
     let mut chunk = [0; 4096];
     while let Ok(n @ 1..) = pipe.read(&mut chunk).await {
+        if let Some(log) = &log {
+            log.stderr(&String::from_utf8_lossy(&chunk[..n]));
+        }
         let mut stderr = shared.stderr.lock().unwrap();
         let count = n.min(MAX_STDERR_BYTES - stderr.len());
         stderr.extend_from_slice(&chunk[..count]);
@@ -417,9 +429,10 @@ async fn supervise(
     sender: mpsc::Sender<(Value, OwnedSemaphorePermit)>,
     _bridge: Option<Bridge>,
     observer: Option<Observer>,
+    cli_log: Option<CliLog>,
 ) {
     let stderr = child.stderr.take().expect("piped stderr");
-    let mut stderr = tokio::spawn(capture_stderr(stderr, shared.clone()));
+    let mut stderr = tokio::spawn(capture_stderr(stderr, shared.clone(), cli_log));
     let mut stdout = Lines::new(child.stdout.take().expect("piped stdout"), MAX_LINE_BYTES);
     let bytes = Arc::new(Semaphore::new(MAX_BUFFERED_BYTES));
     let mut saw_message = false;
@@ -658,7 +671,7 @@ mod tests {
                 ].map(|(k, v)| (k.into(), v.into())).into_iter().collect();
                 if let Some(mode) = case["mode"].as_str() { env.insert("FAKE_CLAUDE_MODE".into(), mode.into()); }
                 let opts = &case["options"];
-                let mut query = Query::spawn(&cli, &cwd, &env, opts, None, None).unwrap();
+                let mut query = Query::spawn(&cli, &cwd, &env, opts, None, None, None).unwrap();
                 let models = query.models(opts).await;
                 let mut rows = Vec::new();
                 let outcome = async {

@@ -1,0 +1,120 @@
+{
+  "mixed": [
+    {
+      "parked": [
+        "toolu_1"
+      ],
+      "queued": []
+    },
+    {
+      "parked": [],
+      "queued": []
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "r1"
+        }
+      ],
+      "isError": false
+    },
+    {
+      "parked": [],
+      "queued": [
+        "toolu_2"
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "r2"
+        }
+      ],
+      "isError": true
+    },
+    {
+      "parked": [],
+      "queued": []
+    }
+  ],
+  "abandoned": [
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "r1"
+        }
+      ],
+      "isError": false
+    },
+    {
+      "parked": [
+        "toolu_2"
+      ],
+      "queued": []
+    },
+    {
+      "parked": [
+        "toolu_2"
+      ],
+      "queued": [
+        "toolu_3"
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "Query ended"
+        }
+      ]
+    },
+    {
+      "parked": [],
+      "queued": []
+    }
+  ],
+  "parallel": [
+    {
+      "parked": [
+        "toolu_3",
+        "toolu_1",
+        "toolu_2"
+      ],
+      "queued": []
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "r1"
+        }
+      ],
+      "isError": false
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "r2"
+        }
+      ],
+      "isError": false
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "r3"
+        }
+      ],
+      "isError": false
+    },
+    {
+      "parked": [],
+      "queued": []
+    }
+  ]
+}

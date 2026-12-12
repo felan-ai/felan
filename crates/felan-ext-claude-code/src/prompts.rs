@@ -161,6 +161,10 @@ pub struct Prompts {
     captures: Mutex<Captures>,
 }
 impl Prompts {
+    pub(crate) fn len(&self) -> usize {
+        self.captures.lock().unwrap().keys.len()
+    }
+
     pub(crate) fn record(&self, key: String, options: PromptOptions, source: &'static str) {
         self.captures.lock().unwrap().record(key, options, source);
     }

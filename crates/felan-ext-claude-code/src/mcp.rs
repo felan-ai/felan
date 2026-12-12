@@ -246,6 +246,22 @@ mod unix {
     impl Bridge {
         pub(crate) fn start(tools: &[Value], mailbox: Arc<Mailbox>) -> Result<Self, String> {
             let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            Self::for_exe(tools, mailbox, &exe)
+        }
+
+        pub(super) fn for_exe(
+            tools: &[Value],
+            mailbox: Arc<Mailbox>,
+            exe: &Path,
+        ) -> Result<Self, String> {
+            if exe.file_name().is_some_and(|name| name == "felan") {
+                return Self::with_shim(
+                    tools,
+                    mailbox,
+                    exe,
+                    Some(crate::CLAUDE_CODE_MCP_ENTRY_ARG),
+                );
+            }
             let path = exe.with_file_name("felan-claude-mcp");
             #[cfg(test)]
             let path = exe
@@ -255,13 +271,14 @@ mod unix {
             if !path.is_file() {
                 return Err("The felan-claude-mcp executable must be installed beside Felan to use tools with Claude Code.".into());
             }
-            Self::with_shim(tools, mailbox, &path)
+            Self::with_shim(tools, mailbox, &path, None)
         }
 
         pub(super) fn with_shim(
             tools: &[Value],
             mailbox: Arc<Mailbox>,
             program: &Path,
+            mode: Option<&str>,
         ) -> Result<Self, String> {
             let tools = Arc::new(catalog(tools)?);
             let mut temp = std::env::temp_dir();
@@ -282,7 +299,12 @@ mod unix {
                 .map_err(|e| e.to_string())?;
             let socket = directory.path().join("0.sock");
             let listener = UnixListener::bind(&socket).map_err(|e| e.to_string())?;
-            let config = json!({"mcpServers":{NAME:{"type":"stdio","command":program,"args":[socket],"timeout":TIMEOUT_MS}}});
+            let mut args = Vec::new();
+            if let Some(mode) = mode {
+                args.push(json!(mode));
+            }
+            args.push(json!(socket));
+            let config = json!({"mcpServers":{NAME:{"type":"stdio","command":program,"args":args,"timeout":TIMEOUT_MS}}});
             let task = tokio::spawn(serve(listener, tools, mailbox));
             Ok(Self {
                 config,
@@ -400,29 +422,6 @@ impl Bridge {
     }
 }
 
-/// Forward one Claude Code MCP stdio connection to the daemon's private socket.
-pub fn run_claude_code_mcp_stdio(socket: &std::path::Path) -> std::io::Result<()> {
-    #[cfg(unix)]
-    {
-        use std::{io, net::Shutdown, os::unix::net::UnixStream};
-        let mut output = UnixStream::connect(socket)?;
-        let mut input = output.try_clone()?;
-        std::thread::spawn(move || {
-            let _ = io::copy(&mut io::stdin().lock(), &mut input);
-            let _ = input.shutdown(Shutdown::Write);
-        });
-        io::copy(&mut output, &mut io::stdout().lock())?;
-        Ok(())
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = socket;
-        Err(std::io::Error::other(
-            "Claude Code in Felan supports macOS and Linux only.",
-        ))
-    }
-}
-
 #[cfg(all(test, unix))]
 mod tests {
     use super::{unix::Bridge, *};
@@ -442,6 +441,7 @@ mod tests {
             recorded["tools"].as_array().unwrap(),
             mailbox.clone(),
             Path::new("unused"),
+            None,
         )
         .unwrap();
         let config = &bridge.config["mcpServers"][NAME];
@@ -481,5 +481,74 @@ mod tests {
         drop(bridge);
         assert!(!directory.exists());
         assert!(lines.next().await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    #[ignore = "requires a separately built felan binary via FELAN_MCP_TEST_BIN"]
+    async fn felan_internal_mcp_lists_tools() {
+        use std::{process::Stdio, time::Duration};
+        use tokio::{io::AsyncReadExt, process::Command};
+
+        let exe = PathBuf::from(std::env::var_os("FELAN_MCP_TEST_BIN").unwrap());
+        assert!(exe.is_absolute());
+        let recorded = felan_json::parse(include_str!("../tests/cli-mcp.json")).unwrap();
+        let bridge = Bridge::for_exe(
+            recorded["tools"].as_array().unwrap(),
+            Arc::new(Mailbox::default()),
+            &exe,
+        )
+        .unwrap();
+        let config = &bridge.config["mcpServers"][NAME];
+        assert_eq!(config["command"], json!(exe));
+        let cases = recorded["cases"].as_array().unwrap();
+        let index = cases
+            .iter()
+            .position(|step| step["request"]["method"] == "tools/list")
+            .unwrap();
+        let dir = tempfile::tempdir_in("/tmp").unwrap();
+        let mut child = Command::new(&exe)
+            .args(
+                config["args"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|arg| arg.as_str().unwrap()),
+            )
+            .env_clear()
+            .env("HOME", dir.path())
+            .env("TMPDIR", dir.path())
+            .env("FELAN_AGENT_DIR", dir.path())
+            .env("FELAN_DEPENDENCY_INSTALLS", "deny")
+            .current_dir(dir.path())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        let wire = tokio::time::timeout(Duration::from_secs(30), async {
+            let mut input = child.stdin.take().unwrap();
+            let request = felan_json::to_string(&cases[index]["request"]);
+            input
+                .write_all(format!("{request}\n").as_bytes())
+                .await
+                .unwrap();
+            drop(input);
+            let mut wire = String::new();
+            child
+                .stdout
+                .take()
+                .unwrap()
+                .read_to_string(&mut wire)
+                .await
+                .unwrap();
+            assert!(child.wait().await.unwrap().success());
+            wire
+        })
+        .await
+        .unwrap();
+        assert_eq!(
+            wire.trim_end(),
+            felan_json::to_string(&cases[index + 1]["response"])
+        );
     }
 }
