@@ -84,26 +84,50 @@ async fn replay(case: &Value) {
         case["responses"].as_array().unwrap().clone(),
     ));
     let mut model: Model = serde_json::from_value(case["model"].clone()).unwrap();
-    model.base_url = format!("http://{address}/v1");
     let context: Context = serde_json::from_value(case["context"].clone()).unwrap();
     let mut options: StreamOptions = serde_json::from_value(case["options"].clone()).unwrap();
+    let hook_models = case
+        .get("hookModels")
+        .map(|_| Arc::new(Mutex::new(Vec::new())));
+    if hook_models.is_some() {
+        let encoded = felan_json::serialize(&model).unwrap();
+        assert_eq!(felan_json::parse(&encoded).unwrap(), case["model"]);
+    }
+    model.base_url = format!("http://{address}/v1");
     let statuses = Arc::new(Mutex::new(Vec::new()));
     let chunks = Arc::new(Mutex::new(Vec::new()));
+    let record_model = {
+        let hook_models = hook_models.clone();
+        let expected = hook_models.as_ref().map(|_| model.clone());
+        move |hook: &str, model: &Model| {
+            if let Some(log) = &hook_models {
+                assert_eq!(Some(model), expected.as_ref());
+                log.lock()
+                    .unwrap()
+                    .push(json!({"hook":hook,"rank":model.rank,"label":model.label}));
+            }
+        }
+    };
     let log = statuses.clone();
-    options.on_response = Some(Arc::new(move |status, _, _| {
+    let record_response = record_model.clone();
+    options.on_response = Some(Arc::new(move |status, _, model| {
+        record_response("response", &model);
         log.lock().unwrap().push(status);
         Box::pin(async { Ok(()) })
     }));
     let log = chunks.clone();
-    options.on_provider_stream_event = Some(Arc::new(move |chunk, _| {
+    let record_chunk = record_model.clone();
+    options.on_provider_stream_event = Some(Arc::new(move |chunk, model| {
+        record_chunk("chunk", &model);
         log.lock().unwrap().push(chunk);
         Box::pin(async { Ok(()) })
     }));
-    if let Some(payload) = case.get("payloadOverride") {
-        let payload = payload.clone();
-        options.on_payload = Some(Arc::new(move |_, _| {
+    let payload = case.get("payloadOverride").cloned();
+    if payload.is_some() || hook_models.is_some() {
+        options.on_payload = Some(Arc::new(move |_, model| {
+            record_model("payload", &model);
             let payload = payload.clone();
-            Box::pin(async move { Ok(Some(payload)) })
+            Box::pin(async move { Ok(payload) })
         }));
     }
     options
@@ -213,6 +237,13 @@ async fn replay(case: &Value) {
         case["events"].as_array().unwrap().len(),
         "number of events for {name}"
     );
+    if let Some(hook_models) = hook_models {
+        assert_eq!(
+            hook_models.lock().unwrap().as_slice(),
+            case["hookModels"].as_array().unwrap().as_slice(),
+            "model metadata in hooks for {name}"
+        );
+    }
     for (i, (a, e)) in events
         .iter()
         .zip(case["events"].as_array().unwrap())

@@ -20,7 +20,7 @@ The pinned Google Auth library ignores `token_uri` in standard service-account a
 
 ## Record and check
 
-Use Node 22.23.4 and the installed Pi 1.8.0 package. From the root of this worktree, run:
+Use Node 22.23.4 and the installed Pi 1.10.0 package. From the root of this worktree, run:
 
 ```sh
 scratch=$(mktemp -d /tmp/felan-google-record.XXXXXX)

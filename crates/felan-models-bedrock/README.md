@@ -17,7 +17,7 @@ SigV4 uses `ring` for SHA-256 and HMAC. `Bedrock::with_clock` supplies a clock f
 
 ## Record and check
 
-From this crate, run `node tests/generate.mjs` with Node 22.23.4 and the installed Pi 1.8.0 package. The script runs Pi's original adapter with synthetic credentials and temporary AWS profile files. Its loopback listener uses port `39597`. The SDK resolves and signs the original endpoint. The script changes the socket address to loopback after signing, so it captures the resolved host, path, body and signature without contacting AWS. The script fixes the date and SDK invocation ID. Do not edit the recording by hand.
+From this crate, run `node tests/generate.mjs` with Node 22.23.4 and the installed Pi 1.10.0 package. The script runs Pi's original adapter with synthetic credentials and temporary AWS profile files. Its loopback listener uses port `39597`. The SDK resolves and signs the original endpoint. The script changes the socket address to loopback after signing, so it captures the resolved host, path, body and signature without contacting AWS. The script fixes the date and SDK invocation ID. Do not edit the recording by hand.
 
 From the repository root, run:
 
@@ -29,12 +29,13 @@ cargo-clippy clippy -p felan-models-bedrock --offline --all-targets -- -D warnin
 cargo test -p felan-models-bedrock --offline -- --nocapture
 ```
 
-Replay does not invoke Node. The 321 cases include 206 catalog models, 320 HTTP requests and 818 assistant events. `basic` checks the default identity. `identity version override` checks the detailed version in both user agent headers and in the SigV4 signature. Replay compares the method, resolved host, path, signed headers and exact body bytes. It checks payload hook input and key order, response headers, provider chunks, push-time assistant events and the final message. Only elapsed time, the OS token in the unsigned `User-Agent` and reqwest's default `Accept: */*` differ in the comparison. The test checks that `Accept` has exactly that transport default when the original has no `Accept` header. An explicit `Accept` header remains part of the exact signed comparison.
+Replay does not invoke Node. The 326 cases include 211 catalog models, 325 HTTP requests and 828 assistant events. `basic` checks the default identity. `identity version override` checks the detailed version in both user agent headers and in the SigV4 signature. Replay compares the method, resolved host, path, signed headers and exact body bytes. It checks payload hook input and key order, response headers, provider chunks, push-time assistant events and the final message. Only elapsed time, the OS token in the unsigned `User-Agent` and reqwest's default `Accept: */*` differ in the comparison. The test checks that `Accept` has exactly that transport default when the original has no `Accept` header. An explicit `Accept` header remains part of the exact signed comparison.
 
 The cases cover transcript collapse and tool results, foreign history with synthetic missing results, user and tool-result images, Claude caching and thinking, GPT and gpt-oss effort, Kimi and GLM mappings, and both catalog compatibility flags. The response scripts cover parallel and unfinished tools, redacted reasoning, usage and pricing, stop reasons, malformed frames, disconnects, aborts, and pre-stream retries.
 
 ## Limits and differences
 
+- Pi rejects a custom JavaScript `fetch` before sending a request. Rust still accepts an injected `reqwest::Client`.
 - Rust uses reqwest and native TLS with HTTP/1.1. Pi uses the SDK's HTTP/2 handler by default and switches to HTTP/1.1 for proxies or `AWS_BEDROCK_FORCE_HTTP1=1`. HTTP/2-only endpoints and live TLS were not tested. No redirects are followed by the default client. OS, TCP, proxy and TLS error details can differ from Node's.
 - Standard HTTP retry uses `AWS_MAX_ATTEMPTS` or profile `max_attempts`. Both adapters ignore `StreamOptions::max_retries` for this API. Rust does not implement the SDK's adaptive retry mode or every SDK error classification, endpoint rule, profile feature or date format for `Retry-After`. It limits HTTP error bodies to 1 MiB and event-stream messages to 16 MiB with at most 128 KiB of headers.
 - Typed Rust history cannot carry an isolated UTF-16 surrogate or every malformed JavaScript record. Payload replacement supports the tested Converse command fields. It is not a full SDK model validator for arbitrary nested overrides. Very large incremental tool arguments use the shared Rust argument parser's work limit. Snapshot text uses the shared Rust buffer instead of depending on later mutations of a JavaScript message object.

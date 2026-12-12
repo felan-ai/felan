@@ -183,7 +183,12 @@ fn custom_agent(identity: &Value) -> String {
     }
     format!(
         "pi/{}",
-        escape(identity["version"].as_str().unwrap_or("1.8.0"), false)
+        escape(
+            identity["version"]
+                .as_str()
+                .unwrap_or(felan_models::PI_AI_VERSION),
+            false
+        )
     )
 }
 

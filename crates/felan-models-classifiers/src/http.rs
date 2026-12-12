@@ -194,7 +194,9 @@ impl Post<'_> {
         let default_agent = || {
             format!(
                 "pi/{} ({}; rust; {})",
-                identity["version"].as_str().unwrap_or("1.8.0"),
+                identity["version"]
+                    .as_str()
+                    .unwrap_or(felan_models::PI_AI_VERSION),
                 std::env::consts::OS,
                 std::env::consts::ARCH
             )

@@ -39,6 +39,8 @@ pub struct ProviderModel {
     #[serde(default)]
     pub output: Vec<String>,
     pub context_window: Option<f64>,
+    pub rank: Option<f64>,
+    pub label: Option<String>,
     pub cost: ModelCost,
     #[serde(default)]
     pub headers: IndexMap<String, String>,

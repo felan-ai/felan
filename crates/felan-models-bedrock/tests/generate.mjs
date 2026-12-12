@@ -37,7 +37,7 @@ try {
     ["api/bedrock-converse-stream.js", "utils/transcript.js", "utils/event-stream.js", "utils/version.js"].map((p) => import(new URL(p, pi))),
   ).catch((error) => {
     if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
-    console.log("Skipping regeneration: Pi 1.8.0 or a runtime dependency is missing.");
+    console.log("Skipping regeneration: Pi 1.10.0 or a runtime dependency is missing.");
     return [];
   });
   if (stream) await record(stream, streamSimple, normalizeContext, EventStream, PI_AI_VERSION);
@@ -55,7 +55,7 @@ try {
 }
 
 async function record(stream, streamSimple, normalizeContext, EventStream, PI_AI_VERSION) {
-  assert.equal(PI_AI_VERSION, "1.8.0");
+  assert.equal(PI_AI_VERSION, "1.10.0");
   assert.equal(process.version, "v22.23.4");
   const awsFiles = {
     config: "[default]\nregion=eu-west-1\n[profile fixture]\nregion=ap-south-1\naws_access_key_id=CONFIGKEY\naws_secret_access_key=config-secret\n[profile configonly]\nregion=ca-central-1\naws_access_key_id=CONFIGONLY\naws_secret_access_key=config-only-secret\n",
@@ -298,6 +298,13 @@ async function record(stream, streamSimple, normalizeContext, EventStream, PI_AI
   });
   server.listen(port, "127.0.0.1");
   await once(server, "listening");
+  active = { events: [], requests: [], responses: [] };
+  const customFetch = await stream({ ...model, baseUrl: `http://127.0.0.1:${port}/proxy` }, { messages: [] }, {
+    apiKey: "fixture-key", fetch: () => assert.fail("Bedrock called the custom fetch"),
+  }).result();
+  assert.equal(customFetch.stopReason, "error");
+  console.log(`Original custom fetch error: ${customFetch.errorMessage}`);
+  assert.equal(active.requests.length, 0);
   for (const c of cases) {
     active = c;
     const ambient = c.ambient ?? {};

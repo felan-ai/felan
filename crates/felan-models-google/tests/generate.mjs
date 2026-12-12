@@ -16,12 +16,12 @@ const modules = await Promise.all([
   ...apis.map((api) => `api/${api}.js`), "utils/transcript.js", "utils/event-stream.js", "utils/version.js",
 ].map((path) => import(new URL(path, pi)))).catch((error) => {
   if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
-  console.error("Skipping regeneration: Pi 1.8.0 or a runtime dependency is missing.");
+  console.error("Skipping regeneration: Pi 1.10.0 or a runtime dependency is missing.");
   process.exit(0);
 });
 const [gemini, vertex, { normalizeContext }, { EventStream }, { PI_AI_VERSION }] = modules;
 assert.equal(process.version, "v22.23.4");
-assert.equal(PI_AI_VERSION, "1.8.0");
+assert.equal(PI_AI_VERSION, "1.10.0");
 const requirePi = createRequire(await realpath(new URL("api/google-vertex.js", pi)));
 const requireSdk = createRequire(requirePi.resolve("@google/genai"));
 const requireAuth = createRequire(requireSdk.resolve("google-auth-library"));

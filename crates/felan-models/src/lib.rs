@@ -24,3 +24,5 @@ pub use stream::*;
 pub use tokio_util::sync::CancellationToken;
 pub use transport::OpenAiCompletions;
 pub use types::*;
+
+pub const PI_AI_VERSION: &str = "1.10.0";

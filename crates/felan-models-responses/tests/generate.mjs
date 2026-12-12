@@ -11,12 +11,12 @@ try {
   await access(new URL("api/openai-responses.js", pi));
 } catch {
   console.error(
-    "Skipping regeneration: Pi 1.8.0 is not installed. Rust replay uses matrix.json.",
+    "Skipping regeneration: Pi 1.10.0 is not installed. Rust replay uses matrix.json.",
   );
   process.exit(0);
 }
 const { PI_AI_VERSION } = await import(new URL("utils/version.js", pi));
-assert.equal(PI_AI_VERSION, "1.8.0");
+assert.equal(PI_AI_VERSION, "1.10.0");
 const check = process.argv.includes("--check");
 async function save(name, contents) {
   const file = new URL(name, import.meta.url);

@@ -8,7 +8,7 @@ const pi = new URL(
   import.meta.url,
 );
 const { PI_AI_VERSION } = await import(new URL("utils/version.js", pi));
-assert.equal(PI_AI_VERSION, "1.8.0");
+assert.equal(PI_AI_VERSION, "1.10.0");
 assert.equal(process.version, "v22.23.4");
 const matrix = JSON.parse(await readFile(new URL("matrix.json", import.meta.url), "utf8"));
 const cases = [];

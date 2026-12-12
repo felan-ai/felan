@@ -278,7 +278,7 @@ async fn codex_stream_options_reach_the_http_request() {
 }
 
 #[test]
-#[ignore = "checks the recordings against Pi 1.8.0 and Node 22.23.4"]
+#[ignore = "checks the recordings against Pi 1.10.0 and Node 22.23.4"]
 fn references_match_live_pi() {
     for (script, args) in [
         ("generate.mjs", &[][..]),

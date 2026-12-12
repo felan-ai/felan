@@ -12,12 +12,12 @@ try {
   await access(new URL("dist/api/openai-codex-responses.js", pi));
 } catch {
   console.error(
-    "Skipping WebSocket regeneration: Pi 1.8.0 is not installed. Rust replay uses websocket.json.",
+    "Skipping WebSocket regeneration: Pi 1.10.0 is not installed. Rust replay uses websocket.json.",
   );
   process.exit(0);
 }
 const { PI_AI_VERSION } = await import(new URL("dist/utils/version.js", pi));
-assert.equal(PI_AI_VERSION, "1.8.0");
+assert.equal(PI_AI_VERSION, "1.10.0");
 assert.equal(process.versions.node, "22.23.4");
 const worker = process.argv.includes("--worker");
 let workerTransport;

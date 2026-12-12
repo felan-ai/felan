@@ -4,14 +4,14 @@ import { access, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 
 const pi = new URL('../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/', import.meta.url);
-assert.equal(JSON.parse(await readFile(new URL('../package.json', pi), 'utf8')).version, '1.8.0');
+assert.equal(JSON.parse(await readFile(new URL('../package.json', pi), 'utf8')).version, '1.10.0');
 const selection = new URL('../../../apps/felan/dist/providers/classifier.js', import.meta.url);
 const runtime = new URL('../../../packages/agent-core/dist/classifier/pi-classifier.js', import.meta.url);
 const load = (path) => import(new URL(path, pi));
 try {
   for (const url of [new URL('api/typesafe-system-one.js', pi), new URL('api/llama-cpp-classify.js', pi), selection, runtime]) await access(url);
 } catch {
-  throw new Error('Built Felan modules and Pi 1.8.0 are required to record these cases.');
+  throw new Error('Built Felan modules and Pi 1.10.0 are required to record these cases.');
 }
 assert.equal(process.versions.node, '22.23.4');
 const typesafe = (await load('api/typesafe-system-one.js')).classify;
@@ -106,9 +106,11 @@ const cf = all.find((m) => m.id === '@cf/cloudflare/clef');
 const jevCf = all.find((m) => m.id === 'typesafe/jev' && m.provider === cf.provider);
 const ai = all.find((m) => m.provider === 'openai' && m.type === 'classifier');
 const im = all.find((m) => m.api === 'openrouter-chat-images');
-const imageEndpoint = all.find((m) => m.api === 'openrouter-images');
+const imageEndpoint = all.find((m) => m.api === 'openrouter-images' && m.id === 'black-forest-labs/flux-3-image');
 const radiusDecision = all.find((m) => m.api === 'pi-decision' && m.input.includes('image'));
-const radiusImage = all.find((m) => m.api === 'pi-image' && m.input.includes('image'));
+const radiusImage = all.find((m) => m.api === 'pi-image' && m.id === 'gemini-nano-banana-3');
+assert.ok(radiusImage?.cost.imageOutput > 0);
+assert.ok(radiusImage.input.includes('image'));
 const radius = providers.find((p) => p.id === 'radius');
 const openrouter = providers.find((p) => p.id === 'openrouter');
 const key = { type: 'api_key', key: 'synthetic-key' };

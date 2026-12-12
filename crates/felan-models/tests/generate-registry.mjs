@@ -18,7 +18,7 @@ try {
   const { PI_AI_VERSION } = await import(
     "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/version.js"
   );
-  assert.equal(PI_AI_VERSION, "1.8.0");
+  assert.equal(PI_AI_VERSION, "1.10.0");
   const { ModelRuntime } = await import(core + "model-runtime.js");
   const { ModelRegistry } = await import(core + "model-registry.js");
   const { ModelsConfigSchema } = await import(core + "model-config.js");

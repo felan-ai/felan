@@ -267,7 +267,9 @@ pub(crate) fn headers(
 ) -> Result<HeaderMap, String> {
     let mut h = HeaderMap::new();
     let (os, platform, arch) = platform();
-    let vers = o.identity["version"].as_str().unwrap_or("1.8.0");
+    let vers = o.identity["version"]
+        .as_str()
+        .unwrap_or(felan_models::PI_AI_VERSION);
     let ua = &o.identity["userAgent"];
     let ua = if ua == "short" {
         "pi".into()

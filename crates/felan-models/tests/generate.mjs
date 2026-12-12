@@ -14,7 +14,7 @@ import {
   parsePiUsage,
   postJsonRequest,
 } from "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/api/json-request.js";
-assert.equal(PI_AI_VERSION, "1.8.0");
+assert.equal(PI_AI_VERSION, "1.10.0");
 for (
   const key of [
     "OPENAI_API_KEY",
@@ -151,6 +151,8 @@ add("unicode-text-usage", {
     },
   }),
 ]);
+add("model-metadata-in-hooks", { messages: [user("Metadata fixture")] },
+  [ok], {}, { rank: -1.5, label: "fixture label" });
 add("interleaved-tool-deltas", { tools: [tool], messages: [user("find")] }, [
   sse(
     choice(del(1, "b", "lookup", '{"filter":{"tags":["α')),
@@ -647,16 +649,29 @@ try {
     };
     c.statuses = [];
     c.chunks = [];
+    const hookModels = c.model.rank === undefined ? undefined : [];
+    if (hookModels) c.hookModels = hookModels;
+    const hookModel = hookModels && structuredClone(target);
+    const recordModel = (hook, model) => {
+      if (!hookModels) return;
+      assert.deepEqual(model, hookModel);
+      hookModels.push({ hook, rank: model.rank, label: model.label });
+    };
     const opts = {
       ...c.options,
       signal: c.controller.signal,
-      onResponse: ({ status }) => {
+      onResponse: ({ status }, model) => {
+        recordModel("response", model);
         c.statuses.push(status);
       },
-      onProviderStreamEvent: (chunk) => {
+      onProviderStreamEvent: (chunk, model) => {
+        recordModel("chunk", model);
         c.chunks.push(chunk);
       },
-      onPayload: () => c.payloadOverride,
+      onPayload: (_, model) => {
+        recordModel("payload", model);
+        return c.payloadOverride;
+      },
     };
     if (c.jsonBody) {
       c.jsonResult = await postJsonRequest(

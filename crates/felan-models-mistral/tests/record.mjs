@@ -8,7 +8,7 @@ const load = (path) => import(new URL(path, pi));
 try {
   await access(new URL("api/mistral-conversations.js", pi));
 } catch {
-  console.log("Skipping regeneration: Pi 1.8.0 is not installed. Rust replay uses matrix.jsonl.");
+  console.log("Skipping regeneration: Pi 1.10.0 is not installed. Rust replay uses matrix.jsonl.");
   process.exit(0);
 }
 const [{ stream, streamSimple }, { normalizeContext }, { EventStream }, { PI_AI_VERSION },
@@ -16,7 +16,7 @@ const [{ stream, streamSimple }, { normalizeContext }, { EventStream }, { PI_AI_
   "api/mistral-conversations.js", "utils/transcript.js", "utils/event-stream.js", "utils/version.js",
   "auth/resolve.js", "providers/mistral.js",
 ].map(load));
-assert.equal(PI_AI_VERSION, "1.8.0");
+assert.equal(PI_AI_VERSION, "1.10.0");
 assert.equal(process.version, "v22.23.4");
 
 const base = {
@@ -188,6 +188,13 @@ add("interrupted transport after a complete event", { responses: [{ status: 200,
 const catalog = JSON.parse(await readFile(new URL("../../felan-catalog/data/catalog.json", import.meta.url), "utf8"));
 const models = catalog.providers.flatMap((provider) => provider.models).filter(({ api }) => api === base.api);
 assert.ok(models.length > 0);
+const glm = models.find(({ id }) => id === "zai-glm-5-4");
+assert.ok(glm?.input.includes("image"));
+add("catalog zai-glm-5-4 image input", {
+  model: { ...glm, baseUrl: base.baseUrl },
+  context: { messages: [user([text("Describe the image."), image])] },
+  responses: reply(chunk({ content: "An image." }, "stop", { usage: { prompt_tokens: 120, completion_tokens: 8 } })),
+});
 for (const model of models) {
   for (const reasoning of model.reasoning ? [undefined, "off", "minimal", "low", "medium", "high", "xhigh", "max"] : [undefined, "high"]) {
     add(`catalog ${model.id} ${reasoning ?? "default"}`, { model: { ...model, baseUrl: base.baseUrl }, options: { reasoning }, context: { ...plain, messages: [...plain.messages, user([image])], tools: [tool] } });

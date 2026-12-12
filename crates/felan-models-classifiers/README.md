@@ -1,6 +1,6 @@
 # Classifier and image adapters
 
-`ModelsClient` sends one-shot classifier and image requests using Pi 1.8.0's adapters. It does not own credentials, read settings, or register tools.
+`ModelsClient` sends one-shot classifier and image requests using Pi 1.10.0's adapters. It does not own credentials, read settings, or register tools.
 
 `classify` takes the state, typed questions and optional base64 image inputs. It returns answers, usage, the provider response ID when available, and a stop reason. Use `RuntimeClassifier` for `felan_runtime::Classifier`. It checks input limits, splits oversized sets of questions, resolves current credentials before each batch, and redacts provider errors. The runtime trait takes JSON state and questions only. It retains boolean probabilities, choice probabilities and confidence. It cannot pass attached images or return a response ID, cache token counts, or fractional token counts. The lower-level adapter supports the three System One image encodings and Decisions image data URLs. `SystemOneCompat` sets the encoding and the experimental TypeSafe header. Callers can override or remove that header through `RequestOptions`.
 
@@ -23,7 +23,7 @@ Llama fallback models already use the local classifier path once the host adds t
 
 ## Record and check
 
-Run these commands from the repository root with Node.js 22.23.4, the installed Pi 1.8.0 package, and the already built Felan TypeScript modules:
+Run these commands from the repository root with Node.js 22.23.4, the installed Pi 1.10.0 package, and the already built Felan TypeScript modules:
 
 ```sh
 sh crates/felan-models-classifiers/tests/regenerate.sh

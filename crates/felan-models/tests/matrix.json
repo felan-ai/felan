@@ -56,7 +56,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -351,6 +351,306 @@
     }
   },
   {
+    "name": "model-metadata-in-hooks",
+    "model": {
+      "id": "chat/test",
+      "name": "Test",
+      "api": "openai-completions",
+      "provider": "local",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 128000,
+      "maxTokens": 16384,
+      "cost": {
+        "input": 1.75,
+        "output": 4.5,
+        "cacheRead": 0.25,
+        "cacheWrite": 2
+      },
+      "baseUrl": "http://localhost/v1",
+      "rank": -1.5,
+      "label": "fixture label"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "Metadata fixture",
+          "timestamp": 12
+        }
+      ]
+    },
+    "options": {
+      "apiKey": "fixture-only",
+      "maxRetries": 0
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "data: {\"id\":\"resp-1\",\"choices\":[{\"delta\":{\"content\":\"yes\"},\"finish_reason\":\"stop\"}]}\r\n\r\ndata: [DONE]\r\n\r\n"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "host": "127.0.0.1:<port>",
+          "connection": "keep-alive",
+          "accept": "application/json",
+          "x-stainless-retry-count": "0",
+          "x-stainless-lang": "js",
+          "x-stainless-package-version": "7.59.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v22.23.4",
+          "authorization": "Bearer fixture-only",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
+          "content-type": "application/json",
+          "accept-language": "*",
+          "sec-fetch-mode": "cors",
+          "accept-encoding": "gzip, deflate",
+          "content-length": "177"
+        },
+        "body": "{\"model\":\"chat/test\",\"messages\":[{\"role\":\"user\",\"content\":\"Metadata fixture\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"store\":false,\"max_completion_tokens\":16384}"
+      }
+    ],
+    "events": [
+      {
+        "type": "start",
+        "partial": {
+          "role": "assistant",
+          "content": [],
+          "api": "openai-completions",
+          "provider": "local",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "pending",
+          "timestamp": 0
+        }
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0,
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "local",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "yes",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "yes"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "local",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "yes",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "yes"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "local",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "done",
+        "reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "yes"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "local",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop",
+          "durationMs": 0
+        }
+      }
+    ],
+    "statuses": [
+      200
+    ],
+    "chunks": [
+      {
+        "id": "resp-1",
+        "choices": [
+          {
+            "delta": {
+              "content": "yes"
+            },
+            "finish_reason": "stop"
+          }
+        ]
+      }
+    ],
+    "hookModels": [
+      {
+        "hook": "payload",
+        "rank": -1.5,
+        "label": "fixture label"
+      },
+      {
+        "hook": "response",
+        "rank": -1.5,
+        "label": "fixture label"
+      },
+      {
+        "hook": "chunk",
+        "rank": -1.5,
+        "label": "fixture label"
+      }
+    ],
+    "final": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "yes"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "local",
+      "model": "chat/test",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 0,
+      "responseId": "resp-1",
+      "rawStopReason": "stop",
+      "durationMs": 0
+    }
+  },
+  {
     "name": "interleaved-tool-deltas",
     "model": {
       "id": "chat/test",
@@ -439,7 +739,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -1185,7 +1485,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -1569,7 +1869,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -1923,7 +2223,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "x-model": "yes",
           "x-mode": "request",
           "session_id": "session-a",
@@ -2401,7 +2701,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -2676,7 +2976,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -2835,7 +3135,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -2994,7 +3294,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -3155,7 +3455,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -3316,7 +3616,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -3477,7 +3777,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -3752,7 +4052,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -4046,7 +4346,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -4284,7 +4584,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -4405,7 +4705,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -4526,7 +4826,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -4660,7 +4960,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -4684,7 +4984,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -5058,7 +5358,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -5908,7 +6208,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -6274,7 +6574,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -6616,7 +6916,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -7022,7 +7322,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -7329,7 +7629,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -7638,7 +7938,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -7944,7 +8244,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -8069,7 +8369,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -8190,7 +8490,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -8473,7 +8773,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -8754,7 +9054,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -9030,7 +9330,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -9314,7 +9614,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -9807,7 +10107,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -10121,7 +10421,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -10486,7 +10786,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "http-referer": "https://example.invalid/",
           "x-openrouter-title": "Fixture",
           "x-openrouter-categories": "test",
@@ -10908,7 +11208,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -11202,7 +11502,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -11496,7 +11796,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -11790,7 +12090,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -12084,7 +12384,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -12378,7 +12678,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -12672,7 +12972,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -12947,7 +13247,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -13133,7 +13433,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -13443,7 +13743,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -13720,7 +14020,7 @@
         "headers": {
           "host": "127.0.0.1:<port>",
           "connection": "keep-alive",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "authorization": "Bearer fixture-only",
           "content-type": "application/json",
           "accept": "*/*",
@@ -13737,7 +14037,7 @@
         "headers": {
           "host": "127.0.0.1:<port>",
           "connection": "keep-alive",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "authorization": "Bearer fixture-only",
           "content-type": "application/json",
           "accept": "*/*",
@@ -13823,7 +14123,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "x-model": "override",
           "content-type": "application/json",
           "accept-language": "*",
@@ -14101,7 +14401,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -14538,7 +14838,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "x-initiator": "agent",
           "openai-intent": "conversation-edits",
           "copilot-vision-request": "true",
@@ -14832,7 +15132,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.10.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
