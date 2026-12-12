@@ -62,3 +62,19 @@ pub(super) fn jsonl(mut writer: impl Write, t: &Transcript) -> io::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
+fn html_export_renders_mixed_usage() {
+    let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/export-template.mjs");
+    let output = std::process::Command::new("node")
+        .arg(script)
+        .arg("--check-usage")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

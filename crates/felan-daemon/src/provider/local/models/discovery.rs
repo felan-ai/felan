@@ -14,6 +14,18 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+pub(in crate::provider::local) fn read_llama_store(
+    agent_dir: &Path,
+    path: &Path,
+) -> std::result::Result<Option<Value>, String> {
+    if !super::local_models_store_path(agent_dir, path) {
+        return Err("Invalid models store path.".into());
+    }
+    FileModelsStore::new(path)
+        .read(felan_models_llama::LLAMA_PROVIDER_ID)
+        .map_err(|error| error.to_string())
+}
+
 pub(in crate::provider::local) fn restore_llama(
     stored: Option<&Value>,
 ) -> felan_models_llama::Catalog {
@@ -367,7 +379,7 @@ fn pi_user_agent() -> String {
         "x86" => "ia32",
         arch => arch,
     };
-    format!("pi/1.10.0 ({os}; rust; {arch})")
+    format!("pi/{} ({os}; rust; {arch})", felan_models::PI_AI_VERSION)
 }
 
 #[cfg(all(test, unix))]
@@ -381,21 +393,17 @@ pub(in crate::provider::local) async fn refresh_llama(
     token: &CancellationToken,
     mut publish: impl FnMut(felan_models_llama::Catalog) -> std::result::Result<(), String>,
 ) -> std::result::Result<(), String> {
-    use felan_models_llama::{LLAMA_PROVIDER_ID, RefreshContext, refresh_models};
+    use felan_models_llama::{LLAMA_PROVIDER_ID, RefreshContext, refresh_models_with_env};
     let path = agent_dir.join("models-store.json");
     owner
         .assert_owns_path(&path)
         .map_err(|error| error.to_string())?;
-    if !super::local_models_store_path(agent_dir, &path) {
-        return Err("Invalid models store path.".into());
-    }
-    let store = FileModelsStore::new(&path);
-    let stored = store
-        .read(LLAMA_PROVIDER_ID)
-        .map_err(|error| error.to_string())?;
+    let stored = read_llama_store(agent_dir, &path)?;
+    let env_url = std::env::var("LLAMA_BASE_URL").ok();
+    let env_key = std::env::var("LLAMA_API_KEY").ok();
     let mut current = None;
     let mut publication_error = None;
-    refresh_models(
+    refresh_models_with_env(
         http,
         RefreshContext {
             stored_models: stored
@@ -412,6 +420,8 @@ pub(in crate::provider::local) async fn refresh_llama(
                     .as_millis() as u64
             },
         },
+        env_url.as_deref(),
+        env_key.as_deref(),
         |publication| {
             if token.is_cancelled() {
                 return false;

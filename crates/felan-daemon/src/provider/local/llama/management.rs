@@ -133,7 +133,11 @@ impl Management<'_> {
             let initial = Catalog::from_list(&catalog, self.client.server_url(), false)
                 .map_err(|e| e.to_string())?;
             install(self.registration, self.router, initial)?;
-            let credential = self.router.credential().await?;
+            // Pi Models passes resolved request auth to the online refresh hook.
+            let credential =
+                self.router.auth().await?.map(
+                    |auth| json!({"type":"api_key", "key":auth.request.api_key, "env":auth.env}),
+                );
             super::super::models::discovery::refresh_llama(
                 &self.router.agent_dir,
                 &self.owner,

@@ -98,6 +98,11 @@
           "status": 200
         },
         {
+          "path": "/props?model=sleeping&autoload=false",
+          "body": {},
+          "status": 200
+        },
+        {
           "method": "POST",
           "path": "/models/unload",
           "request": {
@@ -198,6 +203,11 @@
           "status": 200
         },
         {
+          "path": "/props?model=sleeping&autoload=false",
+          "body": {},
+          "status": 200
+        },
+        {
           "path": "/models",
           "body": {
             "data": [
@@ -259,8 +269,14 @@
             "models_autoload": true
           },
           "status": 200
+        },
+        {
+          "path": "/props?model=sleeping&autoload=false",
+          "body": {},
+          "status": 200
         }
-      ]
+      ],
+      "envKey": true
     }
   },
   "steps": [

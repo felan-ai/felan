@@ -21,6 +21,26 @@ fn recorded(matrix: &str, name: &str) -> Value {
         .unwrap()
 }
 
+#[test]
+fn typed_auth_model_preserves_catalog_rank_and_label() {
+    let case = recorded(
+        include_str!("../../../../../felan-models-llama/cases/recorded.jsonl"),
+        "set-catalog-model-kinds",
+    );
+    let models = case["expected"]["value"]["classifiers"].as_array().unwrap();
+    for row in models {
+        let model: ProviderModel = serde_json::from_value(row.clone()).unwrap();
+        let projected = auth_model(&model);
+        assert_eq!(projected.rank, row["rank"].as_f64(), "{}", model.id);
+        assert_eq!(
+            projected.label.as_deref(),
+            row["label"].as_str(),
+            "{}",
+            model.id
+        );
+    }
+}
+
 fn configure(path: &Path, provider: &str, config: Value, auth: Value) {
     fs::write(
         path.join("models.json"),

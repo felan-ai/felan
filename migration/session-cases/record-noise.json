@@ -682,7 +682,7 @@
   },
   "session-files": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -761,7 +761,7 @@
   },
   "session-export-html": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },

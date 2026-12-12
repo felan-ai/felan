@@ -1,0 +1,97 @@
+{
+  "data": {
+    "header": {},
+    "entries": [
+      {
+        "type": "message",
+        "message": {
+          "role": "user",
+          "content": "Fixture"
+        }
+      },
+      {
+        "type": "message",
+        "message": {
+          "role": "assistant",
+          "provider": "fixture",
+          "model": "mixed",
+          "content": [
+            {
+              "type": "toolCall"
+            }
+          ],
+          "usage": {
+            "input": 3,
+            "output": 5,
+            "cacheRead": 7,
+            "cacheWrite": 11,
+            "cost": {
+              "input": 0.02,
+              "output": 0.05,
+              "total": 0.02
+            }
+          }
+        }
+      },
+      {
+        "type": "message",
+        "message": {
+          "role": "toolResult",
+          "usage": {
+            "input": 13,
+            "output": 17,
+            "cacheRead": 19,
+            "cacheWrite": 23,
+            "cost": {
+              "input": 0.01,
+              "cacheRead": 0.02
+            }
+          }
+        }
+      },
+      {
+        "type": "usage",
+        "usage": {
+          "input": 29,
+          "output": 31,
+          "cacheRead": 37,
+          "cacheWrite": 41,
+          "cost": {
+            "input": 0.15,
+            "total": 0
+          }
+        }
+      },
+      {
+        "type": "compaction",
+        "usage": {
+          "input": 43,
+          "output": 47,
+          "cacheRead": 53,
+          "cacheWrite": 59,
+          "cost": {
+            "output": 0.01,
+            "total": 0.04
+          }
+        }
+      },
+      {
+        "type": "branch_summary",
+        "usage": {
+          "input": 61,
+          "output": 67,
+          "cacheRead": 71,
+          "cacheWrite": 73,
+          "cost": {
+            "cacheWrite": 0.01
+          }
+        }
+      },
+      {
+        "type": "usage"
+      }
+    ],
+    "leafId": null
+  },
+  "header": "\n          <div class=\"header\">\n            <h1>Session: unknown</h1>\n            <div class=\"help-bar\">\n              <span class=\"help-hint\">T toggle thinking · O toggle tools · H toggle hidden messages</span>\n              <div class=\"help-actions\">\n                <button type=\"button\" class=\"header-toggle-btn\" data-action=\"toggle-thinking\" aria-pressed=\"false\" title=\"Toggle thinking (T)\">Toggle thinking</button>\n                <button type=\"button\" class=\"header-toggle-btn\" data-action=\"toggle-tools\" aria-pressed=\"false\" title=\"Toggle tools (O)\">Toggle tools</button>\n                <button type=\"button\" class=\"header-toggle-btn\" data-action=\"toggle-hidden-messages\" aria-pressed=\"false\" title=\"Show custom messages marked as hidden in the terminal (H).\">Show hidden messages</button>\n                <button type=\"button\" class=\"download-json-btn\" onclick=\"downloadSessionJson()\" title=\"Download session as JSONL\">↓ JSONL</button>\n              </div>\n            </div>\n            <div class=\"header-info\">\n              <div class=\"info-item\"><span class=\"info-label\">Date:</span><span class=\"info-value\">unknown</span></div>\n              <div class=\"info-item\"><span class=\"info-label\">Models:</span><span class=\"info-value\">fixture/mixed</span></div>\n              <div class=\"info-item\"><span class=\"info-label\">Messages:</span><span class=\"info-value\">1 user, 1 assistant, 1 tool results, 1 compactions, 1 branch summaries</span></div>\n              <div class=\"info-item\"><span class=\"info-label\">Tool Calls:</span><span class=\"info-value\">1</span></div>\n              <div class=\"info-item\"><span class=\"info-label\">Tokens:</span><span class=\"info-value\">↑149 ↓167 R187 W207</span></div>\n              <div class=\"info-item\"><span class=\"info-label\">Cost:</span><span class=\"info-value\">$0.100</span></div>\n            </div>\n          </div>"
+}

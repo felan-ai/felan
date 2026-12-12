@@ -208,14 +208,8 @@ impl LocalModels {
     pub(super) fn enable_llama(&mut self, agent_dir: &Path) -> Result<()> {
         let models =
             Arc::get_mut(&mut self.0).ok_or_else(|| fail("Model runtime is already in use."))?;
-        let path = agent_dir.join("models-store.json");
-        let stored = local_models_store_path(agent_dir, &path)
-            .then(|| {
-                FileModelsStore::new(path)
-                    .read(super::llama::ID)
-                    .ok()
-                    .flatten()
-            })
+        let stored = discovery::read_llama_store(agent_dir, &agent_dir.join("models-store.json"))
+            .ok()
             .flatten();
         let restored = discovery::restore_llama(stored.as_ref());
         let catalog = Arc::get_mut(&mut models.catalog)
@@ -724,8 +718,8 @@ pub(super) fn classifier_setting(settings: &Value) -> Result<String> {
 
 fn auth_model(model: &ProviderModel) -> Model {
     Model {
-        rank: None,
-        label: None,
+        rank: model.rank,
+        label: model.label.clone(),
         provider: model.provider.clone(),
         id: model.id.clone(),
         name: model.name.clone(),
