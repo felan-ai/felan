@@ -1,18 +1,24 @@
-use std::{io, rc::Rc};
+use std::{borrow::Cow, io, rc::Rc};
 
 use felan_tui_core::{
-    Lines,
+    CURSOR_MARKER, Lines,
     terminal_image::{delete_kitty_image, is_image_line},
     utils::visible_width,
 };
 use indexmap::IndexSet;
 
-use crate::Terminal;
+use crate::{
+    Terminal,
+    frame::{find_cursor, prepare_base_line, prepare_text_line},
+    overlay::SEGMENT_RESET,
+};
 
 const BEGIN: &str = "\x1b[?2026h";
 const END: &str = "\x1b[?2026l";
 const CLEAR: &str = "\x1b[2J\x1b[H\x1b[3J";
 const CLEAR_LINE: &str = "\x1b[2K";
+const KITTY_PREFIX: &str = "\x1b_G";
+const REDRAW_LINE: &str = "\x1b_pi:redraw\x07";
 const WRITE_LIMIT: usize = 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -38,8 +44,18 @@ pub struct MainScreenState {
 #[derive(Default)]
 pub struct MainScreen {
     state: MainScreenState,
+    previous_raw_lines: Lines,
+    previous_pure_rows: usize,
+    previous_kitty_rows: IndexSet<usize>,
     previous_image_ids: IndexSet<u32>,
     full_redraws: usize,
+}
+
+pub(crate) struct MainFrame {
+    raw: Lines,
+    lines: Lines,
+    pure_rows: usize,
+    kitty_rows: IndexSet<usize>,
 }
 
 type Cursor = (usize, usize);
@@ -51,13 +67,13 @@ impl MainScreen {
 
     pub fn restore_render_state(&mut self, mut state: MainScreenState) {
         if state.previous_lines.iter().any(|line| is_image_line(line)) {
-            let empty = Rc::<str>::from("");
+            let redraw = Rc::<str>::from(REDRAW_LINE);
             state.previous_lines = state
                 .previous_lines
                 .iter()
                 .map(|line| {
                     if is_image_line(line) {
-                        empty.clone()
+                        redraw.clone()
                     } else {
                         line.clone()
                     }
@@ -65,6 +81,7 @@ impl MainScreen {
                 .collect();
         }
         self.state = state;
+        self.clear_frame_reuse();
         self.previous_image_ids.clear();
     }
 
@@ -73,6 +90,67 @@ impl MainScreen {
             needs_full_redraw: true,
             ..Default::default()
         };
+        self.clear_frame_reuse();
+    }
+
+    fn clear_frame_reuse(&mut self) {
+        self.previous_raw_lines = Lines::default();
+        self.previous_kitty_rows.clear();
+        self.invalidate_prepared_rows();
+    }
+
+    pub(crate) fn invalidate_prepared_rows(&mut self) {
+        self.previous_pure_rows = 0;
+    }
+
+    pub(crate) fn prepare_frame(
+        &self,
+        raw: Lines,
+        height: usize,
+        hardware: bool,
+        composite: impl FnOnce(&mut Vec<Rc<str>>) -> Option<usize>,
+    ) -> (MainFrame, Option<Cursor>) {
+        let mut pure_rows = raw.len().saturating_sub(height);
+        let reuse_end = self.previous_pure_rows.min(pure_rows);
+        let mut lines = Vec::with_capacity(raw.len());
+        let mut kitty_rows = IndexSet::new();
+        for (row, line) in raw.iter().enumerate() {
+            if row < reuse_end
+                && (Rc::ptr_eq(line, &self.previous_raw_lines[row])
+                    || line == &self.previous_raw_lines[row])
+            {
+                lines.push(self.state.previous_lines[row].clone());
+                if self.previous_kitty_rows.contains(&row) {
+                    kitty_rows.insert(row);
+                }
+            } else {
+                let mut line = prepare_base_line(line, hardware);
+                if row < pure_rows {
+                    prepare_line(&mut line, row, &mut kitty_rows);
+                }
+                lines.push(line);
+            }
+        }
+        if let Some(hidden_image) = composite(&mut lines) {
+            // A hidden image can reappear when the overlay moves, even if its raw row stays the same.
+            pure_rows = pure_rows.min(hidden_image);
+        }
+        let cursor = find_cursor(&lines, height);
+        if let Some((row, _)) = cursor
+            && is_image_line(&lines[row])
+        {
+            lines[row] = Rc::from(lines[row].replace(CURSOR_MARKER, ""));
+        }
+        for (row, line) in lines.iter_mut().enumerate().skip(pure_rows) {
+            prepare_line(line, row, &mut kitty_rows);
+        }
+        let frame = MainFrame {
+            raw,
+            lines: Lines::from(lines),
+            pure_rows,
+            kitty_rows,
+        };
+        (frame, cursor)
     }
 
     pub fn full_redraws(&self) -> usize {
@@ -102,6 +180,7 @@ impl MainScreen {
         Ok(())
     }
 
+    /// Render prepared rows. The writer adds the final style and hyperlink resets to text rows.
     pub fn render(
         &mut self,
         terminal: &mut dyn Terminal,
@@ -109,8 +188,30 @@ impl MainScreen {
         cursor: Option<Cursor>,
         options: MainScreenOptions,
     ) -> io::Result<()> {
+        let kitty_rows = lines
+            .iter()
+            .enumerate()
+            .filter_map(|(row, line)| line.contains(KITTY_PREFIX).then_some(row))
+            .collect();
+        let frame = MainFrame {
+            raw: Lines::default(),
+            lines,
+            pure_rows: 0,
+            kitty_rows,
+        };
+        self.render_frame(terminal, frame, cursor, options)
+    }
+
+    pub(crate) fn render_frame(
+        &mut self,
+        terminal: &mut dyn Terminal,
+        frame: MainFrame,
+        cursor: Option<Cursor>,
+        options: MainScreenOptions,
+    ) -> io::Result<()> {
         let width = terminal.columns();
         let height = terminal.rows();
+        let lines = &frame.lines;
         let state = &self.state;
         let width_changed =
             state.needs_full_redraw || (state.previous_width != 0 && state.previous_width != width);
@@ -128,7 +229,7 @@ impl MainScreen {
         };
         let previous = &state.previous_lines;
         if previous.is_empty() && !width_changed && !height_changed {
-            return self.full_render(terminal, lines, cursor, options, false);
+            return self.full_render(terminal, frame, cursor, options, false);
         }
         if width_changed
             || (height_changed && !options.termux)
@@ -136,21 +237,25 @@ impl MainScreen {
                 && lines.len() < state.max_lines_rendered
                 && !options.has_overlay_entries)
         {
-            return self.full_render(terminal, lines, cursor, options, true);
+            return self.full_render(terminal, frame, cursor, options, true);
         }
-        let Some((mut first, mut last)) = change_range(previous, &lines) else {
+        let Some((mut first, mut last)) = change_range(previous, lines) else {
             self.position_cursor(terminal, cursor, lines.len(), options.show_hardware_cursor)?;
+            self.commit_frame(frame);
             self.state.previous_viewport_top = viewport_top;
             self.state.previous_height = height;
             return Ok(());
         };
         let initial_range = (first, last);
-        for frame in [previous, &lines] {
-            for (index, line) in frame.iter().enumerate() {
-                if image_ids(line).next().is_none() {
+        for (rows, candidates) in [
+            (previous, &self.previous_kitty_rows),
+            (lines, &frame.kitty_rows),
+        ] {
+            for &index in candidates {
+                if image_ids(&rows[index]).next().is_none() {
                     continue;
                 }
-                let block_end = index + reserved_rows(frame, index, frame.len() - 1) - 1;
+                let block_end = index + reserved_rows(rows, index, rows.len() - 1) - 1;
                 if index >= initial_range.0
                     || (index <= initial_range.1 && block_end >= initial_range.0)
                 {
@@ -165,7 +270,7 @@ impl MainScreen {
         if first >= lines.len() {
             if extra > 0 {
                 if target_row < viewport_top || extra > height {
-                    return self.full_render(terminal, lines, cursor, options, true);
+                    return self.full_render(terminal, frame, cursor, options, true);
                 }
                 let mut out = Writer::new(terminal);
                 out.append(BEGIN)?;
@@ -186,10 +291,10 @@ impl MainScreen {
                 self.state.cursor_row = target_row;
                 self.state.hardware_cursor_row = target_row;
             }
-            return self.finish(terminal, lines, cursor, options, viewport_top);
+            return self.finish(terminal, frame, cursor, options, viewport_top);
         }
         if first < viewport_top {
-            return self.full_render(terminal, lines, cursor, options, true);
+            return self.full_render(terminal, frame, cursor, options, true);
         }
         let append = lines.len() > previous.len() && first == previous.len() && first > 0;
         let render_end = last.min(lines.len() - 1);
@@ -197,9 +302,9 @@ impl MainScreen {
         while index <= render_end {
             let line = &lines[index];
             if is_image_line(line) {
-                let reserved = reserved_rows(&lines, index, render_end);
+                let reserved = reserved_rows(lines, index, render_end);
                 if reserved > 1 && reserved > height {
-                    return self.full_render(terminal, lines, cursor, options, true);
+                    return self.full_render(terminal, frame, cursor, options, true);
                 }
                 index += reserved;
             } else {
@@ -239,8 +344,9 @@ impl MainScreen {
                 out.append("\r\n")?;
             }
             let line = &lines[index];
-            let reserved = if is_image_line(line) {
-                reserved_rows(&lines, index, render_end)
+            let image = is_image_line(line);
+            let reserved = if image {
+                reserved_rows(lines, index, render_end)
             } else {
                 1
             };
@@ -248,7 +354,7 @@ impl MainScreen {
             if reserved > 1 {
                 out.image(line, reserved, true)?;
             } else {
-                out.append(line)?;
+                out.line(line, image)?;
             }
             index += reserved;
         }
@@ -268,18 +374,19 @@ impl MainScreen {
         self.state.hardware_cursor_row = final_row;
         self.state.max_lines_rendered = self.state.max_lines_rendered.max(lines.len());
         let viewport_top = viewport_top.max((final_row + 1).saturating_sub(height));
-        self.finish(terminal, lines, cursor, options, viewport_top)
+        self.finish(terminal, frame, cursor, options, viewport_top)
     }
 
     fn full_render(
         &mut self,
         terminal: &mut dyn Terminal,
-        lines: Lines,
+        frame: MainFrame,
         cursor: Option<Cursor>,
         options: MainScreenOptions,
         clear: bool,
     ) -> io::Result<()> {
         self.full_redraws += 1;
+        let lines = &frame.lines;
         let height = terminal.rows();
         let mut out = Writer::new(terminal);
         out.append(BEGIN)?;
@@ -293,8 +400,9 @@ impl MainScreen {
                 out.append("\r\n")?;
             }
             let line = &lines[index];
-            let reserved = if is_image_line(line) {
-                reserved_rows(&lines, index, lines.len() - 1)
+            let image = is_image_line(line);
+            let reserved = if image {
+                reserved_rows(lines, index, lines.len() - 1)
             } else {
                 1
             };
@@ -302,7 +410,7 @@ impl MainScreen {
                 out.image(line, reserved, false)?;
                 index += reserved;
             } else {
-                out.append(line)?;
+                out.line(line, image)?;
                 index += 1;
             }
         }
@@ -316,27 +424,43 @@ impl MainScreen {
             self.state.max_lines_rendered.max(lines.len())
         };
         let viewport_top = lines.len().saturating_sub(height);
-        self.finish(terminal, lines, cursor, options, viewport_top)
+        self.finish(terminal, frame, cursor, options, viewport_top)
     }
 
     fn finish(
         &mut self,
         terminal: &mut dyn Terminal,
-        lines: Lines,
+        frame: MainFrame,
         cursor: Option<Cursor>,
         options: MainScreenOptions,
         viewport_top: usize,
     ) -> io::Result<()> {
-        self.position_cursor(terminal, cursor, lines.len(), options.show_hardware_cursor)?;
-        self.previous_image_ids.clear();
-        self.previous_image_ids
-            .extend(lines.iter().flat_map(|line| image_ids(line)));
-        self.state.previous_lines = lines;
+        self.position_cursor(
+            terminal,
+            cursor,
+            frame.lines.len(),
+            options.show_hardware_cursor,
+        )?;
+        self.commit_frame(frame);
         self.state.previous_width = terminal.columns();
         self.state.previous_height = terminal.rows();
         self.state.previous_viewport_top = viewport_top;
         self.state.needs_full_redraw = false;
         Ok(())
+    }
+
+    fn commit_frame(&mut self, frame: MainFrame) {
+        self.previous_image_ids.clear();
+        self.previous_image_ids.extend(
+            frame
+                .kitty_rows
+                .iter()
+                .flat_map(|&row| image_ids(&frame.lines[row])),
+        );
+        self.state.previous_lines = frame.lines;
+        self.previous_raw_lines = frame.raw;
+        self.previous_pure_rows = frame.pure_rows;
+        self.previous_kitty_rows = frame.kitty_rows;
     }
 
     fn position_cursor(
@@ -364,6 +488,20 @@ impl MainScreen {
     }
 }
 
+fn prepare_line(line: &mut Rc<str>, row: usize, kitty_rows: &mut IndexSet<usize>) {
+    if is_image_line(line) {
+        if line.contains(KITTY_PREFIX) {
+            kitty_rows.insert(row);
+        }
+    } else {
+        #[cfg(test)]
+        crate::frame::tests::note_text_row(row);
+        if let Cow::Owned(prepared) = prepare_text_line(line) {
+            *line = Rc::from(prepared);
+        }
+    }
+}
+
 fn difference(a: usize, b: usize) -> isize {
     if a >= b {
         (a - b) as isize
@@ -386,18 +524,16 @@ fn change_range(old: &Lines, new: &Lines) -> Option<(usize, usize)> {
     }
     let mut changed = (0..old.len().max(new.len())).filter(|&i| match (old.get(i), new.get(i)) {
         (Some(a), Some(b)) => !Rc::ptr_eq(a, b) && a != b,
-        (Some(a), None) | (None, Some(a)) => !a.is_empty(),
+        (Some(_), None) | (None, Some(_)) => true,
         _ => false,
     });
-    let first = changed.next();
-    if new.len() > old.len() {
-        return Some((first.unwrap_or(old.len()), new.len() - 1));
-    }
-    first.map(|first| (first, changed.next_back().unwrap_or(first)))
+    changed
+        .next()
+        .map(|first| (first, changed.next_back().unwrap_or(first)))
 }
 
 fn kitty_params(line: &str) -> impl Iterator<Item = (&str, u32)> {
-    line.split_once("\x1b_G")
+    line.split_once(KITTY_PREFIX)
         .and_then(|(_, data)| data.split_once(';'))
         .into_iter()
         .flat_map(|(params, _)| params.split(','))
@@ -486,6 +622,14 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
+    fn line(&mut self, line: &str, image: bool) -> io::Result<()> {
+        self.append(line)?;
+        if !image {
+            self.append(SEGMENT_RESET)?;
+        }
+        Ok(())
+    }
+
     fn flush(&mut self) -> io::Result<()> {
         if !self.buffer.is_empty() {
             self.terminal.write(&self.buffer)?;
@@ -517,5 +661,21 @@ impl<'a> Writer<'a> {
         self.move_by(-offset)?;
         self.append(line)?;
         self.move_by(offset)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use felan_tui_core::lines;
+
+    use super::change_range;
+
+    #[test]
+    fn missing_rows_differ_from_empty_rows_in_both_directions() {
+        let short = lines(["head"]);
+        let long = lines(["head", "", ""]);
+        let blank_tail = Some((short.len(), long.len() - 1));
+        assert_eq!(change_range(&short, &long), blank_tail);
+        assert_eq!(change_range(&long, &short), blank_tail);
     }
 }

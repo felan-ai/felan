@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::{borrow::Cow, rc::Rc};
 
 use felan_tui_core::{
     CURSOR_MARKER, FAKE_CURSOR_END, FAKE_CURSOR_START, Lines,
@@ -64,20 +64,8 @@ impl<K: Copy + PartialEq> LineTransform<K> {
 
 impl FrameCache {
     pub fn prepare_base(&mut self, raw: Lines, hardware: bool) -> Lines {
-        self.base.apply(raw, hardware, |_, line| {
-            let stripped = strip_zone_prefix(line);
-            if let Some(resolved) = resolve_fake_cursor(stripped, hardware) {
-                Rc::from(resolved)
-            } else if stripped.len() == line.len() {
-                line.clone()
-            } else {
-                Rc::from(stripped)
-            }
-        })
-    }
-
-    pub fn finish(&mut self, raw: Lines, height: usize) -> (Lines, Option<Cursor>) {
-        self.finish_width(raw, height, None)
+        self.base
+            .apply(raw, hardware, |_, line| prepare_base_line(line, hardware))
     }
 
     pub fn finish_width(
@@ -93,15 +81,7 @@ impl FrameCache {
         let cursor = if let Some((_, _, cursor)) = cache_hit {
             *cursor
         } else {
-            let cursor = raw
-                .iter()
-                .enumerate()
-                .rev()
-                .take(height)
-                .find_map(|(row, line)| {
-                    let (prefix, _) = line.split_once(CURSOR_MARKER)?;
-                    Some((row, visible_width(prefix)))
-                });
+            let cursor = find_cursor(&raw, height);
             self.cursor = Some((raw.clone(), height, cursor));
             cursor
         };
@@ -118,14 +98,7 @@ impl FrameCache {
                         line.clone()
                     };
                 }
-                let stripped;
-                let text = if line.contains(CURSOR_MARKER) {
-                    stripped = line.replace(CURSOR_MARKER, "");
-                    &stripped
-                } else {
-                    line.as_ref()
-                };
-                let line = format!("{}{SEGMENT_RESET}", normalize_terminal_output(text));
+                let line = format!("{}{SEGMENT_RESET}", prepare_text_line(line));
                 if let Some(width) = width.filter(|width| visible_width(&line) > *width) {
                     return Rc::from(slice_by_column(&line, 0, width, true));
                 }
@@ -133,6 +106,41 @@ impl FrameCache {
             });
         (output, cursor)
     }
+}
+
+pub(crate) fn prepare_base_line(line: &Rc<str>, hardware: bool) -> Rc<str> {
+    let stripped = strip_zone_prefix(line);
+    if let Some(resolved) = resolve_fake_cursor(stripped, hardware) {
+        Rc::from(resolved)
+    } else if stripped.len() == line.len() {
+        line.clone()
+    } else {
+        Rc::from(stripped)
+    }
+}
+
+pub(crate) fn prepare_text_line(line: &str) -> Cow<'_, str> {
+    if line.contains(CURSOR_MARKER) {
+        let stripped = line.replace(CURSOR_MARKER, "");
+        Cow::Owned(match normalize_terminal_output(&stripped) {
+            Cow::Borrowed(_) => stripped,
+            Cow::Owned(normalized) => normalized,
+        })
+    } else {
+        normalize_terminal_output(line)
+    }
+}
+
+pub(crate) fn find_cursor(lines: &[Rc<str>], height: usize) -> Option<Cursor> {
+    lines
+        .iter()
+        .enumerate()
+        .rev()
+        .take(height)
+        .find_map(|(row, line)| {
+            let (prefix, _) = line.split_once(CURSOR_MARKER)?;
+            Some((row, visible_width(prefix)))
+        })
 }
 
 fn strip_zone_prefix(mut line: &str) -> &str {
@@ -185,5 +193,95 @@ pub(crate) fn resolve_overlay_cursors(lines: Lines, hardware: bool) -> Lines {
             .collect()
     } else {
         lines
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use std::{cell::RefCell, io, rc::Rc};
+
+    use felan_tui_core::{Component, Lines, component_handle, erase_component};
+
+    use crate::{Terminal, Tui, TuiOptions};
+
+    const ROWS: usize = 5_000;
+    const HEIGHT: usize = 25;
+    const FRAMES: usize = 200;
+
+    thread_local! {
+        static PREPARED: RefCell<Option<Vec<usize>>> = const { RefCell::new(None) };
+    }
+
+    pub(crate) fn note_text_row(index: usize) {
+        PREPARED.with_borrow_mut(|rows| {
+            if let Some(rows) = rows {
+                rows.push(index);
+            }
+        });
+    }
+
+    struct Transcript(Lines);
+
+    impl Component for Transcript {
+        fn render(&mut self, _: usize) -> Lines {
+            self.0.clone()
+        }
+    }
+
+    struct Sink;
+
+    impl Terminal for Sink {
+        fn start(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+
+        fn stop(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+
+        fn write(&mut self, _: &str) -> io::Result<()> {
+            Ok(())
+        }
+
+        fn columns(&self) -> usize {
+            80
+        }
+
+        fn rows(&self) -> usize {
+            HEIGHT
+        }
+    }
+
+    #[test]
+    fn edited_tail_does_not_prepare_unchanged_scrollback() {
+        let mut tui = Tui::new(Sink, TuiOptions::default());
+        let mut history: Vec<Rc<str>> = (0..ROWS - 1)
+            .map(|row| Rc::from(format!("row\t{row}")))
+            .collect();
+        history.push(Rc::from("tail"));
+        let transcript = component_handle(Transcript(history.iter().cloned().collect()));
+        tui.add_child(erase_component(&transcript));
+        tui.start().unwrap();
+        PREPARED.with_borrow_mut(|rows| *rows = Some(Vec::new()));
+        tui.render_now(false).unwrap();
+        let first = PREPARED.with_borrow_mut(|rows| std::mem::take(rows.as_mut().unwrap()));
+        for frame in 1..FRAMES {
+            history[ROWS - 1] = Rc::from(format!("tail {frame}"));
+            transcript.borrow_mut().0 = history.iter().cloned().collect();
+            tui.render_now(false).unwrap();
+        }
+        let later = PREPARED.with_borrow_mut(|rows| rows.take().unwrap());
+        let above_viewport =
+            |rows: &[usize]| rows.iter().filter(|&&row| row < ROWS - HEIGHT).count();
+        println!(
+            "{ROWS} rows, {FRAMES} frames: prepared {} rows on the first frame and {} on edited frames; above viewport: {} first, {} edited",
+            first.len(),
+            later.len(),
+            above_viewport(&first),
+            above_viewport(&later),
+        );
+        assert_eq!(first.len(), ROWS);
+        assert_eq!(above_viewport(&first), ROWS - HEIGHT);
+        assert_eq!(above_viewport(&later), 0);
     }
 }

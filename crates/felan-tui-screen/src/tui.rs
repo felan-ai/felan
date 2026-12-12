@@ -24,7 +24,7 @@ use crate::{
     MainScreen, MainScreenOptions, OverlayBounds, OverlayOptions, Terminal,
     color_query::{ColorQueries, LateColorReply},
     frame::{FrameCache, resolve_overlay_cursors},
-    overlay::{OverlayDraw, composite_overlays},
+    overlay::{OverlayDraw, composite_overlays, composite_overlays_into},
 };
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -303,6 +303,7 @@ impl Tui {
     pub fn set_show_hardware_cursor(&mut self, enabled: bool) -> io::Result<()> {
         if self.options.show_hardware_cursor != enabled {
             self.options.show_hardware_cursor = enabled;
+            self.main.invalidate_prepared_rows();
             if !enabled {
                 self.hide_terminal_cursor()?;
             }
@@ -436,21 +437,27 @@ impl Tui {
     fn draw(&mut self) -> io::Result<()> {
         let (columns, rows) = (self.terminal.columns(), self.terminal.rows());
         self.schedule.rows.set(rows);
-        let base = self.root.render(columns);
-        let base = self
-            .frame
-            .prepare_base(base, self.options.show_hardware_cursor);
-        let composited = self.render_overlays(base, columns, rows);
-        let (lines, cursor) = self.frame.finish(composited, rows);
+        let raw = self.root.render(columns);
         let options = MainScreenOptions {
             show_hardware_cursor: self.options.show_hardware_cursor,
             clear_on_shrink: self.options.clear_on_shrink,
             has_overlay_entries: self.has_overlay_entries(),
             termux: self.options.termux,
         };
+        let draws = self.collect_overlay_draws(columns, rows);
+        let (frame, cursor) =
+            self.main
+                .prepare_frame(raw, rows, options.show_hardware_cursor, |lines| {
+                    if options.has_overlay_entries {
+                        composite_overlays_into(lines, &draws, columns, rows, &self.images.borrow())
+                    } else {
+                        None
+                    }
+                });
+        self.overlay_frame.draws = draws;
         let result = self
             .main
-            .render(&mut *self.terminal, lines, cursor, options);
+            .render_frame(&mut *self.terminal, frame, cursor, options);
         if result
             .as_ref()
             .is_err_and(|error| error.kind() == io::ErrorKind::InvalidData)
@@ -1039,11 +1046,7 @@ impl Tui {
         })
     }
 
-    fn render_overlays(&mut self, base: Lines, columns: usize, rows: usize) -> Lines {
-        if self.overlays.is_empty() {
-            self.overlay_frame = OverlayFrame::default();
-            return base;
-        }
+    fn collect_overlay_draws(&mut self, columns: usize, rows: usize) -> Vec<OverlayDraw> {
         let mut entries: Vec<_> = self
             .overlays
             .iter_mut()
@@ -1059,7 +1062,7 @@ impl Tui {
             })
             .collect();
         entries.sort_unstable_by_key(|entry| entry.order);
-        let draws: Vec<_> = entries
+        entries
             .into_iter()
             .map(|entry| {
                 let (initial, _) = entry.options.layout(0, columns, rows);
@@ -1073,7 +1076,15 @@ impl Tui {
                     lines,
                 }
             })
-            .collect();
+            .collect()
+    }
+
+    fn render_overlays(&mut self, base: Lines, columns: usize, rows: usize) -> Lines {
+        if self.overlays.is_empty() {
+            self.overlay_frame = OverlayFrame::default();
+            return base;
+        }
+        let draws = self.collect_overlay_draws(columns, rows);
         if !self.options.images_supported
             && !self
                 .alternate

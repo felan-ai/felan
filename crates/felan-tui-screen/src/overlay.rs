@@ -224,17 +224,28 @@ pub(crate) fn composite_overlays(
     rows: usize,
     images: &TerminalImages,
 ) -> Lines {
+    let mut result = lines.to_vec();
+    composite_overlays_into(&mut result, draws, columns, rows, images);
+    result.into()
+}
+
+pub(crate) fn composite_overlays_into(
+    result: &mut Vec<Rc<str>>,
+    draws: &[OverlayDraw],
+    columns: usize,
+    rows: usize,
+    images: &TerminalImages,
+) -> Option<usize> {
     let working_height = draws
         .iter()
         .map(|d| d.bounds.row.saturating_add(d.bounds.height))
         .max()
         .unwrap_or(0)
-        .max(lines.len())
+        .max(result.len())
         .max(rows);
-    let mut result = Vec::with_capacity(working_height);
-    result.extend(lines.iter().cloned());
     result.resize(working_height, Rc::from(""));
     let viewport_start = working_height - rows;
+    let mut first_hidden = None;
     for draw in draws {
         let OverlayBounds {
             row,
@@ -253,8 +264,13 @@ pub(crate) fn composite_overlays(
                     && viewport_row + extent.last_row >= row as isize
                     && extent.start_col < col.saturating_add(width)
                     && extent.end_col.is_none_or(|end_col| end_col > col)
+                    && let std::borrow::Cow::Owned(text) = strip_image_sequences(line)
                 {
-                    *line = Rc::from(strip_image_sequences(line).as_ref());
+                    *line = Rc::from(text);
+                    if index < viewport_start {
+                        first_hidden =
+                            Some(first_hidden.map_or(index, |old: usize| old.min(index)));
+                    }
                 }
             }
         }
@@ -273,5 +289,5 @@ pub(crate) fn composite_overlays(
             }
         }
     }
-    result.into()
+    first_hidden
 }

@@ -8,12 +8,12 @@ use std::{
 use felan_tui_core::{
     Component, ComponentHandle, Focusable, Lines, MouseButton, MouseEvent, MouseEventType,
     MouseResponse, MouseResult, component_handle, erase_component, lines,
-    terminal_colors::TerminalColorScheme,
+    terminal_colors::TerminalColorScheme, terminal_image::KittyImageMetadata,
 };
 use felan_tui_screen::{
-    InputAction, KeyboardNegotiation, OverlayAnchor, OverlayHandle, OverlayMargin, OverlayMouseHit,
-    OverlayOptions, OverlayUnfocus, ProgramState, ProgramStatus, ProgramStatusKind, SizeValue,
-    Terminal, Tui, TuiOptions, parse_keyboard_negotiation,
+    InputAction, KeyboardNegotiation, MainScreenState, OverlayAnchor, OverlayHandle, OverlayMargin,
+    OverlayMouseHit, OverlayOptions, OverlayUnfocus, ProgramState, ProgramStatus,
+    ProgramStatusKind, SizeValue, Terminal, Tui, TuiOptions, parse_keyboard_negotiation,
     program_resume::{
         ProgramResumeCommand, ProgramResumeSender, format_program_resume,
         format_program_resume_clear,
@@ -128,6 +128,7 @@ struct Replay {
     events: Events,
     components: BTreeMap<String, Rc<RefCell<FixtureComponent>>>,
     overlays: BTreeMap<String, OverlayHandle>,
+    captured: Option<MainScreenState>,
 }
 
 fn text(value: &V) -> &str {
@@ -175,6 +176,7 @@ impl Replay {
             events,
             components: BTreeMap::new(),
             overlays: BTreeMap::new(),
+            captured: None,
         }
     }
 
@@ -205,6 +207,29 @@ impl Replay {
         match text(arg(0_usize)) {
             "start" => self.tui.start()?,
             "stop" => self.tui.stop(enabled(arg(1)))?,
+            "capture" => {
+                let state = self.tui.main_screen().capture_render_state();
+                let rows: Vec<_> = state.previous_lines.iter().map(AsRef::as_ref).collect();
+                self.events.borrow_mut().push(json!(["capture", rows]));
+                self.captured = Some(state);
+            }
+            "restore" => self
+                .tui
+                .main_screen_mut()
+                .restore_render_state(self.captured.clone().unwrap()),
+            "registerImage" => {
+                let rows = number(arg(2));
+                self.tui
+                    .terminal_images()
+                    .borrow_mut()
+                    .register_kitty_image_metadata(KittyImageMetadata {
+                        image_id: number(arg(1)) as u32,
+                        columns: 4,
+                        rows,
+                        width_px: 32,
+                        height_px: 16 * rows as u32,
+                    });
+            }
             "add" => {
                 let c = self.make_component(text(arg(1)), arg(2), arg(3), arg(4));
                 self.tui.add_child(c);

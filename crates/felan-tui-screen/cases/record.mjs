@@ -4,17 +4,23 @@ import { recordAlternate } from './record-alternate.mjs';
 
 if (process.versions.node !== '22.23.4') throw new Error('Use Node.js 22.23.4');
 
-const dist = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.8.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
+const dist = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.10.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
 const { TuiMainScreen } = await import(new URL('tui-main-screen.js', dist));
 const { CURSOR_MARKER, renderFakeCursor } = await import(new URL('tui.js', dist));
-const { setCapabilities } = await import(new URL('terminal-image.js', dist));
+const { registerKittyImageMetadata, setCapabilities } = await import(new URL('terminal-image.js', dist));
 const { formatProgramStatus, isProgramStatusReply } = await import(new URL('program-status.js', dist));
 const { formatProgramResume, formatProgramResumeClear } = await import(new URL('program-resume.js', dist));
 const { parseKeyboardProtocolNegotiationSequence } = await import(new URL('terminal.js', dist));
 
 const m = CURSOR_MARKER;
 const fake = renderFakeCursor('X');
-const kitty = '\x1b_Ga=T,i=7,c=4,r=2;AAAA\x1b\\';
+const image = (id, rows = 2) => `\x1b_Ga=T,i=${id},c=4,r=${rows};AAAA\x1b\\`;
+const kitty = image(7);
+const history = Array.from({length: 40}, (_, i) => `row-${i}`);
+const cursorHistory = [...history.slice(0, -6), `\x1b]133;A\x07\x1b]133;B\x1b\\a\t${m}${fake}`, ...history.slice(-5)];
+const imageHistory = [...history.slice(0, -5), image(23, 3), '', '', ...history.slice(-3)];
+const sparseImages = [image(31), '', ...history.slice(0, 30), image(17), '', image(9), '', 'tail'];
+const styledRows = ['\x1b[31mred', '\x1b]8;;https://example.invalid\x07link', '', image(7, 1), 'tail'];
 const release = '\x1b[97;1:3u';
 const press = '\x1b[97;1u';
 const escMouse = '\x1b[<0;3;2M';
@@ -91,6 +97,45 @@ const cases = [
         ['overlay', 'b', ['fit'], {row: 2, col: 0, width: 3}], ['flush'], ['inspect', 'b'], ['hide', 'b'], ['flush'],
         ['set', 'a', ['HEAD', 'tail']], ['request'], ['flush'], ['force'], ['flush'], ['stop'],
     ]],
+    ['equal-scrollback-and-tail-edit', {rows: 5}, [
+        ['start'], ['add', 'a', history], ['flush'],
+        ['set', 'a', [...history]], ['request'], ['flush'], ['request'], ['flush'],
+        ['set', 'a', [...history.slice(0, -1), 'edited-tail']], ['request'], ['flush'],
+        ['request'], ['flush'], ['inspect'], ['stop'],
+    ]],
+    ['viewport-boundary-cursor', {rows: 5, columns: 24, termux: true, showHardware: true}, [
+        ['start'], ['add', 'a', cursorHistory], ['focus', 'a'], ['flush'],
+        ['resize', 24, 6], ['flush'], ['request'], ['flush'],
+        ['resize', 24, 5], ['flush'], ['showHardware', false], ['flush'], ['request'], ['flush'],
+        ['resize', 24, 6], ['flush'], ['showHardware', true], ['flush'], ['inspect'], ['stop'],
+    ]],
+    ['overlay-crosses-scrollback-image', {columns: 16, rows: 5, images: true}, [
+        ['registerImage', 23, 3], ['start'], ['add', 'a', imageHistory], ['flush'], ['request'], ['flush'],
+        ['overlay', 'b', ['cover'], {row: 0, col: 0, width: 5}], ['flush'], ['request'], ['flush'],
+        ['hide', 'b'], ['overlay', 'b', ['cover'], {row: 0, col: 6, width: 5}], ['flush'],
+        ['hide', 'b'], ['flush'], ['inspect'], ['stop'],
+    ]],
+    ['sparse-kitty-rows-in-scrollback', {rows: 8, images: true}, [
+        ['start'], ['add', 'a', sparseImages], ['flush'], ['request'], ['flush'],
+        ['set', 'a', [...sparseImages.slice(0, -1), 'TAIL']], ['request'], ['flush'],
+        ['set', 'a', [...sparseImages.slice(0, -4), 'reserved', image(5), '', 'TAIL']], ['request'], ['flush'],
+        ['set', 'a', [...sparseImages.slice(0, -3), 'TAIL']], ['request'], ['flush'], ['inspect'], ['stop'],
+    ]],
+    ['resets-on-text-writes', {images: true}, [
+        ['start'], ['add', 'a', styledRows], ['flush'], ['capture'],
+        ['set', 'a', ['\x1b[1mbold', ...styledRows.slice(1, -1), 'TAIL']], ['request'], ['flush'], ['capture'], ['stop'],
+    ]],
+    ...[false, true].map((clearOnShrink) => [`trailing-blank-rows${clearOnShrink ? '-clear-on-shrink' : ''}`, {rows: 4}, [
+        ['start'], ['clearOnShrink', clearOnShrink], ['add', 'a', ['head', 'tail']], ['flush'],
+        ['set', 'a', ['head', 'tail', '', '']], ['request'], ['flush'],
+        ['set', 'a', ['head', 'tail', '']], ['request'], ['flush'],
+        ['set', 'a', ['head', 'tail']], ['request'], ['flush'], ['inspect'], ['stop'],
+    ]]),
+    ...[['same-image', [image(7, 1)]], ['blank', ['']], ['removed', []]].map(([suffix, restored]) => [`restore-kitty-${suffix}`, {images: true}, [
+        ['start'], ['add', 'a', ['unchanged', image(7, 1)]], ['flush'], ['capture'],
+        ['stop', true], ['start'], ['restore'], ['set', 'a', ['unchanged', ...restored]], ['flush'],
+        ['capture'], ['request'], ['flush'], ['inspect'], ['stop'],
+    ]]),
     ['listeners', {}, [
         ['start'], ['add', 'a', ['edit']], ['focus', 'a'], ['flush'],
         ['listeners'], ['input', 'rewrite'], ['flush'], ['input', 'skip'], ['flush'],
@@ -111,6 +156,7 @@ function record([name, options, steps]) {
     };
     const tui = new TuiMainScreen(terminal, options.showHardware);
     const components = new Map(), handles = new Map();
+    let captured;
     const component = (id, lines, releases = false, mouse) => {
         const value = {
             id, lines, focused: false, wantsKeyRelease: releases,
@@ -149,6 +195,12 @@ function record([name, options, steps]) {
             switch (op) {
                 case 'start': tui.start(); break;
                 case 'stop': tui.stop({preserveScreen: a}); break;
+                case 'capture':
+                    captured = tui.captureRenderState();
+                    events.push(['capture', captured.previousLines]);
+                    break;
+                case 'restore': tui.restoreRenderState(captured); break;
+                case 'registerImage': registerKittyImageMetadata({imageId: a, columns: 4, rows: b, widthPx: 32, heightPx: 16 * b}); break;
                 case 'add': tui.addChild(component(a, b, c, d)); break;
                 case 'set': components.get(a).lines = b; break;
                 case 'remove': tui.removeChild(components.get(a)); break;
