@@ -122,6 +122,9 @@ if has extra; then
   done
   x k42-lifecycle-ts node migration/session-cases/k42/lifecycle.mjs compare ts
   x k42-lifecycle-rust node migration/session-cases/k42/lifecycle.mjs compare $D
+  x pf3i-ts node migration/session-cases/pf3i/record.mjs compare ts
+  x pf3i-rust node migration/session-cases/pf3i/record.mjs compare $D 1
+  x pf3i-rust-4-threads node migration/session-cases/pf3i/record.mjs compare $D 4
   /opt/homebrew/bin/cargo build --locked -p felan-tls --features websocket --example tls-probe > $O/tls-probe-build.log 2>&1
   x tls-probe packaging/tls.sh $CARGO_TARGET_DIR/debug/examples/tls-probe native
   echo "cases with their own runner: $xfail failed"

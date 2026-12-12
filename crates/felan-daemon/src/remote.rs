@@ -16,6 +16,7 @@ use felan_remote::{
 };
 use serde_json::{Value, json};
 use std::{
+    borrow::Cow,
     future::{Future, pending},
     pin::Pin,
     sync::{
@@ -224,6 +225,69 @@ fn as_remote(error: Error) -> felan_remote::Error {
     felan_remote::Error::new(error.code, error.message)
 }
 
+pub(crate) enum ViewRead<'a> {
+    Snapshot,
+    History { cursor: Cow<'a, str>, revision: u64 },
+}
+
+impl ViewRead<'_> {
+    fn read(self, registry: &Registry, session: &str) -> Result<Option<Value>> {
+        let Ok(entry) = registry.entry(session) else {
+            return Ok(None);
+        };
+        entry.projection.with_state(|p, v, s| {
+            let value = match self {
+                Self::Snapshot => {
+                    let interactions = s.interactions_for_session(session)?.into_iter().filter(|item| matches!(item["state"].as_str(), Some("waiting" | "deferred"))).map(|item| (*item).clone()).collect::<Vec<_>>();
+                    let children = s.child_session_metadatas(session)?.into_iter().filter(|row| row.get("deletedAt").is_none()).map(|r| json!({"session":r["id"],"parent":session,"root":r["root"],"title":r["title"],"state":r["state"],"run":r["run"]})).collect::<Vec<_>>();
+                    p.snapshot(v, s, &json!({"children":children,"processes":registry.processes.views(&s.resources(s.session_metadata(session)?["root"].as_str())?),"interactions":interactions}))?
+                }
+                Self::History { cursor, revision } => p.history(
+                    v,
+                    revision as i64,
+                    Some(&cursor),
+                    felan_protocol::limits::PAGE_ENTRIES,
+                )?,
+            };
+            Ok(Some(value))
+        })
+    }
+
+    fn connector(self, registry: Arc<Registry>, session: &str) -> Result<Option<Value>> {
+        let Some(threads) = &registry.session_threads else {
+            return self.read(&registry, session);
+        };
+        let main = threads.remote_main().ok_or_else(|| reject("unavailable"))?;
+        let read = match self {
+            Self::Snapshot => ViewRead::Snapshot,
+            Self::History { cursor, revision } => ViewRead::History {
+                cursor: Cow::Owned(cursor.into_owned()),
+                revision,
+            },
+        };
+        let session = session.to_owned();
+        let (answer, wait) = std::sync::mpsc::channel();
+        main.spawn(async move {
+            let _ = answer.send(read.on_owner(registry, session).await);
+        });
+        // The synchronous publisher runs on the connector's dedicated blocking thread.
+        wait.recv().map_err(|_| reject("unavailable"))?
+    }
+}
+
+impl ViewRead<'static> {
+    pub(crate) async fn on_owner(
+        self,
+        registry: Arc<Registry>,
+        session: String,
+    ) -> Result<Option<Value>> {
+        let Some(owner) = registry.resident_owner(&session)? else {
+            return Ok(None);
+        };
+        crate::session_threads::on(owner, async move { self.read(&registry, &session) }).await
+    }
+}
+
 #[async_trait(?Send)]
 impl Daemon for LocalDaemon {
     fn sessions(&self) -> felan_remote::Result<Vec<Value>> {
@@ -248,30 +312,18 @@ impl Daemon for LocalDaemon {
             .find_session_metadata(session)?)
     }
     fn snapshot(&self, session: &str) -> felan_remote::Result<Option<Value>> {
-        let registry = self.registry()?;
-        let Ok(entry) = registry.entry(session) else {
-            return Ok(None);
-        };
-        Ok(Some(entry.projection.with_state(|p, v, s| {
-            let interactions = s.interactions_for_session(session)?.into_iter().filter(|item| matches!(item["state"].as_str(), Some("waiting" | "deferred"))).map(|item| (*item).clone()).collect::<Vec<_>>();
-            let children = s.child_session_metadatas(session)?.into_iter().filter(|row| row.get("deletedAt").is_none()).map(|r| json!({"session":r["id"],"parent":session,"root":r["root"],"title":r["title"],"state":r["state"],"run":r["run"]})).collect::<Vec<_>>();
-            p.snapshot(v, s, &json!({"children":children,"processes":registry.processes.views(&s.resources(s.session_metadata(session)?["root"].as_str())?),"interactions":interactions}))
-        }).map_err(as_remote)?))
+        ViewRead::Snapshot
+            .connector(self.registry()?, session)
+            .map_err(as_remote)
     }
     fn history(&self, session: &str, cursor: &str, revision: u64) -> felan_remote::Result<Value> {
-        self.registry()?
-            .entry(session)
-            .map_err(as_remote)?
-            .projection
-            .with_state(|p, v, _| {
-                p.history(
-                    v,
-                    revision as i64,
-                    Some(cursor),
-                    felan_protocol::limits::PAGE_ENTRIES,
-                )
-            })
-            .map_err(as_remote)
+        ViewRead::History {
+            cursor: cursor.into(),
+            revision,
+        }
+        .connector(self.registry()?, session)
+        .and_then(|value| value.ok_or_else(|| Error::new("not_found", "not_found")))
+        .map_err(as_remote)
     }
     fn resources(&self, session: &str, root: &str) -> felan_remote::Result<Value> {
         let registry = self.registry()?;

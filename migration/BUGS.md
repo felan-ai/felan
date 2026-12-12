@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 162 |
+| Defects of the Rust port | 163 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 55 |
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 67 | 4 | 2 |
+| `felan-daemon` | 68 | 4 | 2 |
 | `felan-daemon-bin` | 5 | 1 | 0 |
 | `felan-engine` | 12 | 0 | 0 |
 | `felan-ext-background-bash` | 2 | 1 | 0 |
@@ -1845,6 +1845,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Held by | `control_store_live_bytes` in `crates/felan-store/tests/control/memory_bench.rs` (ignored by default) counts live bytes by table and for each opened session; the differential test `indexed_commits_match_full_persist` holds the writes. |
 
 The larger part of the sweep's rise was not the store: with the driver slowed to the pace of the build before PF7, the build with PF7 ends at 246 MiB. The daemon answers faster, so more of the allocator's pages are in use at one moment.
+
+### R-163 With several threads the remote connector read a session's snapshot and history from another thread
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12, by the unit PF3i, with a test that holds the session's owner at a gate while the connector reads. Present since sessions run on several threads (PF3d); the daemon runs one thread unless `FELAN_DAEMON_THREADS` is set. |
+| Where | `crates/felan-daemon/src/remote.rs`, `src/registry.rs` |
+| Symptom | With several threads the snapshot and the history page that the remote connector sends to the platform were read from the connector's thread while the session's own thread could be changing the projection: the read returned while the owner was held. A view could be taken between two steps of one change. |
+| Cause | PF3h routed the connector's commands to the session's owner and left its two reads, which took the projection directly. |
+| Fix | In the commit of this entry. The connector asks the main runtime, which reserves the owner of a session that is loaded, and the owner reads. A session that is not loaded is not loaded for the read. With one thread the read stays inline. |
+| Held by | `connector_snapshot_and_history_wait_for_the_resident_owner` in `crates/felan-daemon/tests/executions/worker_affinity.rs`. |
 
 ## Bugs of the TypeScript original found while porting
 

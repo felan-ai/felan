@@ -391,6 +391,21 @@ impl Registry {
             .map(Some)
     }
 
+    pub(crate) fn resident_owner(
+        &self,
+        id: &str,
+    ) -> Result<Option<crate::session_threads::SessionOwner>> {
+        let Some(threads) = &self.session_threads else {
+            return Ok(None);
+        };
+        let entries = self.entries.lock().unwrap();
+        entries
+            .resident
+            .get(id)
+            .map(|entry| threads.reserve(entry.process_runtime.root_session()))
+            .transpose()
+    }
+
     pub(crate) async fn on_owner<T, F>(
         self: &Arc<Self>,
         id: &str,

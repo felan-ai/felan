@@ -625,3 +625,55 @@ async fn two_trees_run_on_their_owners_and_one_client_receives_each_stream_in_or
     .await
     .expect("the two trees did not settle and drain");
 }
+
+#[tokio::test]
+async fn connector_snapshot_and_history_wait_for_the_resident_owner() {
+    use crate::remote::ViewRead;
+
+    let Some(fixture) = isolated_with_env(
+        "server::thread_tests::connector_snapshot_and_history_wait_for_the_resident_owner",
+        &[("FELAN_DAEMON_THREADS", "4")],
+    ) else {
+        return;
+    };
+    timeout(Duration::from_secs(30), async {
+        let server = Arc::new(SessionServer::new(Arc::new(|_| None)));
+        let (daemon, mut peer) =
+            start_fixture(&fixture, "http://127.0.0.1:1/v1", server.clone()).await;
+        let (_, created) = peer
+            .call("sessions.create", json!({"cwd":fixture.0}), None)
+            .await;
+        let root = created["sessionId"].as_str().unwrap();
+        let owner = server.reg().session_owner(root).unwrap().unwrap();
+        let (entered, ready) = oneshot::channel();
+        let (release, gate) = std::sync::mpsc::channel();
+        let blocked = owner.runtime().spawn(async move {
+            entered.send(()).unwrap();
+            let _ = gate.recv();
+        });
+        ready.await.unwrap();
+
+        let mut snapshot =
+            std::pin::pin!(ViewRead::Snapshot.on_owner(server.reg().clone(), root.into()));
+        let mut history = std::pin::pin!(
+            ViewRead::History {
+                cursor: "".into(),
+                revision: 1,
+            }
+            .on_owner(server.reg().clone(), root.into())
+        );
+        assert!(futures::poll!(&mut snapshot).is_pending());
+        assert!(futures::poll!(&mut history).is_pending());
+
+        release.send(()).unwrap();
+        blocked.await.unwrap();
+        let snapshot = snapshot.await.unwrap().unwrap();
+        let history = history.await.unwrap().unwrap();
+        assert_eq!(snapshot["session"], root);
+        assert_eq!(history["entries"], snapshot["history"]["entries"]);
+        assert_eq!(daemon.request_stop().await.unwrap()["outcome"], "accepted");
+        daemon.lifecycle.stopped().await;
+    })
+    .await
+    .unwrap();
+}

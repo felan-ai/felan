@@ -1,0 +1,68 @@
+{
+  "running": {
+    "before": {
+      "kind": "detached",
+      "state": "running",
+      "command": "printf 'violet output'; read -r gate < gate-running; printf ' finished'",
+      "controllable": false
+    },
+    "after": {
+      "kind": "detached",
+      "state": "running",
+      "command": "printf 'violet output'; read -r gate < gate-running; printf ' finished'",
+      "controllable": false
+    },
+    "pages": [
+      {
+        "text": "violet",
+        "offset": 0,
+        "nextOffset": 6,
+        "state": "running"
+      },
+      {
+        "text": " output",
+        "offset": 6,
+        "nextOffset": 13,
+        "state": "running"
+      }
+    ],
+    "notices": []
+  },
+  "finished": {
+    "before": {
+      "kind": "detached",
+      "state": "running",
+      "command": "printf 'violet output'; read -r gate < gate-finished; printf ' finished'",
+      "controllable": false
+    },
+    "after": {
+      "kind": "detached",
+      "state": "exited",
+      "command": "printf 'violet output'; read -r gate < gate-finished; printf ' finished'",
+      "controllable": false,
+      "exitCode": 0
+    },
+    "pages": [
+      {
+        "text": "violet",
+        "offset": 0,
+        "nextOffset": 6,
+        "state": "exited",
+        "exitCode": 0
+      },
+      {
+        "text": " output finished",
+        "offset": 6,
+        "nextOffset": 22,
+        "state": "exited",
+        "exitCode": 0
+      }
+    ],
+    "notices": [
+      {
+        "customType": "felan-background-bash-completion",
+        "sameProcess": true
+      }
+    ]
+  }
+}
