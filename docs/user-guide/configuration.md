@@ -202,10 +202,17 @@ Felan model tools remain available through their normal policy-governed paths.
 Nested calls use the normal validation, tool hooks, cancellation, and audit
 pipeline; code mode does not isolate tools from the host's permissions.
 
-The configuration keeps Pi's object shape and preserves other native fields,
-such as `codemode.inlineBudget`. Avoid loading a second code-mode factory through
-an explicit Pi extension when using the built-in integration. `off` controls
-Felan's integration, not separately loaded extensions.
+Pi lists callable tools in a `codemode` system-prompt section, not in the tool
+description. `codemode.inlineBudget` defaults to `0`, so declarations are looked
+up with `api()` unless already shown. In `only` mode, declarations for active
+direct tools hidden from the model's tool list are still included in that section.
+Felan preserves an explicit `codemode.inlineBudget` setting.
+
+Avoid loading a second code-mode factory through an explicit Pi extension when
+using the built-in integration. `off` controls Felan's integration, not separately
+loaded extensions. If an external extension used `codemode`'s `reachesTools` in
+its `tool_call` handler to register tools late, migrate it to Pi's
+[`registerPendingNamespace()` API](https://github.com/earendil-works/pi/blob/v1.10.0/packages/coding-agent/docs/extensions.md#piregisterpendingnamespacenamespace-ready--pigetpendingnamespaces).
 
 ### Runtime resources and session behavior
 

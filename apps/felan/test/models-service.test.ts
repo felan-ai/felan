@@ -1,5 +1,6 @@
 import {
   MODELS_SERVICE,
+  builtinProviders,
   createAssistantMessageEventStream,
   createFelanServiceRegistry,
   type AgentRuntime,
@@ -25,6 +26,17 @@ const context: Context = { messages: [] };
 const secret = 'private-credential-sentinel';
 
 describe('local Models service', () => {
+  it.each(['openai', 'openai-codex'])('preserves unavailable off for %s GPT-6.3 Astra in the public catalog', async provider => {
+    const astra = builtinProviders().find(candidate => candidate.id === provider)?.getModels()
+      .find(candidate => candidate.id === 'gpt-6.3-astra');
+    expect(astra).toBeDefined();
+    const { runtime } = fixture();
+    vi.mocked(runtime.getAvailable).mockResolvedValue([astra!]);
+    const service = createLocalModelsService({ modelRuntime: runtime, sessionId: 'session-a' });
+    const [model] = await service.getAvailable(provider);
+    expect(model).toMatchObject({ provider, id: 'gpt-6.3-astra', reasoning: true, thinkingLevelMap: { off: null } });
+  });
+
   it('limits subscription usage to authenticated models in the allowed scope', async () => {
     const { runtime, text } = fixture();
     const getSubscriptionUsage = vi.fn<NonNullable<ModelsService['getSubscriptionUsage']>>().mockResolvedValue({ ok: true, data: { used: 25 } });

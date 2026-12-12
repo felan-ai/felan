@@ -8,6 +8,7 @@ import {
   SettingsManager,
   createAgentCoreSession,
   createAssistantMessageEventStream,
+  getCurrentSystemMessage,
   getCurrentTools,
   type AgentSession,
   type AssistantMessage,
@@ -56,14 +57,18 @@ describe('local codemode composition', () => {
       expect(contexts).toHaveLength(1);
       expect(declaredNames(contexts[0]!)).toEqual(mode === 'only' ? ['codemode'] : expected.sort());
       const extensions = runtime.session.resourceLoader.getExtensions().extensions;
-      expect(extensions.filter((extension) => extension.path === '<inline:@felan-ai/felan/codemode>'))
-        .toHaveLength(enabled ? 1 : 0);
+      const codemodePath = '<inline:@felan-ai/felan/codemode>';
+      expect(extensions.filter((extension) => extension.path === codemodePath)).toHaveLength(enabled ? 1 : 0);
       expect(extensions.some((extension) => extension.path.startsWith('<inline:@felan-ai/ext-'))).toBe(false);
+      expect(runtime.composition.toolPolicy?.trustedInlinePaths.includes(codemodePath)).toBe(enabled);
+      const section = codemodeSection(contexts[0]!);
+      if (mode === 'only') expect(section).toContain('### `read`');
+      else expect(section).toBeUndefined();
       if (enabled) {
         const declaration = getCurrentTools(contexts[0]!.messages).find((tool) => tool.name === 'codemode')!;
-        expect(declaration.description).not.toContain('Model API:');
-        expect(declaration.description).not.toContain('models.classify');
-        if (mode === 'only') expect(declaration.description).toContain('### `read`');
+        expect(declaration.description).toContain('`codemode` section');
+        expect(declaration.description).not.toContain('`models`');
+        expect(declaration.description).not.toContain('### `read`');
         if (mode === 'on') {
           const read = getCurrentTools(contexts[0]!.messages).find((tool) => tool.name === 'read')!;
           expect(read.description).toContain('tools.read(args)');
@@ -116,6 +121,62 @@ describe('local codemode composition', () => {
 });
 
 describe('native codemode offline execution', () => {
+  it('waits for a pending namespace during the script and applies nested tool hooks', async () => {
+    const fixture = await harness('only');
+    const namespace = { name: 'late_fixture' };
+    let connect!: () => void;
+    const connecting = new Promise<void>((resolve) => { connect = resolve; });
+    const execute = vi.fn(async () => ({ content: [{ type: 'text' as const, text: 'Ready' }], details: {} }));
+    const blockedCall = vi.fn();
+    const contexts = fixture.respond(`// @options: {"timeout_ms": 15000}
+      text(await tools.late_fixture__echo({}));
+      try { await tools.late_fixture__blocked({}); } catch (error) { text(error.message); }
+    `);
+    const session = await fixture.nativeSession('only', [{
+      name: 'offline-pending', factory: (pi) => {
+        pi.registerPendingNamespace(namespace, connecting.then(() => {
+          for (const name of ['echo', 'blocked']) {
+            pi.registerTool({
+              name: `${namespace.name}__${name}`, label: name, description: `${name} fixture`,
+              namespace, exposure: 'codemode', parameters: Type.Object({}), execute,
+            });
+          }
+        }));
+        pi.on('tool_call', (event) => {
+          if (event.toolName !== 'late_fixture__blocked') return;
+          blockedCall(event.parentToolCallId);
+          return { block: true, reason: 'Offline policy denied late tool' };
+        });
+      },
+    }]);
+    expect(session.getCallableToolNames()).not.toContain('late_fixture__echo');
+    const unsubscribe = session.subscribe((event) => {
+      if (event.type === 'tool_execution_update' && event.toolName === 'codemode'
+        && event.partialResult?.details?.calls?.[0]?.status === 'running') connect();
+    });
+    try {
+      await session.prompt('Call a tool while its namespace is connecting');
+    } finally {
+      unsubscribe();
+    }
+
+    expect(codemodeSection(contexts[0]!)).toContain('late_fixture (connecting:');
+    expect(declaredNames(contexts[0]!)).toEqual(['codemode']);
+    const result = scriptResult(session);
+    expect(result.isError).toBe(false);
+    expect(textContent(result.content)).toContain('Ready');
+    expect(textContent(result.content)).toContain('Offline policy denied late tool');
+    expect(execute).toHaveBeenCalledOnce();
+    expect(blockedCall).toHaveBeenCalledExactlyOnceWith('script-1');
+    expect(result.nestedCalls).toMatchObject({ complete: true, calls: [
+      { id: 'script-1/1', name: 'late_fixture__echo', status: 'ok' },
+      { id: 'script-1/2', name: 'late_fixture__blocked', status: 'error' },
+    ] });
+    await session.prompt('Inspect the connected namespace');
+    expect(codemodeSection(contexts.at(-1)!)).toContain('late_fixture');
+    expect(codemodeSection(contexts.at(-1)!)).not.toContain('late_fixture (connecting:');
+  });
+
   it('keeps model-only tools directly declared but unavailable to scripts in only mode', async () => {
     const fixture = await harness('only');
     const contexts = fixture.respond();
@@ -227,20 +288,23 @@ describe('native codemode offline execution', () => {
     expect(textContent(scriptResult(session).content)).toContain('{"models":"undefined","tools":"object"}');
   });
 
-  it.each(['on', 'only'] as const)('supports tool discovery and reports misspelled members in mode %s', async (mode) => {
+  it.each(['on', 'only'] as const)('discovers tools, resolves aliases, and reports unknown members in mode %s', async (mode) => {
     const fixture = await harness(mode);
     fixture.respond(`
-      text({ read: "read" in tools, missing: "missing_fixture" in tools });
-      try { tools.Read; } catch (error) { text(error.message); }
+      text({ read: "read" in tools, missing: "missing_fixture" in tools, alias: tools.Read === tools.read });
+      text(await api("read"));
+      try { tools.missing_fixture; } catch (error) { text(error.message); }
     `);
     const session = await fixture.nativeSession(mode);
     await session.prompt('Discover callable tools');
 
     const result = scriptResult(session);
     expect(result.isError).toBe(false);
-    expect(textContent(result.content)).toContain('{"read":true,"missing":false}');
-    expect(textContent(result.content)).toContain('tools.Read');
-    expect(textContent(result.content)).toContain('tools.read');
+    const output = textContent(result.content);
+    expect(output).toContain('{"read":true,"missing":false,"alias":true}');
+    expect(output).toContain('tools.read(args:');
+    expect(output).toContain('tools.missing_fixture does not exist');
+    expect(output).toContain('api("missing_fixture")');
     expect(result.nestedCalls).toBeUndefined();
   });
 
@@ -313,10 +377,13 @@ describe('native codemode offline execution', () => {
     const fixture = await harness(mode);
     const contexts = fixture.respond();
     const session = await fixture.nativeSession(mode);
+    await session.prompt('Inspect the default tools');
+    if (mode === 'only') expect(codemodeSection(contexts[0]!)).toBeDefined();
     session.setActiveToolsByName([]);
     await session.prompt('Synthesize without tools');
-    expect(contexts).toHaveLength(1);
-    expect(declaredNames(contexts[0]!)).toEqual([]);
+    expect(contexts).toHaveLength(2);
+    expect(declaredNames(contexts[1]!)).toEqual([]);
+    expect(codemodeSection(contexts[1]!)).toBeUndefined();
     expect(session.getActiveToolNames()).toEqual([]);
     expect(session.agent.state.tools).toEqual([]);
     expect(session.getCallableToolNames()).toEqual([]);
@@ -422,6 +489,10 @@ async function harness(mode?: LocalCodemodeMode) {
 
 function declaredNames(context: OfflineContext): string[] {
   return getCurrentTools(context.messages).map((tool) => tool.name).sort();
+}
+
+function codemodeSection(context: OfflineContext): string | undefined {
+  return getCurrentSystemMessage(context.messages)?.sections?.codemode ?? undefined;
 }
 
 function scriptResult(session: AgentSession) {
