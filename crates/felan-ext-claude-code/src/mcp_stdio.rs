@@ -24,3 +24,26 @@ pub fn run_claude_code_mcp_stdio(socket: &Path) -> io::Result<()> {
         ))
     }
 }
+
+/// Runs the stdio end of the tool bridge when `first` is the internal mode's argument, and
+/// returns its exit code. A program that Claude Code may be told to start calls this before
+/// anything else: the `felan` binary and the standalone daemon both do.
+pub fn claude_code_mcp_entry(
+    first: Option<&str>,
+    rest: &mut dyn Iterator<Item = String>,
+) -> Option<std::process::ExitCode> {
+    if first != Some(ENTRY_ARG) {
+        return None;
+    }
+    let result = rest
+        .next()
+        .ok_or_else(|| io::Error::other("An MCP socket path is required"))
+        .and_then(|path| run_claude_code_mcp_stdio(Path::new(&path)));
+    Some(match result {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            std::process::ExitCode::FAILURE
+        }
+    })
+}

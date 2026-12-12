@@ -254,7 +254,11 @@ mod unix {
             mailbox: Arc<Mailbox>,
             exe: &Path,
         ) -> Result<Self, String> {
-            if exe.file_name().is_some_and(|name| name == "felan") {
+            // Both shipped programs serve the bridge themselves. A test binary cannot, and uses the helper.
+            if exe
+                .file_name()
+                .is_some_and(|name| name == "felan" || name == "felan-daemon")
+            {
                 return Self::with_shim(
                     tools,
                     mailbox,

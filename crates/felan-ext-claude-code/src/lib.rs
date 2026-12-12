@@ -42,7 +42,9 @@ pub struct InspectionError {
     pub reason: String,
     pub installed_version: Option<String>,
 }
-pub use mcp_stdio::{ENTRY_ARG as CLAUDE_CODE_MCP_ENTRY_ARG, run_claude_code_mcp_stdio};
+pub use mcp_stdio::{
+    ENTRY_ARG as CLAUDE_CODE_MCP_ENTRY_ARG, claude_code_mcp_entry, run_claude_code_mcp_stdio,
+};
 
 struct Worker(Option<Arc<provider::Provider>>);
 #[async_trait]

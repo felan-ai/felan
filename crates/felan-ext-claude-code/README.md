@@ -14,11 +14,7 @@ Build `felan` from the repository root. The CLI starts that same executable with
 cargo build --locked --release -p felan-cli --bin felan
 ```
 
-The standalone comparison daemon still needs `felan-claude-mcp` next to it:
-
-```sh
-cargo build --locked --release -p felan-daemon-bin -p felan-ext-claude-code --bin felan-daemon --bin felan-claude-mcp
-```
+The standalone daemon binary of the comparisons, `felan-daemon`, serves the bridge in the same internal mode, so neither program needs another executable beside it. The small executable `felan-claude-mcp` of this crate exists for the crate's own tests, whose test binary cannot be started that way.
 
 The extension does not start Node. It rebuilds Claude's JSONL transcript under `CLAUDE_CONFIG_DIR` when it cannot keep using the live process or resume its transcript as written. The Rust writer uses the parts of `cc-session-io` 0.4.0 that the TypeScript bridge uses. Its license is in `LICENSE.cc-session-io`.
 
