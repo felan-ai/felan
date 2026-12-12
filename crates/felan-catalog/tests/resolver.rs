@@ -85,8 +85,8 @@ fn references_scope_cli_and_initial_settings_match_pi() {
         let normalized: Value = felan_json::parse(&felan_json::to_string(&actual)).unwrap();
         assert_eq!(
             normalized, c["expected"],
-            "case {i}: {} {} {} {}",
-            c["kind"], c["request"], c["input"], c["patterns"]
+            "case {i}: {} {} {} {} {}",
+            c["name"], c["kind"], c["request"], c["input"], c["patterns"]
         );
     }
     eprintln!("checked {} resolver cases", cases.len());

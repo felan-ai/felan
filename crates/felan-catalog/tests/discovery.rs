@@ -1,3 +1,5 @@
+mod common;
+
 use felan_catalog::discovery::{RefreshInput, Source, refresh};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -8,7 +10,20 @@ use tokio::{
 
 #[tokio::test]
 async fn catalog_discovery_matches_pi_over_loopback() {
-    let data = felan_json::parse(include_str!("discovery.json")).unwrap();
+    replay(include_str!("discovery.json")).await;
+}
+
+#[tokio::test]
+#[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
+async fn catalog_discovery_matches_installed_pi_over_loopback() {
+    let Some(text) = common::node("tests/discovery.mjs") else {
+        return;
+    };
+    replay(&text).await;
+}
+
+async fn replay(text: &str) {
+    let data = felan_json::parse(text).unwrap();
     let cases = data["cases"].as_array().unwrap();
     let mut total_requests = 0;
     fn now() -> u64 {

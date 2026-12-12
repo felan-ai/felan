@@ -82,9 +82,15 @@ fn offline_registry_matches_pi_models_json() {
             .get_all()
             .map(|m| &m.provider)
             .collect::<IndexSet<_>>();
+        let pi_order = expected["providerOrder"].as_array().unwrap();
+        let (ultra, common): (Vec<_>, Vec<_>) = pi_order
+            .iter()
+            .partition(|p| p.as_str() == Some("google-ai-ultra"));
+        assert_eq!(ultra.len(), 1, "{name}: Pi's runtime registers Ultra");
+        assert!(registry.provider("google-ai-ultra").is_none());
         assert_eq!(
             json!(provider_order),
-            expected["providerOrder"],
+            json!(common),
             "{name}: provider order"
         );
         for (i, entry) in expected["selectedProviders"]
@@ -177,6 +183,10 @@ fn offline_registry_matches_pi_models_json() {
             );
         }
     }
+    eprintln!(
+        "checked {} offline registry cases",
+        cases.as_array().unwrap().len()
+    );
 }
 
 #[test]

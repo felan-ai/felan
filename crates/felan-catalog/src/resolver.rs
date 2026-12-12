@@ -108,17 +108,25 @@ fn fuzzy<'a>(text: &str, models: &[&'a Model]) -> Vec<&'a Model> {
         .collect()
 }
 fn best<'a>(models: &[&'a Model]) -> Option<&'a Model> {
-    models.iter().copied().reduce(|a, b| {
-        if alias(&b.id)
-            .cmp(&alias(&a.id))
-            .then_with(|| compare(&b.id, &a.id))
-            .is_gt()
-        {
-            b
-        } else {
-            a
+    let mut best: Option<&Model> = None;
+    for &model in models {
+        let rank = model.rank.unwrap_or(0.0);
+        if rank.is_nan() {
+            return None;
         }
-    })
+        if best.is_none_or(|current| {
+            let current_rank = current.rank.unwrap_or(0.0);
+            rank < current_rank
+                || (rank == current_rank
+                    && alias(&model.id)
+                        .cmp(&alias(&current.id))
+                        .then_with(|| compare(&model.id, &current.id))
+                        .is_gt())
+        }) {
+            best = Some(model);
+        }
+    }
+    best
 }
 fn same_provider(models: &[&Model]) -> bool {
     models

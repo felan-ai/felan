@@ -1,4 +1,6 @@
 {
+  "piAi": "1.10.0",
+  "piCodingAgent": "1.10.0",
   "epoch": 1700000000000,
   "cases": [
     {
@@ -2888,13 +2890,13 @@
         {
           "event": {
             "type": "progress",
-            "message": "Listening for OpenRouter OAuth callback on http://127.0.0.1:52629/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
+            "message": "Listening for OpenRouter OAuth callback on http://127.0.0.1:51482/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
           }
         },
         {
           "event": {
             "type": "auth_url",
-            "url": "https://openrouter.ai/auth?callback_url=http%3A%2F%2F127.0.0.1%3A52629%2Foauth%2Fcallback%2F363d444b-5259-4067-ae75-7c838a91989f&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256",
+            "url": "https://openrouter.ai/auth?callback_url=http%3A%2F%2F127.0.0.1%3A51482%2Foauth%2Fcallback%2F363d444b-5259-4067-ae75-7c838a91989f&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256",
             "instructions": "Complete sign-in in your browser. If the browser is on another machine, paste the final redirect URL here."
           }
         },
@@ -2902,9 +2904,9 @@
           "prompt": {
             "type": "manual_code",
             "message": "Complete sign-in in your browser, or paste the authorization code / redirect URL here:",
-            "placeholder": "http://127.0.0.1:52629/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
+            "placeholder": "http://127.0.0.1:51482/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
           },
-          "answer": "  http://127.0.0.1:52629/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f?code=fixture-openrouter-code%2B%2F%3D  "
+          "answer": "  http://127.0.0.1:51482/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f?code=fixture-openrouter-code%2B%2F%3D  "
         },
         {
           "event": {
@@ -3004,18 +3006,18 @@
         {
           "event": {
             "type": "progress",
-            "message": "Listening for OpenRouter OAuth callback on http://127.0.0.1:52630/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
+            "message": "Listening for OpenRouter OAuth callback on http://127.0.0.1:51483/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
           }
         },
         {
           "event": {
             "type": "auth_url",
-            "url": "https://openrouter.ai/auth?callback_url=http%3A%2F%2F127.0.0.1%3A52630%2Foauth%2Fcallback%2F363d444b-5259-4067-ae75-7c838a91989f&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256",
+            "url": "https://openrouter.ai/auth?callback_url=http%3A%2F%2F127.0.0.1%3A51483%2Foauth%2Fcallback%2F363d444b-5259-4067-ae75-7c838a91989f&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256",
             "instructions": "Complete sign-in in your browser. If the browser is on another machine, paste the final redirect URL here."
           }
         },
         {
-          "callback": "http://127.0.0.1:52630/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f?code=fixture-openrouter-browser-code%2B%2F%3D"
+          "callback": "http://127.0.0.1:51483/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f?code=fixture-openrouter-browser-code%2B%2F%3D"
         }
       ],
       "requests": [
@@ -3570,13 +3572,13 @@
         {
           "event": {
             "type": "progress",
-            "message": "Listening for OpenRouter OAuth callback on http://127.0.0.1:52635/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
+            "message": "Listening for OpenRouter OAuth callback on http://127.0.0.1:51488/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
           }
         },
         {
           "event": {
             "type": "auth_url",
-            "url": "https://openrouter.ai/auth?callback_url=http%3A%2F%2F127.0.0.1%3A52635%2Foauth%2Fcallback%2F363d444b-5259-4067-ae75-7c838a91989f&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256",
+            "url": "https://openrouter.ai/auth?callback_url=http%3A%2F%2F127.0.0.1%3A51488%2Foauth%2Fcallback%2F363d444b-5259-4067-ae75-7c838a91989f&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256",
             "instructions": "Complete sign-in in your browser. If the browser is on another machine, paste the final redirect URL here."
           }
         },
@@ -3584,7 +3586,7 @@
           "prompt": {
             "type": "manual_code",
             "message": "Complete sign-in in your browser, or paste the authorization code / redirect URL here:",
-            "placeholder": "http://127.0.0.1:52635/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
+            "placeholder": "http://127.0.0.1:51488/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
           },
           "answer": "?code=fixture-test%2B"
         },
@@ -3684,13 +3686,13 @@
         {
           "event": {
             "type": "progress",
-            "message": "Listening for OpenRouter OAuth callback on http://127.0.0.1:52636/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
+            "message": "Listening for OpenRouter OAuth callback on http://127.0.0.1:51489/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
           }
         },
         {
           "event": {
             "type": "auth_url",
-            "url": "https://openrouter.ai/auth?callback_url=http%3A%2F%2F127.0.0.1%3A52636%2Foauth%2Fcallback%2F363d444b-5259-4067-ae75-7c838a91989f&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256",
+            "url": "https://openrouter.ai/auth?callback_url=http%3A%2F%2F127.0.0.1%3A51489%2Foauth%2Fcallback%2F363d444b-5259-4067-ae75-7c838a91989f&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256",
             "instructions": "Complete sign-in in your browser. If the browser is on another machine, paste the final redirect URL here."
           }
         },
@@ -3698,7 +3700,7 @@
           "prompt": {
             "type": "manual_code",
             "message": "Complete sign-in in your browser, or paste the authorization code / redirect URL here:",
-            "placeholder": "http://127.0.0.1:52636/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
+            "placeholder": "http://127.0.0.1:51489/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
           },
           "answer": "http://browser.example.test/return?error=denied"
         }

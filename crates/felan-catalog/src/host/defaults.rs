@@ -9,7 +9,7 @@ pub const FELAN_DEFAULT_MODEL_PER_PROVIDER: &[(&str, &str)] = &[
     ("openai", "gpt-5.6-sol"),
     ("azure", "gpt-5.6-sol"),
     ("openai-codex", "gpt-5.6-sol"),
-    ("radius", "balanced"),
+    ("radius", "deepseek-v4.1-flash"),
     ("nvidia", "nvidia/nemotron-3.5-super-vl-120b-a12b"),
     ("deepseek", "deepseek-v4-pro"),
     ("discretestack", "discretestack-max"),

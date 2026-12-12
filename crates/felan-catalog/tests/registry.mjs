@@ -149,7 +149,13 @@ await inReferenceEnvironment(async dir => {
       name: 'custom Radius aliases precede other custom providers and inherit default gateway models', providers: ['mine', 'radius-default', 'radius-custom'],
       source: source({ mine: simple(), 'radius-default': { oauth: 'radius', baseUrl: 'https://radius.pi.dev/v1/', authHeader: true },
         'radius-custom': { name: 'Private Radius', oauth: 'radius', baseUrl: 'https://private.invalid/v1', models: [{ id: 'remote', api: 'pi-messages' }] } }),
-      env: { RADIUS_API_KEY: 'fixture-radius-key' }, refs: [['radius-default', 'balanced'], ['radius-custom', 'balanced'], ['radius-custom', 'remote']],
+      env: { RADIUS_API_KEY: 'fixture-radius-key' }, refs: [['radius-default', 'deepseek-v4.1-flash'], ['radius-default', 'balanced'], ['radius-custom', 'balanced'], ['radius-custom', 'remote']],
+    },
+    {
+      name: 'retired Radius ID and exact lookup of new image and classifier models', providers: [], source: source({}),
+      refs: [['radius', 'balanced'], ['radius', 'flux-3-1-image', 'image'], ['openrouter', 'cloudflare/clef-2', 'classifier'],
+        ['openrouter', 'google/gemini-nano-banana-3', 'image'], ['openrouter', 'black-forest-labs/flux-3-1-image', 'image'],
+        ['openrouter', 'liquid/d1.2-ultra', 'classifier']],
     },
     {
       name: 'OAuth-only built-in keeps OAuth unless a configured API key is supplied', providers: ['openai-codex'],

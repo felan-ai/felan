@@ -9,7 +9,28 @@ await inReferenceEnvironment(async () => {
   for (const [provider, ids] of Object.entries({ team: ['shared','bracket[1m]','nova:high','nova','moon-20260827','moon-20260910','moon-old','deep/x','hidden/.model'], 'team/us': ['shared','Ömega','deep/x/y'], relay: ['shared','team/shared','moon-20261122','moon-latest'], lone: ['n1','n2'] })) {
     for (const id of ids) add(provider, id, id === 'n1' ? 'Unique Display Title' : id);
   }
+  for (const [provider, id, rank, label] of [
+    ['team', 'ranked-local-z', 1], ['team', 'ranked-local-20261212', -1, 'Preferred preset'],
+    ['team', 'ranked-global-20261212'], ['relay', 'ranked-global-z', 1],
+    ['team', 'ranked-duplicate-id', 1], ['relay', 'ranked-duplicate-id', -1],
+    ['team', 'unranked-20261212'], ['team', 'unranked-a'], ['team', 'unranked-z'],
+  ]) {
+    models.push({ ...models[0], provider, id, name: id, rank, label });
+  }
   const cases = [];
+  for (const [name, text, usable] of [
+    ['rank before alias within a provider', 'team/ranked-local', []],
+    ['absent rank is zero across providers', 'ranked-global', []],
+    ['authenticate across providers before ranking', 'ranked-global', ['relay']],
+    ['different ranks do not break fuzzy ties on the same ID', 'ranked-duplicate', ['team', 'relay']],
+    ['different ranks do not break exact ties on the same ID', 'ranked-duplicate-id', ['team', 'relay']],
+    ['exact match beats lower-ranked fuzzy match', 'team/ranked-local-z', []],
+    ['unranked models still prefer the last alias by ID', 'team/unranked', []],
+  ]) {
+    const request = { text, thinkingSuffix: 'none', fuzzy: true };
+    cases.push({ kind: 'reference', name, request, usable,
+      expected: resolveModelReference(request, models, p => usable.includes(p)) });
+  }
   const keysets = [[], ['team'], ['team/us','relay'], ['team','team/us','relay']];
   const refs = ['shared','team/shared','team / shared','team/us / SHARED','relay/team/shared','bracket[1m]','nova:high','nova:low','nova:nope:low','nova:xhigh:max','team/unlisted:high','moon','moon-l',' dated ','Display Title','gpt-6.2-sol','anthropic/claude-opus-5-5:high','ÖMEGA','team/us/deep/x/y', ' / ', '', 'missing'];
   for (const usable of keysets) {

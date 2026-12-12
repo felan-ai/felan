@@ -88,7 +88,8 @@ async function defaults() {
   const { FELAN_DEFAULT_MODEL_PER_PROVIDER, acquireFelanModelDefaults } = await load(new URL('model-defaults.js', dist));
   const { selectLocalClassifierModel } = await load(new URL('classifier.js', dist));
   const { findInitialModel } = await load(new URL('model-resolver.js', pi));
-  const text = [makeText('unknown', 'one'), makeText('openai', 'gpt-5.6-sol'), makeText('anthropic', 'claude-opus-5'), makeText('fake-saved', 'two')];
+  const text = [makeText('unknown', 'one'), makeText('openai', 'gpt-5.6-sol'), makeText('anthropic', 'claude-opus-5'), makeText('fake-saved', 'two'),
+    makeText('radius', 'gemini-4-carbon'), makeText('radius', 'deepseek-v4.1-flash'), makeText('radius', 'gpt-6.2-sol')];
   const settings = { defaultProvider: text[3].provider, defaultModelId: text[3].id, defaultThinkingLevel: 'high' };
   const levels = { 'fake-saved/two': 'low', 'unknown/one': 'minimal' };
   const options = [
@@ -100,6 +101,7 @@ async function defaults() {
     { ...settings, defaultModelId: 'missing', available: [0, 1, 2] },
     { available: [0, 3] },
     { available: [] },
+    { available: [4, 6, 5] },
   ];
   const classifiers = [
     makeModel('fake-a', 'jev/other'), makeModel('fake-b', 'other/JEV-beta'),

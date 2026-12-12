@@ -11,10 +11,15 @@ const groups = ['openai', 'device', 'other'];
 assert.ok(!group || groups.includes(group));
 const stdout = process.argv.includes('--stdout');
 const tmp = await mkdtemp('/tmp/felan-auth-oracle-');
-for (const name of Object.keys(process.env)) {
-  if (!['PATH', 'SystemRoot'].includes(name)) delete process.env[name];
+const bin = join(tmp, 'bin');
+await mkdir(bin);
+for (const name of ['claude', 'agy']) {
+  await writeFile(join(bin, name), '#!/bin/sh\nexit 127\n', { mode: 0o700 });
 }
-Object.assign(process.env, { HOME: tmp, TMPDIR: tmp, USERPROFILE: tmp, FELAN_AGENT_DIR: join(tmp, 'agent'), PI_CODING_AGENT_DIR: join(tmp, 'agent') });
+for (const name of Object.keys(process.env)) {
+  if (name !== 'SystemRoot') delete process.env[name];
+}
+Object.assign(process.env, { HOME: tmp, TMPDIR: tmp, USERPROFILE: tmp, FELAN_AGENT_DIR: join(tmp, 'agent'), PI_CODING_AGENT_DIR: join(tmp, 'agent'), PATH: bin, PI_OFFLINE: '1', FELAN_DEPENDENCY_INSTALLS: 'deny' });
 const epoch = 1700000000000;
 const realNow = Date.now;
 let random = [];
@@ -62,18 +67,6 @@ const server = createServer(async (req, res) => {
   }
 });
 async function record() {
-  const dist = '../../../packages/agent-core/node_modules/@earendil-works/';
-  let AuthStorage, modules;
-  try {
-    ({ AuthStorage } = await import(`${dist}pi-coding-agent/dist/core/auth-storage.js`));
-    const { PI_AI_VERSION } = await import(`${dist}pi-ai/dist/utils/version.js`);
-    assert.equal(PI_AI_VERSION, '1.8.0');
-    modules = await Promise.all((group ? [group] : groups).map((name) => import(`./${name}.mjs`)));
-  } catch (error) {
-    if (error.code !== 'ERR_MODULE_NOT_FOUND' || !String(error.message).includes('node_modules')) throw error;
-    console.error('Skipping auth oracle: built Pi 1.8.0 or a runtime dependency is missing.');
-    return;
-  }
   assert.equal(process.version, 'v22.23.4');
   assert.ok(nodeDispatcher);
   server.listen(0, '127.0.0.1');
@@ -87,6 +80,20 @@ async function record() {
       return nodeDispatcher.dispatch({ ...options, origin, headers: { ...options.headers, host: target.host } }, handler);
     } },
   });
+  const dist = '../../../packages/agent-core/node_modules/@earendil-works/';
+  let AuthStorage, modules, piAi, piCodingAgent;
+  try {
+    ({ AuthStorage } = await import(`${dist}pi-coding-agent/dist/core/auth-storage.js`));
+    ({ PI_AI_VERSION: piAi } = await import(`${dist}pi-ai/dist/utils/version.js`));
+    ({ version: piCodingAgent } = await import(`${dist}pi-coding-agent/package.json`, { with: { type: 'json' } }).then(m => m.default));
+    assert.equal(piAi, '1.10.0');
+    assert.equal(piCodingAgent, piAi);
+    modules = await Promise.all((group ? [group] : groups).map((name) => import(`./${name}.mjs`)));
+  } catch (error) {
+    if (error.code !== 'ERR_MODULE_NOT_FOUND' || !String(error.message).includes('node_modules')) throw error;
+    console.error('Skipping auth oracle: built Pi 1.10.0 or a runtime dependency is missing.');
+    return;
+  }
   const cases = [];
   for (const spec of modules.flatMap((mod) => [...mod.default, ...(mod.failureCases ?? []).map(spec => ({ ...spec, expectFailure: true }))])) {
     const { provider, operation, credential, options = {} } = spec;
@@ -148,12 +155,16 @@ async function record() {
     const providers = files.filter(name => name.endsWith('.js') && !helpers.has(name))
       .map(name => name === 'openai-chatgpt.js' ? 'openai' : name.slice(0, -3));
     for (const provider of providers) {
+      if (provider === 'google-ai-ultra') {
+        assert.ok(!cases.some(c => c.provider === provider), 'Ultra is opt-in and not ported');
+        continue;
+      }
       for (const operation of ['login', 'refresh']) {
         assert.ok(cases.some(c => c.provider === provider && c.operation === operation && !c.failure), `Missing Pi case: ${provider} ${operation}`);
       }
     }
     const { recordKeys } = await import('./keys.mjs');
-    const bytes = JSON.stringify({ epoch, cases, keys: await recordKeys() }, null, 2) + '\n';
+    const bytes = JSON.stringify({ piAi, piCodingAgent, epoch, cases, keys: await recordKeys() }, null, 2) + '\n';
     if (stdout) process.stdout.write(bytes);
     else await writeFile(output, bytes);
   }
