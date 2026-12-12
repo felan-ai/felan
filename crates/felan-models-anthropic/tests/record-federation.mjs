@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
+import { offlineEnvironment } from '../../../migration/tools/offline-environment.mjs';
 
 assert.equal(process.version, 'v22.23.4');
 for (const name of Object.keys(process.env)) {
@@ -16,7 +17,7 @@ try {
     process.env[name] = join(temp, dir);
     await mkdir(process.env[name]);
   }
-  process.env.PI_OFFLINE = '1';
+  Object.assign(process.env, offlineEnvironment(temp), { PI_OFFLINE: '1' });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -33,7 +34,7 @@ try {
   console.log(`Anthropic federation: ${cases.length} cases, ${cases.flatMap(c => c.turns).length} turns, ${cases.reduce((n, c) => n + c.tokenRequests.length + c.messageRequests.length, 0)} requests, ${cases.flatMap(c => c.turns.flatMap(t => t.events)).length} events.`);
 } catch (error) {
   if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
-  console.log('Skipping regeneration: Pi 1.8.0 or a runtime dependency is missing.');
+  console.log('Skipping regeneration: Pi 1.10.0 or a runtime dependency is missing.');
 } finally {
   server.closeAllConnections();
   await new Promise(resolve => server.close(resolve));
@@ -46,7 +47,7 @@ async function record(origin) {
   const [{ streamSimple }, { EventStream }, { PI_AI_VERSION }, { anthropicProvider }] = await Promise.all([
     load('api/anthropic-messages.js'), load('utils/event-stream.js'), load('utils/version.js'), load('providers/anthropic.js'),
   ]);
-  assert.equal(PI_AI_VERSION, '1.8.0');
+  assert.equal(PI_AI_VERSION, '1.10.0');
   const model = {
     id: 'claude-fixture', name: 'Claude fixture', api: 'anthropic-messages', provider: 'anthropic',
     baseUrl: '/proxy', reasoning: false, input: ['text'], maxTokens: 4096, contextWindow: 128000,

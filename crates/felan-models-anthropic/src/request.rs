@@ -1,5 +1,5 @@
 use crate::{
-    AnthropicOptions, flag,
+    AnthropicOptions, RequestMode, flag,
     history::{self, arr, s},
     tools::ToolBuilder,
 };
@@ -123,7 +123,7 @@ pub(crate) fn build(
     ctx: &Context,
     o: &StreamOptions,
     full: Option<&AnthropicOptions>,
-    oauth: bool,
+    mode: RequestMode,
     disable_strict: bool,
 ) -> Result<Built, String> {
     let normalized = history::normalized(ctx)?;
@@ -164,7 +164,7 @@ pub(crate) fn build(
     let effort = (managed && !disabled).then(|| a.effort.as_deref().unwrap_or("high"));
     let adaptive = flag(m, "forceAdaptiveThinking", false);
     let mut tools = ToolBuilder {
-        oauth,
+        claude_code_tool_names: mode.claude_code_tool_names,
         eager: flag(m, "supportsEagerToolInputStreaming", true),
         strict: flag(m, "supportsStrictTools", false),
         disable_preferred: disable_strict,
@@ -180,7 +180,7 @@ pub(crate) fn build(
         .filter(|a| !a.is_empty());
     let betas = configured_betas(m, o).unwrap_or_else(|| {
         let mut b = vec![];
-        if oauth {
+        if mode.oauth {
             b.extend(["claude-code-20250219", "oauth-2025-04-20"]);
         }
         if !all_tools.is_empty() && !tools.eager {
@@ -219,7 +219,8 @@ pub(crate) fn build(
     if !betas.is_empty() {
         p["betas"] = json!(betas);
     }
-    let system = oauth
+    let system = mode
+        .oauth
         .then_some("You are Claude Code, Anthropic's official CLI for Claude.")
         .into_iter()
         .chain((!text.is_empty()).then_some(text.as_str()))

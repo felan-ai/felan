@@ -84,6 +84,10 @@ fn normalize(m: &mut Value) {
 }
 async fn replay(case: &Value, listener: Arc<TcpListener>, adapter: &AnthropicMessages) {
     let name = case["name"].as_str().unwrap();
+    let configured = case["providerSettings"]["claudeCodeToolNames"]
+        .as_bool()
+        .map(|enabled| adapter.clone().with_claude_code_tool_names(enabled));
+    let adapter = configured.as_ref().unwrap_or(adapter);
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(capture(
         listener,

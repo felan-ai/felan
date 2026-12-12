@@ -112,23 +112,23 @@ use crate::tools::{ToolBuilder, tool_name};
 fn image(b: &Value) -> Value {
     json!({"type":"image","source":{"type":"base64","media_type":b["mimeType"],"data":b["data"]}})
 }
-fn assistant_blocks(m: &Value, oauth: bool, empty_signature: bool) -> Vec<Value> {
+fn assistant_blocks(m: &Value, claude_code_tool_names: bool, empty_signature: bool) -> Vec<Value> {
     arr(&m["content"]).iter().filter_map(|b| Some(match s(&b["type"]) {
         "text" if !s(&b["text"]).trim().is_empty()=>json!({"type":"text","text":b["text"]}),
         "thinking" if b["redacted"]==true=>{let mut v=json!({"type":"redacted_thinking"});if let Some(sig)=b.get("thinkingSignature"){v["data"]=sig.clone()} v},
         "thinking"=>{let text=s(&b["thinking"]);let sig=s(&b["thinkingSignature"]);if !sig.trim().is_empty(){json!({"type":"thinking","thinking":text,"signature":sig})}else if text.trim().is_empty(){return None}else if empty_signature{json!({"type":"thinking","thinking":text,"signature":""})}else{json!({"type":"text","text":text})}},
-        "toolCall"=>json!({"type":"tool_use","id":b["id"],"name":tool_name(s(&b["name"]),oauth),"input":b["arguments"]}),
+        "toolCall"=>json!({"type":"tool_use","id":b["id"],"name":tool_name(s(&b["name"]),claude_code_tool_names),"input":b["arguments"]}),
         _=>return None,
     })).collect()
 }
 pub(crate) fn reply(
     model: &Model,
     output: &felan_models::AssistantMessage,
-    oauth: bool,
+    claude_code_tool_names: bool,
 ) -> Result<Vec<Value>, String> {
     let blocks = assistant_blocks(
         &serde_json::to_value(output).map_err(|e| e.to_string())?,
-        oauth,
+        claude_code_tool_names,
         crate::flag(model, "allowEmptySignature", false),
     );
     Ok(if blocks.is_empty() {
@@ -204,7 +204,7 @@ pub(crate) fn convert(
                         .iter()
                         .filter(|r| !added.iter().any(|a| a["name"] == r["name"]))
                     {
-                        blocks.push(json!({"type":"tool_removal","tool":{"type":"tool_reference","name":tool_name(s(&r["name"]),tools.oauth)}}));
+                        blocks.push(json!({"type":"tool_removal","tool":{"type":"tool_reference","name":tool_name(s(&r["name"]),tools.claude_code_tool_names)}}));
                     }
                     for def in tools.convert(added, None)? {
                         blocks.push(json!({"type":"tool_addition","tool":{"type":"tool_definition","definition":def}}));
@@ -243,7 +243,7 @@ pub(crate) fn convert(
             "assistant" => {
                 let blocks = assistant_blocks(
                     m,
-                    tools.oauth,
+                    tools.claude_code_tool_names,
                     crate::flag(model, "allowEmptySignature", false),
                 );
                 if !blocks.is_empty() {

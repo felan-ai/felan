@@ -50,9 +50,14 @@ fn router_cost(u: &mut Usage, raw: &Value) {
     }
 }
 impl<'a> Response<'a> {
-    pub fn new(model: &'a Model, ctx: &Context, oauth: bool, sender: EventSender) -> Self {
+    pub fn new(
+        model: &'a Model,
+        ctx: &Context,
+        claude_code_tool_names: bool,
+        sender: EventSender,
+    ) -> Self {
         let mut tools = IndexSet::new();
-        if oauth {
+        if claude_code_tool_names {
             tools.extend(ctx.tools.iter().flatten().map(|t| t.name.clone()));
             for msg in &ctx.messages {
                 if let Message::System(m) = msg {

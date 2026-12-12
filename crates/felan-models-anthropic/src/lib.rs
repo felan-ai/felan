@@ -34,6 +34,7 @@ pub struct AnthropicOptions {
     pub interleaved_thinking: Option<bool>,
     pub metadata: Option<Value>,
     pub disable_continuation: bool,
+    pub claude_code_tool_names: Option<bool>,
 }
 
 #[derive(Clone, Default)]
@@ -41,6 +42,12 @@ pub struct AnthropicMessages {
     sessions: Arc<Sessions>,
     federation: Arc<FederationCache>,
     client: Arc<felan_tls::PerRuntime<Result<reqwest::Client, String>>>,
+    claude_code_tool_names: Option<bool>,
+}
+#[derive(Clone, Copy)]
+struct RequestMode {
+    oauth: bool,
+    claude_code_tool_names: bool,
 }
 fn cache_session(o: &StreamOptions) -> Option<&str> {
     if o.cache_retention.as_deref() == Some("none") {
@@ -95,6 +102,11 @@ impl AnthropicMessages {
         }
     }
 
+    pub fn with_claude_code_tool_names(mut self, enabled: bool) -> Self {
+        self.claude_code_tool_names = Some(enabled);
+        self
+    }
+
     pub fn stream_full(
         &self,
         model: &Model,
@@ -122,9 +134,18 @@ impl AnthropicMessages {
                     .api_key
                     .as_ref()
                     .is_some_and(|k| k.contains("sk-ant-oat"));
-            let mut out = Response::new(&m, &ctx, oauth, sender);
+            let mode = RequestMode {
+                oauth,
+                claude_code_tool_names: oauth
+                    && full
+                        .as_ref()
+                        .and_then(|f| f.claude_code_tool_names)
+                        .or(adapter.claude_code_tool_names)
+                        .unwrap_or(true),
+            };
+            let mut out = Response::new(&m, &ctx, mode.claude_code_tool_names, sender);
             let result = adapter
-                .run(&m, &ctx, &options, full.as_ref(), oauth, &mut out)
+                .run(&m, &ctx, &options, full.as_ref(), mode, &mut out)
                 .await;
             out.finish(result, options.signal.is_cancelled());
         });
@@ -136,7 +157,7 @@ impl AnthropicMessages {
         ctx: &Context,
         o: &StreamOptions,
         full: Option<&AnthropicOptions>,
-        oauth: bool,
+        mode: RequestMode,
         out: &mut Response<'_>,
     ) -> Result<(), String> {
         if m.api != "anthropic-messages" {
@@ -157,7 +178,7 @@ impl AnthropicMessages {
             client,
             options: o,
             model: m,
-            headers: headers::headers(m, ctx, o, oauth, federation.is_some())?,
+            headers: headers::headers(m, ctx, o, mode.oauth, federation.is_some())?,
             federation: federation.map(|config| self.federation.session(config)),
         };
         let thread_id = cache_session(o).filter(|_| {
@@ -173,7 +194,7 @@ impl AnthropicMessages {
             if o.signal.is_cancelled() {
                 return Err("This operation was aborted".into());
             }
-            let built = request::build(m, ctx, o, full, oauth, disable_strict)?;
+            let built = request::build(m, ctx, o, full, mode, disable_strict)?;
             if let Some(level) = built.provider_thinking_level {
                 out.message.provider_thinking_level = Some(level)
             }
@@ -228,7 +249,11 @@ impl AnthropicMessages {
                 StopReason::Pending | StopReason::Error | StopReason::Aborted
             )
         {
-            let reply = request::reply(m, &out.message.clone().convert_text(), oauth)?;
+            let reply = request::reply(
+                m,
+                &out.message.clone().convert_text(),
+                mode.claude_code_tool_names,
+            )?;
             self.sessions.record(m, id, &params, reply_id, &reply);
         }
         Ok(())

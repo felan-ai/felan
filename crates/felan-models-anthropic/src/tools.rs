@@ -1,8 +1,8 @@
 use crate::history::s;
 use felan_models::schema::prepare_strict_schema;
 use serde_json::{Value, json};
-pub(crate) fn tool_name(name: &str, oauth: bool) -> &str {
-    if oauth
+pub(crate) fn tool_name(name: &str, claude_code_tool_names: bool) -> &str {
+    if claude_code_tool_names
         && let Some(s) = [
             "Read",
             "Write",
@@ -31,7 +31,7 @@ pub(crate) fn tool_name(name: &str, oauth: bool) -> &str {
     }
 }
 pub(crate) struct ToolBuilder {
-    pub oauth: bool,
+    pub claude_code_tool_names: bool,
     pub eager: bool,
     pub strict: bool,
     pub disable_preferred: bool,
@@ -91,8 +91,7 @@ impl ToolBuilder {
                     input[k] = v.clone()
                 }
             }
-            let mut definition =
-                json!({"name":tool_name(s(&t["name"]),self.oauth),"description":t["description"]});
+            let mut definition = json!({"name":tool_name(s(&t["name"]),self.claude_code_tool_names),"description":t["description"]});
             if self.eager {
                 definition["eager_input_streaming"] = true.into();
             }

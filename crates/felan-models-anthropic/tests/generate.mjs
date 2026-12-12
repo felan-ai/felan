@@ -3,6 +3,8 @@ import { once } from "node:events";
 import { writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
+assert.equal(process.version, "v22.23.4");
+assert.equal(process.env.FELAN_DEPENDENCY_INSTALLS, "deny", "Run regenerate.sh to isolate the recorder.");
 const pi = new URL(
   "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/",
   import.meta.url,
@@ -11,6 +13,7 @@ const load = (path) => import(new URL(path, pi));
 const modules = await Promise.all(
   [
     "api/anthropic-messages.js",
+    "providers/anthropic.js",
     "utils/transcript.js",
     "utils/event-stream.js",
     "utils/version.js",
@@ -18,18 +21,18 @@ const modules = await Promise.all(
 ).catch((error) => {
   if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
   console.log(
-    "Skipping regeneration: built Pi 1.8.0 or a runtime dependency is missing.",
+    "Skipping regeneration: built Pi 1.10.0 or a runtime dependency is missing.",
   );
   process.exit(0);
 });
 const [
   { stream, streamSimple },
+  { anthropicProvider },
   { normalizeContext },
   { EventStream },
   { PI_AI_VERSION },
 ] = modules;
-assert.equal(PI_AI_VERSION, "1.8.0");
-assert.equal(process.version, "v22.23.4");
+assert.equal(PI_AI_VERSION, "1.10.0");
 const model = {
   id: "claude-fixture",
   name: "Claude fixture",
@@ -458,7 +461,7 @@ add("repaired JSON escape", {
     ),
   ],
 });
-add("OAuth tool naming", {
+const oauthToolCase = {
   options: { apiKey: "sk-ant-oat-fixture" },
   context: {
     systemPrompt: "policy",
@@ -475,6 +478,39 @@ add("OAuth tool naming", {
       stop,
     ),
   ],
+};
+add("OAuth tool naming", oauthToolCase);
+const preserveToolNames = { claudeCodeToolNames: false };
+add("OAuth tool naming opt-out", {
+  ...oauthToolCase,
+  full: true,
+  options: { ...oauthToolCase.options, ...preserveToolNames },
+});
+const nativeToolCase = cases.find((c) => c.name === "native tool changes");
+add("OAuth native tool changes opt-out", {
+  ...oauthToolCase,
+  override: { compat: nativeToolCase.model.compat },
+  context: nativeToolCase.context,
+  full: true,
+  options: { ...oauthToolCase.options, ...preserveToolNames },
+});
+for (const full of [true, false]) {
+  add(`OAuth provider default for ${full ? "full" : "simple"} stream`, {
+    ...oauthToolCase,
+    full,
+    providerSettings: preserveToolNames,
+  });
+  add(`OAuth ${full ? "full stream overrides provider default" : "simple stream ignores request override"}`, {
+    ...oauthToolCase,
+    full,
+    providerSettings: preserveToolNames,
+    options: { ...oauthToolCase.options, claudeCodeToolNames: true },
+  });
+}
+add("API key does not enable Claude Code tool naming", {
+  ...oauthToolCase,
+  full: true,
+  options: { claudeCodeToolNames: true },
 });
 for (const choice of ["any", "auto", "none", { type: "tool", name: "read" }]) {
   add(`tool choice ${choice.type ?? choice}`, {
@@ -634,6 +670,27 @@ const threadCase = {
 };
 add("thread create", threadCase);
 add("thread continue", { ...threadCase, follows: "thread create" });
+const oauthThreadCase = {
+  ...threadCase,
+  context: oauthToolCase.context,
+  providerSettings: preserveToolNames,
+  options: { ...oauthToolCase.options, sessionId: "thread-oauth-tool-names" },
+};
+add("OAuth thread keeps tool names", {
+  ...oauthThreadCase,
+  responses: [wire(
+    begin({ id: "msg_first" }),
+    useTool(0, "new", "read"),
+    args(0, '{"file":"a"}'),
+    end(0),
+    finish("tool_use"),
+    stop,
+  )],
+});
+add("OAuth thread continues with original tool names", {
+  ...oauthThreadCase,
+  follows: "OAuth thread keeps tool names",
+});
 add("thread unsupported", {
   ...threadCase,
   options: { sessionId: "unsupported" },
@@ -821,10 +878,13 @@ add("abort before stream start", {
 });
 let active;
 let controller;
+let forwarded;
 const push = EventStream.prototype.push;
 EventStream.prototype.push = function (e) {
-  active.events.push(structuredClone(e));
-  if (active.abort === e.type) controller.abort();
+  if (this !== forwarded) {
+    active.events.push(structuredClone(e));
+    if (active.abort === e.type) controller.abort();
+  }
   return push.call(this, e);
 };
 const server = createServer(async (req, res) => {
@@ -862,13 +922,23 @@ function normalize(msg) {
 }
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
+const origin = `http://127.0.0.1:${server.address().port}`;
+const fetch = globalThis.fetch;
+globalThis.fetch = (input, init) => {
+  assert.equal(new URL(typeof input === "string" || input instanceof URL ? input : input.url).origin, origin);
+  return fetch(input, { ...init, redirect: "error" });
+};
 try {
   for (const c of cases) {
     active = c;
     if (c.follows) {
       const prior = cases.find((v) => v.name === c.follows);
+      const results = prior.final.content
+        .filter((block) => block.type === "toolCall")
+        .map((block) => ({ ...result(block.id, [text("ok")]), toolName: block.name }));
       c.context = {
-        messages: [...prior.context.messages, prior.final, user("next")],
+        ...c.context,
+        messages: [...prior.context.messages, prior.final, ...results, user("next")],
       };
     }
     Object.assign(c, {
@@ -891,16 +961,22 @@ try {
       onResponse: ({ status }) => c.statuses.push(status),
     };
     try {
-      c.final = await (c.full ? stream : streamSimple)(
-        {
-          ...c.model,
-          baseUrl: `http://127.0.0.1:${server.address().port}/proxy`,
-        },
-        normalizeContext(c.context),
-        opts,
-      ).result();
+      const model = { ...c.model, baseUrl: `${origin}/proxy` };
+      const context = normalizeContext(c.context);
+      if (c.providerSettings) {
+        const provider = anthropicProvider(c.providerSettings);
+        // The lazy provider forwards the inner events. Record them only at the source.
+        forwarded = c.full
+          ? provider.stream(model, context, opts)
+          : provider.streamSimple(model, context, opts);
+        c.final = await forwarded.result();
+      } else {
+        c.final = await (c.full ? stream : streamSimple)(model, context, opts).result();
+      }
     } catch (e) {
       c.thrown = e.message;
+    } finally {
+      forwarded = undefined;
     }
     assert.equal(
       c.requests.length,
