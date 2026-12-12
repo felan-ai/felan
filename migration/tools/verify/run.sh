@@ -120,7 +120,7 @@ if has extra; then
   done
   x store-reopen-ts node migration/session-cases/store-reopen/run.mjs compare --daemon ts
   x store-reopen-rust node migration/session-cases/store-reopen/run.mjs compare --daemon-cmd $D
-  for n in restored-reads restored-powerline k40 k42 k44 k45 k46 k46e k48; do
+  for n in restored-reads restored-powerline k40 k42 k44 k45 k46 k46e k48 k49; do
     x $n-ts node migration/session-cases/$n/record.mjs compare ts
     x $n-rust node migration/session-cases/$n/record.mjs compare $D
   done
