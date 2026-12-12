@@ -5,6 +5,8 @@ pub use catalog::{CatalogInputs, profile_policy};
 pub use live::{LiveProjection, ViewReader};
 #[cfg(all(test, unix))]
 mod history_cache_tests;
+#[cfg(all(test, unix))]
+mod live_tests;
 mod queue;
 mod snapshot;
 pub(crate) use message::timestamp;
@@ -24,7 +26,7 @@ use sha2::{Digest, Sha256};
 pub use snapshot::{bound_snapshot, encode_history_cursor};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
-    sync::{Arc, Weak},
+    sync::{Arc, Mutex, Weak},
     time::{Duration, Instant},
 };
 fn s(v: &Value) -> &str {
@@ -158,6 +160,10 @@ struct Cached {
     id: String,
     message: Value,
     bytes: usize,
+}
+struct PreparedCatalog {
+    value: Value,
+    key: String,
 }
 impl SessionProjection {
     pub fn new(id: &str, view: &SessionView, store: &mut ControlStore) -> Result<Self> {
@@ -612,7 +618,6 @@ impl SessionProjection {
                     let d = &event["assistantMessageEvent"];
                     if matches!(s(&d["type"]), "text_delta" | "thinking_delta") {
                         self.delta_utf8(
-                            store,
                             d["contentIndex"].as_u64().unwrap_or_default() as usize,
                             if d["type"] == "text_delta" {
                                 "assistant"
@@ -620,6 +625,7 @@ impl SessionProjection {
                                 "thinking"
                             },
                             s(&d["delta"]),
+                            |p, id| p.publish_completion(store, id),
                         )?;
                     }
                 }
@@ -674,7 +680,7 @@ impl SessionProjection {
         &mut self,
         message: &felan_models::AssistantMessageSnapshot,
         event: &felan_models::AssistantMessageEvent,
-        store: &mut ControlStore,
+        store: &Mutex<ControlStore>,
     ) -> Result<()> {
         use felan_models::AssistantMessageEvent as E;
         if self.disposed {
@@ -701,7 +707,9 @@ impl SessionProjection {
                 _ => None,
             };
             if let Some((index, kind, delta)) = text {
-                self.delta_utf8(store, index, kind, delta)?;
+                self.delta_utf8(index, kind, delta, |p, id| {
+                    p.publish_completion(&mut store.lock().unwrap(), id)
+                })?;
             }
         }
         self.schedule();
@@ -714,31 +722,39 @@ impl SessionProjection {
         kind: &str,
         units: impl IntoIterator<Item = u16>,
     ) -> Result<()> {
-        self.delta(store, index, kind, |high| {
-            let mut units: Vec<_> = high.take().into_iter().chain(units).collect();
-            if units.last().is_some_and(|u| (0xd800..=0xdbff).contains(u)) {
-                *high = units.pop();
-            }
-            String::from_utf16(&units).ok().map(std::borrow::Cow::Owned)
-        })
+        self.delta(
+            index,
+            kind,
+            |high| {
+                let mut units: Vec<_> = high.take().into_iter().chain(units).collect();
+                if units.last().is_some_and(|u| (0xd800..=0xdbff).contains(u)) {
+                    *high = units.pop();
+                }
+                String::from_utf16(&units).ok().map(std::borrow::Cow::Owned)
+            },
+            |p, id| p.publish_completion(store, id),
+        )
     }
     fn delta_utf8(
         &mut self,
-        store: &mut ControlStore,
         index: usize,
         kind: &str,
         text: &str,
+        publish_completion: impl FnOnce(&mut Self, &str) -> Result<()>,
     ) -> Result<()> {
-        self.delta(store, index, kind, |high| {
-            (high.is_none() || text.is_empty()).then_some(std::borrow::Cow::Borrowed(text))
-        })
+        self.delta(
+            index,
+            kind,
+            |high| (high.is_none() || text.is_empty()).then_some(std::borrow::Cow::Borrowed(text)),
+            publish_completion,
+        )
     }
     fn delta<'a>(
         &mut self,
-        store: &mut ControlStore,
         index: usize,
         kind: &str,
         decode: impl FnOnce(&mut Option<u16>) -> Option<std::borrow::Cow<'a, str>>,
+        publish_completion: impl FnOnce(&mut Self, &str) -> Result<()>,
     ) -> Result<()> {
         let Some(message) = self.assistant.clone() else {
             return Ok(());
@@ -785,7 +801,7 @@ impl SessionProjection {
         let marker = json!({"id":id,"message":message,"kind":kind,"reason":reason});
         self.completion.insert(id.clone(), marker);
         self.dirty_completion.insert(id.clone());
-        self.publish_completion(store, &id)
+        publish_completion(self, &id)
     }
     fn publish_completion(&mut self, store: &mut ControlStore, id: &str) -> Result<()> {
         if let Some(marker) = self.completion.get(id) {
@@ -799,6 +815,14 @@ impl SessionProjection {
         Ok(())
     }
     pub fn refresh(&mut self, view: &SessionView, store: &mut ControlStore) -> Result<()> {
+        self.refresh_with_catalog(view, store, None)
+    }
+    fn refresh_with_catalog(
+        &mut self,
+        view: &SessionView,
+        store: &mut ControlStore,
+        catalog: Option<Result<PreparedCatalog>>,
+    ) -> Result<()> {
         if self.disposed {
             return Ok(());
         }
@@ -919,7 +943,8 @@ impl SessionProjection {
             )?;
         }
         self.sync_cursor(view, store)?;
-        self.refresh_catalog(&view.catalog, store)?;
+        let catalog = catalog.unwrap_or_else(|| Self::prepare_catalog(&view.catalog))?;
+        self.publish_catalog(catalog, store)?;
         self.sync_command_state(view.idle, store)?;
         if let Some(hook) = self.on_refresh.clone() {
             hook(self, view, store)?;
@@ -931,12 +956,22 @@ impl SessionProjection {
         catalog: &Value,
         store: &mut ControlStore,
     ) -> Result<()> {
-        let catalog = wire::parse_named("CatalogSchema", catalog)?;
-        let key = digest(&catalog);
+        self.publish_catalog(Self::prepare_catalog(catalog)?, store)
+    }
+    fn prepare_catalog(catalog: &Value) -> Result<PreparedCatalog> {
+        let value = wire::parse_named("CatalogSchema", catalog)?;
+        let key = digest(&value);
+        Ok(PreparedCatalog { value, key })
+    }
+    fn publish_catalog(
+        &mut self,
+        PreparedCatalog { value, key }: PreparedCatalog,
+        store: &mut ControlStore,
+    ) -> Result<()> {
         if key != self.catalog {
             self.publish(
                 store,
-                json!({"type":"catalog.updated","catalog":catalog}),
+                json!({"type":"catalog.updated","catalog":value}),
                 None,
             )?;
             self.catalog = key;

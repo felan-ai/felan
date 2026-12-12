@@ -95,7 +95,7 @@ impl LiveProjection {
             let result = match event {
                 SessionEvent::Json(event) => b.event(event),
                 SessionEvent::MessageUpdate { message, event } => {
-                    b.apply(|p| p.receive_update(message, event, &mut b.store.lock().unwrap()))
+                    b.apply(|p| p.receive_update(message, event, &b.store))
                 }
             };
             if let Err(error) = result {
@@ -121,7 +121,9 @@ impl LiveProjection {
                             if p.deadline == Some(deadline) {
                                 p.deadline = None;
                                 let view = (b.view)(&b.engine)?;
-                                p.refresh(&view, &mut b.store.lock().unwrap())?;
+                                // Report catalog errors after the earlier refresh changes, as in a direct refresh.
+                                let catalog = SessionProjection::prepare_catalog(&view.catalog);
+                                p.refresh_with_catalog(&view, &mut b.store.lock().unwrap(), Some(catalog))?;
                             }
                             Ok(())
                         });
