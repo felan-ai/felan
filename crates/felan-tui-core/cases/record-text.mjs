@@ -1,4 +1,4 @@
-import {closeSync, openSync, writeSync} from 'node:fs';
+import {closeSync, openSync, writeFileSync, writeSync} from 'node:fs';
 import {caseFile, load, requireReferenceVersion} from './reference.mjs';
 
 requireReferenceVersion();
@@ -105,3 +105,55 @@ for (const [index, t] of complete.filter((s) => s.isWellFormed()).entries()) {
     write([`segments-${index}`, t, [...word.segment(t)].map((v) => [v.index, v.segment, v.isWordLike])]);
 }
 closeSync(out);
+
+const osc8 = (url, s, end = '\x1b\\') => `\x1b]8;id=fixture;${url}${end}${s}\x1b]8;;${end}`;
+const link = 'https://example.test/界';
+const layout = [
+    ['box-frame', '\x1b[34m┌──────┐\x1b[0m\n\x1b[34m│\x1b[0m ░▒▓█ \x1b[34m│\x1b[0m\n└──────┘'],
+    ['box-tab-link', `┌─\t${osc8(link, '\x1b[7m▀▄▌▐\x1b[27m')}─┐`],
+    ['block-edges', osc8(link, '\x1b[36m\u2500\u259f\x1b[0m\tASCII\u24ff\u25a0', '\x07')],
+    ['greek-cyrillic-cjk', `AΩЖ界πσЯ猫Z`],
+    ['cyrillic-marks', `AΩЖ${Array.from({length: 7}, (_, i) => String.fromCharCode(0x483 + i)).join('')}πЖ界Z`],
+    ['mixed-link', `┤${osc8(link, 'ΩЖ\u0483\u0488界✈️👩‍💻Я\t█', '\x07')}├`],
+    ['mixed-plain', '©︎ΩЖ\u0484界\u{e0100}🌈👩‍💻Я\t█'],
+    ['ansi-between-base-and-mark', `Ω\x1b[31mЖ\x1b[0m\u0486${osc8(link, '✈️👩‍💻界')}▟`],
+];
+const layoutRows = layout.map(([id, input]) => {
+    const widths = [1, 2, 4, u.visibleWidth(input)];
+    const cuts = Array.from({length: u.visibleWidth(input) + 2}, (_, column) => {
+        const strict = column % 2 === 0;
+        return [column, strict, {
+            cell: u.getGraphemeCellRange(input, column) ?? null,
+            link: u.getOsc8LinkAtColumn(input, column) ?? null,
+            slice: u.sliceWithWidth(input, column, 2, strict),
+            segments: u.extractSegments(input, column, column + 1, 3, strict),
+            truncate: u.truncateToWidth(input, column, '\x1b[2m…\x1b[0m', strict),
+        }];
+    });
+    return [id, input, u.visibleWidth(input), widths.map((width) => [width, u.wrapTextWithAnsi(input, width)]), cuts];
+});
+writeFileSync(caseFile('layout.jsonl'), layoutRows.map((row) => JSON.stringify(row)).join('\n') + '\n');
+
+const sweep = [];
+for (const [prefix, suffix] of [['AΩ', 'Яz'], ['AΩ\u0600', '\u0301Я界'], ['👩‍💻', '\ufe0f界']]) {
+    for (const [first, last] of [
+        [0x20, 0x7e], [0xa0, 0x2ff], [0x370, 0x52f], [0x2010, 0x2bff],
+        [0x3040, 0x3096], [0x30a0, 0x30ff], [0x4e00, 0x9fff], [0xff01, 0xff60],
+    ]) {
+        let lastRow;
+        for (let cp = first; cp <= last; cp++) {
+            const input = prefix + String.fromCodePoint(cp) + suffix;
+            const width = u.visibleWidth(input);
+            const cell = u.getGraphemeCellRange(input, 2) ?? null;
+            const expected = JSON.stringify([width, cell]);
+            if (lastRow?.expected === expected) {
+                lastRow.row[3] = cp;
+            } else {
+                const row = [prefix, suffix, cp, cp, width, cell];
+                sweep.push(row);
+                lastRow = {row, expected};
+            }
+        }
+    }
+}
+writeFileSync(caseFile('grapheme-ranges.jsonl'), sweep.map((row) => JSON.stringify(row)).join('\n') + '\n');

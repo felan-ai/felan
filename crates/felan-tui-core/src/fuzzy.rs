@@ -119,6 +119,17 @@ pub fn fuzzy_filter<'a, T>(
     query: &str,
     get_text: impl Fn(&T) -> &str,
 ) -> Vec<&'a T> {
+    fuzzy_filter_with_penalty(items, query, get_text, |_| 0.0)
+}
+
+/// Adds a penalty once per item that matches every query token. Higher totals rank later.
+/// Equal totals keep input order, NaN totals sort last, and tokenless queries skip the callback.
+pub fn fuzzy_filter_with_penalty<'a, T>(
+    items: &'a [T],
+    query: &str,
+    get_text: impl Fn(&T) -> &str,
+    mut get_penalty: impl FnMut(&T) -> f64,
+) -> Vec<&'a T> {
     let tokens: Vec<_> = query
         .split(|c| c == '/' || js_whitespace(c))
         .filter(|s| !s.is_empty())
@@ -135,7 +146,13 @@ pub fn fuzzy_filter<'a, T>(
                 let found = token.find(&text);
                 found.matches.then_some(score + found.score)
             })?;
-            Some((score, item))
+            let total = score + get_penalty(item);
+            let total = if total.is_nan() {
+                f64::NAN.abs()
+            } else {
+                total
+            };
+            Some((total, item))
         })
         .collect();
     results.sort_by(|(a, _), (b, _)| a.total_cmp(b));

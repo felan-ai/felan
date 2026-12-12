@@ -255,6 +255,18 @@ pub fn visible_width(text: &str) -> usize {
                 index += len;
                 continue;
             }
+            0xe2 => {
+                let [mid, last, ..] = &bytes[index + 1..] else {
+                    break;
+                };
+                // In valid UTF-8, these bytes complete U+2500 through U+259F.
+                if !(0x9480..=0x969f).contains(&u16::from_be_bytes([*mid, *last])) {
+                    break;
+                }
+                width += 1;
+                index += 3;
+                continue;
+            }
             _ => break,
         }
         index += 1;

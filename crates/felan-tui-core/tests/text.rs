@@ -15,6 +15,14 @@ fn string(value: &Value) -> &str {
     value.as_str().unwrap()
 }
 
+fn slice_value(slice: TextSlice) -> Value {
+    json!({"text": slice.text, "width": slice.width})
+}
+
+fn segments_value(segments: Segments) -> Value {
+    json!({"before": segments.before, "beforeWidth": segments.before_width, "after": segments.after, "afterWidth": segments.after_width})
+}
+
 fn custom(mut input: &str) -> Vec<WordSegment<'_>> {
     let mut result = Vec::new();
     while let Some(c) = input.chars().next() {
@@ -61,8 +69,6 @@ fn run_text(a: &Value) -> Value {
     } else {
         WordNavigationOptions::default()
     };
-    let segments = extract_segments(t, before, pos, width, strict);
-    let sliced = slice_with_width(t, pos, width, strict);
     let mut utf16 = 0;
     let graphemes: Vec<Value> = get_grapheme_segmenter(t)
         .map(|s| {
@@ -88,8 +94,8 @@ fn run_text(a: &Value) -> Value {
         "applyBackgroundToLine": apply_background_to_line(t, width, |s| format!("\x1b[48;2;1;2;3m{s}\x1b[49m")),
         "truncateToWidth": truncate_to_width(t, width, ellipsis, pad),
         "sliceByColumn": slice_by_column(t, pos, width, strict),
-        "sliceWithWidth": {"text": sliced.text, "width": sliced.width},
-        "extractSegments": {"before": segments.before, "beforeWidth": segments.before_width, "after": segments.after, "afterWidth": segments.after_width},
+        "sliceWithWidth": slice_value(slice_with_width(t, pos, width, strict)),
+        "extractSegments": segments_value(extract_segments(t, before, pos, width, strict)),
         "cjkBreakRegex": cjk_break(t),
         "cjkPunctuationRegex": cjk_punctuation(t),
         "autocompleteSeparatorRegex": autocomplete_separator(t),
@@ -147,6 +153,69 @@ fn replay_text() {
     println!(
         "{matched} matched, {text_cases} text cases, {word_cases} word segmentation cases, skipped lone surrogates: {skipped:?}"
     );
+    comparison.finish();
+}
+
+#[test]
+fn replay_terminal_layout() {
+    let mut comparison = Comparison::new("layout", "");
+    let (mut lines, mut columns) = (0, 0);
+    for row in include_str!("../cases/layout.jsonl").lines() {
+        let row = parse(row).unwrap();
+        let (id, input) = (string(&row[0]), string(&row[1]));
+        comparison.check(id, "width", &json!(visible_width(input)), &row[2]);
+        for wrap in row[3].as_array().unwrap() {
+            let width = integer(&wrap[0]);
+            comparison.check(
+                id,
+                &format!("wrap at {width}"),
+                &json!(wrap_text_with_ansi(input, width)),
+                &wrap[1],
+            );
+        }
+        for cut in row[4].as_array().unwrap() {
+            let column = integer(&cut[0]);
+            let strict = cut[1].as_bool().unwrap();
+            let actual = json!({
+                "cell": get_grapheme_cell_range(input, column),
+                "link": get_osc8_link_at_column(input, column),
+                "slice": slice_value(slice_with_width(input, column, 2, strict)),
+                "segments": segments_value(extract_segments(input, column, column + 1, 3, strict)),
+                "truncate": truncate_to_width(input, column, "\x1b[2m…\x1b[0m", strict),
+            });
+            for (key, value) in actual.as_object().unwrap() {
+                comparison.check(id, &format!("{key} at {column}"), value, &cut[2][key]);
+            }
+            columns += 1;
+        }
+        lines += 1;
+    }
+    println!("{lines} layout cases, {columns} columns checked");
+    comparison.finish();
+}
+
+#[test]
+fn replay_grapheme_ranges() {
+    let mut comparison = Comparison::new("grapheme-ranges", "");
+    let mut checked = 0;
+    for row in include_str!("../cases/grapheme-ranges.jsonl").lines() {
+        let row = parse(row).unwrap();
+        let (prefix, suffix) = (string(&row[0]), string(&row[1]));
+        let expected = json!([row[4], row[5]]);
+        for cp in integer(&row[2])..=integer(&row[3]) {
+            let c = char::from_u32(cp as u32).unwrap();
+            let input = format!("{prefix}{c}{suffix}");
+            let result = json!([visible_width(&input), get_grapheme_cell_range(&input, 2)]);
+            comparison.check(
+                &format!("U+{cp:04X} in {input:?}"),
+                "width and cell",
+                &result,
+                &expected,
+            );
+            checked += 1;
+        }
+    }
+    println!("{checked} grapheme range probes checked");
     comparison.finish();
 }
 

@@ -146,6 +146,30 @@ fn replay_colors() {
                 let items: Vec<_> = a[0].as_array().unwrap().iter().map(string).collect();
                 json!(fuzzy_filter(&items, string(&a[1]), |item| item))
             }
+            "fuzzyRank" => {
+                let items: Vec<_> = a[0]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|item| (string(&item[0]), string(&item[1]), number(&item[2])))
+                    .collect();
+                let query = string(&a[1]);
+                let mut calls = Vec::new();
+                let result = if boolean(&a[2]) {
+                    fuzzy_filter_with_penalty(
+                        &items,
+                        query,
+                        |item| item.1,
+                        |item| {
+                            calls.push(item.0);
+                            item.2
+                        },
+                    )
+                } else {
+                    fuzzy_filter(&items, query, |item| item.1)
+                };
+                json!({"items": result.iter().map(|item| item.0).collect::<Vec<_>>(), "calls": calls})
+            }
             unknown => panic!("unknown operation {unknown}"),
         },
     );

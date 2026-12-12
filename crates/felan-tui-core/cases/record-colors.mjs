@@ -85,4 +85,28 @@ for (const q of qs) {
         writeSync(out, JSON.stringify(['fuzzyFilter', [items, q], result]) + '\n');
     }
 }
+const ranked = [
+    ['best', 'alma/beta', 40.5],
+    ['partial', 'alma', 0],
+    ['near', 'alma z beta', 0],
+    ['tie-first', 'alma beta', 0.5],
+    ['tie-second', 'alma beta', 0.5],
+    ['last', 'alma betaz', 0],
+    ['unmatched', 'gamma', -1000],
+];
+for (const [items, query, weighted] of [
+    [ranked, 'alma/beta', true],
+    [ranked, 'alma/beta', false],
+    [[...ranked].reverse(), 'alma beta', true],
+    [ranked, '', true],
+    [ranked, ' / / ', true],
+    [ranked, 'unmatched token', true],
+]) {
+    const calls = [];
+    const result = fuzzy.fuzzyFilter(items, query, (item) => item[1], weighted ? (item) => {
+        calls.push(item[0]);
+        return item[2];
+    } : undefined);
+    writeSync(out, JSON.stringify(['fuzzyRank', [items, query, weighted], {items: result.map((item) => item[0]), calls}]) + '\n');
+}
 closeSync(out);
