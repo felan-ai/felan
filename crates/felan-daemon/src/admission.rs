@@ -202,6 +202,11 @@ pub type Handler = Box<
     dyn for<'a> FnOnce(&'a Command) -> BoxFuture<'a, std::result::Result<Outcome, HandlerError>>
         + Send,
 >;
+#[cfg(unix)]
+pub(crate) struct Route {
+    pub owner: crate::session_threads::SessionOwner,
+    pub reply: crate::server::output::Reply,
+}
 type Pending = watch::Receiver<Option<Result<Value>>>;
 #[derive(Default)]
 struct State {
@@ -266,6 +271,35 @@ impl OrderedAdmission {
         handler: Option<Handler>,
         committed: Option<RevisionHook>,
     ) -> Result<impl Future<Output = Result<Value>> + Send + 'static + use<>> {
+        self.submit_inner(
+            v,
+            principal,
+            handler,
+            committed,
+            #[cfg(unix)]
+            None,
+        )
+    }
+
+    #[cfg(unix)]
+    pub(crate) fn submit_on(
+        &self,
+        v: &Value,
+        principal: &str,
+        handler: Option<Handler>,
+        route: Route,
+    ) -> Result<impl Future<Output = Result<Value>> + Send + 'static + use<>> {
+        self.submit_inner(v, principal, handler, None, Some(route))
+    }
+
+    fn submit_inner(
+        &self,
+        v: &Value,
+        principal: &str,
+        handler: Option<Handler>,
+        committed: Option<RevisionHook>,
+        #[cfg(unix)] mut route: Option<Route>,
+    ) -> Result<impl Future<Output = Result<Value>> + Send + 'static + use<>> {
         let inner = &self.0;
         let mut s = inner.state.lock().unwrap();
         let mut st = inner.store.lock().unwrap();
@@ -285,6 +319,8 @@ impl OrderedAdmission {
         let limit = inner.options.max_bytes - if safe { 0 } else { SAFETY_BYTES };
         let id = req["id"].as_str().unwrap().to_owned();
         let (tx, rx) = oneshot::channel();
+        #[cfg(unix)]
+        let reply_id = route.as_ref().map(|_| id.clone());
         if st.request(&id)?.is_some() {
             let r = st.admit(&req, principal, None)?.value;
             if let Some(mut pending) = s.pending.get(&id).cloned() {
@@ -335,7 +371,17 @@ impl OrderedAdmission {
             s.pending.insert(id.clone(), recv.clone());
             s.bytes += bytes;
             let inner = inner.clone();
-            tokio::spawn(async move {
+            #[cfg(unix)]
+            let (owner, reply) = route
+                .take()
+                .map_or((None, None), |route| (Some(route.owner), Some(route.reply)));
+            #[cfg(unix)]
+            let runtime = owner
+                .as_ref()
+                .map(crate::session_threads::SessionOwner::runtime);
+            let job = async move {
+                #[cfg(unix)]
+                let _owner = owner;
                 if let Some(mut prev) = prev {
                     let _ = prev.wait_for(|b| *b).await;
                 }
@@ -352,15 +398,40 @@ impl OrderedAdmission {
                     Ok(Prepared::Run(out, op)) => inner.finish(&id, &op, out.0.await),
                     Err(e) => Err(e),
                 };
-                let mut s = inner.state.lock().unwrap();
-                s.settled(&id, &recv, bytes);
-                send.send_replace(Some(result.clone()));
+                {
+                    let mut s = inner.state.lock().unwrap();
+                    s.settled(&id, &recv, bytes);
+                    send.send_replace(Some(result.clone()));
+                }
+                #[cfg(unix)]
+                if let Some(reply) = reply {
+                    reply.send(&id, &result).await;
+                }
                 let _ = tx.send(result);
-            });
+            };
+            #[cfg(unix)]
+            if let Some(runtime) = runtime {
+                runtime.spawn(job);
+            } else {
+                tokio::spawn(job);
+            }
+            #[cfg(not(unix))]
+            tokio::spawn(job);
         }
         Ok(async move {
-            rx.await
-                .map_err(|_| Error::new("unavailable", "Admission stopped before completion."))?
+            let result = rx
+                .await
+                .map_err(|_| Error::new("unavailable", "Admission stopped before completion."))?;
+            #[cfg(unix)]
+            if let (Some(route), Some(id)) = (route, reply_id) {
+                use crate::session_threads::on;
+                return on(route.owner, async move {
+                    route.reply.send(&id, &result).await;
+                    result
+                })
+                .await;
+            }
+            result
         })
     }
 }

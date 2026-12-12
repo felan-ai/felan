@@ -1,7 +1,7 @@
 mod records;
 #[cfg(test)]
 #[path = "../tests/executions/residency.rs"]
-mod residency_tests;
+pub(crate) mod residency_tests;
 
 use crate::{
     Error, Result,
@@ -315,6 +315,33 @@ impl Registry {
     }
 
     pub(crate) async fn create_execution(
+        self: &Arc<Self>,
+        parent: &str,
+        input: ExecutionInput,
+        signal: Option<&CancellationToken>,
+    ) -> SessionResult<Execution> {
+        let owner = self.session_owner(parent).map_err(unavailable)?;
+        match owner {
+            Some(owner) if owner.is_remote() => {
+                let registry = self.clone();
+                let parent = parent.to_owned();
+                let signal = signal.cloned();
+                let runtime = owner.runtime();
+                runtime
+                    .spawn(async move {
+                        let _owner = owner;
+                        registry
+                            .create_execution_here(&parent, input, signal.as_ref())
+                            .await
+                    })
+                    .await
+                    .map_err(unavailable)?
+            }
+            _owner => self.create_execution_here(parent, input, signal).await,
+        }
+    }
+
+    async fn create_execution_here(
         self: &Arc<Self>,
         parent: &str,
         input: ExecutionInput,

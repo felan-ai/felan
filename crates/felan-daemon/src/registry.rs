@@ -229,6 +229,7 @@ impl Entry {
 #[derive(Default)]
 pub(crate) struct Entries {
     resident: IndexMap<String, Arc<Entry>>,
+    owners: std::collections::HashMap<String, crate::session_threads::SessionOwner>,
     pub(crate) early_evictions: IndexMap<String, u64>,
 }
 impl Entries {
@@ -238,6 +239,7 @@ impl Entries {
     }
 
     pub(crate) fn shift_remove(&mut self, id: &str) {
+        self.owners.remove(id);
         self.early_evictions.swap_remove(id);
         self.resident.shift_remove(id);
     }
@@ -261,6 +263,7 @@ pub(crate) struct Registry {
     pub projector: Option<Arc<crate::projection::Projector>>,
     pub entries: Mutex<Entries>,
     pub opening: tokio::sync::Mutex<()>,
+    pub(crate) session_threads: Option<crate::session_threads::SessionThreads>,
     pub policy_lane: Mutex<()>,
     pub draining: AtomicBool,
     pub stopping: AtomicBool,
@@ -275,6 +278,7 @@ impl Registry {
         projector: Option<Arc<crate::projection::Projector>>,
         process_adapter: Option<Arc<dyn crate::processes::DetachedProcessAdapter>>,
     ) -> Result<Self> {
+        let session_threads = crate::session_threads::SessionThreads::from_env()?;
         let mut recovery = felan_store::RecoveryPlan::default();
         {
             let mut store = input.store.lock().unwrap();
@@ -293,6 +297,7 @@ impl Registry {
                 || !recovery.restore_sessions.is_empty())
             .into(),
             recovery: Mutex::new(recovery),
+            session_threads,
             opening: Default::default(),
             policy_lane: Default::default(),
             processes: Default::default(),
@@ -316,6 +321,47 @@ impl Registry {
             host_workers: Default::default(),
         })
     }
+    pub(crate) fn session_owner(
+        &self,
+        id: &str,
+    ) -> Result<Option<crate::session_threads::SessionOwner>> {
+        let Some(threads) = &self.session_threads else {
+            return Ok(None);
+        };
+        if id.is_empty() {
+            return Ok(None);
+        }
+        if let Ok(entry) = self.entry(id) {
+            return threads
+                .reserve(entry.process_runtime.root_session())
+                .map(Some);
+        }
+        let row = self.input.store.lock().unwrap().find_session_metadata(id)?;
+        threads
+            .reserve(
+                row.as_ref()
+                    .and_then(|row| row["root"].as_str())
+                    .unwrap_or(id),
+            )
+            .map(Some)
+    }
+
+    pub(crate) fn install_entry(&self, id: String, entry: Arc<Entry>) -> Result<()> {
+        let mut entries = self.entries.lock().unwrap();
+        if let Some(threads) = &self.session_threads {
+            let owner = threads.reserve(entry.process_runtime.root_session())?;
+            if owner.is_remote() {
+                return Err(Error::new(
+                    "unavailable",
+                    "Session opened on the wrong thread.",
+                ));
+            }
+            entries.owners.insert(id.clone(), owner);
+        }
+        entries.insert(id, entry);
+        Ok(())
+    }
+
     pub fn entry(&self, id: &str) -> Result<Arc<Entry>> {
         self.entries
             .lock()

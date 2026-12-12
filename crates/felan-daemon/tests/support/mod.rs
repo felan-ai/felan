@@ -27,6 +27,10 @@ impl Fixture {
     }
 }
 pub fn isolated(name: &str) -> Option<Fixture> {
+    isolated_with_env(name, &[])
+}
+
+pub fn isolated_with_env(name: &str, values: &[(&str, &str)]) -> Option<Fixture> {
     if let Some(root) = env::var_os("C3_TEST_FIXTURE") {
         let root = PathBuf::from(root);
         assert_eq!(
@@ -67,6 +71,7 @@ pub fn isolated(name: &str) -> Option<Fixture> {
         // A completed login refreshes the model catalog from the public catalog host unless this is set.
         .env("PI_OFFLINE", "1")
         .env("C3_TEST_FIXTURE", &root)
+        .envs(values.iter().copied())
         .output()
         .unwrap();
     let out = String::from_utf8_lossy(&child.stdout);

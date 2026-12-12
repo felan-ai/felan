@@ -2,7 +2,8 @@ use crate::{
     Error, Result,
     projection::{CatalogInputs, LiveProjection, SessionView, ViewReader},
     provider::{
-        EnvironmentRequest, SESSION_RUNTIME, Service, SessionCompositionRequest, SessionInputs,
+        EnvironmentRequest, SESSION_RUNTIME, Service, SessionCompositionRequest,
+        SessionEnvironment, SessionInputs, SessionRuntimeProvider,
     },
     registry::{Entry, Registry},
     session_services::{OpeningActions, ports},
@@ -15,6 +16,7 @@ use felan_extension::{
 use felan_session::Transcript;
 use serde_json::{Value, json};
 use std::{
+    borrow::Cow,
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex, OnceLock, Weak,
@@ -188,12 +190,51 @@ pub(crate) enum OpenTarget<'a> {
     },
     Import(&'a crate::admission::Command),
 }
+enum Activation<'a> {
+    New,
+    Child(Cow<'a, Value>),
+    Resume {
+        registered: bool,
+        execution_instructions: bool,
+    },
+    Copy(Cow<'a, str>),
+    Import,
+}
+struct PreparedOpen<'a> {
+    provider: Arc<dyn SessionRuntimeProvider>,
+    env: Arc<SessionEnvironment>,
+    cwd: PathBuf,
+    packages: Vec<String>,
+    overrides: Vec<Value>,
+    transcript: Transcript,
+    identity: felan_extension::services::SessionRef,
+    path: PathBuf,
+    activation: Activation<'a>,
+    params: Cow<'a, Value>,
+    execution: Option<Cow<'a, Value>>,
+}
 impl Registry {
     pub(crate) async fn create_with_id(
         self: &Arc<Self>,
         params: &Value,
         id: Option<&str>,
     ) -> Result<String> {
+        if let Some(threads) = &self.session_threads {
+            let id = match id {
+                Some(id) => id.to_owned(),
+                None => felan_session::Sources::session_id(&mut felan_session::SystemSources)?,
+            };
+            let owner = threads.reserve(&id)?;
+            if owner.is_remote() {
+                let registry = self.clone();
+                let params = params.clone();
+                return crate::session_threads::on(owner, async move {
+                    registry.open(&params, OpenTarget::New(Some(&id))).await
+                })
+                .await;
+            }
+            return self.open(params, OpenTarget::New(Some(&id))).await;
+        }
         self.open(params, OpenTarget::New(id)).await
     }
     pub async fn restore(self: &Arc<Self>, id: &str) -> Result<Arc<Entry>> {
@@ -214,6 +255,37 @@ impl Registry {
     }
 
     async fn restore_inner(
+        self: &Arc<Self>,
+        id: &str,
+        directory: Option<&Path>,
+        require_strict: bool,
+        execution_instructions: bool,
+    ) -> Result<Arc<Entry>> {
+        match self.session_owner(id)? {
+            Some(owner) if owner.is_remote() => {
+                let registry = self.clone();
+                let id = id.to_owned();
+                let directory = directory.map(Path::to_owned);
+                crate::session_threads::on(owner, async move {
+                    registry
+                        .restore_here(
+                            &id,
+                            directory.as_deref(),
+                            require_strict,
+                            execution_instructions,
+                        )
+                        .await
+                })
+                .await
+            }
+            _owner => {
+                self.restore_here(id, directory, require_strict, execution_instructions)
+                    .await
+            }
+        }
+    }
+
+    async fn restore_here(
         self: &Arc<Self>,
         id: &str,
         directory: Option<&Path>,
@@ -442,7 +514,6 @@ impl Registry {
             OpenTarget::Child(child) => Some(child),
             _ => retained.as_ref(),
         };
-        let execution = lineage.and_then(|row| row.get("execution"));
         if matches!(
             source,
             OpenTarget::New(_) | OpenTarget::Child(_) | OpenTarget::Copy { before: None, .. }
@@ -562,6 +633,96 @@ impl Registry {
             felan_store::sync_owned_directory(owner, path.parent().unwrap())?;
             transcript.set_session_file(&path)?;
         }
+        let activation = match source {
+            OpenTarget::New(_) => Activation::New,
+            OpenTarget::Child(child) => Activation::Child(Cow::Borrowed(child)),
+            OpenTarget::Resume {
+                registered,
+                execution_instructions,
+                ..
+            } => Activation::Resume {
+                registered,
+                execution_instructions,
+            },
+            OpenTarget::Copy { session, .. } => Activation::Copy(Cow::Borrowed(session)),
+            OpenTarget::Import(_) => Activation::Import,
+        };
+        let thread = self
+            .session_threads
+            .as_ref()
+            .map(|threads| threads.reserve(&identity.root))
+            .transpose()?;
+        let prepared = PreparedOpen {
+            provider: provider.clone(),
+            env,
+            cwd,
+            packages,
+            overrides,
+            transcript,
+            identity,
+            path,
+            activation,
+            params: Cow::Borrowed(params),
+            execution: lineage
+                .and_then(|row| row.get("execution"))
+                .map(Cow::Borrowed),
+        };
+        match thread {
+            Some(thread) if thread.is_remote() => {
+                let registry = self.clone();
+                let prepared = PreparedOpen {
+                    activation: match prepared.activation {
+                        Activation::Child(child) => {
+                            Activation::Child(Cow::Owned(child.into_owned()))
+                        }
+                        Activation::Copy(source) => {
+                            Activation::Copy(Cow::Owned(source.into_owned()))
+                        }
+                        Activation::Resume {
+                            registered,
+                            execution_instructions,
+                        } => Activation::Resume {
+                            registered,
+                            execution_instructions,
+                        },
+                        Activation::New => Activation::New,
+                        Activation::Import => Activation::Import,
+                    },
+                    params: Cow::Owned(prepared.params.into_owned()),
+                    execution: prepared
+                        .execution
+                        .map(|execution| Cow::Owned(execution.into_owned())),
+                    ..prepared
+                };
+                crate::session_threads::on(thread, async move {
+                    registry.activate_session(prepared).await
+                })
+                .await
+            }
+            _owner => self.activate_session(prepared).await,
+        }
+    }
+
+    async fn activate_session(self: &Arc<Self>, prepared: PreparedOpen<'_>) -> Result<String> {
+        let PreparedOpen {
+            provider,
+            env,
+            cwd,
+            packages,
+            overrides,
+            transcript,
+            identity,
+            path,
+            activation,
+            params,
+            execution,
+        } = prepared;
+        let source = &activation;
+        let params = params.as_ref();
+        let execution = execution.as_deref();
+        let owner = &self.input.owner;
+        let dir = owner.target().agent_dir();
+        let id = identity.id.clone();
         let user_skill_dir = env.home_dir.join(".agents/skills");
         let project_skill_dir = env.cwd.join(".agents/skills");
         let comp = provider
@@ -616,12 +777,12 @@ impl Registry {
                 entry: slot.clone(),
                 session: id.clone(),
             });
-            let restored = matches!(source, OpenTarget::Resume { registered: true, .. });
+            let restored = matches!(source, Activation::Resume { registered: true, .. });
             let mut opts = SessionOptions::new(runtime.clone(), transcript, models.clone());
             opts.settings = crate::configuration::read_engine_settings(&dir.join("settings.json"))?;
             let session_extension = self.session_extension
                 .map(|create| create(&opts.settings)).transpose()?.flatten();
-            let restoring_ui = matches!(source, OpenTarget::Resume { .. })
+            let restoring_ui = matches!(source, Activation::Resume { .. })
                 .then(|| crate::context_ui::RestoringUi::new(port.clone(), !restored && session_extension.is_none()));
             let callbacks: Arc<dyn crate::ui_vocabulary::UiCallbacks> = match &restoring_ui {
                 Some(ui) => ui.clone(),
@@ -664,10 +825,10 @@ impl Registry {
             if let Some(s) = params["instructions"].as_str().or(params["profile"]["instructions"].as_str()) {
                 opts.append_system_prompt.push(s.into());
             }
-            if matches!(source, OpenTarget::Child(_) | OpenTarget::Resume { execution_instructions: true, .. }) {
+            if matches!(source, Activation::Child(_) | Activation::Resume { execution_instructions: true, .. }) {
                 opts.child_instructions = execution.and_then(|v| v["request"]["appendSystemPrompt"].as_str()).filter(|s| !s.is_empty()).map(str::to_owned);
             }
-            if let OpenTarget::Child(child) = source {
+            if let Activation::Child(child) = source {
                 opts.initial_name = child["execution"]["request"]["description"].as_str().map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "));
             }
             let overrides = comp
@@ -829,7 +990,7 @@ impl Registry {
             });
             let view = reader(&engine)?;
             let branch = view.leaf.as_deref().unwrap_or(&id);
-            if matches!(source,OpenTarget::Resume{registered:true,..}) {
+            if matches!(source,Activation::Resume{registered:true,..}) {
                 self.input
                     .store
                     .lock()
@@ -837,15 +998,15 @@ impl Registry {
                     .update_session(&id, json!({"residency":"warm"}))?;
             } else {
                 let mut row = json!({"id":id,"root":identity.root});
-                if let OpenTarget::Child(child) = source {
+                if let Activation::Child(child) = source {
                     row["parent"] = child["parent"].clone();
                     row["execution"] = child["execution"].clone();
                 }
                 let _policy = self.policy_lane.lock().unwrap();
                 let mut s = self.input.store.lock().unwrap();
                 let policy = match source {
-                    OpenTarget::Child(_) => s.session_metadata(&identity.root)?["policy"].clone(),
-                    OpenTarget::Copy { session, .. } => s.session_metadata(session)?["policy"].clone(),
+                    Activation::Child(_) => s.session_metadata(&identity.root)?["policy"].clone(),
+                    Activation::Copy(session) => s.session_metadata(session)?["policy"].clone(),
                     _ => json!({"effective":crate::execution_policy::initial_mode(params),"generation":0}),
                 };
                 let mut fields = json!({
@@ -855,7 +1016,7 @@ impl Registry {
                     "branch":branch,"observedTip":view.entries.last().map_or_else(||json!(id),|r|r["id"].clone()),
                     "model":view.model,"thinking":view.thinking
                 });
-                if !matches!(source, OpenTarget::New(_)) {
+                if !matches!(source, Activation::New) {
                     fields.as_object_mut().unwrap().shift_remove("draft");
                 }
                 row.as_object_mut().unwrap().extend(std::mem::take(fields.as_object_mut().unwrap()));
@@ -954,7 +1115,7 @@ impl Registry {
             scope.lock().await.activate().await?;
             if restored {
                 // Startup services use the registry to read the session and its executions.
-                self.entries.lock().unwrap().insert(id.clone(), entry.clone());
+                self.install_entry(id.clone(), entry.clone())?;
                 self.bind_execution_events(&identity, &entry);
             }
             let activated = async {
@@ -989,7 +1150,7 @@ impl Registry {
                 return Err(error);
             }
             if !restored {
-                self.entries.lock().unwrap().insert(id.clone(), entry.clone());
+                self.install_entry(id.clone(), entry.clone())?;
                 self.bind_execution_events(&identity, &entry);
             }
             if let Some(remote) = self.remote.get() {

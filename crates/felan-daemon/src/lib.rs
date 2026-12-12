@@ -70,6 +70,8 @@ mod session_management;
 #[cfg(unix)]
 pub mod session_services;
 #[cfg(unix)]
+mod session_threads;
+#[cfg(unix)]
 mod session_tree;
 #[cfg(unix)]
 mod shell;

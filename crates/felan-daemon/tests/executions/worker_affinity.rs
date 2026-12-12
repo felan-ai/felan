@@ -1,0 +1,194 @@
+use super::SessionServer;
+use crate::{
+    executions::{command_error, residency_tests::respond_to_model},
+    ipc::connect_local_ipc,
+    lifecycle::{ServiceOptions, start_service},
+    provider::local::local_installation,
+    target::LaunchArgs,
+    test_support::isolated_with_env,
+};
+use async_trait::async_trait;
+use felan_extension::{
+    Extension, Init,
+    hooks::{AgentStart, SessionStart},
+    services::ExecutionInput,
+};
+use serde_json::{Value, json};
+use std::{
+    sync::{Arc, Mutex},
+    thread::{self, ThreadId},
+    time::Duration,
+};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    net::{TcpListener, UnixStream},
+    time::timeout,
+};
+
+static HOOKS: Mutex<Vec<(String, &'static str, ThreadId)>> = Mutex::new(Vec::new());
+
+struct ObserveThread;
+#[async_trait]
+impl Extension for ObserveThread {
+    fn name(&self) -> &str {
+        "test-thread"
+    }
+
+    async fn register(&self, init: &mut Init<'_>) -> felan_extension::Result<()> {
+        init.api.registration.on::<SessionStart>(|_, context| {
+            Box::pin(async move {
+                HOOKS.lock().unwrap().push((
+                    context.session_id.clone(),
+                    "open",
+                    thread::current().id(),
+                ));
+                Ok(None)
+            })
+        })?;
+        init.api.registration.on::<AgentStart>(|_, context| {
+            Box::pin(async move {
+                HOOKS.lock().unwrap().push((
+                    context.session_id.clone(),
+                    "run",
+                    thread::current().id(),
+                ));
+                Ok(None)
+            })
+        })?;
+        Ok(())
+    }
+}
+
+struct Peer {
+    reader: BufReader<UnixStream>,
+    frames: Vec<Value>,
+}
+
+impl Peer {
+    async fn next(&mut self) -> Value {
+        let mut line = String::new();
+        assert_ne!(self.reader.read_line(&mut line).await.unwrap(), 0);
+        let value = felan_json::parse(&line).unwrap();
+        self.frames.push(value.clone());
+        value
+    }
+
+    async fn call(&mut self, op: &str, params: Value, session: Option<&str>) -> (String, Value) {
+        let id = felan_session::Sources::session_id(&mut felan_session::SystemSources).unwrap();
+        let mut request = json!({"v":1,"id":id,"op":op,"params":params});
+        if let Some(session) = session {
+            request["session"] = session.into();
+        }
+        self.reader
+            .write_all(&felan_protocol::encode_frame(&request).unwrap())
+            .await
+            .unwrap();
+        loop {
+            let reply = self.next().await;
+            if reply["re"] == id {
+                assert_eq!(reply["outcome"], "accepted", "{op}: {reply}");
+                return (id, reply["result"].clone());
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn two_trees_run_on_their_owners_and_one_client_receives_each_stream_in_order() {
+    let Some(fixture) = isolated_with_env(
+        "server::thread_tests::two_trees_run_on_their_owners_and_one_client_receives_each_stream_in_order",
+        &[("FELAN_DAEMON_THREADS", "2")],
+    ) else {
+        return;
+    };
+    timeout(Duration::from_secs(30), async {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base_url = format!("http://{}/v1", listener.local_addr().unwrap());
+        let model = tokio::spawn(async move {
+            for _ in 0..4 {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                respond_to_model(&mut socket, "Fixture reply.").await;
+            }
+        });
+        let target = fixture.input();
+        let host = fixture.0.join("host.json");
+        let services = ["runtime", "session-runtime", "models"].map(|id|
+            json!({"id":format!("felan.{id}"),"major":1,"use":format!("@felan-ai/felan/providers/{id}")})
+        );
+        std::fs::write(&host, felan_json::to_string(&json!({"version":1,"services":services,"extensions":[]}))).unwrap();
+        let agent = target.directory.join("agent");
+        std::fs::create_dir_all(&agent).unwrap();
+        std::fs::write(agent.join("settings.json"), br#"{"defaultProvider":"fixture","defaultModel":"fixture"}"#).unwrap();
+        std::fs::write(agent.join("models.json"), felan_json::to_string(&json!({"providers":{"fixture":{"baseUrl":base_url,"api":"openai-completions","apiKey":"fixture","models":[{"id":"fixture"}]}}}))).unwrap();
+        let (manager, factories) = local_installation([], Default::default()).unwrap();
+        let server = Arc::new(SessionServer::new(Arc::new(|_| None)).with_session_extension(|_| Ok(Some(Box::new(ObserveThread)))));
+        let daemon = start_service(
+            LaunchArgs { target, foreground: true, host_config: Some(host), replacing: None, provider_digest: None, config_digest: None },
+            ServiceOptions::new(manager, factories, fixture.coord()),
+            server.clone(),
+        ).await.unwrap();
+        let mut peer = Peer { reader: BufReader::new(connect_local_ipc(daemon.owner.target()).await.unwrap()), frames: Vec::new() };
+        peer.call("hello", json!({"clientVersion":"fixture","protocol":1,"kind":"headless","interactionKinds":[],"capabilities":[],"target":daemon.owner.target().protocol_target()}), None).await;
+        let mut trees = Vec::new();
+        for _ in 0..2 {
+            let (_, root) = peer.call("sessions.create", json!({"cwd":fixture.0}), None).await;
+            let root = root["sessionId"].as_str().unwrap().to_owned();
+            peer.call("attach", json!({"expected":daemon.owner.identity()}), Some(&root)).await;
+            let child = server.reg().create_execution(&root, ExecutionInput {
+                prompt: "Work.".into(), description: "Child work".into(), append_system_prompt: None,
+                model: None, thinking: None, max_turns: None, timeout_ms: None, label: None,
+                allow_children: None, excluded_tools: None, notify_on_completion: Some(false),
+            }, None).await.map_err(command_error).unwrap();
+            trees.push((root, child.id));
+        }
+        let mut prompts = Vec::new();
+        for (root, _) in &trees {
+            prompts.push(peer.call("prompt", json!({"text":"Work."}), Some(root)).await);
+        }
+        for (root, child) in &trees {
+            let entry = server.reg().entry(child).unwrap();
+            entry.run_done.subscribe().wait_for(|done| *done).await.unwrap();
+            let child_result = server.reg().input.store.lock().unwrap().session_metadata(child).unwrap();
+            assert_eq!(child_result["execution"]["outcome"], "completed");
+            assert_eq!(&child_result["root"], root);
+        }
+        model.await.unwrap();
+        for ((root, _), (reply, result)) in trees.iter().zip(&prompts) {
+            let is_idle = |frame: &Value| frame["session"] == *root && frame["change"]["run"]["id"] == result["runId"] && frame["change"]["run"]["state"] == "idle";
+            while !peer.frames.iter().any(is_idle) { peer.next().await; }
+            let reply_at = peer.frames.iter().position(|f| f["re"] == *reply).unwrap();
+            let stop_at = peer.frames.iter().position(is_idle).unwrap();
+            let mut text = String::new();
+            let mut last_revision = None;
+            for (position, frame) in peer.frames.iter().enumerate().filter(|(_, f)| f["session"] == *root) {
+                if let Some(revision) = frame["rev"].as_i64() {
+                    assert!(last_revision.is_none_or(|last| revision > last));
+                    last_revision = Some(revision);
+                }
+                if frame["stream"]["kind"] == "assistant" {
+                    assert!((reply_at + 1..stop_at).contains(&position));
+                    assert_eq!(frame["stream"]["offset"].as_u64().unwrap(), text.chars().count() as u64);
+                    text.push_str(frame["text"].as_str().unwrap());
+                }
+            }
+            assert_eq!(text, "Fixture reply.");
+        }
+        {
+            let hooks = HOOKS.lock().unwrap();
+            let mut owners = Vec::new();
+            for (root, child) in &trees {
+                let thread = hooks.iter().find(|(id, event, _)| id == root && *event == "open").unwrap().2;
+                assert_ne!(thread, thread::current().id());
+                for id in [root, child] {
+                    for event in ["open", "run"] { assert!(hooks.contains(&(id.clone(), event, thread))); }
+                    assert!(hooks.iter().filter(|(seen, _, _)| seen == id).all(|(_, _, seen_thread)| *seen_thread == thread));
+                }
+                owners.push(thread);
+            }
+            assert_ne!(owners[0], owners[1]);
+        }
+        drop(peer);
+        assert_eq!(daemon.request_stop().await.unwrap()["outcome"], "accepted");
+        daemon.lifecycle.stopped().await;
+    }).await.expect("the two trees did not settle and drain");
+}

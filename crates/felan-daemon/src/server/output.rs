@@ -13,6 +13,7 @@ use tokio::{
 
 type Writer = WriteHalf<LocalConnection>;
 type Scheduled = (Arc<Output>, u64);
+#[derive(Clone)]
 pub(crate) struct Schedule(mpsc::UnboundedSender<Scheduled>);
 impl Schedule {
     pub(crate) fn new() -> Self {
@@ -30,11 +31,19 @@ impl Schedule {
         Self(tx)
     }
     pub(crate) fn connection(&self, writer: Writer) -> Arc<Output> {
+        self.connect(writer, false)
+    }
+    pub(crate) fn threaded_connection(&self, writer: Writer) -> Arc<Output> {
+        self.connect(writer, true)
+    }
+    fn connect(&self, writer: Writer, threaded: bool) -> Arc<Output> {
         Arc::new(Output {
             schedule: self.0.clone(),
+            threaded,
             closed: CancellationToken::new(),
             state: Mutex::new(State {
                 writer: Some(writer),
+                next_schedule: None,
                 queue: Queue::default(),
                 sending: (0, 0),
                 generation: 0,
@@ -45,6 +54,7 @@ impl Schedule {
 }
 struct State {
     writer: Option<Writer>,
+    next_schedule: Option<Schedule>,
     queue: Queue,
     sending: (usize, usize),
     generation: u64,
@@ -201,6 +211,7 @@ fn escaped_len(text: &str) -> usize {
 
 pub(crate) struct Output {
     schedule: mpsc::UnboundedSender<Scheduled>,
+    threaded: bool,
     state: Mutex<State>,
     pub closed: CancellationToken,
 }
@@ -235,7 +246,8 @@ impl Output {
     ) -> Result<()> {
         let mut s = self.state.lock().unwrap();
         let sending = s.sending;
-        let schedule = s.queue.frames.is_empty() && s.writer.is_some();
+        let empty = s.queue.frames.is_empty();
+        let schedule = empty && s.writer.is_some();
         if self.closed.is_cancelled() || !s.queue.push(frame, sending, limits::UNSENT_BYTES, FRAMES)
         {
             self.closed.cancel();
@@ -246,9 +258,19 @@ impl Output {
         s.acknowledgments.extend(ack);
         if schedule {
             s.generation = s.generation.wrapping_add(1);
-            self.schedule
-                .send((self.clone(), s.generation))
-                .map_err(|_| Error::new("unavailable", "Connection is closed."))?;
+            if self.threaded {
+                crate::session_threads::WRITER.with(|writer| {
+                    writer
+                        .get()
+                        .map_or(&self.schedule, |writer| &writer.0)
+                        .send((self.clone(), s.generation))
+                })
+            } else {
+                self.schedule.send((self.clone(), s.generation))
+            }
+            .map_err(|_| Error::new("unavailable", "Connection is closed."))?;
+        } else if empty && self.threaded {
+            s.next_schedule = crate::session_threads::WRITER.with(|writer| writer.get().cloned());
         }
         Ok(())
     }
@@ -284,7 +306,41 @@ impl Output {
         }
         if !s.queue.frames.is_empty() {
             s.generation = s.generation.wrapping_add(1);
-            let _ = self.schedule.send((self.clone(), s.generation));
+            let schedule = s.next_schedule.take();
+            let _ = schedule
+                .as_ref()
+                .map_or(&self.schedule, |schedule| &schedule.0)
+                .send((self.clone(), s.generation));
+        }
+    }
+}
+
+pub(crate) struct Reply {
+    pub out: Arc<Output>,
+    pub done: Option<oneshot::Sender<()>>,
+    pub flush: bool,
+}
+impl Reply {
+    pub(crate) async fn send(self, id: &str, result: &Result<Value>) {
+        let rejected;
+        let frame = match result {
+            Ok(value) => value,
+            Err(error) => {
+                rejected = crate::admission::failure(id, error);
+                &rejected
+            }
+        };
+        let sent = if self.flush {
+            self.out.send_and_flush(frame).await
+        } else {
+            self.out.send(frame)
+        };
+        if sent.is_ok() {
+            if let Some(done) = self.done {
+                let _ = done.send(());
+            }
+        } else {
+            self.out.closed.cancel();
         }
     }
 }

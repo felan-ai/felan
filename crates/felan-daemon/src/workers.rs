@@ -204,6 +204,16 @@ impl WorkerLauncher for Maintenance {
     async fn open(&self, options: WorkerOptions) -> Result<Arc<dyn HostWorker>> {
         let allowed = self.allowed_models(options.signal.as_ref()).await?;
         let registry = self.registry()?;
+        if let Some(main) = registry
+            .session_threads
+            .as_ref()
+            .and_then(|threads| threads.remote_main())
+        {
+            return main
+                .spawn(async move { open(&registry, None, allowed.as_deref(), options).await })
+                .await
+                .map_err(|error| error.to_string())?;
+        }
         open(&registry, None, allowed.as_deref(), options).await
     }
 }
@@ -266,25 +276,49 @@ impl WorkerLauncher for SessionWorkers {
             .0
             .upgrade()
             .ok_or("Session operation is unavailable.")?;
-        let entry = registry.entry(&self.1).map_err(|error| error.message)?;
-        check_parent(&registry, &self.1, &entry)?;
-        let allowed = entry
-            .engine
-            .scoped_models()
-            .into_iter()
-            .map(|m| ModelReference {
-                provider: m.model.provider,
-                id: m.model.id,
-            })
-            .collect::<Vec<_>>();
-        open(
-            &registry,
-            Some((&self.1, &entry)),
-            (!allowed.is_empty()).then_some(allowed.as_slice()),
-            options,
-        )
-        .await
+        let owner = registry
+            .session_owner(&self.1)
+            .map_err(|error| error.message)?;
+        match owner {
+            Some(owner) if owner.is_remote() => {
+                let runtime = owner.runtime();
+                let parent = self.1.clone();
+                runtime
+                    .spawn(async move {
+                        let _owner = owner;
+                        open_session_worker(&registry, &parent, options).await
+                    })
+                    .await
+                    .map_err(|error| error.to_string())?
+            }
+            _owner => open_session_worker(&registry, &self.1, options).await,
+        }
     }
+}
+
+async fn open_session_worker(
+    registry: &Arc<Registry>,
+    parent: &str,
+    options: WorkerOptions,
+) -> Result<Arc<dyn HostWorker>> {
+    let entry = registry.entry(parent).map_err(|error| error.message)?;
+    check_parent(registry, parent, &entry)?;
+    let allowed = entry
+        .engine
+        .scoped_models()
+        .into_iter()
+        .map(|m| ModelReference {
+            provider: m.model.provider,
+            id: m.model.id,
+        })
+        .collect::<Vec<_>>();
+    open(
+        registry,
+        Some((parent, &entry)),
+        (!allowed.is_empty()).then_some(allowed.as_slice()),
+        options,
+    )
+    .await
 }
 
 fn check(registry: &Registry, signal: Option<&CancellationToken>) -> Result<()> {
@@ -503,9 +537,16 @@ async fn open(
         allowed: options.allowed_tools,
         signal,
         registry: Arc::downgrade(registry),
+        thread: registry.session_threads.as_ref().map(|_| {
+            (
+                std::thread::current().id(),
+                tokio::runtime::Handle::current(),
+            )
+        }),
     }))
 }
 
+#[derive(Clone)]
 struct WorkerRegistration {
     id: String,
     parent: String,
@@ -691,7 +732,7 @@ fn install(
             }
         }
     });
-    registry.entries.lock().unwrap().insert(id.clone(), entry);
+    registry.install_entry(id.clone(), entry)?;
     if let Some(remote) = registry.remote.get() {
         remote.resident(id.clone());
     }
@@ -700,6 +741,7 @@ fn install(
 
 /// The text of the error an aborted signal without a reason throws in the original.
 const ABORTED: &str = "This operation was aborted";
+#[derive(Clone)]
 struct Worker {
     engine: Arc<AgentSession>,
     actions: SessionHandle,
@@ -708,11 +750,20 @@ struct Worker {
     host: CancellationToken,
     registry: Weak<Registry>,
     registration: Option<WorkerRegistration>,
+    thread: Option<(std::thread::ThreadId, tokio::runtime::Handle)>,
 }
 #[async_trait]
 impl HostWorker for Worker {
     async fn abort(&self) -> Result<()> {
-        self.engine.abort().await;
+        if let Some(thread) = self.remote_thread() {
+            let engine = self.engine.clone();
+            thread
+                .spawn(async move { engine.abort().await })
+                .await
+                .map_err(|error| error.to_string())?;
+        } else {
+            self.engine.abort().await;
+        }
         Ok(())
     }
     async fn bind_extensions(&self, _: Mode) -> Result<()> {
@@ -741,6 +792,44 @@ impl HostWorker for Worker {
         Ok(self.engine.state().thinking_level)
     }
     async fn prompt(&self, prompt: &str) -> Result<()> {
+        if let Some(thread) = self.remote_thread() {
+            let worker = self.clone();
+            let prompt = prompt.to_owned();
+            return thread
+                .spawn(async move { worker.prompt_here(&prompt).await })
+                .await
+                .map_err(|error| error.to_string())?;
+        }
+        self.prompt_here(prompt).await
+    }
+    fn subscribe(&self, listener: Arc<dyn Fn(&Value) + Send + Sync>) -> Result<Release> {
+        let id = self.engine.subscribe(listener);
+        let engine = Arc::downgrade(&self.engine);
+        Ok(Box::new(move || {
+            if let Some(engine) = engine.upgrade() {
+                engine.unsubscribe(id);
+            }
+        }))
+    }
+    async fn dispose(&self) -> Result<()> {
+        if let Some(thread) = self.remote_thread() {
+            let worker = self.clone();
+            return thread
+                .spawn(async move { worker.dispose_here().await })
+                .await
+                .map_err(|error| error.to_string())?;
+        }
+        self.dispose_here().await
+    }
+}
+
+impl Worker {
+    fn remote_thread(&self) -> Option<&tokio::runtime::Handle> {
+        let (thread, runtime) = self.thread.as_ref()?;
+        (*thread != std::thread::current().id()).then_some(runtime)
+    }
+
+    async fn prompt_here(&self, prompt: &str) -> Result<()> {
         let registry = self
             .registry
             .upgrade()
@@ -787,16 +876,7 @@ impl HostWorker for Worker {
         }
         result
     }
-    fn subscribe(&self, listener: Arc<dyn Fn(&Value) + Send + Sync>) -> Result<Release> {
-        let id = self.engine.subscribe(listener);
-        let engine = Arc::downgrade(&self.engine);
-        Ok(Box::new(move || {
-            if let Some(engine) = engine.upgrade() {
-                engine.unsubscribe(id);
-            }
-        }))
-    }
-    async fn dispose(&self) -> Result<()> {
+    async fn dispose_here(&self) -> Result<()> {
         if let Some(worker) = &self.registration {
             return self
                 .registry
@@ -884,6 +964,7 @@ mod tests {
             signal: Default::default(),
             registry: Weak::new(),
             registration: None,
+            thread: None,
         };
         assert_eq!(calls.load(Ordering::Relaxed), 1);
         worker.dispose().await.unwrap();

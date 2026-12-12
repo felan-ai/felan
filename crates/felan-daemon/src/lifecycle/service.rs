@@ -59,6 +59,9 @@ pub trait DaemonWork: Send + Sync {
     fn seal_commands(&self);
     async fn settle_commands(&self) -> Result<()>;
     async fn dispose_sessions(&self) -> Result<()>;
+    async fn stop_session_threads(&self) -> Result<()> {
+        Ok(())
+    }
     async fn evict_idle(&self) -> Result<()>;
     /// Settles the interrupted runs of sessions that the limit on detached sessions evicted in the last minute.
     async fn settle_early_evictions(&self) -> Result<()>;
@@ -168,6 +171,7 @@ impl Resources {
         if let Some(l) = self.listener.lock().await.take() {
             l.close().await;
         }
+        self.work.stop_session_threads().await?;
         self.store.lock().unwrap().close();
         self.logs.lock().unwrap().close();
         Ok(())
@@ -432,6 +436,9 @@ pub async fn start_service(
             }
             if let Some(p) = &providers {
                 p.dispose().await?;
+            }
+            if registry {
+                work.stop_session_threads().await?;
             }
             if let Some(store) = &store {
                 store.lock().unwrap().close();

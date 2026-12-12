@@ -9,13 +9,14 @@ pub(crate) mod output;
 mod local {
     use crate::{
         Result,
-        admission::{Handler, OrderedAdmission, Outcome},
+        admission::{Handler, OrderedAdmission, Outcome, Route},
         commands::{OPERATIONS, accepted, reject},
         host_config::DAEMON_VERSION,
         ipc::LocalConnection,
         lifecycle::{Activity, DaemonWork, HostLifecycle, RegistryInputs},
         provider::{HostServices, ServicePort},
         registry::{Extensions, Registry, Sender},
+        server::output::Reply,
         workers::Maintenance,
     };
     use async_trait::async_trait;
@@ -83,7 +84,7 @@ mod local {
             self.remote_http = Some(http);
             self
         }
-        fn reg(&self) -> &Arc<Registry> {
+        pub(super) fn reg(&self) -> &Arc<Registry> {
             self.registry
                 .get()
                 .expect("Registry is initialized before serving connections.")
@@ -96,12 +97,14 @@ mod local {
             self
         }
     }
+    #[derive(Clone)]
     struct Client {
         id: String,
         kind: Option<String>,
         native: bool,
         ui_actions: bool,
         header: Option<Value>,
+        response_queued: bool,
         kinds: Vec<&'static str>,
         attachments: HashMap<String, String>,
         out: Sender,
@@ -183,6 +186,110 @@ mod local {
                 })
             })
         }
+        async fn attach(self: &Arc<Self>, req: &Value, client: &mut Client) -> Result<Value> {
+            let sid = req["session"].as_str().unwrap_or_default();
+            let params = &req["params"];
+            let require_strict = params["requirePolicy"] == "acp-strict";
+            let e = self
+                .restore_from(
+                    sid,
+                    params["sessionDir"].as_str().map(std::path::Path::new),
+                    require_strict,
+                )
+                .await?;
+            let _policy = self.policy_lane.lock().unwrap();
+            if client.out.closed.is_cancelled() {
+                return Err(reject("unavailable"));
+            }
+            let root = self.input.store.lock().unwrap().session_metadata(sid)?["root"]
+                .as_str()
+                .ok_or_else(|| reject("invalid_request"))?
+                .to_owned();
+            if require_strict {
+                self.set_tree_policy(&root, "acp-strict")?;
+            }
+            // Nothing may await from here to the insertion of the attachment. A frame published in
+            // between would be in neither the snapshot nor this client's stream.
+            let snapshot = e.projection.with_state(|p, v, s| {
+                let pending = s
+                    .interactions()?
+                    .into_iter()
+                    .filter(|i| {
+                        i["scope"]["session"] == sid
+                            && matches!(i["state"].as_str(), Some("waiting" | "deferred"))
+                    })
+                    .map(|i| (*i).clone())
+                    .collect::<Vec<_>>();
+                let children = s.session_metadatas()?.into_iter().filter(|row| row["parent"] == sid && row.get("deletedAt").is_none()).map(|r| json!({"session":r["id"],"parent":sid,"root":r["root"],"title":r["title"],"state":r["state"],"run":r["run"]})).collect::<Vec<_>>();
+                p.snapshot(
+                    v,
+                    s,
+                    &json!({"children":children,"processes":self.processes.views(&s.resources(s.session_metadata(sid)?["root"].as_str())?),"interactions":pending}),
+                )
+            })?;
+            // The snapshot covers every frame queued so far, so those go to the earlier attachments only.
+            if let Err(error) = e.publish_queued() {
+                self.fenced.store(true, Ordering::Release);
+                return Err(error);
+            }
+            let id = uuid::Uuid::new_v4().to_string();
+            let replaced = client.attachments.insert(sid.into(), id.clone());
+            if let Some(old) = &replaced {
+                self.broker.detached(old);
+            }
+            let seq = if client.native {
+                client.header = e
+                    .engine
+                    .read_transcript(|t| t.header().map(|h| super::native::frame(sid, 0, h)));
+                Some(u64::from(client.header.is_some()))
+            } else {
+                None
+            };
+            e.attachments
+                .attach(id.clone(), client.out.clone(), seq, replaced.as_deref());
+            let acp =
+                (client.kind.as_deref() == Some("acp")).then(|| crate::broker::AcpAttachment {
+                    root,
+                    session: sid.into(),
+                });
+            self.broker.attached(id.clone(), client.kinds.clone(), acp);
+            self.clients_changed(&mut self.input.store.lock().unwrap())?;
+            Ok(accepted(
+                req,
+                json!({"attachmentId":id,"snapshot":snapshot}),
+            ))
+        }
+        async fn session_query(&self, req: &Value) -> Result<Value> {
+            let result = match req["op"].as_str().unwrap() {
+                "processes.list" | "processes.read" => self.process_query(req).await?,
+                "executions.list" | "executions.read" => self.execution_query(req)?,
+                "config.get" => self.configuration(req).await?,
+                "session.tree" => self.tree(req)?,
+                "session.history" => self.history(req)?,
+                _ => return Err(reject("unavailable")),
+            };
+            Ok(accepted(req, result))
+        }
+
+        fn detach_session(&self, sid: &str, id: &str) -> Result<bool> {
+            let last = self.entry(sid).is_ok_and(|e| e.detach(id));
+            self.detached(id)?;
+            Ok(last)
+        }
+
+        async fn detach_on_owner(self: &Arc<Self>, sid: &str, id: &str) -> Result<bool> {
+            if let Some(owner) = self.session_owner(sid)? {
+                let registry = self.clone();
+                let sid = sid.to_owned();
+                let id = id.to_owned();
+                return crate::session_threads::on(owner, async move {
+                    registry.detach_session(&sid, &id)
+                })
+                .await;
+            }
+            self.detach_session(sid, id)
+        }
+
         async fn receive(
             self: &Arc<Self>,
             raw: &Value,
@@ -190,6 +297,7 @@ mod local {
             lc: &HostLifecycle,
             admission: &OrderedAdmission,
             gate: oneshot::Receiver<()>,
+            done: &mut Option<oneshot::Sender<()>>,
         ) -> Result<Value> {
             self.input.owner.assert_current()?;
             let owner = &self.input.owner;
@@ -421,76 +529,37 @@ mod local {
                 }
                 "attach" => {
                     check(&params["expected"])?;
-                    let require_strict = params["requirePolicy"] == "acp-strict";
-                    let e = self
-                        .restore_from(
-                            sid,
-                            params["sessionDir"].as_str().map(std::path::Path::new),
-                            require_strict,
-                        )
+                    if let Some(owner) = self.session_owner(sid)? {
+                        let r = self.clone();
+                        let mut state = client.clone();
+                        let done = done.take();
+                        let (state, result) = crate::session_threads::on(owner, async move {
+                            let result = r.attach(&req, &mut state).await;
+                            let reply = Reply {
+                                out: state.out.clone(),
+                                done: None,
+                                flush: false,
+                            };
+                            reply.send(req["id"].as_str().unwrap(), &result).await;
+                            state.response_queued = true;
+                            if let Some(header) = state.header.take()
+                                && state.out.send(&header).is_err()
+                            {
+                                state.out.closed.cancel();
+                            }
+                            if !state.out.closed.is_cancelled()
+                                && let Some(done) = done
+                            {
+                                let _ = done.send(());
+                            }
+                            Ok((state, result))
+                        })
                         .await?;
-                    let _policy = self.policy_lane.lock().unwrap();
-                    if client.out.closed.is_cancelled() {
-                        return Err(reject("unavailable"));
-                    }
-                    let root = self.input.store.lock().unwrap().session_metadata(sid)?["root"]
-                        .as_str()
-                        .ok_or_else(|| reject("invalid_request"))?
-                        .to_owned();
-                    if require_strict {
-                        self.set_tree_policy(&root, "acp-strict")?;
-                    }
-                    // Nothing may await from here to the insertion of the attachment. A frame published in
-                    // between would be in neither the snapshot nor this client's stream.
-                    let snapshot = e.projection.with_state(|p, v, s| {
-                        let pending = s
-                            .interactions()?
-                            .into_iter()
-                            .filter(|i| {
-                                i["scope"]["session"] == sid
-                                    && matches!(i["state"].as_str(), Some("waiting" | "deferred"))
-                            })
-                            .map(|i| (*i).clone())
-                            .collect::<Vec<_>>();
-                        let children = s.session_metadatas()?.into_iter().filter(|row| row["parent"] == sid && row.get("deletedAt").is_none()).map(|r| json!({"session":r["id"],"parent":sid,"root":r["root"],"title":r["title"],"state":r["state"],"run":r["run"]})).collect::<Vec<_>>();
-                        p.snapshot(
-                            v,
-                            s,
-                            &json!({"children":children,"processes":self.processes.views(&s.resources(s.session_metadata(sid)?["root"].as_str())?),"interactions":pending}),
-                        )
-                    })?;
-                    // The snapshot covers every frame queued so far, so those go to the earlier attachments only.
-                    if let Err(error) = e.publish_queued() {
-                        self.fenced.store(true, Ordering::Release);
-                        return Err(error);
-                    }
-                    let id = uuid::Uuid::new_v4().to_string();
-                    let replaced = client.attachments.insert(sid.into(), id.clone());
-                    if let Some(old) = &replaced {
-                        self.broker.detached(old);
-                    }
-                    let seq = if client.native {
-                        client.header = e.engine.read_transcript(|t| {
-                            t.header().map(|h| super::native::frame(sid, 0, h))
-                        });
-                        Some(u64::from(client.header.is_some()))
+                        *client = state;
+                        result
                     } else {
-                        None
-                    };
-                    e.attachments
-                        .attach(id.clone(), client.out.clone(), seq, replaced.as_deref());
-                    let acp = (client.kind.as_deref() == Some("acp")).then(|| {
-                        crate::broker::AcpAttachment {
-                            root,
-                            session: sid.into(),
-                        }
-                    });
-                    self.broker.attached(id.clone(), client.kinds.clone(), acp);
-                    self.clients_changed(&mut self.input.store.lock().unwrap())?;
-                    Ok(accepted(
-                        &req,
-                        json!({"attachmentId":id,"snapshot":snapshot}),
-                    ))
+                        self.attach(&req, client).await
+                    }
                 }
                 "detach" => {
                     let Some(id) = client.attachments.get(sid) else {
@@ -499,15 +568,41 @@ mod local {
                     if &params["attachmentId"] != id {
                         return Err(reject("forbidden"));
                     }
-                    let last = self.entry(sid).is_ok_and(|e| e.detach(id));
-                    self.detached(id)?;
+                    let owner = self.session_owner(sid)?;
+                    let last = if let Some(owner) = &owner {
+                        let registry = self.clone();
+                        let sid = sid.to_owned();
+                        let id = id.to_owned();
+                        owner
+                            .runtime()
+                            .spawn(async move { registry.detach_session(&sid, &id) })
+                            .await
+                            .map_err(crate::session_threads::stopped)??
+                    } else {
+                        self.detach_session(sid, id)?
+                    };
                     client.attachments.remove(sid);
                     // The detach itself has succeeded, so a failed eviction does not fail the request.
                     if last && let Err(error) = self.evict_excess_detached().await {
                         self.fenced.store(true, Ordering::Release);
                         eprintln!("Detached session eviction failed: {error}");
                     }
-                    Ok(accepted(&req, json!({})))
+                    let result = Ok(accepted(&req, json!({})));
+                    if let Some(owner) = owner {
+                        let reply = Reply {
+                            out: client.out.clone(),
+                            done: done.take(),
+                            flush: false,
+                        };
+                        client.response_queued = true;
+                        let id = req["id"].as_str().unwrap().to_owned();
+                        return crate::session_threads::on(owner, async move {
+                            reply.send(&id, &result).await;
+                            result
+                        })
+                        .await;
+                    }
+                    result
                 }
                 _ => {
                     if !retained
@@ -530,23 +625,35 @@ mod local {
                     {
                         return Err(reject("forbidden"));
                     }
-                    if matches!(op, "processes.list" | "processes.read") {
-                        return Ok(accepted(&req, self.process_query(&req).await?));
-                    }
-                    if matches!(op, "executions.list" | "executions.read") {
-                        return Ok(accepted(&req, self.execution_query(&req)?));
-                    }
-                    if op == "config.get" {
-                        return Ok(accepted(&req, self.configuration(&req).await?));
-                    }
                     if op == "sessions.list" {
                         return Ok(accepted(&req, self.list(params)?));
                     }
-                    if op == "session.tree" {
-                        return Ok(accepted(&req, self.tree(&req)?));
-                    }
-                    if op == "session.history" {
-                        return Ok(accepted(&req, self.history(&req)?));
+                    if matches!(
+                        op,
+                        "processes.list"
+                            | "processes.read"
+                            | "executions.list"
+                            | "executions.read"
+                            | "config.get"
+                            | "session.tree"
+                            | "session.history"
+                    ) {
+                        if let Some(owner) = self.session_owner(sid)? {
+                            let registry = self.clone();
+                            let reply = Reply {
+                                out: client.out.clone(),
+                                done: done.take(),
+                                flush: false,
+                            };
+                            client.response_queued = true;
+                            return crate::session_threads::on(owner, async move {
+                                let result = registry.session_query(&req).await;
+                                reply.send(req["id"].as_str().unwrap(), &result).await;
+                                result
+                            })
+                            .await;
+                        }
+                        return self.session_query(&req).await;
                     }
                     if felan_protocol::operation_definition(op)
                         .is_none_or(|d| d.storage != "durable")
@@ -554,23 +661,40 @@ mod local {
                         return Err(reject("unavailable"));
                     }
                     let origin = json!({"kind":client.kind,"attachment":client.attachments.get(sid).unwrap_or(&client.id)});
-                    admission
-                        .submit(
-                            &req,
-                            &principal,
-                            OPERATIONS.contains(&op).then(|| {
-                                self.handler(
-                                    origin,
-                                    client.id.clone(),
-                                    client.kinds.clone(),
-                                    client.out.closed.clone(),
-                                    gate,
-                                    None,
-                                )
-                            }),
+                    let new_session = if self.session_threads.is_some() && op == "sessions.create" {
+                        Some(felan_session::Sources::session_id(
+                            &mut felan_session::SystemSources,
+                        )?)
+                    } else {
+                        None
+                    };
+                    let owner = self.session_owner(new_session.as_deref().unwrap_or(sid))?;
+                    let handler = OPERATIONS.contains(&op).then(|| {
+                        self.session_handler(
+                            origin,
+                            client.id.clone(),
+                            client.kinds.clone(),
+                            client.out.closed.clone(),
+                            gate,
                             None,
-                        )?
-                        .await
+                            new_session,
+                        )
+                    });
+                    if let Some(owner) = owner {
+                        let route = Route {
+                            owner,
+                            reply: Reply {
+                                out: client.out.clone(),
+                                done: done.take(),
+                                flush: op == "session.entry.label",
+                            },
+                        };
+                        let pending = admission.submit_on(&req, &principal, handler, route)?;
+                        client.response_queued = true;
+                        pending.await
+                    } else {
+                        admission.submit(&req, &principal, handler, None)?.await
+                    }
                 }
             }
         }
@@ -650,13 +774,18 @@ mod local {
             admission: OrderedAdmission,
         ) {
             let (mut reader, writer) = tokio::io::split(c);
-            let out = self.schedule.connection(writer);
+            let out = if self.reg().session_threads.is_some() {
+                self.schedule.threaded_connection(writer)
+            } else {
+                self.schedule.connection(writer)
+            };
             let mut client = Client {
                 id: uuid::Uuid::new_v4().to_string(),
                 kind: None,
                 native: false,
                 ui_actions: false,
                 header: None,
+                response_queued: false,
                 kinds: vec![],
                 attachments: HashMap::new(),
                 out,
@@ -688,6 +817,7 @@ mod local {
                         break 'read;
                     }
                     let (done, gate) = oneshot::channel();
+                    let mut done = Some(done);
                     let response = if self.sealed.load(Ordering::Acquire)
                         && lc.state() != "blocked"
                         && !(raw.get("control").is_some() && raw["op"] == "host.status")
@@ -695,13 +825,19 @@ mod local {
                         Err(reject("busy"))
                     } else {
                         self.reg()
-                            .receive(&raw, &mut client, &lc, &admission, gate)
+                            .receive(&raw, &mut client, &lc, &admission, gate, &mut done)
                             .await
                     };
                     let v = response.unwrap_or_else(|e| {
                         crate::admission::failure(raw["id"].as_str().unwrap(), &e)
                     });
-                    let sent = if matches!(raw["op"].as_str(), Some("host.stop" | "host.restart")) {
+                    let sent = if std::mem::take(&mut client.response_queued) {
+                        if client.out.closed.is_cancelled() {
+                            Err(reject("unavailable"))
+                        } else {
+                            Ok(())
+                        }
+                    } else if matches!(raw["op"].as_str(), Some("host.stop" | "host.restart")) {
                         let sent = client.out.send_and_flush(&v).await;
                         lc.after_response(raw["id"].as_str().unwrap(), v["outcome"] == "accepted");
                         sent
@@ -731,7 +867,9 @@ mod local {
                     {
                         break 'read;
                     }
-                    let _ = done.send(());
+                    if let Some(done) = done {
+                        let _ = done.send(());
+                    }
                 }
             }
             if let Some(setup) = self.reg().setup() {
@@ -743,10 +881,20 @@ mod local {
             }
             let mut last = false;
             for (sid, id) in client.attachments {
-                last |= self.reg().entry(&sid).is_ok_and(|e| e.detach(&id));
-                if let Err(error) = self.reg().detached(&id) {
-                    self.reg().fenced.store(true, Ordering::Release);
-                    eprintln!("Interaction detach failed: {error}");
+                if self.reg().session_threads.is_some() {
+                    match self.reg().detach_on_owner(&sid, &id).await {
+                        Ok(detached) => last |= detached,
+                        Err(error) => {
+                            self.reg().fenced.store(true, Ordering::Release);
+                            eprintln!("Interaction detach failed: {error}");
+                        }
+                    }
+                } else {
+                    last |= self.reg().entry(&sid).is_ok_and(|e| e.detach(&id));
+                    if let Err(error) = self.reg().detached(&id) {
+                        self.reg().fenced.store(true, Ordering::Release);
+                        eprintln!("Interaction detach failed: {error}");
+                    }
                 }
             }
             if last && let Err(error) = self.reg().evict_excess_detached().await {
@@ -909,6 +1057,12 @@ mod local {
             }
             Ok(())
         }
+        async fn stop_session_threads(&self) -> Result<()> {
+            if let Some(threads) = &self.reg().session_threads {
+                threads.stop().await?;
+            }
+            Ok(())
+        }
         async fn evict_idle(&self) -> Result<()> {
             self.reg().evict_idle().await
         }
@@ -1033,3 +1187,7 @@ mod local {
 }
 #[cfg(unix)]
 pub use local::SessionServer;
+
+#[cfg(all(test, unix))]
+#[path = "../tests/executions/worker_affinity.rs"]
+mod thread_tests;

@@ -225,7 +225,7 @@ async fn pending_completion(evict_child_directly: bool) -> Result<()> {
     Ok(())
 }
 
-async fn respond_to_model(stream: &mut TcpStream, answer: &str) {
+pub(crate) async fn respond_to_model(stream: &mut TcpStream, answer: &str) {
     let mut request = Vec::new();
     let mut buffer = [0; 1024];
     let (headers, body_len) = loop {

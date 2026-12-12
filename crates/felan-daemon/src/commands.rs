@@ -170,6 +170,23 @@ impl Registry {
         response_sent: oneshot::Receiver<()>,
         remote: Option<RemoteRequest>,
     ) -> Handler {
+        self.session_handler(origin, client, kinds, signal, response_sent, remote, None)
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The handler owns the connection and request context."
+    )]
+    pub(crate) fn session_handler(
+        self: &Arc<Self>,
+        origin: Value,
+        client: String,
+        kinds: Vec<&'static str>,
+        signal: felan_models::CancellationToken,
+        response_sent: oneshot::Receiver<()>,
+        remote: Option<RemoteRequest>,
+        new_session: Option<String>,
+    ) -> Handler {
         let r = self.clone();
         Box::new(move |cmd| {
             Box::pin(async move {
@@ -235,7 +252,9 @@ impl Registry {
                             }
                         }
                         cmd.dispatch(|| ())?;
-                        let session_id = r.create_with_id(&creation, requested).await?;
+                        let session_id = r
+                            .create_with_id(&creation, requested.or(new_session.as_deref()))
+                            .await?;
                         json!({"sessionId":session_id})
                     }
                     Some("compact") => {

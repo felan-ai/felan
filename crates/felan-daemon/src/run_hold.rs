@@ -152,6 +152,20 @@ impl Registry {
         Ok(())
     }
     async fn restore_run(self: &Arc<Self>, record: &Value) -> Result<()> {
+        if let Some(thread) = self.session_owner(record["session"].as_str().unwrap())?
+            && thread.is_remote()
+        {
+            let registry = self.clone();
+            let record = record.clone();
+            return crate::session_threads::on(thread, async move {
+                registry.restore_run_here(&record).await
+            })
+            .await;
+        }
+        self.restore_run_here(record).await
+    }
+
+    async fn restore_run_here(self: &Arc<Self>, record: &Value) -> Result<()> {
         if self.draining.load(Ordering::Acquire) {
             return Err(reject("busy"));
         }
