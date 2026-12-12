@@ -13,6 +13,7 @@ function observed(frame) {
   if (frame.outcome === 'accepted') return { outcome: frame.outcome, result: frame.result };
   const { code, message } = frame.error ?? {};
   const messageClass = [
+    [/invalid attach snapshot/i, 'invalid-snapshot'], [/projection failed/i, 'projection-failed'],
     [/not found|does not exist/i, 'not-found'], [/closed/i, 'closed'], [/timed? out|timeout/i, 'timeout'],
     [/permission|forbidden|owned/i, 'permission'], [/model|provider/i, 'model-provider'],
     [/worker/i, 'worker'], [/unavailable/i, 'unavailable'], [/revision|resync/i, 'resync'],
