@@ -903,18 +903,10 @@ mod local {
             }
         }
         fn begin_drain(&self) -> Result<()> {
-            self.reg().draining.store(true, Ordering::Release);
-            for (_, entry) in self.reg().residents() {
-                entry.engine.suspend_cache_warming(true);
+            if self.reg().session_threads.is_some() {
+                self.schedule.set_main_only(true);
             }
-            if let Some(remote) = self.reg().remote.get() {
-                remote.drain(true);
-            }
-            self.reg().host_workers.interrupt();
-            if let Some(setup) = self.reg().setup() {
-                setup.set_draining(true);
-            }
-            Ok(())
+            self.hold_admission()
         }
         fn end_drain(&self) -> Result<()> {
             self.reg().release_steps()?;
@@ -929,10 +921,24 @@ mod local {
             if let Some(setup) = self.reg().setup() {
                 setup.set_draining(false);
             }
+            if self.reg().session_threads.is_some() {
+                self.schedule.set_main_only(false);
+            }
             Ok(())
         }
         fn hold_admission(&self) -> Result<()> {
-            self.begin_drain()
+            self.reg().draining.store(true, Ordering::Release);
+            for (_, entry) in self.reg().residents() {
+                entry.engine.suspend_cache_warming(true);
+            }
+            if let Some(remote) = self.reg().remote.get() {
+                remote.drain(true);
+            }
+            self.reg().host_workers.interrupt();
+            if let Some(setup) = self.reg().setup() {
+                setup.set_draining(true);
+            }
+            Ok(())
         }
         async fn hold_runs(&self, signal: CancellationToken) -> Result<u64> {
             self.reg().hold_steps(signal).await
@@ -1040,10 +1046,19 @@ mod local {
         }
         async fn dispose_sessions(&self) -> Result<()> {
             for (id, e) in self.reg().residents() {
+                let deferred = if self.reg().session_threads.is_some() {
+                    Some(self.schedule.defer_final_writes().await)
+                } else {
+                    None
+                };
                 e.projection.with_state(|p, v, s| {
                     p.settle_run(s, v, s.session_metadata(&id)?["run"]["id"].as_str())
                 })?;
-                self.reg().close(&id, false).await?;
+                if let Some(deferred) = deferred {
+                    self.reg().close_during_shutdown(&id, deferred).await?;
+                } else {
+                    self.reg().close(&id, false).await?;
+                }
             }
             if let Some(subscriptions) = self.reg().subscriptions() {
                 subscriptions.drain().await?;

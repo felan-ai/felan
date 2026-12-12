@@ -3,32 +3,56 @@ use felan_models::CancellationToken;
 use felan_protocol::limits;
 use serde_json::Value;
 use std::{
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     task::Poll,
 };
 use tokio::{
     io::{AsyncWriteExt, WriteHalf},
-    sync::{mpsc, oneshot},
+    sync::{Mutex as AsyncMutex, MutexGuard, mpsc, oneshot},
 };
 
 type Writer = WriteHalf<LocalConnection>;
 type Scheduled = (Arc<Output>, u64);
 #[derive(Clone)]
-pub(crate) struct Schedule(mpsc::UnboundedSender<Scheduled>);
+pub(crate) struct Schedule {
+    tx: mpsc::UnboundedSender<Scheduled>,
+    main_only: Arc<AtomicBool>,
+    final_writes: Option<Arc<AsyncMutex<()>>>,
+}
 impl Schedule {
     pub(crate) fn new() -> Self {
+        Self::start(Some(Arc::default()))
+    }
+    pub(crate) fn worker() -> Self {
+        Self::start(None)
+    }
+    fn start(final_writes: Option<Arc<AsyncMutex<()>>>) -> Self {
         let (tx, mut rx) = mpsc::unbounded_channel::<Scheduled>();
+        let deferred = final_writes.clone();
         tokio::spawn(async move {
             while let Some(output) = rx.recv().await {
                 tokio::task::yield_now().await;
                 let mut next = Some(output);
                 while let Some((out, generation)) = next.take() {
-                    out.flush_ready(Some(generation)).await;
+                    out.flush_scheduled(generation, deferred.as_deref()).await;
                     next = rx.try_recv().ok();
                 }
             }
         });
-        Self(tx)
+        Self {
+            tx,
+            main_only: Arc::default(),
+            final_writes,
+        }
+    }
+    pub(crate) async fn defer_final_writes(&self) -> MutexGuard<'_, ()> {
+        self.final_writes.as_ref().unwrap().lock().await
+    }
+    pub(crate) fn set_main_only(&self, main_only: bool) {
+        self.main_only.store(main_only, Ordering::Release);
     }
     pub(crate) fn connection(&self, writer: Writer) -> Arc<Output> {
         self.connect(writer, false)
@@ -38,8 +62,8 @@ impl Schedule {
     }
     fn connect(&self, writer: Writer, threaded: bool) -> Arc<Output> {
         Arc::new(Output {
-            schedule: self.0.clone(),
-            threaded,
+            schedule: self.tx.clone(),
+            main_only: threaded.then(|| self.main_only.clone()),
             closed: CancellationToken::new(),
             state: Mutex::new(State {
                 writer: Some(writer),
@@ -211,13 +235,29 @@ fn escaped_len(text: &str) -> usize {
 
 pub(crate) struct Output {
     schedule: mpsc::UnboundedSender<Scheduled>,
-    threaded: bool,
+    main_only: Option<Arc<AtomicBool>>,
     state: Mutex<State>,
     pub closed: CancellationToken,
 }
 impl Output {
+    fn worker_writes(&self) -> bool {
+        self.main_only
+            .as_ref()
+            .is_some_and(|main| !main.load(Ordering::Acquire))
+    }
+    async fn flush_scheduled(self: Arc<Self>, generation: u64, deferred: Option<&AsyncMutex<()>>) {
+        if let Some(deferred) = deferred.filter(|_| self.main_only.is_some()) {
+            while deferred.try_lock().is_err() {
+                drop(deferred.lock().await);
+                tokio::task::yield_now().await;
+            }
+        }
+        self.flush_ready(Some(generation)).await;
+    }
     pub(crate) async fn flush_ready(self: Arc<Self>, generation: Option<u64>) {
-        let mut write = Box::pin(self.flush(generation));
+        let worker = self.main_only.is_some()
+            && crate::session_threads::WRITER.with(|writer| writer.get().is_some());
+        let mut write = Box::pin(self.flush(generation, worker));
         if matches!(futures::poll!(&mut write), Poll::Pending) {
             tokio::spawn(write);
         }
@@ -258,28 +298,33 @@ impl Output {
         s.acknowledgments.extend(ack);
         if schedule {
             s.generation = s.generation.wrapping_add(1);
-            if self.threaded {
+            if self.worker_writes() {
                 crate::session_threads::WRITER.with(|writer| {
                     writer
                         .get()
-                        .map_or(&self.schedule, |writer| &writer.0)
+                        .map_or(&self.schedule, |writer| &writer.tx)
                         .send((self.clone(), s.generation))
                 })
             } else {
                 self.schedule.send((self.clone(), s.generation))
             }
             .map_err(|_| Error::new("unavailable", "Connection is closed."))?;
-        } else if empty && self.threaded {
+        } else if empty && self.worker_writes() {
             s.next_schedule = crate::session_threads::WRITER.with(|writer| writer.get().cloned());
         }
         Ok(())
     }
-    async fn flush(self: Arc<Self>, generation: Option<u64>) {
+    async fn flush(self: Arc<Self>, generation: Option<u64>, worker: bool) {
         let (mut writer, queue, acknowledgments) = {
             let mut s = self.state.lock().unwrap();
             if s.queue.frames.is_empty()
                 || generation.is_some_and(|generation| generation != s.generation)
             {
+                return;
+            }
+            // A worker can already have a ticket when shutdown moves writes to main.
+            if worker && !self.worker_writes() && s.writer.is_some() {
+                let _ = self.schedule.send((self.clone(), s.generation));
                 return;
             }
             let Some(writer) = s.writer.take() else {
@@ -306,10 +351,10 @@ impl Output {
         }
         if !s.queue.frames.is_empty() {
             s.generation = s.generation.wrapping_add(1);
-            let schedule = s.next_schedule.take();
+            let schedule = s.next_schedule.take().filter(|_| self.worker_writes());
             let _ = schedule
                 .as_ref()
-                .map_or(&self.schedule, |schedule| &schedule.0)
+                .map_or(&self.schedule, |schedule| &schedule.tx)
                 .send((self.clone(), s.generation));
         }
     }
@@ -432,6 +477,82 @@ mod tests {
         nix::sys::socket::setsockopt(&socket, nix::sys::socket::sockopt::SndBuf, &8192).unwrap();
         let (_, writer) = tokio::io::split(LocalConnection::for_test(socket));
         (schedule.connection(writer), peer)
+    }
+
+    #[tokio::test]
+    async fn shutdown_rehomes_a_pending_worker_flush_and_later_frames() {
+        let held_schedule = || {
+            let (tx, rx) = mpsc::unbounded_channel();
+            (
+                Schedule {
+                    tx,
+                    main_only: Arc::default(),
+                    final_writes: None,
+                },
+                rx,
+            )
+        };
+        let (main, mut main_rx) = held_schedule();
+        let (worker, mut worker_rx) = held_schedule();
+        let (socket, peer) = UnixStream::pair().unwrap();
+        let (_, writer) = tokio::io::split(LocalConnection::for_test(socket));
+        let out = main.threaded_connection(writer);
+        crate::session_threads::WRITER.with(|writer| assert!(writer.set(worker).is_ok()));
+
+        let queued = json!({"value":"queued on the worker"});
+        out.send(&queued).unwrap();
+        let (pending, ticket) = worker_rx.try_recv().unwrap();
+        main.set_main_only(true);
+        pending.flush_ready(Some(ticket)).await;
+        assert_eq!(
+            peer.try_read(&mut [0]).unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+        let (pending, ticket) = main_rx.try_recv().unwrap();
+        pending.flush(Some(ticket), false).await;
+
+        let later = json!({"value":"queued during shutdown"});
+        out.send(&later).unwrap();
+        assert!(worker_rx.try_recv().is_err());
+        let (pending, ticket) = main_rx.try_recv().unwrap();
+        pending.flush(Some(ticket), false).await;
+        let mut lines = BufReader::new(peer).lines();
+        for expected in [queued, later] {
+            assert_eq!(
+                felan_json::parse(&lines.next_line().await.unwrap().unwrap()).unwrap(),
+                expected
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn shutdown_does_not_flush_while_waiting_for_the_last_projection() {
+        let (tx, mut scheduled) = mpsc::unbounded_channel();
+        let schedule = Schedule {
+            tx,
+            main_only: Arc::new(true.into()),
+            final_writes: Some(Arc::default()),
+        };
+        let (socket, peer) = UnixStream::pair().unwrap();
+        let (_, writer) = tokio::io::split(LocalConnection::for_test(socket));
+        let out = schedule.threaded_connection(writer);
+        let frame = json!({"value":"final projection"});
+
+        let hold = schedule.defer_final_writes().await;
+        out.send(&frame).unwrap();
+        let (out, ticket) = scheduled.try_recv().unwrap();
+        let flush = out.flush_scheduled(ticket, schedule.final_writes.as_deref());
+        tokio::pin!(flush);
+        assert!(futures::poll!(&mut flush).is_pending());
+        drop(hold);
+        flush.await;
+        let line = BufReader::new(peer)
+            .lines()
+            .next_line()
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(felan_json::parse(&line).unwrap(), frame);
     }
 
     #[tokio::test]

@@ -440,14 +440,28 @@ impl Registry {
             .collect()
     }
     pub async fn close(&self, id: &str, closed: bool) -> Result<()> {
-        self.dispose(id, closed, false).await
+        self.dispose(id, closed, false, None).await
     }
 
     pub(crate) async fn close_for_reload(&self, id: &str) -> Result<()> {
-        self.dispose(id, false, true).await
+        self.dispose(id, false, true, None).await
     }
 
-    async fn dispose(&self, id: &str, closed: bool, preserve_view: bool) -> Result<()> {
+    pub(crate) async fn close_during_shutdown(
+        &self,
+        id: &str,
+        deferred: tokio::sync::MutexGuard<'_, ()>,
+    ) -> Result<()> {
+        self.dispose(id, false, false, Some(deferred)).await
+    }
+
+    async fn dispose(
+        &self,
+        id: &str,
+        closed: bool,
+        preserve_view: bool,
+        deferred: Option<tokio::sync::MutexGuard<'_, ()>>,
+    ) -> Result<()> {
         let e = match self.entry(id) {
             Ok(entry) => entry,
             Err(error) => {
@@ -465,7 +479,7 @@ impl Registry {
             }
         };
         if e.worker.is_some() {
-            return self.close_worker_entry(id, &e, closed).await;
+            return self.close_worker_entry(id, &e, closed, deferred).await;
         }
         if closed {
             let children = {
@@ -495,15 +509,16 @@ impl Registry {
                     .collect::<Vec<_>>()
             };
             for (child, entry) in children.into_iter().rev() {
-                self.close_worker_entry(&child, &entry, true).await?;
+                self.close_worker_entry(&child, &entry, true, None).await?;
             }
         }
-        self.close_entry(id, &e, closed, preserve_view).await
+        self.close_entry(id, &e, closed, preserve_view, deferred)
+            .await
     }
 
     pub(crate) async fn close_registered_worker(&self, id: &str) -> Result<()> {
         if let Ok(entry) = self.entry(id) {
-            return self.close_worker_entry(id, &entry, true).await;
+            return self.close_worker_entry(id, &entry, true, None).await;
         }
         self.close_evicted_worker(id)
     }
@@ -518,7 +533,13 @@ impl Registry {
         Ok(())
     }
 
-    async fn close_worker_entry(&self, id: &str, entry: &Entry, closed: bool) -> Result<()> {
+    async fn close_worker_entry(
+        &self,
+        id: &str,
+        entry: &Entry,
+        closed: bool,
+        deferred: Option<tokio::sync::MutexGuard<'_, ()>>,
+    ) -> Result<()> {
         let lane = entry
             .worker
             .as_ref()
@@ -532,7 +553,7 @@ impl Registry {
         }
         entry.closing.store(true, Ordering::Release);
         entry.engine.request_close();
-        self.close_entry(id, entry, closed, false).await
+        self.close_entry(id, entry, closed, false, deferred).await
     }
 
     async fn close_entry(
@@ -541,6 +562,7 @@ impl Registry {
         e: &Entry,
         closed: bool,
         preserve_view: bool,
+        deferred: Option<tokio::sync::MutexGuard<'_, ()>>,
     ) -> Result<()> {
         e.engine.suspend_cache_warming(true);
         e.context_ui.cancel_dialogs();
@@ -585,6 +607,9 @@ impl Registry {
             p.transition_for_safety(s, if closed { "closed" } else { "evicted" }, None)
         })?;
         e.flush().await?;
+        // A worker wake is not an opportunity to write while main is waiting for the
+        // final projection. Real provider disposal below can still give the writer a turn.
+        drop(deferred);
         if let Some(scope) = e.scope {
             self.input.providers.close_session(scope).await?;
         }

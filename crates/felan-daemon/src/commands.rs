@@ -538,7 +538,19 @@ impl Registry {
                     Some("processes.write" | "processes.stop") => {
                         r.process_mutation(cmd, session).await?
                     }
-                    Some("shell.execute") => r.shell(cmd, session, &origin, response_sent).await?,
+                    Some("shell.execute") => {
+                        let result = r.shell(cmd, session, &origin, response_sent).await;
+                        // The shell queues its initial presentation before the reply. Its output
+                        // task still waits for the reply gate before publishing anything else.
+                        if r.session_threads.is_some()
+                            && remote.is_none()
+                            && let Ok(entry) = r.entry(session)
+                            && entry.publish_queued().is_err()
+                        {
+                            r.fenced.store(true, Ordering::Release);
+                        }
+                        result?
+                    }
                     Some("config.set") => {
                         r.configure(cmd).await?;
                         json!({})

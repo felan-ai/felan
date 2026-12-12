@@ -63,7 +63,7 @@ impl SessionThreads {
                     .spawn(move || {
                         runtime.block_on(async {
                             WRITER.with(|writer| {
-                                let _ = writer.set(Schedule::new());
+                                let _ = writer.set(Schedule::worker());
                             });
                             let _ = stop.wait_for(|stop| *stop).await;
                         });
