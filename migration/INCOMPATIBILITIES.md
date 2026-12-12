@@ -208,3 +208,9 @@ Only with `FELAN_DAEMON_THREADS` above 1 (ADR-045), which the original has no co
 - Invalid model configuration and invalid JSON report the Rust parser's wording, not the TypeBox or V8 text. Error codes are equal.
 - Network error details and randomized retry delays come from the Rust HTTP client.
 - The Rust HTTP client follows only same-origin redirects and does not read ambient OpenAI organization or project variables.
+
+### I-040 A fuzzy penalty that is not a number sorts last (`felan-tui-core`)
+`fuzzy_filter_with_penalty` adds a caller's penalty to an item's score. When the total is not a number, the Rust build puts the item after every item with a number. In the original the place of such an item follows from how V8's sort treats a comparator that returns NaN, which depends on the order of the input. No caller in Felan passes a penalty that can be NaN. Case `fuzzy-nan-then-finite`.
+
+### I-041 Google AI Ultra is not offered (`felan-catalog`)
+Pi 1.10.0 ships a provider `google-ai-ultra` with four chat models on a new API (`google-interactions`). Pi's own registered catalog leaves it out, and Pi's coding agent registers it inside the runtime call that Felan's TypeScript client makes, so the original lists the provider. The Rust build does not register it, has no adapter for the API and no sign-in for it; the default map keeps Pi's default model for the provider, as a named exception in the catalog's test. Whether Felan offers Ultra is the user's decision; the units for it are named at the end of `migration/research/main-sync2-pi.md`.

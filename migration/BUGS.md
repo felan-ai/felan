@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 163 |
 | Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 57 |
+| Defects of comparison tools, fixtures and recordings | 58 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -56,7 +56,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `linux-check` | 0 | 0 | 3 |
 | `packaging` | 0 | 0 | 2 |
 | `perf-compare` | 0 | 0 | 6 |
-| `session-compare` | 0 | 0 | 24 |
+| `session-compare` | 0 | 0 | 25 |
 | `store-copy` | 0 | 0 | 2 |
 | `tui-compare` | 0 | 0 | 6 |
 
@@ -2698,6 +2698,17 @@ False matches come first. The other entries follow by date.
 | Cause | The commit that moved the TLS probe into `crates/felan-tls/examples/tls-probe.rs` (`21b3835d`, 2026-12-12) left the check pointing at the old place, and no gate between then and this one ran the stage `package`. |
 | Fix | In the commit of this entry: the check formats the example where it is. |
 | Held by | The stage `package`, whose failure now fails the run. |
+
+### C-058 Launchers handed their whole environment to the daemon they started
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12, by the unit S13, which listed where each launcher of a daemon or a client takes its environment from, before the references were recorded again from the merged original. |
+| Where | `migration/tools/cli-compare/daemon-wrapper.mjs`, `migration/tools/acp-compare/daemon-host.mjs`, `migration/tools/tui-compare/rust-daemon/host.mjs`, `migration/session-cases/store-reopen/run.mjs`, `migration/cli-cases/restart/redirect.mjs`; and `migration/tools/session-compare/isolation.mjs` for a scenario without a tools map, which kept the caller's `PATH` |
+| Symptom | None was observed. A daemon under comparison could see every variable of the shell that ran the tool, and a scenario without stub tools could find the programs installed on the machine. With the merged original that became dangerous: its packaged host installs add-ons when the daemon starts, and its Claude Code and Antigravity extensions run `claude` and `agy` from `PATH`, which this machine's user has, signed in. |
+| Cause | The launchers were written when a daemon read a handful of variables and started no program by name. |
+| Fix | In `455440da`: `migration/tools/offline-environment.mjs`. Every launcher sets `FELAN_DEPENDENCY_INSTALLS=deny`, puts stand-ins for `claude` and `agy` before the system path and after a scenario's own executables, and passes the fixture's variables and the ones its loader or tap needs. |
+| Held by | The tests of the tools, which start each kind of launcher with fakes of both programs that write a marker file and with a fake installer endpoint, and require that neither ran. |
 
 ## What this ledger does not cover
 

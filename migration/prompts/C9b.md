@@ -1,0 +1,55 @@
+You are implementing unit C9b of the Rust port of Felan. Work only in the git worktree <worktree> (not in the sibling directory `felan`). Read crates/AGENTS.md, migration/AGENTS.md, migration/RULES.md and docs/rust/GLOSSARY.md first. They are binding. Then read ADR-021, ADR-033, ADR-038 and ADR-040 in docs/rust/DECISIONS.md, and the section "Second sync with main" of migration/MAP.md.
+
+This unit has no session task, because the task list is full. Your final message is the record.
+
+## Rules that matter most here
+- You own only: `crates/felan-ext-claude-code` (source, helper, tests, recordings, README), no manifest except this crate's own; in `crates/felan-cli` only `src/main.rs` and only the dispatch of one internal mode; in `migration/tools/session-compare/capture.mjs` only the lines that seed a Claude Code fixture; `migration/session-cases/scenarios-k7b/claude-code.json` with its fixture, and the runner and fixture of `migration/session-cases/scenarios-packaged/claude-code-worker`. Do not edit migration/MAP.md, migration/BUGS.md, migration/HANDOFF.md, docs/rust/DECISIONS.md, migration/INCOMPATIBILITIES.md, migration/AGENTS.md, migration/research, any manifest or lockfile unless your scope names it, any recording you did not make, or any TypeScript source. Do not commit, stash, reset or check out anything. If you need a change elsewhere, do not make it. Report it with the file, the line and the change you would make.
+- Never start a daemon or a client outside an isolated runtime directory under a fresh /tmp directory.
+- Other units work in this worktree at the same time, each in its own crates or tools (the rows in work under "Second sync with main" in `migration/MAP.md` name them). Yours: Claude Code. You do not touch a crate or a tool of another unit, and they do not touch yours. If a build fails in a crate that is not yours, that unit is in the middle of an edit: wait two minutes and build again, up to five times, and do not edit the crate. Build with `--locked`. Every HTTP client is built through the crate `felan-tls`.
+- Build into `export CARGO_TARGET_DIR=/tmp/felan-rust-target/c9b CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_NET_OFFLINE=true`, from the repository root, as crates/AGENTS.md shows.
+- Expected values come from running the original under Node 22. Never write an expected value by hand. The TypeScript workspace is built. Do not run pnpm install or pnpm build. The TypeScript sources of this worktree are main at `92bcfcc8`, merged on 2026-12-12: `@felan-ai/felan` 0.43.1, the daemon 0.9.1, Pi 1.10.0. Pi 1.8.0, which the Rust crates copied until now, is unpacked under `/tmp/ra-out/sync2/pi-1.8.0` beside `/tmp/ra-out/sync2/pi-1.10.0` for reading a diff; the build runs the installed 1.10.0.
+- The merged original can install add-ons at the start of its daemon and can find a Claude Code or Antigravity program of this machine's user. The comparison tools deny that (`FELAN_DEPENDENCY_INSTALLS=deny`, stand-ins for `claude` and `agy` first on `PATH`). A recorder you write does the same: it never lets either build reach the network, a real installer, or a program outside its fixture.
+- The user's real data is off limits to you. Never read, list, copy or open `~/.felan`, `~/.felan-rust-trial`, a `.env` file, or any directory whose name starts with `felan-store-copy` under /tmp or /private/tmp (the coordinating session keeps a copy of the user's real store there). No real services and no real credentials.
+- Never signal, stop or restart a process you did not start. These run on this machine and are not yours: the production daemons (`node <...>/felan/apps/felan/dist/daemon-host.js {"kind":"production"...`), the user's trial daemon (`~/.local/libexec/felan-rs/felan --internal-daemon {"kind":"trial","directory":"<home>/.felan-rust-trial"}`) with its clients, and the tmux servers and daemons of other runs.
+- A difference from the original is fixed or reported. Never hidden.
+- Comments only where the reason is not obvious, in plain sentences, without task names. A README.md in a new directory says how to run and how to check, in plain sentences.
+- A tracked file must not name the home directory or this machine. `git grep -l -e "$HOME" -e "$(scutil --get LocalHostName)" -e "Mac\.localdomain" -- .` must still list exactly ten files, and new untracked files must not name them either.
+- Do not ask questions. Where something is open, pick the most reasonable option yourself, keep going, and name each assumption in the task result.
+- You may add and change tests in your scope when the change requires it, also tests that encode the old behavior. Name each changed test and the reason in the task result.
+- The comparison tools use fixed directories and their timing suffers under load. Before a run of one of them check `ps` for `session-compare/run.mjs`, `cli-compare/run.mjs`, `acp-compare/run.mjs`, `tui-compare/run.mjs`, `verify/run.sh` and `linux-check/run.sh`, and wait while one is running.
+
+## Budget and report
+You have at most 100 assistant turns. Batch commands. By turn 86 stop starting new work: make your scope compile, pass format and lint, remove scratch directories you created under /tmp (keep your CARGO_TARGET_DIR), confirm no process you started is still running, and write the final report. A partial result with an exact report is better than running out of turns.
+
+Final report, in plain sentences:
+1. What you ported or built, with the original files and their Rust modules, and line counts.
+2. Checks you ran, with real counts (cases recorded, cases matching, tests passing, format, lint).
+3. What is not done, and why.
+4. Changes outside your scope (there should be none), changes you need in other crates, and every third-party crate you added with its version and why it is widely used.
+5. Differences from the original that remain, each with file, line and column or a failing case name.
+6. What the tasks that build on your work need to know: the public API in at most 30 lines.
+7. Defects you found and fixed, in the Rust port, in the original or in a comparison tool, each with the symptom, how you found it, the cause, and the test or scenario that holds it now. The coordinating session copies them into migration/BUGS.md.
+
+
+
+## What you may not touch, and how to leave
+Do not use Docker in this unit: no `docker run`, no store check, no Linux check. Never read, list or mount a Docker volume whose name starts with `felan-store-copy-`, and never read a directory under /tmp or /private/tmp whose name starts with `felan-store-copy`.
+Put a time limit around every test and comparison command. Start nothing in the background that outlives your last turn: an earlier unit left containers and a benchmark running after its report. Never start a queue or a script that runs on after the command that started it returns: four earlier units left one running. The comparison tools share one slot: when it is taken, wait for it, up to 20 minutes, and do not report a check as not run because the slot was taken once. By turn 84 stop starting work, and before your final message check `ps` and `docker ps` for what you started, stop it, and remove your scratch directories under /tmp (keep your Cargo target directory).
+
+## Task: Claude Code through the installed CLI, second part
+
+Unit C9b of `migration/MAP.md`. Read first: the row C9 of `migration/MAP.md`, the commit `fed58696` (`git show --stat fed58696`, then the new modules `src/detect.rs`, `src/query.rs`, `src/lines.rs`, `src/mcp.rs` and the README of the crate), the section "Claude Code" and the two rows of `92bcfcc8` about tool calls in `migration/research/main-sync2-felan.md`, and the original's `packages/ext-claude-code/src/cli/`, `src/bridge/index.ts`, `src/bridge/transcript.ts`, `src/bridge/logging.ts` and the tests under `packages/ext-claude-code/test`.
+
+Where the first part stands. The crate finds the installed `claude`, starts it with the stream-JSON flags, speaks its control protocol and serves Felan's tools over a Unix socket; the managed SDK is gone; 66 cases recorded from the original against a fake `claude` replay. What it left, in the order to take it:
+
+1. One binary. The stdio program that the CLI starts to reach the tool bridge is a separate executable today, `felan-claude-mcp`, looked for beside the running program (`src/mcp.rs` near 248). The shipped product is one `felan` binary that also runs the daemon (ADR-033), so an installed build has no tools under Claude Code. Give `felan` an internal mode that serves the bridge (`run_claude_code_mcp_stdio`), dispatched in `crates/felan-cli/src/main.rs` before anything else of the client starts, and make the bridge's configuration name the running executable with that mode when the running executable is `felan`. The separate executable stays for the standalone `felan-daemon` binary that the comparisons run. A test that starts the built `felan` in that mode against a socket and lists the tools.
+2. Node. It is still used to rebuild Claude's transcript when a live reuse or a resume cannot continue it, and for the bridge's diagnostics (`helper/`, `src/history.rs` near 226, `src/pipe.rs` near 352). Port what is left to Rust, with the original's files for it as the reference (`src/bridge/transcript.ts` and what it imports) and cases recorded from the original, so that the crate starts no `node` at run time. If the transcript format needs a library the original takes from npm, say which and port the part that is used; do not add a crate without the reason in the report. When nothing starts `node` any more, delete the helper directory and say so. If a part cannot be done in the budget, leave it working as it is and say exactly what still needs Node.
+3. The recorders that still drive the old fake SDK (`tests/auth.mjs`, `logging.mjs`, `live.mjs`, `races.mjs`, the stream and recovery matrices, `helper-cases.mjs`, `queue.mjs`): each either drives the fake `claude` now and is recorded again from the original, or is deleted because the original no longer has the behavior, with the reason. Then the CLI's debug and stream logging, the text of a rate limit's reset time in the locale the original uses, and a steer that is rejected.
+4. The session case `k7b/claude-code` on the Rust daemon differs from the original in two places that are not yours (the version constants, and the `model` section that the engine leaves out of the prompt). Make sure nothing else differs: run it, and list every difference with the line and the column.
+
+## Proof
+- For each of the four steps what is done and what is not, with the test or the case that holds it.
+- Whether the crate starts `node` at run time, and for what.
+- Format, lint with `-D warnings`, the tests of `felan-ext-claude-code` with and without the feature `migration`, and of `felan-cli`, with counts.
+- The packaged worker case on the original and on a release build of the Rust daemon, three times each.
+- `git status --short` shows your scope only, apart from the other units' files, and `git diff --stat -- crates/felan-ext-claude-code crates/felan-cli` at the end of the report.
