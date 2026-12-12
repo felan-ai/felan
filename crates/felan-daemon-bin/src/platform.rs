@@ -69,7 +69,7 @@ impl ProviderFactory for PlatformFactory {
     async fn create(&self, context: CreateContext) -> Result<Instance> {
         let mut implementations = Services::new();
         if self.0.api_key.is_some() {
-            let builder = Client::builder().redirect(Policy::none());
+            let builder = felan_tls::http_client_builder().redirect(Policy::none());
             let http = match &self.1 {
                 Some(http) => http.configure(builder),
                 None => builder.no_proxy(),

@@ -70,7 +70,7 @@ pub(crate) async fn open(
 
 fn client() -> Result<&'static Client, String> {
     static CLIENT: LazyLock<Result<Client, String>> = LazyLock::new(|| {
-        Client::builder()
+        felan_tls::http_client_builder()
             .no_proxy()
             .referer(false)
             .retry(reqwest::retry::never())

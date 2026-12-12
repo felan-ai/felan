@@ -41,7 +41,7 @@ async fn connection_errors_match_pi() {
         options.azure_base_url = Some(model.base_url.clone());
         options.azure_api_version = Some("v1".into());
         options.timeout_ms = case["timeoutMs"].as_u64();
-        options.http_client = Some(reqwest::Client::builder().no_proxy().build().unwrap());
+        options.http_client = Some(felan_tls::http_client_builder().no_proxy().build().unwrap());
         let stream = OpenAiResponses::default().stream_full(&model, &context, options);
         let result = tokio::time::timeout(Duration::from_secs(8), stream.result())
             .await

@@ -20,12 +20,13 @@ hyper = "1"
 icu_collator.workspace = true
 indexmap.workspace = true
 regex.workspace = true
-reqwest = { workspace = true, features = ["stream", "native-tls", "gzip", "deflate", "brotli"] }
+reqwest = { workspace = true, features = ["stream", "gzip", "deflate", "brotli"] }
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["fs", "time", "macros"] }
 url.workspace = true
 
 [dev-dependencies]
+felan-tls.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt", "net", "io-util", "test-util"] }

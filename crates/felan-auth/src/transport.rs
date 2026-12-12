@@ -60,7 +60,7 @@ pub struct HttpRuntime {
 
 impl HttpRuntime {
     pub fn new() -> Result<Self> {
-        let client = reqwest::Client::builder()
+        let client = felan_tls::http_client_builder()
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(30))
             .build()

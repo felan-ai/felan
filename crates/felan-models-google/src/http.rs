@@ -89,7 +89,7 @@ pub(crate) async fn open(
 
 fn client() -> Result<Client, String> {
     static CLIENT: LazyLock<Result<Client, String>> = LazyLock::new(|| {
-        Client::builder()
+        felan_tls::http_client_builder()
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|_| "Unable to create Google HTTP client".into())

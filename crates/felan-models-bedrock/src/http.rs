@@ -331,7 +331,7 @@ fn bypass_proxy(entry: &str, url: &Url) -> bool {
 }
 
 pub(crate) fn builder() -> reqwest::ClientBuilder {
-    Client::builder()
+    felan_tls::http_client_builder()
         .no_proxy()
         .no_gzip()
         .no_brotli()

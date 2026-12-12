@@ -23,26 +23,18 @@ Run either script alone for one target. `build.sh` leaves the executable, build 
 
 Set `FELAN_MACOS_CACHE_SEED="$HOME/.cargo"` to seed the isolated macOS Cargo home with the cached registry. Set `FELAN_LINUX_CACHE_SEED=felan-linux-check-cargo` to copy the Linux check's registry from its read-only volume. Set `FELAN_CARGO_OFFLINE=1` after the builder image and dependencies are available if Linux must use no network during the build. The native Cargo equivalent is `CARGO_NET_OFFLINE=true`. If Docker Desktop's file sharing slows down the build, create a dedicated named volume and make its mount root writable by your UID before passing it as `FELAN_LINUX_CACHE`. Never use the earlier Linux check's volume as a writable build target.
 
-`links.sh` checks architecture, minimum macOS or glibc version, and allowed dynamic libraries. It runs `ldd` in a matching Linux container with the proposed runtime libraries. The current Linux binary requires a glibc distribution with OpenSSL 3 runtime libraries and a CA certificate store. Install `ripgrep` if you use the grep tool. The library check does not exercise every optional external tool or a service provider.
+`links.sh` checks architecture, minimum macOS or glibc version, and allowed dynamic libraries. It runs `ldd` in a matching Linux container with the proposed runtime libraries. The Linux binary requires a glibc distribution and uses its CA certificate store. It uses rustls with ring and does not need the OpenSSL runtime. macOS uses the system TLS library. Install `ripgrep` if you use the grep tool. The library check does not exercise every optional external tool or a service provider.
 
-Measure the profile choices on macOS and run the Linux loopback TLS probe:
+Measure the profile choices on macOS:
 
 ```sh
 for profile in baseline thin fat abort; do
   packaging/build.sh "$commit" aarch64-apple-darwin "$profile" "$out"
   packaging/startup.mjs "$out/aarch64-apple-darwin/$profile/felan" 9
 done
-packaging/tls.sh
 ```
 
-Use a new output directory for the profile loop if the first loop already built `thin`. The TLS probe uses the same Linux builder. It only opens a loopback listener in a networkless container. It generates an independent test CA for `SSL_CERT_FILE`. For a full `felan` build with static OpenSSL, run the command below and check `ldd` again. No workspace feature or manifest changes.
-
-```sh
-static_out=$(mktemp -d /tmp/felan-static.XXXXXXXX)
-FELAN_OPENSSL_STATIC=1 packaging/build.sh "$commit" aarch64-unknown-linux-gnu thin "$static_out"
-packaging/links.sh aarch64-unknown-linux-gnu "$static_out/aarch64-unknown-linux-gnu/thin/felan"
-rm -rf -- "$static_out"
-```
+Use a new output directory for the profile loop if the first loop already built `thin`. See [the loopback TLS probe](tls/README.md) for native builds and [the Linux TLS check](../migration/tools/linux-check/README.md#tls-without-openssl) for an offline container build and smoke test. The loopback check covers HTTPS and WSS without provider credentials.
 
 Run the Linux version timing in a matching container. Use `arm64` and the arm64 binary to time the other architecture. This does not start the Linux daemon.
 

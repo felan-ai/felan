@@ -18,7 +18,8 @@ felan-json.workspace = true
 hmac.workspace = true
 httpdate = "1"
 rand.workspace = true
-reqwest = { workspace = true, features = ["native-tls", "gzip", "deflate", "brotli"] }
+reqwest = { workspace = true, features = ["gzip", "deflate", "brotli"] }
+felan-tls.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true

@@ -29,14 +29,6 @@ export MACOSX_DEPLOYMENT_TARGET=11.0
 build() {
   cd "$1"
   export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
-  if [[ ${FELAN_OPENSSL_STATIC:-0} == 1 ]]; then
-    case "$2" in
-      aarch64-unknown-linux-gnu) export OPENSSL_LIB_DIR=/usr/lib/aarch64-linux-gnu ;;
-      x86_64-unknown-linux-gnu) export OPENSSL_LIB_DIR=/usr/lib/x86_64-linux-gnu ;;
-      *) echo 'The static OpenSSL probe is Linux-only.' >&2; return 2 ;;
-    esac
-    export OPENSSL_STATIC=1 OPENSSL_INCLUDE_DIR=/usr/include
-  fi
   case "$3" in
     baseline) export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_STRIP=none CARGO_PROFILE_RELEASE_PANIC=unwind ;;
     thin) export CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 CARGO_PROFILE_RELEASE_STRIP=symbols CARGO_PROFILE_RELEASE_PANIC=unwind ;;
@@ -54,7 +46,7 @@ build() {
   fi
   rm "$4/input.lock"
   "${FELAN_CARGO:-cargo}" tree -p felan-cli --locked --target "$2" --edges normal,build --prefix none --format '{p}|{l}' \
-    | node "$5/licenses.mjs" "$4/cargo-licenses"
+    | node "$5/licenses.mjs" "$4/cargo-licenses" "$2"
   cp "$CARGO_TARGET_DIR/$2/release/felan" "$4/felan"
 }
 case "$target" in
@@ -88,7 +80,7 @@ case "$target" in
     docker run --rm --platform linux/arm64 ${flags[@]+"${flags[@]}"} \
       -u "$(id -u):$(id -g)" -e HOME=/tmp -e CARGO_TARGET_DIR=/tmp/felan-rust-target/e1 \
       -e CARGO_HOME=/tmp/felan-rust-target/e1/cargo-home -e FELAN_BUILD_JOBS=2 \
-      -e FELAN_LOCKED -e FELAN_OPENSSL_STATIC \
+      -e FELAN_LOCKED \
       -v "$work/source:/work" -v "$linux_cache:/tmp/felan-rust-target/e1" \
       -v "$artifact:/artifact" -v "$here:/packaging:ro" "$image" bash -o pipefail -ec "$(declare -f build)
         if [[ -d /seed/cargo-home/registry && ! -d \$CARGO_HOME/registry ]]; then

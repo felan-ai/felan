@@ -17,7 +17,8 @@ felan-models.workspace = true
 futures.workspace = true
 hyper = { version = "1", features = ["http1"] }
 indexmap.workspace = true
-reqwest = { workspace = true, features = ["stream", "native-tls", "gzip", "deflate", "brotli"] }
+reqwest = { workspace = true, features = ["stream", "gzip", "deflate", "brotli"] }
+felan-tls.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "time"] }
 url.workspace = true

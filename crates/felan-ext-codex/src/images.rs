@@ -352,7 +352,7 @@ pub(super) async fn register(init: &Init<'_>) -> Result<()> {
     })
     .collect();
     let images = Arc::new(Images {
-        client: reqwest::Client::builder()
+        client: felan_tls::http_client_builder()
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|_| "Codex image request failed.")?,
@@ -387,7 +387,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn recorded_image_requests() {
         let cases = felan_json::parse(include_str!("../tests/images.json")).unwrap();
-        let client = reqwest::Client::new();
+        let client = felan_tls::http_client_builder().build().unwrap();
         for c in cases.as_array().unwrap() {
             let input = serde_json::from_value(c["input"].clone()).unwrap();
             let signal = CancellationToken::new();

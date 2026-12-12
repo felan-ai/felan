@@ -54,7 +54,7 @@ pub fn host_request(install_id: &str, name: &str, daemon_version: &str) -> Resul
     )?)
 }
 pub(crate) fn client_builder() -> reqwest::ClientBuilder {
-    Client::builder()
+    felan_tls::http_client_builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(15))
 }

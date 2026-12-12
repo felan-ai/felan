@@ -430,7 +430,7 @@ async fn llama_matches_pi() {
 
 async fn replay_cases(label: &str, cases: impl Iterator<Item = Value>) {
     let client = ModelsClient::with_client(
-        reqwest::Client::builder()
+        felan_tls::http_client_builder()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
             .build()
@@ -525,7 +525,7 @@ async fn radius_account_catalog_replaces_static_offerings() {
         finished.clone(),
         0,
     ));
-    let client = reqwest::Client::builder()
+    let client = felan_tls::http_client_builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(5))

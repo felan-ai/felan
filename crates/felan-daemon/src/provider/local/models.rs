@@ -564,7 +564,7 @@ impl Models {
                     .stream_client
                     .get_or_init(|| {
                         http.configure(
-                            reqwest::Client::builder().redirect(same_origin_redirects(10)),
+                            felan_tls::http_client_builder().redirect(same_origin_redirects(10)),
                         )
                         .build()
                         .map_err(|error| error.to_string())
@@ -762,7 +762,7 @@ impl Models {
                 match &self.adapters.http {
                     Some(http) => http
                         .configure(
-                            reqwest::Client::builder()
+                            felan_tls::http_client_builder()
                                 .referer(false)
                                 .redirect(same_origin_redirects(20)),
                         )

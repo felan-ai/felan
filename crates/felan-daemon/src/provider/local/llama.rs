@@ -97,7 +97,7 @@ impl Router {
         let client = match self.make_http {
             Some(make_http) => make_http().map_err(|error| error.message),
             None => {
-                let builder = reqwest::Client::builder();
+                let builder = felan_tls::http_client_builder();
                 let builder = match &self.http_settings {
                     Some(settings) => settings.configure(builder),
                     None => builder,

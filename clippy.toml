@@ -1,0 +1,10 @@
+# A client built without felan-tls takes whatever TLS library its crate's features select, and on
+# Linux none is selected outside felan-tls. `allow-invalid` is for the crates that do not link these.
+disallowed-methods = [
+    { path = "reqwest::Client::builder", reason = "use felan_tls::http_client_builder(), which selects the TLS library", allow-invalid = true },
+    { path = "reqwest::Client::new", reason = "use felan_tls::http_client_builder(), which selects the TLS library", allow-invalid = true },
+    { path = "reqwest::ClientBuilder::new", reason = "use felan_tls::http_client_builder(), which selects the TLS library", allow-invalid = true },
+    { path = "tokio_tungstenite::connect_async", reason = "use felan_tls::connect_websocket(), which selects the TLS library", allow-invalid = true },
+    { path = "tokio_tungstenite::connect_async_with_config", reason = "use felan_tls::connect_websocket(), which selects the TLS library", allow-invalid = true },
+    { path = "tokio_tungstenite::connect_async_tls_with_config", reason = "use felan_tls::connect_websocket(), which selects the TLS library", allow-invalid = true },
+]

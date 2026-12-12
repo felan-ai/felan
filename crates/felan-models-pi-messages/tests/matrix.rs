@@ -371,7 +371,7 @@ fn cases() -> impl Iterator<Item = Value> {
 
 #[tokio::test]
 async fn pi_matrix() {
-    let client = reqwest::Client::builder()
+    let client = felan_tls::http_client_builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .build()

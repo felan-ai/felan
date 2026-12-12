@@ -51,7 +51,10 @@ async fn setup(
     discovery.network_enabled = true;
     discovery
         .http
-        .set(Ok(reqwest::Client::builder().no_proxy().build().unwrap()))
+        .set(Ok(felan_tls::http_client_builder()
+            .no_proxy()
+            .build()
+            .unwrap()))
         .unwrap();
     let host = HostServicesRequest {
         target: owner.target().clone(),

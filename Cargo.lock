@@ -295,6 +295,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b"
 
 [[package]]
+name = "combine"
+version = "4.6.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4975c25ba6a0c525b83d1595ce81a38c8fdfe494c9d54a16d4b5509c57f8dc22"
+dependencies = [
+ "bytes",
+ "memchr",
+]
+
+[[package]]
 name = "compression-codecs"
 version = "0.4.49"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -669,6 +679,7 @@ dependencies = [
  "async-trait",
  "base64",
  "felan-json",
+ "felan-tls",
  "hmac",
  "httpdate",
  "rand",
@@ -687,6 +698,7 @@ version = "0.0.0"
 dependencies = [
  "felan-json",
  "felan-models",
+ "felan-tls",
  "httpdate",
  "icu_collator",
  "indexmap",
@@ -785,6 +797,7 @@ dependencies = [
  "felan-runtime",
  "felan-session",
  "felan-store",
+ "felan-tls",
  "futures",
  "hex",
  "hmac",
@@ -847,6 +860,7 @@ dependencies = [
  "felan-models-responses",
  "felan-runtime",
  "felan-session",
+ "felan-tls",
  "futures",
  "httparse",
  "nix 0.32.0",
@@ -1047,6 +1061,7 @@ dependencies = [
  "felan-models",
  "felan-models-responses",
  "felan-runtime",
+ "felan-tls",
  "reqwest",
  "serde_json",
  "tempfile",
@@ -1098,6 +1113,7 @@ dependencies = [
  "felan-json",
  "felan-models",
  "felan-runtime",
+ "felan-tls",
  "futures",
  "indexmap",
  "reqwest",
@@ -1199,6 +1215,7 @@ dependencies = [
  "felan-json",
  "felan-models",
  "felan-runtime",
+ "felan-tls",
  "hex",
  "icu_collator",
  "indexmap",
@@ -1432,6 +1449,7 @@ dependencies = [
  "felan-json",
  "felan-models",
  "felan-runtime",
+ "felan-tls",
  "futures",
  "htmd",
  "icu_collator",
@@ -1481,6 +1499,7 @@ version = "0.0.0"
 dependencies = [
  "eventsource-stream",
  "felan-json",
+ "felan-tls",
  "futures",
  "httpdate",
  "indexmap",
@@ -1501,6 +1520,7 @@ dependencies = [
  "felan-auth",
  "felan-json",
  "felan-models",
+ "felan-tls",
  "futures",
  "httpdate",
  "indexmap",
@@ -1518,6 +1538,7 @@ dependencies = [
  "base64",
  "felan-json",
  "felan-models",
+ "felan-tls",
  "futures",
  "hex",
  "indexmap",
@@ -1542,6 +1563,7 @@ dependencies = [
  "felan-json",
  "felan-models",
  "felan-runtime",
+ "felan-tls",
  "futures",
  "httpdate",
  "indexmap",
@@ -1560,6 +1582,7 @@ dependencies = [
  "base64",
  "felan-json",
  "felan-models",
+ "felan-tls",
  "futures",
  "indexmap",
  "openssl",
@@ -1581,6 +1604,7 @@ dependencies = [
  "async-trait",
  "felan-json",
  "felan-models",
+ "felan-tls",
  "futures",
  "hyper",
  "icu_collator",
@@ -1600,6 +1624,7 @@ version = "0.0.0"
 dependencies = [
  "felan-json",
  "felan-models",
+ "felan-tls",
  "futures",
  "hyper",
  "indexmap",
@@ -1616,6 +1641,7 @@ version = "0.0.0"
 dependencies = [
  "felan-json",
  "felan-models",
+ "felan-tls",
  "futures",
  "hyper",
  "indexmap",
@@ -1634,6 +1660,7 @@ dependencies = [
  "eventsource-stream",
  "felan-json",
  "felan-models",
+ "felan-tls",
  "futures",
  "httpdate",
  "indexmap",
@@ -1672,6 +1699,7 @@ dependencies = [
  "felan-json",
  "felan-protocol",
  "felan-store",
+ "felan-tls",
  "futures",
  "hex",
  "indexmap",
@@ -1740,6 +1768,19 @@ dependencies = [
  "tempfile",
  "time",
  "uuid",
+]
+
+[[package]]
+name = "felan-tls"
+version = "0.0.0"
+dependencies = [
+ "native-tls",
+ "reqwest",
+ "rustls",
+ "rustls-native-certs",
+ "rustls-pki-types",
+ "tokio",
+ "tokio-tungstenite",
 ]
 
 [[package]]
@@ -2384,6 +2425,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "hyper-rustls"
+version = "0.27.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dfa8e654703247911e29c23fbeaa261834bd9bb74efba2f9acddc37bfb127f53"
+dependencies = [
+ "http",
+ "hyper",
+ "hyper-util",
+ "rustls",
+ "tokio",
+ "tokio-rustls",
+ "tower-service",
+]
+
+[[package]]
 name = "hyper-tls"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2707,6 +2763,55 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dc65b284afcfa8f6cf189c7274c805505314a7ab975c60e1f548bff56525420e"
 dependencies = [
  "jiff-tzdb",
+]
+
+[[package]]
+name = "jni"
+version = "0.22.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5efd9a482cf3a427f00d6b35f14332adc7902ce91efb778580e180ff90fa3498"
+dependencies = [
+ "cfg-if",
+ "combine",
+ "jni-macros",
+ "jni-sys",
+ "log",
+ "simd_cesu8",
+ "thiserror 2.0.21",
+ "walkdir",
+ "windows-link",
+]
+
+[[package]]
+name = "jni-macros"
+version = "0.22.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a00109accc170f0bdb141fed3e393c565b6f5e072365c3bd58f5b062591560a3"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "rustc_version",
+ "simd_cesu8",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "jni-sys"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c6377a88cb3910bee9b0fa88d4f42e1d2da8e79915598f65fb0c7ee14c878af2"
+dependencies = [
+ "jni-sys-macros",
+]
+
+[[package]]
+name = "jni-sys-macros"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38c0b942f458fe50cdac086d2f946512305e5631e720728f2a61aabcd47a6264"
+dependencies = [
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -3452,6 +3557,7 @@ dependencies = [
  "http-body",
  "http-body-util",
  "hyper",
+ "hyper-rustls",
  "hyper-tls",
  "hyper-util",
  "js-sys",
@@ -3459,12 +3565,15 @@ dependencies = [
  "native-tls",
  "percent-encoding",
  "pin-project-lite",
+ "rustls",
  "rustls-pki-types",
+ "rustls-platform-verifier",
  "serde",
  "serde_urlencoded",
  "sync_wrapper",
  "tokio",
  "tokio-native-tls",
+ "tokio-rustls",
  "tokio-util",
  "tower",
  "tower-http",
@@ -3572,12 +3681,76 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustls"
+version = "0.23.49"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4f50569e424c72a5b49c9f321ca3ecde65f8eb362d4e4c97d651575eb6bec11f"
+dependencies = [
+ "once_cell",
+ "ring",
+ "rustls-pki-types",
+ "rustls-webpki",
+ "subtle",
+ "zeroize",
+]
+
+[[package]]
+name = "rustls-native-certs"
+version = "0.8.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a073f5dc7469f984c52ad2752b63b0807745133b6de880b7b64c1ac4c48aec4"
+dependencies = [
+ "openssl-probe",
+ "rustls-pki-types",
+ "schannel",
+ "security-framework",
+]
+
+[[package]]
 name = "rustls-pki-types"
 version = "1.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "102f35f7de7b06d8c61f1cff6592f5253e0dea431c74867aad5dfd70f44663fb"
 dependencies = [
  "zeroize",
+]
+
+[[package]]
+name = "rustls-platform-verifier"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1167586491e2b18b8bfbb293e8180ec17c201c4f076d7cb3070ca964e7598f98"
+dependencies = [
+ "core-foundation",
+ "core-foundation-sys",
+ "jni",
+ "log",
+ "once_cell",
+ "rustls",
+ "rustls-native-certs",
+ "rustls-platform-verifier-android",
+ "rustls-webpki",
+ "security-framework",
+ "security-framework-sys",
+ "webpki-root-certs",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "rustls-platform-verifier-android"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eec689c0bc40ff2458a5977b6619cb718087084a18e02a131c599b62d05e1a5f"
+
+[[package]]
+name = "rustls-webpki"
+version = "0.103.17"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e3a0760a887c14823fca5a1c970b01d47c328c696c0c64829d1df50e8f853fd5"
+dependencies = [
+ "ring",
+ "rustls-pki-types",
+ "untrusted",
 ]
 
 [[package]]
@@ -3806,6 +3979,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
+name = "simd_cesu8"
+version = "1.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "51d61a816cde498a2e06c57cadc42c3f2f149eadcaf9e18ab388d4190d683873"
+dependencies = [
+ "simdutf8",
+]
+
+[[package]]
+name = "simdutf8"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
+
+[[package]]
 name = "siphasher"
 version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3893,6 +4081,12 @@ dependencies = [
  "quote",
  "syn 2.0.119",
 ]
+
+[[package]]
+name = "subtle"
+version = "2.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "syn"
@@ -4077,6 +4271,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tokio-rustls"
+version = "0.26.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c9cc2678c2cdd569ef8215e2afd7954ada2ae20b4fdd2c5fe6139a3b02d105db"
+dependencies = [
+ "rustls",
+ "tokio",
+]
+
+[[package]]
 name = "tokio-tungstenite"
 version = "0.30.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4085,8 +4289,12 @@ dependencies = [
  "futures-util",
  "log",
  "native-tls",
+ "rustls",
+ "rustls-native-certs",
+ "rustls-pki-types",
  "tokio",
  "tokio-native-tls",
+ "tokio-rustls",
  "tungstenite",
 ]
 
@@ -4192,6 +4400,8 @@ dependencies = [
  "log",
  "native-tls",
  "rand",
+ "rustls",
+ "rustls-pki-types",
  "sha1",
  "thiserror 2.0.21",
 ]
@@ -4423,6 +4633,15 @@ dependencies = [
  "phf_codegen",
  "string_cache",
  "string_cache_codegen",
+]
+
+[[package]]
+name = "webpki-root-certs"
+version = "1.0.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "293198dcebfb821155b5092ab94b5a82ff180eddd7241df3bd6e66a4ffd1a585"
+dependencies = [
+ "rustls-pki-types",
 ]
 
 [[package]]

@@ -65,7 +65,8 @@ httparse = "1"
 nix = { workspace = true, features = ["fs", "user"] }
 rand.workspace = true
 regex.workspace = true
-reqwest = { workspace = true, features = ["stream", "native-tls", "gzip", "deflate", "brotli"] }
+reqwest = { workspace = true, features = ["stream", "gzip", "deflate", "brotli"] }
+felan-tls.workspace = true
 serde_json.workspace = true
 sha1 = "0.11"
 tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }

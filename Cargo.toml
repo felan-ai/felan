@@ -30,6 +30,7 @@ felan-ext-background-bash = { path = "crates/felan-ext-background-bash" }
 felan-ext-ask-user = { path = "crates/felan-ext-ask-user" }
 felan-ext-tasks = { path = "crates/felan-ext-tasks" }
 felan-daemon = { path = "crates/felan-daemon" }
+felan-tls = { path = "crates/felan-tls" }
 felan-models-responses = { path = "crates/felan-models-responses" }
 felan-models-anthropic = { path = "crates/felan-models-anthropic" }
 felan-models-google = { path = "crates/felan-models-google" }
@@ -92,6 +93,7 @@ tempfile = "3"
 thiserror = "2"
 time = "0.3"
 tokio = "1"
+tokio-tungstenite = "0.30"
 tokio-util = "0.7"
 url = "2"
 uuid = "1"

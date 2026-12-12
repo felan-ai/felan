@@ -1,5 +1,6 @@
 use crate::{ResponsesOptions, endpoint, history::continuation_items, response::Response};
 use felan_models::{Model, arguments::format_syntax_error};
+use felan_tls::connect_websocket;
 use futures::{SinkExt, StreamExt};
 use reqwest::header::{ACCEPT, HeaderMap, HeaderValue};
 use serde_json::{Value, json};
@@ -16,7 +17,7 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_tungstenite::{
-    MaybeTlsStream, WebSocketStream, connect_async,
+    MaybeTlsStream, WebSocketStream,
     tungstenite::{Message, client::IntoClientRequest},
 };
 
@@ -207,7 +208,7 @@ impl WebSockets {
                 .or_insert(HeaderValue::from_static("*/*"));
             let (socket, _) = timeout(
                 Some(req.options.websocket_connect_timeout_ms.unwrap_or(15000)),
-                connect_async(handshake),
+                connect_websocket(handshake, None),
                 "connect",
             )
             .await

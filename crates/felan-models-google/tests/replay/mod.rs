@@ -126,7 +126,7 @@ async fn replay() {
     let cloud_sdk_file = cloud_sdk.join("application_default_credentials.json");
     let user = home.join("user.json");
     let service = home.join("service.json");
-    let client = reqwest::Client::builder()
+    let client = felan_tls::http_client_builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .build()

@@ -3,13 +3,14 @@ use crate::{
     state::uuid,
     token::{endpoint, retry_delay},
 };
+use felan_tls::connect_websocket;
 use futures::{SinkExt, StreamExt};
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 use std::{collections::VecDeque, time::Duration};
 use tokio::{net::TcpStream, time::timeout};
 use tokio_tungstenite::{
-    MaybeTlsStream, WebSocketStream, connect_async_with_config,
+    MaybeTlsStream, WebSocketStream,
     tungstenite::{Message, protocol::WebSocketConfig},
 };
 use url::Url;
@@ -129,13 +130,9 @@ impl Realtime {
         let config = WebSocketConfig::default()
             .max_message_size(Some(256 * 1024))
             .max_frame_size(Some(256 * 1024));
-        let (socket, _) = bounded(connect_async_with_config(
-            self.url.as_str(),
-            Some(config),
-            false,
-        ))
-        .await?
-        .map_err(|_| lost())?;
+        let (socket, _) = bounded(connect_websocket(self.url.as_str(), Some(config)))
+            .await?
+            .map_err(|_| lost())?;
         self.socket = Some(socket);
         Ok(())
     }

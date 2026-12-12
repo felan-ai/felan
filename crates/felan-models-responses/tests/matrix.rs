@@ -89,7 +89,7 @@ async fn replay(case: &Value) {
     model.base_url = format!("http://{address}/v1");
     let context: Context = serde_json::from_value(case["context"].clone()).unwrap();
     let mut options: ResponsesOptions = serde_json::from_value(case["options"].clone()).unwrap();
-    options.http_client = Some(reqwest::Client::builder().no_proxy().build().unwrap());
+    options.http_client = Some(felan_tls::http_client_builder().no_proxy().build().unwrap());
     options
         .env
         .insert("AZURE_OPENAI_BASE_URL".into(), model.base_url.clone());
@@ -254,7 +254,7 @@ async fn codex_stream_options_reach_the_http_request() {
     ));
     let context = serde_json::from_value(case["context"].clone()).unwrap();
     let mut options: StreamOptions = serde_json::from_value(case["options"].clone()).unwrap();
-    options.http_client = Some(reqwest::Client::builder().no_proxy().build().unwrap());
+    options.http_client = Some(felan_tls::http_client_builder().no_proxy().build().unwrap());
     let events = OpenAiResponses::default()
         .stream(&model, &context, options)
         .unwrap();

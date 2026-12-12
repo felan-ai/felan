@@ -469,7 +469,7 @@ async fn streams_recorded_chat_requests_through_the_completions_adapter() {
     let fixture = fixture();
     let context = decode(&fixture["context"]);
     let sse = fixture["sse"].as_str().unwrap();
-    let client = reqwest::Client::builder()
+    let client = felan_tls::http_client_builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .build()

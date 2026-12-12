@@ -92,7 +92,7 @@ fn endpoint(base: &str) -> Result<Url, String> {
 
 fn client() -> Result<&'static Client, String> {
     static CLIENT: LazyLock<Result<Client, String>> = LazyLock::new(|| {
-        Client::builder()
+        felan_tls::http_client_builder()
             .redirect(Policy::custom(|attempt| {
                 if attempt.previous().len() >= 20 {
                     return attempt.error("too many redirects");

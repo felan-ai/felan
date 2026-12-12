@@ -61,7 +61,7 @@ impl Failure {
     }
 }
 pub(crate) fn client() -> Result<Client, String> {
-    Client::builder()
+    felan_tls::http_client_builder()
         .redirect(reqwest::redirect::Policy::custom(|a| {
             if a.previous().len() < 10
                 && a.previous()

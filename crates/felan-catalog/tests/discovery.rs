@@ -58,7 +58,7 @@ async fn catalog_discovery_matches_pi_over_loopback() {
             },
             _ => panic!("unexpected source"),
         };
-        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let client = felan_tls::http_client_builder().no_proxy().build().unwrap();
         let refresh = refresh(
             &client,
             source,

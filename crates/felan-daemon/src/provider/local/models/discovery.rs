@@ -147,7 +147,7 @@ impl Discovery {
                 let client = self
                     .http
                     .get_or_init(|| {
-                        let builder = reqwest::Client::builder();
+                        let builder = felan_tls::http_client_builder();
                         match current.http() {
                             Some(http) => http.configure(builder),
                             None => builder,

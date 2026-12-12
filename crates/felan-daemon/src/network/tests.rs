@@ -84,7 +84,10 @@ async fn ready_body(client: Client, listener: &TcpListener) -> (reqwest::Respons
 #[tokio::test]
 async fn idle_timeout_applies_after_the_first_stream_chunk() {
     let settings = HttpSettings::new(&json!({"httpIdleTimeoutMs":1000}), |_| None);
-    let client = settings.configure(Client::builder()).build().unwrap();
+    let client = settings
+        .configure(felan_tls::http_client_builder())
+        .build()
+        .unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     timeout(Duration::from_secs(10), async {
         let (mut response, _peer) = ready_body(client, &listener).await;

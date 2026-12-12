@@ -90,7 +90,7 @@ impl Failed {
 }
 
 pub(crate) fn client() -> Result<Client, reqwest::Error> {
-    Client::builder()
+    felan_tls::http_client_builder()
         .referer(false)
         .redirect(Policy::custom(|attempt| match attempt.previous().first() {
             Some(origin)

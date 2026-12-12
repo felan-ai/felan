@@ -14,7 +14,8 @@ workspace = true
 [dependencies]
 async-trait.workspace = true
 base64.workspace = true
-reqwest = { workspace = true, features = ["native-tls"] }
+reqwest.workspace = true
+felan-tls.workspace = true
 felan-agent.workspace = true
 felan-extension.workspace = true
 felan-json.workspace = true

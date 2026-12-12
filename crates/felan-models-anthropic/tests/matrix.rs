@@ -256,7 +256,7 @@ async fn stream_options_apply_metadata_and_disable_message_threads() {
     ));
     let context = serde_json::from_value(case["context"].clone()).unwrap();
     let mut options: StreamOptions = serde_json::from_value(case["options"].clone()).unwrap();
-    options.http_client = Some(reqwest::Client::builder().no_proxy().build().unwrap());
+    options.http_client = Some(felan_tls::http_client_builder().no_proxy().build().unwrap());
     options.metadata = Some(json!({"user_id":"fixture-user", "ignored":"unused"}));
     options.on_payload = Some(Arc::new(|mut payload, _| {
         Box::pin(async move {

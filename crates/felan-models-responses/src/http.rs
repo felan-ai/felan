@@ -36,7 +36,7 @@ fn client(o: &ResponsesOptions, azure: bool) -> Result<Client, String> {
                 }
             })
         };
-        Client::builder()
+        felan_tls::http_client_builder()
             .redirect(policy)
             .build()
             .map_err(|e| e.to_string())

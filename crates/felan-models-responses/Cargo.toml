@@ -20,7 +20,8 @@ indexmap.workspace = true
 futures.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "macros", "time", "net"] }
 eventsource-stream.workspace = true
-reqwest = { workspace = true, features = ["stream", "native-tls", "gzip", "deflate", "brotli"] }
+reqwest = { workspace = true, features = ["stream", "gzip", "deflate", "brotli"] }
+felan-tls = { workspace = true, features = ["websocket"] }
 rand.workspace = true
 regex.workspace = true
 sha2.workspace = true
@@ -28,7 +29,7 @@ httpdate = "1"
 base64.workspace = true
 uuid = { workspace = true, features = ["v7"] }
 zstd = "0.13"
-tokio-tungstenite = { version = "0.30", features = ["native-tls"] }
+tokio-tungstenite.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["io-util"] }

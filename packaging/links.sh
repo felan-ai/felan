@@ -48,7 +48,7 @@ case "$target" in
       fi
       case "${lib##*/}" in
         ld-linux-aarch64.so.1|ld-linux-x86-64.so.2|linux-vdso.so.1|libgcc_s.so.1|libstdc++.so.6|\
-        libc.so.6|libm.so.6|librt.so.1|libdl.so.2|libpthread.so.0|libssl.so.3|libcrypto.so.3) ;;
+        libc.so.6|libm.so.6|librt.so.1|libdl.so.2|libpthread.so.0) ;;
         *) echo "Unexpected dynamic library: $lib" >&2; exit 1 ;;
       esac
     done <<<"$dylibs"

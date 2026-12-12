@@ -385,7 +385,7 @@ async fn refused_connection_uses_the_node_error_format() {
     let address = listener.local_addr().unwrap().to_string();
     let base = format!("http://{address}");
     drop(listener);
-    let http = reqwest::Client::builder().no_proxy().build().unwrap();
+    let http = felan_tls::http_client_builder().no_proxy().build().unwrap();
     let client = LlamaClient::new(&http, &base, None).unwrap();
     let mut error = json!(
         client
@@ -404,7 +404,7 @@ async fn reqwest_sends_the_recorded_command() {
     let case = cases().find(|case| case.name == "post-load").unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}/llama", listener.local_addr().unwrap());
-    let http = reqwest::Client::builder()
+    let http = felan_tls::http_client_builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .build()

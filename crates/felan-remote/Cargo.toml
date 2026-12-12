@@ -21,12 +21,13 @@ hex.workspace = true
 indexmap.workspace = true
 rand.workspace = true
 regex.workspace = true
-reqwest = { workspace = true, features = ["native-tls", "stream"] }
+reqwest = { workspace = true, features = ["stream"] }
+felan-tls = { workspace = true, features = ["websocket"] }
 serde_json.workspace = true
 sha2.workspace = true
 time = { workspace = true, features = ["parsing"] }
 tokio = { workspace = true, features = ["rt", "sync", "macros", "time", "net", "io-util"] }
-tokio-tungstenite = { version = "0.30", features = ["native-tls"] }
+tokio-tungstenite.workspace = true
 url.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 

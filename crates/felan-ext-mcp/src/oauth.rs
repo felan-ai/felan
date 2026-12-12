@@ -767,7 +767,7 @@ impl OAuthSession {
     pub(crate) async fn http(&self) -> Result<&Client, reqwest::Error> {
         self.http
             .get_or_try_init(|| async {
-                Client::builder()
+                felan_tls::http_client_builder()
                     .redirect(reqwest::redirect::Policy::none())
                     .no_proxy()
                     .build()

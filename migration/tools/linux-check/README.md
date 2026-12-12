@@ -40,3 +40,14 @@ The opt-in copies the current reference files into the snapshot through the same
 The `Linux pair` counts compare the Rust and TypeScript captures from the same run with the existing comparison rules. These counts help separate shared differences against the recordings from Rust-only differences. A missing capture means at least one daemon failed before saving its artifacts. The pair comparison does not change the result of either comparison against the references. A failed check exits nonzero and does not prevent independent checks from running.
 
 See [Linux verification results](RESULTS.md) for the first run's counts and failures.
+
+## TLS without OpenSSL
+
+Use the existing arm64 builder image and a local `debian:bookworm-slim` image that has no `libssl3`. Docker must already have the smoke image for the selected architecture. The host Cargo registry must contain the files from `cargo fetch --locked`. `FELAN_LINUX_TLS_REGISTRY` can point at a different registry directory and `FELAN_LINUX_TLS_SMOKE_IMAGE` can name a preloaded Debian smoke image. The script does not pull an image or use the network.
+
+```sh
+migration/tools/linux-check/tls.sh arm64
+migration/tools/linux-check/tls.sh amd64
+```
+
+Run one command at a time. Each command builds the release binaries for its target, collects their dependency notices, runs the native arm64 loopback probe and tests the workspace crates that depend on the HTTP or WebSocket clients. It starts the target binaries in the separate smoke image. It prints `TLS probe: 8 checks passed`, `Client-crate tests passed for 19 packages.`, both `ldd` listings and `Linux TLS smoke: both binaries ran without libssl3.`. Allow about 20 minutes per command for a cold build. This is an estimate, not a Linux measurement.

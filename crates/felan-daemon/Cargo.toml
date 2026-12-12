@@ -46,6 +46,7 @@ serde_json.workspace = true
 indexmap.workspace = true
 regex.workspace = true
 reqwest.workspace = true
+felan-tls.workspace = true
 sha2.workspace = true
 hex.workspace = true
 uuid = { workspace = true, features = ["v4"] }

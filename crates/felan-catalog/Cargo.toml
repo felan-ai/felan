@@ -24,6 +24,7 @@ jsonschema.workspace = true
 reqwest.workspace = true
 
 [dev-dependencies]
+felan-tls.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "net", "io-util", "time"] }
 

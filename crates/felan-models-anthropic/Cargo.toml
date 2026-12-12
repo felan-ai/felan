@@ -19,7 +19,8 @@ futures.workspace = true
 httpdate = "1"
 indexmap.workspace = true
 rand.workspace = true
-reqwest = { workspace = true, features = ["stream", "native-tls", "gzip", "deflate", "brotli"] }
+reqwest = { workspace = true, features = ["stream", "gzip", "deflate", "brotli"] }
+felan-tls.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "time"] }

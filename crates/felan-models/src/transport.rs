@@ -436,7 +436,7 @@ pub(crate) fn client(o: &StreamOptions) -> Result<Client, String> {
     if let Some(c) = &o.http_client {
         return Ok(c.clone());
     }
-    Client::builder()
+    felan_tls::http_client_builder()
         .redirect(reqwest::redirect::Policy::custom(|a| {
             if a.previous().len() < 10
                 && a.previous()
