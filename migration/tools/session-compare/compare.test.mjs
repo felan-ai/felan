@@ -934,6 +934,25 @@ test('the llama rule compares only the built-in command source in snapshot and u
   const frame = JSON.parse(applyDeclared(candidate(), declared)[key].split('\n')[2]).frame;
   assert.equal(frame.result.snapshot.catalog.commands.find(({ name }) => name === 'llama').source, inline);
 });
+test('the response failure rule leaves out only the stack of a pi-messages failure', options, () => {
+  const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
+  const ref = read('k12-radius-error', new URL('../../session-cases/reference-k12/', import.meta.url));
+  const key = 'transcripts/1.jsonl';
+  const edit = (change) => ({ ...ref, [key]: ref[key].split('\n').map((line) => {
+    if (!line.includes('pi_messages_response_failure')) return line;
+    const row = JSON.parse(line);
+    for (const diagnostic of row.message.diagnostics) change(diagnostic);
+    return JSON.stringify(row);
+  }).join('\n') });
+  const withoutStack = edit((diagnostic) => { delete diagnostic.error.stack; });
+  const used = new Set();
+  assert(differences(ref, withoutStack).length > 0);
+  assert.deepEqual(differences(ref, withoutStack, declared, used), []);
+  assert(used.has('response-failure-stack'));
+  // The rest of the error and of the failure is still compared.
+  assert(differences(ref, edit((diagnostic) => { delete diagnostic.error.stack; diagnostic.error.code = 'other'; }), declared).length > 0);
+  assert(differences(ref, edit((diagnostic) => { delete diagnostic.error.stack; diagnostic.details.status = 500; }), declared).length > 0);
+});
 test('the Ultra rule drops only that provider from a list of setup providers', options, () => {
   const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
   const ref = read('setup-status', new URL('../../session-cases/reference-k7b/', import.meta.url));

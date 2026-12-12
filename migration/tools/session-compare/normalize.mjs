@@ -735,8 +735,8 @@ export function applyDeclared(files, declared, used = new Set()) {
     }
     return changed ? JSON.stringify(row) : line;
   }).join('\n');
-  return publicationBatches(responseFailureDiagnostic(transportFailureDiagnostic(streamingUsage(
-    { ...files, [name]: text, ...(typeof clientText === 'string' && { [client]: clientText }) }, declared, used), declared, used), declared, used), declared, used);
+  return publicationBatches(responseFailureStack(responseFailureDiagnostic(transportFailureDiagnostic(streamingUsage(
+    { ...files, [name]: text, ...(typeof clientText === 'string' && { [client]: clientText }) }, declared, used), declared, used), declared, used), declared, used), declared, used);
 }
 
 // TypeScript cuts a session's changes into publish requests by a 0 ms timer and by what arrives while a
@@ -784,6 +784,29 @@ function transportFailureDiagnostic(files, declared, used) {
       const { diagnostics, ...rest } = message;
       row.message = { ...rest, diagnostics };
       used.add('transport-failure-diagnostic');
+      return JSON.stringify(row);
+    }).join('\n');
+  }
+  return out;
+}
+
+// A failed request through pi-messages in a stored assistant message. TypeScript stores the stack of
+// the JavaScript error. Rust has no such stack. Only the stack is left out: the error's name, message
+// and code and every detail of the failure are compared.
+function responseFailureStack(files, declared, used) {
+  if (!declared?.transcripts?.some((d) => d.name === 'response-failure-stack')) return files;
+  const out = { ...files };
+  for (const file of Object.keys(out).filter((f) => /^transcripts\/\d+\.jsonl$/.test(f))) {
+    out[file] = out[file].split('\n').map((line) => {
+      if (!line) return line;
+      let row;
+      try { row = JSON.parse(line); } catch { return line; }
+      const message = row.message;
+      const failures = message?.role === 'assistant' && Array.isArray(message.diagnostics)
+        ? message.diagnostics.filter((d) => d?.type === 'pi_messages_response_failure' && typeof d.error?.stack === 'string') : [];
+      if (!failures.length || JSON.stringify(row) !== line) return line;
+      for (const d of failures) delete d.error.stack;
+      used.add('response-failure-stack');
       return JSON.stringify(row);
     }).join('\n');
   }

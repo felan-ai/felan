@@ -77,6 +77,18 @@
       ],
       "reason": "TypeScript sets errorMessage and then adds the diagnostics key, so the key follows errorMessage. Rust writes the key at a fixed place among the message keys, before errorMessage. The diagnostic itself, the error message and every other key are compared.",
       "status": "accepted (ADR-035)"
+    },
+    {
+      "name": "response-failure-stack",
+      "when": "an assistant message in a transcript with a pi_messages_response_failure diagnostic",
+      "path": [
+        "message",
+        "diagnostics",
+        "error",
+        "stack"
+      ],
+      "reason": "TypeScript stores the stack of the JavaScript error that the failed request raised. Rust has no JavaScript stack. The error's name, message and code and the details of the failure (provider, model, URL, status, the provider's own error) are compared.",
+      "status": "accepted (ADR-026)"
     }
   ]
 }
