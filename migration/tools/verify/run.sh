@@ -109,6 +109,19 @@ if has extra; then
   x tui-history-root-rust-daemon node migration/tools/tui-compare/scenarios/history/run.mjs compare $C $D
   x tui-logs-ts-daemon env FELAN_TUI_RUST_CLIENT=$C node migration/tools/tui-compare/scenarios/logs/run.mjs --clients ts,rust --pair ts,ts
   x tui-logs-own-daemon env FELAN_TUI_RUST_CLIENT=$C node migration/tools/tui-compare/scenarios/logs/run.mjs --clients ts,rust --pair ts,rust
+  # One recorded flow each, with a recorder of its own under session-cases.
+  for n in k33 k37; do
+    x $n-ts node migration/session-cases/$n/record.mjs compare --daemon ts
+    x $n-rust node migration/session-cases/$n/record.mjs compare --daemon-cmd $D
+  done
+  x store-reopen-ts node migration/session-cases/store-reopen/run.mjs compare --daemon ts
+  x store-reopen-rust node migration/session-cases/store-reopen/run.mjs compare --daemon-cmd $D
+  for n in restored-reads restored-powerline k40 k42 k44 k45 k46 k46e k48; do
+    x $n-ts node migration/session-cases/$n/record.mjs compare ts
+    x $n-rust node migration/session-cases/$n/record.mjs compare $D
+  done
+  x k42-lifecycle-ts node migration/session-cases/k42/lifecycle.mjs compare ts
+  x k42-lifecycle-rust node migration/session-cases/k42/lifecycle.mjs compare $D
   /opt/homebrew/bin/cargo build --locked -p felan-tls --features websocket --example tls-probe > $O/tls-probe-build.log 2>&1
   x tls-probe packaging/tls.sh $CARGO_TARGET_DIR/debug/examples/tls-probe native
   echo "cases with their own runner: $xfail failed"
