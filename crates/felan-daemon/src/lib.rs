@@ -75,6 +75,8 @@ mod session_threads;
 mod session_tree;
 #[cfg(unix)]
 mod shell;
+#[cfg(unix)]
+mod shutdown_logs;
 pub mod supervisor;
 pub mod target;
 pub mod ui_vocabulary;

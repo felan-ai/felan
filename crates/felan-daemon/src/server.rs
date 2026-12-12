@@ -1075,22 +1075,44 @@ mod local {
             self.wait_for_drain(CancellationToken::new()).await
         }
         async fn dispose_sessions(&self) -> Result<()> {
-            for (id, e) in self.reg().residents() {
-                if self.reg().session_threads.is_some() {
-                    let deferred = self.schedule.defer_final_writes().await;
-                    self.reg().close_during_shutdown(&id, deferred).await?;
+            let registry = self.reg();
+            let threaded = registry.session_threads.is_some();
+            let _deferred = if threaded {
+                let hold = self.schedule.defer_final_writes().await;
+                registry.agent_logs.begin();
+                Some(hold)
+            } else {
+                None
+            };
+            let mut final_outputs = indexmap::IndexMap::new();
+            let mut providers_waited = false;
+            for (id, e) in registry.residents() {
+                if threaded {
+                    providers_waited |= registry.close_during_shutdown(&id).await?;
+                    for (out, _) in e.attachments.clients().values() {
+                        final_outputs
+                            .entry(Arc::as_ptr(out).addr())
+                            .or_insert_with(|| out.clone());
+                    }
                 } else {
                     e.projection.with_state(|p, v, s| {
                         p.settle_run(s, v, s.session_metadata(&id)?["run"]["id"].as_str())
                     })?;
-                    self.reg().close(&id, false).await?;
+                    registry.close(&id, false).await?;
                 }
             }
-            if let Some(subscriptions) = self.reg().subscriptions() {
+            if let Some(subscriptions) = registry.subscriptions() {
                 subscriptions.drain().await?;
             }
-            self.reg().agent_logs.close().await;
-            let mut store = self.reg().input.store.lock().unwrap();
+            let logs_waited = registry.agent_logs.close().await;
+            // The original can write during external cleanup, but the owner handoff and
+            // projection acknowledgement alone should not send frames before disconnect.
+            if providers_waited || logs_waited {
+                for out in final_outputs.into_values() {
+                    out.flush_ready(None).await;
+                }
+            }
+            let mut store = registry.input.store.lock().unwrap();
             for (id, run) in self.interruptions.lock().unwrap().drain(..) {
                 if store.session_metadata(&id)?["state"] == "open" {
                     store.interrupt_session_run(&id, &run)?;

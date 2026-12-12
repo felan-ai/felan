@@ -3,12 +3,31 @@ use felan_engine::AgentSession;
 use felan_extension::Extension;
 use indexmap::IndexMap;
 use serde_json::{Value, json};
+use std::future::{Future, poll_fn};
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
 };
 use std::task::{Context, Poll};
 use tokio::sync::{mpsc, oneshot};
+
+use crate::shutdown_logs::ShutdownLogs;
+
+async fn observe_provider_close<T>(
+    waited: Option<&mut bool>,
+    future: impl Future<Output = T>,
+) -> T {
+    let Some(waited) = waited else {
+        return future.await;
+    };
+    let mut future = std::pin::pin!(future);
+    poll_fn(|cx| {
+        let value = future.as_mut().poll(cx);
+        *waited |= value.is_pending();
+        value
+    })
+    .await
+}
 
 pub type Extensions = Arc<dyn Fn(&str) -> Option<Box<dyn Extension>> + Send + Sync>;
 pub(crate) type Sender = Arc<crate::server::output::Output>;
@@ -282,7 +301,7 @@ pub(crate) struct Registry {
     pub remote_tasks: Mutex<IndexMap<String, Value>>,
     pub host: std::sync::OnceLock<crate::provider::HostServices>,
     pub input: RegistryInputs,
-    pub agent_logs: Arc<crate::agent_logs::AgentLogs>,
+    pub agent_logs: ShutdownLogs,
     pub extensions: Extensions,
     pub session_extension: Option<crate::server::SessionExtensionFactory>,
     pub projector: Option<Arc<crate::projection::Projector>>,
@@ -317,6 +336,7 @@ impl Registry {
                 db.transaction(|db|db.put_record("settings","settings",&felan_json::to_string(&json!({"version":1,"settings":{"installId":uuid::Uuid::new_v4().to_string(),"share":"on-request","projects":[]}}))))?;
             }
         }
+        let agent_logs = ShutdownLogs::new(input.owner.clone(), session_threads.is_some());
         Ok(Self {
             restoring: (!recovery.continue_runs.is_empty()
                 || !recovery.restore_sessions.is_empty())
@@ -333,7 +353,7 @@ impl Registry {
             remote: Default::default(),
             remote_tasks: Default::default(),
             host: Default::default(),
-            agent_logs: crate::agent_logs::AgentLogs::new(input.owner.clone()),
+            agent_logs,
             input,
             extensions,
             session_extension: None,
@@ -526,7 +546,7 @@ impl Registry {
             .collect()
     }
     pub async fn close(&self, id: &str, closed: bool) -> Result<()> {
-        self.dispose(id, closed, false, &mut None).await
+        self.dispose(id, closed, false, None).await
     }
 
     pub(crate) async fn close_for_reload(&self, id: &str) -> Result<()> {
@@ -535,26 +555,20 @@ impl Registry {
         } else {
             None
         };
-        self.dispose(id, false, true, &mut None).await
+        self.dispose(id, false, true, None).await
     }
 
-    pub(crate) async fn close_during_shutdown(
-        self: &Arc<Self>,
-        id: &str,
-        deferred: tokio::sync::OwnedMutexGuard<()>,
-    ) -> Result<()> {
-        let _deferred = self
-            .on_owner(id, |r, id| async move {
-                let entry = r.entry(&id)?;
-                entry.projection.with_state(|p, v, s| {
-                    p.settle_run(s, v, s.session_metadata(&id)?["run"]["id"].as_str())
-                })?;
-                let mut deferred = Some(deferred);
-                r.dispose(&id, false, false, &mut deferred).await?;
-                Ok(deferred)
-            })
-            .await?;
-        Ok(())
+    pub(crate) async fn close_during_shutdown(self: &Arc<Self>, id: &str) -> Result<bool> {
+        self.on_owner(id, |r, id| async move {
+            let entry = r.entry(&id)?;
+            entry.projection.with_state(|p, v, s| {
+                p.settle_run(s, v, s.session_metadata(&id)?["run"]["id"].as_str())
+            })?;
+            let mut waited = false;
+            r.dispose(&id, false, false, Some(&mut waited)).await?;
+            Ok(waited)
+        })
+        .await
     }
 
     async fn dispose(
@@ -562,7 +576,7 @@ impl Registry {
         id: &str,
         closed: bool,
         preserve_view: bool,
-        deferred: &mut Option<tokio::sync::OwnedMutexGuard<()>>,
+        waited: Option<&mut bool>,
     ) -> Result<()> {
         let e = match self.entry(id) {
             Ok(entry) => entry,
@@ -581,7 +595,7 @@ impl Registry {
             }
         };
         if e.worker.is_some() {
-            return self.close_worker_entry(id, &e, closed, deferred).await;
+            return self.close_worker_entry(id, &e, closed, waited).await;
         }
         if closed {
             let children = {
@@ -611,17 +625,16 @@ impl Registry {
                     .collect::<Vec<_>>()
             };
             for (child, entry) in children.into_iter().rev() {
-                self.close_worker_entry(&child, &entry, true, &mut None)
-                    .await?;
+                self.close_worker_entry(&child, &entry, true, None).await?;
             }
         }
-        self.close_entry(id, &e, closed, preserve_view, deferred)
+        self.close_entry(id, &e, closed, preserve_view, waited)
             .await
     }
 
     pub(crate) async fn close_registered_worker(&self, id: &str) -> Result<()> {
         if let Ok(entry) = self.entry(id) {
-            return self.close_worker_entry(id, &entry, true, &mut None).await;
+            return self.close_worker_entry(id, &entry, true, None).await;
         }
         self.close_evicted_worker(id)
     }
@@ -641,7 +654,7 @@ impl Registry {
         id: &str,
         entry: &Entry,
         closed: bool,
-        deferred: &mut Option<tokio::sync::OwnedMutexGuard<()>>,
+        waited: Option<&mut bool>,
     ) -> Result<()> {
         let lane = entry
             .worker
@@ -656,7 +669,7 @@ impl Registry {
         }
         entry.closing.store(true, Ordering::Release);
         entry.engine.request_close();
-        self.close_entry(id, entry, closed, false, deferred).await
+        self.close_entry(id, entry, closed, false, waited).await
     }
 
     async fn close_entry(
@@ -665,7 +678,7 @@ impl Registry {
         e: &Entry,
         closed: bool,
         preserve_view: bool,
-        deferred: &mut Option<tokio::sync::OwnedMutexGuard<()>>,
+        waited: Option<&mut bool>,
     ) -> Result<()> {
         e.engine.suspend_cache_warming(true);
         e.context_ui.cancel_dialogs();
@@ -711,21 +724,7 @@ impl Registry {
         })?;
         e.flush().await?;
         if let Some(scope) = e.scope {
-            let dispose = self.input.providers.close_session(scope);
-            if deferred.is_some() {
-                // Moving disposal to a worker must not give the writer a turn by itself.
-                // Return the hold to main unless provider disposal has to wait for work.
-                let mut dispose = std::pin::pin!(dispose);
-                match futures::poll!(&mut dispose) {
-                    Poll::Ready(result) => result?,
-                    Poll::Pending => {
-                        drop(deferred.take());
-                        dispose.await?;
-                    }
-                }
-            } else {
-                dispose.await?;
-            }
+            observe_provider_close(waited, self.input.providers.close_session(scope)).await?;
         }
         self.entries.lock().unwrap().shift_remove(id);
         if !preserve_view {

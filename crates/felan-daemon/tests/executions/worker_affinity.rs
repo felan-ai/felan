@@ -95,6 +95,40 @@ impl Extension for GateShutdown {
     }
 }
 
+struct ShutdownPresentation {
+    log: bool,
+}
+#[async_trait]
+impl Extension for ShutdownPresentation {
+    fn name(&self) -> &str {
+        "shutdown-presentation"
+    }
+
+    async fn register(&self, init: &mut Init<'_>) -> felan_extension::Result<()> {
+        let logger = self
+            .log
+            .then(|| init.api.runtime.logger().child(Default::default()));
+        init.api
+            .registration
+            .on::<SessionShutdown>(move |_, context| {
+                let gate = SHUTDOWN_GATE.lock().unwrap().take();
+                let logger = logger.clone();
+                Box::pin(async move {
+                    context.set_status("shutdown", None)?;
+                    if let Some(logger) = logger {
+                        logger.debug(Default::default(), Some("fixture shutdown log"));
+                    }
+                    if let Some((entered, release)) = gate {
+                        entered.send(()).unwrap();
+                        release.await.unwrap();
+                    }
+                    Ok(None)
+                })
+            })?;
+        Ok(())
+    }
+}
+
 struct Peer {
     reader: BufReader<UnixStream>,
     frames: Vec<Value>,
@@ -305,6 +339,95 @@ async fn restore_waits_until_reload_has_removed_the_old_entry() {
     })
     .await
     .expect("reload and restore did not settle");
+}
+
+#[tokio::test]
+async fn stop_writes_final_frames_when_shutdown_submitted_an_agent_log() {
+    let Some(fixture) = isolated_with_env(
+        "server::thread_tests::stop_writes_final_frames_when_shutdown_submitted_an_agent_log",
+        &[("FELAN_DAEMON_THREADS", "4")],
+    ) else {
+        return;
+    };
+    timeout(Duration::from_secs(30), async {
+        let frames = shutdown_frames(&fixture, true).await;
+        let changes: Vec<_> = frames
+            .iter()
+            .map(|frame| frame["change"]["type"].as_str().unwrap())
+            .collect();
+        assert_eq!(changes, ["presentation.removed", "metadata.updated"]);
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn stop_drops_final_frames_when_only_owner_cleanup_waits() {
+    let Some(fixture) = isolated_with_env(
+        "server::thread_tests::stop_drops_final_frames_when_only_owner_cleanup_waits",
+        &[("FELAN_DAEMON_THREADS", "4")],
+    ) else {
+        return;
+    };
+    timeout(Duration::from_secs(30), async {
+        assert!(shutdown_frames(&fixture, false).await.is_empty());
+    })
+    .await
+    .unwrap();
+}
+
+async fn shutdown_frames(fixture: &Fixture, log: bool) -> Vec<Value> {
+    let (entered, waiting) = oneshot::channel();
+    let (release, gate) = oneshot::channel();
+    *SHUTDOWN_GATE.lock().unwrap() = Some((entered, gate));
+    let extension: super::SessionExtensionFactory = if log {
+        |_| Ok(Some(Box::new(ShutdownPresentation { log: true })))
+    } else {
+        |_| Ok(Some(Box::new(ShutdownPresentation { log: false })))
+    };
+    let server = Arc::new(SessionServer::new(Arc::new(|_| None)).with_session_extension(extension));
+    let (daemon, mut peer) = start_fixture(fixture, "http://127.0.0.1:1/v1", server.clone()).await;
+    let (_, root) = peer
+        .call("sessions.create", json!({"cwd":fixture.0}), None)
+        .await;
+    let root = root["sessionId"].as_str().unwrap();
+    peer.call(
+        "attach",
+        json!({"expected":daemon.owner.identity()}),
+        Some(root),
+    )
+    .await;
+    let (_, stop) = peer
+        .call(
+            "host.stop",
+            json!({"expected":daemon.owner.identity(),"mode":"drain"}),
+            None,
+        )
+        .await;
+    assert_eq!(stop["state"], "draining");
+    waiting.await.unwrap();
+    if log {
+        // The worker is still disposing the session when the log write finishes.
+        server.reg().agent_logs.close().await;
+        let file = fixture
+            .input()
+            .directory
+            .join("agent/storage/agent/logs/felan.jsonl");
+        assert!(
+            std::fs::read_to_string(file)
+                .unwrap()
+                .contains("fixture shutdown log")
+        );
+    }
+    release.send(()).unwrap();
+    daemon.lifecycle.stopped().await;
+    let mut frames = Vec::new();
+    let mut line = String::new();
+    while peer.reader.read_line(&mut line).await.unwrap() != 0 {
+        frames.push(felan_json::parse(&line).unwrap());
+        line.clear();
+    }
+    frames
 }
 
 #[tokio::test]
