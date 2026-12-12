@@ -12,7 +12,7 @@ use presentation::{Presentation, segment};
 use serde_json::{Value, json};
 use std::{
     collections::HashSet,
-    future::{Future, poll_fn},
+    future::{Future, poll_fn, ready},
     sync::{Arc, Mutex},
     task::Poll,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -358,16 +358,17 @@ impl Projection {
         api: &ExtensionApi,
         ctx: &ExtensionContext,
         signal: &CancellationToken,
-    ) -> Result<()> {
-        if let Some(statuses) = self
+    ) -> Result<bool> {
+        let Some(statuses) = self
             .publish_view(api, ctx, signal, provider_count(ctx).await?)
             .await?
-        {
-            self.view
-                .publish_statuses(api.ui.as_ref(), statuses, 0, signal)
-                .await?;
-        }
-        Ok(())
+        else {
+            return Ok(false);
+        };
+        self.view
+            .publish_statuses(api.ui.as_ref(), statuses, 0, signal)
+            .await?;
+        Ok(true)
     }
 }
 enum Update {
@@ -519,6 +520,24 @@ impl Worker {
         }
         false
     }
+    fn after_publication(
+        &mut self,
+        published: bool,
+        mut finish_subscription: bool,
+    ) -> Result<bool> {
+        // The publisher keeps only the last state offered while a block is in flight.
+        let mut publish_again = finish_subscription;
+        if published {
+            while let Some(job) = self.jobs.try_join_next() {
+                publish_again = true;
+                finish_subscription |= self.apply(job.map_err(|e| e.to_string())?);
+            }
+        }
+        if finish_subscription && let Some(values) = &mut self.projection.sub.values {
+            values["loading"] = json!(false);
+        }
+        Ok(publish_again)
+    }
     fn refresh_executions(
         &mut self,
         revision: u64,
@@ -558,6 +577,7 @@ async fn run(
     let result=async {
         let (statuses, published) = initial_statuses?;
         worker.projection.view.publish_statuses(api.ui.as_ref(), statuses, published, &signal).await?;
+        let mut publish_again = worker.after_publication(true, false)?;
         loop {
             let mut refresh=false;let mut force=false;let mut finish_subscription=false;
             tokio::select! {
@@ -579,6 +599,7 @@ async fn run(
                     if next.response!=current.response {worker.projection.sub.headers(&next.headers,worker.max_windows);}
                     current=next;
                 }
+                _=ready(()),if publish_again=>{},
                 _=async { if let Some(timer) = &mut timer { timer.tick().await; } },if current.ctx.is_some() && s.shared=>refresh=true,
                 Some(job)=worker.jobs.join_next(),if !worker.jobs.is_empty()=>{
                     finish_subscription |= worker.apply(job.map_err(|e|e.to_string())?);
@@ -590,8 +611,8 @@ async fn run(
             if refresh {
                 worker.refresh_shared(&api, &s, ctx, &signal, force);
             }
-            worker.projection.publish(&api,ctx,&signal).await?;
-            if finish_subscription && let Some(v)=&mut worker.projection.sub.values {v["loading"]=json!(false);worker.projection.publish(&api,ctx,&signal).await?;}
+            let published = worker.projection.publish(&api,ctx,&signal).await?;
+            publish_again = worker.after_publication(published, finish_subscription)?;
         }
         Ok(())
     }.await;

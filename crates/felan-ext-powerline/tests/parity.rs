@@ -19,6 +19,7 @@ struct Host {
     close: Arc<Mutex<Vec<bool>>>,
     changed: Arc<tokio::sync::Notify>,
     block_present: bool,
+    block_first_status_block: bool,
     fail_status: bool,
     fail_close: bool,
     present_signal: Arc<Mutex<Option<felan_runtime::CancellationToken>>>,
@@ -95,11 +96,15 @@ impl ExtensionUi for Host {
         if self.fail_status {
             return Err("private provider credential".into());
         }
-        self.statuses
-            .lock()
-            .unwrap()
-            .push(felan_json::parse(&felan_json::serialize(&s).unwrap()).unwrap());
+        let count = {
+            let mut statuses = self.statuses.lock().unwrap();
+            statuses.push(felan_json::parse(&felan_json::serialize(&s).unwrap()).unwrap());
+            statuses.len()
+        };
         self.changed.notify_one();
+        if self.block_first_status_block && count == 5 {
+            self.release.notified().await;
+        }
         Ok(())
     }
     async fn remove_status(&self, id: &str) -> Result<()> {
@@ -109,6 +114,150 @@ impl ExtensionUi for Host {
     async fn notify(&self, _: UiStatusSeverity, _: &str) -> Result<()> {
         unreachable!()
     }
+}
+#[tokio::test]
+async fn subscription_completion_during_publication_skips_the_intermediate_state() {
+    replay_subscription_publication("during-publication", true).await;
+}
+
+#[tokio::test]
+async fn subscription_completion_while_idle_publishes_both_states() {
+    replay_subscription_publication("after-publication", false).await;
+}
+
+async fn replay_subscription_publication(name: &str, busy: bool) {
+    let data = felan_json::parse(include_str!("recorded.json")).unwrap();
+    let git = &data["cases"][if busy { 0 } else { 2 }];
+    let expected = felan_json::parse(include_str!("publication.json")).unwrap();
+    let expected = expected[name].as_array().unwrap();
+    let host = Arc::new(Host {
+        block_first_status_block: busy,
+        ..Default::default()
+    });
+    let runtime = Arc::new(support::Runtime::new(
+        git["commands"].as_array().unwrap().clone(),
+        host.changed.clone(),
+    ));
+    let services = Arc::new(services::ServicesMock::failing_subscription());
+    let mut binding = Binding::new(runtime.clone(), host.clone());
+    binding.ui = host.clone();
+    binding
+        .services
+        .set(&MODELS_SERVICE, services.clone())
+        .unwrap();
+    if busy {
+        binding
+            .services
+            .set(&USAGE_SERVICE, services.clone())
+            .unwrap();
+    }
+    let mut runner = Runner::new(|e| panic!("{}", e.error));
+    runner
+        .load(&PowerlineExtension, &[], binding)
+        .await
+        .unwrap();
+    let ctx = ExtensionContext {
+        cwd: git["cwd"].as_str().unwrap().into(),
+        model: Some(serde_json::from_value(json!({"id":"gpt-5.6-sol","provider":"openai-codex","name":"test","api":"test","baseUrl":"","reasoning":true,
+            "input":["text"],"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0},"contextWindow":8192,"maxTokens":4096})).unwrap()),
+        ..Default::default()
+    };
+    runner
+        .notify(
+            &mut SessionStart {
+                reason: StartReason::Startup,
+                previous_session_file: None,
+            },
+            &ctx,
+        )
+        .await;
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while host.statuses.lock().unwrap().len() < 5 {
+            host.changed.notified().await;
+        }
+        services.model.notify_one();
+        if busy {
+            services.savings.notify_one();
+            services.model_finished.notified().await;
+            services.savings_finished.notified().await;
+            runtime.all_calls_finished.notified().await;
+            host.release.notify_one();
+        }
+        let segment = |view: &Value, id: &str| {
+            view["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|item| item["id"] == id)
+                .map(|item| felan_json::parse(item["values"]["data"].as_str().unwrap()).unwrap())
+        };
+        loop {
+            if host
+                .views
+                .lock()
+                .unwrap()
+                .last()
+                .and_then(|view| segment(view, "subscription"))
+                == expected.last().cloned()
+            {
+                break;
+            }
+            host.changed.notified().await;
+        }
+        runner
+            .notify(
+                &mut SessionShutdown {
+                    reason: ShutdownReason::Quit,
+                    target_session_file: None,
+                },
+                &ctx,
+            )
+            .await;
+        let views = host.views.lock().unwrap();
+        assert_eq!(
+            views
+                .iter()
+                .map(|view| segment(view, "subscription").unwrap())
+                .collect::<Vec<_>>(),
+            *expected
+        );
+        if busy {
+            let original_git = &git["views"][1]["items"];
+            let original_git = original_git
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|item| item["id"] == "git")
+                .unwrap();
+            assert_eq!(
+                segment(&views[1], "git").unwrap(),
+                felan_json::parse(original_git["values"]["data"].as_str().unwrap()).unwrap()
+            );
+            let savings = data["cases"].as_array().unwrap().last().unwrap()["views"]
+                .as_array()
+                .unwrap()
+                .last()
+                .unwrap();
+            assert_eq!(
+                segment(&views[1], "savings").unwrap()["result"],
+                segment(savings, "savings").unwrap()["result"]
+            );
+            assert_eq!(
+                segment(&views[1], "savings").unwrap()["loading"],
+                segment(savings, "savings").unwrap()["loading"]
+            );
+        }
+    })
+    .await
+    .unwrap_or_else(|_| {
+        panic!(
+            "{name}: {} views, {} statuses, {} Git calls, services {}",
+            host.views.lock().unwrap().len(),
+            host.statuses.lock().unwrap().len(),
+            runtime.count.load(Ordering::SeqCst),
+            services.trace()
+        )
+    });
 }
 #[tokio::test]
 async fn replays_every_published_view_status_and_git_call() {

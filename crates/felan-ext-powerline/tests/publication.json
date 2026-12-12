@@ -1,0 +1,40 @@
+{
+  "during-publication": [
+    {
+      "loading": true,
+      "windows": [],
+      "provider": "codex"
+    },
+    {
+      "loading": false,
+      "windows": [],
+      "provider": "codex",
+      "error": {
+        "code": "FETCH_FAILED"
+      }
+    }
+  ],
+  "after-publication": [
+    {
+      "loading": true,
+      "windows": [],
+      "provider": "codex"
+    },
+    {
+      "loading": true,
+      "windows": [],
+      "provider": "codex",
+      "error": {
+        "code": "FETCH_FAILED"
+      }
+    },
+    {
+      "loading": false,
+      "windows": [],
+      "provider": "codex",
+      "error": {
+        "code": "FETCH_FAILED"
+      }
+    }
+  ]
+}

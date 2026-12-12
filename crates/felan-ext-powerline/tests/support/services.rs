@@ -9,14 +9,24 @@ use tokio::sync::Notify;
 pub struct ServicesMock {
     session: Option<SessionRef>,
     pub model: Notify,
+    pub model_finished: Notify,
+    fail_subscription: bool,
     pub entered: Notify,
     pub signals: Mutex<Vec<CancellationToken>>,
     pub savings: Notify,
+    pub savings_finished: Notify,
     pub sessions: Notify,
     calls: Mutex<Vec<(String, Value)>>,
     unsubscribed: Arc<Mutex<Vec<bool>>>,
 }
 impl ServicesMock {
+    pub fn failing_subscription() -> Self {
+        Self {
+            fail_subscription: true,
+            ..Default::default()
+        }
+    }
+
     pub fn for_session(session: Option<SessionRef>) -> Self {
         Self {
             session,
@@ -48,6 +58,14 @@ impl ModelsService for ServicesMock {
         self.record("subscription", json!([m, s.is_some()]));
         self.enter(s);
         self.model.notified().await;
+        self.model_finished.notify_one();
+        if self.fail_subscription {
+            return Ok(Some(SubscriptionUsage::Error {
+                code: SubscriptionErrorCode::FetchFailed,
+                http_status: None,
+                retry_after_ms: None,
+            }));
+        }
         Ok(Some(SubscriptionUsage::Data(
             json!({"five_hour":{"utilization":25},"seven_day":{"utilization":50}}),
         )))
@@ -106,6 +124,7 @@ impl UsageService for ServicesMock {
         );
         self.enter(s);
         self.savings.notified().await;
+        self.savings_finished.notify_one();
         Ok(SavingsSummary {
             saved_cost_usd: 1.25,
             has_unpriced_measurements: false,

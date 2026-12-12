@@ -14,6 +14,7 @@ pub struct Runtime {
     pub count: AtomicUsize,
     pub hold: bool,
     pub release: tokio::sync::Notify,
+    pub all_calls_finished: tokio::sync::Notify,
     pub signal: std::sync::Mutex<Option<CancellationToken>>,
     commands: Vec<Value>,
     pub changed: Arc<tokio::sync::Notify>,
@@ -29,6 +30,7 @@ impl Runtime {
             count: 0.into(),
             hold: false,
             release: Default::default(),
+            all_calls_finished: Default::default(),
             signal: Default::default(),
             commands,
             changed,
@@ -63,6 +65,9 @@ impl AgentRuntime for Runtime {
         self.changed.notify_one();
         if self.hold {
             self.release.notified().await;
+        }
+        if i + 1 == self.commands.len() {
+            self.all_calls_finished.notify_one();
         }
         let failure = call.get(6).and_then(Value::as_str);
         if failure == Some("throw") {
