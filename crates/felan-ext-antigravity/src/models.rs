@@ -92,6 +92,8 @@ pub(crate) fn to_models(entries: &[Entry], context: Option<f64>) -> Vec<Model> {
                 .iter()
                 .rposition(|tier| entry.tiers.contains_key(*tier));
             Model {
+                rank: None,
+                label: None,
                 id: entry.id.clone(),
                 name: entry.name.clone(),
                 provider: PROVIDER_ID.into(),

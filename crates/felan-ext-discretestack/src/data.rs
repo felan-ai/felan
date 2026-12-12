@@ -27,6 +27,8 @@ pub static DISCRETESTACK_MODELS: LazyLock<[Model; 2]> = LazyLock::new(|| {
 
 fn model(id: &str, name: &str, input: f64, output: f64, cache_read: f64) -> Model {
     Model {
+        rank: None,
+        label: None,
         id: id.into(),
         name: name.into(),
         api: "openai-completions".into(),

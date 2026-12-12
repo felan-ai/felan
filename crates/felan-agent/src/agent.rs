@@ -51,6 +51,8 @@ impl AgentOptions {
 impl Default for AgentOptions {
     fn default() -> Self {
         Self::new(AgentLoopConfig::new(Model {
+            rank: None,
+            label: None,
             id: "unknown".into(),
             name: "unknown".into(),
             api: "unknown".into(),

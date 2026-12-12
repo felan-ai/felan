@@ -724,6 +724,8 @@ pub(super) fn classifier_setting(settings: &Value) -> Result<String> {
 
 fn auth_model(model: &ProviderModel) -> Model {
     Model {
+        rank: None,
+        label: None,
         provider: model.provider.clone(),
         id: model.id.clone(),
         name: model.name.clone(),

@@ -63,6 +63,12 @@ pub struct Model {
     pub sampling_params_by_thinking_level: Option<IndexMap<String, JsonObject>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub headers: Option<IndexMap<String, String>>,
+    /// Place among similar matches in model lists and fuzzy lookups. Lower sorts first, absent is 0.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rank: Option<f64>,
+    /// Short note that model lists show next to the model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub compat: Option<JsonObject>,
     #[serde(skip_serializing_if = "Option::is_none")]

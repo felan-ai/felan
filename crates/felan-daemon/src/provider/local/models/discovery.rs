@@ -318,6 +318,8 @@ impl Models {
             oauth = derived.map(serde_json::from_value).transpose()?;
         }
         let subject = Model {
+            rank: None,
+            label: None,
             provider: id.into(),
             id: String::new(),
             name: String::new(),
