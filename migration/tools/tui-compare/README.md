@@ -2,6 +2,8 @@
 
 Run from the worktree root on macOS with Node 22.23.4, the built TypeScript workspace and `/opt/homebrew/bin/tmux`. Neither side loads real credentials. Each model request goes to its own scripted loopback provider.
 
+The panes and their daemons deny managed dependency installs even with the packaged host. Scenario tools precede the `claude` and `agy` stand-ins on `PATH`. The separate `live.mjs` diagnostic also denies installs and shadows those programs, but it deliberately uses the selected real provider. Do not run it as part of the offline comparison.
+
 ```sh
 node --test migration/tools/tui-compare/compare.test.mjs
 node migration/tools/tui-compare/run.mjs --pair ts,ts

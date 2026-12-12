@@ -137,3 +137,17 @@ test('rejects a symbolic link substituted for the agent directory', posixMac, ()
     finally { unlinkSync(paths.agent); renameSync(saved, paths.agent); }
   });
 });
+
+test('the ACP launcher creates a packaged session without installers or inherited model CLIs', { ...posixMac, timeout: 25000 }, async t => {
+  const { capture } = await import('./driver.mjs');
+  const { offlineProbe, packagedHost } = await import('../offline-probe.mjs');
+  const { fileURLToPath } = await import('node:url');
+  const probe = await offlineProbe(t);
+  const scenario = { host: fileURLToPath(packagedHost), tools: probe.tools, steps: [
+    { send: { id: 1, method: 'initialize', params: { protocolVersion: 1, clientCapabilities: {} } } }, { wait: { id: 1, result: {} } },
+    { send: { id: 2, method: 'session/new', params: { cwd: '${work}', mcpServers: [] } } }, { wait: { id: 2, result: {} } },
+  ] };
+  const result = await capture(scenario, 'ts', 'ts', AbortSignal.timeout(20000), (env, log) => probe.verify(env.HOME, log));
+  assert.ifError(result.error);
+  assert.match(result.artifacts['daemon-frames.jsonl'], /"op":"sessions.create"/);
+});

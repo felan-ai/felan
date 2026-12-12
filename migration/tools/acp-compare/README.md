@@ -2,6 +2,8 @@
 
 Run these commands at the repository root with Node.js 22.23.4 and the existing TypeScript build. The runner uses `sandbox-exec` on macOS and the system Python 3 for the two terminal login cases. It does not install or rebuild the TypeScript workspace.
 
+The client and daemon launch with a private environment that denies managed dependency installs. Explicit fixture tools come before the `claude` and `agy` stand-ins. The rest of `PATH` comes from the fixture and system directories, not the caller.
+
 ```sh
 node migration/tools/acp-compare/run.mjs record
 node migration/tools/acp-compare/run.mjs compare --client ts

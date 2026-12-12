@@ -1,3 +1,4 @@
+import { offlineEnvironment } from '../../tools/offline-environment.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,7 +19,7 @@ assert(new Date().toISOString().slice(0, 10) > day, 'Run the daily case after th
 function capture() {
   const scratch = realpathSync(mkdtempSync('/tmp/felan-savings-cli-'));
   try {
-    const env = { PATH: '/usr/bin:/bin', TZ: 'UTC', LANG: 'en_US.UTF-8', PI_OFFLINE: '1', FELAN_SKIP_VERSION_CHECK: '1' };
+    const env = { ...offlineEnvironment(scratch), TZ: 'UTC', LANG: 'en_US.UTF-8', PI_OFFLINE: '1', FELAN_SKIP_VERSION_CHECK: '1' };
     for (const [name, dir] of Object.entries({ HOME: 'home', FELAN_AGENT_DIR: 'run/agent', PI_CODING_AGENT_DIR: 'run/agent', TMPDIR: 'tmp',
       XDG_RUNTIME_DIR: 'run', XDG_CONFIG_HOME: 'config', XDG_CACHE_HOME: 'cache', XDG_DATA_HOME: 'data' })) {
       env[name] = join(scratch, dir);

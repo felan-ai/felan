@@ -1,3 +1,4 @@
+import { offlineEnvironment } from '../offline-environment.mjs';
 import './isolated-target.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -76,7 +77,7 @@ export function isolate(exportFormat = 'jsonl', host = 'm1', tools) {
   const bin = join(root, 'bin');
   if (scripts) fixtureTools(bin, tools, scripts);
   i.env = {
-    PATH: tools === undefined ? process.env.PATH : `${bin}:/usr/bin:/bin`,
+    ...offlineEnvironment(root, tools === undefined ? { path: process.env.PATH } : { fixtureBins: [bin] }),
     NODE_OPTIONS: `--import=${new URL('./isolated-target.mjs', import.meta.url).href}`,
     LANG: 'en_US.UTF-8',
     TZ: 'UTC',

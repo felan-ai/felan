@@ -1,3 +1,4 @@
+import { offlineEnvironment } from '../offline-environment.mjs';
 import assert from 'node:assert/strict';
 import { accessSync, closeSync, constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
@@ -120,6 +121,7 @@ export function stage(rustClient) {
       }
     }
     copy(join(tool, 'rust-daemon'), join(base, 'rust-daemon'));
+    copyFileSync(join(tool, '../offline-environment.mjs'), join(base, 'offline-environment.mjs'));
     const node = join(base, 'node'), cli = join(base, 'apps/felan/dist/cli.js');
     const build = { ...saved, profile, node, cli };
     if (rustClient) {
@@ -182,7 +184,7 @@ export async function fixture(saved, runtime, build, scenario, binary, host, cli
   const root = saved.directory, rt = join(root, 'rt'), agent = join(rt, 'agent'), workspace = join(root, 'work');
   const launch = clientLaunch(build, runtime, binary, client);
   const env = {
-    PATH: `${build.directory}:/usr/bin:/bin`, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8', TZ: 'UTC',
+    ...offlineEnvironment(root, { path: `${build.directory}:/usr/bin:/bin` }), LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8', TZ: 'UTC',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', SHELL: '/bin/sh', HOME: join(root, 'home'),
     TMPDIR: join(root, 'tmp'), FELAN_AGENT_DIR: agent, PI_CODING_AGENT_DIR: agent, XDG_CONFIG_HOME: join(root, 'config'),
     XDG_CACHE_HOME: join(root, 'cache'), XDG_DATA_HOME: join(root, 'data'), XDG_RUNTIME_DIR: join(root, 'run'),

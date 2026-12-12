@@ -2,6 +2,8 @@
 
 Run these commands from the worktree root with Node 22.23.4 and the existing TypeScript build. Check `ps` for `session-compare/run.mjs` and host recorders before each run. Wait if one is active. The runner creates a private fixture directory exclusively and never adopts another run's directory.
 
+Every launch denies managed dependency installs. With a `tools` map, those executables precede the `claude` and `agy` stand-ins, followed by the system path. Without a `tools` map the stand-ins precede the caller's `PATH`. No other caller environment variables pass to the daemon or client.
+
 ```sh
 ps -Ao pid,comm,args | grep -E '[s]ession-compare/run\.mjs|[s]ession-cases/[^ ]*/record\.mjs'
 FELAN_COMPARE_HOST=k7 FELAN_COMPARE_ONLY=codex-responses-sse \

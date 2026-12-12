@@ -1,3 +1,4 @@
+import { offlineEnvironment } from '../offline-environment.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { lstatSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -67,7 +68,7 @@ export function fixture(ordinal, daemon, options = {}) {
   const launch = join(bin, 'fixture-daemon');
   writeFileSync(launch, `#!/bin/sh\nexec "$FELAN_CLI_COMPARE_NODE" --import "$FELAN_CLI_COMPARE_REGISTER" "$FELAN_CLI_COMPARE_WRAPPER" "$@"\n`, { flag: 'wx', mode: 0o700 });
   const environment = {
-    PATH: `${bin}:/usr/bin:/bin`, LANG: 'en_US.UTF-8', TZ: 'UTC', SHELL: '/bin/sh',
+    ...offlineEnvironment(path, { fixtureBins: [bin] }), LANG: 'en_US.UTF-8', TZ: 'UTC', SHELL: '/bin/sh',
     HOME: join(path, 'home'), TMPDIR: join(path, 'tmp'), FELAN_AGENT_DIR: agent, PI_CODING_AGENT_DIR: agent,
     XDG_CONFIG_HOME: join(path, 'config'), XDG_CACHE_HOME: join(path, 'cache'), XDG_DATA_HOME: join(path, 'data'), XDG_RUNTIME_DIR: join(path, 'run'),
     TERM: 'xterm-256color', PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1',

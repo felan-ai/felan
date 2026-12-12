@@ -1,3 +1,4 @@
+import { offlineEnvironment } from '../offline-environment.mjs';
 // Live check: one short paid prompt through a real provider on each daemon, inside the tool's sandbox.
 // The user allowed real credentials for testing on 2026-12-02 (ADR-024). Credential values are never printed.
 import assert from 'node:assert/strict';
@@ -78,7 +79,7 @@ async function run(kind, index, build, auth, options) {
   const saved = reserve(roots[index]), root = saved.directory;
   const rt = join(root, 'rt'), agent = join(rt, 'agent'), work = join(root, 'work');
   const env = {
-    PATH: `${build.directory}:/usr/bin:/bin`, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8', TZ: 'UTC', TERM: 'dumb', SHELL: '/bin/sh',
+    ...offlineEnvironment(root, { path: `${build.directory}:/usr/bin:/bin` }), LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8', TZ: 'UTC', TERM: 'dumb', SHELL: '/bin/sh',
     HOME: join(root, 'home'), TMPDIR: join(root, 'tmp'), FELAN_AGENT_DIR: agent, PI_CODING_AGENT_DIR: agent,
     XDG_CONFIG_HOME: join(root, 'config'), XDG_CACHE_HOME: join(root, 'cache'), XDG_DATA_HOME: join(root, 'data'),
     XDG_RUNTIME_DIR: join(root, 'run'), PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1',

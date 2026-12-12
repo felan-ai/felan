@@ -1,3 +1,4 @@
+import { fixtureEnvironment, offlineEnvironment } from '../../tools/offline-environment.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -21,7 +22,7 @@ if (!root) {
   try {
     for (const dir of ['home', 'tmp', 'conf', 'cache', 'data', 'run']) mkdirSync(join(scratch, dir), { mode: 0o700 });
     const env = {
-      PATH: '/usr/bin:/bin', SHELL: '/bin/bash', LANG: 'en_US.UTF-8', TZ: 'UTC', CI: '1',
+      ...offlineEnvironment(scratch), SHELL: '/bin/bash', LANG: 'en_US.UTF-8', TZ: 'UTC', CI: '1',
       HOME: join(scratch, 'home'), TMPDIR: join(scratch, 'tmp'), K38_FIXTURE_ROOT: scratch,
       XDG_CONFIG_HOME: join(scratch, 'conf'), XDG_CACHE_HOME: join(scratch, 'cache'),
       XDG_DATA_HOME: join(scratch, 'data'), XDG_RUNTIME_DIR: join(scratch, 'run'),
@@ -64,7 +65,7 @@ async function run() {
     for (const path of [sessionDir, cwd, agent]) mkdirSync(path, { recursive: true, mode: 0o700 });
     const target = production ? { kind: 'production', agentDir: agent, storeRoots: [] }
       : { kind: 'isolated', directory, namespaceId: name, storeRoots: [] };
-    const env = { ...process.env, FELAN_AGENT_DIR: agent, PI_CODING_AGENT_DIR: agent };
+    const env = { ...fixtureEnvironment(process.env, 'K38_FIXTURE_ROOT'), FELAN_AGENT_DIR: agent, PI_CODING_AGENT_DIR: agent };
     return { target, env, agent, cwd, sessionDir, file, roots, db, host, resolved: resolveDaemonTarget(target) };
   }
 

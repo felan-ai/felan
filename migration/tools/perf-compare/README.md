@@ -2,6 +2,8 @@
 
 This measures the built TypeScript daemon and the release Rust daemon through the same Unix socket client. It runs on macOS with Node 22.23.4, the repository's built TypeScript packages, and Apple's `sandbox-exec`, `ps`, `time`, `sample`, and `c++filt`. It does not rebuild TypeScript or fetch dependencies.
 
+Both daemons deny managed dependency installs even with the packaged host. The fixture Git stub precedes the `claude` and `agy` stand-ins and the system path. No caller `PATH` or credentials pass to the measured daemon.
+
 ## Record and compare
 
 Run this once to build the release binary. The target directory can be reused.

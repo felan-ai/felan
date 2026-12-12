@@ -1,3 +1,4 @@
+import { fixtureEnvironment, offlineEnvironment } from '../../../migration/tools/offline-environment.mjs';
 import assert from 'node:assert/strict';
 import { realpathSync } from 'node:fs';
 import { registerHooks } from 'node:module';
@@ -44,4 +45,7 @@ registerHooks({ load(url, context, next) {
   if (url === chromeDiscovery) source = fixtureChromeDiscoverySource(source);
   return { ...result, source };
 } });
+const env = { ...fixtureEnvironment(process.env), ...offlineEnvironment(process.env.HOME) };
+for (const key of Object.keys(process.env)) if (!Object.hasOwn(env, key)) delete process.env[key];
+Object.assign(process.env, env);
 await import(host);

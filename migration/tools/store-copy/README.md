@@ -5,6 +5,8 @@ copy of the agent directory, including `daemon-control/control.sqlite` and its
 WAL. Do not pass your live agent directory. The tool refuses it. The tool does
 not write to the source directory. Use a new output directory under `/tmp`.
 
+The container launches and the synthetic generator deny managed dependency installs. Both put `claude` and `agy` stand-ins before the system path. `--rust-env` does not replace these settings.
+
 A copy taken while a daemon runs is consistent when the main database file is
 copied before its WAL and the WAL was not restarted in between: the eight bytes
 at offset 16 of the WAL are the same before and after. Copy the database first

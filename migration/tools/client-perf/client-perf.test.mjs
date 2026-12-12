@@ -74,3 +74,21 @@ test('even-sample median, nearest-rank p95 and full spread', () => {
   assert.deepEqual(statistics([10, 2, 1, 4, 9, 6, 8, 7, 5, 3]), { n: 10, median: 5.5, p95: 10, min: 1, max: 10, spread: 9 });
   assert.equal(statistics(Array.from({ length: 200 }, (_, i) => i + 1)).p95, 190);
 });
+
+test('the client perf prelaunch creates a packaged session without installers or inherited model CLIs', {
+  skip: process.platform !== 'darwin', timeout: 30000,
+}, async t => {
+  const { fileURLToPath } = await import('node:url');
+  const { createLocalSession, offlineProbe, packagedHost } = await import('../offline-probe.mjs');
+  const { hostConfig } = await import('../tui-compare/fixture.mjs');
+  const { diagnostic, dispose, makeFixture, prestart, stageClients } = await import('./fixture.mjs');
+  const probe = await offlineProbe(t);
+  const build = stageClients();
+  let side;
+  try {
+    side = await makeFixture(build, 'ts', 'ts', undefined, { tools: probe.tools }, hostConfig(fileURLToPath(packagedHost)));
+    await prestart(side, build, 'ts', AbortSignal.timeout(12000));
+    const logs = await createLocalSession(side.rt, side.workspace);
+    probe.verify(side.env.HOME, logs + diagnostic(side));
+  } finally { try { if (side) await dispose(side); } finally { build.remove(); } }
+});

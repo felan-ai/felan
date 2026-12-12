@@ -283,3 +283,26 @@ test('sandbox allows only the configured loopback TCP port', { skip: process.pla
     await cleanup(fixture);
   }
 });
+
+test('the perf launcher creates a packaged session without installers or inherited model CLIs', {
+  skip: process.platform !== 'darwin', timeout: 25000,
+}, async t => {
+  const { createLocalSession, offlineProbe } = await import('../offline-probe.mjs');
+  const { fixtureTools } = await import('../session-compare/fixture-tools.mjs');
+  const { launch } = await import('./daemon.mjs');
+  const probe = await offlineProbe(t);
+  const f = isolate('packaged');
+  let model, running;
+  try {
+    const bin = join(f.root, 'test-installer');
+    fixtureTools(bin, probe.tools);
+    f.env.PATH = `${bin}:${f.env.PATH}`;
+    model = await provider(f, [], [], 'packaged');
+    const { providers } = JSON.parse(readFileSync(join(f.agent, 'models.json'), 'utf8'));
+    running = await launch(f, undefined, Number(new URL(providers.m1.baseUrl).port), AbortSignal.timeout(12000));
+    const logs = await createLocalSession(f.directory, f.work);
+    running.client.close();
+    await running.stop();
+    probe.verify(f.env.HOME, logs + running.diagnostics());
+  } finally { running?.client.close(); model?.close(); await cleanup(f); }
+});

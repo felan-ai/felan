@@ -1,3 +1,4 @@
+import { fixtureEnvironment } from '../offline-environment.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { closeSync, openSync } from 'node:fs';
@@ -27,7 +28,7 @@ const log = openSync(paths.log, 'a', 0o600);
 let child;
 try {
   child = spawn(program, ts ? [daemonHost, ...args] : args, {
-    env: { ...process.env, FELAN_ACP_COMPARE_ROLE: 'daemon', ...(!ts && {
+    env: { ...fixtureEnvironment(process.env, 'NODE_OPTIONS'), FELAN_ACP_COMPARE_ROLE: 'daemon', ...(!ts && {
       DYLD_INSERT_LIBRARIES: process.env.FELAN_ACP_DAEMON_TAP,
       FELAN_CLI_COMPARE_TAP_ENDPOINT: paths.endpoint,
       FELAN_CLI_COMPARE_TAP_FILE: paths.wire,

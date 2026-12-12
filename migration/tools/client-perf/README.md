@@ -2,6 +2,8 @@
 
 This measures the built TypeScript TUI and the release Rust TUI in a 120 by 40 raw PTY. It needs macOS, the built TypeScript workspace, Node 22.23.4, and the system Python 3, `sandbox-exec` and `ps`. Do not rebuild TypeScript to run this tool. No terminal emulator or tmux session paints the screen.
 
+The warm daemon launch and the terminal driver use the same private environment. It denies managed dependency installs and puts `claude` and `agy` stand-ins before the system path. A scenario can supply its own executable ahead of the stand-ins.
+
 ## Record and check
 
 Build the two Rust executables from the same commit. If the worktree has concurrent changes, build from `git archive` in a fresh directory under `/tmp`. Use that copy and the worktree's `Cargo.lock`.

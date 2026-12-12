@@ -154,3 +154,38 @@ test('the sandbox permits only its fixture socket, one TCP port, and fixture wri
   assert.equal(readFileSync(file, 'utf8'), 'original');
   assert(existsSync(join(f.work, 'inside.txt')));
 });
+
+test('the CLI launcher creates a packaged session without installers or inherited model CLIs', {
+  skip: process.platform !== 'darwin', timeout: 25000,
+}, async t => {
+  const { copyFileSync } = await import('node:fs');
+  const { cli } = await import('./isolation.mjs');
+  const { provider } = await import('../session-compare/provider.mjs');
+  const { logText, offlineProbe, packagedHost, reapPackagedDaemon } = await import('../offline-probe.mjs');
+  const probe = await offlineProbe(t);
+  const release = reserve();
+  let f, profile, model, launched;
+  const run = (...args) => start(f, profile, process.execPath, [cli, ...args, '--daemon-runtime', f.directory]).done;
+  try {
+    f = fixture(1, 'ts', { tools: probe.tools });
+    copyFileSync(packagedHost, join(f.agent, 'host.json'));
+    model = await provider(f, [{ parts: [{ text: 'Fixture reply.' }] }], [], 'packaged');
+    const { providers } = JSON.parse(readFileSync(join(f.agent, 'models.json'), 'utf8'));
+    profile = sandbox(f, Number(new URL(providers.m1.baseUrl).port));
+    launched = true;
+    const result = await run('--mode', 'json', 'One fixture turn');
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /Fixture reply/);
+    model.verify();
+    const logs = await run('daemon', 'logs');
+    assert.equal(logs.code, 0, logs.stderr);
+    probe.verify(f.environment.HOME, logs.stdout + logText(join(f.path, 'daemon.stderr')) + logText(join(f.directory, 'runtime/stderr.log')));
+  } finally {
+    try {
+      if (launched) await run('daemon', 'stop', '--force');
+    } finally {
+      if (launched) await reapPackagedDaemon(f.directory);
+      model?.close(); release();
+    }
+  }
+});

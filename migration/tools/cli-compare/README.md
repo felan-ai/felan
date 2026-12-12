@@ -2,6 +2,8 @@
 
 This tool records the built TypeScript CLI and daemon, then compares a CLI executable against those recordings. It checks stdout, stderr, exit code or signal, client-to-daemon frames, and scripted model requests. It keeps frame order, field order, output bytes, and trailing newlines. When an artifact differs, the report gives its first differing line and column. The command exits nonzero if any case differs or cannot complete.
 
+The client and daemon launch with a private environment that denies managed dependency installs. Scenario tools come first on `PATH`, followed by `claude` and `agy` stand-ins that exit with status 127 and the system path.
+
 ## Run
 
 Use Node `22.23.4` and the existing TypeScript `dist` directories. Run one command at a time from the worktree root. The runner requires macOS and `/usr/bin/sandbox-exec`. The terminal cases use the Xcode Python 3 interpreter and a 100 × 36 pseudo-terminal. The optional native daemon path uses Xcode Clang to build a temporary Unix socket tap. Do not install dependencies, rebuild TypeScript, or run these CLI arguments directly.

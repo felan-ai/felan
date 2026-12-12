@@ -555,12 +555,12 @@ test('isolation refuses a live fixture and paths outside it', options, async () 
     await cleanup(i);
   }
 });
-test('fixture tools replace the inherited PATH', options, async () => {
+test('fixture tools replace the inherited PATH and precede the offline stand-ins', options, async () => {
   const { isolate, cleanup } = await import('./isolation.mjs');
   assert.throws(() => isolate(undefined, undefined, { '../elsewhere': '1.2.3' }), /Invalid fixture executable name/);
   const i = isolate(undefined, undefined, { 'fixture-tool': '1.2.3' });
   try {
-    assert.equal(i.env.PATH, `${i.root}/bin:/usr/bin:/bin`);
+    assert.equal(i.env.PATH, `${i.root}/bin:${i.root}/offline-bin:/usr/bin:/bin`);
     assert.equal(execFileSync('fixture-tool', ['--version'], { env: i.env, encoding: 'utf8' }), 'fixture-tool 1.2.3\n');
   } finally {
     await cleanup(i);
@@ -883,4 +883,48 @@ test('retained memory run clocks and UUIDs do not hide changes to the checkpoint
   assert.equal(differences(ref, { ...ref, [manifest]: stop }).length, 1);
   const differentPath = ref[paths].replace('sessions/memory/', 'sessions/other/');
   assert(differences(ref, { ...ref, [paths]: differentPath }).some(diff => diff.startsWith(paths)));
+});
+
+test('packaged session denies installers and shadows inherited model CLIs', { ...options, timeout: 25000 }, async t => {
+  const { createLocalSession, logText, offlineProbe } = await import('../offline-probe.mjs');
+  const { fixtureTools } = await import('./fixture-tools.mjs');
+  const { cleanup, daemon, isolate, stop } = await import('./isolation.mjs');
+  const { provider } = await import('./provider.mjs');
+  const { join } = await import('node:path');
+  const probe = await offlineProbe(t);
+  const i = isolate('jsonl', 'packaged');
+  let model, running;
+  try {
+    const bin = join(i.root, 'test-installer');
+    fixtureTools(bin, probe.tools);
+    i.env.PATH = `${bin}:${i.env.PATH}`;
+    delete i.env.PI_OFFLINE;
+    model = await provider(i, [], [], 'packaged');
+    running = await daemon(i);
+    const logs = await createLocalSession(i.directory, i.work);
+    await stop(running.child);
+    assert.equal(i.env.FELAN_DEPENDENCY_INSTALLS, 'deny');
+    probe.verify(i.env.HOME, logs + running.child.stderrText + logText(join(i.directory, 'runtime/stderr.log')));
+  } finally { model?.close(); await cleanup(i); }
+});
+
+test('the packaged host runs a scenario agy stub before the offline stand-in', { ...options, timeout: 25000 }, async t => {
+  const { createLocalSession, logText, offlineProbe } = await import('../offline-probe.mjs');
+  const { cleanup, daemon, isolate, stop } = await import('./isolation.mjs');
+  const { provider } = await import('./provider.mjs');
+  const { join } = await import('node:path');
+  const probe = await offlineProbe(t);
+  const agy = fileURLToPath(new URL('../../session-cases/scenarios-packaged/antigravity/agy.mjs', import.meta.url));
+  const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
+  const i = isolate('jsonl', 'packaged', { ...probe.tools, agy: { script: `exec ${quote(process.execPath)} ${quote(agy)} "$@"` } });
+  let model;
+  try {
+    delete i.env.PI_OFFLINE;
+    model = await provider(i, [], [], 'packaged');
+    const running = await daemon(i);
+    const logs = await createLocalSession(i.directory, i.work, { antigravity: true });
+    await stop(running.child);
+    assert.match(readFileSync(join(i.agent, 'agy-trace.jsonl'), 'utf8'), /"probe":"models"/);
+    probe.verify(i.env.HOME, logs + running.child.stderrText + logText(join(i.directory, 'runtime/stderr.log')));
+  } finally { model?.close(); await cleanup(i); }
 });

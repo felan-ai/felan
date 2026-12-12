@@ -1,3 +1,4 @@
+import { offlineEnvironment } from '../../../../migration/tools/offline-environment.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -76,7 +77,7 @@ async function record(name, { remove = false, term = true, attached = false } = 
     const target = JSON.stringify({ kind: 'isolated', directory, namespaceId: 'shutdown', storeRoots: [directory] });
     child = spawn(binary ?? process.execPath, [...(binary ? [] : [tsDaemon]), target, '--foreground'], {
       cwd: work, env: { HOME: home, TMPDIR: tmp, FELAN_AGENT_DIR: agent, FELAN_DAEMON_FIXTURE_HOST_IO: '1',
-        PI_OFFLINE: '1', FELAN_SKIP_VERSION_CHECK: '1', PATH: '/usr/bin:/bin' }, stdio: ['ignore', 'pipe', 'pipe'],
+        PI_OFFLINE: '1', FELAN_SKIP_VERSION_CHECK: '1', ...offlineEnvironment(root) }, stdio: ['ignore', 'pipe', 'pipe'],
     });
     closed = once(child, 'close');
     let exit;

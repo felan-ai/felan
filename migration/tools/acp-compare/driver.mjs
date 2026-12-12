@@ -165,7 +165,7 @@ function drive(scenario, child, model, artifacts, abort) {
   };
 }
 
-export async function capture(scenario, client, daemon, abort) {
+export async function capture(scenario, client, daemon, abort, inspect = () => {}) {
   const { env, sandbox, dispose } = reserve(scenario, daemon);
   const artifacts = {}, requests = [], owners = new Set();
   const startedAt = Date.now();
@@ -233,8 +233,9 @@ export async function capture(scenario, client, daemon, abort) {
       if (launched && !artifacts['daemon-frames.jsonl']) {
         failed(Error('The daemon started but no client frames were captured.'));
       }
-      const log = missing(paths.log);
-      if (error && log) error.message += '\nDaemon launch diagnostics:\n' + log;
+      const diagnostics = missing(paths.log) + missing(join(paths.rt, 'runtime/stderr.log'));
+      inspect(env, diagnostics);
+      if (error && diagnostics) error.message += '\nDaemon launch diagnostics:\n' + diagnostics;
       if (error && artifacts['stderr.txt']) error.message += '\nClient stderr:\n' + artifacts['stderr.txt'];
       if (error && artifacts['terminal.stdout']) error.message += '\nClient terminal:\n' + artifacts['terminal.stdout'];
     } finally { dispose(); }

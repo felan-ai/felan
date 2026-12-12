@@ -32,7 +32,7 @@ export function stageClients(rustClient) {
   }
 }
 
-export async function makeFixture(build, client, daemon, binary, scenario) {
+export async function makeFixture(build, client, daemon, binary, scenario, host = hostConfig()) {
   const root = mkdtempSync(join(tmp, 'fcp-')), pin = lstatSync(root);
   const saved = { directory: root, check() {
     const st = lstatSync(root);
@@ -41,7 +41,7 @@ export async function makeFixture(build, client, daemon, binary, scenario) {
   } };
   let side;
   try {
-    side = await fixture(saved, daemon, build, scenario, binary, hostConfig(), client);
+    side = await fixture(saved, daemon, build, scenario, binary, host, client);
     side.env.FELAN_B3_ROOT = root;
     side.env.FELAN_TUI_RUST_DAEMON = daemon === 'rust' ? binary : '';
     side.target = { kind: 'isolated', directory: side.rt,

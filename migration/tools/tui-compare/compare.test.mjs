@@ -150,3 +150,33 @@ test('validates multiple legacy files and requires a fixed transcript ID for tas
   }
   assert.throws(() => validate([{ ...scenario, legacy: { transcript: 'insights-blue' }, taskFixture: true }]), /fixed legacy session ID/);
 });
+
+test('the TUI launcher creates a packaged session without installers or inherited model CLIs', {
+  skip: process.platform !== 'darwin', timeout: 30000,
+}, async t => {
+  const { execFile } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const exec = promisify(execFile);
+  const { fixture, reserve, roots, stage } = await import('./fixture.mjs');
+  const { logText, offlineProbe, packagedHost, reapPackagedDaemon } = await import('../offline-probe.mjs');
+  const probe = await offlineProbe(t);
+  const build = stage();
+  let saved, side;
+  try {
+    saved = reserve(roots[0]);
+    side = await fixture(saved, 'ts', build, { tools: probe.tools, provider: [{ parts: [{ text: 'Fixture reply.' }] }] },
+      undefined, hostConfig(fileURLToPath(packagedHost)), 'ts');
+    const run = (...args) => exec('/usr/bin/sandbox-exec', ['-f', side.profile, ...side.client,
+      ...args, '--daemon-runtime', side.rt], { cwd: side.workspace, env: side.env, encoding: 'utf8', timeout: 8000 });
+    try {
+      const result = await run('--mode', 'json', 'One fixture turn');
+      assert.match(result.stdout, /Fixture reply/);
+      side.model.verify();
+      const logs = await run('daemon', 'logs');
+      probe.verify(side.env.HOME, logs.stdout + logText(join(side.rt, 'runtime/stderr.log')));
+    } finally {
+      try { await run('daemon', 'stop', '--force'); }
+      finally { await reapPackagedDaemon(side.rt); }
+    }
+  } finally { side?.model.close(); saved?.remove(); build.remove(); }
+});

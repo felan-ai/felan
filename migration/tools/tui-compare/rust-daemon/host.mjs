@@ -1,3 +1,4 @@
+import { fixtureEnvironment } from '../offline-environment.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { openSync, realpathSync } from 'node:fs';
@@ -15,6 +16,6 @@ assert.match(providerDigest, /^[a-f0-9]{64}$/);
 assert.match(configDigest, /^[a-f0-9]{64}$/);
 // A daemon that fails before it owns its runtime directory has nowhere to log, so keep its stderr here.
 const child = spawn(process.env.FELAN_TUI_RUST_DAEMON, [...args, '--provider-digest', providerDigest, '--config-digest', configDigest],
-  { stdio: ['ignore', 'ignore', openSync(join(root, 'rust-daemon.stderr.log'), 'a', 0o600), 3] });
+  { env: fixtureEnvironment(process.env, 'FELAN_B3_ROOT'), stdio: ['ignore', 'ignore', openSync(join(root, 'rust-daemon.stderr.log'), 'a', 0o600), 3] });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
 child.once('exit', (code, signal) => { process.exitCode = code ?? (signal === 'SIGINT' ? 130 : 143); });

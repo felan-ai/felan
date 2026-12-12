@@ -1,3 +1,4 @@
+import { fixtureEnvironment } from '../offline-environment.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { openSync, writeFileSync } from 'node:fs';
@@ -20,8 +21,10 @@ if (!ts) {
   assert.match(configDigest, /^[a-f0-9]{64}$/u);
   args.push('--provider-digest', providerDigest, '--config-digest', configDigest);
 }
+const env = fixtureEnvironment(process.env, 'NODE_OPTIONS', 'FELAN_CLI_COMPARE_RUNTIME', 'FELAN_CLI_COMPARE_BACKEND',
+  'FELAN_CLI_COMPARE_BLOCKED', 'FELAN_CLI_COMPARE_DAEMON_VERSION');
 const child = spawn(ts ? process.execPath : backend, [...(ts ? [tsDaemon] : []), ...args], {
-  env: ts ? process.env : { ...process.env,
+  env: ts ? env : { ...env,
     DYLD_INSERT_LIBRARIES: join(comparisonRoot, 'native-tap.dylib'),
     FELAN_CLI_COMPARE_TAP_ENDPOINT: join(target.directory, 'runtime', 'ipc.sock'),
     FELAN_CLI_COMPARE_TAP_FILE: join(root, 'wire.bin'),

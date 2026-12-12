@@ -1,3 +1,5 @@
+import { offlineEnvironment } from '../offline-environment.mjs';
+import { fixtureTools } from '../session-compare/fixture-tools.mjs';
 import assert from 'node:assert/strict';
 import { copyFileSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
@@ -64,8 +66,14 @@ export function reserve(scenario, daemon) {
     rmSync(root, { recursive: true });
   }
   try {
+    const bins = [join(root, 'bin')];
+    if (scenario.tools) {
+      const bin = join(root, 'fixture-bin');
+      fixtureTools(bin, scenario.tools);
+      bins.unshift(bin);
+    }
     const env = {
-      PATH: `${join(root, 'bin')}:/usr/bin:/bin`, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8', TZ: 'UTC', SHELL: '/bin/sh',
+      ...offlineEnvironment(root, { fixtureBins: bins }), LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8', TZ: 'UTC', SHELL: '/bin/sh',
       HOME: paths.home, TMPDIR: paths.tmp, FELAN_AGENT_DIR: paths.agent, PI_CODING_AGENT_DIR: paths.agent,
       PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1', CI: '1',
       FELAN_DAEMON_FIXTURE_HOST_IO: '1', NODE_OPTIONS: `--import=${hook.href}`,
@@ -81,7 +89,7 @@ export function reserve(scenario, daemon) {
       mkdirSync(dir, { mode: 0o700 });
     }
     assertTarget({ kind: 'isolated', directory: paths.rt }, env);
-    copyFileSync(hostConfig().file, join(paths.agent, 'host.json'));
+    copyFileSync(hostConfig(scenario.host).file, join(paths.agent, 'host.json'));
     writeFileSync(join(paths.work, 'fixture.txt'), 'A violet bicycle.\n');
     writeFileSync(paths.daemonShim, `#!/bin/sh\nexec ${shell(process.execPath)} ${shell(launcher)} "$@"\n`, { flag: 'wx', mode: 0o700 });
     function sandbox(port) {

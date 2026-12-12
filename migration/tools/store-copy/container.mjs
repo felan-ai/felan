@@ -1,5 +1,6 @@
+import { offlineEnvironment } from '../offline-environment.mjs';
 import { fork, spawn, spawnSync } from 'node:child_process';
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { chownSync, closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, copyFileSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -64,7 +65,7 @@ async function snapshot(agent) {
 async function run(kind, timeout, preserve, limit) {
   const stats = { phase: 'preparation', peakKiB: null, startedAt: new Date().toISOString() };
   const start = performance.now();
-  let overlay = false, agent;
+  let overlay = false, agent, scratch;
   try {
     const source = metadata(base);
     agent = source.agent;
@@ -112,13 +113,18 @@ async function run(kind, timeout, preserve, limit) {
     stats.phase = 'launch';
     const target = JSON.stringify({ kind: 'production', agentDir: agent, storeRoots: [] });
     const args = [target, '--foreground', '--host-config', `${work}/apps/felan/src/host.json`];
+    scratch = mkdtempSync('/tmp/felan-offline-');
     const env = {
-      PATH: '/usr/local/bin:/usr/bin:/bin', LANG: 'en_US.UTF-8', TZ: 'UTC', HOME: home, TMPDIR: '/tmp',
+      LANG: 'en_US.UTF-8', TZ: 'UTC', HOME: home, TMPDIR: '/tmp',
       FELAN_AGENT_DIR: agent, PI_CODING_AGENT_DIR: agent,
     };
     // An experiment may set variables for the Rust daemon only, for instance the allocator's tunables.
     const extra = kind === 'rust' ? (process.env.RUST_DAEMON_ENV ?? '').split(' ').filter(Boolean) : [];
     for (const pair of extra) env[pair.slice(0, pair.indexOf('='))] = pair.slice(pair.indexOf('=') + 1);
+    Object.assign(env, offlineEnvironment(scratch, { path: '/usr/local/bin:/usr/bin:/bin' }));
+    for (const path of [scratch, join(scratch, 'offline-bin'), ...['claude', 'agy'].map(cli => join(scratch, 'offline-bin', cli))]) {
+      chownSync(path, uid, gid);
+    }
     if (extra.length) stats.daemonEnv = extra;
     if (Number(process.env.SESSION_PACE_MS)) stats.paceMs = Number(process.env.SESSION_PACE_MS);
     const log = openSync(join(output, 'daemon.log'), 'w', 0o600);
@@ -170,6 +176,7 @@ async function run(kind, timeout, preserve, limit) {
   } catch (error) {
     writeFileSync(join(output, 'private-error.log'), String(error.stack ?? error), { mode: 0o600 });
   } finally {
+    if (scratch) rmSync(scratch, { recursive: true });
     if (overlay) command('umount', [agent]);
     stats.elapsedMs = Math.round(performance.now() - start);
     writeFileSync(join(output, 'run.json'), JSON.stringify(stats), { mode: 0o600 });

@@ -1,3 +1,4 @@
+import { offlineEnvironment } from '../offline-environment.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -484,7 +485,7 @@ async function main(args) {
       return [name, path];
     }));
     const env = {
-      PATH: '/usr/local/bin:/usr/bin:/bin', SHELL: '/bin/bash', LANG: 'en_US.UTF-8', TZ: 'UTC', CI: '1',
+      ...offlineEnvironment(scratch, { path: '/usr/local/bin:/usr/bin:/bin' }), SHELL: '/bin/bash', LANG: 'en_US.UTF-8', TZ: 'UTC', CI: '1',
       HOME: dirname(store.agent), FELAN_AGENT_DIR: store.agent, PI_CODING_AGENT_DIR: store.agent,
       TMPDIR: dirs.tmp, XDG_CONFIG_HOME: dirs.config, XDG_CACHE_HOME: dirs.cache, XDG_DATA_HOME: dirs.data, XDG_RUNTIME_DIR: dirs.run,
       PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1', FELAN_DAEMON_FIXTURE_HOST_IO: '1',

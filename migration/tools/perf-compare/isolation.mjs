@@ -1,3 +1,4 @@
+import { offlineEnvironment } from '../offline-environment.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -54,7 +55,7 @@ export function isolate(host) {
     XDG_CACHE_HOME: join(root, 'cache'),
     XDG_DATA_HOME: join(root, 'data'),
     XDG_RUNTIME_DIR: join(root, 'run'),
-    PATH: `${join(root, 'bin')}:/usr/bin:/bin`,
+    ...offlineEnvironment(root, { fixtureBins: [join(root, 'bin')] }),
     LANG: 'en_US.UTF-8',
     TZ: 'UTC',
     SHELL: '/bin/sh',
