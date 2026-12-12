@@ -1,0 +1,65 @@
+You are implementing unit PF3i of the Rust port of Felan. Work only in the git worktree <worktree> (not in the sibling directory `felan`). Read crates/AGENTS.md, migration/AGENTS.md, migration/RULES.md and docs/rust/GLOSSARY.md first. They are binding. Then read ADR-021, ADR-033, ADR-038 and ADR-039 in docs/rust/DECISIONS.md.
+
+This unit has no session task, because the task list is full. Your final message is the record.
+
+## Rules that matter most here
+- You own only: `crates/felan-daemon/src`, `crates/felan-daemon/tests` and `crates/felan-daemon-bin/tests`, no manifest; a new directory `migration/session-cases/pf3i` for cases you record, with a README; new files under `migration/tools/perf-compare/results/` whose names start with `pf3i-`. In an extension crate under `crates/felan-ext-*` you may change source and tests only to fix a defect that one of your cases shows there, and you name the file and the reason in the report. Never `crates/felan-store`. Do not edit migration/MAP.md, migration/BUGS.md, migration/HANDOFF.md, docs/rust/DECISIONS.md, migration/INCOMPATIBILITIES.md, migration/AGENTS.md, any manifest, any recording you did not make, or any TypeScript source. Do not commit, stash, reset or check out anything. If you need a change elsewhere, do not make it. Report it with the file, the line and the change you would make.
+- Never start a daemon or a client outside an isolated runtime directory under a fresh /tmp directory.
+- One other unit works in this worktree at the same time, in `crates/felan-store` only (the memory of the store's indexes), which your builds of the daemon compile. It does not touch your crates, and you do not touch `crates/felan-store`. If a build fails in `crates/felan-store`, that unit is in the middle of an edit: wait two minutes and build again, up to five times. Build with `--locked`. Every HTTP client is built through the crate `felan-tls`.
+- Build into `export CARGO_TARGET_DIR=/tmp/felan-rust-target/pf3i CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_NET_OFFLINE=true`, from the repository root, as crates/AGENTS.md shows.
+- Expected values come from running the original under Node 22. Never write an expected value by hand. The TypeScript workspace is built. Do not run pnpm install or pnpm build.
+- The user's real data is off limits to you. Never read, list, copy or open `~/.felan`, `~/.felan-rust-trial`, a `.env` file, or any directory whose name starts with `felan-store-copy` under /tmp or /private/tmp (the coordinating session keeps a copy of the user's real store there). No real services and no real credentials.
+- Never signal, stop or restart a process you did not start. These run on this machine and are not yours: the production daemons (`node <...>/felan/apps/felan/dist/daemon-host.js {"kind":"production"...`), the user's trial daemon (`~/.local/libexec/felan-rs/felan --internal-daemon {"kind":"trial","directory":"<home>/.felan-rust-trial"}`) with its clients, and the tmux servers and daemons of other runs.
+- A difference from the original is fixed or reported. Never hidden.
+- Comments only where the reason is not obvious, in plain sentences, without task names. A README.md in a new directory says how to run and how to check, in plain sentences.
+- A tracked file must not name the home directory or this machine. `git grep -l -e "$HOME" -e "$(scutil --get LocalHostName)" -e "Mac\.localdomain" -- .` must still list exactly ten files, and new untracked files must not name them either.
+- Do not ask questions. Where something is open, pick the most reasonable option yourself, keep going, and name each assumption in the task result.
+- You may add and change tests in your scope when the change requires it, also tests that encode the old behavior. Name each changed test and the reason in the task result.
+- The comparison tools use fixed directories and their timing suffers under load. Before a run of one of them check `ps` for `session-compare/run.mjs`, `cli-compare/run.mjs`, `acp-compare/run.mjs`, `tui-compare/run.mjs`, `verify/run.sh` and `linux-check/run.sh`, and wait while one is running.
+
+## Budget and report
+You have at most 110 assistant turns. Batch commands. By turn 96 stop starting new work: make your scope compile, pass format and lint, remove scratch directories you created under /tmp (keep your CARGO_TARGET_DIR), confirm no process you started is still running, and write the final report. A partial result with an exact report is better than running out of turns.
+
+Final report, in plain sentences:
+1. What you ported or built, with the original files and their Rust modules, and line counts.
+2. Checks you ran, with real counts (cases recorded, cases matching, tests passing, format, lint).
+3. What is not done, and why.
+4. Changes outside your scope (there should be none), changes you need in other crates, and every third-party crate you added with its version and why it is widely used.
+5. Differences from the original that remain, each with file, line and column or a failing case name.
+6. What the tasks that build on your work need to know: the public API in at most 30 lines.
+7. Defects you found and fixed, in the Rust port, in the original or in a comparison tool, each with the symptom, how you found it, the cause, and the test or scenario that holds it now. The coordinating session copies them into migration/BUGS.md.
+
+
+
+## What you may not touch, and how to leave
+A run of the store check (`migration/tools/store-copy`) on a copy of the user's real store is going on in Docker and takes hours. Do not use Docker at all in this unit: no `docker run`, no store check, no Linux check. Never read, list or mount a Docker volume whose name starts with `felan-store-copy-`, never read a directory under /tmp or /private/tmp whose name starts with `felan-store-copy`, and do not start the store check while a container named `felan-store-copy-*` exists.
+Put a time limit around every test and comparison command. Start nothing in the background that outlives your last turn: an earlier unit left containers and a benchmark running after its report. Never start a queue or a script that runs on after the command that started it returns: four earlier units left one running. The comparison tools share one slot: when it is taken, wait for it, up to 20 minutes, and do not report a check as not run because the slot was taken once. By turn 94 stop starting work, and before your final message check `ps` and `docker ps` for what you started, stop it, and remove your scratch directories under /tmp (keep your Cargo target directory).
+
+## Task: extensions and the process's own work when a root is evicted or reopened, with several threads
+
+Unit PF3i of `migration/MAP.md`. Read first: ADR-045 and ADR-043 in `docs/rust/DECISIONS.md`, the rows PF3e, PF3g1, PF3g2 and PF3h of `migration/MAP.md`, `migration/research/pf3-extensions.md` (the table and the list of cases that need the daemon), `migration/research/pf3-inventory.md` (sections 1 to 3), `crates/felan-daemon/src/session_threads.rs`, `src/eviction.rs`, `src/remote.rs`, the tests that PF3h added (search `crates/felan-daemon` for the tests that hold a worker at a gate), and `crates/felan-daemon/tests/executions/worker_affinity.rs`.
+
+Background. With `FELAN_DAEMON_THREADS=N` and N above 1 the daemon runs each root session with all of its descendants on one of N worker threads, each with a current-thread Tokio runtime of its own; the main thread keeps the sockets, admission and the process's own work. Without the variable there is one thread, and that path must stay exactly what it is: 210 recordings of the original fix it. Several threads are opt-in until the gates pass. The units before you made placement, attachment, commands, stops, eviction, the drain, the process registry and the extensions' own state correct across threads, each with tests that hold a worker at a gate. Three units each left a list of cases they could not run, because the cases need a whole daemon with extensions and an eviction or a reopening in the middle. This unit runs those cases. What to know about Tokio here: channels, locks and watches work across runtimes; `tokio::spawn` runs the task on the runtime of the caller; a task or a timer of a runtime runs only while that runtime's thread turns; a `Handle` kept in a cache points to one runtime; a callback that touches a session from another thread than the session's own runs in parallel with that session's code. An evicted root's worker thread goes on running, so a timer or a task that the root's extensions left behind fires later, into a session that is gone or that was loaded again, possibly on another worker.
+
+The cases. For each: what the original does is the expectation (record it against the original where a client or the store can see the outcome, with a recorder in `migration/session-cases/pf3i` built like the newer ones there, for instance `k48` and `k45`; otherwise take the expectation from the daemon with one thread). Then run the Rust daemon with one thread and with four. Where the outcome with four threads differs, or a callback runs on a thread that does not own its session, first a test that fails, made deterministic by a gate and never by timing, then the fix in the form ADR-045 gives: the main thread decides, the owner of the session acts, the one that asked waits for the owner's answer without holding a synchronous lock. No new counted yield, no sleep.
+
+1. Two root sessions of one project on two workers with the memory scheduler active, and one of them evicted while a memory run of the project is queued or running. The run finishes or is cancelled as with one thread, the other root is not disturbed, and the evicted root opens again.
+2. A root with a background process that is still running, and one with a finished process whose notice was not delivered yet, evicted by the bound of eight and opened again: the process list, the output pages and the notice are what one thread gives. This is the real process registry, not a test double.
+3. A client with an open task view (the task extension's subscription) whose root is evicted and opened again: the view's revisions are in order and none is lost or repeated.
+4. A root evicted while a savings report or a Powerline refresh of it is pending: the late result does not reach another session, does not load the root again, and does not panic or log an error.
+5. Two OAuth callbacks arriving on one MCP callback listener after the root that opened the listener was evicted: both are answered as with one thread.
+6. A browser attachment that completes after its root was evicted, and after its root was reloaded: it does not attach to the old engine, and what the client sees is what one thread gives.
+7. A root with an armed timer of the session-compaction extension, evicted before the timer fires: the timer does not fire into the evicted session or its reloaded successor.
+8. The remote connector (`src/remote.rs`): its snapshot and history reads take a view from the session's owner with several threads. PF3h routed its commands and left the reads; its row says so. A test that holds the owner at a gate while the connector reads.
+
+To make an eviction happen without waiting: more than eight loaded sessions without a client evict the oldest at once (ADR-043, `src/eviction.rs`), and the tests of PF3h show how a test closes a candidate. A case that cannot be built without a real service (a real browser, a real OAuth server) uses the fakes the extension's own tests use; say so for each.
+
+With one thread nothing changes: every recording matches, and the tests of the crates pass as they are. A test you change because it encoded an order that was wrong with several threads is named in the report. Leave `src/configuration.rs` and its counted yields as they are (row PF3e says why).
+
+## Proof
+- For each of the eight cases one line: what the original or one thread does, what four threads did before your change and after, the test or the recorded case that holds it, and whether a defect was found.
+- Format, lint with `-D warnings` and the tests of `felan-daemon` (with and without the feature `migration`), of `felan-daemon-bin`, and of every extension crate you changed, with counts.
+- The session recordings of the hosts `m1`, `k4` and `packaged` on a release build of the worktree, with one thread and with four (a wrapper script that sets `FELAN_DAEMON_THREADS=4` and execs the release daemon, given to `--daemon-cmd`): all 109 match in both.
+- Your recorded cases against the original and against the Rust daemon with one thread and with four, each three times.
+- The stress run, `migration/tools/perf-compare/stress.mjs`, 20 rounds against the release build with one thread and with eight: no revision out of order, no failed check, with the time of every round. Its results go under `migration/tools/perf-compare/results/` with names that start with `pf3i-`.
+- `git status --short` shows your scope only, apart from the other unit's files in `crates/felan-store` and `migration/research/pf7`, and `git diff --stat -- crates` at the end of the report.
