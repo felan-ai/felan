@@ -2,7 +2,7 @@ use crate::{GoogleOptions, auth, endpoint::Target};
 use felan_models::{Model, StreamOptions, http::set_request_header};
 use reqwest::{Client, Response, StatusCode, header::HeaderMap};
 use serde_json::{Value, json};
-use std::{sync::LazyLock, time::Duration};
+use std::time::Duration;
 use url::Url;
 
 pub(crate) async fn open(
@@ -88,13 +88,13 @@ pub(crate) async fn open(
 }
 
 fn client() -> Result<Client, String> {
-    static CLIENT: LazyLock<Result<Client, String>> = LazyLock::new(|| {
+    static CLIENT: felan_tls::PerRuntime<Result<Client, String>> = felan_tls::PerRuntime::new();
+    CLIENT.get_or_init(|| {
         felan_tls::http_client_builder()
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|_| "Unable to create Google HTTP client".into())
-    });
-    CLIENT.clone()
+    })
 }
 
 async fn error_body(response: Response, status: StatusCode) -> Result<String, String> {

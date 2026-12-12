@@ -8,7 +8,7 @@ use reqwest::{
     redirect::Policy,
 };
 use serde_json::Value;
-use std::{sync::LazyLock, time::Duration};
+use std::time::Duration;
 use url::Url;
 
 const ABORTED: &str = "This operation was aborted";
@@ -23,7 +23,7 @@ pub(crate) async fn open(
     let headers = request_headers(model, options, key, &url)?;
     let body = request::wire(payload)?;
     let client = match &options.http_client {
-        Some(client) => client,
+        Some(client) => client.clone(),
         None => client()?,
     };
     let timeout = options.timeout_ms.unwrap_or(60_000);
@@ -90,8 +90,9 @@ fn endpoint(base: &str) -> Result<Url, String> {
         .map_err(|_| "Invalid URL".into())
 }
 
-fn client() -> Result<&'static Client, String> {
-    static CLIENT: LazyLock<Result<Client, String>> = LazyLock::new(|| {
+fn client() -> Result<Client, String> {
+    static CLIENT: felan_tls::PerRuntime<Result<Client, String>> = felan_tls::PerRuntime::new();
+    CLIENT.get_or_init(|| {
         felan_tls::http_client_builder()
             .redirect(Policy::custom(|attempt| {
                 if attempt.previous().len() >= 20 {
@@ -109,8 +110,7 @@ fn client() -> Result<&'static Client, String> {
             }))
             .build()
             .map_err(|_| "Unable to create Mistral HTTP client".into())
-    });
-    CLIENT.as_ref().map_err(Clone::clone)
+    })
 }
 
 fn headers_record(headers: &HeaderMap) -> IndexMap<String, String> {

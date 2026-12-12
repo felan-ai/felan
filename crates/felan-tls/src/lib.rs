@@ -1,11 +1,53 @@
 use reqwest::{Certificate, Client, ClientBuilder};
 use rustls_pki_types::{CertificateDer, pem::PemObject};
-use std::{env, sync::OnceLock};
+use std::{
+    env,
+    sync::{Mutex, OnceLock},
+};
 
 #[cfg(feature = "websocket")]
 mod websocket;
 #[cfg(feature = "websocket")]
 pub use websocket::connect_websocket;
+
+/// One value for each Tokio runtime, built when that runtime first asks for it.
+///
+/// A pooled connection is driven by the runtime that opened it. A client that the daemon's
+/// worker threads shared would read a reply on another thread than the session that asked for
+/// it, with a wake across threads for every chunk. Keep a client that outlives one request here.
+pub struct PerRuntime<T> {
+    values: Mutex<Vec<(Option<tokio::runtime::Id>, T)>>,
+}
+
+impl<T> PerRuntime<T> {
+    pub const fn new() -> Self {
+        Self {
+            values: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+impl<T> Default for PerRuntime<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<T: Clone> PerRuntime<T> {
+    /// The value of the calling task's runtime. Callers outside a runtime share one value.
+    pub fn get_or_init(&self, build: impl FnOnce() -> T) -> T {
+        let runtime = tokio::runtime::Handle::try_current()
+            .ok()
+            .map(|handle| handle.id());
+        let mut values = self.values.lock().unwrap();
+        if let Some((_, value)) = values.iter().find(|(key, _)| *key == runtime) {
+            return value.clone();
+        }
+        let value = build();
+        values.push((runtime, value.clone()));
+        value
+    }
+}
 
 pub fn http_client_builder() -> ClientBuilder {
     #[allow(clippy::disallowed_methods)]
@@ -74,4 +116,31 @@ fn ssl_cert_overrides() -> Option<&'static [CertificateDer<'static>]> {
                 .then(|| rustls_native_certs::load_native_certs().certs)
         })
         .as_deref()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PerRuntime;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn each_runtime_has_its_own_value() {
+        let values = PerRuntime::new();
+        let built = AtomicUsize::new(0);
+        let next = || built.fetch_add(1, Ordering::Relaxed);
+        let runtime = || {
+            tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap()
+        };
+        let outside = values.get_or_init(next);
+        assert_eq!(values.get_or_init(next), outside);
+        let (first, second) = (runtime(), runtime());
+        let in_first = first.block_on(async { values.get_or_init(next) });
+        let in_second = second.block_on(async { values.get_or_init(next) });
+        assert_ne!(in_first, outside);
+        assert_ne!(in_second, in_first);
+        assert_eq!(first.block_on(async { values.get_or_init(next) }), in_first);
+        assert_eq!(built.load(Ordering::Relaxed), 3);
+    }
 }

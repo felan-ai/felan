@@ -12,11 +12,11 @@ publish.workspace = true
 workspace = true
 
 [features]
-websocket = ["dep:native-tls", "dep:tokio", "dep:tokio-tungstenite"]
+websocket = ["dep:native-tls", "tokio/net", "dep:tokio-tungstenite"]
 
 [dependencies]
 rustls-pki-types = "1"
-tokio = { workspace = true, features = ["net"], optional = true }
+tokio = { workspace = true, features = ["rt"] }
 
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 native-tls = { version = "0.2", optional = true }

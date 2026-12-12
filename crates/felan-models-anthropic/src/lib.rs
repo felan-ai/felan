@@ -20,7 +20,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sessions::Sessions;
 use std::{
-    sync::{Arc, OnceLock},
+    sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -40,7 +40,7 @@ pub struct AnthropicOptions {
 pub struct AnthropicMessages {
     sessions: Arc<Sessions>,
     federation: Arc<FederationCache>,
-    client: Arc<OnceLock<Result<reqwest::Client, String>>>,
+    client: Arc<felan_tls::PerRuntime<Result<reqwest::Client, String>>>,
 }
 fn cache_session(o: &StreamOptions) -> Option<&str> {
     if o.cache_retention.as_deref() == Some("none") {
@@ -151,7 +151,7 @@ impl AnthropicMessages {
         }
         let client = match &o.http_client {
             Some(client) => client.clone(),
-            None => self.client.get_or_init(http::client).clone()?,
+            None => self.client.get_or_init(http::client)?,
         };
         let transport = Transport {
             client,

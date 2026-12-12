@@ -7,7 +7,7 @@ use felan_models::{Model, arguments::format_syntax_error, http::set_request_head
 use indexmap::IndexMap;
 use reqwest::{Client, Response, header::HeaderMap};
 use serde_json::{Value, json};
-use std::{sync::LazyLock, time::Duration};
+use std::time::Duration;
 use url::Url;
 
 pub(crate) struct Failure {
@@ -258,11 +258,7 @@ fn client(options: &BedrockOptions, target: &Url) -> Result<Client, Failure> {
     if let Some(client) = &options.common.http_client {
         return Ok(client.clone());
     }
-    static DIRECT: LazyLock<Result<Client, String>> = LazyLock::new(|| {
-        builder()
-            .build()
-            .map_err(|_| "Unable to create Bedrock HTTP client".into())
-    });
+    static DIRECT: felan_tls::PerRuntime<Result<Client, String>> = felan_tls::PerRuntime::new();
     let scheme = target.scheme();
     let variable = format!("{scheme}_proxy");
     let proxy = proxy_env(options, &variable).or_else(|| proxy_env(options, "all_proxy"));
@@ -285,7 +281,13 @@ fn client(options: &BedrockOptions, target: &Url) -> Result<Client, Failure> {
             .build()
             .map_err(|_| "Unable to create Bedrock proxy client".into());
     }
-    DIRECT.clone().map_err(Failure::from)
+    DIRECT
+        .get_or_init(|| {
+            builder()
+                .build()
+                .map_err(|_| "Unable to create Bedrock HTTP client".into())
+        })
+        .map_err(Failure::from)
 }
 
 fn proxy_env(options: &BedrockOptions, lower: &str) -> Option<String> {

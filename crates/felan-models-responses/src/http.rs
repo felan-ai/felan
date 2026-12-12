@@ -41,9 +41,10 @@ fn client(o: &ResponsesOptions, azure: bool) -> Result<Client, String> {
             .build()
             .map_err(|e| e.to_string())
     }
-    static STANDARD: LazyLock<Result<Client, String>> = LazyLock::new(|| build(false));
-    static AZURE_CLIENT: LazyLock<Result<Client, String>> = LazyLock::new(|| build(true));
-    (if azure { &*AZURE_CLIENT } else { &*STANDARD }).clone()
+    static STANDARD: felan_tls::PerRuntime<Result<Client, String>> = felan_tls::PerRuntime::new();
+    static AZURE_CLIENT: felan_tls::PerRuntime<Result<Client, String>> =
+        felan_tls::PerRuntime::new();
+    (if azure { &AZURE_CLIENT } else { &STANDARD }).get_or_init(|| build(azure))
 }
 
 fn sdk_message(e: &Value) -> String {

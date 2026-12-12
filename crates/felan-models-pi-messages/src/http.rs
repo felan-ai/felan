@@ -8,7 +8,7 @@ use reqwest::{
     redirect::Policy,
 };
 use serde_json::{Value, json};
-use std::{borrow::Cow, sync::LazyLock};
+use std::borrow::Cow;
 use url::Url;
 
 pub(crate) const ABORTED: &str = "This operation was aborted";
@@ -46,7 +46,7 @@ pub(crate) async fn open(
     }
     let body = felan_json::to_string(&payload);
     let client = match &options.http_client {
-        Some(client) => client,
+        Some(client) => client.clone(),
         None => client()?,
     };
     let response = tokio::select! {
@@ -68,8 +68,9 @@ pub(crate) async fn open(
     Ok(response)
 }
 
-fn client() -> Result<&'static Client, String> {
-    static CLIENT: LazyLock<Result<Client, String>> = LazyLock::new(|| {
+fn client() -> Result<Client, String> {
+    static CLIENT: felan_tls::PerRuntime<Result<Client, String>> = felan_tls::PerRuntime::new();
+    CLIENT.get_or_init(|| {
         felan_tls::http_client_builder()
             .no_proxy()
             .referer(false)
@@ -92,8 +93,7 @@ fn client() -> Result<&'static Client, String> {
             }))
             .build()
             .map_err(|_| "Unable to create Pi messages HTTP client".into())
-    });
-    CLIENT.as_ref().map_err(Clone::clone)
+    })
 }
 
 async fn http_failure(

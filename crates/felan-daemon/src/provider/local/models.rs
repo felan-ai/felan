@@ -64,7 +64,7 @@ pub(super) struct Adapters {
     google: GoogleModels,
     bedrock: Bedrock,
     pub(super) http: Option<Arc<crate::network::HttpSettings>>,
-    stream_client: Arc<OnceLock<std::result::Result<reqwest::Client, String>>>,
+    stream_client: Arc<felan_tls::PerRuntime<std::result::Result<reqwest::Client, String>>>,
     typed: Arc<OnceLock<std::result::Result<ModelsClient, String>>>,
     catalogs: Option<Arc<Mutex<Option<CachedCatalog>>>>,
 }
@@ -559,20 +559,11 @@ impl Models {
             }
         }
         if let Some(http) = &self.adapters.http {
-            options.http_client = Some(
-                self.adapters
-                    .stream_client
-                    .get_or_init(|| {
-                        http.configure(
-                            felan_tls::http_client_builder().redirect(same_origin_redirects(10)),
-                        )
-                        .build()
-                        .map_err(|error| error.to_string())
-                    })
-                    .as_ref()
-                    .map_err(Clone::clone)?
-                    .clone(),
-            );
+            options.http_client = Some(self.adapters.stream_client.get_or_init(|| {
+                http.configure(felan_tls::http_client_builder().redirect(same_origin_redirects(10)))
+                    .build()
+                    .map_err(|error| error.to_string())
+            })?);
         }
         let mut stream = if model.api == "openai-codex-responses" {
             let mut options = ResponsesOptions::from(options);
