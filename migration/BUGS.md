@@ -2732,6 +2732,8 @@ False matches come first. The other entries follow by date.
 | Fix | In the commit before the one of this entry: `migration/session-cases/own-processes.mjs` gives the recorder's process and the processes that started it, and the five leave those out. |
 | Held by | The stage `extra` of `migration/tools/verify/run.sh`, which runs all five on both daemons. |
 
+The recorder of the host `k15` got the same check without the helper on 2026-12-13 (`381e1f2d`) and waited 20 minutes for each of its cases under the verification. Corrected the same day; a recorder that waits for the slot imports `ownProcesses`.
+
 ### C-056 The performance runner waited for the verification that had started it
 
 | Field | Record |

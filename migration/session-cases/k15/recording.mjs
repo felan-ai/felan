@@ -4,6 +4,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { captureScenario } from '../../tools/session-compare/capture.mjs';
+import { ownProcesses } from '../own-processes.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export const rustCodemodeDocs = 'https://cdn.jsdelivr.net/npm/@earendil-works/pi-coding-agent@1.10.0/docs/codemode.md';
@@ -81,7 +82,9 @@ async function waitForComparisonSlot() {
   let waitingOn;
   for (;;) {
     const rows = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,args='], { encoding: 'utf8', timeout: 5000 });
-    const other = rows.split('\n').map(line => nodeRunner.exec(line) ?? shellRunner.exec(line)).find(match => match && Number(match[1]) !== process.pid);
+    // The verification starts this recorder, so the recorder's own ancestors do not hold the slot.
+    const own = ownProcesses();
+    const other = rows.split('\n').map(line => nodeRunner.exec(line) ?? shellRunner.exec(line)).find(match => match && !own.has(Number(match[1])));
     if (!other) return;
     const [, pid, recorder] = other;
     assert(recorder !== 'k15', `Another K15 recorder is running: PID ${pid}`);
