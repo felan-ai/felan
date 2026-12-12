@@ -297,7 +297,7 @@
     "extensionId": "claude-code",
     "field": "pathToClaudeCodeExecutable",
     "type": "string",
-    "description": "Absolute path to a Claude Code executable instead of the SDK-bundled binary",
+    "description": "Absolute path to a Claude Code executable instead of looking on PATH",
     "presentation": false
   },
   {
@@ -542,35 +542,6 @@
     "field": "trackSavings",
     "type": "boolean",
     "description": "Track output savings",
-    "presentation": false
-  },
-  {
-    "name": "codebase-memory-mode",
-    "extensionId": "codebaseMemory",
-    "field": "mode",
-    "type": "string",
-    "values": [
-      "curated",
-      "direct",
-      "proxy"
-    ],
-    "description": "Model-facing Codebase Memory tool surface",
-    "presentation": false
-  },
-  {
-    "name": "codebase-memory-auto-index-path",
-    "extensionId": "codebaseMemory",
-    "field": "autoIndexPath",
-    "type": "string",
-    "description": "Absolute directory to index at session startup; empty uses the Git root or runtime cwd",
-    "presentation": false
-  },
-  {
-    "name": "codebase-memory-max-cache-bytes",
-    "extensionId": "codebaseMemory",
-    "field": "maxCacheBytes",
-    "type": "number",
-    "description": "Maximum bytes retained by the Codebase Memory LRU cache; 0 uses the runtime default",
     "presentation": false
   },
   {

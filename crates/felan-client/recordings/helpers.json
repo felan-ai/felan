@@ -1803,11 +1803,11 @@
   {
     "name": "nativeMessage",
     "value": {
-      "id": "516bb69b",
-      "entryId": "516bb69b",
-      "parentEntryId": "f4a6a427",
+      "id": "7f562300",
+      "entryId": "7f562300",
+      "parentEntryId": "0507c306",
       "role": "system",
-      "timestamp": 1796529784886,
+      "timestamp": 1797107862522,
       "content": [
         {
           "type": "text",
@@ -1816,7 +1816,7 @@
       ],
       "origin": {
         "kind": "headless",
-        "attachment": "665d7564-5e93-4f25-8354-12a54a1ea43c"
+        "attachment": "8ae89fbb-12cc-435f-91f2-b46f44f465e6"
       }
     },
     "args": null,
@@ -1825,11 +1825,11 @@
   {
     "name": "nativeMessage",
     "value": {
-      "id": "b4f418be",
-      "entryId": "b4f418be",
-      "parentEntryId": "516bb69b",
+      "id": "9f4fdcf5",
+      "entryId": "9f4fdcf5",
+      "parentEntryId": "7f562300",
       "role": "user",
-      "timestamp": 1796529784886,
+      "timestamp": 1797107862523,
       "content": [
         {
           "type": "text",
@@ -1838,13 +1838,13 @@
       ],
       "origin": {
         "kind": "headless",
-        "attachment": "665d7564-5e93-4f25-8354-12a54a1ea43c"
+        "attachment": "8ae89fbb-12cc-435f-91f2-b46f44f465e6"
       }
     },
     "args": null,
     "expected": {
       "role": "user",
-      "timestamp": 1796529784886,
+      "timestamp": 1797107862523,
       "content": [
         {
           "type": "text",
@@ -1856,11 +1856,11 @@
   {
     "name": "nativeMessage",
     "value": {
-      "id": "362e716a-5284-48f9-861c-2dd979c49bca",
-      "entryId": "8a6bc2c9",
-      "parentEntryId": "b4f418be",
+      "id": "14f78bbe-9ef3-49cc-b842-d18087c6db7c",
+      "entryId": "edcc477d",
+      "parentEntryId": "9f4fdcf5",
       "role": "assistant",
-      "timestamp": 1796529784935,
+      "timestamp": 1797107862572,
       "content": [
         {
           "type": "tool_call",
@@ -1873,12 +1873,12 @@
       ],
       "origin": {
         "kind": "headless",
-        "attachment": "665d7564-5e93-4f25-8354-12a54a1ea43c"
+        "attachment": "8ae89fbb-12cc-435f-91f2-b46f44f465e6"
       },
       "details": {
         "felanMessage": {
           "kind": "assistant",
-          "timestamp": 1796529784917,
+          "timestamp": 1797107862554,
           "api": "openai-responses",
           "provider": "openai",
           "model": "fixture-responses",
@@ -1903,7 +1903,7 @@
     "args": null,
     "expected": {
       "role": "assistant",
-      "timestamp": 1796529784917,
+      "timestamp": 1797107862554,
       "api": "openai-responses",
       "provider": "openai",
       "model": "fixture-responses",
@@ -1937,11 +1937,11 @@
   {
     "name": "nativeMessage",
     "value": {
-      "id": "e32a7a51",
-      "entryId": "e32a7a51",
-      "parentEntryId": "8a6bc2c9",
+      "id": "6bf3e518",
+      "entryId": "6bf3e518",
+      "parentEntryId": "edcc477d",
       "role": "tool",
-      "timestamp": 1796529784937,
+      "timestamp": 1797107862574,
       "content": [
         {
           "type": "tool_result",
@@ -1952,13 +1952,13 @@
       ],
       "origin": {
         "kind": "headless",
-        "attachment": "665d7564-5e93-4f25-8354-12a54a1ea43c"
+        "attachment": "8ae89fbb-12cc-435f-91f2-b46f44f465e6"
       },
       "details": {
         "felanMessage": {
           "kind": "tool",
           "name": "read",
-          "timestamp": 1796529784937
+          "timestamp": 1797107862574
         }
       }
     },
@@ -1967,7 +1967,7 @@
       "role": "toolResult",
       "toolCallId": "call_fixture_read|fc_1_0",
       "toolName": "read",
-      "timestamp": 1796529784937,
+      "timestamp": 1797107862574,
       "content": [
         {
           "type": "text",
@@ -1980,11 +1980,11 @@
   {
     "name": "nativeMessage",
     "value": {
-      "id": "c0db2635-eb79-462f-956c-83c0b737d6e7",
-      "entryId": "ed77e7ef",
-      "parentEntryId": "e32a7a51",
+      "id": "0825fe61-28b7-43ad-9a52-4fff6e75078c",
+      "entryId": "766cb461",
+      "parentEntryId": "6bf3e518",
       "role": "assistant",
-      "timestamp": 1796529784961,
+      "timestamp": 1797107862602,
       "content": [
         {
           "type": "text",
@@ -1993,12 +1993,12 @@
       ],
       "origin": {
         "kind": "headless",
-        "attachment": "665d7564-5e93-4f25-8354-12a54a1ea43c"
+        "attachment": "8ae89fbb-12cc-435f-91f2-b46f44f465e6"
       },
       "details": {
         "felanMessage": {
           "kind": "assistant",
-          "timestamp": 1796529784939,
+          "timestamp": 1797107862576,
           "api": "openai-responses",
           "provider": "openai",
           "model": "fixture-responses",
@@ -2023,7 +2023,7 @@
     "args": null,
     "expected": {
       "role": "assistant",
-      "timestamp": 1796529784939,
+      "timestamp": 1797107862576,
       "api": "openai-responses",
       "provider": "openai",
       "model": "fixture-responses",

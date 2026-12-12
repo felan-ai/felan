@@ -1,11 +1,11 @@
 {
-  "directory": "/private/tmp/c1-test-q1b7ocsi/r",
+  "directory": "/private/tmp/c1-record-R6gp1v/r",
   "identity": {
     "namespaceId": "c1-fixture",
     "instanceId": "136af998-1f03-4514-9017-69cde971a9d9",
-    "agentDir": "/private/tmp/c1-test-q1b7ocsi/r/agent",
+    "agentDir": "/private/tmp/c1-record-R6gp1v/r/agent",
     "rootSet": [
-      "/private/tmp/c1-test-q1b7ocsi/r"
+      "/private/tmp/c1-record-R6gp1v/r"
     ]
   },
   "operations": [
@@ -80,9 +80,9 @@
           "identity": {
             "namespaceId": "c1-fixture",
             "instanceId": "136af998-1f03-4514-9017-69cde971a9d9",
-            "agentDir": "/private/tmp/c1-test-q1b7ocsi/r/agent",
+            "agentDir": "/private/tmp/c1-record-R6gp1v/r/agent",
             "rootSet": [
-              "/private/tmp/c1-test-q1b7ocsi/r"
+              "/private/tmp/c1-record-R6gp1v/r"
             ]
           },
           "composition": {
@@ -164,9 +164,9 @@
           "identity": {
             "namespaceId": "c1-fixture",
             "instanceId": "136af998-1f03-4514-9017-69cde971a9d9",
-            "agentDir": "/private/tmp/c1-test-q1b7ocsi/r/agent",
+            "agentDir": "/private/tmp/c1-record-R6gp1v/r/agent",
             "rootSet": [
-              "/private/tmp/c1-test-q1b7ocsi/r"
+              "/private/tmp/c1-record-R6gp1v/r"
             ]
           },
           "daemonVersion": "0.9.1",
@@ -1412,8 +1412,8 @@
         "capabilities": [],
         "target": {
           "kind": "isolated",
-          "runtimeDir": "/private/tmp/c1-test-q1b7ocsi/r/runtime",
-          "fixtureRoot": "/private/tmp/c1-test-q1b7ocsi/r"
+          "runtimeDir": "/private/tmp/c1-record-R6gp1v/r/runtime",
+          "fixtureRoot": "/private/tmp/c1-record-R6gp1v/r"
         }
       }
     },
@@ -1439,9 +1439,9 @@
         "expected": {
           "namespaceId": "c1-fixture",
           "instanceId": "136af998-1f03-4514-9017-69cde971a9d9",
-          "agentDir": "/private/tmp/c1-test-q1b7ocsi/r/agent",
+          "agentDir": "/private/tmp/c1-record-R6gp1v/r/agent",
           "rootSet": [
-            "/private/tmp/c1-test-q1b7ocsi/r"
+            "/private/tmp/c1-record-R6gp1v/r"
           ]
         }
       },
