@@ -729,6 +729,117 @@ describe('Felan live Claude Code process', () => {
   });
 });
 
+describe('Felan tool calls Claude Code answers itself', () => {
+  const readTool = { name: 'read', description: 'Read', parameters: { type: 'object', properties: {} } };
+  const event = (data) => ({ type: 'stream_event', event: data });
+  const toolUse = (id) => [
+    event({ type: 'message_start', message: { id: `msg_${id}`, usage: {} } }),
+    event({ type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id, name: 'mcp__custom-tools__read', input: {} } }),
+    event({ type: 'content_block_stop', index: 0 }),
+    event({ type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: {} }),
+    event({ type: 'message_stop' }),
+  ];
+  // What Claude Code 2.1.332 writes once its idle timeout for an MCP tool call fires.
+  const gaveUp = (id) => ({ type: 'user', message: { role: 'user', content: [{
+    type: 'tool_result', tool_use_id: id, is_error: true,
+    content: 'MCP server "custom-tools" tool "read" sent no response or progress for 1800s; aborting.',
+  }] } });
+  const init = (id) => ({ type: 'system', subtype: 'init', session_id: id });
+  const toolResult = (id) => ({ role: 'toolResult', toolCallId: id, toolName: 'read', content: [{ type: 'text', text: 'file' }], isError: false, timestamp: 0 });
+
+  // One script per process: it yields what the CLI writes, reads prompts, and parks tools/call on Felan's server.
+  function injectScripts(...scripts) {
+    const calls = [];
+    __test.setQuery((request) => {
+      const prompts = request.prompt[Symbol.asyncIterator]();
+      const call = { ...request, prompts: [], lostCalls: 0 };
+      const cli = {
+        nextPrompt: async () => { call.prompts.push((await prompts.next()).value.message.content[0].text); },
+        park: (id) => void request.options.mcpServers['custom-tools'].callTool({ name: 'read', arguments: {}, _meta: { 'claudecode/toolUseId': id } }),
+        call,
+      };
+      const script = scripts[calls.length];
+      const query = (async function* () { yield* script(cli); })();
+      query.interrupt = vi.fn(async () => {});
+      query.close = vi.fn();
+      calls.push(Object.assign(call, { query }));
+      return query;
+    });
+    return calls;
+  }
+
+  it('drops the process and continues the turn from the result of the tool pi kept running', async () => {
+    const bridge = activate();
+    const ui = bridge.start('gave-up').ui;
+    const giveUp = Promise.withResolvers();
+    const calls = injectScripts(async function* ({ nextPrompt, park, call }) {
+      await nextPrompt();
+      yield init('cc-first');
+      yield { type: 'result', subtype: 'success', result: 'Answer 1.' };
+      await nextPrompt();
+      yield* toolUse('toolu_wait');
+      park('toolu_wait');
+      await giveUp.promise;
+      yield gaveUp('toolu_wait');
+      // Claude Code carries on from its own answer; pi is never asked for this call.
+      call.lostCalls++;
+      yield* toolUse('toolu_lost');
+      park('toolu_lost');
+      await new Promise(() => {});
+    }, async function* ({ nextPrompt }) {
+      await nextPrompt();
+      yield init('cc-second');
+      yield { type: 'result', subtype: 'success', result: 'Read it.' };
+    });
+    const first = { ...capturedContext(), tools: [readTool] };
+    const answer = await run(bridge, first, { sessionId: 'gave-up' });
+    const second = followUp(first, answer, 'Read the file.');
+    const asked = await run(bridge, second, { sessionId: 'gave-up' });
+    expect(asked.stopReason).toBe('toolUse');
+    expect(asked.content).toMatchObject([{ type: 'toolCall', id: 'toolu_wait', name: 'read' }]);
+    expect(calls).toHaveLength(1);
+
+    giveUp.resolve();
+    await vi.waitFor(() => expect(calls[0].query.close).toHaveBeenCalled());
+    expect(calls[0].lostCalls).toBe(0);
+    expect(__test.liveQueries.has('gave-up')).toBe(false);
+    expect(__test.activeQueryContexts.size).toBe(0);
+    expect(__test.getSharedSession('gave-up')).toMatchObject({ sessionId: 'cc-first', needsRebuild: true, forceRotate: true });
+    expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining('Claude Code stopped waiting for read'), 'warning');
+
+    const told = await run(bridge, { ...second, messages: [...second.messages, asked, toolResult('toolu_wait')] }, { sessionId: 'gave-up' });
+    expect(told.content).toEqual([{ type: 'text', text: 'Read it.' }]);
+    expect(calls).toHaveLength(2);
+    expect(calls[1].prompts).toEqual([expect.stringContaining('interrupted and resumed')]);
+    expect(calls[1].options.resume).toEqual(expect.any(String));
+    expect(calls[1].options.resume).not.toBe('cc-first');
+    expect(__test.getSharedSession('gave-up')?.needsRebuild).toBeFalsy();
+  });
+
+  it('keeps the process when pi is waiting on it rather than running the tool', async () => {
+    const bridge = activate();
+    const events = [];
+    const c = new QueryContext();
+    c.currentPiStream = { push: (pushed) => events.push(pushed.type), end() {} };
+    c.resetTurnState(bridge.model);
+    const resolve = vi.fn();
+    c.pendingToolCalls.set('toolu_stuck', { toolName: 'read', resolve });
+    const query = (async function* () {
+      yield gaveUp('toolu_stuck');
+      yield { type: 'result', subtype: 'success', result: 'Carried on.' };
+    })();
+    query.close = vi.fn();
+    c.activeQuery = query;
+    await __test.consumeQuery(query, new Map(), bridge.model, () => false, c);
+    expect(c.pendingToolCalls.size).toBe(0);
+    expect(resolve).not.toHaveBeenCalled();
+    expect(query.close).not.toHaveBeenCalled();
+    expect(c.activeQuery).toBe(query);
+    expect(c.turnOutput.content).toEqual([{ type: 'text', text: 'Carried on.' }]);
+    expect(events).toContain('text_delta');
+  });
+});
+
 describe('Felan Claude Code child environment', () => {
   it('does not mutate the daemon environment at activation or query time', async () => {
     vi.stubEnv('CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC', 'daemon-value');

@@ -55,7 +55,11 @@ variant so the model picker, context accounting, and request agree.
    forward Felan/Pi's coding harness prompt.
 2. Claude Code runs with its native tools disabled. A stdio MCP shim connects
    the CLI to the active Felan tools over a private Unix socket. A tool request
-   waits while Felan validates, approves, and executes it as usual.
+   waits while Felan validates, approves, and executes it as usual. Felan sets
+   Claude Code's time limit for these requests to one week, in place of its
+   30-minute idle limit, so a long wait or an unanswered question does not end
+   the request. If Claude Code stops waiting anyway, the tool keeps running and
+   its result continues the turn on a new Claude Code process.
 3. Felan history remains canonical. The bridge mirrors it into Claude Code
    session JSONL files and resumes that conversation while the histories agree.
    Each Felan session, including a subagent, has its own conversation mirror.

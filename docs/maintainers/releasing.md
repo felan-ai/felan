@@ -55,9 +55,10 @@ workflow stores no npm credential.
    resolve. The generated file is not committed.
 
    Run `node scripts/audit-packed.mjs` separately for a read-only registry audit
-   of typed metadata from the generated actual `packed-lock.json`. It neither
-   runs application code nor installs packages. Pass `--artifacts <directory>`
-   to inspect copied artifacts from an isolated verification run.
+   of that shrinkwrap, read from the packed `@felan-ai/felan` artifact. It needs
+   only `pack:all`, and neither runs application code nor installs packages.
+   Pass `--artifacts <directory>` to inspect copied artifacts from an isolated
+   verification run.
 4. Confirm that every package already present on npm trusts this repository's
    `release.yml` workflow and the `npm` GitHub environment.
 5. Commit the release-facing changes and push or merge them to `main`.
@@ -262,8 +263,10 @@ The release workflow records the packed dependency audit for stable versions:
 node scripts/audit-packed.mjs
 ```
 
-The audit reads typed metadata from the generated actual `packed-lock.json`; it
-does not execute application code or install packages. Use
+The audit reads the `npm-shrinkwrap.json` inside the packed `@felan-ai/felan`
+artifact, which is the dependency tree npm installs for a user. A published
+package outside the app's dependency tree is not covered. The audit does not
+execute application code or install packages. Use
 `--artifacts <directory>` for a custom artifact directory. Record the audit
 output with release evidence; it is advisory and does not gate publication. After publication, record the package
 versions, integrities, provenance, and source commit before updating cloud

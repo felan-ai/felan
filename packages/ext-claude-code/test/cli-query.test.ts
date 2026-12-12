@@ -143,6 +143,8 @@ describe.skipIf(process.platform === 'win32')('Claude Code CLI', () => {
     const mcpConfig = JSON.parse(args[args.indexOf('--mcp-config') + 1]);
     expect(mcpConfig).toEqual({ mcpServers: { 'custom-tools': {
       type: 'stdio', command: process.execPath, args: ['--input-type=module', '--eval', expect.any(String), expect.stringMatching(/0\.sock$/)],
+      // Above Claude Code's 30-minute idle limit for stdio servers, and a valid timer delay.
+      timeout: 604_800_000,
     } } });
     expect(rows[2].input.request).toEqual({ subtype: 'initialize', appendSystemPrompt: 'Felan context' });
     expect(rows.filter(row => row.mcp).map(row => row.mcp)).toEqual(['initialize', 'tools/list', 'tools/call']);

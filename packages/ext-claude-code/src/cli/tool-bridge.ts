@@ -7,6 +7,10 @@ import { asRecord, readLines } from './lines.js';
 
 const MAX_LINE_BYTES = 16 * 1024 * 1024;
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
+// Felan's tools set their own limits and some wait on a person. Left at its defaults, Claude Code
+// aborts a stdio tool call after 30 silent minutes and any tool call after about 28 hours. A
+// per-server timeout replaces both and has to stay a valid timer delay, so it is a week.
+const TOOL_CALL_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000;
 
 const STDIO_SHIM = `
 import { createConnection } from 'node:net';
@@ -42,7 +46,7 @@ export async function startToolBridge(servers: Record<string, McpToolServer>) {
     }
   }
 
-  const mcpServers: Record<string, { type: 'stdio'; command: string; args: string[] }> = Object.create(null);
+  const mcpServers: Record<string, { type: 'stdio'; command: string; args: string[]; timeout: number }> = Object.create(null);
   try {
     for (const [index, [name, tools]] of Object.entries(servers).entries()) {
       const path = join(dir, `${index}.sock`);
@@ -113,7 +117,10 @@ export async function startToolBridge(servers: Record<string, McpToolServer>) {
       const listening = once(server, 'listening');
       server.listen(path);
       await listening;
-      mcpServers[name] = { type: 'stdio', command: process.execPath, args: ['--input-type=module', '--eval', STDIO_SHIM, path] };
+      mcpServers[name] = {
+        type: 'stdio', command: process.execPath, args: ['--input-type=module', '--eval', STDIO_SHIM, path],
+        timeout: TOOL_CALL_TIMEOUT_MS,
+      };
     }
     return { config: { mcpServers }, close: () => closing ??= cleanup() };
   } catch (error) {

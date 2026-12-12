@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -7,13 +7,20 @@ import { fileURLToPath } from 'node:url';
 const args = process.argv.slice(2);
 if (args.length && (args.length !== 2 || args[0] !== '--artifacts')) throw new Error('Usage: audit-packed.mjs [--artifacts <directory>]');
 const artifacts = resolve(args[1] ?? fileURLToPath(new URL('../.artifacts', import.meta.url)));
-const source = join(artifacts, 'packed-lock.json');
-if (statSync(source).size > 16 * 1024 * 1024) throw new Error('Packed lockfile exceeds the audit bound');
-const text = readFileSync(source, 'utf8');
+// The shrinkwrap packed into the app is the dependency tree npm installs for a user.
+const apps = readdirSync(artifacts).filter(entry => /^felan-ai-felan-\d.*\.tgz$/u.test(entry));
+if (apps.length !== 1) throw new Error('Run pnpm pack:all first to produce the packed @felan-ai/felan artifact');
+const shrinkwrap = spawnSync('tar', ['-xOzf', `./${apps[0]}`, 'package/npm-shrinkwrap.json'], {
+  cwd: artifacts, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
+});
+if (shrinkwrap.error || shrinkwrap.status !== 0) {
+  throw new Error(`Cannot read npm-shrinkwrap.json from ${apps[0]}: ${shrinkwrap.error?.message ?? shrinkwrap.stderr}`);
+}
+const text = shrinkwrap.stdout;
 const lock = JSON.parse(text);
 const root = lock.packages?.[''];
 if (lock.lockfileVersion !== 3 || !root || !root.dependencies || typeof root.dependencies !== 'object') {
-  throw new Error('Run pnpm verify first to produce a packed-install dependency lockfile');
+  throw new Error(`${apps[0]} does not carry a version 3 npm-shrinkwrap.json`);
 }
 const directory = mkdtempSync(join(tmpdir(), 'felan-packed-audit-'));
 try {

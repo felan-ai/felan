@@ -1571,6 +1571,8 @@ async function consumeQuery(
 			}
 			continue;
 		}
+		// Felan: a discarded query has nothing left worth reading.
+		if (message.type === "user" && queryCtx.activeQuery === sdkQuery && releaseCallsAnsweredWithoutPi(message, queryCtx)) break;
 		// Only the query that owns the context: a discarded one may still be draining into it.
 		const liveTurnEnded = message.type === "result" && resultError === undefined
 			&& queryCtx.endLiveTurn !== null && queryCtx.activeQuery === sdkQuery;
@@ -1757,6 +1759,13 @@ const CONTINUE_AFTER_RESUME_PROMPT =
  *  history — so the turn continues instead of ending here. Nothing is lost by
  *  killing the subprocess: pi owns the only copy of the conversation that counts. */
 function discardRewrittenQuery(c: QueryContext): void {
+	discardParkedQuery(c, "conversation rewritten", "Context was compacted; this query was discarded.");
+	if (c.piSessionId) historyRewrittenBySession.delete(c.piSessionId);
+	debug("provider: history rewritten under a parked query — discarded it, rebuilding from current history");
+}
+
+/** Felan: the teardown every discard of a query parked at a tool boundary shares. */
+function discardParkedQuery(c: QueryContext, inputFailure: string, handlerReply: string): void {
 	const discarded = c.activeQuery as { interrupt?: () => Promise<unknown>; close?: () => void } | null;
 	if (discarded) abandonedQueries.add(discarded);
 	if (c.piSessionId && liveQueries.get(c.piSessionId)?.ctx === c) liveQueries.delete(c.piSessionId);
@@ -1765,11 +1774,11 @@ function discardRewrittenQuery(c: QueryContext): void {
 	// contextForToolResults only matches ids against contexts still in it.
 	activeQueryContexts.delete(c);
 	c.turnToolCallIds = [];
-	c.promptStream?.fail(new Error("conversation rewritten"));
+	c.promptStream?.fail(new Error(inputFailure));
 	c.promptStream = null;
 	// Settle the parked handlers before killing the CLI, for drainForAbort's
 	// reason: one left awaiting a dead subprocess never settles.
-	c.releasePendingToolCalls("Context was compacted; this query was discarded.");
+	c.releasePendingToolCalls(handlerReply);
 	void discarded?.interrupt?.().catch(() => {});
 	try { discarded?.close?.(); } catch {}
 	// The CLI we just killed may still flush a record into the session JSONL, and
@@ -1778,8 +1787,32 @@ function discardRewrittenQuery(c: QueryContext): void {
 	// proves its own conversation is the one being rebuilt around.
 	const state = sessionStateFor(c.piSessionId);
 	if (state) setSessionStateFor(c.piSessionId, { ...state, needsRebuild: true, forceRotate: true });
-	if (c.piSessionId) historyRewrittenBySession.delete(c.piSessionId);
-	debug("provider: history rewritten under a parked query — discarded it, rebuilding from current history");
+}
+
+/** Felan: Claude Code answers a tool call itself once it stops waiting for the MCP
+ *  reply (its idle or tool timeout, a dropped transport), and nothing reads the parked
+ *  handler after that. While pi is still running the turn's tools, Claude Code carries
+ *  on from an answer pi never sees and its output has no pi stream to go to, so the
+ *  next call it makes would wait on a result pi is never asked for. Its process is
+ *  discarded instead, and pi's result starts a query rebuilt from pi's history, as it
+ *  does after a restart. Returns whether the query was discarded. */
+function releaseCallsAnsweredWithoutPi(message: SDKMessage, c: QueryContext): boolean {
+	const content = (message as any).message?.content;
+	if (!Array.isArray(content)) return false;
+	const toolNames: string[] = [];
+	for (const block of content) {
+		const pending = block?.type === "tool_result" ? c.pendingToolCalls.get(block.tool_use_id) : undefined;
+		if (!pending) continue;
+		c.pendingToolCalls.delete(block.tool_use_id);
+		toolNames.push(pending.toolName);
+	}
+	if (toolNames.length === 0) return false;
+	debug(`WARNING: Claude Code answered ${toolNames.join(", ")} itself before pi's result, piStream=${Boolean(c.currentPiStream)}`);
+	// pi is waiting on this query, not running its tools: no result will come to rebuild around.
+	if (c.currentPiStream) return false;
+	discardParkedQuery(c, "tool call answered by Claude Code", "Claude Code stopped waiting for a tool call; this query was discarded.");
+	notifySession(c.piSessionId, `Claude Code stopped waiting for ${toolNames.join(", ")}. The tool keeps running, and its result continues the turn on a new Claude Code process.`, "warning");
+	return true;
 }
 
 /** Felan: a live pi session keeps its Claude Code process between prompts. The next

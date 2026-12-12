@@ -107,7 +107,6 @@ try {
   ], cleanEnvironment);
 
   for (const sourcePackage of sourcePackages) validateInstalledPackage(sourcePackage);
-  writeFileSync(join(artifacts, 'packed-lock.json'), readFileSync(join(installDir, 'package-lock.json')), { mode: 0o600 });
   assertPackedFelanThemes();
   assertPackedFelanExtensionDependencies();
   assertPackedFelanAcpPackage();

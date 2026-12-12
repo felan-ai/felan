@@ -85,6 +85,15 @@ await runDaemonProcess([
 });
 ```
 
+A manager whose process exists only to run the daemon should call
+`skipWorkerJoinOnExit()` from the same module once `runDaemonProcess` settles,
+as the default manager does. On macOS an idle libuv worker of a long-lived
+process can become unwakeable ([libuv#5280](https://github.com/libuv/libuv/issues/5280)),
+and Node then waits for it forever while exiting, which leaves a stopped daemon
+behind. The call ends the process with the same exit status and without that
+wait. It does nothing on other platforms. Register every other `exit` listener
+first, because listeners added after it do not run.
+
 `felan daemon foreground` runs the default manager.
 The local provider factories remain available from
 `@felan-ai/felan/providers/session-runtime`, `/models` and `/secrets`, allowing
