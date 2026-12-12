@@ -62,6 +62,8 @@ impl Environment {
             .env("HOME", &self.home)
             .env("TMPDIR", self.root.path())
             .env("PI_OFFLINE", "1")
+            // The packaged host installs add-ons when its daemon starts. A test never reaches an installer.
+            .env("FELAN_DEPENDENCY_INSTALLS", "deny")
             .env("FELAN_DAEMON_FIXTURE_HOST_IO", "1")
             .env(TRIAL_HOME_ENV, trial)
             .current_dir(&self.cwd);

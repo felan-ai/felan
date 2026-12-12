@@ -59,6 +59,7 @@ async fn recorded_client_requests_match_byte_for_byte() {
         .env("HOME", root)
         .env("TMPDIR", root)
         .env("FELAN_AGENT_DIR", root.join("r/agent"))
+        .env("FELAN_DEPENDENCY_INSTALLS", "deny")
         .output();
     let output = match output {
         Err(error) if error.kind() == ErrorKind::NotFound => {
