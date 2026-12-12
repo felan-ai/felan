@@ -1,7 +1,7 @@
 {
   "entries": 4099,
   "bytes": 2218936,
-  "snapshotRevisionDelta": 12,
+  "snapshotRevisionDelta": 11,
   "presentation": [
     {
       "id": "status:085154084c7427596104bc42f51f59f6d3ffd3d5f49f098210c20449fb7b2c71",
@@ -17,13 +17,7 @@
       "id": "notification:warning",
       "kind": "notification",
       "level": "warning",
-      "text": "RTK optimizer: rtk is unavailable; command rewriting is bypassed (managed: spawn $agent/storage/agent/rtk-optimizer/bin/rtk ENOENT; path: spawn rtk ENOENT)."
-    },
-    {
-      "id": "notification:info",
-      "kind": "notification",
-      "level": "info",
-      "text": "Codebase Memory is unavailable. Run /codebase-memory install to install the reviewed binary."
+      "text": "RTK optimizer: rtk is unavailable; command rewriting is bypassed (managed: spawn $agent/storage/agent/rtk-optimizer/bin/rtk ENOENT; path: spawn rtk ENOENT). Install it with /dependencies."
     },
     {
       "id": "ui:1",

@@ -18,7 +18,8 @@ migration/tools/store-copy/run.sh /tmp/copied-agent --output /tmp/store-report
 ```
 
 The tool excludes `.env` and `.env.*` at every depth. It also excludes
-`storage/agent/codebase-memory` and `npm/**/node_modules/.cache` by default.
+`npm/**/node_modules/.cache` and any `storage/agent/codebase-memory` cache
+left by an older Felan release by default.
 `--keep-cache` includes those caches. `--timeout SECONDS` sets the limit for
 listing and for each individual session. The default is 300 seconds.
 

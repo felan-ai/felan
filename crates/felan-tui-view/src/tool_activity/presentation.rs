@@ -542,23 +542,6 @@ impl<'a> Presentation<'a> {
                 "browser_authorize" => first(&["reason"])
                     .map(|reason| Cow::Owned(truncate_utf16(&one_line(&reason), 88).into_owned()))
                     .or_else(|| first(&["operation"])),
-                "codebase_memory" => join_preview([
-                    first(&["command"]),
-                    first_string(
-                        &self.args["arguments"],
-                        &[
-                            "query",
-                            "pattern",
-                            "function_name",
-                            "qualified_name",
-                            "name",
-                            "qn_pattern",
-                            "name_pattern",
-                            "file_pattern",
-                            "path_filter",
-                        ],
-                    ),
-                ]),
                 _ if name.starts_with("mcp__") => {
                     Some(Cow::Owned(format_tool_name(&self.call.name)))
                 }

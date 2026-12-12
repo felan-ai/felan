@@ -210,27 +210,6 @@ fn validate(option: &OptionSpec, value: &Value) -> Result<(), String> {
         "session-compaction-min-context-tokens" if n.fract() != 0.0 || n < 0.0 => {
             "Must be a finite integer greater than or equal to 0"
         }
-        "codebase-memory-max-cache-bytes" if !integer(0.0, 9_007_199_254_740_991.0) => {
-            "must be a non-negative integer"
-        }
-        "codebase-memory-auto-index-path" if !text.is_empty() => {
-            if text.trim() != text {
-                "must not include leading or trailing whitespace"
-            } else if text.contains('\0') {
-                "must not contain NUL bytes"
-            } else if !Path::new(text).is_absolute()
-                && !text
-                    .as_bytes()
-                    .get(1..3)
-                    .is_some_and(|s| s == b":/" || s == b":\\")
-            {
-                "must be an absolute path"
-            } else if text.split(['/', '\\']).any(|s| matches!(s, "." | "..")) {
-                "must not contain dot path segments"
-            } else {
-                return Ok(());
-            }
-        }
         "output-style-instructions-file" if text.contains('\0') => "must not contain NUL bytes",
         "web-access-provider" | "web-access-search-provider" => {
             let named = ["openai", "exa", "brave", "searxng"];

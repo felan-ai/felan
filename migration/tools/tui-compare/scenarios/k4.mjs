@@ -72,11 +72,6 @@ export default [
     steps: [...turn('Fetch the fixture page.', 'The page mentions a bicycle.'), stable(), screen('completed')],
   },
   {
-    id: 'k8-codebase-memory',
-    tools: { rtk: '0.40.0' },
-    steps: [{ prompt: '/codebase-memory' }, until('Use /codebase-memory install to install it.'), stable(), screen('unavailable')],
-  },
-  {
     id: 'k8-browser-run',
     tools: { rtk: '0.40.0', 'agent-browser': { fixture: 'agent-browser.sh' } },
     provider: [

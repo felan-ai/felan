@@ -56,7 +56,6 @@ felan-ext-codex = { path = "crates/felan-ext-codex" }
 felan-ext-markitdown = { path = "crates/felan-ext-markitdown" }
 felan-ext-powerline = { path = "crates/felan-ext-powerline" }
 felan-ext-prewalk = { path = "crates/felan-ext-prewalk" }
-felan-ext-codebase-memory = { path = "crates/felan-ext-codebase-memory" }
 felan-ext-browser = { path = "crates/felan-ext-browser" }
 felan-ext-web-access = { path = "crates/felan-ext-web-access" }
 felan-ext-mcp = { path = "crates/felan-ext-mcp" }

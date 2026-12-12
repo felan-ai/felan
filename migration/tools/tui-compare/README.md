@@ -189,6 +189,5 @@ The checked-in `scripts/tui-parity/scenarios/{A,B,C,D}.mjs` files contain 41 sce
 | `D-mcp` | `k8-mcp`: `servers` | The panel uses one loopback server rather than an empty account inventory. The released client's extra Enter is omitted. |
 | `D-markitdown` | `k4-markitdown`: `status` | No installation. |
 | `D-rtk` | `m3-rtk-show`: `status`; `k8-rtk-ansi`: `completed` | Uses a version stub. No installation or released-client extra Enter. |
-| `D-codebase-memory` | `k8-codebase-memory`: `unavailable` | Compares unavailable status without installing the dependency. |
 | `D-dependencies` | `k7b-dependencies`: `first-launch`, `navigated`, `dismissed`, `checked`, `installed`; `m3-dependencies-cancel`: `confirmation`, `cancelled` | The installation is the fixture's stub for MarkItDown. No real package is installed. |
 | `D-progressive-context` | `m3-progressive-context`: `empty-list` | Checks the empty list from the old command, without loading real project files. |

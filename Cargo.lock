@@ -832,7 +832,6 @@ dependencies = [
  "felan-ext-background-bash",
  "felan-ext-browser",
  "felan-ext-claude-code",
- "felan-ext-codebase-memory",
  "felan-ext-codemode",
  "felan-ext-codex",
  "felan-ext-context",
@@ -1001,27 +1000,6 @@ dependencies = [
  "indexmap",
  "regex",
  "serde_json",
- "tempfile",
- "tokio",
- "uuid",
-]
-
-[[package]]
-name = "felan-ext-codebase-memory"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "felan-agent",
- "felan-extension",
- "felan-json",
- "felan-models",
- "felan-runtime",
- "futures",
- "hex",
- "jsonschema",
- "regex",
- "serde_json",
- "sha2",
  "tempfile",
  "tokio",
  "uuid",

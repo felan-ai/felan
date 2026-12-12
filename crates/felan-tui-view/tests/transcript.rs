@@ -389,8 +389,7 @@ fn replay_component(
                     input["context"]["isPartial"] == true,
                 ),
                 "bash" => render_background_bash_call(&theme, args),
-                task if task.starts_with("Task") => render_task_call(&theme, task, args).unwrap(),
-                _ => render_codebase_memory_call(CodebaseMode::Curated, &theme, name, args),
+                task => render_task_call(&theme, task, args).unwrap(),
             };
             let mut component = Text::new(title, 0, 0, None);
             for step in steps {

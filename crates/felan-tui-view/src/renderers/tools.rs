@@ -1,13 +1,11 @@
-use std::{rc::Rc, sync::LazyLock};
+use std::rc::Rc;
 
 use felan_tui_core::component_handle;
 use felan_tui_widgets::Text;
-use regex::Regex;
 use serde_json::Value;
 
 use crate::{
     subagents::transcript_components::AgentToolPresentation,
-    text::one_line,
     theme::{Theme, ThemeColor},
     tool_activity::ToolActivityCall,
     transcript::string,
@@ -16,16 +14,7 @@ use crate::{
 pub fn terminal_tool_presentation(name: &str) -> Option<AgentToolPresentation> {
     if !matches!(
         name,
-        "apply_patch"
-            | "bash"
-            | "TaskCreate"
-            | "TaskUpdate"
-            | "TaskList"
-            | "TaskGet"
-            | "codebase_memory"
-            | "read_symbol"
-            | "search_and_read_symbols"
-            | "search_code"
+        "apply_patch" | "bash" | "TaskCreate" | "TaskUpdate" | "TaskList" | "TaskGet"
     ) {
         return None;
     }
@@ -40,9 +29,6 @@ pub fn terminal_tool_presentation(name: &str) -> Option<AgentToolPresentation> {
                     call.is_partial && call.result.is_some(),
                 ),
                 "bash" => render_background_bash_call(theme, args),
-                "codebase_memory" | "read_symbol" | "search_and_read_symbols" | "search_code" => {
-                    render_codebase_memory_call(CodebaseMode::Curated, theme, &name, args)
-                }
                 task => render_task_call(theme, task, args)?,
             };
             Some(component_handle(Text::new(title, 0, 0, None)))
@@ -117,86 +103,4 @@ pub fn render_task_call(theme: &Theme, name: &str, args: &Value) -> Option<Strin
         || title.clone(),
         |muted| format!("{title}{}", theme.fg(ThemeColor::Muted, &muted)),
     ))
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CodebaseMode {
-    Curated,
-    Direct,
-    Proxy,
-}
-
-pub fn render_codebase_memory_call(
-    mode: CodebaseMode,
-    theme: &Theme,
-    name: &str,
-    args: &Value,
-) -> String {
-    fn first<'a>(input: &'a Value, keys: &[&str]) -> Option<&'a str> {
-        keys.iter()
-            .find_map(|key| input[*key].as_str().filter(|s| !s.is_empty()))
-    }
-    fn nullish<'a>(input: &'a Value, key: &str, fallback: &str) -> Option<&'a str> {
-        if input[key].is_null() {
-            input[fallback].as_str()
-        } else {
-            input[key].as_str()
-        }
-    }
-    static CONTROLS: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"[\p{Cc}\p{Cf}]").expect("valid control categories"));
-    let [a, b] = match (mode, name) {
-        (CodebaseMode::Proxy, _) => [args["command"].as_str(), None],
-        (CodebaseMode::Direct, _) => [
-            first(
-                args,
-                &["query", "pattern", "qualified_name", "file_pattern"],
-            ),
-            None,
-        ],
-        (_, "codebase_memory") => [
-            args["command"].as_str(),
-            first(
-                &args["arguments"],
-                &[
-                    "query",
-                    "pattern",
-                    "function_name",
-                    "qualified_name",
-                    "name",
-                    "qn_pattern",
-                    "name_pattern",
-                    "file_pattern",
-                    "path_filter",
-                ],
-            ),
-        ],
-        (_, "read_symbol") => [
-            nullish(args, "name", "qualified_name"),
-            args["file_path"].as_str(),
-        ],
-        (_, "search_and_read_symbols") => [args["query"].as_str(), args["file_pattern"].as_str()],
-        _ => [
-            args["pattern"].as_str(),
-            nullish(args, "file_pattern", "path_filter"),
-        ],
-    };
-    let detail = [a, b]
-        .into_iter()
-        .flatten()
-        .map(|value| one_line(&CONTROLS.replace_all(value, " ")))
-        .filter(|value| !value.is_empty())
-        .collect::<Vec<_>>()
-        .join(" · ");
-    let detail = if detail.chars().count() > 120 {
-        format!("{}…", detail.chars().take(119).collect::<String>())
-    } else {
-        detail
-    };
-    let title = theme.fg(ThemeColor::ToolTitle, &theme.bold(name));
-    if detail.is_empty() {
-        title
-    } else {
-        format!("{title} {}", theme.fg(ThemeColor::Accent, &detail))
-    }
 }

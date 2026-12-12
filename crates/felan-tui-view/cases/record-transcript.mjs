@@ -114,10 +114,24 @@ for (const expanded of [false, true]) for (const quiet of [false, 'header', true
 for (const [tool, variants] of Object.entries({
   apply_patch: [[{}, { isPartial: true }], [{}, { isError: true }], [{}, {}]], bash: [[{ command: 'echo 表', background: true }, {}], [{ command: 'tty', tty: true }, {}]],
   TaskCreate: [[{ title: 'Read one file' }, {}]], TaskUpdate: [[{ task_id: 'T-EXAMPL', status: 'completed' }, {}]], TaskList: [[{}, {}]], TaskGet: [[{ task_id: 'T-EXAMPL' }, {}]],
-  codebase_memory: [[{ command: 'trace_path', arguments: { name: 'function 表', file_pattern: 'test.rs' } }, {}]], read_symbol: [[{ name: 'theme', file_path: 'example.rs' }, {}]],
-  search_and_read_symbols: [[{ query: 'hello\u200d'.repeat(35), file_pattern: 'example.rs' }, {}]], search_code: [[{ pattern: 'foo\x1b[31m bar', path_filter: 'src/' }, {}]],
 })) for (const [args, context] of variants) {
   render(`tool/${tool}`, 'tool', { tool, args, context }, theme => terminalToolPresentation(tool).renderCall(args, theme, context));
+}
+for (const [name, args] of Object.entries({
+  codebase_memory: { command: 'trace_path', arguments: { name: 'function 表', file_pattern: 'test.rs' } },
+  read_symbol: { name: 'theme', file_path: 'example.rs' },
+  search_and_read_symbols: { query: 'hello\u200d'.repeat(35), file_pattern: 'example.rs' },
+  search_code: { pattern: 'foo\x1b[31m bar', path_filter: 'src/' },
+})) {
+  const messages = [asst([{ type: 'toolCall', id: 'tool', name, arguments: args }]), {
+    role: 'toolResult', toolCallId: 'tool', toolName: name, content: [text('Retained result.')], isError: false, timestamp: 124,
+  }];
+  const projection = { agentId: 'fixture', cwd: '/fixture', messages, pendingTools: [], settings: { ...options, toolMode: 'full' } };
+  render(`transcript/legacy-tool/${name}`, 'transcript', { projection }, theme => {
+    const transcript = new AgentTranscript(tui, keys, terminalToolPresentation, () => theme);
+    transcript.showProjection(projection);
+    return transcript;
+  });
 }
 const titleInputs = [null, { title: '', cwd: '/fixture/other' }, { title: '\x1b[31mNamed\x1b[0m', cwd: '/fixture/other' }, { title: 'Named', cwd: '/fixture/other' }, { title: ' ', cwd: 'C:\\work\\bar\\' }, null];
 const titles = [];

@@ -261,7 +261,7 @@ async function capture(name, kind) {
     const childFirst = name === 'explore-receipt-child-first' || recordListing;
     const extensionConfig = { rtkOptimizer: { trackSavings: !withoutRtk } };
     const builtinExtensions = { rtkOptimizer: true, powerline: name === 'writer-compaction',
-      memory: false, codebaseMemory: false, sessionTitle: false };
+      memory: false, sessionTitle: false };
     fixture = await provider(i, [], [], 'packaged', [], { settings: { builtinExtensions, extensionConfig },
       extraModels: withoutRtk ? [{ id: 'large-script', cost: { input: 10, output: 20, cacheRead: 4, cacheWrite: 5 } }] : [] });
     const legacy = name === 'legacy-cache' || kind !== undefined;

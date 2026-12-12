@@ -121,7 +121,7 @@ async function capture({ allowed, ordinary, reviewer, maxTurns, held }) {
       }),
       settings: { ...(reviewer ? { enabledModels: ['m1/script', `openai/${childModel}`] } : {}),
         retry: { enabled: false }, builtinExtensions: { powerline: false, memory: false,
-        codebaseMemory: false, rtkOptimizer: false, sessionTitle: false } },
+        rtkOptimizer: false, sessionTitle: false } },
     });
     const first = await daemon(i);
     client = await peer(i);

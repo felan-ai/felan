@@ -1,85 +1,34 @@
 {
-  "name": "cbm-absent",
+  "name": "Codebase Memory is absent and grep still searches files",
+  "tools": {
+    "rtk": "0.40.0",
+    "codebase-memory-mcp": {"script": ": > \"$HOME/cbm-started\"; exit 1"},
+    "rg": {"script": "test ! -e \"$HOME/cbm-started\" && test \"$1 $2 $3 $4\" = '--line-number --color=never --hidden --' && exec /usr/bin/grep -n -- \"$5\" \"$6\""}
+  },
   "steps": [
-    {
-      "send": {
-        "op": "hello",
-        "params": {
-          "clientVersion": "$version",
-          "protocol": 1,
-          "kind": "headless",
-          "interactionKinds": [
-            "form"
-          ],
-          "capabilities": [],
-          "target": "$target"
-        }
-      }
-    },
-    {
-      "send": {
-        "op": "host.status",
-        "params": {}
-      }
-    },
-    {
-      "send": {
-        "op": "sessions.create",
-        "params": {
-          "cwd": "$cwd"
-        }
-      },
-      "save": {
-        "session": "result.sessionId"
-      }
-    },
-    {
-      "send": {
-        "op": "attach",
-        "session": "$session",
-        "params": {
-          "expected": "$identity"
-        }
-      },
-      "save": {
-        "attachment": "result.attachmentId",
-        "branch": "result.snapshot.branch"
-      }
-    },
-    {
-      "send": {
-        "op": "prompt",
-        "session": "$session",
-        "params": {
-          "text": "Reply without using the optional code tools."
-        }
-      },
-      "save": {
-        "run": "result.runId"
-      }
-    },
-    {
-      "wait": {
-        "change.type": "run.updated",
-        "change.run.state": "idle",
-        "change.run.id": "$run"
-      }
-    }
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "host.status", "params": {}}},
+    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
+    {"waitForSessionSetup": 150},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
+    {"send": {"op": "command.invoke", "session": "$session", "params": {"name": "codebase-memory", "arguments": ""}}, "reject": "unavailable"},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Find bicycle in fixture.txt with grep."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "message.completed", "change.message.role": "tool", "change.message.content.0.id": "call_grep", "change.message.content.0.text": "1:A violet bicycle."}},
+    {"release": "after-grep"},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
+    {"send": {"op": "processes.list", "session": "$session", "params": {"root": "$session"}}, "expect": {"result.entries": []}}
   ],
   "provider": [
     {
-      "parts": [
-        {
-          "text": "No indexer is"
-        },
-        {
-          "text": " installed.",
-          "delay": 100
-        }
-      ]
+      "offeredTools": ["grep"],
+      "absentTools": ["codebase_memory", "read_symbol", "search_and_read_symbols", "search_code"],
+      "startDelay": 100,
+      "parts": [{"tool": "grep", "id": "call_grep", "args": {"pattern": "bicycle", "path": "fixture.txt"}}],
+      "finish": "tool_calls"
+    },
+    {
+      "startAfter": "after-grep",
+      "parts": [{"text": "Line 1 contains a violet bicycle."}]
     }
-  ],
-  "tools": {
-    "rtk": "0.40.0"
-  }
+  ]
 }

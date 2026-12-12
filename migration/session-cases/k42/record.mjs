@@ -143,7 +143,7 @@ async function capture(name) {
         extraProviders: { 'openai-codex': { api: 'openai-codex-responses', models: [{ id: model, reasoning: true }] } },
       }),
       settings: { sessionCompaction: { method: 'classifier' }, codemode: { mode: 'on' },
-        builtinExtensions: { backgroundBash: true, browser: true, codebaseMemory: true, markitdown: true,
+        builtinExtensions: { backgroundBash: true, browser: true, markitdown: true,
           rtkOptimizer: true, claudeCode: true, prewalk: false, powerline: false, sessionTitle: false, memory: false } },
     });
     const first = await daemon(i);

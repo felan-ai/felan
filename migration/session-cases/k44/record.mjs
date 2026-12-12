@@ -113,7 +113,7 @@ function settings(i, stage) {
   if (has('codemode')) value.codemode = { mode: 'on' };
   if (has('builtins')) {
     value.builtinExtensions = { prewalk: false, backgroundBash: true, browser: true,
-      codebaseMemory: true, markitdown: true, rtkOptimizer: true, claudeCode: true };
+      markitdown: true, rtkOptimizer: true, claudeCode: true };
     value.piExtensions = { user: true, project: true, llamaCpp: true };
     Object.assign(config, { prewalk: { entryApproval: 'ask', targetThinking: 'medium' },
       codex: { fast: true, verbosity: 'low', forceCachedWebSockets: true, priority: 'ultrafast' },

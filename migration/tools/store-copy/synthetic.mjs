@@ -498,7 +498,7 @@ async function main(args) {
       extraModels: [{ id: 'fixture-child', name: 'Fixture child model' }],
       extraProviders: { openai: { api: 'openai-completions', models: [{ id: reopenModel }] } },
       settings: { enabledModels: ['m1/script', 'm1/fixture-child', `openai/${reopenModel}`],
-        builtinExtensions: { powerline: false, memory: false, codebaseMemory: false, rtkOptimizer: false, sessionTitle: false } },
+        builtinExtensions: { powerline: false, memory: false, rtkOptimizer: false, sessionTitle: false } },
     });
     daemon = launch(store, dirs.project, env);
     const { count, closedChild, finishedChild } = await populate(store, dirs.project, importPath, daemon, fixture, abort.signal);

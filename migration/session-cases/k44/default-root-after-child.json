@@ -1,7 +1,7 @@
 {
   "entries": 4099,
   "bytes": 2218936,
-  "snapshotRevisionDelta": 27,
+  "snapshotRevisionDelta": 26,
   "presentation": [
     {
       "id": "status:085154084c7427596104bc42f51f59f6d3ffd3d5f49f098210c20449fb7b2c71",
@@ -17,13 +17,7 @@
       "id": "notification:warning",
       "kind": "notification",
       "level": "warning",
-      "text": "RTK optimizer: rtk is unavailable; command rewriting is bypassed (managed: spawn $agent/storage/agent/rtk-optimizer/bin/rtk ENOENT; path: spawn rtk ENOENT)."
-    },
-    {
-      "id": "notification:info",
-      "kind": "notification",
-      "level": "info",
-      "text": "Codebase Memory is unavailable. Run /codebase-memory install to install the reviewed binary."
+      "text": "RTK optimizer: rtk is unavailable; command rewriting is bypassed (managed: spawn $agent/storage/agent/rtk-optimizer/bin/rtk ENOENT; path: spawn rtk ENOENT). Install it with /dependencies."
     },
     {
       "id": "ui:1",
@@ -1545,7 +1539,7 @@
         },
         {
           "name": "claude-code",
-          "description": "Inspect or install the Claude Code model provider",
+          "description": "Inspect the Claude Code model provider",
           "source": "<inline:@felan-ai/ext-claude-code>",
           "scope": "temporary",
           "kind": "extension"
@@ -1554,13 +1548,6 @@
           "name": "rtk",
           "description": "Configure RTK rewriting and output compaction",
           "source": "<inline:@felan-ai/ext-rtk-optimizer>",
-          "scope": "temporary",
-          "kind": "extension"
-        },
-        {
-          "name": "codebase-memory",
-          "description": "Refresh the repository index or explicitly install Codebase Memory",
-          "source": "<inline:@felan-ai/ext-codebase-memory>",
           "scope": "temporary",
           "kind": "extension"
         },
@@ -1643,7 +1630,7 @@
     "activeStreams": [],
     "completionOnlyStreams": [],
     "history": {
-      "revision": 4126,
+      "revision": 4125,
       "branch": "<entry-4099>",
       "entries": 256,
       "cursor": "<cursor>",

@@ -139,7 +139,10 @@ const tools = Object.entries(common).concat(['status', 'reconnect', 'list', 'sea
     ['bash', { cmd: 'printf "%s" start; cat .memory/index.md 2> /dev/null' }],
     ['bash', { cmd: 'sed -n "1,3p" .agents/skills/design/SKILL.md' }],
     ['bash', { cmd: 'cat .memory/index.md | grep example other.txt' }], ['bash', { cmd: 'sed -i p .memory/index.md' }],
-    ['bash', { cmd: 'cat "$(echo .memory/index.md)"' }], ['bash', { cmd: 'find .memory -delete' }], ['bash', { cmd: 'cat .agents/skills/../other/SKILL.md' }]]);
+    ['bash', { cmd: 'cat "$(echo .memory/index.md)"' }], ['bash', { cmd: 'find .memory -delete' }], ['bash', { cmd: 'cat .agents/skills/../other/SKILL.md' }],
+    ['read_symbol', { name: 'theme', file_path: 'example.rs' }],
+    ['search_and_read_symbols', { query: 'theme', file_pattern: 'example.rs' }],
+    ['search_code', { pattern: 'theme', path_filter: 'src/' }]]);
 for (const [i, [name, args]] of tools.entries()) {
   const fixture = makeFixture(`tool/${i}/${name}`);
   const id = 'tool';
