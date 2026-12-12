@@ -37,7 +37,7 @@ fn request(n: usize, op: &str, session: &str, params: Value) -> Value {
 fn message(n: usize) -> Value {
     json!({"type":"message","id":format!("m{n}"),"state":"observed","entryId":format!("e{n}")})
 }
-fn seed(s: &ControlStore, agent: &Path, size: usize) {
+pub(super) fn seed_rows(agent: &Path, size: usize) -> ControlChanges {
     let roots = size / 3;
     let mut changes = ControlChanges {
         meta: ControlMeta {
@@ -111,7 +111,7 @@ fn seed(s: &ControlStore, agent: &Path, size: usize) {
             json!({"id":id,"scope":{"kind":"session","session":"s0","root":"s0"},"request":{"kind":"input","title":"Continue?"},"deferrable":true,"state":"waiting","createdAt":NOW}),
         );
     }
-    s.database().write(&changes).unwrap();
+    changes
 }
 
 fn measure<T>(size: usize, name: &str, mut run: impl FnMut(usize) -> (Instant, T)) {
@@ -151,7 +151,9 @@ fn control_commit_benchmark() {
             .unwrap()
         };
         let mut s = open();
-        seed(&s, owner.agent_dir(), size);
+        s.database()
+            .write(&seed_rows(owner.agent_dir(), size))
+            .unwrap();
         s.close();
         let mut s = open();
         s.recover(&[]).unwrap();

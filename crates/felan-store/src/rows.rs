@@ -11,11 +11,17 @@ struct Cached {
     source: Option<Weak<Value>>,
 }
 
+struct CachedProjection {
+    ord: i64,
+    data: Box<str>,
+}
+
 #[derive(Default)]
 pub(crate) struct Rows {
     tables: HashMap<Table, Ordered<Cached>>,
-    projection_keys: Ordered<Vec<String>>,
-    orphan_projections: Vec<String>,
+    projections: HashMap<Arc<str>, CachedProjection>,
+    projection_keys: Ordered<Vec<Arc<str>>>,
+    orphan_projections: Vec<Arc<str>>,
     max_ord: i64,
     initialized: bool,
 }
@@ -26,13 +32,10 @@ pub(crate) struct Pending {
     staged: Vec<(Table, String, Cached)>,
     changed: HashSet<(Table, String)>,
     seen: HashSet<(Table, String)>,
-    projection_edits: Vec<(String, Vec<String>)>,
+    seen_projections: HashSet<Arc<str>>,
+    staged_projections: Vec<(Arc<str>, CachedProjection)>,
+    projection_edits: Vec<(String, Vec<Arc<str>>)>,
     removed_sessions: Vec<String>,
-}
-
-enum Source<'a> {
-    Row(&'a Arc<Value>),
-    Projection(&'a Value),
 }
 
 impl Pending {
@@ -51,9 +54,20 @@ impl Pending {
             staged: vec![],
             changed: HashSet::new(),
             seen: HashSet::new(),
+            seen_projections: HashSet::new(),
+            staged_projections: vec![],
             projection_edits: vec![],
             removed_sessions: vec![],
         }
+    }
+
+    fn position(&mut self, old: Option<i64>, last: &mut i64) -> i64 {
+        let position = old.filter(|ord| *ord > *last).unwrap_or_else(|| {
+            self.max_ord = ((self.max_ord as f64) + 1.) as i64;
+            self.max_ord
+        });
+        *last = position;
+        position
     }
 
     fn visit(
@@ -62,27 +76,16 @@ impl Pending {
         t: Table,
         id: &str,
         last: &mut i64,
-        source: Source<'_>,
+        row: &Arc<Value>,
         ceiling: Option<i64>,
     ) -> Result<()> {
-        let (row, source) = match source {
-            Source::Row(row) => (row.as_ref(), Some(row)),
-            Source::Projection(row) => (row, None),
-        };
         let old = persisted.get(t, id);
-        let position = old.filter(|r| r.ord > *last).map_or_else(
-            || {
-                self.max_ord = ((self.max_ord as f64) + 1.) as i64;
-                self.max_ord
-            },
-            |r| r.ord,
-        );
-        *last = position;
+        let position = self.position(old.map(|r| r.ord), last);
         if !self.seen.insert((t, id.to_owned())) {
             return Err(failure("Duplicate control identities."));
         }
         if let Some(old) = old
-            && same_source(old, source)
+            && same_source(old, row)
             && old.ord == position
         {
             return Ok(());
@@ -97,18 +100,8 @@ impl Pending {
         } else {
             felan_json::to_string(metadata.as_ref().unwrap_or(row))
         };
-        let different = old.is_none_or(|r| r.data != data);
-        if t == Table::Projections && !different && old.is_some_and(|r| r.ord == position) {
-            return Ok(());
-        }
-        if different {
-            let valid = metadata.as_ref().unwrap_or(row);
-            if schema::parse_row(t.name(), valid).ok().as_ref() != Some(valid) {
-                return Err(StoreError::new(
-                    "invalid_state",
-                    "Control state is invalid.",
-                ));
-            }
+        if old.is_none_or(|r| r.data != data) {
+            validate_row(t, metadata.as_ref().unwrap_or(row))?;
         }
         if old.is_none_or(|r| r.ord != position || r.data != data) {
             self.changes.upserts.push((
@@ -120,16 +113,14 @@ impl Pending {
                 },
             ));
         }
-        if t != Table::Projections {
-            self.changed.insert((t, id.into()));
-        }
+        self.changed.insert((t, id.into()));
         self.staged.push((
             t,
             id.into(),
             Cached {
                 ord: position,
                 data,
-                source: source.map(Arc::downgrade),
+                source: Some(Arc::downgrade(row)),
             },
         ));
         Ok(())
@@ -138,22 +129,48 @@ impl Pending {
     fn project(&mut self, persisted: &Rows, id: &str, row: &Arc<Value>) -> Result<()> {
         if persisted
             .get(Table::Sessions, id)
-            .is_some_and(|old| same_source(old, Some(row)))
+            .is_some_and(|old| same_source(old, row))
         {
             return Ok(());
         }
         let mut last = 0;
-        let mut keys = vec![];
-        for r in row["projections"].as_array().into_iter().flatten() {
+        let rows = row["projections"].as_array().map_or(&[][..], Vec::as_slice);
+        let mut keys = Vec::with_capacity(rows.len());
+        for r in rows {
             let key = felan_json::to_string(&json!([id, r["key"]]));
-            self.visit(
-                persisted,
-                Table::Projections,
-                &key,
-                &mut last,
-                Source::Projection(r),
-                None,
-            )?;
+            let (key, old) = persisted
+                .projections
+                .get_key_value(key.as_str())
+                .map_or_else(
+                    || (Arc::from(key), None),
+                    |(id, old)| (id.clone(), Some(old)),
+                );
+            let ord = self.position(old.map(|r| r.ord), &mut last);
+            if !self.seen_projections.insert(key.clone()) {
+                return Err(failure("Duplicate control identities."));
+            }
+            let data = felan_json::to_string(r);
+            let different = old.is_none_or(|r| *r.data != data);
+            if different {
+                validate_row(Table::Projections, r)?;
+            }
+            if different || old.is_some_and(|r| r.ord != ord) {
+                self.changes.upserts.push((
+                    Table::Projections,
+                    ControlRow {
+                        id: key.to_string(),
+                        ord,
+                        data: data.clone(),
+                    },
+                ));
+                self.staged_projections.push((
+                    key.clone(),
+                    CachedProjection {
+                        ord,
+                        data: data.into_boxed_str(),
+                    },
+                ));
+            }
             keys.push(key);
         }
         self.projection_edits.push((id.into(), keys));
@@ -164,8 +181,10 @@ impl Pending {
         for (session, _) in &self.projection_edits {
             if let Some(old) = persisted.projection_keys.get(session) {
                 for id in old {
-                    if !self.seen.contains(&(Table::Projections, id.clone())) {
-                        self.changes.deletes.push((Table::Projections, id.clone()));
+                    if !self.seen_projections.contains(id) {
+                        self.changes
+                            .deletes
+                            .push((Table::Projections, id.to_string()));
                     }
                 }
             }
@@ -174,24 +193,32 @@ impl Pending {
             if let Some(old) = persisted.projection_keys.get(session) {
                 self.changes
                     .deletes
-                    .extend(old.iter().map(|id| (Table::Projections, id.clone())));
+                    .extend(old.iter().map(|id| (Table::Projections, id.to_string())));
             }
         }
         self.changes.deletes.extend(
             persisted
                 .orphan_projections
                 .iter()
-                .map(|id| (Table::Projections, id.clone())),
+                .map(|id| (Table::Projections, id.to_string())),
         );
     }
 }
 
-fn same_source(old: &Cached, source: Option<&Arc<Value>>) -> bool {
-    source.is_some_and(|s| {
-        old.source
-            .as_ref()
-            .is_some_and(|r| r.as_ptr() == Arc::as_ptr(s))
-    })
+fn validate_row(t: Table, row: &Value) -> Result<()> {
+    if schema::parse_row(t.name(), row).ok().as_ref() != Some(row) {
+        return Err(StoreError::new(
+            "invalid_state",
+            "Control state is invalid.",
+        ));
+    }
+    Ok(())
+}
+
+fn same_source(old: &Cached, source: &Arc<Value>) -> bool {
+    old.source
+        .as_ref()
+        .is_some_and(|r| r.as_ptr() == Arc::as_ptr(source))
 }
 
 impl Rows {
@@ -205,12 +232,11 @@ impl Rows {
             ..Self::default()
         };
         for (t, rows) in &stored.rows {
-            let table = out.tables.entry(*t).or_default();
-            for r in rows {
-                let id = if *t == Table::Projections {
+            if *t == Table::Projections {
+                for r in rows {
                     let (owner, key) = projection_key(&r.id)
                         .ok_or_else(|| failure("Control state is invalid."))?;
-                    let id = felan_json::to_string(&json!([owner, key]));
+                    let id: Arc<str> = felan_json::to_string(&json!([owner, key])).into();
                     if let Some(session) = owner.as_str() {
                         if let Some(keys) = out.projection_keys.get_mut(session) {
                             keys.push(id.clone());
@@ -220,13 +246,22 @@ impl Rows {
                     } else {
                         out.orphan_projections.push(id.clone());
                     }
-                    id
-                } else {
-                    r.id.clone()
-                };
+                    out.max_ord = out.max_ord.max(r.ord);
+                    out.projections.insert(
+                        id,
+                        CachedProjection {
+                            ord: r.ord,
+                            data: r.data.as_str().into(),
+                        },
+                    );
+                }
+                continue;
+            }
+            let table = out.tables.entry(*t).or_default();
+            for r in rows {
                 out.max_ord = out.max_ord.max(r.ord);
                 table.insert(
-                    &id,
+                    &r.id,
                     Cached {
                         ord: r.ord,
                         data: r.data.clone(),
@@ -254,14 +289,7 @@ impl Rows {
             let mut last = 0;
             for row in state.table(t) {
                 let id = string(&row["id"]);
-                pending.visit(
-                    self,
-                    t,
-                    id,
-                    &mut last,
-                    Source::Row(row),
-                    ceilings.get(id).copied(),
-                )?;
+                pending.visit(self, t, id, &mut last, row, ceilings.get(id).copied())?;
             }
         }
         let sessions: HashSet<_> = state.sessions.iter().map(|s| string(&s["id"])).collect();
@@ -317,14 +345,7 @@ impl Rows {
                 if let Some(previous) = table.preceding(pos).and_then(|id| self.get(t, id)) {
                     last = last.max(previous.ord);
                 }
-                pending.visit(
-                    self,
-                    t,
-                    id,
-                    &mut last,
-                    Source::Row(row),
-                    ceilings.get(id).copied(),
-                )?;
+                pending.visit(self, t, id, &mut last, row, ceilings.get(id).copied())?;
             }
             if let Some(cache) = self.tables.get(&t) {
                 let mut deleted: Vec<_> = changes
@@ -386,13 +407,16 @@ impl Rows {
             if t == Table::Sessions {
                 ceilings.remove(&id);
             }
-            if let Some(m) = self.tables.get_mut(&t) {
+            if t == Table::Projections {
+                self.projections.remove(id.as_str());
+            } else if let Some(m) = self.tables.get_mut(&t) {
                 m.remove(&id);
             }
         }
         for (t, id, row) in pending.staged {
             self.tables.entry(t).or_default().insert(&id, row);
         }
+        self.projections.extend(pending.staged_projections);
         for id in pending.removed_sessions {
             self.projection_keys.remove(&id);
         }

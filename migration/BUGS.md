@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 161 |
+| Defects of the Rust port | 162 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 55 |
 
@@ -44,7 +44,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-models-google` | 0 | 0 | 1 |
 | `felan-models-responses` | 2 | 0 | 0 |
 | `felan-runtime` | 1 | 0 | 0 |
-| `felan-store` | 1 | 0 | 0 |
+| `felan-store` | 2 | 0 | 0 |
 | `felan-tls` | 2 | 0 | 0 |
 | `felan-tui` | 32 | 4 | 0 |
 | `felan-tui-agents` | 0 | 1 | 0 |
@@ -1832,6 +1832,19 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | After every commit the store checked each reserved revision ceiling against the sessions with a linear search that indexed the JSON of every row, which is sessions times ceilings. Every commit also cloned the whole state, visited every row of every table to plan the writes, allocated each row's id twice, and rechecked the references of every row. Lookups by id were linear searches. The original visits every row too, but a visit there is one identity comparison. |
 | Fix | In the commit of the unit PF7 (ADR-046). The store keeps its rows in ordered indexes with reverse references and expiry indexes, a commit edits in place with an undo log, and the plan of writes and the reference checks cover what the commit touched and what refers to it. A ceiling is removed where its session's row is deleted. The daemon asks for the children, the tree, the root's rows or the interactions of one session instead of copying a table. |
 | Held by | `indexed_commits_match_full_persist` in `crates/felan-store/tests/control`, which keeps the old planner and reference checks as a test-only reference and compares writes, refusals, state and ceilings over 3,000 random sequences. `control_commit_benchmark` (ignored by default) measures the common commits in a small and a large store; the numbers are in `migration/research/pf7`. The stress run over 20 rounds. |
+
+### R-162 The store's memory of what it wrote kept an index nobody read, and an update copied the row it replaced
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12, by the unit PF7b, which looked for the reason why the sweep of 400 sessions ended at 323 MiB of resident memory after PF7 where it had ended at 247 MiB. Present since PF7 (`c10e0f9a`), the same day. |
+| Where | `crates/felan-store/src/rows.rs`, `src/indexed.rs`, `src/mutations.rs` |
+| Symptom | None that a client sees. For each projection row the store's record of what the database holds kept an entry in an ordering index that is never walked, a second copy of the row's key in its session's list of keys, an unused field, and the spare capacity of the serialized text. An update of a session's metadata copied the whole old row, with all of its projections, only to overwrite it. |
+| Cause | PF7 used the same indexed table for the projection rows as for the tables whose order matters, and edited a row in place through a copy-on-write handle where it replaced the row. |
+| Fix | In the commit of this entry. One hash entry for each projection with the exact text, a key shared with the session's list, and a replacement that installs the new row and keeps the old one only for the undo log. 4.75 MiB less live memory over 400 opened sessions. |
+| Held by | `control_store_live_bytes` in `crates/felan-store/tests/control/memory_bench.rs` (ignored by default) counts live bytes by table and for each opened session; the differential test `indexed_commits_match_full_persist` holds the writes. |
+
+The larger part of the sweep's rise was not the store: with the driver slowed to the pace of the build before PF7, the build with PF7 ends at 246 MiB. The daemon answers faster, so more of the allocator's pages are in use at one moment.
 
 ## Bugs of the TypeScript original found while porting
 

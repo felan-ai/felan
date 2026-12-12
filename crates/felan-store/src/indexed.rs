@@ -333,6 +333,17 @@ impl<'a> Draft<'a> {
             .ok_or_else(|| not_found(t))
     }
 
+    pub(crate) fn replace(&mut self, t: Table, id: &str, row: Value) -> Result<()> {
+        self.save(t, id);
+        let current = self
+            .state
+            .table_mut(t)
+            .get_mut(id)
+            .ok_or_else(|| not_found(t))?;
+        *current = Arc::new(row);
+        Ok(())
+    }
+
     pub(crate) fn edit_projections(&mut self, id: &str) -> Result<&mut Value> {
         self.projections.insert(id.to_owned());
         Ok(&mut self.edit(Table::Sessions, id)?["projections"])

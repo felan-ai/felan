@@ -147,7 +147,7 @@ impl ControlStore {
             if next["id"] != id {
                 return Err(crate::store::not_found(Sessions));
             }
-            *s.edit(Sessions, id)? = next;
+            s.replace(Sessions, id, next)?;
             if active {
                 s.activity(id, n);
             }

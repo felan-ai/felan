@@ -369,4 +369,5 @@ fn remote_transactions_match_recorded_reference_without_node() {
 
 mod commit_bench;
 mod indexed_commit;
+mod memory_bench;
 mod reference_rows;
