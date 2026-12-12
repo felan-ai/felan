@@ -106,6 +106,8 @@ The trial: the user was working in it when the sync ended (a trial daemon from t
 
 On 2026-12-09 the user had swapped in the build of `c932070e` and was running a trial daemon and two clients on it. `felan-next` beside it is built from the head of 2026-12-09 evening (everything of this stage: `@`, the browser fix, the one-dialog form, the new defaults, the label Felan RS, `/tree`, the panels, the launch message and the logs), to be swapped the same way.
 
+On 2026-12-12 the user had swapped that one in (it is the build of `40ef814b`) and was running a trial daemon and clients on it. `feat/rust-port` was pushed at `d5b2ffee` with the user's permission, given for that push only, and `felan-next` beside the installed binary is built from `d5b2ffee`, to be swapped the same way. `BUILT_FROM` and `BUILT_FROM-next` in that directory name the commit of each; the `mv` of the swap does not move them, so write them again after a swap.
+
 Toward replacing the local agent, the order proposed to the user on 2026-12-09. Nothing of it is started:
 
 1. Find what the scripted comparisons do not type. `@` was missed because no scenario types it and the editor recordings use a stand-in for `fd`. Go through the original's editor features, key bindings and slash commands one by one and give each a scenario or a manual check in the built client.
