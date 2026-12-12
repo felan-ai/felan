@@ -8,7 +8,6 @@
         "background-bash",
         "agent-browser",
         "claude-code",
-        "codebase-memory",
         "markitdown",
         "rtk"
       ]

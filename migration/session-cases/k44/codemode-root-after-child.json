@@ -1,7 +1,7 @@
 {
   "entries": 4099,
   "bytes": 2218936,
-  "snapshotRevisionDelta": 28,
+  "snapshotRevisionDelta": 27,
   "presentation": [
     {
       "id": "status:085154084c7427596104bc42f51f59f6d3ffd3d5f49f098210c20449fb7b2c71",
@@ -17,13 +17,7 @@
       "id": "notification:warning",
       "kind": "notification",
       "level": "warning",
-      "text": "RTK optimizer: rtk is unavailable; command rewriting is bypassed (managed: spawn $agent/storage/agent/rtk-optimizer/bin/rtk ENOENT; path: spawn rtk ENOENT)."
-    },
-    {
-      "id": "notification:info",
-      "kind": "notification",
-      "level": "info",
-      "text": "Codebase Memory is unavailable. Run /codebase-memory install to install the reviewed binary."
+      "text": "RTK optimizer: rtk is unavailable; command rewriting is bypassed (managed: spawn $agent/storage/agent/rtk-optimizer/bin/rtk ENOENT; path: spawn rtk ENOENT). Install it with /dependencies."
     },
     {
       "id": "ui:1",
@@ -1502,7 +1496,7 @@
         {
           "name": "codemode",
           "label": "codemode",
-          "description": "Run JavaScript that calls other tools. The input is raw JavaScript (not JSON, no code fence), run as an async function body in a QuickJS sandbox: top-level `await` and `return` work. No Node, file system, network, or timers.\n- `await tools.<name>({ ...args })` resolves to a string, or an object if the tool's declaration says so, and rejects with an Error on failure. A tool whose declaration returns an object resolves on failure too when it returned that object; check its fields. Calls still running when the script ends are cancelled.\n- Optional first line: `// @options: {\"max_output_tokens\": 10000, \"timeout_ms\": 60000}`\n\nGlobals:\n- `text(value)`, `image(dataUrlOrImageBlock)`, `console.log(...)`, and top-level `return` add output; `exit()` ends the script. With several text items, each starts with a `==> text N/M <==` line, and `console` lines follow the other output in one `<console_output>` block. `image()` also saves the image to a temp file and the result names its path.\n- `store(key, value)` and `load(key)` keep JSON values across codemode calls.\n- `ALL_TOOLS`, `await searchTools(query, { limit?, namespace? })`, `await describeTool(name)`, `await describeNamespace(name)`: find unlisted tools, such as MCP tools.",
+          "description": "Run JavaScript in a sandbox: the input is the raw body of an async function (not JSON, no code fence). Tools are `await tools.<name>(args)`: the tools you are offered, and the tools and namespaces in the `codemode` section. Calls resolve to JSON values, or text for tools without an output type, and reject on failure, unless a tool with an output type resolves with a value reporting it (check its fields). Only what you `return` or `text()` comes back, so filter, join and count inside the script.\nBefore first use, `return await api(...)` shows APIs: a namespace (signatures, or its tool names when it is large), tools by name (with their whole documentation), or `{ query: \"what you want to do\", namespace? }` to search. Ask for everything you need in one call; \"…\" marks text cut short.\nAlso: `console.log()`, `image(dataUrlOrImageBlock)`, `exit()`, `store(key, value)`/`load(key)` across calls, an optional first line `// @options: {\"max_output_tokens\": 10000, \"timeout_ms\": 60000}`.\nWhen a script does not work as described: <codemode-docs>.",
           "parameters": {
             "type": "object",
             "required": [
@@ -1565,7 +1559,7 @@
         },
         {
           "name": "claude-code",
-          "description": "Inspect or install the Claude Code model provider",
+          "description": "Inspect the Claude Code model provider",
           "source": "<inline:@felan-ai/ext-claude-code>",
           "scope": "temporary",
           "kind": "extension"
@@ -1574,13 +1568,6 @@
           "name": "rtk",
           "description": "Configure RTK rewriting and output compaction",
           "source": "<inline:@felan-ai/ext-rtk-optimizer>",
-          "scope": "temporary",
-          "kind": "extension"
-        },
-        {
-          "name": "codebase-memory",
-          "description": "Refresh the repository index or explicitly install Codebase Memory",
-          "source": "<inline:@felan-ai/ext-codebase-memory>",
           "scope": "temporary",
           "kind": "extension"
         },
@@ -1663,7 +1650,7 @@
     "activeStreams": [],
     "completionOnlyStreams": [],
     "history": {
-      "revision": 4127,
+      "revision": 4126,
       "branch": "<entry-4099>",
       "entries": 256,
       "cursor": "<cursor>",

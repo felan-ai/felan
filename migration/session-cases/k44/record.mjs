@@ -17,6 +17,8 @@ const bin = selected === 'ts' ? undefined : realpathSync(selected);
 const fixtureRoot = join(realpathSync('/tmp'), `k44-case.${randomUUID().slice(0, 15)}`);
 process.env.FELAN_POWERLINE_FIXTURE_ROOT = fixtureRoot;
 await import('./isolation-root.mjs');
+const { portableCodemodeDocs, rustCodemodeDocs, tsCodemodeDocs } = await import('../k15/recording.mjs');
+const docsPath = bin ? rustCodemodeDocs : tsCodemodeDocs();
 const { cleanup, daemon, isolate, stop } = await import('../../tools/session-compare/isolation.mjs');
 const { protocolTarget } = await import('../../../apps/daemon/dist/daemon/target.js');
 const count = 4096;
@@ -223,10 +225,11 @@ async function run(kind, stage) {
         revisionDelta: frame.rev - snapshot.revision, change: frame.change,
       })) };
     if (childFirst) {
-      const { 'server-frames.jsonl': frames } = applyDeclared({
+      const capture = applyDeclared({
         'fixture.json': JSON.stringify({ checkout }),
         'server-frames.jsonl': JSON.stringify({ frame: { outcome: 'accepted', result: { snapshot } } }),
       }, llamaRule, used);
+      const { 'server-frames.jsonl': frames } = portableCodemodeDocs(capture, docsPath);
       const { revision: _, presentation: __, history, ...fields } = JSON.parse(frames).frame.result.snapshot;
       const historyDigest = createHash('sha256').update(JSON.stringify(history.entries, (_, value) => normalize(value))).digest('hex');
       const transcript = readFileSync(piPath, 'utf8').trimEnd().split('\n').map(line => JSON.parse(line));
@@ -255,20 +258,25 @@ let matches = 0;
 for (const { name, stage, kind } of chosen) {
   const file = new URL(`${name}.json`, import.meta.url);
   if (!only.length && mode !== 'capture' && !existsSync(file)) continue;
-  const actual = await run(kind, stage);
-  if (mode === 'capture') {
-    console.log(JSON.stringify({ name, ...JSON.parse(actual) }));
-  } else if (mode === 'record') {
-    assert.deepEqual(JSON.parse(await run(kind, stage)), JSON.parse(actual), `${name} did not reproduce on TypeScript`);
-    if (!existsSync(file)) writeFileSync(file, actual, { flag: 'wx' });
-    else assert.equal(actual, readFileSync(file, 'utf8'), name);
-    console.log(`${name} recorded and reproduced on TypeScript`);
-  } else {
-    assert.deepEqual(JSON.parse(actual), JSON.parse(readFileSync(file, 'utf8')), name);
-    console.log(`${name} matched`);
+  try {
+    const actual = await run(kind, stage);
+    if (mode === 'capture') {
+      console.log(JSON.stringify({ name, ...JSON.parse(actual) }));
+    } else if (mode === 'record') {
+      assert.deepEqual(JSON.parse(await run(kind, stage)), JSON.parse(actual), `${name} did not reproduce on TypeScript`);
+      if (!existsSync(file)) writeFileSync(file, actual, { flag: 'wx' });
+      else assert.equal(actual, readFileSync(file, 'utf8'), name);
+      console.log(`${name} recorded and reproduced on TypeScript`);
+    } else {
+      assert.deepEqual(JSON.parse(actual), JSON.parse(readFileSync(file, 'utf8')), name);
+      console.log(`${name} matched`);
+    }
+    matches++;
+  } catch (error) {
+    console.error(`${name}: ${error.stack}`);
+    process.exitCode = 1;
   }
-  matches++;
 }
-assert(matches > 0, 'No cases selected');
+if (!process.exitCode) assert(matches > 0, 'No cases selected');
 console.log(`${matches} cases ${mode === 'capture' ? 'captured' : mode === 'record' ? 'recorded twice' : 'matched'}`);
 if (used.size) console.log(`Declared difference: ${[...used].join(', ')}`);
