@@ -18,7 +18,7 @@ impl SessionAccess for SessionHandle {
         Ok(self.session()?.settings.lock().unwrap().clone())
     }
     fn system_prompt_options(&self) -> Result<PromptOptions> {
-        Ok(self.session()?.options())
+        Ok(self.session()?.base_prompt_options())
     }
     fn all_tools(&self) -> Result<Vec<RegisteredTool>> {
         Ok(self

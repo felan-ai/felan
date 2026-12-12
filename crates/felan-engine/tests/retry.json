@@ -61,5 +61,54 @@
       "errorMessage": "decoded body exceeds request bytes"
     },
     "retry": false
+  },
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "429 rate limit: you reached your monthly shared allowance"
+    },
+    "retry": false
+  },
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "429 rate limit: you've reached today's shared limit"
+    },
+    "retry": false
+  },
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "429 rate limit exceeded. Monthly Google AI Ultra allowance reached"
+    },
+    "retry": false
+  },
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "429 rate limit: model is not available on the Google AI Ultra plan"
+    },
+    "retry": false
+  },
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "429 rate limit exceeded: too many requests per minute"
+    },
+    "retry": true
+  },
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "429 rate limit: reached today's\nshared limit"
+    },
+    "retry": true
+  },
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "429 rate limit: reached today's shared limit"
+    },
+    "retry": true
   }
 ]

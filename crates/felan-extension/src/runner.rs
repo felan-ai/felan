@@ -70,6 +70,7 @@ pub struct HookError {
 }
 pub struct Runner {
     pub(crate) bus: Arc<crate::named_events::EventBus>,
+    pub(crate) pending_namespaces: crate::pending_namespaces::PendingNamespaces,
     pub(crate) packages: std::collections::HashSet<String>,
     pub(crate) groups: Vec<Arc<Group>>,
     pub(crate) capabilities: Vec<crate::Capability>,
@@ -85,6 +86,7 @@ impl Runner {
         let errors: Arc<dyn Fn(HookError) + Send + Sync> = Arc::new(on_error);
         Self {
             bus: Arc::new(crate::named_events::EventBus::new(errors.clone())),
+            pending_namespaces: Default::default(),
             packages: Default::default(),
             groups: vec![],
             capabilities: vec![],

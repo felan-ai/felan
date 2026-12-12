@@ -420,6 +420,22 @@ event!(
     }
 );
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PromptModel {
+    pub id: String,
+    pub name: String,
+    pub provider: String,
+}
+impl From<&Model> for PromptModel {
+    fn from(model: &Model) -> Self {
+        Self {
+            id: model.id.clone(),
+            name: model.name.clone(),
+            provider: model.provider.clone(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct PromptOptions {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -433,6 +449,8 @@ pub struct PromptOptions {
     pub prompt_guidelines: Vec<String>,
     pub append_system_prompt: String,
     pub sections: IndexMap<String, String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<PromptModel>,
     pub cwd: String,
     pub context_files: Vec<ContextFile>,
     pub skills: Vec<Value>,
@@ -451,6 +469,7 @@ impl Default for PromptOptions {
             prompt_guidelines: vec![],
             append_system_prompt: String::new(),
             sections: IndexMap::new(),
+            model: None,
             cwd: String::new(),
             context_files: vec![],
             skills: vec![],

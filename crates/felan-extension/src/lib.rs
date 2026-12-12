@@ -3,6 +3,7 @@ pub mod automation;
 pub mod config;
 pub mod hooks;
 pub mod named_events;
+mod pending_namespaces;
 pub mod providers;
 mod registration;
 mod runner;
@@ -14,6 +15,7 @@ pub use felan_runtime::{
     Logger, LoggerDestination, LoggerFields, LoggerLevel, LoggerOptions, create_logger,
     create_silent_logger,
 };
+pub use pending_namespaces::{PendingNamespace, PendingNamespaceCompletion};
 pub use registration::*;
 pub use runner::{Handler, HookError, Runner, Subscription};
 pub type Result<T> = std::result::Result<T, String>;

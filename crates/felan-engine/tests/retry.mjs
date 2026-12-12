@@ -14,6 +14,13 @@ const errors = [
   'upstream SSE stream failed: decoded body exceeds 500 bytes',
   'Throttling error: decoded body exceeds 50331648 bytes',
   'decoded body exceeds request bytes',
+  '429 rate limit: you reached your monthly shared allowance',
+  "429 rate limit: you've reached today's shared limit",
+  '429 rate limit exceeded. Monthly Google AI Ultra allowance reached',
+  '429 rate limit: model is not available on the Google AI Ultra plan',
+  '429 rate limit exceeded: too many requests per minute',
+  "429 rate limit: reached today's\nshared limit",
+  "429 rate limit: reached today's\u2028shared limit",
 ];
 const cases = errors.map(errorMessage => {
   const message = { stopReason: 'error', errorMessage };

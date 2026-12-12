@@ -1,9 +1,9 @@
 use felan_agent::Clock;
-use felan_engine::{AgentSession, SessionOptions, prompt};
-use felan_extension::{Runner, hooks as h};
+use felan_engine::{AgentSession, SessionHandle, SessionOptions, prompt};
+use felan_extension::{Command, ExtensionTool, Runner, ToolMetadata, hooks as h};
 use felan_models::{
     AssistantMessageEvent as E, AssistantMessageEventStream, Context, InputContent, Model,
-    ModelRegistry, StreamFn, StreamOptions,
+    ModelRegistry, StreamFn, StreamOptions, Tool,
 };
 use felan_runtime::{HostAgentRuntime, HostAgentRuntimeOptions};
 use felan_session::{Sources, Transcript};
@@ -83,14 +83,118 @@ impl StreamFn for Timed {
         Ok(rx)
     }
 }
-fn probe(log: Arc<Mutex<Vec<String>>>) -> Runner {
+fn model_section(rendered: &str) -> Option<&str> {
+    let start = rendered.find("<model>")?;
+    let end = rendered.find("</model>")? + "</model>".len();
+    rendered.get(start..end)
+}
+fn identity_probe(runner: &mut Runner, log: Arc<Mutex<Vec<String>>>, probe_on: bool) {
+    let reg = runner.add_group("identity").unwrap();
+    let get_prompt = Arc::new(Mutex::new(None));
+    let saved = get_prompt.clone();
+    reg.on::<h::SessionStart>(move |_, ctx| {
+        *saved.lock().unwrap() = ctx.get_system_prompt.clone();
+        async { Ok(None) }.boxed()
+    })
+    .unwrap();
+    let l = log.clone();
+    reg.register_command(
+        "inspect_model",
+        Command {
+            description: None,
+            handler: Arc::new(move |_, ctx| {
+                let get = get_prompt.lock().unwrap().clone().unwrap();
+                let value = (|| {
+                    let prompt = get()?;
+                    let options = ctx
+                        .session_access
+                        .as_ref()
+                        .unwrap()
+                        .system_prompt_options()?;
+                    let record = json!([model_section(&prompt), options.model]);
+                    l.lock().unwrap().push(felan_json::to_string(&record));
+                    Ok(())
+                })();
+                async move { value }.boxed()
+            }),
+        },
+    )
+    .unwrap();
+    reg.on::<h::BeforeAgentStart>(move |e, ctx| {
+        let prompt = ctx.get_system_prompt.as_ref().unwrap()();
+        let log = log.clone();
+        async move {
+            let record = json!([e.options().model, model_section(&prompt?)]);
+            log.lock().unwrap().push(felan_json::to_string(&record));
+            if let h::Trigger::User { prompt, .. } = &e.trigger {
+                if !probe_on && prompt == "Read fixture" {
+                    e.edit_options(|o| {
+                        o.sections
+                            .insert("codemode".into(), "Prompt hook section.".into())
+                    });
+                }
+                if prompt == "Queue prompt" {
+                    e.edit_options(|o| {
+                        o.model = Some(h::PromptModel {
+                            id: "stale".into(),
+                            name: "stale".into(),
+                            provider: "old".into(),
+                        })
+                    });
+                }
+            }
+            Ok(None)
+        }
+        .boxed()
+    })
+    .unwrap();
+}
+fn probe(log: Arc<Mutex<Vec<String>>>, actions: SessionHandle) -> Runner {
     let extend = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let mut runner = Runner::default();
     let reg = runner.add_group("probe").unwrap();
+    for name in ["structured_probe", "plain_probe"] {
+        reg.register_tool(Arc::new(ExtensionTool {
+            declaration: Tool {
+                name: name.into(), description: name.into(),
+                parameters: json!({"type":"object","properties":{}}),
+                constrained_sampling: None,
+            },
+            label: name.into(),
+            mode: None,
+            replay: None,
+            output_schema: (name == "structured_probe").then(|| json!({"type":"object","properties":{"word":{"type":"string"}},"required":["word"]})),
+            prepare: None,
+            execute: Arc::new(|_, _, _, _, _| async { Err("Projection probes are never called".into()) }.boxed()),
+            host: Arc::new(actions.clone()),
+        }), ToolMetadata {default_active: Some(false), ..Default::default()}).unwrap();
+    }
     let l = log.clone();
-    reg.on::<h::SessionStart>(move |_, _| {
-        l.lock().unwrap().push("session_start".into());
-        async { Ok(None) }.boxed()
+    reg.on::<h::SessionStart>(move |_, ctx| {
+        let l = l.clone();
+        async move {
+            let all = ctx.session_access.as_ref().unwrap().all_tools()?;
+            let selected = all
+                .iter()
+                .filter_map(|tool| {
+                    let name = &tool.tool.declaration().name;
+                    if !name.ends_with("_probe") {
+                        return None;
+                    }
+                    let mut projected = json!({"name":name});
+                    if let Some(schema) = tool.tool.output_schema() {
+                        projected["outputSchema"] = schema.clone();
+                    }
+                    Some(projected)
+                })
+                .collect::<Vec<_>>();
+            l.lock().unwrap().extend([
+                "session_start".into(),
+                felan_json::to_string(&json!(selected)),
+            ]);
+            Ok(None)
+        }
+        .boxed()
     })
     .unwrap();
     reg.on::<h::Input>(|e, _| {
@@ -356,8 +460,9 @@ async fn original_sessions() {
                 let sequence = serial.clone();
                 o.preview_sources = Arc::new(move || Box::new(Fixed(sequence.clone())));
                 o.append_system_prompt = vec![" ".into(), "  Appended.  ".into()];
-                o.runner = probe(log.clone());
+                o.runner = probe(log.clone(), o.actions.clone());
             }
+            identity_probe(&mut o.runner, log.clone(), probe_on);
             let session = AgentSession::create(o).await.unwrap();
             let events = Arc::new(Mutex::new(vec![]));
             let sink = events.clone();
@@ -369,6 +474,7 @@ async fn original_sessions() {
                     .await
                     .unwrap();
                 session.set_thinking_level("high", false).await.unwrap();
+                session.prompt("/inspect_model").await.unwrap();
             }
             let submit = session.prompt(text);
             let action = async {
@@ -478,12 +584,6 @@ fn reference_system_prompt() {
         full.find("</addendum>\n\n").unwrap() + "</addendum>\n\n".len(),
     );
     let independent = format!("{}{}", &full[..start], &full[end..]);
-    let o = h::PromptOptions {
-        cwd: "/private/tmp/felan-session-compare-m1/work".into(),
-        custom_prompt: Some(prompt::PREAMBLE.into()),
-        ..Default::default()
-    };
-    assert_eq!(prompt::render(&o).unwrap(), independent);
     let f = parse(include_str!("oracle.json"));
     let mut model = f["spec"].clone();
     model["provider"] = json!(f["settings"]["defaultProvider"]);
@@ -491,6 +591,14 @@ fn reference_system_prompt() {
     model["baseUrl"] = json!("http://127.0.0.1/v1");
     let model: Model = serde_json::from_value(model).unwrap();
     assert_eq!(model.id, f["settings"]["defaultModel"]);
+    let o = h::PromptOptions {
+        cwd: "/private/tmp/felan-session-compare-m1/work".into(),
+        custom_prompt: Some(prompt::PREAMBLE.into()),
+        model: Some((&model).into()),
+        ..Default::default()
+    };
+    assert_eq!(prompt::render(&o).unwrap(), independent);
+
     let rt = HostAgentRuntime::new(&o.cwd, HostAgentRuntimeOptions::new(&o.cwd, &o.cwd)).unwrap();
     let registry =
         felan_engine::tools::registry(Arc::new(rt), model.clone(), &Runner::default(), &[]);

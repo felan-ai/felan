@@ -176,6 +176,7 @@ pub struct AgentSession {
     summary: Mutex<Option<felan_models::CancellationToken>>,
     overflow_recovery_attempted: AtomicBool,
     context: ExtensionContext,
+    handle: SessionHandle,
     outcome: Mutex<h::Outcome>,
     pub model_fallback: Option<String>,
     pub diagnostics: Mutex<Vec<Value>>,
@@ -441,6 +442,7 @@ impl AgentSession {
             summary: Default::default(),
             overflow_recovery_attempted: false.into(),
             context: o.context,
+            handle: handle.clone(),
             outcome: Mutex::new(h::Outcome::Completed),
             step_hold: StepHold::default(),
             model_fallback: fallback,
@@ -530,12 +532,14 @@ impl AgentSession {
     }
     pub fn context(&self) -> ExtensionContext {
         let (model, thinking) = self.model_selection();
-        let opts = self.options();
+        let handle = self.handle.clone();
         ExtensionContext {
             signal: self.agent.signal(),
             model,
             thinking_level: Some(thinking),
-            get_system_prompt: Some(Arc::new(move || prompt::render(&opts))),
+            get_system_prompt: Some(Arc::new(move || {
+                prompt::render(&handle.session()?.options())
+            })),
             ..self.context.clone()
         }
     }
@@ -583,6 +587,16 @@ impl AgentSession {
         self.base.lock().unwrap().skills.clone()
     }
     pub fn options(&self) -> PromptOptions {
+        let mut options = self.effective_prompt_options();
+        options.model = Some((&self.agent.selection().0).into());
+        options
+    }
+    fn base_prompt_options(&self) -> PromptOptions {
+        let mut options = self.base.lock().unwrap().clone();
+        options.model = Some((&self.agent.selection().0).into());
+        options
+    }
+    fn effective_prompt_options(&self) -> PromptOptions {
         self.run_options
             .lock()
             .unwrap()

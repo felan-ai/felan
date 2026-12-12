@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import crypto from 'node:crypto';
 import { syncBuiltinESMExports } from 'node:module';
 import assert from 'node:assert/strict';
+import { offlineEnvironment } from '../../../migration/tools/offline-environment.mjs';
 
 const dist = new URL('../../../packages/agent-core/dist/', import.meta.url);
 try { await access(new URL('index.js', dist)); } catch {
@@ -16,12 +17,17 @@ let server;
 try {
   for (const dir of ['work', 'agent', 'session', 'home', 'tmp', 'rt']) await mkdir(join(root, dir));
   const cwd = join(root, 'work'), agentDir = join(root, 'agent');
-  Object.assign(process.env, { HOME: join(root,'home'), FELAN_AGENT_DIR: agentDir, PI_CODING_AGENT_DIR: agentDir,
+  Object.assign(process.env, { ...offlineEnvironment(root), HOME: join(root,'home'), FELAN_AGENT_DIR: agentDir, PI_CODING_AGENT_DIR: agentDir,
     TMPDIR: join(root,'tmp'), PI_OFFLINE:'1', PI_SKIP_VERSION_CHECK:'1' });
   let serial = 0;
   crypto.randomUUID = () => (++serial).toString(16).padStart(8, '0') + '-0000-4000-8000-000000000000';
   syncBuiltinESMExports();
   const stamp = 1700000000123, RealDate = Date;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    assert.equal(new URL(input.url ?? input).origin, `http://127.0.0.1:${server.address().port}`);
+    return originalFetch(input, init);
+  };
   globalThis.Date = class extends RealDate {
     constructor(...args) { super(...(args.length ? args : [stamp])); }
     static now() { return stamp; }
@@ -49,7 +55,7 @@ try {
   });
   server.listen(0,'127.0.0.1'); await once(server,'listening');
   const spec = {id:'script',name:'Script',input:['text'],reasoning:false,contextWindow:128000,maxTokens:4096,cost:{input:0,output:0,cacheRead:0,cacheWrite:0}};
-  const reasoningSpec = {...spec,id:'reason',reasoning:true};
+  const reasoningSpec = {...spec,id:'reason',name:'reason',reasoning:true};
   await writeFile(join(agentDir,'models.json'),JSON.stringify({providers:{m1:{api:'openai-completions',baseUrl:`http://127.0.0.1:${server.address().port}/v1`,apiKey:'fixture-only',models:[spec,reasoningSpec]}}}));
   const modelRuntime = await ModelRuntime.create({authPath:join(agentDir,'auth.json'),modelsPath:join(agentDir,'models.json')});
   const settings = { defaultProvider:'m1',defaultModel:'script',retry:{enabled:true,baseDelayMs:0,maxRetries:1,provider:{maxRetries:0}}, compaction:{enabled:false} };
@@ -65,9 +71,29 @@ try {
     const settingsManager=SettingsManager.inMemory(settings);
     let manager=SessionManager.create(cwd,join(root,'session'),{id:probe?'probe':'plain'});
     let events=[],hooks=[];
+    const modelSection = prompt => prompt.match(/<model>[^]*?<\/model>/)?.[0];
+    const inspect = {name:'identity',factory(pi) {
+      let getPrompt;
+      pi.on('session_start', (_, ctx) => { getPrompt = ctx.getSystemPrompt; });
+      pi.registerCommand('inspect_model', { handler(_, ctx) {
+        hooks.push(JSON.stringify([modelSection(getPrompt()), ctx.getSystemPromptOptions().model]));
+      }});
+      pi.on('before_agent_start', (e, ctx) => {
+        hooks.push(JSON.stringify([e.systemPromptOptions.model, modelSection(ctx.getSystemPrompt())]));
+        if (!probe && e.prompt === 'Read fixture') e.systemPromptOptions.sections.codemode = 'Prompt hook section.';
+        if (e.prompt === 'Queue prompt') e.systemPromptOptions.model = { id:'stale', name:'stale', provider:'old' };
+      });
+    }};
     const inlineExtensions = probe?[{name:'probe',factory(pi){
       let extend=false;
-      pi.on('session_start', e=>{hooks.push(e.type)});
+      for (const name of ['structured_probe','plain_probe']) pi.registerTool({
+        name, label:name, description:name, parameters:{type:'object',properties:{}}, defaultActive:false,
+        ...(name==='structured_probe'?{outputSchema:{type:'object',properties:{word:{type:'string'}},required:['word']}}:{}),
+        execute(){throw Error('Projection probes are never called');},
+      });
+      pi.on('session_start', e=>{
+        hooks.push(e.type, JSON.stringify(pi.getAllTools().filter(t=>t.name.endsWith('_probe')).map(({name,outputSchema})=>({name,outputSchema}))));
+      });
       pi.on('input', e=>({action:'transform',text:e.text+'!'}));
       pi.on('agent_before_settle',()=>{if(extend){extend=false;return {entries:[{type:'custom_message',customType:'more',display:false,content:'Continue'}],continue:true};}});
       pi.on('before_agent_start',e=>{ extend=e.prompt.includes('<skill name=');e.systemPromptOptions.sections.probe='Only the test.'; return {...(extend?{systemPrompt:'Forced prompt.'}:{}),message:{customType:'oracle',content:'Hidden note',display:false,details:{x:1}}}; });
@@ -76,7 +102,7 @@ try {
       pi.on('message_end', e=>{if(e.message.role==='user'&&e.message.content[0]?.text==='Resume prompt!')return {message:{...e.message,content:[{type:'text',text:'Edited prompt.'}]}} ;});
       pi.on('before_provider_request', e=>({...e.payload,user:'probe'}));
       pi.on('agent_settled',e=>{hooks.push(e.type)});
-    }}]:[];
+    }},inspect]:[inspect];
     const phases=[];
     for (const prompt of ['Read fixture','Resume prompt',...(probe?['/skill:sample more']:['Queue prompt','Abort prompt','Retry prompt'])]) {
       const {session}=await createAgentCoreSession({runtime,agentDir,modelRuntime,settingsManager,sessionManager:manager,extensionPackages:[],importExtension(){ throw Error('Unexpected package'); }, inlineExtensions,
@@ -86,6 +112,7 @@ try {
         session.subscribe(e=>{events.push(JSON.parse(JSON.stringify(e)))});
         if (prompt==='Queue prompt') {
           await session.setModel(modelRuntime.getModel('m1','reason')); session.setThinkingLevel('high');
+          await session.prompt('/inspect_model');
           onRequest=async()=>{await session.steer('A steering message');await session.followUp('A follow up');};
         } else if (prompt==='Abort prompt') onRequest=()=>session.abort();
         await session.prompt(prompt);

@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { syncBuiltinESMExports } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { offlineEnvironment } from "../../../migration/tools/offline-environment.mjs";
 
 const script = fileURLToPath(import.meta.url);
 const args = process.argv.slice(2);
@@ -28,6 +29,7 @@ const retryMessages = [
   ["throttling-error", "Throttling error: Capacity temporarily depleted"],
   ["upstream-sse-stream-failed", "upstream_error: upstream SSE stream failed"],
   ["malformed-response", "Provider stopped with: MALFORMED_RESPONSE"],
+  ["per-minute-rate-limit", "429 rate limit exceeded: too many requests per minute"],
 ];
 const badRequest = { status: 400, message: "Invalid request for this fixture" };
 const length = { text: "An unfinished summary", finish: "length" };
@@ -48,6 +50,7 @@ function main() {
     const child = spawnSync(process.execPath, [script, "--record", tmp, file], {
       cwd: tmp,
       env: {
+        ...offlineEnvironment(tmp),
         HOME: join(tmp, "home"),
         FELAN_AGENT_DIR: join(tmp, "agent"),
         PI_CODING_AGENT_DIR: join(tmp, "agent"),
@@ -55,6 +58,7 @@ function main() {
         TZ: "UTC",
       },
       encoding: "utf8",
+      timeout: 60_000,
       maxBuffer: 8 * 1024 * 1024,
       stdio: ["ignore", "pipe", "inherit"],
     });
@@ -406,6 +410,16 @@ function cases() {
     const config = { retries: 2, scriptReplies: [{ drop: true, message }, ready] };
     compact(`compact-retry-${name}`, twoTurns, config);
     branch(`branch-retry-${name}`, (s) => branching(s, twoTurns), config);
+  }
+  for (const [name, message] of [
+    ["monthly-shared-allowance", "429 rate limit: you reached your monthly shared allowance"],
+    ["daily-shared-limit", "429 rate limit: you reached today's shared limit"],
+    ["ultra-allowance", "429 rate limit exceeded. Monthly Google AI Ultra allowance reached"],
+    ["ultra-plan", "429 rate limit: model is not available on the Google AI Ultra plan"],
+  ]) {
+    const config = { retries: 2, scriptReplies: [{ drop: true, message }] };
+    compact(`compact-no-retry-${name}`, twoTurns, config);
+    branch(`branch-no-retry-${name}`, (s) => branching(s, twoTurns), config);
   }
   compact("compact-no-retry-embedded-throttling-error", twoTurns, {
     retries: 2, scriptReplies: [{ drop: true, message: `Proxy says ${retryMessages[0][1]}` }],

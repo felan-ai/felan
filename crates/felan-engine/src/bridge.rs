@@ -125,7 +125,7 @@ impl AgentHooks for SessionHandle {
             }
         }
         let mut messages = s.runner.context(messages, &s.context()).await;
-        let opts = s.options();
+        let opts = s.effective_prompt_options();
         if !opts.hidden_tools.is_empty() {
             for m in messages.iter_mut().filter(|m| m["role"] == "system") {
                 for k in ["toolsAdded", "toolsRemoved"] {
@@ -165,7 +165,7 @@ impl AgentHooks for SessionHandle {
         signal: &CancellationToken,
     ) -> Result<Vec<Message>> {
         let session = self.session()?;
-        let options = session.options();
+        let options = session.effective_prompt_options();
         if !session.runner.has_context_handlers()
             && session.project.is_none()
             && options.hidden_tools.is_empty()
@@ -203,11 +203,12 @@ impl AgentHooks for SessionHandle {
         _: &CancellationToken,
     ) -> Result<TurnUpdate> {
         let s = self.session()?;
-        let mut opts = s.options();
+        let mut opts = s.effective_prompt_options();
         opts.selected_tools = s.active_tools();
         s.apply_tools(&opts.selected_tools);
         opts.hidden_tools = s.base.lock().unwrap().hidden_tools.clone();
         let (model, thinking_level, tools) = s.agent.request_config();
+        opts.model = Some((&model).into());
         let messages = s.read_transcript(|t| t.build_session_context().messages);
         let patch = prompt::patch(&opts, &messages, s.clock.timestamp())?;
         *s.run_options.lock().unwrap() = Some(opts);

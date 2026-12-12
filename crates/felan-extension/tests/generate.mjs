@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { offlineEnvironment } from "../../../migration/tools/offline-environment.mjs";
 const root = new URL("../../../packages/agent-core/", import.meta.url);
 const pi = new URL(
   "node_modules/@earendil-works/pi-coding-agent/dist/core/",
@@ -7,6 +8,7 @@ const pi = new URL(
 const fixture = new URL("./pi.json", import.meta.url);
 const temp = await mkdtemp("/tmp/felan-extension-oracle-");
 try {
+  Object.assign(process.env, offlineEnvironment(temp));
   for (
     const [k, v] of Object.entries({
       HOME: "home",
@@ -18,6 +20,7 @@ try {
     process.env[k] = `${temp}/${v}`;
     await mkdir(process.env[k]);
   }
+  globalThis.fetch = () => { throw new Error("Unexpected network request from extension recorder"); };
   const { bindFelanExtension } = await import(
     new URL("dist/extensions.js", root)
   );
@@ -381,6 +384,7 @@ try {
     }
     c.expected = { trace, errors, results };
   }
+  const { namespaces } = await import("./namespaces.mjs");
   const { bindings } = await import("./bindings.mjs");
   const types = await readFile(new URL("extensions/types.d.ts", pi), "utf8");
   const hookNames = [...types.matchAll(/^    on\(event: "(\w+)"/gm)].map((m) =>
@@ -390,7 +394,9 @@ try {
     const [file, value] of [[fixture, cases], [
       new URL("./bindings.json", import.meta.url),
       await bindings(root, pi),
-    ], [new URL("./hooks.json", import.meta.url), hookNames]]
+    ], [new URL("./hooks.json", import.meta.url), hookNames], [
+      new URL("./namespaces.json", import.meta.url), await namespaces(temp),
+    ]]
   ) {
     const data = JSON.stringify(value, null, 2) + "\n";
     if (process.argv.includes("--write")) await writeFile(file, data);

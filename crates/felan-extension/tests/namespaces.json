@@ -1,0 +1,69 @@
+{
+  "empty": [],
+  "declared": [
+    {
+      "name": "docs",
+      "aliases": [
+        "old"
+      ]
+    },
+    {
+      "name": "tools"
+    }
+  ],
+  "replaced": [
+    {
+      "name": "docs",
+      "aliases": [
+        "new"
+      ],
+      "description": "Docs",
+      "instructions": "Read first."
+    },
+    {
+      "name": "tools"
+    }
+  ],
+  "oldWaiter": "ready",
+  "afterOld": [
+    {
+      "name": "docs",
+      "aliases": [
+        "new"
+      ],
+      "description": "Docs",
+      "instructions": "Read first."
+    },
+    {
+      "name": "tools"
+    }
+  ],
+  "cancelledWaiter": "cancelled",
+  "timedOutWaiter": "timeout",
+  "afterCancelledWaits": [
+    {
+      "name": "docs",
+      "aliases": [
+        "new"
+      ],
+      "description": "Docs",
+      "instructions": "Read first."
+    },
+    {
+      "name": "tools"
+    }
+  ],
+  "unrelatedWaiter": "ready",
+  "afterUnrelated": [
+    {
+      "name": "docs",
+      "aliases": [
+        "new"
+      ],
+      "description": "Docs",
+      "instructions": "Read first."
+    }
+  ],
+  "rejectedWaiter": "Fixture connection failed",
+  "afterRejected": []
+}

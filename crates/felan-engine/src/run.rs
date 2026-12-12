@@ -461,7 +461,7 @@ impl AgentSession {
             }
             _ => None,
         };
-        let base = self.base.lock().unwrap().clone();
+        let base = self.base_prompt_options();
         let selected = base.selected_tools.clone();
         let mut e = h::BeforeAgentStart::new(trigger.clone(), base, Arc::new(prompt::render));
         let returned = self
@@ -487,22 +487,25 @@ impl AgentSession {
         opts.selected_tools = self.active_tools();
         opts.hidden_tools = self.base.lock().unwrap().hidden_tools.clone();
         let now = self.clock.timestamp();
-        let update = self
-            .agent
-            .read_messages(|messages| prompt::patch(&opts, messages, now))?;
-        let mut messages: Vec<_> = update.into_iter().collect();
-        messages.push(match trigger {
+        let mut messages = vec![match trigger {
             h::Trigger::User { prompt, images } => {
                 let (prompt, images) = self.normalize_images(prompt, images).await?;
                 self.user(&prompt, images.as_deref())
             }
             h::Trigger::Custom { message } => message,
-        });
+        }];
+        let (model, thinking) = self.agent.selection();
+        opts.model = Some((&model).into());
+        let update = self
+            .agent
+            .read_messages(|history| prompt::patch(&opts, history, now))?;
+        if let Some(update) = update {
+            messages.insert(0, update);
+        }
         messages.append(&mut self.pending.lock().unwrap().next_turn);
         messages.extend(returned.into_iter().map(|m| self.custom(m)));
         *self.run_options.lock().unwrap() = Some(opts);
         self.flush_custom()?;
-        let (model, thinking) = self.agent.selection();
         {
             let mut t = self.transcript.lock().unwrap();
             if let Some(level) = t.get_branch(None).into_iter().rev().find_map(|e| {

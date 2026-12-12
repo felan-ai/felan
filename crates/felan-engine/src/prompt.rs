@@ -75,6 +75,18 @@ pub fn sections(o: &PromptOptions) -> Result<IndexMap<String, String>, String> {
         lines.push("</available_skills>".into());
         parts.insert("skills".into(), lines.join("\n"));
     }
+    if let Some(model) = &o.model {
+        let provider = &model.provider;
+        let details = if model.name == model.id {
+            format!("provider: {provider}")
+        } else {
+            format!("id: {}, provider: {provider}", model.id)
+        };
+        parts.insert(
+            "model".into(),
+            format!("You are powered by the model {} ({details}).", model.name),
+        );
+    }
     parts.insert("cwd".into(), o.cwd.replace('\\', "/"));
     for (name, value) in &o.sections {
         if name == "preamble"

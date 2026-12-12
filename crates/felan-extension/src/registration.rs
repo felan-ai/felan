@@ -1,7 +1,8 @@
 use crate::{
-    Result, Runner,
+    PendingNamespace, PendingNamespaceCompletion, Result, Runner,
     config::*,
     hooks::{CustomMessage, SessionShutdown},
+    pending_namespaces::PendingNamespaces,
     runner::Handlers,
     services::*,
     ui::*,
@@ -258,6 +259,7 @@ pub struct Registration {
 pub(crate) struct Group {
     pub(crate) providers: Mutex<crate::providers::ProviderList>,
     pub(crate) bus: Weak<crate::named_events::EventBus>,
+    pending_namespaces: PendingNamespaces,
     pub path: String,
     pub handlers: Mutex<Handlers>,
     tools: Mutex<IndexMap<String, RegisteredTool>>,
@@ -269,6 +271,25 @@ pub(crate) struct Group {
 impl Registration {
     pub(crate) fn group(&self) -> Result<Arc<Group>> {
         self.owner.upgrade().ok_or_else(||"This extension ctx is stale after session replacement or reload. Do not use a captured pi or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().".into())
+    }
+    pub fn register_pending_namespace(
+        &self,
+        namespace: ToolNamespace,
+    ) -> Result<PendingNamespaceCompletion> {
+        Ok(PendingNamespaceCompletion::register(
+            &self.group()?.pending_namespaces,
+            namespace,
+        ))
+    }
+    pub fn pending_namespaces(&self) -> Result<Vec<PendingNamespace>> {
+        Ok(self
+            .group()?
+            .pending_namespaces
+            .lock()
+            .unwrap()
+            .values()
+            .cloned()
+            .collect())
     }
     pub fn register_tool(&self, tool: Arc<dyn AgentTool>, metadata: ToolMetadata) -> Result<()> {
         let g = self.group()?;
@@ -436,6 +457,7 @@ impl Runner {
     }
     fn insert_group(&mut self, mut g: Group) -> Registration {
         g.bus = Arc::downgrade(&self.bus);
+        g.pending_namespaces = self.pending_namespaces.clone();
         let g = Arc::new(g);
         let r = Registration {
             owner: Arc::downgrade(&g),
