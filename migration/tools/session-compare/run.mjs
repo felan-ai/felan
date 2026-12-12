@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFi
 import { dirname, join, relative } from 'node:path';
 import { capture, keepCapture } from './capture.mjs';
 import { cases, scenarioDirectories } from './isolation.mjs';
-import { differences, comparisonNormalizationRules } from './normalize.mjs';
+import { differences, comparisonNormalizationRules, portablePiMessagesStacks } from './normalize.mjs';
 import { legacyFixtureMetadata } from './fixture-metadata.mjs';
 
 const [mode, flag, arg, ...extra] = process.argv.slice(2);
@@ -74,7 +74,9 @@ for (const id of scenarios) {
   }
 }
 if (!process.exitCode && pending.size) {
-  for (const [id, files] of pending) {
+  for (const [id, captured] of pending) {
+    // A stack in a stored provider failure names the checkout. A tracked reference must not.
+    const files = portablePiMessagesStacks(captured);
     for (const [name, text] of Object.entries(files)) {
       const path = join(root, id, name);
       mkdirSync(dirname(path), { recursive: true });

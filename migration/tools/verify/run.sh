@@ -65,7 +65,6 @@ if has tools; then
 fi
 
 if has session; then
-  K12=k12-classifier-error,k12-classifier-offered,k12-classifier-unavailable,k12-image-list,k12-image-offered
   for side in rust ts; do
     echo "== session recordings, $side daemon $(date +%T) load $(load)"
     total=0
@@ -73,7 +72,6 @@ if has session; then
       wait_gone "session-compare/run.mjs\|session-cases/" 240
       if [ $side = rust ]; then a="--daemon-cmd $D"; else a="--daemon ts"; fi
       if [ $h = m1 ]; then node migration/tools/session-compare/run.mjs compare $a > $O/session-$side-$h.log 2>&1
-      elif [ $h = k12 ]; then FELAN_COMPARE_HOST=k12 FELAN_COMPARE_ONLY=$K12 node migration/tools/session-compare/run.mjs compare $a > $O/session-$side-$h.log 2>&1
       elif [ $h = k18 ]; then FELAN_COMPARE_HOST=k18 PI_OFFLINE=1 node migration/tools/session-compare/run.mjs compare $a > $O/session-$side-$h.log 2>&1
       elif [ $h = k15 ] || [ $h = k19 ] || [ $h = k20 ]; then node migration/session-cases/$h/record.mjs compare $a > $O/session-$side-$h.log 2>&1
       else FELAN_COMPARE_HOST=$h node migration/tools/session-compare/run.mjs compare $a > $O/session-$side-$h.log 2>&1; fi
