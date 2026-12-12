@@ -6,16 +6,20 @@ use tokio_tungstenite::tungstenite::Error as WebSocketError;
 async fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
     let url = args.next().ok_or("Missing loopback URL")?;
-    let reject = match args.next().as_deref() {
+    let mode = args.next();
+    let url = reqwest::Url::parse(&url)?;
+    let limit = Duration::from_secs(5);
+    if mode.as_deref() == Some("public") {
+        return public(url, limit).await;
+    }
+    let reject = match mode.as_deref() {
         Some("reject") => true,
         Some("accept") => false,
-        _ => return Err("Expected accept or reject".into()),
+        _ => return Err("Expected accept, reject or public".into()),
     };
-    let url = reqwest::Url::parse(&url)?;
     if url.host_str() != Some("127.0.0.1") {
-        return Err("The probe only accepts 127.0.0.1".into());
+        return Err("The probe only accepts 127.0.0.1 unless the mode is public".into());
     }
-    let limit = Duration::from_secs(5);
     match url.scheme() {
         "https" => {
             let response = http_client_builder()
@@ -52,5 +56,29 @@ async fn main() -> Result<(), Box<dyn Error>> {
         }
         _ => return Err("The probe only accepts HTTPS or WSS".into()),
     }
+    Ok(())
+}
+
+/// A handshake with a public host and the system's trust, by hand: prints the status the host
+/// answers with. Any HTTP status means the certificate chain was accepted.
+async fn public(url: reqwest::Url, limit: Duration) -> Result<(), Box<dyn Error>> {
+    let status = match url.scheme() {
+        "https" => http_client_builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(limit)
+            .build()?
+            .get(url.clone())
+            .send()
+            .await?
+            .status()
+            .as_u16(),
+        "wss" => match tokio::time::timeout(limit, connect_websocket(url.as_str(), None)).await? {
+            Ok((_, response)) => response.status().as_u16(),
+            Err(WebSocketError::Http(response)) => response.status().as_u16(),
+            Err(error) => return Err(error.into()),
+        },
+        _ => return Err("The probe only accepts HTTPS or WSS".into()),
+    };
+    println!("{} {status}", url.host_str().unwrap_or_default());
     Ok(())
 }
