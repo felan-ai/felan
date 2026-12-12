@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 166 |
+| Defects of the Rust port | 167 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 58 |
 
@@ -35,7 +35,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-ext-insights` | 1 | 0 | 0 |
 | `felan-ext-mcp` | 2 | 0 | 0 |
 | `felan-ext-memory` | 8 | 2 | 2 |
-| `felan-ext-powerline` | 1 | 0 | 1 |
+| `felan-ext-powerline` | 2 | 0 | 1 |
 | `felan-ext-prewalk` | 1 | 0 | 0 |
 | `felan-ext-tasks` | 1 | 0 | 0 |
 | `felan-extension` | 2 | 0 | 0 |
@@ -1889,6 +1889,17 @@ The larger part of the sweep's rise was not the store: with the driver slowed to
 | Cause | The first part ported the accepted path of a steer and the error text without the reset. |
 | Fix | In `76a29ee5`. |
 | Held by | The provider's recorded cases for a rejected steer and for a rate limit. |
+
+### R-167 Powerline published a finished lookup twice when it finished during a publication
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12, on the copy of the user's store: after a client attached, about 700 of 800 stored root sessions got 25 notifications from the Rust daemon and 16 from the original. The views of the two showed the subscription segment once more in the Rust daemon, with an error and `loading` still set. Present since the Powerline port. No synthetic store had shown it, because the usage lookup has to fail while the first block is still being published, which happens without a network. |
+| Where | `crates/felan-ext-powerline/src/lib.rs` (the worker loop) |
+| Symptom | One block of nine presentation updates more for each attachment of a root: the view and eight statuses, with the same values apart from the `loading` flag. A client redraws its footer once more. |
+| Cause | The original's publisher runs one publication at a time and keeps only the latest waiting state, so a result that arrives while it is busy is shown once, in its last state. The Rust worker took finished jobs after its publication, and for a subscription result published the committed state and then, with `loading` cleared, again. |
+| Fix | In the commit before the one of this entry: a job that was finished when a publication ended is applied together with the clearing of `loading`. A result that arrives while the worker waits is still published in both states, as the original does. |
+| Held by | `subscription_completion_during_publication_skips_the_intermediate_state` and `subscription_completion_while_idle_publishes_both_states`, which hold the lookup at a gate, and the two recorded cases of `migration/session-cases/k49`. |
 
 ## Bugs of the TypeScript original found while porting
 
