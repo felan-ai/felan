@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { zstdCompressSync } from 'node:zlib';
 import { boundedText } from '../../../apps/daemon/dist/daemon/projection.js';
 import { canonicalRequestPayload } from '../../../packages/session-protocol/dist/requests.js';
@@ -13,10 +14,11 @@ const llamaModulePath = 'apps/felan/dist/providers/llama/extension.js';
 const inlineLlamaSource = '<inline:@felan-ai/felan/providers/llama>';
 const captureMetadata = files => files['fixture.json'] === undefined
   ? rules.legacyFixture : JSON.parse(files['fixture.json']);
-const llamaSource = ({ checkout = rules.legacyCheckout }) => {
+const captureCheckout = ({ checkout = rules.legacyCheckout }) => {
   assert(isAbsolute(checkout) && resolve(checkout) === checkout, 'Invalid fixture checkout');
-  return boundedText(join(checkout, llamaModulePath), 128);
+  return checkout;
 };
+const llamaSource = metadata => boundedText(join(captureCheckout(metadata), llamaModulePath), 128);
 function* llamaCommands(frame) {
   const catalog = frame?.outcome === 'accepted' ? frame.result?.snapshot?.catalog
     : frame?.change?.type === 'catalog.updated' ? frame.change.catalog : undefined;
@@ -203,8 +205,9 @@ export const comparisonNormalizationRules = [
   'normalization: Chrome ownership warnings and browser_authorize tool results must match the capture platform',
   'normalization: Linux foreground shell launch times distinguish the verified pending and started phases',
   'normalization: Powerline context estimates at attach must match the captured memory-only transcript before replacing its fixture path',
-  'normalization: Pi Messages tool-addition timestamps must match a system message recorded since the first prompt',
+  'normalization: Pi Messages tool-addition, user, assistant and tool result clocks must match the session transcript and fit within the capture',
   'normalization: stored Pi Messages response failure URLs must match the recorded loopback provider port',
+  'normalization: stored Pi Messages response failure detail clocks must fit between the first prompt and the failure',
 ];
 
 const codemodeWallTime = text => typeof text === 'string'
@@ -257,41 +260,83 @@ function chromeToolContent(content, type, expected) {
     ? { ...item, text: portableChromeToolResult } : item);
 }
 
-function piMessagesProviderBody(body, updatesBySession) {
+const isPiMessagesRequest = row => row.method === 'POST' && row.path === '/v1/messages' && row.headers?.accept === 'text/event-stream';
+
+function piMessagesProviderBody(body, messagesBySession) {
   let request;
   try { request = JSON.parse(body); } catch { return body; }
-  const toolUpdates = updatesBySession.get(request?.options?.sessionId);
+  const recorded = messagesBySession.get(request?.options?.sessionId);
   const messages = request?.context?.messages;
-  if (!toolUpdates || typeof request?.model !== 'string' || !Array.isArray(messages) || JSON.stringify(request) !== body) return body;
+  if (!recorded || typeof request?.model !== 'string' || !Array.isArray(messages) || JSON.stringify(request) !== body) return body;
   for (const message of messages) {
-    if (message?.role === 'system' && toolUpdates.has(JSON.stringify(message))) message.timestamp = '<pi-tool-addition-time>';
+    const timedDuration = recorded.get(JSON.stringify(message));
+    if (timedDuration === undefined) continue;
+    message.timestamp = message.role === 'system' ? '<pi-tool-addition-time>' : '<pi-message-time>';
+    if (timedDuration) message.durationMs = '<elapsed-ms>';
   }
   return JSON.stringify(request);
 }
 
-function portablePiMessagesFailure(entry, expectedUrl) {
+function* piMessagesFailureDiagnostics(entry) {
   const message = entry?.type === 'message' ? entry.message : undefined;
   if (message?.role !== 'assistant' || message.api !== 'pi-messages' || message.stopReason !== 'error' ||
     typeof message.provider !== 'string' || typeof message.model !== 'string' || !Array.isArray(message.diagnostics)) return;
   for (const diagnostic of message.diagnostics) {
     const details = diagnostic?.details;
-    if (diagnostic?.type === 'pi_messages_response_failure' && details?.version === 1 && details.url === expectedUrl &&
+    if (diagnostic?.type === 'pi_messages_response_failure' && details?.version === 1 &&
       details.provider === message.provider && details.model === message.model) {
-      details.url = 'http://127.0.0.1:<fixture-provider-port>/v1/messages';
+      yield diagnostic;
     }
   }
 }
 
-function portableProvider(text, original, fixture, piToolUpdates) {
+function transcriptTime(row) {
+  return typeof row.timestamp === 'string' && iso.test(row.timestamp) ? Date.parse(row.timestamp) : NaN;
+}
+
+function portablePiMessagesFailure(entry, expectedUrl, firstPrompt) {
+  for (const { details, timestamp } of piMessagesFailureDiagnostics(entry)) {
+    if (details.url !== expectedUrl) continue;
+    details.url = 'http://127.0.0.1:<fixture-provider-port>/v1/messages';
+    const messageTime = entry.message.timestamp;
+    if (epochMs(details.timestampMs) && epochMs(messageTime) && epochMs(timestamp) &&
+      firstPrompt <= details.timestampMs && details.timestampMs <= messageTime && messageTime <= timestamp && timestamp <= transcriptTime(entry)) {
+      details.timestampMs = '<pi-response-failure-time>';
+    }
+  }
+}
+
+export function portablePiMessagesStacks(files) {
+  const prefix = pathToFileURL(`${captureCheckout(captureMetadata(files))}/`).href;
+  const result = { ...files };
+  for (const [file, text] of Object.entries(files)) {
+    if (!/^transcripts\/\d+\.jsonl$/.test(file) || !text.includes('pi_messages_response_failure')) continue;
+    result[file] = text.split('\n').map(line => {
+      if (!line.includes('pi_messages_response_failure')) return line;
+      const entry = JSON.parse(line);
+      if (JSON.stringify(entry) !== line) return line;
+      for (const { error } of piMessagesFailureDiagnostics(entry)) {
+        if (typeof error?.stack !== 'string') continue;
+        error.stack = error.stack.replace(/^([ \t]+at (?:[^()\n]+ \()?)(file:\/\/[^()\s]+)(:\d+:\d+\)?)$/gm,
+          (match, at, url, location) => url.startsWith(prefix)
+            ? `${at}file:///fixture-checkout/${url.slice(prefix.length)}${location}` : match);
+      }
+      return JSON.stringify(entry);
+    }).join('\n');
+  }
+  return result;
+}
+
+function portableProvider(text, original, fixture, piMessages) {
   const originals = original.split('\n');
   return text.split('\n').map((line, index) => {
     const chrome = fixture.chromeToolResult !== undefined && line.includes(fixture.chromeUnavailable);
-    const pi = piToolUpdates.size > 0 && line.includes('\\"toolsAdded\\"');
+    const pi = piMessages.size > 0 && line.includes('\\"context\\"');
     if (!pi && !chrome && !line.includes(fixture.root) && !line.includes('Wall time ')) return line;
     const row = JSON.parse(line);
     if (JSON.stringify(row) !== line || typeof row.body !== 'string') return line;
-    let body = pi && row.method === 'POST' && row.path === '/v1/messages' && row.headers?.accept === 'text/event-stream'
-      ? piMessagesProviderBody(row.body, piToolUpdates) : row.body;
+    let body = pi && isPiMessagesRequest(row)
+      ? piMessagesProviderBody(row.body, piMessages) : row.body;
     body = codemodeProviderBody(portableJsonPaths(body, fixture));
     if (chrome && row.path === '/v1/chat/completions') body = chromeProviderBody(body, fixture.chromeToolResult);
     if (row.body === body) return line;
@@ -312,9 +357,10 @@ export function normalized(files, { portableShellTimes = false } = {}) {
     files = { ...files, 'platform-http.jsonl': hostName(files['platform-http.jsonl']) };
   }
   const ids = new Map(), entries = new Map(), requests = new Map();
-  const codemodeCalls = new Map(), firstPrompts = new Map(), piToolUpdates = new Map();
+  const codemodeCalls = new Map(), firstPrompts = new Map(), transcriptPrompts = new Map(), piMessages = new Map();
   const fixtureJson = raw => portableJsonPaths(raw, fixture);
   const providerRequests = lines(files['provider-requests.jsonl']);
+  const hasPiMessages = providerRequests.some(isPiMessagesRequest);
   const fallbackSizes = fallbackRequestSizes(providerRequests, fixtureJson);
   const estimates = new Map();
   const projections = new Map(), providerProjections = new Map();
@@ -359,14 +405,20 @@ export function normalized(files, { portableShellTimes = false } = {}) {
     const rows = lines(files[file]);
     const transcriptSession = file.startsWith('transcripts/') && rows[0]?.type === 'session' ? rows[0].id : undefined;
     const firstPrompt = firstPrompts.get(transcriptSession);
+    if (firstPrompt !== undefined) transcriptPrompts.set(file, firstPrompt);
     for (const row of rows) {
       if (/^[a-f0-9]{8}$/.test(row.id) && !entries.has(row.id)) entries.set(row.id, `<entry:${entries.size + 1}>`);
       const m = row.message;
-      if (firstPrompt !== undefined && row.type === 'message' && m?.role === 'system' &&
-        Array.isArray(m.toolsAdded) && m.toolsAdded.length > 0 && epochMs(m.timestamp) &&
-        m.timestamp >= firstPrompt && m.timestamp <= Date.parse(row.timestamp)) {
-        if (!piToolUpdates.has(transcriptSession)) piToolUpdates.set(transcriptSession, new Set());
-        piToolUpdates.get(transcriptSession).add(JSON.stringify(m));
+      if (hasPiMessages && firstPrompt !== undefined && row.type === 'message' && epochMs(m?.timestamp) && m.timestamp >= firstPrompt) {
+        const assistant = m.role === 'assistant' && m.api === 'pi-messages', toolResult = m.role === 'toolResult';
+        const toolAddition = m.role === 'system' && Array.isArray(m.toolsAdded) && m.toolsAdded.length > 0;
+        const savedAt = transcriptTime(row);
+        if ((assistant || toolResult || toolAddition || m.role === 'user') && m.timestamp <= savedAt) {
+          const timedDuration = (assistant || toolResult) && Number.isSafeInteger(m.durationMs) &&
+            m.durationMs >= 0 && m.durationMs <= savedAt - firstPrompt;
+          if (!piMessages.has(transcriptSession)) piMessages.set(transcriptSession, new Map());
+          piMessages.get(transcriptSession).set(JSON.stringify(m), timedDuration);
+        }
       }
       if (m?.role === 'toolResult' && m.toolName === 'codemode' && typeof m.toolCallId === 'string' && rows[0]?.type === 'session') {
         const session = rows[0].id;
@@ -580,7 +632,7 @@ export function normalized(files, { portableShellTimes = false } = {}) {
           return line;
         }).join('\n');
       }
-      result[file] = portableProvider(compared, raw, fixture, piToolUpdates);
+      result[file] = portableProvider(compared, raw, fixture, piMessages);
       continue;
     }
     if (file.startsWith('memory/') && file.endsWith('.md')) {
@@ -588,7 +640,9 @@ export function normalized(files, { portableShellTimes = false } = {}) {
       continue;
     }
     const fn = (v) => {
-      if (fixture.piMessagesUrl && /^transcripts\/\d+\.jsonl$/.test(file)) portablePiMessagesFailure(v, fixture.piMessagesUrl);
+      if (fixture.piMessagesUrl && /^transcripts\/\d+\.jsonl$/.test(file)) {
+        portablePiMessagesFailure(v, fixture.piMessagesUrl, transcriptPrompts.get(file));
+      }
       if (file === 'server-frames.jsonl') {
         const snapshot = v.frame?.result?.snapshot;
         const attach = requests.get(v.frame?.re);

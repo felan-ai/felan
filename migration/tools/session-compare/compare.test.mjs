@@ -8,7 +8,7 @@ import { constants, zstdCompressSync, zstdDecompressSync } from 'node:zlib';
 const built = ['../../../packages/session-protocol/dist/requests.js', '../../../apps/daemon/dist/daemon/ipc.js'].every(
   (path) => existsSync(new URL(path, import.meta.url)),
 );
-const { differences, applyDeclared, normalized } = built ? await import('./normalize.mjs') : {};
+const { differences, applyDeclared, normalized, portablePiMessagesStacks } = built ? await import('./normalize.mjs') : {};
 const options = { skip: built ? false : 'The TypeScript dist is missing' };
 
 const refs = new URL('../../session-cases/reference/', import.meta.url);
@@ -242,18 +242,22 @@ test('portable provider paths preserve the suffix, spelling of other bytes and c
   assert(differences(mac, { ...linux, [provider]: jsonLine(row) }).some(d => d.startsWith(`${provider}:`)));
 });
 
+function promptAt(session, start) {
+  const time = start.toString(16).padStart(12, '0');
+  const id = `${time.slice(0, 8)}-${time.slice(8)}-7000-8000-000000000001`;
+  return jsonLine({ frame: { id, op: 'prompt', session, params: {} } });
+}
+
 test('Pi Messages replaces only a recorded tool-addition time within the capture', options, () => {
   const provider = 'provider-requests.jsonl', transcript = 'transcripts/1.jsonl';
   const session = 'c0de0000-c0de-4c0d-8000-000000000001';
   const now = Date.parse('2026-12-12T12:00:00.000Z');
   function capture(start, { offset = 1, skew = 0, path = '/v1/messages', toolsAdded = [{ name: 'read' }], other = 0,
     sessionId = session } = {}) {
-    const time = start.toString(16).padStart(12, '0');
-    const id = `${time.slice(0, 8)}-${time.slice(8)}-7000-8000-000000000001`;
     const entry = { role: 'system', content: '', timestamp: start + offset, toolsAdded };
     const messages = [{ ...entry, timestamp: entry.timestamp + skew }, { role: 'user', content: 'Keep this clock.', timestamp: now + other }];
     return {
-      'client-frames.jsonl': jsonLine({ frame: { id, op: 'prompt', session, params: {} } }),
+      'client-frames.jsonl': promptAt(session, start),
       [transcript]: jsonLine({ type: 'session', id: session }) +
         jsonLine({ type: 'message', timestamp: new Date(start + 2).toISOString(), message: entry }),
       [provider]: jsonLine({ method: 'POST', path, headers: { accept: 'text/event-stream' },
@@ -271,6 +275,39 @@ test('Pi Messages replaces only a recorded tool-addition time within the capture
   const row = JSON.parse(right[provider]);
   row.body += ' ';
   assert(differences(left, { ...right, [provider]: jsonLine(row) }).some(d => d.startsWith(`${provider}:`)));
+});
+
+test('Pi Messages history clocks require exact same-session copies made during the capture', options, () => {
+  const provider = 'provider-requests.jsonl', transcript = 'transcripts/1.jsonl';
+  const session = 'c0de0000-c0de-4c0d-8000-000000000001', now = Date.parse('2026-12-12T12:00:00.000Z');
+  function capture(start, { change, requestOnly, index = 0 } = {}) {
+    const messages = [
+      { role: 'user', content: 'hello', timestamp: start + 1 },
+      { role: 'assistant', api: 'pi-messages', content: [], timestamp: start + 2, durationMs: start === now ? 5 : 6 },
+      { role: 'toolResult', content: [], timestamp: start + 9, durationMs: start === now ? 1 : 2 },
+    ];
+    if (change) Object.assign(messages[index], change);
+    const rows = messages.map(message => jsonLine({ type: 'message', timestamp: new Date(start + 10).toISOString(), message }));
+    if (requestOnly) Object.assign(messages[index], requestOnly);
+    return {
+      'client-frames.jsonl': promptAt(session, start),
+      [transcript]: jsonLine({ type: 'session', id: session }) + rows.join(''),
+      [provider]: jsonLine({ method: 'POST', path: '/v1/messages', headers: { accept: 'text/event-stream' },
+        body: JSON.stringify({ model: 'fixture-radius', context: { messages }, options: { sessionId: session } }) }),
+    };
+  }
+  const left = capture(now), later = now + 100;
+  assert.deepEqual(differences(left, capture(later)), []);
+  for (const change of [{ timestamp: later - 1 }, { timestamp: later + 11 }]) {
+    for (const index of [0, 1, 2]) assert(differences(left, capture(later, { index, change })).some(d => d.startsWith(`${provider}:`)));
+  }
+  for (const [index, change] of [[1, { durationMs: 11 }], [2, { durationMs: -1 }], [0, { content: 'wrong text' }],
+    [1, { api: 'anthropic-messages' }]]) {
+    assert(differences(left, capture(later, { index, change })).some(d => d.startsWith(`${provider}:`)));
+  }
+  for (const [index, requestOnly] of [[0, { timestamp: later + 2 }], [1, { durationMs: 5 }], [2, { timestamp: later + 8 }]]) {
+    assert(differences(left, capture(later, { index, requestOnly })).some(d => d.startsWith(`${provider}:`)));
+  }
 });
 
 test('Pi Messages replaces only the fixture port in a stored response failure URL', options, () => {
@@ -294,6 +331,51 @@ test('Pi Messages replaces only the fixture port in a stored response failure UR
   }
   const exportOf = files => ({ 'fixture.json': files['fixture.json'], 'exports/session.jsonl': files[transcript] });
   assert(differences(exportOf(left), exportOf(right)).some(d => d.startsWith('exports/session.jsonl:')));
+});
+
+test('Pi Messages replaces only an in-capture detail clock in a recorded response failure', options, () => {
+  const transcript = 'transcripts/1.jsonl', session = 'c0de0000-c0de-4c0d-8000-000000000001';
+  const now = Date.parse('2026-12-12T12:00:00.000Z');
+  function capture(start, { timestampMs = start + 2, diagnosticTime = start + 4, providerPort = 31000 } = {}) {
+    const details = { version: 1, provider: 'radius', model: 'fixture-radius', url: 'http://127.0.0.1:31000/v1/messages', timestampMs };
+    const message = { role: 'assistant', api: 'pi-messages', provider: 'radius', model: 'fixture-radius', stopReason: 'error',
+      timestamp: start + 3, diagnostics: [{ type: 'pi_messages_response_failure', timestamp: diagnosticTime, details }] };
+    return {
+      'fixture.json': jsonLine({ root: macFixture, uid: 501, providerPort }),
+      'client-frames.jsonl': promptAt(session, start),
+      [transcript]: jsonLine({ type: 'session', id: session }) +
+        jsonLine({ type: 'message', timestamp: new Date(start + 5).toISOString(), message }),
+    };
+  }
+  const left = capture(now), later = now + 100;
+  assert.deepEqual(differences(left, capture(later)), []);
+  for (const change of [{ timestampMs: later - 1 }, { timestampMs: later + 4 }, { timestampMs: String(later + 2) },
+    { diagnosticTime: later + 2 }, { diagnosticTime: later + 6 }, { providerPort: 31001 }]) {
+    assert.match(normalized(capture(later, change))[transcript], /"timestampMs":"?\d/);
+    assert(differences(left, capture(later, change)).some(d => d.startsWith(`${transcript}:`)));
+  }
+});
+
+test('Pi Messages reference stacks replace only the captured checkout URL in frames', options, () => {
+  const transcript = 'transcripts/1.jsonl', checkout = '/var/fictional/checkout with spaces';
+  const location = 'file:///var/fictional/checkout%20with%20spaces';
+  const stack = `Error: ${location}/text\n    at named (${location}/node_modules/pi.js:10:2)\n` +
+    `    at ${location}/node_modules/pi.js:12:8\n    at ${location}-other/tool.js:3:9`;
+  const error = { message: 'A response failed.', stack };
+  const files = {
+    'fixture.json': jsonLine({ root: macFixture, uid: 501, checkout }),
+    [transcript]: jsonLine({ type: 'message', message: { role: 'assistant', api: 'pi-messages', provider: 'radius', model: 'm',
+      stopReason: 'error', diagnostics: [
+        { type: 'pi_messages_response_failure', details: { version: 1, provider: 'radius', model: 'm' }, error },
+        { type: 'another_failure', error },
+      ] } }),
+  };
+  const portable = portablePiMessagesStacks(files);
+  const [pi, other] = JSON.parse(portable[transcript]).message.diagnostics;
+  assert.equal(pi.error.stack, stack.replaceAll(`${location}/node_modules/`, 'file:///fixture-checkout/node_modules/'));
+  assert.deepEqual(other.error, error);
+  assert.equal(portable['fixture.json'], files['fixture.json']);
+  assert.deepEqual(differences(files, portable), []);
 });
 
 test('fixture-dependent request sizes are checked against the exact canonical request', options, async () => {

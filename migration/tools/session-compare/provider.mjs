@@ -371,7 +371,8 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     http.closeAllConnections();
   }
   try {
-    const origin = `http://127.0.0.1:${http.address().port}`;
+    i.providerPort = http.address().port;
+    const origin = `http://127.0.0.1:${i.providerPort}`;
     if (proxy) tunnel = await proxyFixture(origin, serve);
     const credentials = {};
     const providers = Object.fromEntries(Object.entries(configs).map(([name, config]) => {
