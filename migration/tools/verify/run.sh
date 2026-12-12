@@ -109,6 +109,8 @@ if has extra; then
   x tui-history-root-rust-daemon node migration/tools/tui-compare/scenarios/history/run.mjs compare $C $D
   x tui-logs-ts-daemon env FELAN_TUI_RUST_CLIENT=$C node migration/tools/tui-compare/scenarios/logs/run.mjs --clients ts,rust --pair ts,ts
   x tui-logs-own-daemon env FELAN_TUI_RUST_CLIENT=$C node migration/tools/tui-compare/scenarios/logs/run.mjs --clients ts,rust --pair ts,rust
+  /opt/homebrew/bin/cargo build --locked -p felan-tls --features websocket --example tls-probe > $O/tls-probe-build.log 2>&1
+  x tls-probe packaging/tls.sh $CARGO_TARGET_DIR/debug/examples/tls-probe native
   echo "cases with their own runner: $xfail failed"
 fi
 
