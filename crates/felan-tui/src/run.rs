@@ -157,13 +157,13 @@ async fn run(
                 .map_err(Clone::clone),
         )
     }))?;
-    let mut warnings = preferences.warnings.clone();
-    warnings.extend_from_slice(themes.warnings());
+    let mut warnings = themes.warnings().to_vec();
     if let Err(message) = themes.validate(themes.value()) {
         warnings.push(format!(
             "{message} The saved name is retained; displaying felan-dark until corrected."
         ));
     }
+    warnings.extend_from_slice(&preferences.warnings);
     let preferences = Rc::new(RefCell::new(preferences));
     let themes = Rc::new(RefCell::new(themes));
     let theme: ThemeSource = Rc::new({
@@ -216,8 +216,8 @@ async fn run(
     if !options.initial_draft.is_empty() {
         screen.set_draft(&options.initial_draft);
     }
-    for warning in warnings {
-        controller.announce(warning, NoteLevel::Warning);
+    if !warnings.is_empty() {
+        controller.set_notice(warnings.join("\n"));
     }
     screen.apply_preferences(context.preferences.borrow().values())?;
     screen.update(context.preferences.borrow().values());

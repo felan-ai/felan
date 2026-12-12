@@ -710,6 +710,908 @@
         "fullscreenWheelScrollLines": "auto"
       },
       "warnings": []
+    },
+    {
+      "name": "legacy-keybindings-trailing-comma",
+      "legacy": {
+        "felanTui": {
+          "keybindings": {
+            "app.model.select": "f6"
+          }
+        }
+      },
+      "keybindingsFile": "{\"app.exit\":\"ctrl+x\",}",
+      "values": {
+        "presentation": {
+          "askUser": {
+            "displayMode": "inline",
+            "singleSelectLayout": "auto",
+            "overlayToggleKey": "alt+o",
+            "commentToggleKey": "ctrl+g"
+          },
+          "tasks": {
+            "displayMode": "inline"
+          },
+          "promptHistory": {
+            "displayMode": "inline"
+          },
+          "contextView": {
+            "displayMode": "inline"
+          },
+          "powerline": {
+            "style": "minimal",
+            "charset": "text",
+            "autoWrap": true,
+            "padding": 1,
+            "lines": [
+              {
+                "segments": {
+                  "directory": {
+                    "enabled": true,
+                    "style": "fish"
+                  },
+                  "git": {
+                    "enabled": true,
+                    "showSha": false
+                  },
+                  "savings": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "context": {
+                    "enabled": true,
+                    "displayStyle": "text",
+                    "showTokensOnly": true
+                  },
+                  "session": {
+                    "enabled": true,
+                    "type": "cost"
+                  },
+                  "subscription": {
+                    "enabled": true,
+                    "showProviderName": false,
+                    "showReset": true
+                  },
+                  "model": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "status": {
+                    "enabled": true
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "theme": "felan-dark",
+        "hideThinking": false,
+        "showImages": true,
+        "imageWidthCells": 60,
+        "outputPad": 1,
+        "toolDisplay": "grouped",
+        "keybindings": {
+          "app.model.select": "f6"
+        },
+        "hardwareCursor": false,
+        "clearOnShrink": false,
+        "terminalProgress": false,
+        "editorPadding": 1,
+        "autocompleteMaxVisible": 5,
+        "mermaid": "streaming",
+        "quietStartup": false,
+        "fullscreenScrollbar": "auto",
+        "fullscreenCopyOnSelect": true,
+        "fullscreenWheelScrollLines": "auto"
+      },
+      "warnings": [
+        "Invalid legacy display preferences were skipped; valid preferences were retained."
+      ]
+    },
+    {
+      "name": "legacy-keybindings-array",
+      "keybindingsFile": "[\"ctrl+x\"]",
+      "values": {
+        "presentation": {
+          "askUser": {
+            "displayMode": "inline",
+            "singleSelectLayout": "auto",
+            "overlayToggleKey": "alt+o",
+            "commentToggleKey": "ctrl+g"
+          },
+          "tasks": {
+            "displayMode": "inline"
+          },
+          "promptHistory": {
+            "displayMode": "inline"
+          },
+          "contextView": {
+            "displayMode": "inline"
+          },
+          "powerline": {
+            "style": "minimal",
+            "charset": "text",
+            "autoWrap": true,
+            "padding": 1,
+            "lines": [
+              {
+                "segments": {
+                  "directory": {
+                    "enabled": true,
+                    "style": "fish"
+                  },
+                  "git": {
+                    "enabled": true,
+                    "showSha": false
+                  },
+                  "savings": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "context": {
+                    "enabled": true,
+                    "displayStyle": "text",
+                    "showTokensOnly": true
+                  },
+                  "session": {
+                    "enabled": true,
+                    "type": "cost"
+                  },
+                  "subscription": {
+                    "enabled": true,
+                    "showProviderName": false,
+                    "showReset": true
+                  },
+                  "model": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "status": {
+                    "enabled": true
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "theme": "felan-dark",
+        "hideThinking": false,
+        "showImages": true,
+        "imageWidthCells": 60,
+        "outputPad": 1,
+        "toolDisplay": "grouped",
+        "keybindings": {},
+        "hardwareCursor": false,
+        "clearOnShrink": false,
+        "terminalProgress": false,
+        "editorPadding": 1,
+        "autocompleteMaxVisible": 5,
+        "mermaid": "streaming",
+        "quietStartup": false,
+        "fullscreenScrollbar": "auto",
+        "fullscreenCopyOnSelect": true,
+        "fullscreenWheelScrollLines": "auto"
+      },
+      "warnings": [
+        "Invalid legacy display preferences were skipped; valid preferences were retained."
+      ]
+    },
+    {
+      "name": "legacy-keybindings-null",
+      "keybindingsFile": "null",
+      "values": {
+        "presentation": {
+          "askUser": {
+            "displayMode": "inline",
+            "singleSelectLayout": "auto",
+            "overlayToggleKey": "alt+o",
+            "commentToggleKey": "ctrl+g"
+          },
+          "tasks": {
+            "displayMode": "inline"
+          },
+          "promptHistory": {
+            "displayMode": "inline"
+          },
+          "contextView": {
+            "displayMode": "inline"
+          },
+          "powerline": {
+            "style": "minimal",
+            "charset": "text",
+            "autoWrap": true,
+            "padding": 1,
+            "lines": [
+              {
+                "segments": {
+                  "directory": {
+                    "enabled": true,
+                    "style": "fish"
+                  },
+                  "git": {
+                    "enabled": true,
+                    "showSha": false
+                  },
+                  "savings": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "context": {
+                    "enabled": true,
+                    "displayStyle": "text",
+                    "showTokensOnly": true
+                  },
+                  "session": {
+                    "enabled": true,
+                    "type": "cost"
+                  },
+                  "subscription": {
+                    "enabled": true,
+                    "showProviderName": false,
+                    "showReset": true
+                  },
+                  "model": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "status": {
+                    "enabled": true
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "theme": "felan-dark",
+        "hideThinking": false,
+        "showImages": true,
+        "imageWidthCells": 60,
+        "outputPad": 1,
+        "toolDisplay": "grouped",
+        "keybindings": {},
+        "hardwareCursor": false,
+        "clearOnShrink": false,
+        "terminalProgress": false,
+        "editorPadding": 1,
+        "autocompleteMaxVisible": 5,
+        "mermaid": "streaming",
+        "quietStartup": false,
+        "fullscreenScrollbar": "auto",
+        "fullscreenCopyOnSelect": true,
+        "fullscreenWheelScrollLines": "auto"
+      },
+      "warnings": [
+        "Invalid legacy display preferences were skipped; valid preferences were retained."
+      ]
+    },
+    {
+      "name": "legacy-keybindings-string",
+      "keybindingsFile": "\"ctrl+x\"",
+      "values": {
+        "presentation": {
+          "askUser": {
+            "displayMode": "inline",
+            "singleSelectLayout": "auto",
+            "overlayToggleKey": "alt+o",
+            "commentToggleKey": "ctrl+g"
+          },
+          "tasks": {
+            "displayMode": "inline"
+          },
+          "promptHistory": {
+            "displayMode": "inline"
+          },
+          "contextView": {
+            "displayMode": "inline"
+          },
+          "powerline": {
+            "style": "minimal",
+            "charset": "text",
+            "autoWrap": true,
+            "padding": 1,
+            "lines": [
+              {
+                "segments": {
+                  "directory": {
+                    "enabled": true,
+                    "style": "fish"
+                  },
+                  "git": {
+                    "enabled": true,
+                    "showSha": false
+                  },
+                  "savings": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "context": {
+                    "enabled": true,
+                    "displayStyle": "text",
+                    "showTokensOnly": true
+                  },
+                  "session": {
+                    "enabled": true,
+                    "type": "cost"
+                  },
+                  "subscription": {
+                    "enabled": true,
+                    "showProviderName": false,
+                    "showReset": true
+                  },
+                  "model": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "status": {
+                    "enabled": true
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "theme": "felan-dark",
+        "hideThinking": false,
+        "showImages": true,
+        "imageWidthCells": 60,
+        "outputPad": 1,
+        "toolDisplay": "grouped",
+        "keybindings": {},
+        "hardwareCursor": false,
+        "clearOnShrink": false,
+        "terminalProgress": false,
+        "editorPadding": 1,
+        "autocompleteMaxVisible": 5,
+        "mermaid": "streaming",
+        "quietStartup": false,
+        "fullscreenScrollbar": "auto",
+        "fullscreenCopyOnSelect": true,
+        "fullscreenWheelScrollLines": "auto"
+      },
+      "warnings": [
+        "Invalid legacy display preferences were skipped; valid preferences were retained."
+      ]
+    },
+    {
+      "name": "legacy-keybindings-with-bom",
+      "keybindingsFile": "﻿{\"app.model.select\":\"f6\"}",
+      "values": {
+        "presentation": {
+          "askUser": {
+            "displayMode": "inline",
+            "singleSelectLayout": "auto",
+            "overlayToggleKey": "alt+o",
+            "commentToggleKey": "ctrl+g"
+          },
+          "tasks": {
+            "displayMode": "inline"
+          },
+          "promptHistory": {
+            "displayMode": "inline"
+          },
+          "contextView": {
+            "displayMode": "inline"
+          },
+          "powerline": {
+            "style": "minimal",
+            "charset": "text",
+            "autoWrap": true,
+            "padding": 1,
+            "lines": [
+              {
+                "segments": {
+                  "directory": {
+                    "enabled": true,
+                    "style": "fish"
+                  },
+                  "git": {
+                    "enabled": true,
+                    "showSha": false
+                  },
+                  "savings": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "context": {
+                    "enabled": true,
+                    "displayStyle": "text",
+                    "showTokensOnly": true
+                  },
+                  "session": {
+                    "enabled": true,
+                    "type": "cost"
+                  },
+                  "subscription": {
+                    "enabled": true,
+                    "showProviderName": false,
+                    "showReset": true
+                  },
+                  "model": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "status": {
+                    "enabled": true
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "theme": "felan-dark",
+        "hideThinking": false,
+        "showImages": true,
+        "imageWidthCells": 60,
+        "outputPad": 1,
+        "toolDisplay": "grouped",
+        "keybindings": {
+          "app.model.select": "f6"
+        },
+        "hardwareCursor": false,
+        "clearOnShrink": false,
+        "terminalProgress": false,
+        "editorPadding": 1,
+        "autocompleteMaxVisible": 5,
+        "mermaid": "streaming",
+        "quietStartup": false,
+        "fullscreenScrollbar": "auto",
+        "fullscreenCopyOnSelect": true,
+        "fullscreenWheelScrollLines": "auto"
+      },
+      "warnings": []
+    },
+    {
+      "name": "legacy-keybindings-inline-null",
+      "legacy": {
+        "felanTui": {
+          "keybindings": null
+        }
+      },
+      "keybindingsFile": "{\"app.model.select\":\"f6\"}",
+      "values": {
+        "presentation": {
+          "askUser": {
+            "displayMode": "inline",
+            "singleSelectLayout": "auto",
+            "overlayToggleKey": "alt+o",
+            "commentToggleKey": "ctrl+g"
+          },
+          "tasks": {
+            "displayMode": "inline"
+          },
+          "promptHistory": {
+            "displayMode": "inline"
+          },
+          "contextView": {
+            "displayMode": "inline"
+          },
+          "powerline": {
+            "style": "minimal",
+            "charset": "text",
+            "autoWrap": true,
+            "padding": 1,
+            "lines": [
+              {
+                "segments": {
+                  "directory": {
+                    "enabled": true,
+                    "style": "fish"
+                  },
+                  "git": {
+                    "enabled": true,
+                    "showSha": false
+                  },
+                  "savings": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "context": {
+                    "enabled": true,
+                    "displayStyle": "text",
+                    "showTokensOnly": true
+                  },
+                  "session": {
+                    "enabled": true,
+                    "type": "cost"
+                  },
+                  "subscription": {
+                    "enabled": true,
+                    "showProviderName": false,
+                    "showReset": true
+                  },
+                  "model": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "status": {
+                    "enabled": true
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "theme": "felan-dark",
+        "hideThinking": false,
+        "showImages": true,
+        "imageWidthCells": 60,
+        "outputPad": 1,
+        "toolDisplay": "grouped",
+        "keybindings": {
+          "app.model.select": "f6"
+        },
+        "hardwareCursor": false,
+        "clearOnShrink": false,
+        "terminalProgress": false,
+        "editorPadding": 1,
+        "autocompleteMaxVisible": 5,
+        "mermaid": "streaming",
+        "quietStartup": false,
+        "fullscreenScrollbar": "auto",
+        "fullscreenCopyOnSelect": true,
+        "fullscreenWheelScrollLines": "auto"
+      },
+      "warnings": [
+        "Invalid legacy display preferences were skipped; valid preferences were retained."
+      ]
+    },
+    {
+      "name": "legacy-keybindings-inline-array",
+      "legacy": {
+        "felanTui": {
+          "keybindings": []
+        }
+      },
+      "keybindingsFile": "{\"app.model.select\":\"f6\"}",
+      "values": {
+        "presentation": {
+          "askUser": {
+            "displayMode": "inline",
+            "singleSelectLayout": "auto",
+            "overlayToggleKey": "alt+o",
+            "commentToggleKey": "ctrl+g"
+          },
+          "tasks": {
+            "displayMode": "inline"
+          },
+          "promptHistory": {
+            "displayMode": "inline"
+          },
+          "contextView": {
+            "displayMode": "inline"
+          },
+          "powerline": {
+            "style": "minimal",
+            "charset": "text",
+            "autoWrap": true,
+            "padding": 1,
+            "lines": [
+              {
+                "segments": {
+                  "directory": {
+                    "enabled": true,
+                    "style": "fish"
+                  },
+                  "git": {
+                    "enabled": true,
+                    "showSha": false
+                  },
+                  "savings": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "context": {
+                    "enabled": true,
+                    "displayStyle": "text",
+                    "showTokensOnly": true
+                  },
+                  "session": {
+                    "enabled": true,
+                    "type": "cost"
+                  },
+                  "subscription": {
+                    "enabled": true,
+                    "showProviderName": false,
+                    "showReset": true
+                  },
+                  "model": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "status": {
+                    "enabled": true
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "theme": "felan-dark",
+        "hideThinking": false,
+        "showImages": true,
+        "imageWidthCells": 60,
+        "outputPad": 1,
+        "toolDisplay": "grouped",
+        "keybindings": {
+          "app.model.select": "f6"
+        },
+        "hardwareCursor": false,
+        "clearOnShrink": false,
+        "terminalProgress": false,
+        "editorPadding": 1,
+        "autocompleteMaxVisible": 5,
+        "mermaid": "streaming",
+        "quietStartup": false,
+        "fullscreenScrollbar": "auto",
+        "fullscreenCopyOnSelect": true,
+        "fullscreenWheelScrollLines": "auto"
+      },
+      "warnings": [
+        "Invalid legacy display preferences were skipped; valid preferences were retained."
+      ]
+    },
+    {
+      "name": "legacy-keybindings-invalid-entry",
+      "legacy": {
+        "felanTui": {
+          "keybindings": {
+            "app.exit": "ctrl+x"
+          }
+        }
+      },
+      "keybindingsFile": "{\"app.model.select\":\"f6\",\"app.interrupt\":false}",
+      "values": {
+        "presentation": {
+          "askUser": {
+            "displayMode": "inline",
+            "singleSelectLayout": "auto",
+            "overlayToggleKey": "alt+o",
+            "commentToggleKey": "ctrl+g"
+          },
+          "tasks": {
+            "displayMode": "inline"
+          },
+          "promptHistory": {
+            "displayMode": "inline"
+          },
+          "contextView": {
+            "displayMode": "inline"
+          },
+          "powerline": {
+            "style": "minimal",
+            "charset": "text",
+            "autoWrap": true,
+            "padding": 1,
+            "lines": [
+              {
+                "segments": {
+                  "directory": {
+                    "enabled": true,
+                    "style": "fish"
+                  },
+                  "git": {
+                    "enabled": true,
+                    "showSha": false
+                  },
+                  "savings": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "context": {
+                    "enabled": true,
+                    "displayStyle": "text",
+                    "showTokensOnly": true
+                  },
+                  "session": {
+                    "enabled": true,
+                    "type": "cost"
+                  },
+                  "subscription": {
+                    "enabled": true,
+                    "showProviderName": false,
+                    "showReset": true
+                  },
+                  "model": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "status": {
+                    "enabled": true
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "theme": "felan-dark",
+        "hideThinking": false,
+        "showImages": true,
+        "imageWidthCells": 60,
+        "outputPad": 1,
+        "toolDisplay": "grouped",
+        "keybindings": {
+          "app.model.select": "f6",
+          "app.exit": "ctrl+x"
+        },
+        "hardwareCursor": false,
+        "clearOnShrink": false,
+        "terminalProgress": false,
+        "editorPadding": 1,
+        "autocompleteMaxVisible": 5,
+        "mermaid": "streaming",
+        "quietStartup": false,
+        "fullscreenScrollbar": "auto",
+        "fullscreenCopyOnSelect": true,
+        "fullscreenWheelScrollLines": "auto"
+      },
+      "warnings": [
+        "Invalid legacy display preferences were skipped; valid preferences were retained."
+      ]
+    },
+    {
+      "name": "local-keybindings-skip-legacy-file",
+      "stored": {
+        "keybindings": {
+          "app.model.select": "f6"
+        }
+      },
+      "keybindingsFile": "[]",
+      "values": {
+        "presentation": {
+          "askUser": {
+            "displayMode": "inline",
+            "singleSelectLayout": "auto",
+            "overlayToggleKey": "alt+o",
+            "commentToggleKey": "ctrl+g"
+          },
+          "tasks": {
+            "displayMode": "inline"
+          },
+          "promptHistory": {
+            "displayMode": "inline"
+          },
+          "contextView": {
+            "displayMode": "inline"
+          },
+          "powerline": {
+            "style": "minimal",
+            "charset": "text",
+            "autoWrap": true,
+            "padding": 1,
+            "lines": [
+              {
+                "segments": {
+                  "directory": {
+                    "enabled": true,
+                    "style": "fish"
+                  },
+                  "git": {
+                    "enabled": true,
+                    "showSha": false
+                  },
+                  "savings": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "context": {
+                    "enabled": true,
+                    "displayStyle": "text",
+                    "showTokensOnly": true
+                  },
+                  "session": {
+                    "enabled": true,
+                    "type": "cost"
+                  },
+                  "subscription": {
+                    "enabled": true,
+                    "showProviderName": false,
+                    "showReset": true
+                  },
+                  "model": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "status": {
+                    "enabled": true
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "theme": "felan-dark",
+        "hideThinking": false,
+        "showImages": true,
+        "imageWidthCells": 60,
+        "outputPad": 1,
+        "toolDisplay": "grouped",
+        "keybindings": {
+          "app.model.select": "f6"
+        },
+        "hardwareCursor": false,
+        "clearOnShrink": false,
+        "terminalProgress": false,
+        "editorPadding": 1,
+        "autocompleteMaxVisible": 5,
+        "mermaid": "streaming",
+        "quietStartup": false,
+        "fullscreenScrollbar": "auto",
+        "fullscreenCopyOnSelect": true,
+        "fullscreenWheelScrollLines": "auto"
+      },
+      "warnings": []
     }
   ],
   "remote": {

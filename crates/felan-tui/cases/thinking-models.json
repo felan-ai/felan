@@ -1,0 +1,29 @@
+[
+  {
+    "id": "effort-fixture",
+    "name": "effort-fixture",
+    "reasoning": true,
+    "thinkingLevelMap": {
+      "off": "none",
+      "minimal": null,
+      "low": "low",
+      "medium": "medium",
+      "high": null,
+      "xhigh": "xhigh",
+      "max": null
+    }
+  },
+  {
+    "id": "toggle-fixture",
+    "name": "toggle-fixture",
+    "reasoning": true,
+    "thinkingLevelMap": {
+      "off": "off",
+      "minimal": null,
+      "low": null,
+      "medium": "medium",
+      "high": null,
+      "xhigh": null
+    }
+  }
+]

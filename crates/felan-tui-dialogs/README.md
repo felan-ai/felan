@@ -4,7 +4,7 @@ This crate owns the dialog lifetime, keybinding definitions, command help, theme
 
 ## Record
 
-Run this from the repository root with Node.js 22.23.4 and the existing built TypeScript packages linked to pi-tui 1.8.0. The recorder imports the original components. It sends raw keys through pi-tui with a scripted terminal and captures the mounted component lines after each step, before terminal compositing. Both Felan themes run at widths 40, 80 and 120. The recorder drives the timeout and loader callbacks itself and fixes the clock and time zone. The session and tree cases use generated data and results from `migration/session-cases/reference*`.
+Run this from the repository root with Node.js 22.23.4 and the existing built TypeScript packages linked to pi-tui 1.10.0. The recorder imports the original components. It sends raw keys through pi-tui with a scripted terminal and captures the mounted component lines after each step, before terminal compositing. Both Felan themes run at widths 40, 80 and 120. The recorder drives the timeout and loader callbacks itself and fixes the clock and time zone. The session and tree cases use generated data and results from `migration/session-cases/reference*`.
 
 ```sh
 scratch=$(mktemp -d /tmp/felan-v2a-record.XXXXXX)

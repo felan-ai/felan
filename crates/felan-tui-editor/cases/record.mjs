@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 if (process.versions.node.split('.')[0] !== '22') throw new Error('Use Node 22 to record pi-tui.');
-const dist = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.8.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
+const dist = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.10.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
 const load = (file) => import(new URL(file, dist));
 const { Editor, wordWrapLine } = await load('components/editor.js');
 const { Input } = await load('components/input.js');
@@ -11,7 +12,7 @@ const { SettingsList } = await load('components/settings-list.js');
 const { CombinedAutocompleteProvider } = await load('autocomplete.js');
 const { getKeybindings } = await load('keybindings.js');
 const fixture = JSON.parse(readFileSync(new URL('fixture.json', import.meta.url)));
-const temp = mkdtempSync('/tmp/felan-u4-');
+const temp = mkdtempSync(join(tmpdir(), 'felan-u4-'));
 const root = join(temp, 'files');
 const home = join(root, 'home');
 const fd = join(temp, 'fd');

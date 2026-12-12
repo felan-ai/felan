@@ -23,6 +23,9 @@ async fn original_preferences() {
                 fs::write(root.path().join(path), felan_json::to_string(value)).unwrap();
             }
         }
+        if let Some(text) = case["keybindingsFile"].as_str() {
+            fs::write(root.path().join("keybindings.json"), text).unwrap();
+        }
         let store = ClientPreferences::load(Some(root.path().to_owned()))
             .await
             .unwrap();

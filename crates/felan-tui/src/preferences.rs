@@ -259,19 +259,19 @@ fn read(root: &Path) -> Result<(ClientPreferences, Value), String> {
                 None
             }
         };
-        for input in standalone
-            .iter()
-            .chain(std::iter::once(&legacy["felanTui"]["keybindings"]))
-        {
-            if let Some(input) = input.as_object() {
-                for (key, value) in input {
-                    let mut bindings = defaults.values["keybindings"].clone();
-                    bindings[key] = value.clone();
-                    if validate("keybindings", &bindings).is_ok() {
-                        defaults.values["keybindings"] = bindings;
-                    } else {
-                        legacy_warning(&mut defaults);
-                    }
+        let inline = legacy["felanTui"].get("keybindings");
+        for input in standalone.iter().chain(inline) {
+            let Some(input) = input.as_object() else {
+                legacy_warning(&mut defaults);
+                continue;
+            };
+            for (key, value) in input {
+                let mut bindings = defaults.values["keybindings"].clone();
+                bindings[key] = value.clone();
+                if validate("keybindings", &bindings).is_ok() {
+                    defaults.values["keybindings"] = bindings;
+                } else {
+                    legacy_warning(&mut defaults);
                 }
             }
         }
@@ -479,7 +479,10 @@ pub(crate) fn load_text(path: &Path, limit: usize) -> Result<Option<String>, Str
 
 fn load_json(path: &Path, limit: usize) -> Result<Option<Value>, String> {
     load_text(path, limit)?
-        .map(|text| felan_json::parse(&text).map_err(|err| err.to_string()))
+        .map(|text| {
+            let json = text.strip_prefix('\u{feff}').unwrap_or(&text);
+            felan_json::parse(json).map_err(|err| err.to_string())
+        })
         .transpose()
 }
 

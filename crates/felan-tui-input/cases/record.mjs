@@ -6,7 +6,7 @@ if (process.versions.node.split('.')[0] !== '22') {
   throw new Error('Record with Node 22.');
 }
 
-const original = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.8.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
+const original = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.10.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
 const modules = await Promise.all(['keys', 'stdin-buffer', 'keybindings', 'kill-ring', 'undo-stack'].map(name => import(new URL(`${name}.js`, original))));
 const [{ Key, parseKey, matchesKey, isKeyRelease, isKeyRepeat, decodeKittyPrintable, decodePrintableKey, setKittyProtocolActive, isKittyProtocolActive }, { StdinBuffer }, { TUI_KEYBINDINGS, KeybindingsManager, getKeybindings, setKeybindings, getSelectPageIndex }, { KillRing }, { UndoStack }] = modules;
 const pi = await import(new URL('index.js', original));

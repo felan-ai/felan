@@ -23,6 +23,8 @@ Run `crates/felan-tui/cases/record-mounts.mjs` in the same isolated Node environ
 
 To record `cases/capabilities.jsonl`, use the same isolated Node environment and run `crates/felan-tui/cases/record-capabilities.mjs`. The script runs Pi's detector with fixture terminal variables and a stub tmux result. It never runs tmux. Pass an output path to keep the checked-in file unchanged. Run `cargo test -p felan-tui terminal_startup_capabilities_match_pi` from the repository root to replay the cases without Node.
 
+Run `crates/felan-tui/cases/record-thinking-models.mjs` in the same Node environment. The recorder passes canned `/models` and `/props` replies to Pi's llama.cpp provider. It does not open a socket. The tmux scenarios load the recorded thinking maps into the scripted provider, so they check the terminal client without running llama.cpp.
+
 ## Check
 
 Run these from the repository root:
@@ -36,6 +38,15 @@ cargo-clippy clippy -p felan-tui -p felan-cli --all-targets -- -D warnings
 ```
 
 For the end-to-end check, follow [the tmux comparison README](../../migration/tools/tui-compare/README.md). Check for an active comparison and the fixed fixture directories before each run. Set `FELAN_TUI_RUST_CLIENT` to the release `felan` and `FELAN_TUI_RUST_DAEMON` to an isolated release daemon. Run with `--clients ts,rust`. Use `--pair ts,ts` to test the Rust client with the TypeScript daemon and `--pair ts,rust` to test with the Rust daemon. Each run captures the original TypeScript screen again.
+
+Record the startup warning, effective bindings, thinking options and provider login method with the command below. It opens the login method picker and cancels without starting OAuth. Run it twice before comparing the Rust client. Change `--clients ts,ts` to `--clients ts,rust` for the Rust client comparison.
+
+```sh
+node --import ./crates/felan-tui/cases/terminal-scenarios.mjs \
+  migration/tools/tui-compare/run.mjs --clients ts,ts --pair ts,ts \
+  --scenario legacy-keybindings-trailing-comma --scenario legacy-keybindings-array \
+  --scenario template-thinking-options --scenario provider-oauth-method-label
+```
 
 The Prewalk scenarios use `--host-config migration/session-cases/tui/host.k4.json` and `--scenario prewalk-review-approve --scenario prewalk-review-feedback --scenario prewalk-review-cancel`. The runner captures the entry and review panels and waits for each decision to reach the transcript. Use `--clients ts,ts --pair ts,ts` twice before checking the Rust client. Set `FELAN_TUI_RUST_DAEMON=self` with `--clients ts,rust --pair ts,rust` to use the daemon in the Rust release binary. The tmux fixture does not test terminal image drawing or remote pairing.
 
