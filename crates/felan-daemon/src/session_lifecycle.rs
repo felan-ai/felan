@@ -1069,8 +1069,8 @@ impl Registry {
             });
             let weak = Arc::downgrade(&entry);
             let registry = Arc::downgrade(self);
-            let events = frames.clone();
             let live = weak.clone();
+            let native_registry = registry.clone();
             let session = id.clone();
             let native = entry.attachments.native_flag();
             engine.subscribe_events(Arc::new(move |event| {
@@ -1078,8 +1078,11 @@ impl Registry {
                     return;
                 }
                 let Some(e) = live.upgrade() else { return };
-                while let Ok(Ok(frame)) = events.lock().unwrap().try_recv() {
-                    e.publish(frame);
+                if e.publish_queued().is_err() {
+                    if let Some(r) = native_registry.upgrade() {
+                        r.fenced.store(true, Ordering::Release);
+                    }
+                    return;
                 }
                 let data = crate::server::native::event(event);
                 let mut encoded = indexmap::IndexMap::new();
@@ -1105,7 +1108,18 @@ impl Registry {
             tokio::spawn(async move {
                 loop {
                     tokio::select! {biased;
-                        frame=std::future::poll_fn(|cx|frames.lock().unwrap().poll_recv(cx))=>match (weak.upgrade(),frame){(Some(e),Some(Ok(frame)))=>e.publish(frame),(_,Some(Err(_)))=>{if let Some(r)=registry.upgrade(){r.fenced.store(true,Ordering::Release);}break},_=>break},
+                        frame = std::future::poll_fn(|cx| {
+                            weak.upgrade().map_or(std::task::Poll::Ready(None), |e| e.poll_frame(cx))
+                        }) => match frame {
+                            Some(Ok(())) => {},
+                            Some(Err(_)) => {
+                                if let Some(r) = registry.upgrade() {
+                                    r.fenced.store(true, Ordering::Release);
+                                }
+                                break;
+                            }
+                            None => break,
+                        },
                         ack=sync.recv()=>match ack{Some(a)=>{let _=a.send(());},None=>break}
                     }
                 }

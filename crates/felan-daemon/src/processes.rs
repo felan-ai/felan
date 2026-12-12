@@ -109,50 +109,50 @@ impl Processes {
     pub(crate) fn update(&self, r: &Registry, view: &Value, persist: bool) -> Result<()> {
         let id = view["id"].as_str().unwrap();
         let sid = view["session"].as_str().unwrap();
-        let mut s = r.input.store.lock().unwrap();
-        let mut views = self.views.lock().unwrap();
-        let cached = views.get(id);
-        let prior = if persist || cached.is_none() {
-            s.resource(id)?
-        } else {
-            None
-        };
-        let same = cached.map_or_else(
-            || {
-                prior
-                    .as_ref()
-                    .is_some_and(|row| resource_view(row) == *view)
-            },
-            |previous| previous == view,
-        );
-        let persisted = if persist {
-            let mut row=prior.unwrap_or_else(||json!({"id":id,"session":sid,"root":view["root"],"kind":view["kind"],"state":view["state"],"updatedAt":now()}));
-            for k in ["state", "command", "startedAt"] {
-                row[k] = view[k].clone();
-            }
-            if let Some(code) = view.get("exitCode") {
-                row["exitCode"] = code.clone()
+        r.with_revision_store(sid, |s, entry| {
+            let mut views = self.views.lock().unwrap();
+            let cached = views.get(id);
+            let prior = if persist || cached.is_none() {
+                s.resource(id)?
             } else {
-                row.as_object_mut().unwrap().remove("exitCode");
+                None
+            };
+            let same = cached.map_or_else(
+                || {
+                    prior
+                        .as_ref()
+                        .is_some_and(|row| resource_view(row) == *view)
+                },
+                |previous| previous == view,
+            );
+            let persisted = if persist {
+                let mut row=prior.unwrap_or_else(||json!({"id":id,"session":sid,"root":view["root"],"kind":view["kind"],"state":view["state"],"updatedAt":now()}));
+                for k in ["state", "command", "startedAt"] {
+                    row[k] = view[k].clone();
+                }
+                if let Some(code) = view.get("exitCode") {
+                    row["exitCode"] = code.clone()
+                } else {
+                    row.as_object_mut().unwrap().remove("exitCode");
+                }
+                s.put_resource(&row)?.revisions.get(sid).copied()
+            } else {
+                None
+            };
+            if same && persisted.is_none() {
+                return Ok(());
             }
-            s.put_resource(&row)?.revisions.get(sid).copied()
-        } else {
-            None
-        };
-        if same && persisted.is_none() {
-            return Ok(());
-        }
-        let rev = match persisted {
-            Some(n) => n,
-            None => s.advance_transient_revision(sid)?,
-        };
-        views.insert(id.into(), view.clone());
-        drop(views);
-        drop(s);
-        if let Ok(e) = r.entry(sid) {
-            e.publish(json!({"v":1,"session":sid,"rev":rev,"change":{"type":"process.updated","process":view}}));
-        }
-        Ok(())
+            let rev = match persisted {
+                Some(n) => n,
+                None => s.advance_transient_revision(sid)?,
+            };
+            views.insert(id.into(), view.clone());
+            drop(views);
+            if let Some(e) = entry {
+                r.publish_revisioned(e, json!({"v":1,"session":sid,"rev":rev,"change":{"type":"process.updated","process":view}}))?;
+            }
+            Ok(())
+        })
     }
     pub(crate) fn register(&self, id: &str, p: Arc<dyn AgentRuntimeProcess>, transport: bool) {
         self.handles.lock().unwrap().insert(id.into(), p);
@@ -233,63 +233,63 @@ impl Registry {
         p: DetachedProcess,
         controllable: bool,
     ) -> Result<()> {
-        let mut store = self.input.store.lock().unwrap();
-        let prior = store.resource(&p.id)?;
-        let root = store.session_metadata(sid)?["root"].clone();
-        if prior.as_ref().is_some_and(|r| {
-            r["session"] != sid
-                || r["reference"] != json!(path)
-                || r["startIdentity"].as_str() != p.start_identity.as_deref()
-        }) {
-            return Err(unavailable("Background job identity changed."));
-        }
-        let state = p.state;
-        let command = crate::projection::bounded_text(&p.command, 16384);
-        let mut views = self.processes.views.lock().unwrap();
-        let previous = views.get(&p.id);
-        let fallback = if previous.is_none() {
-            prior.as_ref().map(resource_view)
-        } else {
-            None
-        };
-        let mut row = prior.unwrap_or_else(|| {
-            let mut row = json!({"id":p.id,"session":sid,"root":root,"kind":"detached","state":state,"reference":path});
-            if let Some(identity) = p.start_identity {
-                row["startIdentity"] = identity.into();
+        self.with_revision_store(sid, |store, entry| {
+            let prior = store.resource(&p.id)?;
+            let root = store.session_metadata(sid)?["root"].clone();
+            if prior.as_ref().is_some_and(|r| {
+                r["session"] != sid
+                    || r["reference"] != json!(path)
+                    || r["startIdentity"].as_str() != p.start_identity.as_deref()
+            }) {
+                return Err(unavailable("Background job identity changed."));
             }
-            row["updatedAt"] = now().into();
-            row
-        });
-        row["state"] = state.into();
-        row["command"] = command.into();
-        row["startedAt"] = p.started_at.into();
-        if p.notice_pending {
-            row["notice"] = "pending".into();
-        } else {
-            row.as_object_mut().unwrap().shift_remove("notice");
-        }
-        if let Some(code) = p.exit_code.filter(|_| state == "exited") {
-            row["exitCode"] = code.into();
-        } else if state != "exited" {
-            row.as_object_mut().unwrap().shift_remove("exitCode");
-        }
-        let mut view = resource_view(&row);
-        view["controllable"] = (controllable && state == "running").into();
-        let commit = store.put_resource(&row)?;
-        if commit.revisions.is_empty() && previous.or(fallback.as_ref()) == Some(&view) {
-            return Ok(());
-        }
-        let rev = match commit.revisions.get(sid) {
-            Some(rev) => *rev,
-            None => store.advance_transient_revision(sid)?,
-        };
-        views.insert(p.id, view.clone());
-        drop(views);
-        drop(store);
-        if let Ok(e) = self.entry(sid) {
-            e.publish(json!({"v":1,"session":sid,"rev":rev,"change":{"type":"process.updated","process":view}}));
-        }
-        Ok(())
+            let state = p.state;
+            let command = crate::projection::bounded_text(&p.command, 16384);
+            let mut views = self.processes.views.lock().unwrap();
+            let previous = views.get(&p.id);
+            let fallback = if previous.is_none() {
+                prior.as_ref().map(resource_view)
+            } else {
+                None
+            };
+            let mut row = prior.unwrap_or_else(|| {
+                let mut row = json!({"id":p.id,"session":sid,"root":root,"kind":"detached","state":state,"reference":path});
+                if let Some(identity) = p.start_identity {
+                    row["startIdentity"] = identity.into();
+                }
+                row["updatedAt"] = now().into();
+                row
+            });
+            row["state"] = state.into();
+            row["command"] = command.into();
+            row["startedAt"] = p.started_at.into();
+            if p.notice_pending {
+                row["notice"] = "pending".into();
+            } else {
+                row.as_object_mut().unwrap().shift_remove("notice");
+            }
+            if let Some(code) = p.exit_code.filter(|_| state == "exited") {
+                row["exitCode"] = code.into();
+            } else if state != "exited" {
+                row.as_object_mut().unwrap().shift_remove("exitCode");
+            }
+            let mut view = resource_view(&row);
+            view["controllable"] = (controllable && state == "running").into();
+            let commit = store.put_resource(&row)?;
+            if commit.revisions.is_empty() && previous.or(fallback.as_ref()) == Some(&view) {
+                return Ok(());
+            }
+            let rev = match commit.revisions.get(sid) {
+                Some(rev) => *rev,
+                None => store.advance_transient_revision(sid)?,
+            };
+            views.insert(p.id, view.clone());
+            drop(views);
+            if let Some(e) = entry {
+                self.publish_revisioned(e, json!({"v":1,"session":sid,"rev":rev,"change":{"type":"process.updated","process":view}}))?;
+            }
+            Ok(())
+        })
     }
 
     async fn detached_info(

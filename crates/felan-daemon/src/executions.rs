@@ -302,15 +302,13 @@ impl Registry {
 
     fn update_execution(&self, row: &Value, execution: Value) -> Result<()> {
         let id = text(&row["id"]);
-        let commit = self
-            .input
-            .store
-            .lock()
-            .unwrap()
-            .update_session(id, json!({"execution":execution}))?;
-        if let Ok(e) = self.entry(id) {
-            e.publish(json!({"v":1,"session":id,"rev":commit.value["revision"],"change":{"type":"run.updated","run":commit.value["run"]}}));
-        }
+        self.with_revision_store(id, |store, entry| {
+            let commit = store.update_session(id, json!({"execution":execution}))?;
+            if let Some(e) = entry {
+                self.publish_revisioned(e, json!({"v":1,"session":id,"rev":commit.value["revision"],"change":{"type":"run.updated","run":commit.value["run"]}}))?;
+            }
+            Ok(())
+        })?;
         self.publish_executions(text(&row["root"]), id)
     }
 

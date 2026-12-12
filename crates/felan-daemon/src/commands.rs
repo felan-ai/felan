@@ -87,10 +87,14 @@ impl Registry {
         }
     }
     pub(crate) fn commit(&self, cmd: &Command, session: &str) -> Result<()> {
+        let _policy = self
+            .session_threads
+            .as_ref()
+            .map(|_| self.policy_lane.lock().unwrap());
         cmd.dispatch(|| ())?;
         let meta = self.input.store.lock().unwrap().session_metadata(session)?;
-        self.entry(session)?.publish(json!({"v":1,"session":session,"rev":meta["revision"],"change":{"type":"run.updated","run":meta["run"]}}));
-        Ok(())
+        let entry = self.entry(session)?;
+        self.publish_revisioned(&entry, json!({"v":1,"session":session,"rev":meta["revision"],"change":{"type":"run.updated","run":meta["run"]}}))
     }
     pub(crate) async fn start_run(
         &self,

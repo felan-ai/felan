@@ -373,8 +373,7 @@ impl Registry {
         let Ok(entry) = self.entry(sid) else {
             return Ok(());
         };
-        entry.publish(frame);
-        Ok(())
+        self.publish_revisioned(&entry, frame)
     }
 
     pub(crate) fn detached(&self, attachment: &str) -> Result<()> {
@@ -532,7 +531,14 @@ impl Registry {
         self.check()?;
         let origin = json!({"kind":"automation","source":format!("interaction:{}",item["id"].as_str().unwrap())});
         let run = json!({"state":"running","id":cid,"origin":origin});
-        e.projection.with_state(|p,v,s|{p.set_origin(origin);p.sync_cursor(v,s)?;s.transition_continuation(cid,"dispatch_intent")?;let m=s.session_metadata(sid)?;e.publish(json!({"v":1,"session":sid,"rev":m["revision"],"change":{"type":"run.updated","run":m["run"]}}));p.publish(s,json!({"type":"run.updated","run":run}),Some(json!({"run":run})))})?;
+        e.projection.with_state(|p, v, s| {
+            p.set_origin(origin);
+            p.sync_cursor(v, s)?;
+            s.transition_continuation(cid, "dispatch_intent")?;
+            let m = s.session_metadata(sid)?;
+            self.publish_revisioned_after(&e, p.take_frames(), json!({"v":1,"session":sid,"rev":m["revision"],"change":{"type":"run.updated","run":m["run"]}}))?;
+            p.publish(s, json!({"type":"run.updated","run":run}), Some(json!({"run":run})))
+        })?;
         e.busy.store(true, Ordering::Release);
         e.run_done.send_replace(false);
         e.flush().await?;
@@ -555,7 +561,7 @@ impl Registry {
         let mut s = self.input.store.lock().unwrap();
         s.transition_continuation(cid, phase)?;
         let m = s.session_metadata(sid)?;
-        e.publish(json!({"v":1,"session":sid,"rev":m["revision"],"change":{"type":"run.updated","run":m["run"]}}));
+        self.publish_revisioned(&e, json!({"v":1,"session":sid,"rev":m["revision"],"change":{"type":"run.updated","run":m["run"]}}))?;
         result
             .map(|_| ())
             .map_err(|e| crate::Error::new("unavailable", e))

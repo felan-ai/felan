@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 148 |
+| Defects of the Rust port | 149 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 54 |
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 61 | 4 | 2 |
+| `felan-daemon` | 62 | 4 | 2 |
 | `felan-daemon-bin` | 5 | 1 | 0 |
 | `felan-engine` | 12 | 0 | 0 |
 | `felan-ext-background-bash` | 1 | 1 | 0 |
@@ -1685,6 +1685,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | Node adds the certificates of that file to its trust at start. The port built its clients with the trust of native-tls alone, and no code named the variable. |
 | Fix | In the commit of the unit L1d. `felan_tls::http_client_builder()` and `felan_tls::connect_websocket()` add the certificates of the file to the system's, on both TLS libraries. |
 | Held by | The probe `packaging/tls.sh`, which starts an HTTPS and a WebSocket server with an authority made for the run: rejected by default and accepted with the variable set, 4 checks on native-tls and 8 on rustls, against Node 22 as the reference. |
+
+### R-149 A frame published directly overtook the frames a session's projection had queued
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. The repaired stress tool (unit PF3s): 20 rounds of 32 roots, each with a subagent. The first attachment to every one of 640 child sessions received revision 21 before revisions 14 to 20, with one thread as with eight. The original sent none out of order. |
+| Where | `crates/felan-daemon/src/registry.rs`, and the callers in `executions.rs`, `commands.rs`, `configuration.rs`, `run_hold.rs`, `broker.rs` and `processes.rs` |
+| Symptom | A client attached to a subagent's session got a `run.updated` with a higher revision ahead of frames with lower ones. A client that applies frames in the order of arrival shows a state the session never had, and one that checks revisions must resynchronize. |
+| Cause | A session's projection queues its frames, and a pump task sends them to the attachments later. Seven places published a frame with a revision straight to the attachments, past that queue: the update of an execution, the commit of a command, a configuration change during a run, an interrupted held run, a continuation, and two process updates. Their revision was taken from the store after those of the queued frames. The original has no queue, its projection publishes at once. A second defect in the same code: the callback for native events drained the queue itself and dropped a queued projection error without fencing the daemon. |
+| Fix | In the commit of the unit PF3f. `Registry::publish_revisioned` sends what the projection has queued and then the direct frame, under the queue's lock, which the pump now keeps through delivery, so no older frame can be in flight. A queued error fences the daemon wherever the queue is drained. |
+| Held by | `execution_update_does_not_overtake_queued_projection_frames` in `crates/felan-daemon/tests/executions/residency.rs`, which holds the pump: it got revision 4 where it expected 2 before the fix. The stress run of 20 rounds: no revision out of order in 2,560 attachments, with one thread and with eight. |
 
 ## Bugs of the TypeScript original found while porting
 

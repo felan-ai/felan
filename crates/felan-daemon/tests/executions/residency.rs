@@ -119,6 +119,55 @@ impl Fixture {
 }
 
 #[tokio::test]
+async fn execution_update_does_not_overtake_queued_projection_frames() -> Result<()> {
+    use crate::{ipc::LocalConnection, server::output::Schedule};
+    use tokio::{
+        io::{AsyncBufReadExt, BufReader},
+        net::UnixStream,
+    };
+
+    let fixture = Fixture::new().await?;
+    let parent = fixture.root().await?;
+    let child = fixture.child(&parent, false).await?;
+    let entry = fixture.registry.entry(&child)?;
+    entry.flush().await?;
+    let row = fixture.row(&child)?;
+    let mut revision = row["revision"].as_u64().unwrap();
+    let (writer, reader) = UnixStream::pair()?;
+    let (_, writer) = tokio::io::split(LocalConnection::for_test(writer));
+    entry.attachments.attach(
+        "observer".into(),
+        Schedule::new().connection(writer),
+        None,
+        None,
+    );
+
+    // The current-thread pump cannot run until this task yields.
+    entry.projection.with_state(|p, _, s| {
+        p.set_executions_generation(s, "first")?;
+        p.set_executions_generation(s, "second")
+    })?;
+    let mut execution = row["execution"].clone();
+    execution["startedAt"] = stamp().into();
+    fixture.registry.update_execution(&row, execution)?;
+    entry.flush().await?;
+
+    let end = fixture.row(&child)?["revision"].as_u64().unwrap();
+    assert!(end >= revision + 3);
+    let mut lines = BufReader::new(reader).lines();
+    while revision < end {
+        let line = tokio::time::timeout(std::time::Duration::from_secs(5), lines.next_line())
+            .await
+            .expect("attachment did not receive the next revision")?
+            .unwrap();
+        let frame = felan_json::parse(&line)?;
+        revision += 1;
+        assert_eq!(frame["rev"], revision, "{frame}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn pending_completion_stays_resident_and_is_delivered_once() -> Result<()> {
     pending_completion(false).await
 }

@@ -7,6 +7,7 @@ use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
 };
+use std::task::{Context, Poll};
 use tokio::sync::{mpsc, oneshot};
 
 pub type Extensions = Arc<dyn Fn(&str) -> Option<Box<dyn Extension>> + Send + Sync>;
@@ -213,10 +214,34 @@ impl Entry {
     /// Stops at a queued projection error and returns it.
     pub fn publish_queued(&self) -> Result<()> {
         let mut frames = self.frames.lock().unwrap();
+        self.drain_frames(&mut frames)
+    }
+    fn drain_frames(&self, frames: &mut mpsc::UnboundedReceiver<Result<Value>>) -> Result<()> {
         while let Ok(frame) = frames.try_recv() {
-            self.publish(frame?);
+            self.publish_projection_frame(frames, frame)?;
         }
         Ok(())
+    }
+    fn publish_projection_frame(
+        &self,
+        frames: &mut mpsc::UnboundedReceiver<Result<Value>>,
+        frame: Result<Value>,
+    ) -> Result<()> {
+        match frame {
+            Ok(frame) => self.publish(frame),
+            Err(error) => {
+                frames.close();
+                while frames.try_recv().is_ok() {}
+                return Err(error);
+            }
+        }
+        Ok(())
+    }
+    pub(crate) fn poll_frame(&self, cx: &mut Context<'_>) -> Poll<Option<Result<()>>> {
+        let mut frames = self.frames.lock().unwrap();
+        frames
+            .poll_recv(cx)
+            .map(|frame| frame.map(|frame| self.publish_projection_frame(&mut frames, frame)))
     }
     pub async fn flush(&self) -> Result<()> {
         let (tx, rx) = oneshot::channel();
@@ -370,6 +395,49 @@ impl Registry {
             .get(id)
             .cloned()
             .ok_or_else(|| Error::new("not_found", "not_found"))
+    }
+    pub(crate) fn with_revision_store<T>(
+        &self,
+        id: &str,
+        apply: impl FnOnce(&mut felan_store::ControlStore, Option<&Entry>) -> Result<T>,
+    ) -> Result<T> {
+        let entry = self.entry(id).ok();
+        if let Some(entry) = &entry
+            && self
+                .session_owner(id)?
+                .is_some_and(|owner| owner.is_remote())
+        {
+            // Attach keeps the policy lane across its snapshot and subscription. The projection
+            // lock also covers the interval between taking a revision and queuing its frame.
+            let _policy = self.policy_lane.lock().unwrap();
+            return entry
+                .projection
+                .with_state(|_, _, store| apply(store, Some(entry)));
+        }
+        apply(&mut self.input.store.lock().unwrap(), entry.as_deref())
+    }
+    pub(crate) fn publish_revisioned(&self, entry: &Entry, frame: Value) -> Result<()> {
+        self.publish_revisioned_after(entry, Vec::new(), frame)
+    }
+    pub(crate) fn publish_revisioned_after(
+        &self,
+        entry: &Entry,
+        pending: Vec<Value>,
+        frame: Value,
+    ) -> Result<()> {
+        // The pump keeps this lock through delivery, so it cannot leave an older frame in flight.
+        let mut queue = entry.frames.lock().unwrap();
+        entry.drain_frames(&mut queue).inspect_err(|_| {
+            self.fenced.store(true, Ordering::Release);
+        })?;
+        if queue.is_closed() {
+            return Err(Error::new("unavailable", "Session projection stopped."));
+        }
+        for earlier in pending {
+            entry.publish(earlier);
+        }
+        entry.publish(frame);
+        Ok(())
     }
     pub fn principal(&self) -> String {
         let t = self.input.owner.target();

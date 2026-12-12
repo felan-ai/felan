@@ -123,9 +123,7 @@ impl Registry {
         Ok(())
     }
     fn interrupt_held_run(&self, sid: &str, held_run: &str) -> Result<()> {
-        let entry = self.entry(sid).ok();
-        let commit = {
-            let mut store = self.input.store.lock().unwrap();
+        self.with_revision_store(sid, |store, entry| {
             let Some(row) = store.find_session_metadata(sid)? else {
                 return Ok(());
             };
@@ -141,15 +139,14 @@ impl Registry {
             } else {
                 held_run
             };
-            store.interrupt_session_run(sid, id)?
-        };
-        if let Some(entry) = entry
-            && let Some(rev) = commit.revisions.get(sid)
-        {
-            entry.publish_queued()?;
-            entry.publish(json!({"v":1,"session":sid,"rev":rev,"change":{"type":"run.updated","run":commit.value["run"]}}));
-        }
-        Ok(())
+            let commit = store.interrupt_session_run(sid, id)?;
+            if let Some(entry) = entry
+                && let Some(rev) = commit.revisions.get(sid)
+            {
+                self.publish_revisioned(entry, json!({"v":1,"session":sid,"rev":rev,"change":{"type":"run.updated","run":commit.value["run"]}}))?;
+            }
+            Ok(())
+        })
     }
     async fn restore_run(self: &Arc<Self>, record: &Value) -> Result<()> {
         if let Some(thread) = self.session_owner(record["session"].as_str().unwrap())?

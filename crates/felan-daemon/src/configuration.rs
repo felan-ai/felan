@@ -105,20 +105,19 @@ impl Registry {
             .unwrap_or_default();
         let overrides = self.session_overrides(&params["values"], previous).await?;
         cmd.assert_dispatch()?;
-        let stored = self
-            .input
-            .store
-            .lock()
-            .unwrap()
-            .configure_session(
+        let busy = self.with_revision_store(sid, |store, _| {
+            let stored = store.configure_session(
                 req["id"].as_str().unwrap(),
                 params["values"].clone(),
                 json!(overrides),
-            )?
-            .value;
-        if e.busy.load(std::sync::atomic::Ordering::Acquire) {
-            e.publish(json!({"v":1,"session":sid,"rev":stored["revision"],"change":{"type":"run.updated","run":stored["run"]}}));
-        } else {
+            )?.value;
+            let busy = e.busy.load(std::sync::atomic::Ordering::Acquire);
+            if busy {
+                self.publish_revisioned(&e, json!({"v":1,"session":sid,"rev":stored["revision"],"change":{"type":"run.updated","run":stored["run"]}}))?;
+            }
+            Ok(busy)
+        })?;
+        if !busy {
             let clients = e.attachments.take();
             self.close_for_reload(sid).await?;
             for (out, _) in clients.values() {
