@@ -12,6 +12,9 @@ load() { sysctl -n vm.loadavg; }
 has() { case " $STAGES " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 cd $M
 H=$(/usr/bin/git rev-parse HEAD)
+failed=""
+# rep CODE LABEL [TEXT]: prints the exit code of a check and remembers a failure for the last line and the exit code.
+rep() { local e=$1 label=$2; [ $e = 0 ] || failed="$failed [$label]"; echo "$label exit $e${3:+ $3}"; }
 echo "== head $H $(date '+%F %T') dirty files: $(/usr/bin/git status --short | wc -l | tr -d ' ') stages: $STAGES"
 
 if has build; then
@@ -30,22 +33,22 @@ if has perf; then
   wait_gone "perf-compare/run.mjs" 240; wait_gone "client-perf/run.mjs" 240
   rm -rf migration/tools/perf-compare/results/verify migration/tools/client-perf/results/verify
   echo "== daemon performance $(date +%T) load $(load)"
-  node migration/tools/perf-compare/run.mjs --rust $D --out verify > $O/perf-daemon.log 2>&1; echo "perf-compare exit $? load $(load)"
+  node migration/tools/perf-compare/run.mjs --rust $D --out verify > $O/perf-daemon.log 2>&1; rep $? perf-compare "load $(load)"
   echo "== client performance $(date +%T) load $(load)"
-  node migration/tools/client-perf/run.mjs --rust-client $C --rust-daemon $D --client-commit $H --daemon-commit $H --out verify > $O/perf-client.log 2>&1; echo "client-perf exit $? load $(load)"
+  node migration/tools/client-perf/run.mjs --rust-client $C --rust-daemon $D --client-commit $H --daemon-commit $H --out verify > $O/perf-client.log 2>&1; rep $? client-perf "load $(load)"
   /usr/bin/grep -E "^Round|workloads completed|: " $O/perf-client.log | /usr/bin/grep -v "ExperimentalWarning\|trace-warnings" | tail -14 | cut -c1-200
 fi
 
 if has static; then
   cd $M
-  echo "== format $(date +%T)"; cargo-fmt fmt --all --check > $O/fmt.log 2>&1 && echo FMT_OK || echo "FMT_DIFF $(/usr/bin/grep -c '^Diff in' $O/fmt.log)"
-  echo "== lint $(date +%T)"; cargo-clippy clippy --workspace --all-targets -- -D warnings > $O/clippy.log 2>&1; echo "clippy exit $?"
-  echo "== tests $(date +%T)"; /opt/homebrew/bin/cargo test --workspace > $O/test.log 2>&1; echo "test exit $?"
+  echo "== format $(date +%T)"; cargo-fmt fmt --all --check > $O/fmt.log 2>&1 && echo FMT_OK || { failed="$failed [format]"; echo "FMT_DIFF $(/usr/bin/grep -c '^Diff in' $O/fmt.log)"; }
+  echo "== lint $(date +%T)"; cargo-clippy clippy --workspace --all-targets -- -D warnings > $O/clippy.log 2>&1; rep $? clippy
+  echo "== tests $(date +%T)"; /opt/homebrew/bin/cargo test --workspace > $O/test.log 2>&1; rep $? test
   /usr/bin/grep -E "^test result" $O/test.log | awk '{p+=$4; f+=$6; i+=$8} END {print "passed", p, "failed", f, "ignored", i}'
   /usr/bin/grep -E "FAILED|panicked|^error" $O/test.log | head -12 | cut -c1-220
   # The migration feature turns on the tests that run the original under Node and compare with it.
-  echo "== lint with the migration feature $(date +%T)"; cargo-clippy clippy --workspace --all-targets --features migration -- -D warnings > $O/clippy-migration.log 2>&1; echo "clippy exit $?"
-  echo "== tests with the migration feature $(date +%T)"; /opt/homebrew/bin/cargo test --workspace --no-fail-fast --features migration > $O/test-migration.log 2>&1; echo "test exit $?"
+  echo "== lint with the migration feature $(date +%T)"; cargo-clippy clippy --workspace --all-targets --features migration -- -D warnings > $O/clippy-migration.log 2>&1; rep $? clippy
+  echo "== tests with the migration feature $(date +%T)"; /opt/homebrew/bin/cargo test --workspace --no-fail-fast --features migration > $O/test-migration.log 2>&1; rep $? test
   /usr/bin/grep -E "^test result" $O/test-migration.log | awk '{p+=$4; f+=$6; i+=$8} END {print "passed", p, "failed", f, "ignored", i}'
   /usr/bin/grep -E "FAILED|panicked|^error" $O/test-migration.log | head -12 | cut -c1-220
   cd $M
@@ -53,8 +56,10 @@ fi
 
 if has tools; then
   echo "== tool tests $(date +%T)"
-  for t in migration/tools/*/*.test.mjs packaging/*.test.mjs; do printf "%s: " $t; node --test $t 2>&1 | /usr/bin/grep -E "^# (pass|fail|skipped)" | tr '\n' ' '; echo; done
-  for d in $D ts; do printf "live-process tests, %s daemon: " $(basename $d); FELAN_TEST_DAEMON=$d node --test migration/tools/session-compare/live-process.test.mjs 2>&1 | /usr/bin/grep -E "^# (pass|fail|skipped)" | tr '\n' ' '; echo; done
+  # counts LABEL COMMAND: runs node --test, prints its counts and remembers a run that has a failed test or no count.
+  counts() { local label=$1 out; shift; out=$("$@" 2>&1 | /usr/bin/grep -E "^# (pass|fail|skipped)" | tr '\n' ' '); echo "$label: $out"; case "$out" in *"# fail 0 "*) ;; *) failed="$failed [$label]";; esac; }
+  for t in migration/tools/*/*.test.mjs packaging/*.test.mjs; do counts $t node --test $t; done
+  for d in $D ts; do FELAN_TEST_DAEMON=$d counts "live-process tests, $(basename $d) daemon" node --test migration/tools/session-compare/live-process.test.mjs; done
   # The branch is public. README.md beside this file lists the ten files that may name the home directory.
   echo "tracked files that name the home directory or this machine: $(/usr/bin/git grep -l -e "$HOME" -e "$(scutil --get LocalHostName)" -e "Mac\.localdomain" -- . | wc -l | tr -d ' ') (10 are known)"
 fi
@@ -73,6 +78,7 @@ if has session; then
       elif [ $h = k15 ] || [ $h = k19 ] || [ $h = k20 ]; then node migration/session-cases/$h/record.mjs compare $a > $O/session-$side-$h.log 2>&1
       else FELAN_COMPARE_HOST=$h node migration/tools/session-compare/run.mjs compare $a > $O/session-$side-$h.log 2>&1; fi
       e=$?; n=$(/usr/bin/grep -c ' matched$' $O/session-$side-$h.log); total=$((total+n))
+      [ $e = 0 ] || failed="$failed [session $side $h]"
       echo "$side $h exit $e matched $n"
     done
     echo "$side daemon total matched $total"
@@ -127,21 +133,22 @@ if has extra; then
   x pf3i-rust-4-threads node migration/session-cases/pf3i/record.mjs compare $D 4
   /opt/homebrew/bin/cargo build --locked -p felan-tls --features websocket --example tls-probe > $O/tls-probe-build.log 2>&1
   x tls-probe packaging/tls.sh $CARGO_TARGET_DIR/debug/examples/tls-probe native
+  [ $xfail = 0 ] || failed="$failed [cases with their own runner: $xfail]"
   echo "cases with their own runner: $xfail failed"
 fi
 
 if has cli; then
   echo "== command line $(date +%T) load $(load)"
   wait_gone "cli-compare/run.mjs" 240
-  node migration/tools/cli-compare/run.mjs compare --client-cmd $C --daemon ts > $O/cli-ts.log 2>&1; echo "cli, ts daemon: exit $? :: $(tail -1 $O/cli-ts.log | cut -c1-100)"
-  node migration/tools/cli-compare/run.mjs compare --client-cmd $C --daemon-cmd $D > $O/cli-rust.log 2>&1; echo "cli, rust daemon: exit $? :: $(tail -1 $O/cli-rust.log | cut -c1-100)"
+  node migration/tools/cli-compare/run.mjs compare --client-cmd $C --daemon ts > $O/cli-ts.log 2>&1; rep $? "cli, ts daemon:" ":: $(tail -1 $O/cli-ts.log | cut -c1-100)"
+  node migration/tools/cli-compare/run.mjs compare --client-cmd $C --daemon-cmd $D > $O/cli-rust.log 2>&1; rep $? "cli, rust daemon:" ":: $(tail -1 $O/cli-rust.log | cut -c1-100)"
 fi
 
 if has acp; then
   echo "== acp $(date +%T) load $(load)"
   wait_gone "acp-compare/run.mjs" 240
-  node migration/tools/acp-compare/run.mjs compare --client-cmd $C --daemon ts > $O/acp-ts.log 2>&1; echo "acp, ts daemon: exit $? :: $(tail -1 $O/acp-ts.log | cut -c1-100)"
-  node migration/tools/acp-compare/run.mjs compare --client-cmd $C --daemon-cmd $D > $O/acp-rust.log 2>&1; echo "acp, rust daemon: exit $? :: $(tail -1 $O/acp-rust.log | cut -c1-100)"
+  node migration/tools/acp-compare/run.mjs compare --client-cmd $C --daemon ts > $O/acp-ts.log 2>&1; rep $? "acp, ts daemon:" ":: $(tail -1 $O/acp-ts.log | cut -c1-100)"
+  node migration/tools/acp-compare/run.mjs compare --client-cmd $C --daemon-cmd $D > $O/acp-rust.log 2>&1; rep $? "acp, rust daemon:" ":: $(tail -1 $O/acp-rust.log | cut -c1-100)"
 fi
 
 if has tmux; then
@@ -151,6 +158,7 @@ if has tmux; then
     wait_gone "tui-compare/run.mjs" 240
     local log=$O/tmux-$name-$daemon.log
     FELAN_TUI_RUST_DAEMON=$([ $daemon = own ] && echo self || echo $D) node migration/tools/tui-compare/run.mjs "$@" --clients ts,rust --pair $pair > $log 2>&1; local e=$?
+    [ $e = 0 ] || failed="$failed [tmux $name $daemon]"
     echo "tmux $name, rust client, $daemon daemon: exit $e PASS $(/usr/bin/grep -c '^PASS' $log) FAIL $(/usr/bin/grep -c '^FAIL' $log) at $(date +%T) load $(load)"; }
   # ts: the Rust client on the TypeScript daemon. own: the Rust client starts the daemon from its own executable.
   for daemon in ts own; do
@@ -165,19 +173,20 @@ if has package; then
   echo "== package for this machine $(date +%T) load $(load)"
   out=$(mktemp -d /tmp/felan-artifacts.XXXXXXXX)
   T=aarch64-apple-darwin
-  FELAN_MACOS_CACHE_SEED="$HOME/.cargo" packaging/build.sh "$H" $T baseline "$out" > $O/package-build.log 2>&1; echo "build exit $?"
-  packaging/links.sh $T "$out/$T/baseline/felan" > $O/package-links.log 2>&1; echo "links exit $? :: $(tail -1 $O/package-links.log | cut -c1-160)"
+  FELAN_MACOS_CACHE_SEED="$HOME/.cargo" packaging/build.sh "$H" $T baseline "$out" > $O/package-build.log 2>&1; rep $? build
+  packaging/links.sh $T "$out/$T/baseline/felan" > $O/package-links.log 2>&1; rep $? links ":: $(tail -1 $O/package-links.log | cut -c1-160)"
   V=$(node -p "require('./apps/felan/package.json').version")
   main=$(packaging/pack.mjs $V "$out" main 2>$O/package-pack.log); platform=$(packaging/pack.mjs $V "$out" $T "$out/$T/baseline/felan" 2>>$O/package-pack.log)
   echo "packed: $(basename "$main") $(stat -f %z "$main" 2>/dev/null) bytes, $(basename "$platform") $(stat -f %z "$platform" 2>/dev/null) bytes"
-  packaging/install.sh $T "$main" "$platform" > $O/package-install.log 2>&1; echo "install exit $? :: $(tail -1 $O/package-install.log | cut -c1-160)"
-  packaging/check.sh local > $O/package-check.log 2>&1; echo "check exit $?"
+  packaging/install.sh $T "$main" "$platform" > $O/package-install.log 2>&1; rep $? install ":: $(tail -1 $O/package-install.log | cut -c1-160)"
+  packaging/check.sh local > $O/package-check.log 2>&1; rep $? check
   rm -rf -- "$out"
 fi
 
 if has linux; then
   echo "== linux $(date +%T) load $(load)"
-  migration/tools/linux-check/run.sh all > $O/linux.log 2>&1; echo "linux-check exit $?"
+  migration/tools/linux-check/run.sh all > $O/linux.log 2>&1; rep $? linux-check
   /usr/bin/grep -E "matched|passing|failing|Linux pair|smoke|exit" $O/linux.log | tail -30 | cut -c1-200
 fi
 echo "== done $(date '+%F %T') load $(load)"
+[ -z "$failed" ] || { echo "== failed:$failed"; exit 1; }

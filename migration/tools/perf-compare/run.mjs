@@ -11,6 +11,7 @@ import { gzipSync } from 'node:zlib';
 import { launch, resources } from './daemon.mjs';
 import { cleanup, isolate } from './isolation.mjs';
 import { beginProfile } from './profile.mjs';
+import { ownProcesses } from '../../session-cases/own-processes.mjs';
 import { checkCases, markdown, summarize } from './report.mjs';
 import { installSize } from './size.mjs';
 import { caseNames, create, exercise, full, makeFixtureProvider, makeIdleProvider, measureStream, smoke, streamWorkload } from './workloads.mjs';
@@ -327,8 +328,9 @@ function schedule() {
   return steps;
 }
 
-const slotHeld = () => execFileSync('/bin/ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8', timeout: 5000 })
-  .split('\n').some((row) => Number(row.trimStart().split(/\s+/, 1)[0]) !== process.pid &&
+// The verification starts this runner, so the runner's own ancestors do not hold the slot.
+const slotHeld = (own = ownProcesses()) => execFileSync('/bin/ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8', timeout: 5000 })
+  .split('\n').some((row) => !own.has(Number(row.trimStart().split(/\s+/, 1)[0])) &&
     /(?:^|\s)(?:[^\s]+\/)?(?:(?:session|cli|acp|tui)-compare\/run\.mjs|perf-compare\/(?:run|stress)\.mjs|verify\/run\.sh|linux-check\/run\.sh)(?:\s|$)/.test(row));
 const readLoad = () => execFileSync('/usr/sbin/sysctl', ['-n', 'vm.loadavg'], { encoding: 'utf8', timeout: 5000 })
   .trim().slice(1, -1).trim().split(/\s+/).map(Number);

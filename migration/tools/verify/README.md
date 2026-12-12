@@ -23,6 +23,8 @@ A full run takes about two hours. Start it on a clean worktree and a quiet machi
 
 The branch is public, so a recording must not name the home directory or the machine it was made on. Ten tracked files name the home directory and are known: `migration/session-cases/normalization.json` (`legacyCheckout`, which recorded digests hash), six llama.cpp recordings under `reference-k16`, two transcripts under `reference-k7` with a stack trace, and `docs/shared-session-daemon/remote-connector.md`. The `tools` stage prints the count. If it is above ten, find the new files with `git grep -l -e "$HOME" -e "$(scutil --get LocalHostName)" -e "Mac\.localdomain"` and remove the path before pushing. Do not use `hostname -s` for this: it changes with the network and is `Mac` when the machine is offline, which matches hundreds of lines: the session recorder leaves the checkout out of `fixture.json` when it is the legacy one and stores platform requests under the host name `felan-host.test`.
 
+The script ends with exit code 1 when a check failed, and its last line names each of them. Read the summary all the same: a count such as `matched 210` is not a check of its own.
+
 `STAGES="session cli"` runs a subset. Every stage but `build` needs the binaries of a `build` stage from the same commit and stops if they are from another.
 
 The `linux` stage ends with exit code 1 while two recordings of the `packaged` host hold a token count that depends on the length of the temporary path. Read its `Linux pair` lines: they compare the two daemons with each other.

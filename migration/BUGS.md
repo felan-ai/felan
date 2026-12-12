@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 163 |
 | Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 55 |
+| Defects of comparison tools, fixtures and recordings | 57 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -54,8 +54,8 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-tui-screen` | 3 | 0 | 0 |
 | `felan-tui-view` | 2 | 0 | 0 |
 | `linux-check` | 0 | 0 | 3 |
-| `packaging` | 0 | 0 | 1 |
-| `perf-compare` | 0 | 0 | 5 |
+| `packaging` | 0 | 0 | 2 |
+| `perf-compare` | 0 | 0 | 6 |
 | `session-compare` | 0 | 0 | 24 |
 | `store-copy` | 0 | 0 | 2 |
 | `tui-compare` | 0 | 0 | 6 |
@@ -2676,6 +2676,28 @@ False matches come first. The other entries follow by date.
 | Cause | The check left out the recorder's own process and nothing else. |
 | Fix | In the commit before the one of this entry: `migration/session-cases/own-processes.mjs` gives the recorder's process and the processes that started it, and the five leave those out. |
 | Held by | The stage `extra` of `migration/tools/verify/run.sh`, which runs all five on both daemons. |
+
+### C-056 The performance runner waited for the verification that had started it
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12, in the whole verification before the second sync with main: `perf-compare exit 1`, and the report says `The machine did not become quiet within 20 minutes` at a load of 1.3. |
+| Where | `migration/tools/perf-compare/run.mjs` (`slotHeld`) |
+| Symptom | The stage `perf` of the verification recorded no daemon measurement. The runner waits while another comparison holds the shared slot, its list of comparisons names `migration/tools/verify/run.sh`, and that script is its own parent. Since the slot check was added (2026-12-11) the stage could not run inside the verification; the performance numbers of that time were taken by runs of their own. The verification still ended with exit code 0, because it printed each stage's exit code and did not add them up. |
+| Cause | The same as C-055: the check left out the runner's own process and nothing else. |
+| Fix | In the commit of this entry: the runner leaves out its own process and the processes that started it (`migration/session-cases/own-processes.mjs`). `migration/tools/verify/run.sh` now remembers every check that fails, names them in its last line and ends with exit code 1. |
+| Held by | The stage `perf` of the verification, whose failure now fails the run. |
+
+### C-057 The package check formatted a file that had moved
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12, in the same verification: `check exit 1` in the stage `package`, with `packaging/tls/src/main.rs does not exist`. |
+| Where | `packaging/check.sh` |
+| Symptom | `packaging/check.sh local` failed at its format check. Building, linking, packing and the offline install passed. |
+| Cause | The commit that moved the TLS probe into `crates/felan-tls/examples/tls-probe.rs` (`21b3835d`, 2026-12-12) left the check pointing at the old place, and no gate between then and this one ran the stage `package`. |
+| Fix | In the commit of this entry: the check formats the example where it is. |
+| Held by | The stage `package`, whose failure now fails the run. |
 
 ## What this ledger does not cover
 
