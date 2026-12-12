@@ -45,7 +45,7 @@ Expand compression before comparing values. Most cases contain only wire data. C
 
 ## Counts
 
-The 22 test files supplied 2596 distinct calls or decoder sequences. The export contains 134 schemas, 55 operations and 21510 cases.
+The 22 test files supplied 2610 distinct calls or decoder sequences. The export contains 135 schemas, 56 operations and 21585 cases.
 
 | Function | Suite inputs | All cases |
 | --- | ---: | ---: |
@@ -61,7 +61,7 @@ The 22 test files supplied 2596 distinct calls or decoder sequences. The export 
 | `enumOf` | 0 | 8 |
 | `isPublishedChangeType` | 0 | 4 |
 | `parseActiveMessageDisplay` | 3 | 14 |
-| `parseClientEnvelope` | 245 | 1273 |
+| `parseClientEnvelope` | 247 | 1284 |
 | `parseControlRequest` | 21 | 126 |
 | `parseControlResponse` | 23 | 150 |
 | `parseHostPairingError` | 8 | 50 |
@@ -75,7 +75,7 @@ The 22 test files supplied 2596 distinct calls or decoder sequences. The export 
 | `parseHostTokenResponse` | 5 | 26 |
 | `parseInteraction` | 55 | 336 |
 | `parseMessageDisplay` | 10 | 19 |
-| `parseOperationResult` | 169 | 832 |
+| `parseOperationResult` | 172 | 850 |
 | `parsePresentation` | 27 | 93 |
 | `parsePublishedEvent` | 13 | 110 |
 | `parsePublishedSession` | 59 | 394 |
@@ -85,8 +85,8 @@ The 22 test files supplied 2596 distinct calls or decoder sequences. The export 
 | `parseRemoteCommandOutcome` | 2 | 25 |
 | `parseRemoteConfigureParams` | 25 | 116 |
 | `parseRemoteStatus` | 39 | 202 |
-| `parseSchema` | 114 | 527 |
-| `parseServerEnvelope` | 94 | 1410 |
+| `parseSchema` | 123 | 560 |
+| `parseServerEnvelope` | 94 | 1423 |
 | `parseSessionEvent` | 40 | 225 |
 | `parseSessionSnapshot` | 18 | 129 |
 | `parseStoredEventRow` | 17 | 164 |
@@ -107,4 +107,4 @@ The 22 test files supplied 2596 distinct calls or decoder sequences. The export 
 | `validateUiAction` | 13 | 31 |
 | `validateUiFormAnswer` | 11 | 56 |
 | `validateUiMarkdown` | 0 | 5 |
-| Total | 2596 | 21510 |
+| Total | 2610 | 21585 |

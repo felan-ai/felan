@@ -367,7 +367,7 @@ fn pi_user_agent() -> String {
         "x86" => "ia32",
         arch => arch,
     };
-    format!("pi/1.8.0 ({os}; rust; {arch})")
+    format!("pi/1.10.0 ({os}; rust; {arch})")
 }
 
 #[cfg(all(test, unix))]

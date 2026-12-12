@@ -57,6 +57,7 @@ async fn setup(
             .unwrap()))
         .unwrap();
     let host = HostServicesRequest {
+        dependency_installs: felan_protocol::DependencyInstalls::Deny,
         target: owner.target().clone(),
         owner: Arc::new(owner.clone()),
         agent_dir: root.into(),
@@ -102,19 +103,11 @@ async fn catalog_cache_window_and_failure_publication() {
     };
     let id = "deepseek";
     let reference = felan_json::parse(include_str!(
-        "../../../../../../felan-catalog/tests/discovery.json"
+        "../../../../../../felan-catalog/data/catalog.json"
     ))
     .unwrap();
-    let agent = reference["cases"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|case| case["name"] == "new array shard after a retry")
-        .unwrap()["requests"][0]["userAgent"]
-        .as_str()
-        .unwrap();
-    let version = agent.split_once(' ').unwrap().0;
-    let user_agent = format!("user-agent: {version} (");
+    let version = reference["piAi"].as_str().unwrap();
+    let user_agent = format!("user-agent: pi/{version} (");
     let (host, discovery, listener) = setup(&fixture, id, |_| json!({})).await;
     let path = "/api/models/providers/deepseek?types=chat%2Cimage%2Cclassifier";
     let store = FileModelsStore::new(host.agent_dir.join("models-store.json"));

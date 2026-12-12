@@ -60,7 +60,13 @@ fn launch_channels_and_signal_stop() {
     for mode in ["background", "bad-ack", "foreground"] {
         if node(
             "launcher.mjs",
-            &[&exe, &host_json(), &f.input().directory, Path::new(mode)],
+            &[
+                &exe,
+                &host_json(),
+                &f.input().directory,
+                Path::new(mode),
+                Path::new(DAEMON_VERSION),
+            ],
         )
         .is_none()
         {
@@ -202,6 +208,7 @@ fn trusted_file_precedence() {
     };
     let agent = f.0.join("agent");
     fs::create_dir(&agent).unwrap();
+    fs::set_permissions(&agent, fs::Permissions::from_mode(0o700)).unwrap();
     let packaged = host_json();
     let cfg = agent.join("host.json");
     assert_eq!(
@@ -231,7 +238,26 @@ fn trusted_file_precedence() {
             .message,
         "host.json must be valid UTF-8."
     );
-    fs::set_permissions(&cfg, fs::Permissions::from_mode(0o664)).unwrap();
+    fs::write(&cfg, fs::read(&packaged).unwrap()).unwrap();
+    fs::set_permissions(&cfg, fs::Permissions::from_mode(0o666)).unwrap();
+    assert!(load_host_config(&agent, None, Some(&packaged)).is_ok());
+    let outside = f.0.join("external.json");
+    fs::rename(&cfg, &outside).unwrap();
+    assert_eq!(
+        load_host_config(&agent, Some(&outside), None)
+            .unwrap_err()
+            .code,
+        "unsafe_host_config"
+    );
+    std::os::unix::fs::symlink(&outside, &cfg).unwrap();
+    assert_eq!(
+        load_host_config(&agent, None, Some(&packaged))
+            .unwrap_err()
+            .code,
+        "unsafe_host_config"
+    );
+    fs::remove_file(&cfg).unwrap();
+    fs::hard_link(&outside, &cfg).unwrap();
     assert_eq!(
         load_host_config(&agent, None, Some(&packaged))
             .unwrap_err()
@@ -239,6 +265,52 @@ fn trusted_file_precedence() {
         "unsafe_host_config"
     );
 }
+#[test]
+#[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
+fn host_config_loader_matches_recorded_errors() {
+    let Some(f) = isolated("lifecycle::tests::host_config_loader_matches_recorded_errors") else {
+        return;
+    };
+    let agent = f.0.join("agent");
+    fs::create_dir(&agent).unwrap();
+    fs::set_permissions(&agent, fs::Permissions::from_mode(0o700)).unwrap();
+    let path = agent.join("host.json");
+    let reference =
+        fs::read_to_string(repo().join("migration/cli-cases/host-config-file/reference.json"))
+            .unwrap();
+    let reference = felan_json::parse(&reference).unwrap();
+    let error = |id: &str| {
+        let error = load_host_config(&agent, Some(&path), None).unwrap_err();
+        let expected = &reference[id]["loader"];
+        assert_eq!(error.code, expected["code"]);
+        assert_eq!(
+            error.message,
+            expected["message"]
+                .as_str()
+                .unwrap()
+                .replace("@fixture@", agent.to_str().unwrap())
+        );
+    };
+    error("missing-file");
+    fs::create_dir(&path).unwrap();
+    error("directory");
+    fs::remove_dir(&path).unwrap();
+    fs::write(&path, [0xff]).unwrap();
+    error("invalid-utf8");
+    fs::write(&path, "{").unwrap();
+    error("invalid-json");
+    fs::write(&path, fs::read(host_json()).unwrap()).unwrap();
+    if !nix::unistd::geteuid().is_root() {
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
+        error("unreadable-file");
+    }
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o666)).unwrap();
+    assert_eq!(
+        load_host_config(&agent, Some(&path), None).is_ok(),
+        reference["private-writable-regular-file"]["loader"]["accepted"]
+    );
+}
+
 #[tokio::test]
 async fn durable_hold_and_drain() {
     let Some(f) = isolated("lifecycle::tests::durable_hold_and_drain") else {

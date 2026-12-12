@@ -214,3 +214,6 @@ Only with `FELAN_DAEMON_THREADS` above 1 (ADR-045), which the original has no co
 
 ### I-041 Google AI Ultra is not offered (`felan-catalog`)
 Pi 1.10.0 ships a provider `google-ai-ultra` with four chat models on a new API (`google-interactions`). Pi's own registered catalog leaves it out, and Pi's coding agent registers it inside the runtime call that Felan's TypeScript client makes, so the original lists the provider. The Rust build does not register it, has no adapter for the API and no sign-in for it; the default map keeps Pi's default model for the provider, as a named exception in the catalog's test. Whether Felan offers Ultra is the user's decision; the units for it are named at the end of `migration/research/main-sync2-pi.md`.
+
+### I-042 A host configuration that others can write is refused outside the agent directory (`felan-daemon`)
+The original loads any regular `host.json` since `dab45794`. The Rust daemon does the same for a file in its private agent directory and refuses one elsewhere that the group or others can write, also through a link (ADR-047). Cases `writable-regular-file` and `private-symlink-to-writable-external-file` of `migration/cli-cases/host-config-file`: exit 0 in the original, exit 1 with `unsafe_host_config` in the Rust build.

@@ -1,0 +1,45 @@
+{
+  "allow": {
+    "effective": "allow",
+    "first": {
+      "installing": true,
+      "available": false,
+      "installable": true
+    },
+    "final": {
+      "installing": false,
+      "failure": "Failed to download the official RTK installer: fixture refused.",
+      "available": false,
+      "installable": true
+    },
+    "downloads": 1
+  },
+  "ask": {
+    "effective": "ask",
+    "first": {
+      "installing": false,
+      "available": false,
+      "installable": true
+    },
+    "final": {
+      "installing": false,
+      "available": false,
+      "installable": true
+    },
+    "downloads": 0
+  },
+  "deny": {
+    "effective": "deny",
+    "first": {
+      "installing": false,
+      "available": false,
+      "installable": false
+    },
+    "final": {
+      "installing": false,
+      "available": false,
+      "installable": false
+    },
+    "downloads": 0
+  }
+}

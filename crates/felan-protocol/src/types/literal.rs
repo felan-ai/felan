@@ -76,6 +76,7 @@ marker!(HostRestart, "host.restart");
 marker!(HostSetupAnswer, "host.setup.answer");
 marker!(HostSetupCancel, "host.setup.cancel");
 marker!(HostSetupCatalog, "host.setup.catalog");
+marker!(HostSetupStatus, "host.setup.status");
 marker!(HostSetupOpenLink, "host.setup.open_link");
 marker!(HostSetupRead, "host.setup.read");
 marker!(HostSetupStart, "host.setup.start");

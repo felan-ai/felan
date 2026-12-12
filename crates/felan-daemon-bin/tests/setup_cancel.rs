@@ -69,10 +69,8 @@ fn private_dir(path: &Path) {
     fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
 }
 
-/// The installer starts `python3 -m venv`. The fake interpreter records its process ID and sleeps,
-/// so the test can tell whether cancelling the setup job stopped that process.
 #[test]
-fn cancelling_a_markitdown_install_stops_the_running_python() {
+fn cancelling_a_setup_job_leaves_the_shared_installer_until_daemon_drain() {
     let tmp = tempfile::Builder::new()
         .prefix("felan-setup-")
         .tempdir_in("/tmp")
@@ -82,6 +80,11 @@ fn cancelling_a_markitdown_install_stops_the_running_python() {
     let bin = root.join("bin");
     for path in [&root, &rt, &rt.join("agent"), &root.join("home"), &bin] {
         private_dir(path);
+    }
+    for name in ["claude", "agy"] {
+        let path = bin.join(name);
+        fs::write(&path, "#!/bin/sh\nexit 127\n").unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
     }
     let pid_file = root.join("python.pid");
     let python = bin.join("python3");
@@ -97,6 +100,7 @@ fn cancelling_a_markitdown_install_stops_the_running_python() {
 
     let child = Command::new(env!("CARGO_BIN_EXE_felan-daemon"))
         .env_clear()
+        .env("FELAN_DEPENDENCY_INSTALLS", "ask")
         .env("HOME", root.join("home"))
         .env("TMPDIR", &root)
         .env("FELAN_AGENT_DIR", rt.join("agent"))
@@ -125,7 +129,7 @@ fn cancelling_a_markitdown_install_stops_the_running_python() {
         stream: BufReader::new(stream),
         sent: 0,
     };
-    client.accepted(
+    let hello = client.accepted(
         "hello",
         json!({
             "clientVersion": "fixture",
@@ -161,6 +165,22 @@ fn cancelling_a_markitdown_install_stops_the_running_python() {
     });
     assert_eq!(view["state"], "cancelled", "{view}");
     assert_eq!(view["message"], "Setup cancelled.");
+    assert!(running(&pid));
+    let status = client.accepted("host.setup.status", json!({}));
+    assert!(
+        status["dependencies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["id"] == "markitdown" && row["installing"] == true)
+    );
+    client.accepted(
+        "host.stop",
+        json!({"expected":hello["identity"], "mode":"drain"}),
+    );
+    let exit = wait_for("the daemon to exit", || daemon.0.try_wait().unwrap());
+    assert!(exit.success(), "{exit}");
+    assert!(!rt.join("runtime/ipc.sock").exists());
     wait_for("the fake python3 to stop", || {
         (!running(&pid)).then_some(())
     });

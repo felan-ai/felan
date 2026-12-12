@@ -438,14 +438,15 @@ test('K4 fixtures keep the packaged service and extension order', () => {
   const readJson = p => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
   const k4 = readJson('../../session-cases/tui/host.k4.json');
   const installed = readJson('../../../apps/felan/src/host.json');
-  assert.equal(installed.extensions.length, 27);
+  assert.equal(installed.extensions.length, 26);
+  assert.equal(k4.extensions.length, 25);
   assert.deepEqual(readJson('../../../crates/felan-daemon-bin/src/host.json'), installed);
   assert.deepEqual(k4.extensions, installed.extensions.filter(e => e.package !== '@felan-ai/ext-claude-code'));
   assert.deepEqual(k4.services, installed.services);
-  assert.deepEqual(k4.policy, installed.policy);
+  assert.deepEqual(k4.policy, { ...installed.policy, dependencyInstalls: 'ask' });
   assert.deepEqual(k4, readJson('../../../crates/felan-daemon/src/provider/host.json'));
   // The k4 hosts were recorded before these extensions were registered. The k8 host has them.
-  const later = ['mcp', 'web-access', 'browser', 'rtk-optimizer', 'codebase-memory', 'insights', 'memory'];
+  const later = ['mcp', 'web-access', 'browser', 'rtk-optimizer', 'insights', 'memory'];
   const hosts = {
     k4: ['antigravity', 'powerline', 'session-title', ...later],
     'k4-title': ['antigravity', 'powerline', 'session-compaction', ...later],

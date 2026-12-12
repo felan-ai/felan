@@ -1,0 +1,145 @@
+{
+  "name": "Dependency decisions under deny",
+  "transcriptCount": 0,
+  "tools": {},
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.start",
+        "params": {
+          "kind": "dependencies",
+          "choices": [
+            {
+              "id": "agent-browser",
+              "action": "install"
+            }
+          ]
+        }
+      },
+      "save": {
+        "job0": "result.id"
+      }
+    },
+    {
+      "retrySetupWhile": "running",
+      "send": {
+        "op": "host.setup.read",
+        "params": {
+          "jobId": "$job0"
+        }
+      },
+      "expect": {
+        "result.state": "failed"
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.start",
+        "params": {
+          "kind": "dependencies",
+          "choices": [
+            {
+              "id": "markitdown",
+              "action": "disable"
+            }
+          ]
+        }
+      },
+      "save": {
+        "job1": "result.id"
+      }
+    },
+    {
+      "retrySetupWhile": "running",
+      "send": {
+        "op": "host.setup.read",
+        "params": {
+          "jobId": "$job1"
+        }
+      },
+      "expect": {
+        "result.state": "completed"
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.start",
+        "params": {
+          "kind": "dependencies",
+          "choices": [
+            {
+              "id": "markitdown",
+              "action": "install"
+            }
+          ]
+        }
+      },
+      "save": {
+        "job2": "result.id"
+      }
+    },
+    {
+      "retrySetupWhile": "running",
+      "send": {
+        "op": "host.setup.read",
+        "params": {
+          "jobId": "$job2"
+        }
+      },
+      "expect": {
+        "result.state": "failed"
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.start",
+        "params": {
+          "kind": "dependencies",
+          "choices": [
+            {
+              "id": "rtk",
+              "action": "skip"
+            }
+          ]
+        }
+      },
+      "save": {
+        "job3": "result.id"
+      }
+    },
+    {
+      "retrySetupWhile": "running",
+      "send": {
+        "op": "host.setup.read",
+        "params": {
+          "jobId": "$job3"
+        }
+      },
+      "expect": {
+        "result.state": "completed"
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.status",
+        "params": {}
+      }
+    }
+  ],
+  "provider": []
+}

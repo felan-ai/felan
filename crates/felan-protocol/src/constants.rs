@@ -176,7 +176,7 @@ pub fn operation_definition(op: &str) -> Option<OperationDefinition> {
         "config.get" => ("either", false, "none"),
         "config.set" => ("either", true, "durable"),
         "session.reload" => ("session", true, "durable"),
-        "host.setup.catalog" => ("host", false, "none"),
+        "host.setup.catalog" | "host.setup.status" => ("host", false, "none"),
         "host.setup.start" => ("host", true, "durable"),
         "host.setup.read" => ("host", false, "none"),
         "host.setup.answer" => ("host", true, "connection"),

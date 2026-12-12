@@ -1,0 +1,42 @@
+{
+  "name": "Setup status and legacy catalog",
+  "transcriptCount": 0,
+  "tools": {
+    "agent-browser": "1.2.3",
+    "markitdown": "1.2.3",
+    "rtk": "1.2.3",
+    "claude": {
+      "script": "[ \"$#\" -eq 1 ] && [ \"$1\" = --version ] || exit 1\nprintf '%s\\n' '2.1.322 (Claude Code)'"
+    }
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.catalog",
+        "params": {}
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.status",
+        "params": {}
+      }
+    }
+  ],
+  "provider": []
+}

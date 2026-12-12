@@ -345,6 +345,9 @@ pub async fn start_service(
         let definitions = session_runtime.configuration(&packages)?;
         setup = true;
         let host = session_runtime.create_host_services(HostServicesRequest {
+            dependency_installs: cfg.dependency_install_policy(
+                std::env::var_os("FELAN_DEPENDENCY_INSTALLS").as_deref(),
+            ),
             target: owner.target().clone(),
             owner: Arc::new(owner.clone()),
             models: models.clone(),
@@ -353,6 +356,7 @@ pub async fn start_service(
             runtime: setup_runtime,
             definitions,
         })?;
+        let setup_service = host.setup.clone();
         work.bind_host_services(host).await?;
         loaded
             .maintenance
@@ -387,6 +391,11 @@ pub async fn start_service(
         .await?;
         *r.listener.lock().await = Some(listen);
         r.record("started")?;
+        if let Some(setup) = setup_service {
+            r.jobs.lock().unwrap().push(tokio::spawn(async move {
+                setup.start_dependency_installs().await;
+            }));
+        }
         let isolated = matches!(args.target.kind, TargetKind::Isolated | TargetKind::Trial);
         let monitor = tokio::spawn(monitor(lifecycle.clone(), r.clone(), isolated));
         let rr = r.clone();

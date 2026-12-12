@@ -1,0 +1,45 @@
+{
+  "continuations": [],
+  "held_runs": [],
+  "interactions": [],
+  "meta": [
+    {
+      "key": "format",
+      "value": "1"
+    },
+    {
+      "key": "storeId",
+      "value": "595cc6db-2d03-44b4-8e26-59fff217c94f"
+    },
+    {
+      "key": "namespace",
+      "value": "cli-8dfa3cf7124bf122b374e87a131209d4"
+    },
+    {
+      "key": "agentDir",
+      "value": "/private/tmp/felan-session-compare-m1/rt/agent"
+    },
+    {
+      "key": "clock",
+      "value": "1797109067300"
+    }
+  ],
+  "projections": [],
+  "remote_outbox": [],
+  "remote_records": [
+    {
+      "kind": "settings",
+      "id": "settings",
+      "data": "{\"version\":1,\"settings\":{\"installId\":\"03bcdacc-5669-48ab-899e-0ca94506da42\",\"share\":\"on-request\",\"projects\":[]}}"
+    }
+  ],
+  "requests": [
+    {
+      "id": "01a26c0c-2e21-721e-bb82-9f95660ce44c",
+      "ord": 1,
+      "data": "{\"id\":\"01a26c0c-2e21-721e-bb82-9f95660ce44c\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.stop\",\"admittedAt\":1797109067298,\"retainUntil\":1797713867298,\"identity\":{\"sha256\":\"72649ec0a8ad5bfa24ca5078c254d866e2a86e167a6d500bf1d4e709ca3e424a\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a26c0c-2e21-721e-bb82-9f95660ce44c\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
+    }
+  ],
+  "resources": [],
+  "sessions": []
+}

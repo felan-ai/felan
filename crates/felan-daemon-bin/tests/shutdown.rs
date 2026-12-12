@@ -64,6 +64,7 @@ impl Fixture {
                 .arg(felan_json::to_string(&target))
                 .arg("--foreground")
                 .env_clear()
+                .env("FELAN_DEPENDENCY_INSTALLS", "deny")
                 .env("HOME", home)
                 .env("FELAN_AGENT_DIR", agent)
                 .env("TMPDIR", root.path())
@@ -134,7 +135,14 @@ impl Fixture {
         self.term();
         let exit = self.wait(LIMIT).expect("daemon did not stop after SIGTERM");
         assert_eq!(json!(exit.code()), original["exit"]["code"]);
-        assert_eq!(self.stdout, original["stdout"]);
+        assert!(!self.directory.join("runtime/ipc.sock").exists());
+        let (_, readiness) = original["stdout"]
+            .as_str()
+            .unwrap()
+            .split_once(": ")
+            .unwrap();
+        let version = felan_daemon::host_config::DAEMON_VERSION;
+        assert_eq!(self.stdout, format!("Felan daemon {version}: {readiness}"));
         assert_eq!(self.stderr(), original["stderr"]);
         for (mut file, field) in self
             .runtime_logs

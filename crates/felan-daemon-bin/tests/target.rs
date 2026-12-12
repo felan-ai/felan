@@ -21,6 +21,7 @@ fn rejects_production_before_accessing_a_runtime() {
     );
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_felan-daemon"))
         .env_clear()
+        .env("FELAN_DEPENDENCY_INSTALLS", "deny")
         .env("HOME", home)
         .env("FELAN_AGENT_DIR", agent)
         .env("TMPDIR", root.path())
@@ -120,6 +121,7 @@ fn copied_binary_loads_agent_environment_and_embedded_host_configuration() {
     let mut command = Command::new(exe);
     let child = command
         .env_clear()
+        .env("FELAN_DEPENDENCY_INSTALLS", "deny")
         .env("HOME", root.join("home"))
         .env("TMPDIR", &root)
         .env("FELAN_AGENT_DIR", root.join("home"))

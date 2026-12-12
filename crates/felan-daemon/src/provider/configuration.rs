@@ -12,6 +12,9 @@ pub(super) fn packages(allow: Vec<String>, settings: &Value) -> Result<Vec<Strin
         .ok_or_else(|| fail("builtinExtensions must be an object"))?;
     let mut disabled = IndexSet::new();
     for (k, v) in enabled {
+        if k == "codebaseMemory" {
+            continue;
+        }
         let name = BUILTINS
             .get(k)
             .ok_or_else(|| fail(format!("Unknown built-in extension: {k}")))?;

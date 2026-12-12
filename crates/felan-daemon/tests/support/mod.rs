@@ -70,6 +70,7 @@ pub fn isolated_with_env(name: &str, values: &[(&str, &str)]) -> Option<Fixture>
         .env("FELAN_AGENT_DIR", root.join("rt/agent"))
         // A completed login refreshes the model catalog from the public catalog host unless this is set.
         .env("PI_OFFLINE", "1")
+        .env("FELAN_DEPENDENCY_INSTALLS", "deny")
         .env("C3_TEST_FIXTURE", &root)
         .envs(values.iter().copied())
         .output()

@@ -118,6 +118,7 @@ pub struct HostServicesRequest {
     pub runtime: Arc<dyn AgentRuntime>,
     pub models: Arc<dyn ModelRuntime>,
     pub definitions: Vec<Value>,
+    pub dependency_installs: felan_protocol::DependencyInstalls,
 }
 pub struct HostServices {
     pub request: Arc<HostServicesRequest>,
@@ -146,8 +147,16 @@ pub trait SessionRuntimeProvider: Send + Sync {
 pub type RefreshModelAvailability =
     Arc<dyn Fn(CancellationToken) -> futures::future::BoxFuture<'static, Result<()>> + Send + Sync>;
 
+pub type ApproveDependency = Arc<
+    dyn Fn(Value, CancellationToken) -> futures::future::BoxFuture<'static, Option<bool>>
+        + Send
+        + Sync,
+>;
+
 #[async_trait]
 pub trait ServicePort: Send + Sync {
+    fn bind_dependency_approval(&self, _approve: ApproveDependency) {}
+    async fn start_dependency_installs(&self) {}
     fn bind_model_availability(&self, _refresh: RefreshModelAvailability) {}
     fn refreshed_model_runtime(&self) -> Option<Arc<dyn ModelRuntime>> {
         None

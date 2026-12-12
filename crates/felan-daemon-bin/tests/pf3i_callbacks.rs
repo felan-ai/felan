@@ -101,6 +101,7 @@ fn compare_threads(name: &str) -> Option<(PathBuf, bool)> {
             .args(["--exact", name, "--nocapture"])
             .current_dir(&root)
             .env_clear()
+            .env("FELAN_DEPENDENCY_INSTALLS", "deny")
             .env("HOME", root.join("home"))
             .env("TMPDIR", root.join("tmp"))
             .env("FELAN_AGENT_DIR", root.join("r/agent"))

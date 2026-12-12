@@ -293,6 +293,7 @@ async fn m1_session_scope_matches_local_providers() {
     assert_eq!(json!(prepared.dynamic_thinking), oracle["dynamic"]);
     let host = r
         .create_host_services(HostServicesRequest {
+            dependency_installs: felan_protocol::DependencyInstalls::Deny,
             agent_dir: agent.into(),
             home_dir: home,
             runtime: prepared.runtime.clone(),

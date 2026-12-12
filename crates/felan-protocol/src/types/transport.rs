@@ -50,6 +50,7 @@ pub enum ClientEnvelope {
     ConfigGet(Box<ClientEnvelopeConfigGet>),
     ConfigSet(Box<ClientEnvelopeConfigSet>),
     HostSetupCatalog(Box<ClientEnvelopeHostSetupCatalog>),
+    HostSetupStatus(Box<ClientEnvelopeHostSetupStatus>),
     HostSetupStart(Box<ClientEnvelopeHostSetupStart>),
     HostSetupRead(Box<ClientEnvelopeHostSetupRead>),
     HostSetupAnswer(Box<ClientEnvelopeHostSetupAnswer>),
@@ -255,6 +256,8 @@ pub type ClientEnvelopeConfigGet = EitherRequest<literal::ConfigGet, ConfigGetPa
 pub type ClientEnvelopeConfigSet = EitherRequest<literal::ConfigSet, ConfigSetParams>;
 
 pub type ClientEnvelopeHostSetupCatalog = HostRequest<literal::HostSetupCatalog, HostStatusParams>;
+
+pub type ClientEnvelopeHostSetupStatus = HostRequest<literal::HostSetupStatus, HostStatusParams>;
 
 pub type ClientEnvelopeHostSetupStart = HostRequest<literal::HostSetupStart, SetupStart>;
 

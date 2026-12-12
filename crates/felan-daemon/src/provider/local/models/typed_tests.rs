@@ -167,7 +167,9 @@ async fn radius_dispatch_replays_text_tool_calls_and_terminal_errors() {
             None,
             Default::default(),
         );
-        let model = models.find("radius", "balanced").unwrap();
+        let model = models
+            .find("radius", felan_catalog::default_model("radius").unwrap())
+            .unwrap();
         let ctx = serde_json::from_value(case["context"].clone()).unwrap();
         let mut options = StreamOptions {
             on_headers: Some(Arc::new(|mut headers, _| {
@@ -420,17 +422,7 @@ async fn stored_radius_typed_catalog_replaces_the_authenticated_baseline() {
         || LocalModels::load(dir.path(), runtime(dir.path()), None, Default::default()).unwrap();
     let signal = CancellationToken::new();
     let models = load();
-    let recorded_models: Vec<_> = TYPED
-        .lines()
-        .map(|line| felan_json::parse(line).unwrap())
-        .filter(|case| {
-            case["name"]
-                .as_str()
-                .unwrap()
-                .starts_with("catalog:radius/")
-        })
-        .map(|mut case| case["model"].take())
-        .collect();
+    let baseline = recorded(TYPED, "radius-static");
     let image_ids =
         |images: Vec<ImageModelInfo>| images.into_iter().map(|m| m.id).collect::<IndexSet<_>>();
     let classifier_ids = |classifiers: Vec<ProviderModel>| {
@@ -439,11 +431,18 @@ async fn stored_radius_typed_catalog_replaces_the_authenticated_baseline() {
             .map(|m| m.id)
             .collect::<IndexSet<_>>()
     };
-    let expected = |kind| {
-        recorded_models
+    let expected = |key| {
+        baseline[key]
+            .as_array()
+            .unwrap()
             .iter()
-            .filter(|m| m["type"] == kind)
-            .map(|m| m["id"].as_str().unwrap().to_owned())
+            .map(|id| {
+                id.as_str()
+                    .unwrap()
+                    .strip_prefix("radius/")
+                    .unwrap()
+                    .to_owned()
+            })
             .collect::<IndexSet<_>>()
     };
     let auth = models
@@ -453,7 +452,7 @@ async fn stored_radius_typed_catalog_replaces_the_authenticated_baseline() {
         .unwrap();
     assert_eq!(
         classifier_ids(available_classifiers(&models.0.catalog, &auth)),
-        expected("classifier")
+        expected("available")
     );
     assert_eq!(
         image_ids(
@@ -462,7 +461,7 @@ async fn stored_radius_typed_catalog_replaces_the_authenticated_baseline() {
                 .await
                 .unwrap()
         ),
-        expected("image")
+        expected("imageModels")
     );
 
     let image = recorded(TYPED, "catalog:radius/flux-3-image:image");

@@ -180,6 +180,40 @@ pub(crate) struct SessionUi {
     pub registry: Weak<Registry>,
     pub session: String,
 }
+impl Registry {
+    pub(crate) async fn approve_dependency(
+        self: &Arc<Self>,
+        request: Value,
+        signal: felan_models::CancellationToken,
+    ) -> Option<bool> {
+        let ui = SessionUi {
+            entry: Arc::default(),
+            registry: Arc::downgrade(self),
+            session: String::new(),
+        };
+        match ui
+            .ask(
+                request,
+                VocabularyRequest {
+                    binding_id: String::new(),
+                    signal,
+                    audience: Audience::Host,
+                    timeout_ms: None,
+                    deferrable: None,
+                    transient: None,
+                },
+            )
+            .await
+            .ok()?
+        {
+            Reply::Answered(answer) if answer["kind"] == "dependency" => {
+                answer["approved"].as_bool()
+            }
+            _ => None,
+        }
+    }
+}
+
 impl SessionUi {
     fn registry(&self) -> Result<Arc<Registry>> {
         self.registry.upgrade().ok_or_else(|| reject("unavailable"))

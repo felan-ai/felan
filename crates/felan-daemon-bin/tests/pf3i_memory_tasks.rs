@@ -92,6 +92,7 @@ impl Fixture {
             .arg("--host-config")
             .arg(host_path)
             .env_clear()
+            .env("FELAN_DEPENDENCY_INSTALLS", "deny")
             .env("HOME", root.join("home"))
             .env("PATH", root.join("bin"))
             .env("TMPDIR", &root)

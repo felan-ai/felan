@@ -51,6 +51,7 @@ pub(crate) const OPERATIONS: &[&str] = &[
     "queue.clear",
     "ui.action",
     "host.setup.catalog",
+    "host.setup.status",
     "host.setup.start",
     "host.setup.read",
     "host.setup.answer",

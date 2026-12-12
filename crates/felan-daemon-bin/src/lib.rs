@@ -105,9 +105,6 @@ const EXTENSIONS: &[(&str, Factory)] = &[
     ("@felan-ai/ext-rtk-optimizer", |_| {
         Box::new(felan_ext_rtk_optimizer::RtkOptimizerExtension)
     }),
-    ("@felan-ai/ext-codebase-memory", |_| {
-        Box::new(felan_ext_codebase_memory::CodebaseMemoryExtension::default())
-    }),
     ("@felan-ai/ext-markitdown", |_| {
         Box::new(felan_ext_markitdown::MarkitdownExtension::default())
     }),
@@ -382,7 +379,7 @@ mod tests {
         assert!(packages.eq(EXTENSIONS.iter().map(|(name, _)| *name)));
         assert_eq!(host["services"].as_array().unwrap().len(), 15);
         assert_eq!(host["policy"]["projectTrust"], "ask");
-        assert_eq!(host["policy"]["dependencyInstalls"], "ask");
+        assert_eq!(host["policy"]["dependencyInstalls"], "allow");
     }
 }
 #[cfg(unix)]

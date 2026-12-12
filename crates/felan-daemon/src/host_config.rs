@@ -1,5 +1,5 @@
 use crate::{Error, Result};
-use felan_protocol::{Schema, parse_schema};
+use felan_protocol::{DependencyInstalls, Schema, parse_schema};
 use indexmap::IndexMap;
 use regex::Regex;
 use serde::Serialize;
@@ -136,6 +136,20 @@ impl HostConfig {
     pub fn value(&self) -> &Value {
         &self.0
     }
+    pub fn dependency_install_policy(&self, limit: Option<&std::ffi::OsStr>) -> DependencyInstalls {
+        use DependencyInstalls::{Allow, Ask, Deny};
+        let configured = match self.0["policy"]["dependencyInstalls"].as_str() {
+            Some("allow") => Allow,
+            Some("deny") => Deny,
+            _ => Ask,
+        };
+        match limit {
+            None => configured,
+            Some(value) if value.is_empty() || value == "allow" => configured,
+            Some(value) if value == "ask" && configured != Deny => Ask,
+            _ => Deny,
+        }
+    }
     pub fn services(&self) -> &[Value] {
         self.0["services"].as_array().unwrap()
     }
@@ -150,6 +164,52 @@ pub struct LoadedHostConfig {
     pub kind: &'static str,
     pub digest: String,
 }
+fn unavailable_config_file(path: &Path, error: std::io::Error) -> Error {
+    #[cfg(unix)]
+    let code = error.raw_os_error().and_then(|code| {
+        let errno = nix::errno::Errno::from_raw(code);
+        (errno != nix::errno::Errno::UnknownErrno).then(|| format!(" ({errno:?})"))
+    });
+    #[cfg(not(unix))]
+    let code = match error.kind() {
+        std::io::ErrorKind::NotFound => Some(" (ENOENT)".to_owned()),
+        std::io::ErrorKind::PermissionDenied => Some(" (EACCES)".to_owned()),
+        _ => None,
+    };
+    Error::new(
+        "unsafe_host_config",
+        format!(
+            "Cannot open host.json at {}{}.",
+            path.display(),
+            code.unwrap_or_default()
+        ),
+    )
+}
+
+#[cfg(unix)]
+fn is_private_agent_file(agent_dir: &Path, path: &Path, opened: &fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+
+    let Ok(uid) = crate::native_ownership::account_uid() else {
+        return false;
+    };
+    if crate::native_ownership::assert_owned_file(opened, uid).is_err()
+        || !agent_dir
+            .symlink_metadata()
+            .is_ok_and(|dir| crate::native_ownership::assert_private(&dir, uid, true).is_ok())
+    {
+        return false;
+    }
+    let (Ok(agent), Ok(file)) = (agent_dir.canonicalize(), path.canonicalize()) else {
+        return false;
+    };
+    // A symlink or hard link inside the directory must not exempt a writable external file.
+    file.starts_with(agent)
+        && file
+            .metadata()
+            .is_ok_and(|meta| (meta.dev(), meta.ino()) == (opened.dev(), opened.ino()))
+}
+
 pub fn load_host_config(
     agent_dir: &Path,
     explicit: Option<&Path>,
@@ -172,29 +232,31 @@ pub fn load_host_config(
                     "host_config_missing", "No host.json exists and the managing package supplied no default configuration."))?;
                 (default, "packaged-default")
             }
-            Err(e) => return Err(e.into()),
+            Err(e) => return Err(unavailable_config_file(&agent, e)),
         }
     };
-    let mut f = File::open(path)
-        .map_err(|_| Error::new("unsafe_host_config", "host.json path is unavailable."))?;
-    let m = f.metadata()?;
+    let mut f = File::open(path).map_err(|error| unavailable_config_file(path, error))?;
+    let metadata = f.metadata()?;
+    if !metadata.is_file() {
+        return Err(Error::new(
+            "unsafe_host_config",
+            format!("host.json must be a regular file: {}.", path.display()),
+        ));
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        if !m.is_file() || m.permissions().mode() & 0o022 != 0 {
+        if metadata.permissions().mode() & 0o022 != 0
+            && !is_private_agent_file(agent_dir, path, &metadata)
+        {
             return Err(Error::new(
                 "unsafe_host_config",
-                "host.json must be a regular file that is not group or world writable.",
+                format!(
+                    "host.json outside the private agent directory must not be group or world writable: {}.",
+                    path.display()
+                ),
             ));
         }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = m;
-        return Err(Error::new(
-            "unsupported_platform",
-            "Host configuration ACL checks are unavailable.",
-        ));
     }
     let mut bytes = Vec::new();
     f.read_to_end(&mut bytes)?;

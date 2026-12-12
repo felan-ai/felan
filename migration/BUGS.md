@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 163 |
+| Defects of the Rust port | 166 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 58 |
 
@@ -28,7 +28,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-engine` | 12 | 0 | 0 |
 | `felan-ext-background-bash` | 2 | 1 | 0 |
 | `felan-ext-browser` | 1 | 0 | 0 |
-| `felan-ext-claude-code` | 3 | 1 | 0 |
+| `felan-ext-claude-code` | 4 | 1 | 0 |
 | `felan-ext-codebase-memory` | 1 | 0 | 0 |
 | `felan-ext-codemode` | 1 | 0 | 0 |
 | `felan-ext-discretestack` | 1 | 0 | 0 |
@@ -50,7 +50,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-tui-agents` | 0 | 1 | 0 |
 | `felan-tui-dialogs` | 0 | 2 | 0 |
 | `felan-tui-forms` | 0 | 2 | 0 |
-| `felan-tui-markdown` | 1 | 0 | 0 |
+| `felan-tui-markdown` | 3 | 0 | 0 |
 | `felan-tui-screen` | 3 | 0 | 0 |
 | `felan-tui-view` | 2 | 0 | 0 |
 | `linux-check` | 0 | 0 | 3 |
@@ -1856,6 +1856,39 @@ The larger part of the sweep's rise was not the store: with the driver slowed to
 | Cause | PF3h routed the connector's commands to the session's owner and left its two reads, which took the projection directly. |
 | Fix | In the commit of this entry. The connector asks the main runtime, which reserves the owner of a session that is loaded, and the owner reads. A session that is not loaded is not loaded for the read. With one thread the read stays inline. |
 | Held by | `connector_snapshot_and_history_wait_for_the_resident_owner` in `crates/felan-daemon/tests/executions/worker_affinity.rs`. |
+
+### R-164 A streamed Markdown document lexed every block again on every delta
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12, by the unit U11, with a benchmark it wrote before porting Pi 1.10.0's change: a document of 400 blocks with a changing tail, rendered 500 times. Present since the crate was ported. |
+| Where | `crates/felan-tui-markdown/src/lexer.rs`, `src/lexer/block.rs`, `src/markdown.rs` |
+| Symptom | A long reply got slower to draw as it grew: each delta lexed the inline text of every block of the document, 3.6 s for the benchmark. The streaming component skipped settled blocks, but a document with display math, which is parsed whole, did not (3.8 s). |
+| Cause | The crate cached rendered blocks and highlighting, not inline tokens. Pi 1.8.0 had the same cost; Pi 1.10.0 reuses the inline tokens of an unchanged complete block. |
+| Fix | In `d9f3801c`: the reuse of Pi 1.10.0, with its limits (no reference definitions, no open link or raw tag, never the last block). 0.90 s for both paths. |
+| Held by | `reuses_stable_nested_blocks_across_tail_edits` and three tests of when reuse is not allowed; the benchmark in the crate; 224 new recordings of edits on a reused component. |
+
+### R-165 Display math could start beyond a blank line
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12, by the unit U11, from Pi 1.10.0's diff. Present in Pi 1.8.0 and so in the port. |
+| Where | `crates/felan-tui-markdown/src/lexer/math.rs` |
+| Symptom | The search for the opening delimiter of a display formula went on past a blank line, so text in a later paragraph could be taken into a formula. |
+| Cause | The index of delimiter starts was built once for the whole pass without the paragraph boundary. |
+| Fix | In `d9f3801c`: the search stops at the first blank line, as Pi 1.10.0 does. |
+| Held by | The Markdown recordings with both delimiters around a blank line that holds only spaces. |
+
+### R-166 A rejected steer under Claude Code lost its tool result, and a quota error did not say when it resets
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12, by the unit C9b, with cases recorded from the original against a fake `claude`. Introduced by the first part of the same port (`fed58696`), the same day, and never shipped. |
+| Where | `crates/felan-ext-claude-code/src/provider.rs`, `src/query.rs`, `src/rate_limit.rs` |
+| Symptom | A steer that the CLI rejected went to the retry path before the tool result it carried was delivered, so Claude did not get the result. A quota error and its notice lacked the reset time that the original shows. |
+| Cause | The first part ported the accepted path of a steer and the error text without the reset. |
+| Fix | In `76a29ee5`. |
+| Held by | The provider's recorded cases for a rejected steer and for a rate limit. |
 
 ## Bugs of the TypeScript original found while porting
 

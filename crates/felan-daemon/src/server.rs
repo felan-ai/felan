@@ -496,8 +496,8 @@ mod local {
                     &req,
                     crate::operational_log::page(&mut self.input.logs.lock().unwrap(), params)?,
                 )),
-                "host.setup.catalog" | "host.setup.read" | "host.setup.cancel"
-                | "host.setup.answer" => {
+                "host.setup.catalog" | "host.setup.status" | "host.setup.read"
+                | "host.setup.cancel" | "host.setup.answer" => {
                     let setup = self.setup().ok_or_else(|| reject("unavailable"))?;
                     let mut params = params.clone();
                     params["client"] = client.id.clone().into();
@@ -729,6 +729,13 @@ mod local {
                         let registry = weak.upgrade().ok_or_else(|| reject("unavailable"))?;
                         registry.refresh_model_availability(signal).await
                     })
+                }));
+                let weak = Arc::downgrade(registry);
+                setup.bind_dependency_approval(Arc::new(move |request, signal| {
+                    let weak = weak.clone();
+                    Box::pin(
+                        async move { weak.upgrade()?.approve_dependency(request, signal).await },
+                    )
                 }));
                 let _ = registry
                     .input

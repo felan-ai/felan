@@ -232,6 +232,7 @@ def!(
         CLIENT_ENVELOPE_CONFIG_GET,
         CLIENT_ENVELOPE_CONFIG_SET,
         CLIENT_ENVELOPE_HOST_SETUP_CATALOG,
+        CLIENT_ENVELOPE_HOST_SETUP_STATUS,
         CLIENT_ENVELOPE_HOST_SETUP_START,
         CLIENT_ENVELOPE_HOST_SETUP_READ,
         CLIENT_ENVELOPE_HOST_SETUP_ANSWER,
@@ -1035,6 +1036,21 @@ def!(
         required "dependencies": SETUP_CATALOG_DEPENDENCIES,
     },
     additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    SETUP_STATUS,
+    object! {
+        required "providers": SETUP_CATALOG_PROVIDERS,
+        required "credentials": SETUP_CATALOG_CREDENTIALS,
+        required "dependencies": SETUP_STATUS_DEPENDENCIES,
+        optional "dependencyInstalls": DEPENDENCY_INSTALLS,
+    },
+    additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    DEPENDENCY_INSTALLS,
+    Schema::default(),
+    choices = Some(vec![json!("allow"), json!("ask"), json!("deny")])
 );
 def!(
     SETUP_JOB,
@@ -2236,6 +2252,15 @@ def!(
         required "v": CONTROL_RESPONSE_CONTROL,
         required "id": ID,
         required "op": CLIENT_ENVELOPE_HOST_SETUP_CATALOG_OP,
+        required "params": PARAMS_HOST_STATUS,
+    }
+);
+def!(
+    CLIENT_ENVELOPE_HOST_SETUP_STATUS,
+    object! {
+        required "v": CONTROL_RESPONSE_CONTROL,
+        required "id": ID,
+        required "op": CLIENT_ENVELOPE_HOST_SETUP_STATUS_OP,
         required "params": PARAMS_HOST_STATUS,
     }
 );
@@ -4602,6 +4627,11 @@ def!(
     literal = Some(json!("config.set"))
 );
 def!(
+    CLIENT_ENVELOPE_HOST_SETUP_STATUS_OP,
+    kind("string"),
+    literal = Some(json!("host.setup.status"))
+);
+def!(
     CLIENT_ENVELOPE_HOST_SETUP_CATALOG_OP,
     kind("string"),
     literal = Some(json!("host.setup.catalog"))
@@ -5159,6 +5189,7 @@ def!(
         PARAMS_HOST_STATUS,
         PROCESS_PAGE,
         SETUP_CATALOG,
+        SETUP_STATUS,
         SETUP_JOB,
         SETUP_JOB,
         PARAMS_HOST_STATUS,
@@ -5215,6 +5246,41 @@ def!(
         required "needsSetup": CONFIG_VALUES_IMAGE_AUTO_RESIZE,
         optional "version": SETUP_CATALOG_DEPENDENCIES_ITEMS_VERSION,
         optional "reason": PROMPT_TEXT,
+    },
+    additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    SETUP_STATUS_DEPENDENCIES,
+    kind("array"),
+    items = Some(Arc::clone(&SETUP_STATUS_DEPENDENCIES_ITEMS))
+);
+def!(
+    DEPENDENCY_TIMING,
+    Schema::default(),
+    choices = Some(vec![json!("start"), json!("first-use")])
+);
+def!(
+    DEPENDENCY_SOURCE,
+    Schema::default(),
+    choices = Some(vec![json!("managed"), json!("path")])
+);
+def!(
+    SETUP_STATUS_DEPENDENCIES_ITEMS,
+    object! {
+        required "id": ID,
+        required "label": UI_FALLBACK,
+        required "description": PROMPT_TEXT,
+        required "enabled": CONFIG_VALUES_IMAGE_AUTO_RESIZE,
+        required "available": CONFIG_VALUES_IMAGE_AUTO_RESIZE,
+        required "installable": CONFIG_VALUES_IMAGE_AUTO_RESIZE,
+        required "needsSetup": CONFIG_VALUES_IMAGE_AUTO_RESIZE,
+        optional "version": SETUP_CATALOG_DEPENDENCIES_ITEMS_VERSION,
+        optional "reason": PROMPT_TEXT,
+        optional "purpose": UI_FALLBACK,
+        optional "timing": DEPENDENCY_TIMING,
+        optional "source": DEPENDENCY_SOURCE,
+        optional "installing": CONFIG_VALUES_IMAGE_AUTO_RESIZE,
+        optional "failure": PROMPT_TEXT,
     },
     additional_properties = Some(Extra::Flag(false))
 );
@@ -5739,6 +5805,7 @@ pub fn schema_by_name(name: &str) -> Option<&'static Schema> {
         "SessionSummarySchema" => &SESSION_SUMMARY,
         "SessionsPageSchema" => &SESSIONS_PAGE,
         "SetupCatalogSchema" => &SETUP_CATALOG,
+        "SetupStatusSchema" => &SETUP_STATUS,
         "SetupJobSchema" => &SETUP_JOB,
         "SetupPromptSchema" => &SETUP_PROMPT,
         "SetupStartSchema" => &SETUP_START,
@@ -5851,6 +5918,8 @@ pub fn schema_by_name(name: &str) -> Option<&'static Schema> {
         "ResultSchemas.session.reload" => &PARAMS_HOST_STATUS,
         "OperationSchemas.host.setup.catalog" => &PARAMS_HOST_STATUS,
         "ResultSchemas.host.setup.catalog" => &SETUP_CATALOG,
+        "OperationSchemas.host.setup.status" => &PARAMS_HOST_STATUS,
+        "ResultSchemas.host.setup.status" => &SETUP_STATUS,
         "OperationSchemas.host.setup.start" => &SETUP_START,
         "ResultSchemas.host.setup.start" => &SETUP_JOB,
         "OperationSchemas.host.setup.read" => &PARAMS_HOST_SETUP_READ,

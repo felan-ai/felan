@@ -3,7 +3,7 @@ mod dependencies;
 mod login;
 
 use super::{
-    HostServicesRequest, LocalSetupOptions, ServicePort,
+    ApproveDependency, HostServicesRequest, LocalSetupOptions, ServicePort,
     configuration::access_settings,
     fail,
     models::{LocalModels, discovery::Discovery},
@@ -19,7 +19,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use tokio::sync::{oneshot, watch};
 use uuid::Uuid;
 
-pub use dependencies::{SetupDependencies, SetupDependency};
+pub(super) use dependencies::result_value as dependency_result_value;
+pub use dependencies::{DependencyTiming, SetupDependencies, SetupDependency};
 
 #[derive(Clone)]
 pub(super) struct Setup(Arc<Manager>);
@@ -28,12 +29,15 @@ struct Manager {
     models: Discovery,
     refresh_availability: OnceLock<crate::provider::RefreshModelAvailability>,
     options: LocalSetupOptions,
+    approve_dependency: OnceLock<ApproveDependency>,
     jobs: Mutex<Jobs>,
 }
 #[derive(Default)]
 struct Jobs {
     draining: bool,
     entries: IndexMap<String, Arc<Job>>,
+    installs: IndexMap<&'static str, Arc<dependencies::ActiveInstall>>,
+    failures: IndexMap<&'static str, dependencies::Failure>,
 }
 struct Job {
     client: String,
@@ -229,6 +233,7 @@ impl Setup {
             models,
             refresh_availability: Default::default(),
             options,
+            approve_dependency: Default::default(),
             jobs: Mutex::default(),
         }))
     }
@@ -341,7 +346,7 @@ impl Setup {
 }
 
 impl Manager {
-    async fn run(&self, job: &Arc<Job>, request: &Value) -> Result<String> {
+    async fn run(self: &Arc<Self>, job: &Arc<Job>, request: &Value) -> Result<String> {
         job.check()?;
         self.input.owner.assert_current()?;
         match text(request, "kind")? {
@@ -410,7 +415,16 @@ impl Manager {
         Ok(())
     }
 
-    async fn catalog(&self) -> Result<Value> {
+    fn check(&self) -> Result<()> {
+        self.input.owner.assert_current()?;
+        if self.jobs.lock().unwrap().draining {
+            return Err(reject("unavailable"));
+        }
+        Ok(())
+    }
+
+    async fn status(&self, full: bool) -> Result<Value> {
+        self.check()?;
         let settings = access_settings(&self.input, None::<fn(&mut Value) -> Result<()>>).await?;
         let (providers, credentials) = self
             .models
@@ -420,16 +434,27 @@ impl Manager {
         let dependencies = futures::future::join_all(
             self.dependency_list()
                 .iter()
-                .map(|dep| self.dependency(dep, &settings)),
+                .map(|dep| self.dependency(dep, &settings, full)),
         )
         .await;
-        self.input.owner.assert_current()?;
-        Ok(json!({"providers":providers,"credentials":credentials,"dependencies":dependencies}))
+        self.check()?;
+        let mut result =
+            json!({"providers":providers,"credentials":credentials,"dependencies":dependencies});
+        if full {
+            result["dependencyInstalls"] = json!(self.input.dependency_installs);
+        }
+        Ok(result)
     }
 }
 
 #[async_trait]
 impl ServicePort for Setup {
+    fn bind_dependency_approval(&self, approve: ApproveDependency) {
+        let _ = self.0.approve_dependency.set(approve);
+    }
+    async fn start_dependency_installs(&self) {
+        self.0.start_installs().await;
+    }
     fn bind_model_availability(&self, refresh: crate::provider::RefreshModelAvailability) {
         let _ = self.0.refresh_availability.set(refresh);
     }
@@ -456,20 +481,24 @@ impl ServicePort for Setup {
             for job in jobs.entries.values() {
                 job.cancel();
             }
+            for install in jobs.installs.values() {
+                install.signal.cancel();
+            }
         }
     }
     async fn drain(&self) -> Result<()> {
         self.set_draining(true);
-        let jobs: Vec<_> = self
-            .0
-            .jobs
-            .lock()
-            .unwrap()
-            .entries
-            .values()
-            .cloned()
-            .collect();
-        futures::future::join_all(jobs.iter().map(|job| job.wait())).await;
+        let (jobs, installs): (Vec<_>, Vec<_>) = {
+            let jobs = self.0.jobs.lock().unwrap();
+            (
+                jobs.entries.values().cloned().collect(),
+                jobs.installs.values().cloned().collect(),
+            )
+        };
+        tokio::join!(
+            futures::future::join_all(jobs.iter().map(|job| job.wait())),
+            futures::future::join_all(installs.iter().map(|install| install.wait()))
+        );
         Ok(())
     }
     async fn call(
@@ -480,7 +509,7 @@ impl ServicePort for Setup {
     ) -> Result<Value> {
         self.0.input.owner.assert_current()?;
         match operation {
-            "catalog" => self.0.catalog().await,
+            "catalog" | "status" => self.0.status(operation == "status").await,
             "modelProviderReady" => {
                 let settings =
                     access_settings(&self.0.input, None::<fn(&mut Value) -> Result<()>>).await?;
@@ -493,7 +522,7 @@ impl ServicePort for Setup {
                     if settings["builtinExtensions"][dep.extension] != false
                         && self
                             .0
-                            .inspect(dep)
+                            .inspect(dep, &settings)
                             .await
                             .is_ok_and(|status| status["available"] == true)
                     {
@@ -546,35 +575,19 @@ impl ServicePort for Setup {
                 }
                 Ok(json!({}))
             }
-            "install" => {
-                if signal.is_cancelled() {
-                    return Ok(dependencies::cancelled());
-                }
-                let id = text(&params, "id")?;
-                if !self
-                    .0
-                    .find_dependency(id)
-                    .is_some_and(|dep| dep.installable)
-                {
-                    return Ok(dependencies::unavailable());
-                }
-                let (_, job) = self.start(
-                    json!({"kind":"dependencies","choices":[{"id":id,"action":"install"}]}),
-                    format!("runtime-dependency-{}", Uuid::new_v4()),
-                )?;
-                tokio::select! {
-                    _ = signal.cancelled() => { job.cancel(); job.wait().await; }
-                    _ = job.wait() => (),
-                }
-                let state = job.state.lock().unwrap();
-                Ok(match state.view["state"].as_str() {
-                    Some("completed") => json!({"status":"installed"}),
-                    Some("cancelled") => dependencies::cancelled(),
-                    _ => {
-                        json!({"status":"unavailable","message":"Dependency installation failed; inspect the local installation before retrying."})
-                    }
-                })
-            }
+            "install" => Ok(dependencies::result_value(
+                self.0
+                    .request_dependency(text(&params, "id")?, false, &signal, |_| ())
+                    .await,
+            )),
+            "installing" => Ok(json!(
+                self.0
+                    .jobs
+                    .lock()
+                    .unwrap()
+                    .installs
+                    .contains_key(text(&params, "id")?)
+            )),
             _ => Err(reject("unavailable")),
         }
     }

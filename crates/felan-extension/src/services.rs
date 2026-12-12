@@ -219,6 +219,7 @@ pub trait HostRuntimeService: Send + Sync {
 }
 pub const HOST_RUNTIME_SERVICE: ServiceContract<dyn HostRuntimeService> =
     ServiceContract::builtin("felan.runtime");
+#[derive(Clone)]
 pub enum InstallResult {
     Installed,
     Cancelled(String),
@@ -227,6 +228,9 @@ pub enum InstallResult {
 #[async_trait]
 pub trait RuntimeDependenciesService: Send + Sync {
     async fn install(&self, id: &str, signal: Option<&CancellationToken>) -> Result<InstallResult>;
+    async fn installing(&self, _id: &str) -> bool {
+        false
+    }
 }
 pub const RUNTIME_DEPENDENCIES_SERVICE: ServiceContract<dyn RuntimeDependenciesService> =
     ServiceContract::builtin("felan.runtime.dependencies");

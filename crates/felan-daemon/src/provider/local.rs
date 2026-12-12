@@ -8,7 +8,7 @@ use super::*;
 use crate::host_config::{MANAGER_PACKAGE, MANAGER_VERSION};
 use felan_extension::{config::ConfigDefinition, providers::ModelProvider};
 use felan_runtime::{Host, HostAgentRuntime, HostAgentRuntimeOptions, PathAccess};
-pub use setup::{SetupDependencies, SetupDependency};
+pub use setup::{DependencyTiming, SetupDependencies, SetupDependency};
 use std::{
     fs, io,
     path::Component,
@@ -652,17 +652,24 @@ impl ServicePort for LocalService {
                     result = &mut operation => result,
                 };
             }
-            "felan.runtime.dependencies@1"
-                if op == "install"
-                    && (self.port.is_none()
-                        || !matches!(
-                            p["id"].as_str(),
-                            Some("markitdown" | "rtk" | "codebase-memory" | "claude-code")
-                        )) =>
-            {
-                return Ok(
-                    json!({"status":"unavailable","message":"Dependency installation is unavailable."}),
-                );
+            "felan.runtime.dependencies@1" if op == "install" => {
+                let result = felan_extension::services::RuntimeDependenciesService::install(
+                    self,
+                    p["id"].as_str().unwrap_or_default(),
+                    Some(&signal),
+                )
+                .await
+                .map_err(fail)?;
+                return Ok(setup::dependency_result_value(result));
+            }
+            "felan.runtime.dependencies@1" if op == "installing" => {
+                return Ok(json!(
+                    felan_extension::services::RuntimeDependenciesService::installing(
+                        self,
+                        p["id"].as_str().unwrap_or_default(),
+                    )
+                    .await
+                ));
             }
             "felan.memory.scheduler@1" if op == "status" && self.port.is_none() => {
                 return Ok(json!([]));

@@ -1,0 +1,86 @@
+{
+  "name": "Legacy Codebase Memory settings are ignored",
+  "tools": {},
+  "userHost": true,
+  "model": {
+    "settings": {
+      "builtinExtensions": {
+        "tasks": false,
+        "codebaseMemory": "retired"
+      },
+      "extensionConfig": {
+        "codebaseMemory": {
+          "retired": true
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "waitForSessionSetup": 150
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "$session",
+        "params": {
+          "expected": "$identity"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "config.get",
+        "session": "$session",
+        "params": {
+          "scope": "global"
+        }
+      },
+      "expect": {
+        "result.values.builtinExtensions.tasks": false
+      }
+    },
+    {
+      "send": {
+        "op": "config.get",
+        "session": "$session",
+        "params": {
+          "scope": "session"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.status",
+        "params": {}
+      }
+    }
+  ],
+  "provider": []
+}

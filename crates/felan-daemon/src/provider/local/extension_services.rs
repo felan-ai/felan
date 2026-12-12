@@ -385,15 +385,46 @@ impl ModelsService for LocalService {
     }
 }
 
+impl LocalService {
+    fn dependency_port(&self, id: &str) -> Option<&dyn ServicePort> {
+        self.port
+            .as_deref()
+            .filter(|_| matches!(id, "markitdown" | "rtk" | "agent-browser"))
+    }
+
+    fn dependency_on_host(&self) -> bool {
+        self.session
+            .as_ref()
+            .is_some_and(|session| session.runtime.kind() == felan_runtime::RuntimeKind::Host)
+    }
+}
+
 #[async_trait]
 impl RuntimeDependenciesService for LocalService {
+    async fn installing(&self, id: &str) -> bool {
+        let Ok(_guard) = self.gate.enter() else {
+            return false;
+        };
+        if !self.dependency_on_host() {
+            return false;
+        }
+        let Some(port) = self.dependency_port(id) else {
+            return false;
+        };
+        port.call(
+            "installing",
+            json!({"id":id}),
+            self.gate.signal.child_token(),
+        )
+        .await
+        .is_ok_and(|value| value == true)
+    }
+
     async fn install(&self, id: &str, signal: Option<&CancellationToken>) -> Result<InstallResult> {
-        let _guard = self.gate.enter().map_err(|e| e.message)?;
-        let Some(port) = self
-            .port
-            .as_ref()
-            .filter(|_| matches!(id, "markitdown" | "rtk" | "codebase-memory" | "claude-code"))
-        else {
+        if !self.dependency_on_host() {
+            return Ok(InstallResult::Unavailable("Dependencies are installed only on the Felan host. Add this one to the runtime image.".into()));
+        }
+        let (Ok(_guard), Some(port)) = (self.gate.enter(), self.dependency_port(id)) else {
             return Ok(InstallResult::Unavailable(
                 "Dependency installation is unavailable.".into(),
             ));

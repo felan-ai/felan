@@ -59,7 +59,7 @@ pub fn safety_operation(op: &str) -> bool {
             | "close"
     )
 }
-pub fn diagnostic_message(message: &str) -> String {
+pub(crate) fn redact_diagnostic(message: &str) -> String {
     static RULES: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
         [
             (r"(?i)(?-u:\b)Bearer\s+[^\s,;]+", "Bearer [redacted]"),
@@ -79,6 +79,10 @@ pub fn diagnostic_message(message: &str) -> String {
     for (r, s) in RULES.iter() {
         flat = r.replace_all(&flat, *s).into_owned();
     }
+    flat
+}
+pub fn diagnostic_message(message: &str) -> String {
+    let flat = redact_diagnostic(message);
     let s = flat.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
     if s.is_empty() {
         "Operation could not be completed.".into()

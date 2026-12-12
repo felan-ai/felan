@@ -1,0 +1,85 @@
+{
+  "missing-file": {
+    "loader": {
+      "code": "unsafe_host_config",
+      "message": "Cannot open host.json at @fixture@/host.json (ENOENT)."
+    },
+    "code": 1,
+    "signal": null,
+    "stdout": [],
+    "stderr": "Felan daemon could not start. Inspect its private runtime diagnostics.\n"
+  },
+  "unreadable-file": {
+    "loader": {
+      "code": "unsafe_host_config",
+      "message": "Cannot open host.json at @fixture@/host.json (EACCES)."
+    },
+    "code": 1,
+    "signal": null,
+    "stdout": [],
+    "stderr": "Felan daemon could not start. Inspect its private runtime diagnostics.\n"
+  },
+  "directory": {
+    "loader": {
+      "code": "unsafe_host_config",
+      "message": "host.json must be a regular file: @fixture@/host.json."
+    },
+    "code": 1,
+    "signal": null,
+    "stdout": [],
+    "stderr": "Felan daemon could not start. Inspect its private runtime diagnostics.\n"
+  },
+  "invalid-utf8": {
+    "loader": {
+      "code": "invalid_host_config",
+      "message": "host.json must be valid UTF-8."
+    },
+    "code": 1,
+    "signal": null,
+    "stdout": [],
+    "stderr": "Felan daemon could not start. Inspect its private runtime diagnostics.\n"
+  },
+  "invalid-json": {
+    "loader": {
+      "code": "invalid_host_config",
+      "message": "host.json is not valid JSON."
+    },
+    "code": 1,
+    "signal": null,
+    "stdout": [],
+    "stderr": "Felan daemon could not start. Inspect its private runtime diagnostics.\n"
+  },
+  "writable-regular-file": {
+    "loader": {
+      "accepted": true
+    },
+    "code": 0,
+    "signal": null,
+    "stdout": [
+      "Felan daemon @version@: ready"
+    ],
+    "stderr": ""
+  },
+  "private-writable-regular-file": {
+    "loader": {
+      "accepted": true
+    },
+    "code": 0,
+    "signal": null,
+    "stdout": [
+      "Felan daemon @version@: ready"
+    ],
+    "stderr": ""
+  },
+  "private-symlink-to-writable-external-file": {
+    "loader": {
+      "accepted": true
+    },
+    "code": 0,
+    "signal": null,
+    "stdout": [
+      "Felan daemon @version@: ready"
+    ],
+    "stderr": ""
+  }
+}
