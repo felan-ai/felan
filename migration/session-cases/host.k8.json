@@ -15,7 +15,6 @@
           "TaskGet",
           "TaskList",
           "ask_user",
-          "codebase_memory",
           "enter_prewalk",
           "exit_plan_mode",
           "find",
@@ -26,9 +25,6 @@
           "ls",
           "read",
           "read_background_bash",
-          "read_symbol",
-          "search_and_read_symbols",
-          "search_code",
           "session_recall",
           "wait_background_bash"
         ]
@@ -145,9 +141,6 @@
     },
     {
       "package": "@felan-ai/ext-rtk-optimizer"
-    },
-    {
-      "package": "@felan-ai/ext-codebase-memory"
     },
     {
       "package": "@felan-ai/ext-markitdown"
