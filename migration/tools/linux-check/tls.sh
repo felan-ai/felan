@@ -30,8 +30,10 @@ git -C "$repo" ls-files --deduplicate -z --cached --others --exclude-standard |
     done | tar -C "$repo" --null -T - -cf - | tar -C "$work/src" -xf -
 
 uid=$(id -u):$(id -g)
+# The image's own user: one test resolves the home directory of the real account, which a
+# user id without an entry in the image does not have.
 docker run --pull never --rm --init --name "$container" --platform linux/arm64 --network none \
-    --user "$uid" --mount "type=bind,source=$work,target=/check" \
+    --mount "type=bind,source=$work,target=/check" \
     --mount "type=bind,source=$registry,target=/registry,readonly" -w /check/src \
     -e CARGO_HOME=/check/cargo-home -e CARGO_TARGET_DIR=/check/target -e CARGO_NET_OFFLINE=true \
     "$image" bash -euo pipefail -c '
