@@ -93,6 +93,56 @@ async fn negotiates_stdio_and_shares_only_the_same_root() {
     .unwrap();
 }
 
+#[tokio::test(flavor = "current_thread")]
+async fn cached_client_survives_frontend_runtime_shutdown() {
+    timeout(LIMIT, async {
+        let fixture = Arc::new(Fixture::new(true));
+        let builder = fixture.clone();
+        let (ready, built) = oneshot::channel();
+        let (stop, keep_alive) = oneshot::channel();
+        let owner = std::thread::spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(async {
+                    let lease = builder.acquire().await;
+                    let greeting = lease
+                        .client
+                        .call("hello", json!({}), CancellationToken::new())
+                        .await
+                        .unwrap();
+                    assert!(ready.send((lease.client.clone(), greeting)).is_ok());
+                    keep_alive.await.unwrap();
+                    lease
+                })
+        });
+        let (original, greeting) = built.await.unwrap();
+        let lease = fixture.acquire().await;
+        let client = &lease.client;
+        assert!(Arc::ptr_eq(&original, client));
+        let call = |name| client.call(name, json!({}), CancellationToken::new());
+        let started = fixture.events();
+        assert_eq!(call("hello").await.unwrap(), greeting);
+        assert_eq!(fixture.events(), started);
+
+        let shutdown = async {
+            call("await_hold").await.unwrap();
+            stop.send(()).unwrap();
+            let first_lease = owner.join().unwrap();
+            (first_lease, call("hello").await)
+        };
+        let (held, (first_lease, afterwards)) = tokio::join!(biased; call("hold"), shutdown);
+        assert_eq!(afterwards.unwrap(), greeting);
+        assert_eq!(held.unwrap_err(), FRONTEND_RUNTIME_STOPPED);
+        lease.release().await;
+        first_lease.release().await;
+        assert!(call("hello").await.is_err());
+    })
+    .await
+    .unwrap();
+}
+
 #[tokio::test]
 async fn reacquisition_waits_for_shutdown_of_pending_startup() {
     timeout(LIMIT, async {

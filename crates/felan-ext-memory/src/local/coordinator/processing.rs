@@ -51,7 +51,7 @@ impl LocalMemoryCoordinator {
         let operation = work.clone();
         let this = self.clone();
         let project = project.clone();
-        tokio::spawn(async move {
+        work.driver.spawn(async move {
             this.changed();
             let result = this
                 .process(&project, &operation, bypass_retry)

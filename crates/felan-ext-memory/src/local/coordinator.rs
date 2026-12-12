@@ -18,7 +18,10 @@ use felan_models::ModelReference;
 use felan_runtime::{AgentRuntime, CancellationToken, Error, FileKind, Result, StorageScope};
 use serde_json::Value;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
-use tokio::sync::{Mutex as AsyncMutex, watch};
+use tokio::{
+    runtime::Handle,
+    sync::{Mutex as AsyncMutex, watch},
+};
 
 use super::{
     lease::{LocalMemoryLeaseOptions, acquire_local_memory_lease},
@@ -108,6 +111,7 @@ pub struct LocalMemoryAttachment(Arc<Attachment>);
 
 struct Attachment {
     coordinator: Arc<LocalMemoryCoordinator>,
+    executor: Option<Handle>,
     options: Mutex<AttachmentOptions>,
     draining: AtomicBool,
     closing: AtomicBool,
@@ -275,6 +279,7 @@ impl LocalMemoryCoordinator {
         }
         let attachment = Arc::new(Attachment {
             coordinator: self.clone(),
+            executor: Handle::try_current().ok(),
             options: Mutex::new(options),
             draining: AtomicBool::new(false),
             closing: AtomicBool::new(false),
@@ -724,6 +729,7 @@ impl LocalMemoryCoordinator {
             if details.recovery_completed
                 || details.recovery.is_some()
                 || details.recovery_timer.is_some()
+                || !self.eligible(&work.driver)
             {
                 return;
             }
@@ -731,7 +737,7 @@ impl LocalMemoryCoordinator {
         }
         let this = self.clone();
         let project = project.clone();
-        tokio::spawn(async move {
+        work.driver.clone().spawn(async move {
             let recovered = this.recover(&project, &work).await;
             {
                 let mut details = lock(&project.details);
@@ -821,6 +827,14 @@ impl LocalMemoryCoordinator {
 }
 
 impl Attachment {
+    fn spawn(&self, work: impl Future<Output = ()> + Send + 'static) {
+        if let Some(owner) = &self.executor {
+            owner.spawn(work);
+        } else {
+            tokio::spawn(work);
+        }
+    }
+
     fn eligible(&self) -> bool {
         !self.draining.load(Ordering::Acquire)
             && !self.closing.load(Ordering::Acquire)

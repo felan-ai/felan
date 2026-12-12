@@ -41,7 +41,7 @@ use felan_runtime::{
 };
 use serde_json::{Value, json};
 use time::OffsetDateTime;
-use tokio::sync::oneshot;
+use tokio::sync::{Notify, oneshot};
 use worker_support::TestTranscript;
 
 const SUMMARY: &[u8] = b"# Memory summary\n\nProcessed evidence.\n";
@@ -270,8 +270,9 @@ fn unavailable() -> SessionError {
 }
 
 #[derive(Default)]
-struct Workers(Mutex<Vec<Arc<Entered>>>);
+struct Workers(Mutex<Vec<Arc<Entered>>>, Notify);
 struct Entered {
+    owner: tokio::runtime::Id,
     source: Vec<String>,
     model: Option<String>,
     scope: Option<Vec<String>>,
@@ -387,6 +388,7 @@ impl HostWorker for Worker {
             .collect();
         let (stop, release) = oneshot::channel();
         let entered = Arc::new(Entered {
+            owner: tokio::runtime::Handle::current().id(),
             source,
             model: self.selected.then(|| self.request.model.id.clone()),
             scope: self.scope.clone(),
@@ -395,6 +397,7 @@ impl HostWorker for Worker {
             outcome: Mutex::default(),
         });
         self.workers.0.lock().unwrap().push(entered.clone());
+        self.workers.1.notify_one();
         let outcome = tokio::select! { biased; _ = entered.signal.cancelled() => "cancel", value = release => value.unwrap() };
         *entered.outcome.lock().unwrap() = Some(outcome);
         *self.outcome.lock().unwrap() = Some(outcome);
@@ -470,6 +473,9 @@ impl Scenario {
         }
         if name == "automatic-backoff" {
             options.retry_delays = [Duration::from_millis(100); 2];
+        }
+        if name == "concurrent-attachments" {
+            options.debounce = Duration::ZERO;
         }
         if name == "lease-compromised" {
             options.lease.stale_ms = 2000;
@@ -565,6 +571,14 @@ impl Scenario {
         .await;
         self.workers.0.lock().unwrap()[index].clone()
     }
+    async fn worker_entered(&self, index: usize) -> Arc<Entered> {
+        loop {
+            if let Some(worker) = self.workers.0.lock().unwrap().get(index) {
+                return worker.clone();
+            }
+            self.workers.1.notified().await;
+        }
+    }
     fn worker_count(&self) -> usize {
         self.workers.0.lock().unwrap().len()
     }
@@ -632,6 +646,66 @@ async fn until<F: Future<Output = bool>>(milestone: &str, mut check: impl FnMut(
     })
     .await
     .unwrap_or_else(|_| panic!("Timed out waiting for {milestone}"));
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn concurrent_project_attachments_use_the_selected_drivers_runtime() {
+    tokio::time::timeout(Duration::from_secs(30), async {
+        let f = Arc::new(Scenario::new("concurrent-attachments"));
+        let a = f.attach("session", true, false, None);
+        let owner = tokio::runtime::Handle::current().id();
+        f.record(&a, "a", 1, false).await;
+        let cwd = a.canonical_directory(&f.cwd).await.unwrap();
+        let first = f.run(&a, false);
+        let worker = f.worker_entered(0).await;
+        let (joined, wait_for_join) = oneshot::channel();
+        let (processed, wait_for_first) = oneshot::channel();
+        let (drained, wait_for_drain) = oneshot::channel();
+        let second = std::thread::spawn({
+            let f = f.clone();
+            move || {
+                tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap()
+                    .block_on(async {
+                        let b = f.attach("persistent", true, true, None);
+                        let directory = b.canonical_directory(&f.cwd).await.unwrap();
+                        joined
+                            .send((directory, f.state(&b).await, b.busy()))
+                            .unwrap();
+                        wait_for_first.await.unwrap();
+                        for id in ["b", "c", "d", "e", "f"] {
+                            f.record(&b, id, 1, false).await;
+                        }
+                        let _ = wait_for_drain.await;
+                        b.detach().await.unwrap();
+                    });
+            }
+        });
+        let (other_directory, status, busy) = wait_for_join.await.unwrap();
+        let first_owner = worker.owner;
+        worker.stop("success");
+        first.await.unwrap();
+        processed.send(()).unwrap();
+        let worker = f.worker_entered(1).await;
+        let automatic_owner = worker.owner;
+        worker.stop("success");
+        a.settle(SettleMode::Drain).await.unwrap();
+        drained.send(()).unwrap();
+        second.join().unwrap();
+        assert_eq!(other_directory, cwd);
+        let original = f.input["cases"]["handoff"]["active"].as_array().unwrap();
+        assert_eq!(busy, original[1]);
+        assert_eq!(status, json!(original[3..]));
+        assert_eq!(first_owner, owner);
+        assert_eq!(
+            automatic_owner, owner,
+            "automatic work must run on the chosen session's runtime"
+        );
+    })
+    .await
+    .unwrap();
 }
 
 #[tokio::test]

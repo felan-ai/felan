@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use tokio::{
     runtime::Handle,
     sync::{Mutex as AsyncMutex, mpsc, oneshot, watch},
+    task::AbortHandle,
     time::{Instant, sleep, timeout},
 };
 
@@ -37,6 +38,7 @@ const BINARY: &str = "codebase-memory-mcp";
 const CLIENT_CLOSED: &str = "Codebase Memory client is closed";
 const SESSION_CLOSED: &str = "Codebase Memory session closed";
 const FRONTEND_EXITED: &str = "Codebase Memory frontend exited";
+const FRONTEND_RUNTIME_STOPPED: &str = "Codebase Memory frontend runtime stopped";
 const SESSION_UNAVAILABLE: &str = "Codebase Memory session is unavailable";
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -195,10 +197,12 @@ impl Lease {
             key: self.key.clone(),
             closed: closed.clone(),
         };
-        self.executor.spawn(async move {
-            let _closing = closing;
-            client.close().await;
-        });
+        Handle::try_current()
+            .unwrap_or_else(|_| self.executor.clone())
+            .spawn(async move {
+                let _closing = closing;
+                client.close().await;
+            });
         Some(closed)
     }
 }
@@ -297,6 +301,7 @@ pub(crate) struct Client {
     closed: CancellationToken,
     calls: watch::Sender<usize>,
     recovery: Option<Arc<RecoveryCoordinator>>,
+    recovery_monitor: Mutex<Option<AbortHandle>>,
 }
 
 struct ActiveCall<'a>(&'a watch::Sender<usize>);
@@ -332,26 +337,38 @@ impl Client {
             closed: CancellationToken::new(),
             calls: watch::channel(0).0,
             recovery,
+            recovery_monitor: Mutex::new(None),
         }
     }
 
-    fn start_recovery_monitor(self: &Arc<Self>) {
-        let Some(recovery) = self.recovery.clone() else {
+    fn start_recovery_monitor(&self) {
+        let Some(recovery) = &self.recovery else {
             return;
         };
-        let client = Arc::downgrade(self);
-        tokio::spawn(async move {
-            recovery
-                .run_monitor(|| {
-                    let client = client.clone();
-                    async move {
-                        if let Some(client) = client.upgrade() {
-                            client.close_frontend().await;
+        let mut monitor = self
+            .recovery_monitor
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if monitor.as_ref().is_some_and(|job| !job.is_finished()) {
+            return;
+        }
+        let recovery = recovery.clone();
+        let frontend = Arc::downgrade(&self.frontend);
+        *monitor = Some(
+            tokio::spawn(async move {
+                recovery
+                    .run_monitor(|| {
+                        let frontend = frontend.clone();
+                        async move {
+                            if let Some(frontend) = frontend.upgrade() {
+                                close_frontend(&frontend).await;
+                            }
                         }
-                    }
-                })
-                .await;
-        });
+                    })
+                    .await;
+            })
+            .abort_handle(),
+        );
     }
 
     pub fn busy(&self) -> bool {
@@ -372,11 +389,7 @@ impl Client {
     }
 
     async fn close_frontend(&self) {
-        let mut current = self.frontend.lock().await;
-        if let Some(frontend) = current.as_ref() {
-            frontend.close().await;
-            *current = None;
-        }
+        close_frontend(&self.frontend).await;
     }
 
     pub async fn call(
@@ -477,6 +490,7 @@ impl Client {
         if self.closed.is_cancelled() {
             return Err(CLIENT_CLOSED.into());
         }
+        self.start_recovery_monitor();
         if let Some(frontend) = current.as_ref() {
             if frontend.is_usable() {
                 return Ok(frontend.clone());
@@ -578,6 +592,14 @@ impl Client {
     }
 }
 
+async fn close_frontend(frontend: &AsyncMutex<Option<Arc<Frontend>>>) {
+    let mut current = frontend.lock().await;
+    if let Some(frontend) = current.as_ref() {
+        frontend.close().await;
+        *current = None;
+    }
+}
+
 impl Drop for Client {
     fn drop(&mut self) {
         if let Some(recovery) = &self.recovery {
@@ -599,6 +621,17 @@ struct Frontend {
     state: Mutex<Requests>,
     shutdown: CancellationToken,
     stopped: CancellationToken,
+}
+
+struct RunningFrontend(Arc<Frontend>);
+
+impl Drop for RunningFrontend {
+    fn drop(&mut self) {
+        if !self.0.stopped.is_cancelled() {
+            self.0.fail(FRONTEND_RUNTIME_STOPPED);
+            self.0.stopped.cancel();
+        }
+    }
 }
 
 struct Pending<'a> {
@@ -641,7 +674,11 @@ impl Frontend {
             shutdown: CancellationToken::new(),
             stopped: CancellationToken::new(),
         });
-        tokio::spawn(frontend.clone().run(process, receiver));
+        let running = RunningFrontend(frontend.clone());
+        tokio::spawn(async move {
+            let running = running;
+            running.0.run(process, receiver).await;
+        });
         frontend
     }
 
@@ -717,7 +754,7 @@ impl Frontend {
     }
 
     async fn run(
-        self: Arc<Self>,
+        &self,
         process: Arc<dyn AgentRuntimeStdioProcess>,
         mut outgoing: mpsc::UnboundedReceiver<String>,
     ) {

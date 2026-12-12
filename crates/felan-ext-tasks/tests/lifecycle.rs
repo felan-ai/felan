@@ -51,6 +51,69 @@ async fn store_reopen_concurrent_claim_and_close() {
     assert_eq!(t["status"], "completed");
     assert_eq!(state.revision(), 3.);
 }
+#[tokio::test(flavor = "current_thread")]
+async fn subscription_delivers_initial_and_foreign_updates_in_order_on_its_runtime() {
+    let r = Runtime::new();
+    let subscriber = TaskStore::new(r.clone());
+    let initial = subscriber.snapshot().await.unwrap().revision();
+    let owner = tokio::runtime::Handle::current().id();
+    let (started, wait_for_initial) = tokio::sync::oneshot::channel();
+    let (written, wait_for_updates) = std::sync::mpsc::channel();
+    let (events, mut observed) = tokio::sync::mpsc::unbounded_channel();
+    let writer = std::thread::spawn(move || {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let publisher = TaskStore::new(r);
+                wait_for_initial.await.unwrap();
+                let mut revisions = Vec::new();
+                for title in ["First update", "Second update"] {
+                    let (state, _) = publisher.create(&json!({"title":title})).await.unwrap();
+                    revisions.push(state.revision());
+                }
+                written.send(revisions).unwrap();
+            });
+    });
+    let gate = Mutex::new(Some((started, wait_for_updates)));
+    let revisions = Arc::new(Mutex::new(Vec::new()));
+    let written_revisions = revisions.clone();
+    let sub = subscriber
+        .subscribe(Arc::new(move |state| {
+            let gate = if state.revision() == initial {
+                gate.lock().unwrap().take()
+            } else {
+                None
+            };
+            if let Some((started, wait_for_updates)) = gate {
+                started.send(()).unwrap();
+                *written_revisions.lock().unwrap() = wait_for_updates.recv().unwrap();
+            }
+            events
+                .send((tokio::runtime::Handle::current().id(), state.revision()))
+                .unwrap();
+        }))
+        .unwrap();
+    writer.join().unwrap();
+    let (last, _) = subscriber
+        .create(&json!({"title":"Owner update"}))
+        .await
+        .unwrap();
+    let expected = [initial]
+        .into_iter()
+        .chain(revisions.lock().unwrap().iter().copied())
+        .chain([last.revision()])
+        .map(|revision| (owner, revision))
+        .collect::<Vec<_>>();
+    let mut actual = Vec::new();
+    for _ in &expected {
+        actual.push(observed.recv().await.unwrap());
+    }
+    sub.unsubscribe();
+    assert_eq!(actual, expected);
+    assert!(observed.try_recv().is_err());
+}
+
 #[tokio::test]
 async fn full_publications_and_listener_failure() {
     let r = Runtime::new();

@@ -11,13 +11,16 @@ use std::{
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
-use tokio::sync::Mutex as Queue;
+use tokio::{
+    runtime::{Handle, Id},
+    sync::{Mutex as Queue, mpsc},
+};
 pub type Listener = Arc<dyn Fn(&TaskState) + Send + Sync>;
 type Key = (String, PathBuf);
 #[derive(Default)]
 struct Cache {
-    state: Option<TaskState>,
-    listeners: BTreeMap<u64, Listener>,
+    state: Option<Arc<TaskState>>,
+    listeners: BTreeMap<u64, Arc<RoutedListener>>,
 }
 #[derive(Default)]
 struct Shared {
@@ -27,18 +30,67 @@ struct Shared {
 type Stores = HashMap<Key, (usize, Weak<Shared>)>;
 static STORES: LazyLock<Mutex<Stores>> = LazyLock::new(Default::default);
 static IDS: AtomicU64 = AtomicU64::new(1);
+#[derive(Clone)]
+struct ListenerKey {
+    callback: Listener,
+    owner: Option<Id>,
+}
+
+impl ListenerKey {
+    fn matches(&self, other: &Self) -> bool {
+        self.owner == other.owner && Arc::ptr_eq(&self.callback, &other.callback)
+    }
+}
+
+struct RoutedListener {
+    key: ListenerKey,
+    owner: Option<Handle>,
+    pending: Mutex<Option<mpsc::UnboundedSender<Arc<TaskState>>>>,
+}
+
+impl RoutedListener {
+    fn deliver(self: &Arc<Self>, state: &Arc<TaskState>, foreign: Option<&Handle>) {
+        let mut pending = self.pending.lock().unwrap();
+        if let Some(sender) = pending.as_ref() {
+            let _ = sender.send(state.clone());
+        } else if let Some(owner) = foreign {
+            let (sender, mut receiver) = mpsc::unbounded_channel();
+            let _ = sender.send(state.clone());
+            *pending = Some(sender);
+            drop(pending);
+            let listener = Arc::downgrade(self);
+            owner.spawn(async move {
+                while let Some(listener) = listener.upgrade() {
+                    let state = {
+                        let mut pending = listener.pending.lock().unwrap();
+                        let Ok(state) = receiver.try_recv() else {
+                            *pending = None;
+                            break;
+                        };
+                        state
+                    };
+                    notify(&listener.key.callback, &state);
+                }
+            });
+        } else {
+            drop(pending);
+            notify(&self.key.callback, state);
+        }
+    }
+}
+
 pub struct TaskStore {
     runtime: Arc<dyn AgentRuntime>,
     shared: Arc<Shared>,
     key: Key,
-    listeners: Arc<Mutex<Vec<Listener>>>,
+    listeners: Arc<Mutex<Vec<ListenerKey>>>,
     closed: AtomicBool,
     pub state_path: PathBuf,
 }
 pub struct Subscription {
     shared: Weak<Shared>,
-    local: Weak<Mutex<Vec<Listener>>>,
-    listener: Listener,
+    local: Weak<Mutex<Vec<ListenerKey>>>,
+    key: ListenerKey,
 }
 impl Subscription {
     pub fn unsubscribe(&self) {
@@ -46,12 +98,12 @@ impl Subscription {
             let mut cache = shared.cache.lock().unwrap();
             cache
                 .listeners
-                .retain(|_, l| !Arc::ptr_eq(l, &self.listener));
+                .retain(|_, entry| !entry.key.matches(&self.key));
             if let Some(local) = self.local.upgrade() {
                 local
                     .lock()
                     .unwrap()
-                    .retain(|l| !Arc::ptr_eq(l, &self.listener));
+                    .retain(|entry| !entry.matches(&self.key));
             }
         }
     }
@@ -88,7 +140,7 @@ impl TaskStore {
                 let mut local = self.listeners.lock().unwrap();
                 cache
                     .listeners
-                    .retain(|_, l| !local.iter().any(|entry| Arc::ptr_eq(l, entry)));
+                    .retain(|_, entry| !local.iter().any(|key| entry.key.matches(key)));
                 local.clear();
             }
             let mut stores = STORES.lock().unwrap();
@@ -103,26 +155,40 @@ impl TaskStore {
     pub fn subscribe(&self, listener: Listener) -> Result<Subscription> {
         let mut cache = self.shared.cache.lock().unwrap();
         self.open()?;
+        let owner = Handle::try_current().ok();
+        let key = ListenerKey {
+            callback: listener,
+            owner: owner.as_ref().map(Handle::id),
+        };
         {
             let mut local = self.listeners.lock().unwrap();
-            if !local.iter().any(|l| Arc::ptr_eq(l, &listener)) {
-                local.push(listener.clone());
+            if !local.iter().any(|entry| entry.matches(&key)) {
+                local.push(key.clone());
             }
         }
-        if !cache.listeners.values().any(|l| Arc::ptr_eq(l, &listener)) {
-            cache
-                .listeners
-                .insert(IDS.fetch_add(1, Ordering::Relaxed), listener.clone());
+        if !cache
+            .listeners
+            .values()
+            .any(|entry| entry.key.matches(&key))
+        {
+            cache.listeners.insert(
+                IDS.fetch_add(1, Ordering::Relaxed),
+                Arc::new(RoutedListener {
+                    key: key.clone(),
+                    owner,
+                    pending: Mutex::new(None),
+                }),
+            );
         }
         let state = cache.state.clone();
         drop(cache);
         if let Some(state) = state {
-            notify(&listener, &state)
+            notify(&key.callback, &state)
         }
         Ok(Subscription {
             shared: Arc::downgrade(&self.shared),
             local: Arc::downgrade(&self.listeners),
-            listener,
+            key,
         })
     }
     async fn read(&self) -> Result<TaskState> {
@@ -160,11 +226,14 @@ impl TaskStore {
             .state
             .as_ref()
             .is_none_or(|s| s.revision != state.revision);
+        let state = Arc::new(state.clone());
         cache.state = Some(state.clone());
         if !changed && !always {
             return;
         }
+        let cutoff = cache.listeners.last_key_value().map_or(0, |(&id, _)| id);
         drop(cache);
+        let caller = Handle::try_current().ok().as_ref().map(Handle::id);
         let mut last = 0;
         loop {
             let next = self
@@ -178,9 +247,16 @@ impl TaskStore {
                 .map(|(&id, l)| (id, l.clone()));
             let Some((id, listener)) = next else { break };
             last = id;
-            notify(&listener, state);
+            let foreign = listener
+                .owner
+                .as_ref()
+                .filter(|_| listener.key.owner != caller);
+            // A foreign listener added during publication already saw this state on subscribe.
+            if foreign.is_none() || id <= cutoff {
+                listener.deliver(&state, foreign);
+            }
         }
-        let _ = catch_unwind(AssertUnwindSafe(|| self.publish(state, false)));
+        let _ = catch_unwind(AssertUnwindSafe(|| self.publish(&state, false)));
     }
     pub(crate) fn publish(&self, state: &TaskState, compact: bool) {
         if let Some(sink) = self.runtime.tasks() {
