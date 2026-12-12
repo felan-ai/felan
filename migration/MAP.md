@@ -342,6 +342,17 @@ After that run two commits followed, `9ab5ebf2` (the two scenarios) and `e4485e8
 
 Found on the way and open (unit K31): the trial tests of `crates/felan-cli/tests/trial.rs` leave the daemons they start running, and a Rust daemon whose directory has been removed neither exits nor stops on SIGTERM. Fifty-seven of them, up to four days old, were killed on 2026-12-09.
 
+## Second sync with main (2026-12-12)
+
+Main has four commits since the merge of 2026-12-06 (`0116c53a..92bcfcc8`), all of 2026-12-12: the user's fixes that this worktree held as copies (`ca30db53`), the Pi packages at 1.10.0 with `agent-core` 0.19.0, the Codebase Memory extension removed and the managed SDKs no longer bundled (`dab45794`, 262 files), a test of the browser extension (`5c37491a`), and long tool calls kept alive under Claude Code with a stopped daemon that ends (`92bcfcc8`). The procedure is ADR-040 again: main is merged, every reference is recorded again from the merged build, and the Rust build is ported until it matches.
+
+| Key | Unit | Scope | Needs | Kind | State |
+| --- | --- | --- | --- | --- | --- |
+| S11a | Survey: what each of the four commits of main needs in the Rust build | migration/research/main-sync2-felan.md | | leaf, read only | in work since 2026-12-12 18:05, prompt `migration/prompts/S11a.md` |
+| S11b | Survey: what Pi 1.10.0 changes for the crates that copy Pi | migration/research/main-sync2-pi.md | | leaf, read only | in work since 2026-12-12 18:05, prompt `migration/prompts/S11b.md`. The two versions are unpacked under `/tmp/ra-out/sync2` |
+| S10 | Main merged into the branch, the TypeScript workspace installed and built again | repository | PF7b and PF3i committed, no unit running | coordinating session | open. The worktree's two copies of the user's uncommitted changes (`d6ab6f46`, `4f1e006d`) give way to main's version of those files |
+| S12 | Every reference recorded again from the merged build | migration/session-cases, cli-cases, acp-cases, recordings inside crates | S10 | coordinating session | open |
+
 The store check on a copy of the user's store, 2026-12-10 (unit F0, `migration/tools/store-copy`). The copy has 2,590 session rows, 35,000 message rows and 3,167 sessions that a daemon lists, with the legacy session files.
 
 - The original read all 3,167 sessions: 3,020 fully, 52 partly, 95 rejected, with a peak of 3,276 MiB of resident memory, in five hours on a machine that other work shared.
