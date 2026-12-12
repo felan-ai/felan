@@ -22,7 +22,8 @@ trap 'docker rm -f "$container" >/dev/null 2>&1 || true; rm -rf -- "$work"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir "$work/src" "$work/out"
-git -C "$repo" ls-files --deduplicate -z --cached --others --exclude-standard -- Cargo.toml Cargo.lock crates contract packaging |
+# The whole tree: tests of the daemon read host configurations and recordings under migration/.
+git -C "$repo" ls-files --deduplicate -z --cached --others --exclude-standard |
     while IFS= read -r -d '' path; do
         case "/$path/" in */.env/*|*/.env.*/*|*/.npmrc/*) continue ;; esac
         if [[ -f $repo/$path || -L $repo/$path ]]; then printf '%s\0' "$path"; fi
