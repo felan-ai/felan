@@ -1,6 +1,10 @@
 {
   "name": "Promote Bash at the configured foreground cap and deliver its completion",
-  "tools": {},
+  "tools": {
+    "setsid": {
+      "script": "exec /usr/bin/perl -MPOSIX=setsid -e 'defined setsid() or die $!; exec @ARGV or die $!' -- \"$@\""
+    }
+  },
   "model": {
     "settings": {
       "extensionConfig": {

@@ -3,14 +3,16 @@
 mod catalog;
 mod execute;
 mod output;
+mod pending;
 mod source;
 mod vm;
 
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use async_trait::async_trait;
 use felan_extension::{
-    Extension, ExtensionTool, Init, Reach, ToolExposure, ToolMetadata, hooks::SessionStart,
+    Extension, ExtensionTool, Init, Reach, ToolExposure, ToolMetadata,
+    hooks::{BeforeAgentStart, SessionStart},
 };
 use felan_models::Tool;
 use serde_json::{Value, json};
@@ -62,28 +64,6 @@ fn string(key: &str) -> &str {
     DEFINITION[key].as_str().expect("generated definition text")
 }
 
-fn words(code: &str) -> impl Iterator<Item = &str> {
-    code.split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
-        .filter(|s| !s.is_empty())
-}
-
-fn reaches(input: &serde_json::Map<String, Value>) -> Reach {
-    let source = input
-        .get("code")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    if words(source).any(|s| {
-        matches!(
-            s,
-            "searchTools" | "describeTool" | "describeNamespace" | "ALL_TOOLS"
-        )
-    }) {
-        Reach::All
-    } else {
-        Reach::Words(words(source).map(str::to_owned).collect())
-    }
-}
-
 #[async_trait]
 impl Extension for CodemodeExtension {
     fn name(&self) -> &str {
@@ -100,6 +80,9 @@ impl Extension for CodemodeExtension {
         let logger = runtime.clone();
         let mode = self.mode;
         let budget = self.inline_budget.filter(|b| b.is_finite() && *b >= 0.);
+        let listed = Arc::new(Mutex::new(None::<Vec<String>>));
+        let loadout_listed = listed.clone();
+        let execute_registration = reg.clone();
         reg.register_tool(
             Arc::new(ExtensionTool {
                 declaration: Tool {
@@ -116,6 +99,7 @@ impl Extension for CodemodeExtension {
                 prepare: None,
                 execute: Arc::new(move |id, args, signal, update, ctx| {
                     let runtime = runtime.clone();
+                    let registration = execute_registration.clone();
                     Box::pin(async move {
                         execute::execute(
                             id,
@@ -124,6 +108,7 @@ impl Extension for CodemodeExtension {
                             update,
                             ctx,
                             runtime.as_ref(),
+                            registration.pending_namespaces()?,
                         )
                         .await
                     })
@@ -140,9 +125,10 @@ impl Extension for CodemodeExtension {
                     .collect(),
                 default_active: Some(false),
                 exposure: ToolExposure::ModelOnly,
-                reaches_tools: Some(Arc::new(reaches)),
+                reaches_tools: Some(Arc::new(|_| Reach::Words(Vec::new()))),
                 prepare_loadout: Some(Arc::new(move |loadout| {
-                    match catalog::loadout(loadout, mode, budget) {
+                    let listed = loadout_listed.lock().unwrap().clone();
+                    match catalog::loadout(loadout, mode, listed.as_deref()) {
                         Ok(changes) => Some(changes),
                         Err(error) => {
                             logger.logger().warn(
@@ -159,6 +145,41 @@ impl Extension for CodemodeExtension {
                 ..Default::default()
             },
         )?;
+        let prompt_host = host.clone();
+        let prompt_registration = reg.clone();
+        reg.on::<BeforeAgentStart>(move |event, ctx| {
+            let active = prompt_host.get_active_tools();
+            let registered = ctx.session().and_then(|session| session.all_tools());
+            let pending = prompt_registration.pending_namespaces();
+            let listed = listed.clone();
+            Box::pin(async move {
+                let active = active?;
+                let registered = registered?;
+                *listed.lock().unwrap() = Some(
+                    registered
+                        .iter()
+                        .filter(|tool| {
+                            matches!(tool.metadata.exposure, ToolExposure::Direct)
+                                && active.contains(&tool.tool.declaration().name)
+                        })
+                        .map(|tool| tool.tool.declaration().name.clone())
+                        .collect(),
+                );
+                let section = if active.iter().any(|name| name == NAME) {
+                    catalog::section(&registered, &active, &pending?, mode, budget)?
+                } else {
+                    None
+                };
+                event.edit_options(|options| {
+                    if let Some(section) = section {
+                        options.sections.insert(NAME.into(), section);
+                    } else {
+                        options.sections.shift_remove(NAME);
+                    }
+                });
+                Ok(None)
+            })
+        })?;
         reg.on::<SessionStart>(move |_, _| {
             let host = host.clone();
             Box::pin(async move {

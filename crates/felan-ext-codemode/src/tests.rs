@@ -1,7 +1,7 @@
 use std::{
     path::Path,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
 };
@@ -12,7 +12,8 @@ use felan_agent::{
     AgentTool, AgentToolCall, AgentToolCallOutcome, AgentToolResult, CancellationToken, ToolUpdate,
 };
 use felan_extension::{
-    ExtensionContext, RegisteredTool, ToolMetadata,
+    ExtensionContext, PendingNamespaceCompletion, RegisteredTool, Registration, Runner,
+    ToolExposure, ToolMetadata, ToolNamespace,
     tool_context::{ExecuteToolOptions, NestedTools},
 };
 use felan_models::Tool;
@@ -46,7 +47,15 @@ impl AgentTool for ToolFixture {
 }
 
 fn tools() -> Vec<RegisteredTool> {
-    let input = felan_json::parse(include_str!("../tests/tools.json")).unwrap();
+    tools_from(include_str!("../tests/tools.json"))
+}
+
+fn discovery_tools() -> Vec<RegisteredTool> {
+    tools_from(include_str!("../tests/discovery-tools.json"))
+}
+
+fn tools_from(input: &str) -> Vec<RegisteredTool> {
+    let input = felan_json::parse(input).unwrap();
     input
         .as_array()
         .unwrap()
@@ -57,15 +66,105 @@ fn tools() -> Vec<RegisteredTool> {
                 declaration: serde_json::from_value(value.clone()).unwrap(),
                 output: value.get("outputSchema").cloned(),
             }),
-            metadata: ToolMetadata::default(),
+            metadata: ToolMetadata {
+                exposure: match value["exposure"].as_str() {
+                    Some("codemode") => ToolExposure::Codemode,
+                    Some("deferred") => ToolExposure::Deferred,
+                    _ => ToolExposure::Direct,
+                },
+                prompt_guidelines: value.get("promptGuidelines").map_or_else(Vec::new, strings),
+                namespace: value.get("namespace").map(namespace_from),
+                ..Default::default()
+            },
         })
         .collect()
+}
+
+fn strings(value: &Value) -> Vec<String> {
+    serde_json::from_value(value.clone()).unwrap()
+}
+
+fn namespace_from(ns: &Value) -> ToolNamespace {
+    ToolNamespace {
+        name: ns["name"].as_str().unwrap().into(),
+        aliases: ns.get("aliases").map(strings),
+        description: ns["description"].as_str().map(str::to_owned),
+        instructions: ns["instructions"].as_str().map(str::to_owned),
+    }
+}
+
+struct NamespaceFixture {
+    scenario: String,
+    runner: Runner,
+    registration: Registration,
+    tool: RegisteredTool,
+    _parent: PendingNamespaceCompletion,
+    current: Mutex<Option<PendingNamespaceCompletion>>,
+    replacement: Mutex<Option<PendingNamespaceCompletion>>,
+}
+
+impl NamespaceFixture {
+    fn new(scenario: &str) -> Self {
+        let mut runner = Runner::new(|err| panic!("unexpected hook error: {}", err.event));
+        let registration = runner.add_group("fixture").unwrap();
+        let tool = tools_from(include_str!("../tests/pending-tools.json")).remove(0);
+        let parent = registration
+            .register_pending_namespace(namespace_from(
+                &json!({"name":"bridge","description":"Parent bridge."}),
+            ))
+            .unwrap();
+        let current = registration
+            .register_pending_namespace(tool.metadata.namespace.clone().unwrap())
+            .unwrap();
+        Self {
+            scenario: scenario.into(),
+            runner,
+            registration,
+            tool,
+            _parent: parent,
+            current: Mutex::new(Some(current)),
+            replacement: Mutex::new(None),
+        }
+    }
+
+    fn connect(&self, signal: &CancellationToken) {
+        if self.scenario == "pending-timeout" {
+            return;
+        }
+        let Some(current) = self.current.lock().unwrap().take() else {
+            return;
+        };
+        match self.scenario.as_str() {
+            "pending-failed" => current.complete(Err("fixture refused".into())),
+            "pending-abort" => {
+                *self.current.lock().unwrap() = Some(current);
+                signal.cancel();
+            }
+            "pending-empty" => current.complete(Ok(())),
+            _ => {
+                if self.scenario == "pending-replaced" {
+                    let namespace = self.tool.metadata.namespace.clone().unwrap();
+                    *self.replacement.lock().unwrap() = Some(
+                        self.registration
+                            .register_pending_namespace(namespace)
+                            .unwrap(),
+                    );
+                }
+                self.registration
+                    .register_tool(self.tool.tool.clone(), self.tool.metadata.clone())
+                    .unwrap();
+                current.complete(Ok(()));
+            }
+        }
+    }
 }
 
 #[derive(Default)]
 struct Host {
     calls: AtomicUsize,
     slow: bool,
+    discovery: bool,
+    namespace: Option<NamespaceFixture>,
     started: tokio::sync::Notify,
     dropped: CancellationToken,
     tool_signal: std::sync::Mutex<Option<CancellationToken>>,
@@ -74,7 +173,8 @@ struct Host {
 #[async_trait]
 impl NestedTools for Host {
     fn callable_tools(&self) -> Result<Vec<Tool>, String> {
-        Ok(tools()
+        Ok(self
+            .registered()
             .iter()
             .map(|r| r.tool.declaration().clone())
             .collect())
@@ -96,13 +196,18 @@ impl NestedTools for Host {
             signal.cancelled().await;
             return Err("fixture cancelled".into());
         }
+        if name == "echo" && args["message"] == "connect" {
+            self.namespace.as_ref().unwrap().connect(&signal);
+        }
         let (blocks, structured, is_error) = match name {
+            name if self.discovery => (vec![name], None, false),
             "echo" => (
                 vec![args["message"].as_str().unwrap(), "echoed"],
                 None,
                 false,
             ),
             "structured" => (vec!["failed"], Some(json!({"problem":"known"})), true),
+            "bridge__docs__read-page" => (vec!["page"], Some(json!({"kind":"page"})), false),
             _ => (vec!["fixture failure"], None, true),
         };
         let mut result = AgentToolResult::from_iter([(
@@ -130,6 +235,20 @@ impl NestedTools for Host {
             is_error,
             duration_ms: None,
         })
+    }
+}
+
+impl Host {
+    fn registered(&self) -> Vec<RegisteredTool> {
+        let mut tools = if self.discovery {
+            discovery_tools()
+        } else {
+            tools()
+        };
+        if let Some(namespace) = &self.namespace {
+            tools.extend(namespace.runner.tools().into_values());
+        }
+        tools
     }
 }
 
@@ -218,30 +337,62 @@ async fn replay() -> Vec<(String, Value, Value)> {
     for line in include_str!("../tests/original.jsonl").lines() {
         let case = felan_json::parse(line).unwrap();
         let mut store = Map::new();
-        let runs = case["code"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .zip(case["runs"].as_array().unwrap());
+        let code = case["code"].as_array().unwrap();
+        let recorded = case["runs"].as_array().unwrap();
+        assert_eq!(code.len(), recorded.len(), "{}", case["name"]);
+        let runs = code.iter().zip(recorded);
         for (i, (code, expected)) in runs.enumerate() {
             let id = format!("script-{}", i + 1);
-            let host = Arc::new(Host::default());
+            let suite = case["suite"].as_str().unwrap_or_default();
+            let host = Arc::new(Host {
+                discovery: suite == "discovery",
+                namespace: suite
+                    .starts_with("pending-")
+                    .then(|| NamespaceFixture::new(suite)),
+                ..Default::default()
+            });
             let context = context(&id, host.clone());
-            let catalog = Catalog::new(host.callable_tools().unwrap(), tools());
+            let registered = || host.registered();
+            let entries = host
+                .namespace
+                .as_ref()
+                .map(|ns| ns.registration.pending_namespaces().unwrap())
+                .unwrap_or_default();
+            let mut pending = crate::pending::PendingCalls::new(entries, &registered);
+            if suite == "pending-timeout" {
+                pending.expire_immediately();
+            }
+            let token = CancellationToken::new();
             let execution = Execution {
                 id: &id,
                 ctx: &context,
                 runtime: &runtime,
                 temp: dir.path(),
-                update: &|_| (),
-                catalog,
+                update: &|update| {
+                    if let Some(namespace) = &host.namespace
+                        && update["details"]["calls"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .any(|row| {
+                                row["status"] == "running"
+                                    && row["name"]
+                                        .as_str()
+                                        .is_some_and(|name| name.starts_with("bridge__docs__"))
+                            })
+                    {
+                        namespace.connect(&token);
+                    }
+                },
+                catalog: Catalog::new(host.callable_tools().unwrap(), registered()),
+                pending,
             };
             let mut writes = None;
-            let actual = match execution
+            let mut actual = match execution
                 .run(
                     code.as_str().unwrap(),
-                    store.clone(),
-                    &CancellationToken::new(),
+                    || store.clone(),
+                    &token,
                     |written| {
                         writes = Some(written);
                         Ok(())
@@ -261,6 +412,21 @@ async fn replay() -> Vec<(String, Value, Value)> {
                 }
                 Err(error) => json!({"error":error}),
             };
+            if suite == "pending-replaced" {
+                let names = host
+                    .namespace
+                    .as_ref()
+                    .unwrap()
+                    .registration
+                    .pending_namespaces()
+                    .unwrap();
+                actual["pending"] = json!(
+                    names
+                        .into_iter()
+                        .map(|entry| entry.namespace.name)
+                        .collect::<Vec<_>>()
+                );
+            }
             if felan_json::to_string(&actual) != felan_json::to_string(expected) {
                 mismatches.push((
                     case["name"].as_str().unwrap().into(),
@@ -325,11 +491,12 @@ async fn nested_start_precedes_parent_progress() {
             updates.lock().unwrap().push((status, started));
         },
         catalog: Catalog::new(host.callable_tools().unwrap(), tools()),
+        pending: Default::default(),
     };
     execution
         .run(
             "return await tools.echo({message:'hello'})",
-            Map::new(),
+            Map::new,
             &CancellationToken::new(),
             |_| Ok(()),
         )
@@ -358,10 +525,11 @@ async fn cancellation_interrupts_the_vm_and_pending_tool_call() {
         temp: dir.path(),
         update: &|_| (),
         catalog: Catalog::new(host.callable_tools().unwrap(), tools()),
+        pending: Default::default(),
     };
     let run = execution.run(
         "text('started'); tools.echo({message:'hello'}); while(true) {}",
-        Map::new(),
+        Map::new,
         &token,
         |_| Ok(()),
     );
@@ -410,32 +578,56 @@ fn local_setting_is_opt_in() {
 
 #[test]
 fn loadout_matches_in_both_modes() {
-    use felan_extension::{ToolExposure, ToolLoadout, ToolNamespace};
-    let mut registered = tools();
-    registered[0].metadata.prompt_guidelines = vec!["Use the message argument.".into()];
-    registered[1].metadata.exposure = ToolExposure::Deferred;
-    registered[2].metadata.exposure = ToolExposure::Codemode;
-    registered[2].metadata.namespace = Some(ToolNamespace {
-        name: "fixture".into(),
-        description: Some("Fixture tools.".into()),
-        aliases: None,
-        instructions: None,
-    });
+    use felan_extension::ToolLoadout;
+    let registered = tools_from(include_str!("../tests/prompt-tools.json"));
+    let expected = felan_json::parse(include_str!("../tests/loadout.json")).unwrap();
+    let expected = expected.as_array().unwrap();
+    let declared = registered
+        .iter()
+        .filter(|tool| strings(&expected[0]["active"]).contains(&tool.tool.declaration().name))
+        .cloned()
+        .collect::<Vec<_>>();
     let view = ToolLoadout {
-        declared: &registered[..1],
+        declared: &declared,
         callable: &registered,
         registered: &registered,
     };
-    let expected = felan_json::parse(include_str!("../tests/loadout.json")).unwrap();
-    for (index, mode) in [LocalCodemodeMode::On, LocalCodemodeMode::Only]
-        .into_iter()
-        .enumerate()
-    {
-        let change = crate::catalog::loadout(&view, mode, None).unwrap();
-        let actual = json!({"descriptions":change.descriptions,"hiddenDeclarations":change.hidden_declarations});
+    for config in expected {
+        let mode =
+            LocalCodemodeMode::from_settings(&json!({"codemode":{"mode":config["mode"]}})).unwrap();
+        let active = strings(&config["active"]);
+        let change = crate::catalog::loadout(&view, mode, Some(&active)).unwrap();
+        let mut actual = Map::new();
+        if let Some(descriptions) = change.descriptions {
+            actual.insert("descriptions".into(), json!(descriptions));
+        }
+        if let Some(hidden) = change.hidden_declarations {
+            actual.insert("hiddenDeclarations".into(), json!(hidden));
+        }
         assert_eq!(
-            felan_json::to_string(&actual),
-            felan_json::to_string(&expected[index])
+            felan_json::to_string(&actual.into()),
+            felan_json::to_string(&config["loadout"])
         );
+        let mut runner = Runner::new(|_| panic!("unexpected hook error"));
+        let registry = runner.add_group("fixture").unwrap();
+        let _pending = config["pending"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|ns| {
+                registry
+                    .register_pending_namespace(namespace_from(ns))
+                    .unwrap()
+            })
+            .collect::<Vec<_>>();
+        let section = crate::catalog::section(
+            &registered,
+            &active,
+            &registry.pending_namespaces().unwrap(),
+            mode,
+            config["budget"].as_f64(),
+        )
+        .unwrap();
+        assert_eq!(json!(section), config["section"]);
     }
 }

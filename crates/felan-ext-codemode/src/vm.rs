@@ -1,7 +1,8 @@
 use std::{
     cell::{Cell, RefCell},
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
     rc::Rc,
+    sync::Arc,
     time::Instant,
 };
 
@@ -29,9 +30,20 @@ pub(crate) struct Call {
     pub args: Option<String>,
 }
 
-pub(crate) struct Reply {
-    pub id: u32,
-    pub value: Result<Option<String>, String>,
+pub(crate) enum Request {
+    Tool(Call),
+    Discovery { id: u32, wait_for: Vec<String> },
+}
+
+pub(crate) enum Reply {
+    Tool {
+        id: u32,
+        value: Result<Option<String>, String>,
+    },
+    Discovery {
+        id: u32,
+        catalog: Result<Arc<str>, String>,
+    },
 }
 
 #[derive(Default)]
@@ -177,6 +189,26 @@ fn eval<'js, T: rquickjs::FromJs<'js>>(
     ctx.eval_with_options(code, options)
 }
 
+fn settle_discovery<'js>(
+    ctx: &Ctx<'js>,
+    settle: &Function<'js>,
+    discover: &Function<'js>,
+    call: Call,
+) -> rquickjs::Result<()> {
+    match discover.call::<_, JsValue>((call.name, call.args.as_deref().unwrap_or("[]"))) {
+        Ok(payload) => settle.call((call.id, true, payload)),
+        Err(Error::Exception) => {
+            let exception = ctx.catch();
+            let message = exception
+                .as_object()
+                .and_then(|e| e.get::<_, String>("message").ok())
+                .unwrap_or_default();
+            settle.call((call.id, false, message))
+        }
+        Err(error) => Err(error),
+    }
+}
+
 fn run<'js>(
     ctx: Ctx<'js>,
     args: VmArguments,
@@ -186,17 +218,20 @@ fn run<'js>(
     let VmArguments {
         code,
         catalog,
+        pending,
         store,
         calls,
         cancelled,
         deadline,
     } = args;
     let setup = || -> rquickjs::Result<(Object<'js>, Function<'js>)> {
-        let catalog = super::catalog::init(&ctx, catalog)?;
+        let catalog = super::catalog::init(&ctx, &catalog)?;
         let catalog: Object = catalog.get::<_, Function>("runtime")?.call(())?;
         let tools: String = catalog.get("tools")?;
         let discover = catalog.get("discover")?;
+        let globals: String = catalog.get("globals")?;
         let state = state.clone();
+        let requests = calls.clone();
         let bridge = Function::new(
             ctx.clone(),
             move |kind: String,
@@ -215,7 +250,7 @@ fn run<'js>(
                             args: optional_string(c)?,
                         };
                         if kind == "call" {
-                            let _ = calls.blocking_send(call);
+                            let _ = requests.blocking_send(Request::Tool(call));
                         } else {
                             state.globals.borrow_mut().push_back(call);
                         }
@@ -251,8 +286,13 @@ fn run<'js>(
             },
         )?;
         let prelude: Function = eval(&ctx, include_str!("prelude.js"), "codemode-prelude.js")?;
-        let globals = r#"[{"name":"searchTools","spread":true},{"name":"describeTool","spread":true},{"name":"describeNamespace","spread":true}]"#;
-        let api = prelude.call((bridge, tools, globals, store))?;
+        let api = prelude.call((
+            bridge,
+            tools,
+            globals,
+            store,
+            felan_json::to_string(&json!(pending)),
+        ))?;
         Ok((api, discover))
     };
     let (api, discover) = setup()
@@ -264,6 +304,8 @@ fn run<'js>(
         let stalled: Function = api.get("stalled")?;
         let script: Function = eval(&ctx, &format!("(async () => {{{code}\n}})"), "codemode.js")?;
         run.call::<_, ()>((script,))?;
+        let mut discovery_calls = HashMap::new();
+        let mut latest_catalog: Option<(Arc<str>, Object<'js>)> = None;
         loop {
             if state.finished.get()
                 || cancelled.is_cancelled()
@@ -277,28 +319,60 @@ fn run<'js>(
             }
             let global = state.globals.borrow_mut().pop_front();
             if let Some(call) = global {
-                let args = call.args.as_deref().unwrap_or("[]");
-                match discover.call::<_, JsValue>((call.name, args)) {
-                    Ok(payload) => settle.call::<_, ()>((call.id, true, payload))?,
-                    Err(Error::Exception) => {
-                        let exception = ctx.catch();
-                        let message = exception
-                            .as_object()
-                            .and_then(|e| e.get::<_, String>("message").ok())
-                            .unwrap_or_default();
-                        settle.call::<_, ()>((call.id, false, message))?;
-                    }
-                    Err(error) => return Err(error),
+                if pending.is_empty() {
+                    settle_discovery(&ctx, &settle, &discover, call)?;
+                } else {
+                    let id = call.id;
+                    discovery_calls.insert(id, (call, false));
+                    let _ = calls.blocking_send(Request::Discovery {
+                        id,
+                        wait_for: Vec::new(),
+                    });
                 }
                 continue;
             }
             let Some(reply) = replies.blocking_recv() else {
                 break;
             };
-            match reply.value {
-                Ok(Some(text)) => settle.call::<_, ()>((reply.id, true, text))?,
-                Ok(None) => settle.call::<_, ()>((reply.id, true))?,
-                Err(text) => settle.call::<_, ()>((reply.id, false, text))?,
+            match reply {
+                Reply::Tool { id, value } => match value {
+                    Ok(Some(text)) => settle.call::<_, ()>((id, true, text))?,
+                    Ok(None) => settle.call::<_, ()>((id, true))?,
+                    Err(text) => settle.call::<_, ()>((id, false, text))?,
+                },
+                Reply::Discovery { id, catalog } => {
+                    let Some((call, waited)) = discovery_calls.remove(&id) else {
+                        continue;
+                    };
+                    let snapshot = match catalog {
+                        Ok(snapshot) => snapshot,
+                        Err(text) => {
+                            settle.call::<_, ()>((id, false, text))?;
+                            continue;
+                        }
+                    };
+                    if latest_catalog
+                        .as_ref()
+                        .is_none_or(|(last, _)| !Arc::ptr_eq(last, &snapshot))
+                    {
+                        let object = super::catalog::init(&ctx, &snapshot)?;
+                        latest_catalog = Some((snapshot, object));
+                    }
+                    let Some((_, catalog)) = &latest_catalog else {
+                        continue;
+                    };
+                    if !waited {
+                        let named: Function = catalog.get("named")?;
+                        let wait_for: Vec<String> =
+                            named.call((&call.name, call.args.as_deref().unwrap_or("[]")))?;
+                        if !wait_for.is_empty() {
+                            discovery_calls.insert(id, (call, true));
+                            let _ = calls.blocking_send(Request::Discovery { id, wait_for });
+                            continue;
+                        }
+                    }
+                    settle_discovery(&ctx, &settle, &catalog.get("discover")?, call)?;
+                }
             }
         }
         Ok(())
@@ -319,7 +393,8 @@ pub(crate) struct VmArguments {
     pub code: String,
     pub catalog: String,
     pub store: String,
-    pub calls: mpsc::Sender<Call>,
+    pub calls: mpsc::Sender<Request>,
+    pub pending: Vec<String>,
     pub cancelled: CancellationToken,
     pub deadline: Option<Instant>,
 }

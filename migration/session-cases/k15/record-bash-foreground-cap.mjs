@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { captureScenario } from '../../tools/session-compare/capture.mjs';
+import { captureOffline } from './recording.mjs';
 
 const [mode, flag, daemon, ...extra] = process.argv.slice(2);
 assert(!extra.length && ((mode === 'record' || mode === 'compare') && flag === '--daemon' && daemon === 'ts' ||
@@ -13,7 +13,7 @@ const reference = new URL('contract.json', referenceDir);
 const rows = text => text.trimEnd().split('\n').map(line => JSON.parse(line));
 
 async function run(binary) {
-  const files = await captureScenario(scenario, binary, 'm1');
+  const files = await captureOffline(scenario, binary);
   const [first, , last] = rows(files['provider-requests.jsonl']).map(row => JSON.parse(row.body));
   const tool = first.tools.find(tool => tool.function.name === 'bash');
   assert(tool, 'Missing the Bash declaration');
@@ -45,13 +45,27 @@ async function run(binary) {
 }
 
 const encode = value => JSON.stringify(value, null, 2) + '\n';
-const result = encode(await run(flag === '--daemon-cmd' ? realpathSync(daemon) : undefined));
-if (mode === 'record') {
-  assert.equal(result, encode(await run()));
-  mkdirSync(referenceDir, { recursive: true });
-  writeFileSync(reference, result, { flag: 'wx' });
-  console.log('bash-foreground-cap verified twice');
-} else {
-  assert.equal(result, readFileSync(reference, 'utf8'));
-  console.log('bash-foreground-cap matched');
+
+function check(expected, actual) {
+  if (expected === actual) return;
+  const left = expected.split('\n'), right = actual.split('\n');
+  let line = 0;
+  while (left[line] === right[line]) line++;
+  throw Error(`contract.json:${line + 1} expected ${JSON.stringify(left[line] ?? '<EOF>')}, got ${JSON.stringify(right[line] ?? '<EOF>')}`);
+}
+
+try {
+  const result = encode(await run(flag === '--daemon-cmd' ? realpathSync(daemon) : undefined));
+  if (mode === 'record') {
+    check(result, encode(await run()));
+    mkdirSync(referenceDir, { recursive: true });
+    writeFileSync(reference, result, { flag: 'wx' });
+    console.log('bash-foreground-cap verified twice');
+  } else {
+    check(readFileSync(reference, 'utf8'), result);
+    console.log('bash-foreground-cap matched');
+  }
+} catch (error) {
+  console.error(`bash-foreground-cap: ${error.message}`);
+  process.exitCode = 1;
 }

@@ -1,4 +1,6 @@
-use felan_extension::{LoadoutChanges, RegisteredTool, ToolExposure, ToolLoadout};
+use felan_extension::{
+    LoadoutChanges, PendingNamespace, RegisteredTool, ToolExposure, ToolLoadout, ToolNamespace,
+};
 use felan_models::Tool;
 use icu_collator::Collator;
 use icu_segmenter::{WordSegmenter, options::WordType};
@@ -9,7 +11,7 @@ use serde_json::{Value, json};
 use crate::LocalCodemodeMode;
 
 pub(crate) struct Catalog {
-    pub callable: Vec<Tool>,
+    pub(crate) callable: Vec<Tool>,
     registered: Vec<RegisteredTool>,
 }
 
@@ -22,83 +24,129 @@ fn find<'a>(registered: &'a [RegisteredTool], name: &str) -> Option<&'a Register
 impl Catalog {
     pub(crate) fn new(callable: Vec<Tool>, registered: Vec<RegisteredTool>) -> Self {
         Self {
-            callable,
+            callable: callable
+                .into_iter()
+                .filter(|tool| tool.name != super::NAME)
+                .collect(),
             registered,
         }
+    }
+
+    pub(crate) fn contains(&self, name: &str) -> bool {
+        self.callable.iter().any(|tool| tool.name == name)
     }
 
     pub(crate) fn structured(&self, name: &str) -> bool {
         find(&self.registered, name).is_some_and(|t| t.tool.output_schema().is_some())
     }
 
-    pub(crate) fn runtime_json(&self) -> String {
-        let metadata = metadata(&self.callable, &self.registered);
+    pub(crate) fn discovery_json<'a>(
+        &self,
+        pending: impl IntoIterator<Item = &'a ToolNamespace>,
+    ) -> String {
         let callable = self
             .callable
             .iter()
-            .map(|tool| with_output(tool, &self.registered))
+            .map(|tool| tool_data(tool, find(&self.registered, &tool.name)))
             .collect::<Vec<_>>();
-        felan_json::to_string(&json!({"callable":callable,"metadata":metadata}))
+        let pending = pending.into_iter().map(namespace_data).collect::<Vec<_>>();
+        felan_json::to_string(&json!({"callable":callable,"pending":pending}))
     }
 }
 
-fn with_output(tool: &Tool, registered: &[RegisteredTool]) -> Value {
-    let mut value =
-        json!({"name":tool.name,"description":tool.description,"parameters":tool.parameters});
-    if let Some(schema) = find(registered, &tool.name).and_then(|t| t.tool.output_schema()) {
-        value["outputSchema"] = schema.clone();
+fn namespace_data(namespace: &ToolNamespace) -> Value {
+    let mut value = json!({"name":namespace.name});
+    if let Some(aliases) = &namespace.aliases {
+        value["aliases"] = json!(aliases);
+    }
+    if let Some(description) = &namespace.description {
+        value["description"] = json!(description);
+    }
+    if let Some(instructions) = &namespace.instructions {
+        value["instructions"] = json!(instructions);
     }
     value
 }
 
-fn metadata<'a>(tools: impl IntoIterator<Item = &'a Tool>, registered: &[RegisteredTool]) -> Value {
-    Value::Object(tools.into_iter().filter_map(|tool| {
-        let t = &find(registered, &tool.name)?.metadata;
-        let exposure = match t.exposure {
+fn tool_data(tool: &Tool, registered: Option<&RegisteredTool>) -> Value {
+    let mut value =
+        json!({"name":tool.name,"description":tool.description,"parameters":tool.parameters});
+    if let Some(t) = registered {
+        if let Some(schema) = t.tool.output_schema() {
+            value["outputSchema"] = schema.clone();
+        }
+        let exposure = match t.metadata.exposure {
             ToolExposure::Direct => "direct",
             ToolExposure::ModelOnly => "model-only",
             ToolExposure::Codemode => "codemode",
             ToolExposure::Deferred => "deferred",
             ToolExposure::Hidden => "hidden",
         };
-        let mut meta = json!({"exposure":exposure,"guidelines":t.prompt_guidelines});
-        if let Some(ns) = &t.namespace {
-            meta["namespace"] = json!({"name":ns.name,"aliases":ns.aliases,"description":ns.description,"instructions":ns.instructions});
+        value["exposure"] = json!(exposure);
+        value["promptGuidelines"] = json!(t.metadata.prompt_guidelines);
+        if let Some(namespace) = &t.metadata.namespace {
+            value["namespace"] = namespace_data(namespace);
         }
-        Some((tool.name.clone(), meta))
-    }).collect())
+    }
+    value
+}
+
+fn registered_data(tools: &[RegisteredTool]) -> Vec<Value> {
+    tools
+        .iter()
+        .map(|t| tool_data(t.tool.declaration(), Some(t)))
+        .collect()
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Changes {
-    descriptions: indexmap::IndexMap<String, String>,
-    hidden_declarations: Vec<String>,
+    descriptions: Option<indexmap::IndexMap<String, String>>,
+    hidden_declarations: Option<Vec<String>>,
 }
 
 pub(crate) fn loadout(
     loadout: &ToolLoadout<'_>,
     mode: LocalCodemodeMode,
-    budget: Option<f64>,
+    listed: Option<&[String]>,
 ) -> Result<LoadoutChanges, String> {
-    let callable = loadout.callable.iter().map(|t| t.tool.declaration());
-    let meta = metadata(callable.clone(), loadout.registered);
-    let result = run_loadout(felan_json::to_string(&json!({
-        "declared": loadout.declared.iter().map(|t| with_output(t.tool.declaration(), loadout.registered)).collect::<Vec<_>>(),
-        "callable": callable.map(|t| with_output(t, loadout.registered)).collect::<Vec<_>>(),
-        "metadata": meta,
-        "mode": mode.as_str(),
-        "budget": budget,
-    })))?;
-    let value = felan_json::parse(&result).map_err(|e| e.to_string())?;
+    let value = run(
+        "loadout",
+        &json!({
+            "declared": registered_data(loadout.declared),
+            "callable": loadout.callable.iter().map(|tool| json!({"name":tool.tool.declaration().name})).collect::<Vec<_>>(),
+            "mode": mode.as_str(),
+            "listed": listed,
+        }),
+    )?;
     let changes: Changes = serde_json::from_value(value).map_err(|e| e.to_string())?;
     Ok(LoadoutChanges {
-        descriptions: Some(changes.descriptions),
-        hidden_declarations: Some(changes.hidden_declarations),
+        descriptions: changes.descriptions,
+        hidden_declarations: changes.hidden_declarations,
     })
 }
 
-pub(crate) fn init<'js>(ctx: &Ctx<'js>, json: String) -> rquickjs::Result<Object<'js>> {
+pub(crate) fn section(
+    registered: &[RegisteredTool],
+    active: &[String],
+    pending: &[PendingNamespace],
+    mode: LocalCodemodeMode,
+    budget: Option<f64>,
+) -> Result<Option<String>, String> {
+    let value = run(
+        "section",
+        &json!({
+            "registered": registered_data(registered),
+            "active": active,
+            "pending": pending.iter().map(|entry| namespace_data(&entry.namespace)).collect::<Vec<_>>(),
+            "mode": mode.as_str(),
+            "budget": budget,
+        }),
+    )?;
+    serde_json::from_value(value).map_err(|e| e.to_string())
+}
+
+pub(crate) fn init<'js>(ctx: &Ctx<'js>, json: &str) -> rquickjs::Result<Object<'js>> {
     let segmenter = WordSegmenter::new_dictionary(Default::default());
     let segment = Function::new(ctx.clone(), move |s: String| {
         let mut start = 0;
@@ -122,18 +170,19 @@ pub(crate) fn init<'js>(ctx: &Ctx<'js>, json: String) -> rquickjs::Result<Object
     init.call((segment, compare, json))
 }
 
-fn run_loadout(json: String) -> Result<String, String> {
+fn run(method: &str, data: &Value) -> Result<Value, String> {
     let runtime = Runtime::new().map_err(|e| e.to_string())?;
     runtime.set_memory_limit(crate::vm::MEMORY_LIMIT);
     runtime.set_max_stack_size(crate::vm::STACK_LIMIT);
     let context = Context::full(&runtime).map_err(|e| e.to_string())?;
-    context.with(|ctx| {
+    let text = context.with(|ctx| {
         let run = || {
-            init(&ctx, json)?
-                .get::<_, Function>("loadout")?
+            init(&ctx, &felan_json::to_string(data))?
+                .get::<_, Function>(method)?
                 .call::<_, String>(())
         };
         use rquickjs::CatchResultExt;
         run().catch(&ctx).map_err(|e| e.to_string())
-    })
+    })?;
+    felan_json::parse(&text).map_err(|e| e.to_string())
 }

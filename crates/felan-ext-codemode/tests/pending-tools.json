@@ -1,0 +1,1 @@
+[{"name":"bridge__docs__read-page","description":"Read a page.","parameters":{"type":"object","properties":{}},"exposure":"codemode","namespace":{"name":"bridge__docs","aliases":["manual"],"description":"Delayed documents."},"outputSchema":{"type":"object","properties":{"kind":{"type":"string"}}}}]

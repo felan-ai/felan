@@ -1,13 +1,17 @@
 use std::{
+    collections::HashMap,
     future::poll_fn,
     path::Path,
     pin::pin,
-    sync::OnceLock,
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
 use felan_agent::{AgentToolResult, CancellationToken, ToolUpdate};
-use felan_extension::{ExtensionContext, tool_context::ExecuteToolOptions};
+use felan_extension::{ExtensionContext, PendingNamespace, tool_context::ExecuteToolOptions};
 use felan_runtime::AgentRuntime;
 use futures::{StreamExt, stream::FuturesUnordered};
 use serde_json::{Map, Value, json};
@@ -16,8 +20,9 @@ use tokio::sync::{Semaphore, mpsc};
 use crate::{
     catalog::Catalog,
     output::{self, CallRecord},
+    pending::PendingCalls,
     source::parse,
-    vm::{self, Call, Outcome, Reply, VmArguments},
+    vm::{self, Call, Outcome, Reply, Request, VmArguments},
 };
 
 pub(crate) const STORE_ENTRY: &str = "codemode-store";
@@ -75,29 +80,36 @@ pub(crate) async fn execute(
     update: &ToolUpdate<'_>,
     ctx: ExtensionContext,
     runtime: &dyn AgentRuntime,
+    pending: Vec<PendingNamespace>,
 ) -> Result<AgentToolResult, String> {
     let callable = ctx.callable_tools()?;
-    let registered = ctx
-        .session()
-        .and_then(|session| session.all_tools())
-        .unwrap_or_default();
-    let store = store_snapshot(&ctx);
+    let registered = || {
+        ctx.session()
+            .and_then(|session| session.all_tools())
+            .unwrap_or_default()
+    };
     let temp = output::local_temp(runtime);
     let session = Execution {
         id,
         ctx: &ctx,
-        catalog: Catalog::new(callable, registered),
+        catalog: Catalog::new(callable, registered()),
+        pending: PendingCalls::new(pending, &registered),
         runtime,
         temp: &temp,
         update,
     };
     session
-        .run(code, store, signal, |writes| {
-            if let Ok(session) = ctx.session() {
-                session.append_entry(STORE_ENTRY, Some(writes))?;
-            }
-            Ok(())
-        })
+        .run(
+            code,
+            || store_snapshot(&ctx),
+            signal,
+            |writes| {
+                if let Ok(session) = ctx.session() {
+                    session.append_entry(STORE_ENTRY, Some(writes))?;
+                }
+                Ok(())
+            },
+        )
         .await
 }
 
@@ -105,6 +117,7 @@ pub(crate) struct Execution<'a> {
     pub id: &'a str,
     pub ctx: &'a ExtensionContext,
     pub catalog: Catalog,
+    pub pending: PendingCalls<'a>,
     pub runtime: &'a dyn AgentRuntime,
     pub temp: &'a Path,
     pub update: &'a ToolUpdate<'a>,
@@ -124,10 +137,34 @@ fn text(result: &AgentToolResult) -> String {
 
 struct Completion {
     id: String,
+    name: String,
     status: &'static str,
     error: Option<String>,
     duration_ms: f64,
     reply: Reply,
+}
+
+struct NamespaceWait {
+    started: Instant,
+    waiting: AtomicBool,
+}
+
+enum Work<'a> {
+    Tool {
+        index: usize,
+        call: Call,
+        wait: Option<(&'a PendingNamespace, Arc<NamespaceWait>)>,
+        update: Option<AgentToolResult>,
+    },
+    Discovery {
+        id: u32,
+        wait_for: Vec<String>,
+    },
+}
+
+enum Finished {
+    Tool(usize, Completion),
+    Discovery(Reply),
 }
 
 async fn invoke_then_publish<F: Future>(invocation: F, publish: impl FnOnce()) -> F::Output {
@@ -155,37 +192,54 @@ impl Execution<'_> {
         (self.update)(progress(calls));
     }
 
-    async fn invoke(&self, call: Call, signal: CancellationToken) -> Completion {
-        let start = Instant::now();
-        let Call { id, name, args } = call;
-        let args = args.as_deref().map(felan_json::parse).transpose();
-        let outcome = match args {
-            Ok(args) => {
-                self.ctx
-                    .execute_tool(
-                        &name,
-                        args.unwrap_or(Value::Null),
-                        ExecuteToolOptions {
-                            signal: Some(signal.clone()),
-                            on_update: None,
-                        },
-                    )
-                    .await
-            }
-            Err(error) => Err(error.to_string()),
-        };
+    async fn invoke(
+        &self,
+        call: Call,
+        wait: Option<(&PendingNamespace, Arc<NamespaceWait>)>,
+        signal: CancellationToken,
+    ) -> Completion {
+        let start = wait
+            .as_ref()
+            .map_or_else(Instant::now, |(_, wait)| wait.started);
+        let Call { id, mut name, args } = call;
+        let result = async {
+            let structured = if let Some((entry, wait)) = wait {
+                let resolved = self.pending.resolve(self.ctx, entry, &name).await;
+                wait.waiting.store(false, Ordering::Relaxed);
+                let (resolved, structured) = resolved?;
+                name = resolved;
+                structured
+            } else {
+                self.catalog.structured(&name)
+            };
+            let args = args
+                .as_deref()
+                .map(felan_json::parse)
+                .transpose()
+                .map_err(|error| error.to_string())?;
+            let outcome = self
+                .ctx
+                .execute_tool(
+                    &name,
+                    args.unwrap_or(Value::Null),
+                    ExecuteToolOptions {
+                        signal: Some(signal.clone()),
+                        on_update: None,
+                    },
+                )
+                .await?;
+            Ok::<_, String>((outcome, structured))
+        }
+        .await;
         let ms = start.elapsed().as_secs_f64() * 1_000.;
-        let failed = || format!("Tool \"{name}\" failed");
-        let (call_id, is_error, error, value) = match outcome {
-            Ok(outcome) => {
+        let (call_id, is_error, error, value) = match result {
+            Ok((outcome, structured)) => {
                 let mut text = text(&outcome.result);
                 if outcome.is_error && text.is_empty() {
-                    text = failed();
+                    text = format!("Tool \"{name}\" failed");
                 }
                 let error = outcome.is_error.then(|| output::preview(&text, 500));
-                let value = if let Some(value) = self
-                    .catalog
-                    .structured(&name)
+                let value = if let Some(value) = structured
                     .then(|| outcome.result.get("structuredContent"))
                     .flatten()
                 {
@@ -213,17 +267,23 @@ impl Execution<'_> {
         };
         Completion {
             id: call_id,
+            name,
             status,
             error,
             duration_ms: ms,
-            reply: Reply { id, value },
+            reply: Reply::Tool { id, value },
         }
+    }
+
+    fn pending_entry(&self, name: &str) -> Option<&PendingNamespace> {
+        let entry = self.pending.entry(name)?;
+        (!self.catalog.contains(name)).then_some(entry)
     }
 
     pub(crate) async fn run(
         &self,
         code: &str,
-        store: Map<String, Value>,
+        store: impl FnOnce() -> Map<String, Value>,
         signal: &CancellationToken,
         persist: impl FnOnce(Value) -> Result<(), String>,
     ) -> Result<AgentToolResult, String> {
@@ -257,7 +317,7 @@ impl Execution<'_> {
         });
         let deadline = timeout.map(|ms| Instant::now() + Duration::from_millis(ms));
         let store = Value::Object(
-            store
+            store()
                 .into_iter()
                 .filter(|(key, _)| key != "__proto__")
                 .map(|(key, value)| (key, Value::String(felan_json::to_string(&value))))
@@ -269,7 +329,8 @@ impl Execution<'_> {
         let _stop = cancelled.clone().drop_guard();
         let args = VmArguments {
             code: source.code.into(),
-            catalog: self.catalog.runtime_json(),
+            catalog: self.catalog.discovery_json([]),
+            pending: self.pending.names(),
             store: felan_json::to_string(&store),
             calls,
             cancelled: cancelled.clone(),
@@ -280,6 +341,7 @@ impl Execution<'_> {
             vm::execute(args, receiver)
         });
         let mut pending = FuturesUnordered::new();
+        let mut namespace_rows = HashMap::new();
         let deadline_tick = async {
             if let Some(d) = deadline {
                 tokio::time::sleep_until(d.into()).await
@@ -295,26 +357,60 @@ impl Execution<'_> {
                 biased;
                 _ = cancelled.cancelled() => { reason = Some("Script aborted: Execution aborted".into()); break None; }
                 _ = &mut deadline_tick => { reason = timeout.map(|ms| format!("Script timed out: Execution timed out after {ms} ms")); break None; }
-                Some((index, done)) = pending.next(), if !pending.is_empty() => {
-                    let record: &mut CallRecord = &mut records[index];
-                    let Completion { id, status, error, duration_ms, reply } = done;
-                    record.id = id;
-                    record.status = status;
-                    record.error = error;
-                    record.duration_ms = Some(duration_ms);
-                    self.publish(&records);
+                Some(finished) = pending.next(), if !pending.is_empty() => {
+                    let reply = match finished {
+                        Finished::Tool(index, Completion { id, name, status, error, duration_ms, reply }) => {
+                            namespace_rows.remove(&index);
+                            let record: &mut CallRecord = &mut records[index];
+                            record.id = id;
+                            record.name = name;
+                            record.status = status;
+                            record.error = error;
+                            record.duration_ms = Some(duration_ms);
+                            self.publish(&records);
+                            reply
+                        }
+                        Finished::Discovery(reply) => reply,
+                    };
                     let _ = replies.send(reply);
                 }
-                call = incoming.recv(), if channel_open => {
-                    if let Some(call) = call {
-                        let tool_signal = cancelled.child_token();
-                        let index = records.len();
-                        records.push(CallRecord { id: format!("{}/?", self.id), name: call.name.clone(), args: call.args.as_deref().map_or_else(String::new, |s| output::preview(s, 200)), status: "running", duration_ms: None, error: None });
-                        let update = progress(&records);
-                        // Pi dispatches the nested start before forwarding the parent's progress for that call.
-                        let invocation = invoke_then_publish(self.invoke(call, tool_signal), || (self.update)(update));
-                        pending.push(async move { (index, invocation.await) });
-                    } else { channel_open = false; }
+                request = incoming.recv(), if channel_open => {
+                    let Some(request) = request else { channel_open = false; continue };
+                    let work = match request {
+                        Request::Tool(call) => {
+                            let index = records.len();
+                            records.push(CallRecord { id: format!("{}/?", self.id), name: call.name.clone(), args: call.args.as_deref().map_or_else(String::new, |s| output::preview(s, 200)), status: "running", duration_ms: None, error: None });
+                            let (wait, update) = if let Some(entry) = self.pending_entry(&call.name) {
+                                self.publish(&records);
+                                let wait = Arc::new(NamespaceWait { started: Instant::now(), waiting: AtomicBool::new(true) });
+                                namespace_rows.insert(index, wait.clone());
+                                (Some((entry, wait)), None)
+                            } else {
+                                (None, Some(progress(&records)))
+                            };
+                            Work::Tool { index, call, wait, update }
+                        }
+                        Request::Discovery { id, wait_for } => Work::Discovery { id, wait_for },
+                    };
+                    let tool_signal = cancelled.child_token();
+                    pending.push(async move {
+                        match work {
+                            Work::Tool { index, call, wait, update } => {
+                                let invocation = self.invoke(call, wait, tool_signal);
+                                // Pi forwards the parent's update after starting a ready nested call.
+                                let completion = if let Some(update) = update {
+                                    invoke_then_publish(invocation, || (self.update)(update)).await
+                                } else {
+                                    invocation.await
+                                };
+                                Finished::Tool(index, completion)
+                            }
+                            Work::Discovery { id, wait_for } => {
+                                let catalog = self.pending.discovery(self.ctx, &self.catalog, &wait_for).await;
+                                Finished::Discovery(Reply::Discovery { id, catalog })
+                            }
+                        }
+                    });
                 }
                 result = &mut vm => break Some(result),
             }
@@ -323,9 +419,16 @@ impl Execution<'_> {
         drop(replies);
         drop(incoming);
         drop(pending);
-        for call in &mut records {
+        for (index, call) in records.iter_mut().enumerate() {
             if call.status == "running" {
                 call.status = "cancelled";
+                if reason.is_some()
+                    && let Some(wait) = namespace_rows.get(&index)
+                    && wait.waiting.load(Ordering::Relaxed)
+                {
+                    call.error = Some("This operation was aborted".into());
+                    call.duration_ms = Some(wait.started.elapsed().as_secs_f64() * 1_000.);
+                }
             }
         }
         let mut outcome = match outcome {
@@ -378,6 +481,66 @@ mod tests {
             HostAgentRuntimeOptions::new(path.join("session"), path.join("agent")),
         )
         .unwrap()
+    }
+
+    #[tokio::test]
+    async fn queued_script_reads_store_after_worker_admission() {
+        let recorded = include_str!("../tests/original.jsonl")
+            .lines()
+            .map(|line| felan_json::parse(line).unwrap())
+            .find(|case| case["name"] == "store-load")
+            .unwrap();
+        let dir = tempfile::tempdir_in("/tmp").unwrap();
+        let runtime = root(dir.path());
+        let worker = workers(&runtime);
+        let cap = Duration::from_secs(15);
+        let all = timeout(
+            cap,
+            worker
+                .slots
+                .clone()
+                .acquire_many_owned(worker.max.try_into().unwrap()),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let store = std::cell::RefCell::new(Map::new());
+        let reads = std::cell::Cell::new(0);
+        let ctx = ExtensionContext::default();
+        let session = Execution {
+            id: "queued",
+            ctx: &ctx,
+            catalog: Catalog::new(Vec::new(), Vec::new()),
+            pending: PendingCalls::default(),
+            runtime: &runtime,
+            temp: dir.path(),
+            update: &|_| (),
+        };
+        let signal = CancellationToken::new();
+        let mut queued = pin!(session.run(
+            recorded["code"][1].as_str().unwrap(),
+            || {
+                reads.set(reads.get() + 1);
+                store.borrow().clone()
+            },
+            &signal,
+            |_| Ok(()),
+        ));
+        assert!(poll_fn(|cx| Poll::Ready(queued.as_mut().poll(cx).is_pending())).await);
+        assert_eq!(reads.get(), 0);
+        store.replace(
+            recorded["runs"][0]["writes"]["set"]
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
+        drop(all);
+        let result = timeout(cap, queued).await.unwrap().unwrap();
+        assert_eq!(reads.get(), 1);
+        assert_eq!(
+            result["content"][1]["text"],
+            recorded["runs"][1]["result"]["content"][1]["text"]
+        );
     }
 
     #[tokio::test]
