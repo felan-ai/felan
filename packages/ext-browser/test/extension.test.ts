@@ -228,7 +228,8 @@ describe('browser extension', () => {
     }
     await expect(pending).resolves.toMatchObject({ content: expect.arrayContaining([expect.objectContaining(output)]) });
     expect(install).toHaveBeenCalledExactlyOnceWith({ id: 'agent-browser' }, { signal: controller.signal });
-    expect(harness.runtime.calls.filter(({ args }) => args[0] === '--version')).toHaveLength(2);
+    // Linux also runs `ldd --version` on every probe to pick the musl or glibc asset.
+    expect(harness.runtime.calls.filter((call) => call.command === 'agent-browser' && call.args[0] === '--version')).toHaveLength(2);
     expect(onUpdate).toHaveBeenCalledOnce();
   });
 
