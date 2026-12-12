@@ -1,36 +1,44 @@
-//! The Claude Code model provider and its managed SDK command.
+//! The Claude Code model provider.
 mod command;
+mod detect;
 mod events;
 mod history;
-mod managed;
+mod lines;
+mod mcp;
 mod models;
 mod pipe;
 mod prompts;
 mod provider;
+mod query;
 mod transcript;
 use async_trait::async_trait;
 use felan_extension::{
     ExecutionContribution, Extension, Init, Result,
     config::{Config, ConfigDefinition},
     providers::ProviderConfig,
-    services::{RUNTIME_DEPENDENCIES_SERVICE, Requirements, ServiceAccess},
+    services::ServiceAccess,
 };
 use felan_models::Model;
 use felan_runtime::{AgentRuntime, CancellationToken, RuntimeKind, StorageScope};
 use serde_json::Value;
 use std::{
     path::{Path, PathBuf},
-    sync::{
-        Arc, Mutex, Weak,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, Mutex, Weak},
 };
 #[derive(Clone, Default)]
 pub struct ClaudeCodeExtension {
     active: Arc<Mutex<Vec<Weak<provider::Provider>>>>,
 }
 
-pub use managed::InspectionError;
+pub use detect::{
+    DetectedClaudeCodeCli, MINIMUM_CLAUDE_CODE_VERSION, inspect_host_claude_code_cli,
+};
+#[derive(Debug)]
+pub struct InspectionError {
+    pub reason: String,
+    pub installed_version: Option<String>,
+}
+pub use mcp::run_claude_code_mcp_stdio;
 
 struct Worker(Option<Arc<provider::Provider>>);
 #[async_trait]
@@ -46,7 +54,7 @@ impl Extension for Worker {
     }
 }
 impl ClaudeCodeExtension {
-    pub const SDK_VERSION: &str = managed::VERSION;
+    pub const SDK_VERSION: &str = MINIMUM_CLAUDE_CODE_VERSION;
 
     pub fn worker_for(&self, runtime: &Arc<dyn AgentRuntime>) -> impl Extension + use<> {
         Worker(
@@ -66,19 +74,30 @@ impl ClaudeCodeExtension {
         Self::install_with_signal(runtime, &CancellationToken::new(), on_status).await
     }
     pub async fn install_with_signal(
-        runtime: &dyn AgentRuntime,
-        signal: &CancellationToken,
-        on_status: impl Fn(&str),
+        _runtime: &dyn AgentRuntime,
+        _signal: &CancellationToken,
+        _on_status: impl Fn(&str),
     ) -> Result<PathBuf> {
-        managed::install(runtime, signal, on_status).await
+        Err(
+            "Felan does not install Claude Code. Install Claude Code and run `/reload` in Felan."
+                .into(),
+        )
     }
     pub async fn inspect(runtime: &dyn AgentRuntime) -> Result<PathBuf> {
-        managed::inspect(runtime).await
+        Self::inspect_installation(runtime)
+            .await
+            .map_err(|error| error.reason)
     }
     pub async fn inspect_installation(
-        runtime: &dyn AgentRuntime,
+        _runtime: &dyn AgentRuntime,
     ) -> std::result::Result<PathBuf, InspectionError> {
-        managed::inspect_installation(runtime).await
+        inspect_host_claude_code_cli(None)
+            .await
+            .map(|cli| cli.path)
+            .map_err(|reason| InspectionError {
+                reason,
+                installed_version: None,
+            })
     }
 }
 impl ExecutionContribution for ClaudeCodeExtension {
@@ -91,12 +110,6 @@ impl Extension for ClaudeCodeExtension {
     fn name(&self) -> &str {
         "@felan-ai/ext-claude-code"
     }
-    fn service_requirements(&self) -> Requirements {
-        Requirements {
-            optional: vec![RUNTIME_DEPENDENCIES_SERVICE.key()],
-            ..Default::default()
-        }
-    }
     fn config_definition(&self) -> Option<ConfigDefinition> {
         Some(command::definition())
     }
@@ -104,41 +117,76 @@ impl Extension for ClaudeCodeExtension {
         Some(Arc::new(Self::default()))
     }
     async fn register(&self, init: &mut Init<'_>) -> Result<()> {
-        let registered = Arc::new(AtomicBool::new(false));
-        command::register(init, registered.clone())?;
+        use command::Activation;
+        let activation = Arc::new(Mutex::new(Activation::Unavailable(
+            "Checking Claude Code.".into(),
+        )));
+        command::register(init, activation.clone())?;
         let rt = init.api.runtime.clone();
         let config = init.api.config.clone();
-        let entry = match managed::inspect(rt.as_ref()).await {
-            Ok(entry) => entry,
-            Err(e) => {
-                rt.logger().warn(
-                    [("reason".into(), Value::String(e))].into_iter().collect(),
-                    Some("Claude Code provider not registered: SDK unavailable"),
-                );
-                return Ok(());
-            }
-        };
-        let offered = match pipe::probe(rt.as_ref(), &entry, &config).await {
-            Ok(rows) => rows,
-            Err(e) => {
-                let fields = [("error".into(), Value::String(e.clone()))]
+        let cli = match inspect_host_claude_code_cli(
+            config
+                .get("pathToClaudeCodeExecutable")
+                .and_then(Value::as_str)
+                .map(Path::new),
+        )
+        .await
+        {
+            Ok(cli) => cli,
+            Err(reason) => {
+                *activation.lock().unwrap() = Activation::Unavailable(reason.clone());
+                let missing = reason.starts_with("Claude Code was not found");
+                let fields = [("reason".into(), Value::String(reason))]
                     .into_iter()
                     .collect();
-                if e.starts_with("Invalid Claude Agent SDK")
-                    || e.starts_with("Could not load Claude Agent SDK")
-                {
-                    rt.logger().error(fields,Some("Claude Code provider not registered: could not activate the bridge; run /claude-code install"));
+                let msg = Some("Claude Code provider not registered: CLI unavailable");
+                let logger = rt.logger();
+                if missing {
+                    logger.debug(fields, msg);
                 } else {
-                    rt.logger().warn(fields,Some("Claude Code provider not registered: Claude Code did not list its models; check that Claude Code is signed in"));
+                    logger.warn(fields, msg);
                 }
                 return Ok(());
             }
         };
+        let detected_cli = cli.clone();
+        let detected = |models_listed, registered, diagnostic| Activation::Detected {
+            cli: detected_cli.clone(),
+            models_listed,
+            registered,
+            diagnostic,
+        };
+        *activation.lock().unwrap() = detected(false, false, None);
+        let offered = match pipe::probe(&cli, &config).await {
+            Ok(rows) => rows,
+            Err(error) => {
+                let diagnostic = error
+                    .starts_with("Claude Code ")
+                    .then(|| error.clone())
+                    .filter(|e| e.contains("did not accept Felan's options:"));
+                *activation.lock().unwrap() = detected(false, false, diagnostic);
+                rt.logger().warn(
+                    [("error".into(), Value::String(error))]
+                        .into_iter()
+                        .collect(),
+                    Some(
+                        "Claude Code provider not registered: Claude Code did not list its models",
+                    ),
+                );
+                return Ok(());
+            }
+        };
+        *activation.lock().unwrap() = detected(true, false, None);
         let cwd = if rt.kind() != RuntimeKind::Host {
             let s = rt.storage(StorageScope::Agent);
             let p = Path::new("claude-code/workspace");
             if let Err(e) = s.mkdir(p, true).await {
-                rt.logger().error([("error".into(),Value::String(e.to_string()))].into_iter().collect(),Some("Claude Code provider not registered: could not activate the bridge; run /claude-code install"));
+                rt.logger().error(
+                    [("error".into(), Value::String(e.to_string()))]
+                        .into_iter()
+                        .collect(),
+                    Some("Claude Code provider not registered: could not activate the bridge"),
+                );
                 return Ok(());
             }
             Some(s.root().join(p))
@@ -146,7 +194,7 @@ impl Extension for ClaudeCodeExtension {
             None
         };
         let models = models::selected(&config, Some(&offered));
-        let provider = Arc::new(provider::Provider::new(rt, entry, config, cwd));
+        let provider = Arc::new(provider::Provider::new(rt, cli, config, cwd));
         provider.hooks(init)?;
         init.api.registration.register_provider_config(
             "claude-code",
@@ -159,7 +207,7 @@ impl Extension for ClaudeCodeExtension {
         let mut active = self.active.lock().unwrap();
         active.retain(|p| p.strong_count() > 0);
         active.push(Arc::downgrade(&provider));
-        registered.store(true, Ordering::Release);
+        *activation.lock().unwrap() = detected(true, true, None);
         Ok(())
     }
 }

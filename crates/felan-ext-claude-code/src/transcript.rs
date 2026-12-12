@@ -54,6 +54,7 @@ pub fn normalize(mut c: Context, captures: &Prompts) -> Context {
             "addendum",
             "project_context",
             "skills",
+            "model",
             "cwd",
         ];
         sections.retain(|_, v| !v.is_empty());
@@ -176,7 +177,7 @@ mod tests {
 
     #[test]
     fn original_transcript_matrix() {
-        let data = felan_json::parse(include_str!("../tests/transcript.json")).unwrap();
+        let data = felan_json::parse(include_str!("../tests/cli-transcript.json")).unwrap();
         let captures = Prompts::default();
         captures.record(
             data["capture"]["key"].as_str().unwrap().into(),

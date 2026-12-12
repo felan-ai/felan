@@ -23,6 +23,7 @@ try {
     'custom-after-built-ins': [system({sections:{preamble:'P',tools:'T',myextension:'X',cwd:'/w'}}),user()],
     'recorded-order': [system(custom(customStyle)),user()],
     'same-length-changed': [system(custom(customStyle.replace('short','plain'))),user()],
+    'model-before-cwd': [system({sections:{cwd:'/w',preamble:'P',model:'Model information'}}),user()],
     'canonical-head': [system({sections:{...builtIns,skills:'S'}}),user()],
     'block-content': [system({content:[{type:'text',text:'A'},{type:'text',text:'B'}]}),system({sections:{cwd:'/w'},content:'Follow-up instructions.'}),user()],
     'tool-readd': [system({toolsAdded:[read,grep]}),system({toolsRemoved:[{name:'read'}]}),system({toolsAdded:[read]}),user()],
@@ -39,7 +40,7 @@ try {
   };
   const document={capture, contexts:contexts.map(row=>({...row,expected:toBridgeContext(row.input)})),toolResults:Object.entries(toolResults).map(([name,messages])=>({name,messages,expected:extractAllToolResults(messages).results}))};
   const data=JSON.stringify(document,null,2)+'\n';
-  const target=new URL('./transcript.json',import.meta.url);
+  const target=new URL('./cli-transcript.json',import.meta.url);
   if(process.argv.includes('--write')) await writeFile(target,data);
   else if(await readFile(target,'utf8')!==data) throw Error('Claude transcript oracle changed');
 } finally { await rm(dir,{recursive:true,force:true}); }

@@ -1,0 +1,274 @@
+[
+  {
+    "input": {
+      "name": "missing",
+      "path": "absent"
+    },
+    "hooks": [],
+    "providers": [],
+    "mkdirs": [],
+    "logs": [
+      {
+        "level": "warn",
+        "message": "Claude Code provider not registered: CLI unavailable"
+      }
+    ],
+    "notifications": [
+      {
+        "text": "Claude Code: unavailable (pathToClaudeCodeExecutable does not point to an executable file.)\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+        "level": "warning"
+      }
+    ],
+    "probes": 0
+  },
+  {
+    "input": {
+      "name": "signed-out",
+      "path": "selected",
+      "mode": "signed-out"
+    },
+    "hooks": [],
+    "providers": [],
+    "mkdirs": [],
+    "logs": [
+      {
+        "level": "warn",
+        "message": "Claude Code provider not registered: Claude Code did not list its models"
+      }
+    ],
+    "notifications": [
+      {
+        "text": "Claude Code: $fixture/selected (2.1.332)\nClaude Code is installed but did not list its models, which usually means it is not signed in. Run `claude`, sign in, then run `/reload` in Felan.\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+        "level": "warning"
+      }
+    ],
+    "probes": 1
+  },
+  {
+    "input": {
+      "name": "retry-signed-in",
+      "path": "selected"
+    },
+    "hooks": [
+      "session_start",
+      "session_before_compact",
+      "session_before_tree",
+      "before_agent_start",
+      "agent_start",
+      "turn_start",
+      "session_shutdown",
+      "model_select",
+      "session_compact",
+      "session_tree"
+    ],
+    "providers": [
+      {
+        "name": "claude-code",
+        "models": [
+          "claude-opus-5-5",
+          "claude-opus-4-6",
+          "claude-haiku-4-5"
+        ]
+      }
+    ],
+    "mkdirs": [],
+    "logs": [],
+    "notifications": [
+      {
+        "text": "Claude Code: $fixture/selected (2.1.332)\nModels: available\nProvider: registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+        "level": "info"
+      }
+    ],
+    "probes": 1
+  },
+  {
+    "input": {
+      "name": "cache-hit",
+      "path": "selected",
+      "mode": "signed-out"
+    },
+    "hooks": [
+      "session_start",
+      "session_before_compact",
+      "session_before_tree",
+      "before_agent_start",
+      "agent_start",
+      "turn_start",
+      "session_shutdown",
+      "model_select",
+      "session_compact",
+      "session_tree"
+    ],
+    "providers": [
+      {
+        "name": "claude-code",
+        "models": [
+          "claude-opus-5-5",
+          "claude-opus-4-6",
+          "claude-haiku-4-5"
+        ]
+      }
+    ],
+    "mkdirs": [],
+    "logs": [],
+    "notifications": [
+      {
+        "text": "Claude Code: $fixture/selected (2.1.332)\nModels: available\nProvider: registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+        "level": "info"
+      }
+    ],
+    "probes": 0
+  },
+  {
+    "input": {
+      "name": "cache-miss-version",
+      "path": "selected",
+      "mode": "signed-out",
+      "version": "2.1.333"
+    },
+    "hooks": [],
+    "providers": [],
+    "mkdirs": [],
+    "logs": [
+      {
+        "level": "warn",
+        "message": "Claude Code provider not registered: Claude Code did not list its models"
+      }
+    ],
+    "notifications": [
+      {
+        "text": "Claude Code: $fixture/selected (2.1.333)\nClaude Code is installed but did not list its models, which usually means it is not signed in. Run `claude`, sign in, then run `/reload` in Felan.\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+        "level": "warning"
+      }
+    ],
+    "probes": 1
+  },
+  {
+    "input": {
+      "name": "retry-new-version",
+      "path": "selected",
+      "version": "2.1.333"
+    },
+    "hooks": [
+      "session_start",
+      "session_before_compact",
+      "session_before_tree",
+      "before_agent_start",
+      "agent_start",
+      "turn_start",
+      "session_shutdown",
+      "model_select",
+      "session_compact",
+      "session_tree"
+    ],
+    "providers": [
+      {
+        "name": "claude-code",
+        "models": [
+          "claude-opus-5-5",
+          "claude-opus-4-6",
+          "claude-haiku-4-5"
+        ]
+      }
+    ],
+    "mkdirs": [],
+    "logs": [],
+    "notifications": [
+      {
+        "text": "Claude Code: $fixture/selected (2.1.333)\nModels: available\nProvider: registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+        "level": "info"
+      }
+    ],
+    "probes": 1
+  },
+  {
+    "input": {
+      "name": "cache-miss-path",
+      "path": "other",
+      "mode": "signed-out",
+      "version": "2.1.333"
+    },
+    "hooks": [],
+    "providers": [],
+    "mkdirs": [],
+    "logs": [
+      {
+        "level": "warn",
+        "message": "Claude Code provider not registered: Claude Code did not list its models"
+      }
+    ],
+    "notifications": [
+      {
+        "text": "Claude Code: $fixture/other (2.1.333)\nClaude Code is installed but did not list its models, which usually means it is not signed in. Run `claude`, sign in, then run `/reload` in Felan.\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+        "level": "warning"
+      }
+    ],
+    "probes": 1
+  },
+  {
+    "input": {
+      "name": "incompatible-options",
+      "path": "other",
+      "reject": "--verbose"
+    },
+    "hooks": [],
+    "providers": [],
+    "mkdirs": [],
+    "logs": [
+      {
+        "level": "warn",
+        "message": "Claude Code provider not registered: Claude Code did not list its models"
+      }
+    ],
+    "notifications": [
+      {
+        "text": "Claude Code: $fixture/other (2.1.332)\nClaude Code 2.1.332 did not accept Felan's options: error: unknown option '--verbose'.\nClaude models are unavailable in Felan until this is fixed. Other providers still work.\nPlease report it: https://github.com/felan-ai/felan/issues/new\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+        "level": "warning"
+      }
+    ],
+    "probes": 1
+  },
+  {
+    "input": {
+      "name": "remote-workspace",
+      "path": "selected",
+      "kind": "docker"
+    },
+    "hooks": [
+      "session_start",
+      "session_before_compact",
+      "session_before_tree",
+      "before_agent_start",
+      "agent_start",
+      "turn_start",
+      "session_shutdown",
+      "model_select",
+      "session_compact",
+      "session_tree"
+    ],
+    "providers": [
+      {
+        "name": "claude-code",
+        "models": [
+          "claude-opus-5-5",
+          "claude-opus-4-6",
+          "claude-haiku-4-5"
+        ]
+      }
+    ],
+    "mkdirs": [
+      {
+        "path": "claude-code/workspace",
+        "recursive": true
+      }
+    ],
+    "logs": [],
+    "notifications": [
+      {
+        "text": "Claude Code: $fixture/selected (2.1.332)\nModels: available\nProvider: registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+        "level": "info"
+      }
+    ],
+    "probes": 1
+  }
+]

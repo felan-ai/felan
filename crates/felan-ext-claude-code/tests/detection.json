@@ -1,0 +1,285 @@
+{
+  "probes": [
+    {
+      "name": "missing",
+      "result": {
+        "available": false,
+        "reason": "Claude Code was not found on PATH."
+      }
+    },
+    {
+      "name": "too-old",
+      "script": "#!/bin/sh\n[ \"$1\" = --version ] || exit 1\nprintf '%s\\n' '2.1.321 (Claude Code)'\n",
+      "mode": 448,
+      "result": {
+        "available": false,
+        "reason": "Claude Code 2.1.321 is older than 2.1.322, the oldest version Felan supports. Update Claude Code."
+      }
+    },
+    {
+      "name": "bad-path",
+      "script": "#!/bin/sh\n[ \"$1\" = --version ] || exit 1\nprintf '%s\\n' '2.1.322 (Claude Code)'\n",
+      "mode": 384,
+      "configured": "$fixture/claude",
+      "result": {
+        "available": false,
+        "reason": "pathToClaudeCodeExecutable does not point to an executable file."
+      }
+    },
+    {
+      "name": "relative-configured-path",
+      "script": "#!/bin/sh\n[ \"$1\" = --version ] || exit 1\nprintf '%s\\n' '2.1.322 (Claude Code)'\n",
+      "mode": 448,
+      "configured": "claude",
+      "result": {
+        "available": false,
+        "reason": "pathToClaudeCodeExecutable does not point to an executable file."
+      }
+    },
+    {
+      "name": "bad-version",
+      "script": "#!/bin/sh\n[ \"$1\" = --version ] || exit 1\nprintf '%s\\n' 'claude 2.1.322'\n",
+      "mode": 448,
+      "result": {
+        "available": false,
+        "reason": "Could not determine the Claude Code version."
+      }
+    },
+    {
+      "name": "configured",
+      "script": "#!/bin/sh\n[ \"$1\" = --version ] || exit 1\nprintf '%s\\n' '3.0.0 (Claude Code)'\n",
+      "mode": 448,
+      "configured": "$fixture/selected",
+      "result": {
+        "available": true,
+        "path": "$fixture/selected",
+        "version": "3.0.0"
+      }
+    },
+    {
+      "name": "floor",
+      "script": "#!/bin/sh\n[ \"$1\" = --version ] || exit 1\nprintf '%s\\n' '2.1.322 (Claude Code)'\n",
+      "mode": 448,
+      "result": {
+        "available": true,
+        "path": "$fixture/claude",
+        "version": "2.1.322"
+      }
+    },
+    {
+      "name": "too-much-output",
+      "script": "#!/bin/sh\n[ \"$1\" = --version ] || exit 1\nprintf '%s\\n' '2.1.322 (Claude Code)'\nprintf '%8193s' x\n",
+      "mode": 448,
+      "result": {
+        "available": false,
+        "reason": "Could not determine the Claude Code version."
+      }
+    },
+    {
+      "name": "too-much-stderr",
+      "script": "#!/bin/sh\n[ \"$1\" = --version ] || exit 1\nprintf '%s\\n' '2.1.322 (Claude Code)'\nprintf '%8193s' x >&2\n",
+      "mode": 448,
+      "result": {
+        "available": false,
+        "reason": "Could not determine the Claude Code version."
+      }
+    },
+    {
+      "name": "timeout",
+      "script": "#!/bin/sh\nexec /bin/sleep 8\n",
+      "mode": 448,
+      "result": {
+        "available": false,
+        "reason": "Could not determine the Claude Code version."
+      }
+    }
+  ],
+  "commands": [
+    {
+      "name": "unavailable",
+      "state": {
+        "reason": "Claude Code was not found on PATH."
+      },
+      "settings": {},
+      "description": "Inspect the Claude Code model provider",
+      "args": [
+        "",
+        "  STATUS ",
+        "install",
+        "status extra"
+      ],
+      "replies": [
+        {
+          "text": "Claude Code: unavailable (Claude Code was not found on PATH.)\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+          "level": "warning"
+        },
+        {
+          "text": "Claude Code: unavailable (Claude Code was not found on PATH.)\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+          "level": "warning"
+        },
+        {
+          "text": "Usage: /claude-code [status]",
+          "level": "warning"
+        },
+        {
+          "text": "Usage: /claude-code [status]",
+          "level": "warning"
+        }
+      ],
+      "prefixes": [
+        "",
+        " ST",
+        "ins",
+        "status "
+      ],
+      "completions": [
+        [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Code, provider and plan settings"
+          }
+        ],
+        [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Code, provider and plan settings"
+          }
+        ],
+        null,
+        null
+      ]
+    },
+    {
+      "name": "unsigned",
+      "state": {
+        "cli": {
+          "available": true,
+          "path": "$fixture/selected",
+          "version": "3.0.0"
+        },
+        "registered": false,
+        "modelsListed": false
+      },
+      "settings": {},
+      "description": "Inspect the Claude Code model provider",
+      "args": [
+        "",
+        "  STATUS ",
+        "install",
+        "status extra"
+      ],
+      "replies": [
+        {
+          "text": "Claude Code: $fixture/selected (3.0.0)\nClaude Code is installed but did not list its models, which usually means it is not signed in. Run `claude`, sign in, then run `/reload` in Felan.\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+          "level": "warning"
+        },
+        {
+          "text": "Claude Code: $fixture/selected (3.0.0)\nClaude Code is installed but did not list its models, which usually means it is not signed in. Run `claude`, sign in, then run `/reload` in Felan.\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+          "level": "warning"
+        },
+        {
+          "text": "Usage: /claude-code [status]",
+          "level": "warning"
+        },
+        {
+          "text": "Usage: /claude-code [status]",
+          "level": "warning"
+        }
+      ],
+      "prefixes": [
+        "",
+        " ST",
+        "ins",
+        "status "
+      ],
+      "completions": [
+        [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Code, provider and plan settings"
+          }
+        ],
+        [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Code, provider and plan settings"
+          }
+        ],
+        null,
+        null
+      ]
+    },
+    {
+      "name": "registered",
+      "state": {
+        "cli": {
+          "available": true,
+          "path": "$fixture/claude",
+          "version": "2.1.322"
+        },
+        "registered": true,
+        "modelsListed": true
+      },
+      "settings": {
+        "plan": "max",
+        "longContextExtraUsage": true,
+        "forceTwoHundredK": [
+          "opus"
+        ]
+      },
+      "description": "Inspect the Claude Code model provider",
+      "args": [
+        "",
+        "  STATUS ",
+        "install",
+        "status extra"
+      ],
+      "replies": [
+        {
+          "text": "Claude Code: $fixture/claude (2.1.322)\nModels: available\nProvider: registered\nplan=max\nlongContextExtraUsage=true\nforceTwoHundredK=[\"opus\"]",
+          "level": "info"
+        },
+        {
+          "text": "Claude Code: $fixture/claude (2.1.322)\nModels: available\nProvider: registered\nplan=max\nlongContextExtraUsage=true\nforceTwoHundredK=[\"opus\"]",
+          "level": "info"
+        },
+        {
+          "text": "Usage: /claude-code [status]",
+          "level": "warning"
+        },
+        {
+          "text": "Usage: /claude-code [status]",
+          "level": "warning"
+        }
+      ],
+      "prefixes": [
+        "",
+        " ST",
+        "ins",
+        "status "
+      ],
+      "completions": [
+        [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Code, provider and plan settings"
+          }
+        ],
+        [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Code, provider and plan settings"
+          }
+        ],
+        null,
+        null
+      ]
+    }
+  ]
+}

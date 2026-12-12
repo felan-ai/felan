@@ -1,0 +1,336 @@
+{
+  "type": "stdio",
+  "timeout": 604800000,
+  "tools": [
+    {
+      "name": "lookup",
+      "description": "Lookup",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "$defs": {
+          "byAlias": {
+            "type": "object",
+            "properties": {
+              "alias": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "alias"
+            ]
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "query"
+            ]
+          },
+          {
+            "$ref": "#/$defs/byAlias"
+          }
+        ],
+        "allOf": [
+          {
+            "properties": {
+              "source": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "source"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "called": [
+    "cancelled",
+    "replacement"
+  ],
+  "cases": [
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": "mcp",
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2024-11-05"
+        }
+      }
+    },
+    {
+      "response": {
+        "jsonrpc": "2.0",
+        "id": "mcp",
+        "result": {
+          "protocolVersion": "2024-11-05",
+          "serverInfo": {
+            "name": "custom-tools",
+            "version": "1.0.0"
+          },
+          "capabilities": {
+            "tools": {}
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "not-supported"
+        }
+      }
+    },
+    {
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "protocolVersion": "2025-11-25",
+          "serverInfo": {
+            "name": "custom-tools",
+            "version": "1.0.0"
+          },
+          "capabilities": {
+            "tools": {}
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/list"
+      }
+    },
+    {
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "tools": [
+            {
+              "name": "lookup",
+              "description": "Input constraint: Provide parameters for exactly one of: (query) or (alias).\n\nLookup",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string"
+                  },
+                  "alias": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "$defs": {
+                  "byAlias": {
+                    "type": "object",
+                    "properties": {
+                      "alias": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "alias"
+                    ]
+                  }
+                },
+                "required": [
+                  "source"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "unknown"
+      }
+    },
+    {
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "error": {
+          "code": -32601,
+          "message": "Method not found"
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "method": "tools/call",
+        "params": {
+          "name": "missing",
+          "arguments": {
+            "ignored": true
+          },
+          "_meta": {
+            "claudecode/toolUseId": "unused"
+          }
+        }
+      }
+    },
+    {
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "error": {
+          "code": -32602,
+          "message": "Unknown tool: missing"
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "method": "tools/call",
+        "params": {
+          "name": "lookup",
+          "arguments": {
+            "ignored": true
+          }
+        }
+      }
+    },
+    {
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "error": {
+          "code": -32602,
+          "message": "lookup: tools/call is missing _meta[\"claudecode/toolUseId\"] — cannot pair the result with its tool call"
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "method": "tools/call",
+        "params": {
+          "name": "lookup",
+          "arguments": {
+            "ignored": true
+          },
+          "_meta": {
+            "claudecode/toolUseId": "cancelled"
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "method": "notifications/cancelled",
+        "params": {
+          "requestId": 7
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "method": "tools/call",
+        "params": {
+          "name": "lookup",
+          "arguments": {
+            "ignored": true
+          },
+          "_meta": {
+            "claudecode/toolUseId": "replacement"
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "method": "ping"
+      }
+    },
+    {
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "result": {}
+      }
+    },
+    {
+      "deliver": {
+        "toolCallId": "cancelled",
+        "content": [
+          {
+            "type": "text",
+            "text": "must not be seen"
+          }
+        ],
+        "isError": false
+      }
+    },
+    {
+      "deliver": {
+        "toolCallId": "replacement",
+        "content": [
+          {
+            "type": "text",
+            "text": "paired result"
+          }
+        ],
+        "isError": false
+      }
+    },
+    {
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "paired result"
+            }
+          ],
+          "isError": false
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 9,
+        "method": "ping"
+      }
+    },
+    {
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 9,
+        "result": {}
+      }
+    }
+  ]
+}

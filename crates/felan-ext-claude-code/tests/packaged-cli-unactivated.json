@@ -1,0 +1,11 @@
+{
+  "workerStatus": "completed",
+  "workerModel": {
+    "provider": "m1",
+    "id": "gpt-5.4-mini",
+    "thinking": "off"
+  },
+  "summary": "# Memory summary\n\nThe violet bicycle is in the shed.\n",
+  "workerExited": false,
+  "queries": []
+}

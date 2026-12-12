@@ -1,20 +1,25 @@
-use crate::managed;
+use crate::detect::{DetectedClaudeCodeCli, js_space};
 use felan_extension::{
     Command, CompletionItem, Init, Result,
     config::{Config, ConfigDefinition, ConfigField, FieldType},
-    services::{InstallResult, RUNTIME_DEPENDENCIES_SERVICE, RuntimeDependenciesService},
     ui::UiStatusSeverity as Level,
 };
-use felan_runtime::CancellationToken;
 use serde_json::Value;
 use std::{
     path::Path,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, Mutex},
 };
-const DESCRIPTION: &str = "Inspect or install the Claude Code model provider";
+const DESCRIPTION: &str = "Inspect the Claude Code model provider";
+#[derive(Clone)]
+pub(crate) enum Activation {
+    Unavailable(String),
+    Detected {
+        cli: DetectedClaudeCodeCli,
+        models_listed: bool,
+        registered: bool,
+        diagnostic: Option<String>,
+    },
+}
 pub fn definition() -> ConfigDefinition {
     let d = felan_json::parse(include_str!("config.json")).unwrap();
     let fields = d["fields"]
@@ -62,99 +67,81 @@ pub fn definition() -> ConfigDefinition {
     }
 }
 fn completions(prefix: &str) -> Option<Vec<CompletionItem>> {
-    let p = prefix
-        .trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
-        .to_lowercase();
-    let values: Vec<_> = [
-        (
-            "status",
-            "Show Claude Agent SDK, provider and plan settings",
-        ),
-        (
-            "install",
-            "Install the managed Claude Agent SDK through the local Felan host",
-        ),
-    ]
-    .into_iter()
-    .filter(|(k, _)| k.starts_with(&p))
-    .map(|(k, d)| CompletionItem {
-        value: k.into(),
-        label: k.into(),
-        description: Some(d.into()),
-    })
-    .collect();
-    (!values.is_empty()).then_some(values)
+    "status"
+        .starts_with(&prefix.trim_start_matches(js_space).to_lowercase())
+        .then(|| {
+            vec![CompletionItem {
+                value: "status".into(),
+                label: "status".into(),
+                description: Some("Show Claude Code, provider and plan settings".into()),
+            }]
+        })
 }
-async fn reply(
-    args: &str,
-    c: &Config,
-    registered: bool,
-    inspect: impl Future<Output = Result<std::path::PathBuf>>,
-    svc: Option<&dyn RuntimeDependenciesService>,
-    signal: Option<&CancellationToken>,
-) -> (Level, String) {
-    match args.trim().to_lowercase().as_str() {
-        "" | "status" => {
-            let (level, status) = match inspect.await {
-                Ok(_) => (Level::Info, format!("available ({})", managed::VERSION)),
-                Err(e) => (Level::Warning, format!("unavailable ({e})")),
+fn reply(args: &str, config: &Config, activation: &Activation) -> (Level, String) {
+    if !matches!(
+        args.trim_matches(js_space).to_lowercase().as_str(),
+        "" | "status"
+    ) {
+        return (Level::Warning, "Usage: /claude-code [status]".into());
+    }
+    let (status, registered) = match activation {
+        Activation::Unavailable(reason) => (format!("Claude Code: unavailable ({reason})"), false),
+        Activation::Detected {
+            cli,
+            models_listed,
+            registered,
+            diagnostic,
+        } => {
+            let models = if *models_listed {
+                "Models: available"
+            } else {
+                diagnostic.as_deref().unwrap_or("Claude Code is installed but did not list its models, which usually means it is not signed in. Run `claude`, sign in, then run `/reload` in Felan.")
             };
             (
-                level,
                 format!(
-                    "Claude Agent SDK: {status}\nProvider: {}\nplan={}\nlongContextExtraUsage={}\nforceTwoHundredK={}",
-                    if registered {
-                        "registered"
-                    } else {
-                        "not registered"
-                    },
-                    c["plan"].as_str().unwrap_or("pro"),
-                    c["longContextExtraUsage"],
-                    felan_json::to_string(&c["forceTwoHundredK"])
+                    "Claude Code: {} ({})\n{models}",
+                    cli.path.display(),
+                    cli.version
                 ),
+                *registered,
             )
         }
-        "install" => {
-            let Some(svc) = svc else {
-                return(Level::Warning,"Claude Code installation requires the local Felan host with a runtime-dependencies provider.".into());
-            };
-            match svc.install("claude-code",signal).await {
-              Ok(InstallResult::Installed) => (Level::Info,"Claude Agent SDK installed successfully. Start a new session or reload to load Claude models.".into()),
-              Ok(InstallResult::Cancelled(v) | InstallResult::Unavailable(v)) => (Level::Warning,v),
-              Err(_) if signal.is_some_and(CancellationToken::is_cancelled) => (Level::Warning,"Claude Code installation request cancelled.".into()),
-              Err(e) => (Level::Error,format!("Claude Code installation failed: {e}")),
-            }
-        }
-        _ => (
-            Level::Warning,
-            "Usage: /claude-code [status|install]".into(),
+    };
+    (
+        if registered {
+            Level::Info
+        } else {
+            Level::Warning
+        },
+        format!(
+            "{status}\nProvider: {}\nplan={}\nlongContextExtraUsage={}\nforceTwoHundredK={}",
+            if registered {
+                "registered"
+            } else {
+                "not registered"
+            },
+            config.get("plan").and_then(Value::as_str).unwrap_or("pro"),
+            config
+                .get("longContextExtraUsage")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            config
+                .get("forceTwoHundredK")
+                .map_or_else(|| "[]".into(), felan_json::to_string),
         ),
-    }
+    )
 }
-pub fn register(init: &Init<'_>, registered: Arc<AtomicBool>) -> Result<()> {
-    let dep = init.api.services.get(&RUNTIME_DEPENDENCIES_SERVICE)?;
-    let c = init.api.config.clone();
+pub(crate) fn register(init: &Init<'_>, activation: Arc<Mutex<Activation>>) -> Result<()> {
+    let config = init.api.config.clone();
     let ui = init.api.ui.clone();
-    let rt = init.api.runtime.clone();
     init.api.registration.register_command_with_completions(
         "claude-code",
         Command {
             description: Some(DESCRIPTION.into()),
-            handler: Arc::new(move |args, ctx| {
-                let (ui, c, dep, rt) = (ui.clone(), c.clone(), dep.clone(), rt.clone());
-                let registered = registered.load(Ordering::Acquire);
-                Box::pin(async move {
-                    let (level, text) = reply(
-                        args,
-                        &c,
-                        registered,
-                        managed::inspect(rt.as_ref()),
-                        dep.as_deref(),
-                        ctx.signal.as_ref(),
-                    )
-                    .await;
-                    ui.notify(level, &text).await
-                })
+            handler: Arc::new(move |args, _| {
+                let ui = ui.clone();
+                let (level, text) = reply(args, &config, &activation.lock().unwrap());
+                Box::pin(async move { ui.notify(level, &text).await })
             }),
         },
         Some(Arc::new(|p| Box::pin(async move { Ok(completions(p)) }))),
@@ -163,21 +150,7 @@ pub fn register(init: &Init<'_>, registered: Arc<AtomicBool>) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use async_trait::async_trait;
     use serde_json::json;
-    struct Service(String);
-    #[async_trait]
-    impl RuntimeDependenciesService for Service {
-        async fn install(&self, id: &str, _: Option<&CancellationToken>) -> Result<InstallResult> {
-            assert_eq!(id, "claude-code");
-            match self.0.as_str() {
-                "installed" => Ok(InstallResult::Installed),
-                "cancelled" => Ok(InstallResult::Cancelled("not approved".into())),
-                "unavailable" => Ok(InstallResult::Unavailable("not approved".into())),
-                _ => Err("offline".into()),
-            }
-        }
-    }
     #[test]
     fn settings_from_original() {
         use felan_extension::config::{ConfigOverride, resolve_configs};
@@ -201,48 +174,50 @@ mod tests {
             }
         }
     }
-    #[tokio::test]
-    async fn original_command_matrix() {
+
+    #[test]
+    fn original_command_matrix() {
         let d = definition();
         d.validate().unwrap();
-        for case in felan_json::parse(include_str!("../tests/command-cases.json"))
-            .unwrap()
-            .as_array()
-            .unwrap()
-        {
-            assert_eq!(case["description"], DESCRIPTION);
-            assert_eq!(case["name"], d.id);
-            let mut c: Config = d
-                .fields
-                .iter()
-                .filter_map(|(k, f)| f.default.clone().map(|v| (k.clone(), v)))
+        let cases = felan_json::parse(include_str!("../tests/detection.json")).unwrap();
+        for case in cases["commands"].as_array().unwrap() {
+            let state = &case["state"];
+            let activation = if let Some(reason) = state["reason"].as_str() {
+                Activation::Unavailable(reason.into())
+            } else {
+                Activation::Detected {
+                    cli: DetectedClaudeCodeCli {
+                        path: state["cli"]["path"].as_str().unwrap().into(),
+                        version: state["cli"]["version"].as_str().unwrap().into(),
+                    },
+                    registered: state["registered"].as_bool().unwrap(),
+                    models_listed: state["modelsListed"].as_bool().unwrap(),
+                    diagnostic: None,
+                }
+            };
+            let config = case["settings"]
+                .as_object()
+                .unwrap()
+                .clone()
+                .into_iter()
                 .collect();
-            c.extend(case["overrides"].as_object().unwrap().clone());
-            for v in case["completions"].as_array().unwrap() {
-                assert_eq!(
-                    json!(completions(v["prefix"].as_str().unwrap())),
-                    v["items"]
-                );
+            assert_eq!(case["description"], DESCRIPTION);
+            for (p, items) in case["prefixes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .zip(case["completions"].as_array().unwrap())
+            {
+                assert_eq!(json!(completions(p.as_str().unwrap())), *items);
             }
-            let svc = Service(case["install"].as_str().unwrap().into());
-            let signal = CancellationToken::new();
-            if svc.0 == "aborted" {
-                signal.cancel();
-            }
-            for row in case["replies"].as_array().unwrap() {
-                let unavailable = async {
-                    Err("The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.".into())
-                };
-                let (l, t) = reply(
-                    row["args"].as_str().unwrap(),
-                    &c,
-                    false,
-                    unavailable,
-                    (svc.0 != "absent").then_some(&svc as &dyn RuntimeDependenciesService),
-                    Some(&signal),
-                )
-                .await;
-                assert_eq!(json!([{ "text":t,"level":l}]), row["notifications"]);
+            for (arg, notification) in case["args"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .zip(case["replies"].as_array().unwrap())
+            {
+                let (level, text) = reply(arg.as_str().unwrap(), &config, &activation);
+                assert_eq!(json!({"level":level,"text":text}), *notification);
             }
         }
     }

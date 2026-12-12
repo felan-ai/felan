@@ -34,7 +34,7 @@
     "pathToClaudeCodeExecutable": {
       "type": "string",
       "optional": true,
-      "description": "Absolute path to a Claude Code executable instead of the SDK-bundled binary"
+      "description": "Absolute path to a Claude Code executable instead of looking on PATH"
     },
     "inheritAnthropicEnvironment": {
       "type": "boolean",

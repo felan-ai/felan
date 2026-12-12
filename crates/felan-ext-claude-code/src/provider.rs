@@ -1,4 +1,5 @@
 use crate::{
+    detect::DetectedClaudeCodeCli,
     events::{self, Turn},
     models,
     pipe::{self, Pipe},
@@ -70,7 +71,7 @@ struct Sessions {
 #[derive(Clone)]
 pub struct Provider {
     runtime: Arc<dyn AgentRuntime>,
-    entry: PathBuf,
+    cli: DetectedClaudeCodeCli,
     config: Arc<Config>,
     prompts: Arc<Prompts>,
     sessions: Arc<Mutex<Sessions>>,
@@ -82,13 +83,13 @@ impl Provider {
     }
     pub fn new(
         runtime: Arc<dyn AgentRuntime>,
-        entry: PathBuf,
+        cli: DetectedClaudeCodeCli,
         config: Arc<Config>,
         cwd: Option<PathBuf>,
     ) -> Self {
         Self {
             runtime,
-            entry,
+            cli,
             config,
             cwd,
             prompts: Default::default(),
@@ -348,7 +349,7 @@ impl Provider {
                     Ok(prompt) => prompt,
                     Err(error) => {
                         pipe::diagnostic(
-                            self.runtime.as_ref(),
+                            &json!(self.runtime.storage(StorageScope::Agent).root()),
                             "prompt_capture_unresolved",
                             json!({
                                 "promptChars":key.encode_utf16().count(),
@@ -373,6 +374,10 @@ impl Provider {
             let key = json!([key, tools]);
             'attempt: loop {
                 let mut old = state.live.take();
+                if old.as_ref().is_some_and(|live| live.pipe.was_discarded()) {
+                    state.rotate = true;
+                    old.take().unwrap().pipe.close().await;
+                }
                 if old
                     .as_ref()
                     .and_then(|live| live.parked_signal.as_ref())
@@ -389,7 +394,6 @@ impl Provider {
                 let mut unanswered = false;
                 let mut awaiting_tools = false;
                 let mut steered = false;
-                let mut missed_steer = false;
                 if let Some(l) = &mut old {
                     let tool_result = !l.ids.is_empty()
                         && l.ids
@@ -410,7 +414,9 @@ impl Provider {
                             control["effort"] = json!(effort);
                         }
                         if l.pipe.send(&control).await.is_err() {
-                            if tool_result {
+                            if l.pipe.was_discarded() {
+                                state.rotate = true;
+                            } else if tool_result {
                                 state.resume = None;
                             }
                             retire(&mut state, old.take().unwrap()).await;
@@ -478,8 +484,7 @@ impl Provider {
                         "contextLength":c.messages.len(),
                         "messageRoles":c.messages.iter().enumerate().map(|(i,m)| format!("[{i}]{}", match m {Message::User(_)=>"user",Message::Assistant(_)=>"assistant",Message::ToolResult(_)=>"toolResult",Message::System(_)=>"system"})).collect::<Vec<_>>().join(" "),
                     }));
-                    let pipe = Pipe::start(self.runtime.as_ref()).await?;
-                    pipe.send(&json!({"op":if summary{"summary"}else{"query"},"history":history,"rotate":state.rotate,"previous":previous.as_ref().map(|(id,_)|id),"entry":self.entry,"agentDir":self.runtime.storage(StorageScope::Agent).root(),"diagnostic":diagnostic,"settings":self.config.as_ref(),"options":options,"tools":if summary{&[][..]}else{tools},"prompt":p,"live":live&&!summary&&!preserve})).await?;
+                    let pipe = Pipe::start(&self.cli, json!({"op":if summary{"summary"}else{"query"},"history":history,"rotate":state.rotate,"previous":previous.as_ref().map(|(id,_)|id),"agentDir":self.runtime.storage(StorageScope::Agent).root(),"diagnostic":diagnostic,"settings":self.config.as_ref(),"options":options,"tools":if summary{&[][..]}else{tools},"prompt":p,"live":live&&!summary&&!preserve}), ui.clone()).await?;
                     Live {
                         pipe,
                         number: 0,
@@ -539,7 +544,7 @@ impl Provider {
                         t.finish(out);
                         if completed_steer && let Some(sid) = &l.session_id {
                             state.resume = Some((sid.clone(), c.messages.len()));
-                            state.rewritten = missed_steer;
+                            state.rewritten = false;
                             state.rotate = false;
                         }
                         break;
@@ -553,10 +558,6 @@ impl Provider {
                                 warning,
                             ));
                         }
-                        continue;
-                    }
-                    if frame["missedSteer"] == true {
-                        missed_steer = true;
                         continue;
                     }
                     if let Some(b) = frame["inherited"].as_bool() {
@@ -663,11 +664,14 @@ impl Provider {
                         l.cursor = c.messages.len();
                         if !preserve && let Some(sid) = &l.session_id {
                             state.resume = Some((sid.clone(), l.cursor));
-                            state.rewritten = missed_steer;
+                            state.rewritten = false;
                             state.rotate = false;
                         }
                         l.ids = t.tool_ids();
                         l.parked_signal = (!l.ids.is_empty()).then(|| o.signal.clone());
+                        if !l.ids.is_empty() {
+                            l.pipe.park();
+                        }
                         if !slot.cancel.is_cancelled() && (!l.ids.is_empty() || live && !preserve) {
                             state.live = Some(l);
                             return Ok(());
@@ -756,5 +760,239 @@ impl StreamFn for Provider {
             }
         });
         Ok(stream)
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use felan_extension::ui::{Dialog, DialogAnswer, RequestOptions};
+    use std::{
+        fs,
+        os::unix::{fs::PermissionsExt, fs::symlink},
+        path::Path,
+        time::Duration,
+    };
+
+    #[derive(Default)]
+    struct Notices(Mutex<Vec<Value>>);
+    #[async_trait::async_trait]
+    impl ContextUi for Notices {
+        fn present(&self, change: PresentationChange<'_>) -> Result<()> {
+            if let PresentationChange::Notify(level, text) = change {
+                self.0
+                    .lock()
+                    .unwrap()
+                    .push(json!({"text":text,"level":level}));
+            }
+            Ok(())
+        }
+        fn tools_expanded(&self) -> Result<bool> {
+            Ok(false)
+        }
+        async fn dialog(&self, _: Dialog, _: RequestOptions) -> Result<Option<DialogAnswer>> {
+            Ok(None)
+        }
+    }
+
+    #[tokio::test]
+    #[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
+    async fn original_provider_tool_turns() {
+        const ROOT: &str = "FELAN_CLAUDE_PROVIDER_FIXTURE_ROOT";
+        if let Some(root) = std::env::var_os(ROOT) {
+            assert_eq!(std::env::var_os("HOME").as_deref(), Some(root.as_os_str()));
+            assert_eq!(
+                std::env::var_os("CLAUDE_CONFIG_DIR").map(std::path::PathBuf::from),
+                Some(Path::new(&root).join("history"))
+            );
+            let path = Path::new(&root);
+            assert!(path.starts_with("/tmp") || path.starts_with("/private/tmp"));
+            assert!(
+                path.file_name()
+                    .unwrap()
+                    .as_encoded_bytes()
+                    .starts_with(b"cc-provider-replay-")
+            );
+            replay_tool_turns(Path::new(&root)).await;
+            return;
+        }
+        let dir = tempfile::Builder::new()
+            .prefix("cc-provider-replay-")
+            .tempdir_in("/tmp")
+            .unwrap();
+        let root = dir.path();
+        let node = std::env::split_paths(&std::env::var_os("PATH").expect("Node on PATH"))
+            .map(|dir| dir.join("node"))
+            .find(|path| path.is_absolute() && path.is_file())
+            .expect("Node on PATH");
+        symlink(node, root.join("node")).unwrap();
+        for name in ["claude", "agy"] {
+            let path = root.join(name);
+            fs::write(&path, "#!/bin/sh\nexit 127\n").unwrap();
+            fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let cmd = tokio::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "provider::tests::original_provider_tool_turns",
+                "--nocapture",
+            ])
+            .env_clear()
+            .env(ROOT, root)
+            .env("HOME", root)
+            .env("TMPDIR", root)
+            .env("PATH", root)
+            .env("FELAN_DEPENDENCY_INSTALLS", "deny")
+            .env("FELAN_AGENT_DIR", root.join("agent"))
+            .env("CLAUDE_CONFIG_DIR", root.join("history"))
+            .kill_on_drop(true)
+            .output()
+            .await
+            .unwrap();
+        assert!(
+            cmd.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&cmd.stdout),
+            String::from_utf8_lossy(&cmd.stderr)
+        );
+    }
+
+    async fn replay_tool_turns(root: &Path) {
+        let expected = felan_json::parse(include_str!("../tests/cli-provider.json")).unwrap();
+        let runtime = Arc::new(
+            felan_runtime::HostAgentRuntime::new(
+                root,
+                felan_runtime::HostAgentRuntimeOptions::new(
+                    root.join("session"),
+                    root.join("agent"),
+                ),
+            )
+            .unwrap(),
+        );
+        fs::create_dir(root.join("agent")).unwrap();
+        fs::write(
+            root.join("fake-claude.mjs"),
+            include_bytes!("../tests/fake-claude.mjs"),
+        )
+        .unwrap();
+        let config = Arc::new(Config::new());
+        let model = models::selected(&config, None)
+            .into_iter()
+            .find(|m| m.id == "claude-haiku-4-5")
+            .unwrap();
+        for case in expected.as_array().unwrap() {
+            let name = case["name"].as_str().unwrap();
+            let cli = DetectedClaudeCodeCli {
+                path: root.join(format!("cli-{name}")),
+                version: "2.1.332".into(),
+            };
+            let log = root.join(format!("{name}.jsonl"));
+            let release = root.join(format!("{name}.release"));
+            let q = |path: &Path| format!("'{}'", path.to_str().unwrap().replace('\'', "'\\''"));
+            fs::write(&cli.path, format!("#!/bin/sh\nFAKE_CLAUDE_MODE={name} FAKE_CLAUDE_RECORD={} FAKE_CLAUDE_RELEASE={} exec {} {} \"$@\"\n", q(&log), q(&release), q(&root.join("node")), q(&root.join("fake-claude.mjs")))).unwrap();
+            fs::set_permissions(&cli.path, fs::Permissions::from_mode(0o700)).unwrap();
+            let p = Provider::new(runtime.clone(), cli, config.clone(), None);
+            let ui = Arc::new(Notices::default());
+            {
+                let mut sessions = p.sessions.lock().unwrap();
+                sessions.ui.insert(name.into(), ui.clone());
+                sessions
+                    .cwds
+                    .insert(name.into(), root.to_str().unwrap().into());
+            }
+            let mut context: Context = serde_json::from_value(json!({
+                "systemPrompt":"Captured system prompt.","tools":[{"name":"lookup","description":"Lookup","parameters":{"type":"object"}}],
+                "messages":[{"role":"user","content":"use a Felan tool","timestamp":0}]
+            })).unwrap();
+            p.prompts.record(
+                context.system_prompt.clone().unwrap(),
+                felan_extension::hooks::PromptOptions {
+                    custom_prompt: Some("Captured instructions.".into()),
+                    ..Default::default()
+                },
+                "fixture",
+            );
+            let options = StreamOptions {
+                session_id: Some(name.into()),
+                ..Default::default()
+            };
+            let asked = p
+                .stream(&model, &context, options.clone())
+                .unwrap()
+                .result()
+                .await
+                .unwrap();
+            assert_eq!(
+                json!({"reason":asked.stop_reason,"content":asked.content}),
+                case["asked"],
+                "{name}: {asked:?}"
+            );
+            context.messages.push(Message::Assistant(Box::new(asked)));
+            context.messages.push(serde_json::from_value(json!({"role":"toolResult","toolCallId":"toolu_fixture","toolName":"lookup","content":[{"type":"text","text":"local result"}],"isError":false,"timestamp":0})).unwrap());
+            let read_trace = || {
+                fs::read_to_string(&log)
+                    .unwrap()
+                    .lines()
+                    .map(|line| felan_json::parse(line).unwrap())
+                    .collect::<Vec<_>>()
+            };
+            let result = if name == "steer" {
+                context.messages.push(
+                    serde_json::from_value(
+                        json!({"role":"user","content":"Keep it short.","timestamp":0}),
+                    )
+                    .unwrap(),
+                );
+                let turn = p.stream(&model, &context, options).unwrap();
+                wait_fixture(|| {
+                    let trace = read_trace();
+                    assert!(!trace.iter().any(|r| r["mcp"] == "tools/call"));
+                    trace
+                        .iter()
+                        .any(|r| r["input"]["request"]["subtype"] == "get_settings")
+                })
+                .await;
+                fs::write(&release, []).unwrap();
+                turn.result().await.unwrap()
+            } else {
+                fs::write(&release, []).unwrap();
+                wait_fixture(|| !ui.0.lock().unwrap().is_empty()).await;
+                p.stream(&model, &context, options)
+                    .unwrap()
+                    .result()
+                    .await
+                    .unwrap()
+            };
+            assert_eq!(
+                json!({"reason":result.stop_reason,"content":result.content}),
+                case["result"],
+                "{name}: {result:?}"
+            );
+            assert_eq!(json!(*ui.0.lock().unwrap()), case["notices"], "{name}");
+            let resumes: Vec<_> = read_trace()
+                .into_iter()
+                .filter_map(|row| row["args"].as_array().cloned())
+                .map(|args| {
+                    let id = args
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .find_map(|arg| arg.strip_prefix("--resume="));
+                    assert_ne!(id, Some("e185b140-bb58-4076-8d03-f8f22a423e7b"));
+                    json!({"resumed":id.is_some()})
+                })
+                .collect();
+            assert_eq!(json!(resumes), case["processes"], "{name}");
+            p.clear(name, true).await;
+        }
+    }
+
+    async fn wait_fixture(check: impl Fn() -> bool) {
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while !check() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("Timed out waiting for the CLI fixture");
     }
 }

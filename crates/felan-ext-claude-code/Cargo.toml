@@ -1,6 +1,6 @@
 [package]
 name = "felan-ext-claude-code"
-description = "The Claude Code provider through a Node helper."
+description = "The Claude Code provider through the installed Claude CLI."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -20,12 +20,12 @@ felan-runtime.workspace = true
 indexmap.workspace = true
 regex.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
 uuid = { workspace = true, features = ["v4"] }
 
 [dev-dependencies]
 futures.workspace = true
-tempfile.workspace = true
 
 [features]
 # Enables the tests that run the TypeScript original. See crates/AGENTS.md.

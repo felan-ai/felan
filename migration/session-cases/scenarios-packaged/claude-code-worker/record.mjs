@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { connectLocalIpc } from '../../../../apps/daemon/dist/daemon/ipc.js';
@@ -22,24 +23,6 @@ assert(args.length === Number(Boolean(only)) + Number(Boolean(rust)) + Number(wr
 assert(!write || (!rust && !inspect), 'Only TypeScript can write references');
 assert(!only || scenarios.includes(only));
 assert.equal(process.version, 'v22.23.4');
-
-function seedSdk(i) {
-  const lock = new URL('../../../../packages/ext-claude-code/src/managed/agent-sdk-package-lock.json', import.meta.url);
-  const dependencies = JSON.parse(readFileSync(lock, 'utf8')).packages[''].dependencies;
-  const version = dependencies['@anthropic-ai/claude-agent-sdk'];
-  const sdk = join(i.agent, 'storage/agent/claude-code', `agent-sdk-${version}`);
-  const suffix = process.platform === 'linux' && !process.report.getReport().header.glibcVersionRuntime ? '-musl' : '';
-  const platformPackage = `@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}${suffix}`;
-  for (const [name, packageVersion] of Object.entries({ ...dependencies, [platformPackage]: version })) {
-    const dir = join(sdk, 'node_modules', name);
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-    writeFileSync(join(dir, 'package.json'), JSON.stringify({ version: packageVersion }), { flag: 'wx' });
-  }
-  writeFileSync(join(sdk, 'node_modules', platformPackage, 'claude'), '', { flag: 'wx' });
-  const stub = readFileSync(new URL('sdk.mjs', import.meta.url), 'utf8').replaceAll('../../fixtures/claude-sdk.mjs', './probe.mjs');
-  writeFileSync(join(sdk, 'felan-claude-agent-sdk.mjs'), stub, { flag: 'wx' });
-  copyFileSync(new URL('../../fixtures/claude-sdk.mjs', import.meta.url), join(sdk, 'probe.mjs'));
-}
 
 function uuid7() {
   const bytes = randomBytes(16);
@@ -122,13 +105,16 @@ function exited(pid) {
 async function capture(name, cmd) {
   const active = name === 'activated';
   const sh = value => "'" + value.replaceAll("'", "'\\''") + "'";
-  const i = isolate('jsonl', 'packaged', { node: { script: `exec ${sh(realpathSync(process.execPath))} "$@"` }, git: { script: 'exit 1' } });
+  const node = sh(realpathSync(process.execPath));
+  const fixture = sh(fileURLToPath(new URL('./claude.mjs', import.meta.url)));
+  const tools = { node: { script: `exec ${node} "$@"` }, git: { script: 'exit 1' } };
+  if (active) tools.claude = { script: `exec ${node} ${fixture} "$@"` };
+  const i = isolate('jsonl', 'packaged', tools);
   const log = join(i.env.HOME, 'claude-queries.jsonl');
   const trace = () => existsSync(log) ? readFileSync(log, 'utf8').trimEnd().split('\n').map(line => JSON.parse(line)) : [];
   const project = memoryDirectory(i.agent, i.work);
   let d, c, p;
   try {
-    if (active) seedSdk(i);
     p = await provider(i, active ? [] : [
       { parts: [{ text: 'The bicycle is violet.' }] },
       { parts: [{ tool: 'write', args: { path: '.memory/summary.md', content: '# Memory summary\n\nThe violet bicycle is in the shed.\n' }, id: 'call_worker_write' }], finish: 'tool_calls' },
@@ -153,9 +139,9 @@ async function capture(name, cmd) {
     const worker = trace().find(row => row.name === 'worker' && row.event === 'open');
     let workerExited = false;
     if (worker) {
-      await until('Worker SDK query did not close', () => trace().some(row =>
+      await until('Worker CLI query did not close', () => trace().some(row =>
         row.pid === worker.pid && row.query === worker.query && row.event === 'close'));
-      if (worker.pid !== d.child.pid) await until('Worker SDK helper did not exit', () => exited(worker.pid));
+      if (worker.pid !== d.child.pid) await until('Worker CLI did not exit', () => exited(worker.pid));
       workerExited = true;
     }
     const second = active ? await c.prompt('Is the violet bicycle still there?') : undefined;
@@ -180,6 +166,9 @@ async function capture(name, cmd) {
     const value = JSON.stringify(observations).replaceAll(i.work, '$cwd')
       .replaceAll(project, '$project').replace(/\$project\/runs\/[a-f0-9-]+\/workspace/g, '$project/runs/$run/workspace');
     return JSON.parse(value);
+  } catch (error) {
+    if (d?.child.stderrText) console.error(d.child.stderrText);
+    throw error;
   } finally {
     c?.destroy();
     await cleanup(i);
@@ -189,7 +178,7 @@ async function capture(name, cmd) {
 
 for (const name of scenarios) {
   if (only && only !== name) continue;
-  const reference = new URL(`references/${name}.json`, import.meta.url);
+  const reference = new URL(`../../../../crates/felan-ext-claude-code/tests/packaged-cli-${name}.json`, import.meta.url);
   const actual = await capture(name, rust && realpathSync(rust));
   if (inspect) {
     console.log(JSON.stringify(actual, null, 2));

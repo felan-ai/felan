@@ -1,114 +1,213 @@
-use felan_extension::{Result, config::Config};
-use felan_runtime::{
-    AgentRuntime, AgentRuntimeStdioProcess, ProcessReadOptions, StdioProcessOptions, StorageScope,
+use crate::{
+    detect::DetectedClaudeCodeCli,
+    mcp::{Bridge, Mailbox},
+    query::{Environment, Observer, Query},
+};
+use felan_extension::{
+    Result,
+    config::Config,
+    ui::{ContextUi, PresentationChange, UiStatusSeverity},
 };
 use serde_json::{Value, json};
-use std::{collections::VecDeque, path::Path, sync::Arc, time::Duration};
-const HELPER: &str = concat!(
-    include_str!("../helper/history.mjs"),
-    "\n",
-    include_str!("../helper/mcp-server.mjs"),
-    "\n",
-    include_str!("../helper/prompt-stream.mjs"),
-    "\n",
-    include_str!("../helper/logging.mjs"),
-    "\n",
-    include_str!("../helper/main.mjs")
-);
+use std::{
+    collections::VecDeque,
+    path::Path,
+    sync::{Arc, LazyLock, Mutex},
+    time::Duration,
+};
+use tokio::sync::OnceCell;
 
 pub(crate) struct Pipe {
-    process: Option<Arc<dyn AgentRuntimeStdioProcess>>,
-    offset: u64,
-    tail: Vec<u8>,
-    ready: VecDeque<Value>,
-    running: bool,
+    query: Option<Query>,
+    mailbox: Arc<Mailbox>,
+    frames: VecDeque<Value>,
+    live: bool,
+    idle: bool,
+    steered: bool,
+    turn: u64,
 }
+
 impl Pipe {
-    pub async fn start(runtime: &dyn AgentRuntime) -> Result<Self> {
-        let ps = runtime
-            .processes()
-            .ok_or("The Claude Agent SDK requires runtime stdio process support.")?;
-        let process = ps
-            .start_stdio(
-                "node",
-                &["--input-type=module".into(), "--eval".into(), HELPER.into()],
-                &StdioProcessOptions {
-                    unlisted: true,
-                    ..Default::default()
-                },
-            )
-            .await
-            .map_err(|e| e.to_string())?;
-        Ok(Self {
-            process: Some(process),
-            offset: 0,
-            tail: vec![],
-            ready: VecDeque::new(),
-            running: true,
-        })
-    }
-    pub async fn send(&self, v: &Value) -> Result<()> {
-        let mut data = felan_json::to_string(v);
-        data.push('\n');
-        self.process
-            .as_ref()
-            .unwrap()
-            .write(data.as_bytes())
-            .await
-            .map_err(|e| e.to_string())
-    }
-    pub async fn next(&mut self) -> Result<Value> {
-        loop {
-            if let Some(frame) = self.ready.pop_front() {
-                if let Some(error) = frame["error"].as_str() {
-                    return Err(error.into());
-                }
-                return Ok(frame);
+    pub(crate) async fn start(
+        cli: &DetectedClaudeCodeCli,
+        request: Value,
+        ui: Option<Arc<dyn ContextUi>>,
+    ) -> Result<Self> {
+        let mut options = request["options"].clone();
+        let cwd = options["cwd"]
+            .as_str()
+            .ok_or("Missing Claude Code working directory")?
+            .to_owned();
+        let agent_dir = &request["agentDir"];
+        let mut frames = VecDeque::new();
+        if !request["diagnostic"].is_null() {
+            diagnostic(agent_dir, "empty_prompt", request["diagnostic"].clone()).await;
+        }
+        if request["history"].is_array() {
+            let rebuilt = host_helper(&json!({"agentDir":agent_dir,"cwd":cwd,"model":options["extraArgs"]["model"],"history":request["history"],"previous":request["previous"],"rotate":request["rotate"]})).await?;
+            if let Some(resume) = rebuilt.get("resume") {
+                options["resume"] = resume.clone();
             }
-            if !self.running {
-                return Err("Claude Agent SDK helper closed without a reply".into());
-            }
-            let snapshot = self
-                .process
-                .as_ref()
-                .unwrap()
-                .read_stdout(
-                    self.offset,
-                    &ProcessReadOptions {
-                        wait_ms: i32::MAX as u64,
-                        ..Default::default()
-                    },
-                )
-                .await
-                .map_err(|e| e.to_string())?;
-            if snapshot.next_offset != self.offset + snapshot.output.len() as u64 {
-                return Err("Claude Agent SDK helper output exceeded the runtime buffer".into());
-            }
-            self.offset = snapshot.next_offset;
-            self.running = snapshot.running;
-            for part in snapshot.output.split_inclusive(|&b| b == b'\n') {
-                self.tail.extend_from_slice(part);
-                if self.tail.len() > 64 * 1024 * 1024 {
-                    return Err("Claude Agent SDK helper frame exceeds 64 MiB".into());
-                }
-                if part.ends_with(b"\n") {
-                    let text = std::str::from_utf8(&self.tail).map_err(|e| e.to_string())?;
-                    self.ready
-                        .push_back(felan_json::parse(text).map_err(|e| e.to_string())?);
-                    self.tail.clear();
-                }
+            for warning in rebuilt["warnings"].as_array().into_iter().flatten() {
+                frames.push_back(json!({"sessionWarning":warning}));
             }
         }
+        let env = child_env(&request["settings"], false);
+        let inherited = ANTHROPIC_KEYS
+            .iter()
+            .any(|key| env.contains_key(std::ffi::OsStr::new(key)));
+        frames.push_back(json!({"inherited":inherited}));
+        let mailbox = Arc::new(Mailbox::default());
+        let bridge = request["tools"]
+            .as_array()
+            .filter(|a| !a.is_empty())
+            .map(|tools| Bridge::start(tools, mailbox.clone()))
+            .transpose()?;
+        let calls = mailbox.clone();
+        let observer: Observer = Box::new(move |message| {
+            let names = calls.answered(message);
+            if names.is_empty() {
+                return false;
+            }
+            if let Some(ui) = &ui {
+                let names = names.join(", ");
+                let _ = ui.present(PresentationChange::Notify(UiStatusSeverity::Warning, &format!("Claude Code stopped waiting for {names}. The tool keeps running, and its result continues the turn on a new Claude Code process.")));
+            }
+            true
+        });
+        let live = request["live"] == true;
+        let mut query = Query::spawn(cli, Path::new(&cwd), &env, &options, bridge, Some(observer));
+        if let Ok(q) = &query {
+            if let Err(e) = q.models(&options).await {
+                query = Err(e);
+            } else if let Err(e) = q.prompt(request["prompt"].clone(), false).await {
+                query = Err(e);
+            } else if request["op"] == "summary" {
+                q.end_input().await;
+            }
+        }
+        let query = match query {
+            Ok(query) => Some(query),
+            Err(error) => {
+                frames.push_back(json!({"queryError":error}));
+                None
+            }
+        };
+        Ok(Self {
+            query,
+            mailbox,
+            frames,
+            live,
+            idle: false,
+            steered: false,
+            turn: 0,
+        })
     }
-    pub async fn retire(mut self) -> (bool, bool) {
+
+    pub(crate) fn park(&self) {
+        self.mailbox.parked(true);
+    }
+
+    pub(crate) fn was_discarded(&self) -> bool {
+        self.mailbox.was_discarded()
+    }
+
+    pub(crate) async fn send(&mut self, control: &Value) -> Result<()> {
+        let query = self.query.as_mut().ok_or("Claude Code session closed")?;
+        if self.mailbox.parked(false) {
+            return Err("Claude Code session closed".into());
+        }
+        if self.idle && query.has_unread_turn() {
+            self.frames.push_back(json!({"stale":true,"rotate":true}));
+            return Err("Claude Code session closed".into());
+        }
+        if let Some(effort) = control["effort"].as_str() {
+            let change = query.control(
+                json!({"subtype":"apply_flag_settings","settings":{"effortLevel":effort}}),
+            );
+            if !matches!(
+                tokio::time::timeout(Duration::from_secs(10), change).await,
+                Ok(Ok(_))
+            ) {
+                self.frames.push_back(json!({"retry":true}));
+                return Ok(());
+            }
+        }
+        self.idle = false;
+        self.turn += 1;
+        let mut results = control["results"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .peekable();
+        let prompt = control.get("prompt").filter(|p| !p.is_null());
+        let has_results = results.peek().is_some();
+        self.steered = prompt.is_some() && has_results;
+        if has_results {
+            self.frames.push_back(json!({"continued":self.turn}));
+        }
+        if let Some(prompt) = prompt
+            && let Err(error) = query.prompt(prompt.clone(), self.steered).await
+        {
+            return Err(error);
+        }
+        for result in results {
+            self.mailbox.deliver(result);
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn next(&mut self) -> Result<Value> {
+        if let Some(frame) = self.frames.pop_front() {
+            return Ok(frame);
+        }
+        let Some(query) = &mut self.query else {
+            return Ok(json!({"end":true}));
+        };
+        let Some(message) = query.next().await? else {
+            return Ok(json!({"end":true}));
+        };
+        if self.idle && message["type"] != "system" {
+            query.end_input().await;
+            return Ok(json!({"stale":true,"rotate":true}));
+        }
+        if message["type"] == "result"
+            && message["subtype"] == "success"
+            && message["is_error"] != true
+        {
+            if self.steered || !self.live {
+                query.end_input().await;
+            } else {
+                self.idle = true;
+            }
+        }
+        let mut frame = json!({"turn":self.turn});
+        frame["message"] = message;
+        Ok(frame)
+    }
+
+    pub(crate) async fn retire(mut self) -> (bool, bool) {
         let mut stale = false;
         let mut rotate = false;
         let drain = async {
-            let process = self.process.as_ref().unwrap();
-            let _ = process.close_input().await;
-            while let Ok(frame) = self.next().await {
-                stale |= frame["stale"] == true;
-                rotate |= frame["rotate"] == true;
+            if let Some(query) = &self.query {
+                query.end_input().await;
+            }
+            loop {
+                match self.next().await {
+                    Ok(frame) if frame["end"] != true => {
+                        stale |= frame["stale"] == true;
+                        rotate |= frame["rotate"] == true;
+                    }
+                    Ok(_) => break,
+                    Err(_) => {
+                        if self.idle {
+                            stale = true;
+                            rotate = true;
+                        }
+                        break;
+                    }
+                }
             }
         };
         if tokio::time::timeout(Duration::from_secs(10), drain)
@@ -121,107 +220,172 @@ impl Pipe {
         self.close().await;
         (stale, rotate)
     }
-    pub async fn discard(mut self) {
-        let release = async {
-            if self.send(&json!({"op":"discard"})).await.is_ok() {
-                while let Ok(frame) = self.next().await {
-                    if frame["discarded"] == true {
-                        break;
-                    }
-                }
-            }
-        };
-        let _ = tokio::time::timeout(Duration::from_secs(10), release).await;
+
+    pub(crate) async fn discard(self) {
+        self.mailbox
+            .release("Context was compacted; this query was discarded.");
         self.close().await;
     }
-    pub async fn close(mut self) {
-        if let Some(process) = self.process.take() {
-            let _ = process.dispose().await;
+
+    pub(crate) async fn close(mut self) {
+        self.mailbox.release("Query ended");
+        if let Some(query) = self.query.take() {
+            query.close().await;
         }
     }
-}
-impl Drop for Pipe {
-    fn drop(&mut self) {
-        if let Some(process) = self.process.take()
-            && let Ok(rt) = tokio::runtime::Handle::try_current()
-        {
-            rt.spawn(async move {
-                let _ = process.dispose().await;
-            });
-        }
-    }
-}
-pub async fn diagnostic(runtime: &dyn AgentRuntime, label: &str, data: Value) {
-    let write = async {
-        let mut pipe = Pipe::start(runtime).await?;
-        let reply = async {
-            pipe.send(&json!({"op":"diagnostic","agentDir":runtime.storage(StorageScope::Agent).root(),"label":label,"data":data})).await?;
-            pipe.next().await
-        }.await;
-        pipe.close().await;
-        reply
-    };
-    let _ = tokio::time::timeout(Duration::from_secs(2), write).await;
-}
-pub async fn probe(runtime: &dyn AgentRuntime, entry: &Path, c: &Config) -> Result<Vec<Value>> {
-    let mut pipe = Pipe::start(runtime).await?;
-    let mut options =
-        json!({"cwd":runtime.cwd(),"tools":[],"strictMcpConfig":true,"persistSession":false});
-    if let Some(path) = c.get("pathToClaudeCodeExecutable") {
-        options["pathToClaudeCodeExecutable"] = path.clone();
-    }
-    let result = tokio::time::timeout(Duration::from_secs(25), async {
-        pipe.send(&json!({"op":"probe","entry":entry,"settings":c,"options":options,"agentDir":runtime.storage(StorageScope::Agent).root()}))
-            .await?;
-        pipe.next().await
-    })
-    .await
-    .map_err(|_| "Claude Code did not list its models within 20s".to_owned())
-    .and_then(|r| r);
-    pipe.close().await;
-    result?["models"]
-        .as_array()
-        .cloned()
-        .ok_or_else(|| "Claude Code returned an invalid model list".into())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use felan_runtime::{HostAgentRuntime, HostAgentRuntimeOptions};
-    #[tokio::test]
-    #[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
-    async fn original_sdk_entry_matrix() {
-        if std::process::Command::new("node")
-            .arg("--version")
-            .output()
-            .is_err()
-        {
-            eprintln!("Skipping Claude entry replay: Node is unavailable");
-            return;
+const ANTHROPIC_KEYS: &[&str] = &[
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_BASE_URL",
+];
+fn child_env(config: &Value, probe: bool) -> Environment {
+    let mut env: Environment = std::env::vars_os().collect();
+    env.insert("ENABLE_CLAUDEAI_MCP_SERVERS".into(), "0".into());
+    env.insert("DISABLE_AUTO_COMPACT".into(), "1".into());
+    if probe {
+        for key in [
+            "DISABLE_ERROR_REPORTING",
+            "DISABLE_AUTOUPDATER",
+            "DISABLE_BUG_COMMAND",
+        ] {
+            env.entry(key.into()).or_insert_with(|| "1".into());
         }
-        let temp = tempfile::tempdir_in("/tmp").unwrap();
-        let dir = temp.path();
-        let rt = HostAgentRuntime::new(
-            dir,
-            HostAgentRuntimeOptions::new(dir.join("session"), dir.join("agent")),
-        )
-        .unwrap();
-        for case in felan_json::parse(include_str!("../tests/sdk-entry.json"))
-            .unwrap()
-            .as_array()
-            .unwrap()
-        {
-            let entry = dir.join(format!("{}.mjs", case["key"].as_str().unwrap()));
-            std::fs::write(&entry, case["source"].as_str().unwrap()).unwrap();
-            let result = probe(&rt, &entry, &Config::new()).await;
-            assert_eq!(
-                match result {
-                    Ok(v) => json!(v),
-                    Err(e) => json!(e),
-                },
-                case["result"]
-            );
+    } else {
+        env.insert(
+            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC".into(),
+            "1".into(),
+        );
+    }
+    if config["inheritAnthropicEnvironment"] != true {
+        for key in ANTHROPIC_KEYS {
+            env.remove(std::ffi::OsStr::new(key));
         }
     }
+    env
+}
+
+struct ProbeKey {
+    cli: DetectedClaudeCodeCli,
+    inherit: bool,
+}
+type Models = Arc<OnceCell<Result<Vec<Value>>>>;
+static SUPPORTED_MODELS: LazyLock<Mutex<Option<(ProbeKey, Models)>>> =
+    LazyLock::new(|| Mutex::new(None));
+
+pub(crate) async fn probe(cli: &DetectedClaudeCodeCli, config: &Config) -> Result<Vec<Value>> {
+    let inherit = config.get("inheritAnthropicEnvironment") == Some(&Value::Bool(true));
+    let cell = {
+        let mut current = SUPPORTED_MODELS.lock().unwrap();
+        if let Some((key, result)) = &*current
+            && key.cli == *cli
+            && key.inherit == inherit
+        {
+            result.clone()
+        } else {
+            let result = Arc::new(OnceCell::new());
+            *current = Some((
+                ProbeKey {
+                    cli: cli.clone(),
+                    inherit,
+                },
+                result.clone(),
+            ));
+            result
+        }
+    };
+    let result = cell.get_or_init(|| probe_once(cli, config)).await.clone();
+    if result.is_err() {
+        let mut current = SUPPORTED_MODELS.lock().unwrap();
+        if current
+            .as_ref()
+            .is_some_and(|(_, cached)| Arc::ptr_eq(cached, &cell))
+        {
+            *current = None;
+        }
+    }
+    result
+}
+
+async fn probe_once(cli: &DetectedClaudeCodeCli, config: &Config) -> Result<Vec<Value>> {
+    let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+    let options = json!({"tools":[],"strictMcpConfig":true,"persistSession":false});
+    let env = child_env(&json!(config), true);
+    let query = Query::spawn(cli, &cwd, &env, &options, None, None)?;
+    let model_list = tokio::time::timeout(Duration::from_secs(20), query.models(&options))
+        .await
+        .map_err(|_| "Claude Code did not list its models within 20s".to_owned())
+        .and_then(|r| r);
+    query.close().await;
+    let models = model_list?;
+    if models.is_empty() {
+        return Err("Claude Code did not list any models".into());
+    }
+    Ok(models
+        .into_iter()
+        .map(|r| {
+            let mut row = json!({"value":r["value"]});
+            if let Some(resolved) = r["resolvedModel"].as_str() {
+                row["resolvedModel"] = resolved.into();
+            }
+            row
+        })
+        .collect())
+}
+
+const HOST_HELPER: &str = concat!(
+    include_str!("../helper/history.mjs"),
+    "\n",
+    include_str!("../helper/logging.mjs"),
+    "\n",
+    include_str!("../helper/host.mjs")
+);
+
+async fn host_helper(request: &Value) -> Result<Value> {
+    use std::process::Stdio;
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        process::Command,
+    };
+    let result = tokio::time::timeout(Duration::from_secs(10), async {
+        let mut child = Command::new("node")
+            .args(["--input-type=module", "--eval", HOST_HELPER])
+            .env_remove("NODE_OPTIONS")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()?;
+        let mut input = child.stdin.take().expect("piped stdin");
+        let mut output = child
+            .stdout
+            .take()
+            .expect("piped stdout")
+            .take(1024 * 1024 + 1);
+        let mut data = Vec::new();
+        let send = async {
+            input
+                .write_all(felan_json::to_string(request).as_bytes())
+                .await?;
+            drop(input);
+            Ok::<_, std::io::Error>(())
+        };
+        tokio::try_join!(send, output.read_to_end(&mut data))?;
+        if data.len() > 1024 * 1024 || !child.wait().await?.success() {
+            return Err(std::io::Error::other("Claude Code history helper failed"));
+        }
+        Ok(data)
+    })
+    .await
+    .map_err(|_| "Claude Code history helper timed out".to_owned())?
+    .map_err(|e| e.to_string())?;
+    if result.is_empty() {
+        return Ok(Value::Null);
+    }
+    felan_json::parse(&String::from_utf8_lossy(&result)).map_err(|e| e.to_string())
+}
+
+pub(crate) async fn diagnostic(agent_dir: &Value, label: &str, data: Value) {
+    let _ = host_helper(&json!({"agentDir":agent_dir,"label":label,"data":data})).await;
 }

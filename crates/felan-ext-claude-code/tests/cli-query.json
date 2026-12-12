@@ -1,0 +1,1337 @@
+[
+  {
+    "name": "models",
+    "prompt": null,
+    "options": {
+      "tools": [],
+      "strictMcpConfig": true,
+      "persistSession": false
+    },
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--tools=",
+          "--strict-mcp-config",
+          "--no-session-persistence"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize"
+          }
+        }
+      }
+    ],
+    "models": [
+      {
+        "value": "claude-haiku-4-5"
+      },
+      {
+        "value": "default",
+        "resolvedModel": "claude-opus-5-5"
+      },
+      {
+        "value": "claude-opus-4-6"
+      }
+    ],
+    "rows": []
+  },
+  {
+    "name": "summary",
+    "prompt": "résumé \n \"quotes\" and $shell",
+    "options": {
+      "tools": [],
+      "strictMcpConfig": true,
+      "settingSources": [],
+      "skills": [],
+      "persistSession": false,
+      "maxTurns": 1,
+      "settings": {
+        "autoMemoryEnabled": false
+      },
+      "systemPrompt": "Use only the supplied data.",
+      "model": "claude-opus-4-6",
+      "debug": true
+    },
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns=1",
+          "--model=claude-opus-4-6",
+          "--debug",
+          "--tools=",
+          "--setting-sources=",
+          "--strict-mcp-config",
+          "--no-session-persistence",
+          "--settings",
+          "{\"autoMemoryEnabled\":false}"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize",
+            "systemPrompt": [
+              "Use only the supplied data."
+            ],
+            "skills": []
+          }
+        }
+      },
+      {
+        "input": {
+          "session_id": "",
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "résumé \n \"quotes\" and $shell"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ],
+    "models": [
+      {
+        "value": "claude-haiku-4-5"
+      },
+      {
+        "value": "default",
+        "resolvedModel": "claude-opus-5-5"
+      },
+      {
+        "value": "claude-opus-4-6"
+      }
+    ],
+    "rows": [
+      {
+        "type": "system",
+        "subtype": "init",
+        "per_turn_effort_active": true,
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "msg_answer_1",
+            "model": "claude-opus-4-6",
+            "content": []
+          }
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "Echo: résumé \n \"quotes\" and $shell"
+          }
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_stop"
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "assistant",
+        "message": {
+          "id": "msg_answer_1",
+          "model": "claude-opus-4-6",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Echo: résumé \n \"quotes\" and $shell"
+            }
+          ]
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "is_error": false,
+        "result": "Echo: résumé \n \"quotes\" and $shell",
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      }
+    ]
+  },
+  {
+    "name": "summary-with-image",
+    "prompt": [
+      {
+        "type": "text",
+        "text": "caption"
+      },
+      {
+        "type": "image",
+        "source": {
+          "type": "base64",
+          "media_type": "image/png",
+          "data": "AQID"
+        }
+      }
+    ],
+    "options": {
+      "maxTurns": 1,
+      "tools": [],
+      "persistSession": false
+    },
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--max-turns=1",
+          "--tools=",
+          "--no-session-persistence"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize"
+          }
+        }
+      },
+      {
+        "input": {
+          "session_id": "",
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "caption"
+              },
+              {
+                "type": "image",
+                "source": {
+                  "type": "base64",
+                  "media_type": "image/png",
+                  "data": "AQID"
+                }
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ],
+    "models": [
+      {
+        "value": "claude-haiku-4-5"
+      },
+      {
+        "value": "default",
+        "resolvedModel": "claude-opus-5-5"
+      },
+      {
+        "value": "claude-opus-4-6"
+      }
+    ],
+    "rows": [
+      {
+        "type": "system",
+        "subtype": "init",
+        "per_turn_effort_active": true,
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "msg_answer_1",
+            "model": "claude-opus-5-5",
+            "content": []
+          }
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "Echo: caption"
+          }
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_stop"
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "assistant",
+        "message": {
+          "id": "msg_answer_1",
+          "model": "claude-opus-5-5",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Echo: caption"
+            }
+          ]
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "is_error": false,
+        "result": "Echo: caption",
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      }
+    ]
+  },
+  {
+    "name": "skills",
+    "prompt": "Review",
+    "options": {
+      "skills": [
+        "review"
+      ],
+      "settingSources": [
+        "user",
+        "local"
+      ]
+    },
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--allowedTools=Skill(review)",
+          "--setting-sources=user,local"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize",
+            "skills": [
+              "review"
+            ]
+          }
+        }
+      },
+      {
+        "input": {
+          "session_id": "",
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Review"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ],
+    "models": [
+      {
+        "value": "claude-haiku-4-5"
+      },
+      {
+        "value": "default",
+        "resolvedModel": "claude-opus-5-5"
+      },
+      {
+        "value": "claude-opus-4-6"
+      }
+    ],
+    "rows": [
+      {
+        "type": "system",
+        "subtype": "init",
+        "per_turn_effort_active": true,
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "msg_answer_1",
+            "model": "claude-opus-5-5",
+            "content": []
+          }
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "Echo: Review"
+          }
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_stop"
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "assistant",
+        "message": {
+          "id": "msg_answer_1",
+          "model": "claude-opus-5-5",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Echo: Review"
+            }
+          ]
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "is_error": false,
+        "result": "Echo: Review",
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      }
+    ]
+  },
+  {
+    "name": "interrupt",
+    "prompt": "wait for interrupt",
+    "options": {
+      "thinking": {
+        "type": "disabled"
+      }
+    },
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--thinking=disabled"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize"
+          }
+        }
+      },
+      {
+        "input": {
+          "session_id": "",
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "wait for interrupt"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "apply_flag_settings",
+            "settings": {
+              "effortLevel": "high"
+            }
+          }
+        }
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "interrupt"
+          }
+        }
+      }
+    ],
+    "models": [
+      {
+        "value": "claude-haiku-4-5"
+      },
+      {
+        "value": "default",
+        "resolvedModel": "claude-opus-5-5"
+      },
+      {
+        "value": "claude-opus-4-6"
+      }
+    ],
+    "rows": [
+      {
+        "type": "system",
+        "subtype": "init",
+        "per_turn_effort_active": true,
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "is_error": false,
+        "result": "interrupted",
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      }
+    ]
+  },
+  {
+    "name": "options-error",
+    "prompt": "Do not send",
+    "options": {
+      "extraArgs": {
+        "unknown-option": null
+      }
+    },
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose",
+          "--unknown-option"
+        ],
+        "cwd": "$cwd"
+      }
+    ],
+    "rows": [],
+    "error": "Claude Code 2.1.332 did not accept Felan's options: error: unknown option '--unknown-option'.\nClaude models are unavailable in Felan until this is fixed. Other providers still work.\nPlease report it: https://github.com/felan-ai/felan/issues/new"
+  },
+  {
+    "name": "exit-early",
+    "mode": "exit-early",
+    "prompt": null,
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose"
+        ],
+        "cwd": "$cwd"
+      }
+    ],
+    "rows": [],
+    "error": "Claude Code 2.1.332 did not accept Felan's options: Claude exited before startup.\nClaude models are unavailable in Felan until this is fixed. Other providers still work.\nPlease report it: https://github.com/felan-ai/felan/issues/new"
+  },
+  {
+    "name": "invalid-json",
+    "mode": "invalid-json",
+    "prompt": null,
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose"
+        ],
+        "cwd": "$cwd"
+      }
+    ],
+    "rows": [],
+    "error": "Claude Code 2.1.332 did not accept Felan's options: expected a stream-JSON message.\nClaude models are unavailable in Felan until this is fixed. Other providers still work.\nPlease report it: https://github.com/felan-ai/felan/issues/new"
+  },
+  {
+    "name": "invalid-models",
+    "mode": "invalid-models",
+    "prompt": null,
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize"
+          }
+        }
+      }
+    ],
+    "rows": [],
+    "error": "Claude Code 2.1.332 did not accept Felan's options: initialize returned an invalid model list.\nClaude models are unavailable in Felan until this is fixed. Other providers still work.\nPlease report it: https://github.com/felan-ai/felan/issues/new"
+  },
+  {
+    "name": "redacted-control-error",
+    "mode": "redacted-control-error",
+    "prompt": null,
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize"
+          }
+        }
+      }
+    ],
+    "rows": [],
+    "error": "Claude Code 2.1.332 did not accept Felan's options: Claude Code did not accept Felan's options: [redacted] and [redacted].\nClaude models are unavailable in Felan until this is fixed. Other providers still work.\nPlease report it: https://github.com/felan-ai/felan/issues/new"
+  },
+  {
+    "name": "missing-control",
+    "mode": "missing-control",
+    "prompt": null,
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize"
+          }
+        }
+      }
+    ],
+    "rows": [],
+    "error": "Claude Code 2.1.332 did not accept Felan's options: no response to initialize.\nClaude models are unavailable in Felan until this is fixed. Other providers still work.\nPlease report it: https://github.com/felan-ai/felan/issues/new"
+  },
+  {
+    "name": "long-line",
+    "mode": "long-line",
+    "prompt": null,
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize"
+          }
+        }
+      }
+    ],
+    "rows": [],
+    "error": "Claude Code 2.1.332 did not accept Felan's options: JSON line exceeded the size limit.\nClaude models are unavailable in Felan until this is fixed. Other providers still work.\nPlease report it: https://github.com/felan-ai/felan/issues/new"
+  },
+  {
+    "name": "too-many-rows",
+    "mode": "too-many-rows",
+    "prompt": null,
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize"
+          }
+        }
+      }
+    ],
+    "rows": [],
+    "error": "Claude Code 2.1.332 did not accept Felan's options: stream-JSON output exceeded the buffer limit.\nClaude models are unavailable in Felan until this is fixed. Other providers still work.\nPlease report it: https://github.com/felan-ai/felan/issues/new"
+  },
+  {
+    "name": "too-many-bytes",
+    "mode": "too-many-bytes",
+    "prompt": null,
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize"
+          }
+        }
+      }
+    ],
+    "rows": [],
+    "error": "Claude Code 2.1.332 did not accept Felan's options: stream-JSON output exceeded the buffer limit.\nClaude models are unavailable in Felan until this is fixed. Other providers still work.\nPlease report it: https://github.com/felan-ai/felan/issues/new"
+  },
+  {
+    "name": "unknown-turn-message",
+    "mode": "unknown-turn-message",
+    "prompt": "Summarize",
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize"
+          }
+        }
+      },
+      {
+        "input": {
+          "session_id": "",
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Summarize"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ],
+    "models": [
+      {
+        "value": "claude-haiku-4-5"
+      },
+      {
+        "value": "default",
+        "resolvedModel": "claude-opus-5-5"
+      },
+      {
+        "value": "claude-opus-4-6"
+      }
+    ],
+    "rows": [
+      {
+        "type": "system",
+        "subtype": "init",
+        "per_turn_effort_active": true,
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "msg_answer_1",
+            "model": "claude-opus-5-5",
+            "content": []
+          }
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "Echo: Summarize"
+          }
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_stop",
+          "index": 0
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_stop"
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "assistant",
+        "message": {
+          "id": "msg_answer_1",
+          "model": "claude-opus-5-5",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Echo: Summarize"
+            }
+          ]
+        },
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "is_error": false,
+        "result": "Echo: Summarize",
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      }
+    ]
+  },
+  {
+    "name": "malformed-assistant",
+    "mode": "malformed-assistant",
+    "prompt": "Summarize",
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize"
+          }
+        }
+      },
+      {
+        "input": {
+          "session_id": "",
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Summarize"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ],
+    "models": [
+      {
+        "value": "claude-haiku-4-5"
+      },
+      {
+        "value": "default",
+        "resolvedModel": "claude-opus-5-5"
+      },
+      {
+        "value": "claude-opus-4-6"
+      }
+    ],
+    "rows": [],
+    "error": "Claude Code 2.1.332 did not accept Felan's options: unrecognized stream-JSON message.\nClaude models are unavailable in Felan until this is fixed. Other providers still work.\nPlease report it: https://github.com/felan-ai/felan/issues/new"
+  },
+  {
+    "name": "malformed-control-request",
+    "mode": "malformed-control-request",
+    "prompt": "Summarize",
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize"
+          }
+        }
+      },
+      {
+        "input": {
+          "session_id": "",
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Summarize"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ],
+    "models": [
+      {
+        "value": "claude-haiku-4-5"
+      },
+      {
+        "value": "default",
+        "resolvedModel": "claude-opus-5-5"
+      },
+      {
+        "value": "claude-opus-4-6"
+      }
+    ],
+    "rows": [],
+    "error": "Claude Code 2.1.332 did not accept Felan's options: invalid control request.\nClaude models are unavailable in Felan until this is fixed. Other providers still work.\nPlease report it: https://github.com/felan-ai/felan/issues/new"
+  },
+  {
+    "name": "non-string-type",
+    "mode": "non-string-type",
+    "prompt": "Summarize",
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize"
+          }
+        }
+      },
+      {
+        "input": {
+          "session_id": "",
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Summarize"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ],
+    "models": [
+      {
+        "value": "claude-haiku-4-5"
+      },
+      {
+        "value": "default",
+        "resolvedModel": "claude-opus-5-5"
+      },
+      {
+        "value": "claude-opus-4-6"
+      }
+    ],
+    "rows": [],
+    "error": "Claude Code 2.1.332 did not accept Felan's options: unrecognized stream-JSON message.\nClaude models are unavailable in Felan until this is fixed. Other providers still work.\nPlease report it: https://github.com/felan-ai/felan/issues/new"
+  },
+  {
+    "name": "partial-exit",
+    "mode": "partial-exit",
+    "prompt": "Summarize",
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize"
+          }
+        }
+      },
+      {
+        "input": {
+          "session_id": "",
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Summarize"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ],
+    "models": [
+      {
+        "value": "claude-haiku-4-5"
+      },
+      {
+        "value": "default",
+        "resolvedModel": "claude-opus-5-5"
+      },
+      {
+        "value": "claude-opus-4-6"
+      }
+    ],
+    "rows": [
+      {
+        "type": "system",
+        "subtype": "init",
+        "per_turn_effort_active": true,
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      },
+      {
+        "type": "system",
+        "subtype": "final-line"
+      }
+    ],
+    "error": "CLI stopped after partial output"
+  },
+  {
+    "name": "abort",
+    "mode": "ignore-signals",
+    "prompt": "wait for interrupt",
+    "calls": [
+      {
+        "args": [
+          "--print",
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--verbose"
+        ],
+        "cwd": "$cwd"
+      },
+      {
+        "input": {
+          "type": "control_request",
+          "request_id": "$request",
+          "request": {
+            "subtype": "initialize"
+          }
+        }
+      },
+      {
+        "input": {
+          "session_id": "",
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "wait for interrupt"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "signal": "SIGTERM"
+      }
+    ],
+    "models": [
+      {
+        "value": "claude-haiku-4-5"
+      },
+      {
+        "value": "default",
+        "resolvedModel": "claude-opus-5-5"
+      },
+      {
+        "value": "claude-opus-4-6"
+      }
+    ],
+    "rows": [
+      {
+        "type": "system",
+        "subtype": "init",
+        "per_turn_effort_active": true,
+        "session_id": "e185b140-bb58-4076-8d03-f8f22a423e7b",
+        "parent_tool_use_id": null
+      }
+    ],
+    "error": "Claude Code query aborted"
+  }
+]

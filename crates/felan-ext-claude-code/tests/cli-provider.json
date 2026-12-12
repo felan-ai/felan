@@ -1,0 +1,72 @@
+[
+  {
+    "name": "steer",
+    "notices": [],
+    "processes": [
+      {
+        "resumed": false
+      }
+    ],
+    "asked": {
+      "reason": "toolUse",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "toolu_fixture",
+          "name": "lookup",
+          "arguments": {
+            "query": "example"
+          }
+        }
+      ]
+    },
+    "result": {
+      "reason": "stop",
+      "content": [
+        {
+          "type": "text",
+          "text": "local result; steer: Keep it short."
+        }
+      ]
+    }
+  },
+  {
+    "name": "parked-self-answer",
+    "notices": [
+      {
+        "text": "Claude Code stopped waiting for lookup. The tool keeps running, and its result continues the turn on a new Claude Code process.",
+        "level": "warning"
+      }
+    ],
+    "processes": [
+      {
+        "resumed": false
+      },
+      {
+        "resumed": true
+      }
+    ],
+    "asked": {
+      "reason": "toolUse",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "toolu_fixture",
+          "name": "lookup",
+          "arguments": {
+            "query": "example"
+          }
+        }
+      ]
+    },
+    "result": {
+      "reason": "stop",
+      "content": [
+        {
+          "type": "text",
+          "text": "Read it."
+        }
+      ]
+    }
+  }
+]
