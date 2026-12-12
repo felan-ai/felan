@@ -26,6 +26,8 @@ openssl('x509', '-sha256', '-req', '-in', 'server.csr', '-CA', ca, '-CAkey', 'ca
 const caDir = join(dir, 'roots');
 mkdirSync(caDir);
 copyFileSync(ca, join(caDir, 'ca.pem'));
+const noRoots = join(dir, 'no-roots.pem');
+writeFileSync(noRoots, '');
 
 let httpsRequests = 0;
 let upgrades = 0;
@@ -90,6 +92,8 @@ try {
     if (backend === 'rustls') {
       await test('SSL_CERT_FILE', 'accept', { SSL_CERT_FILE: ca });
       await test('SSL_CERT_DIR', 'accept', { SSL_CERT_DIR: caDir });
+      // A system without a certificate bundle: the client is still built, and the handshake fails.
+      await test('no certificate at all', 'reject', { SSL_CERT_FILE: noRoots });
     }
   }
   console.log(`Node trust reference: ${nodeCount} checks passed`);

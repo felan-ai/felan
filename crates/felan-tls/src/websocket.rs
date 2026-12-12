@@ -11,11 +11,8 @@ pub async fn connect_websocket(
     config: Option<WebSocketConfig>,
 ) -> Result<(WebSocketStream<MaybeTlsStream<TcpStream>>, Response), Error> {
     let request = request.into_client_request()?;
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    super::provider();
-    let connector = if request.uri().scheme_str() == Some("wss") && !super::extra_roots().is_empty()
-    {
-        Some(connector_with_extra_roots()?)
+    let connector = if request.uri().scheme_str() == Some("wss") {
+        connector()?
     } else {
         None
     };
@@ -23,43 +20,46 @@ pub async fn connect_websocket(
     connect_async_tls_with_config(request, config, false, connector).await
 }
 
+/// The system's TLS with its own trust, unless `NODE_EXTRA_CA_CERTS` adds certificates.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-fn connector_with_extra_roots() -> Result<Connector, Error> {
+fn connector() -> Result<Option<Connector>, Error> {
+    if super::extra_roots().is_empty() {
+        return Ok(None);
+    }
     let mut builder = native_tls::TlsConnector::builder();
     for cert in super::extra_roots() {
         if let Ok(cert) = native_tls::Certificate::from_der(cert.as_ref()) {
             builder.add_root_certificate(cert);
         }
     }
-    Ok(Connector::NativeTls(builder.build().map_err(
+    Ok(Some(Connector::NativeTls(builder.build().map_err(
         tokio_tungstenite::tungstenite::error::TlsError::from,
-    )?))
+    )?)))
 }
 
+/// One configuration for the process, with the certificates of `http_client_builder`. The
+/// WebSocket library's own way reads the system's bundle again for every connection.
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-fn connector_with_extra_roots() -> Result<Connector, Error> {
+fn connector() -> Result<Option<Connector>, Error> {
     use std::sync::{Arc, OnceLock};
 
     static CONFIG: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
     if let Some(config) = CONFIG.get() {
-        return Ok(Connector::Rustls(config.clone()));
+        return Ok(Some(Connector::Rustls(config.clone())));
     }
-    let system_roots;
-    let roots = match super::ssl_cert_overrides() {
-        Some(roots) => roots,
-        None => {
-            system_roots = rustls_native_certs::load_native_certs().certs;
-            &system_roots
-        }
-    };
     let mut store = rustls::RootCertStore::empty();
-    store.add_parsable_certificates(roots.iter().chain(super::extra_roots()).cloned());
+    store.add_parsable_certificates(
+        super::system_roots()
+            .iter()
+            .chain(super::extra_roots())
+            .cloned(),
+    );
     let config = rustls::ClientConfig::builder_with_provider(super::provider())
         .with_safe_default_protocol_versions()
         .map_err(tokio_tungstenite::tungstenite::error::TlsError::from)?
         .with_root_certificates(store)
         .with_no_client_auth();
-    Ok(Connector::Rustls(
+    Ok(Some(Connector::Rustls(
         CONFIG.get_or_init(|| Arc::new(config)).clone(),
-    ))
+    )))
 }

@@ -68,6 +68,11 @@ docker run --pull never --rm --init --name "$container" --platform "linux/$platf
             echo "The smoke image must not have libssl3 installed." >&2
             exit 1
         fi
+        # A daemon must start where no certificate is installed, as the original does.
+        if [[ -e /etc/ssl/certs/ca-certificates.crt || -n ${SSL_CERT_FILE-}${SSL_CERT_DIR-} ]]; then
+            echo "The smoke image must not have a certificate bundle." >&2
+            exit 1
+        fi
         for binary in /out/felan /out/felan-daemon; do
             links=$(ldd "$binary")
             printf "%s:\n%s\n" "$binary" "$links"
@@ -89,5 +94,5 @@ docker run --pull never --rm --init --name "$container" --platform "linux/$platf
         done
         if [[ ! -S $root/rt/runtime/ipc.sock ]]; then cat "$root/daemon.log" >&2; exit 1; fi
         timeout -k 5s 30s /out/felan daemon status --json --daemon-runtime "$root/rt"
-        echo "Linux TLS smoke: both binaries ran without libssl3."
+        echo "Linux TLS smoke: both binaries ran without libssl3 and without a certificate bundle."
     '

@@ -59,16 +59,18 @@ pub fn http_client_builder() -> ClientBuilder {
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         provider();
-        if let Some(roots) = ssl_cert_overrides() {
-            return builder.tls_certs_only(
-                roots
-                    .iter()
-                    .filter_map(|cert| Certificate::from_der(cert.as_ref()).ok())
-                    .chain(extra),
-            );
-        }
+        // Reqwest's own way to the system's certificates refuses to build a client when the
+        // system has none, which stopped the daemon at its start in an image without a
+        // certificate bundle, and it reads the bundle again for every client. With the list
+        // given here such a client is built, and its HTTPS requests fail on the certificate.
+        builder.tls_certs_only(
+            system_roots()
+                .iter()
+                .filter_map(|cert| Certificate::from_der(cert.as_ref()).ok())
+                .chain(extra),
+        )
     }
-
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     builder.tls_certs_merge(extra)
 }
 
@@ -105,17 +107,12 @@ fn extra_roots() -> &'static [CertificateDer<'static>] {
     })
 }
 
+/// The certificates the system trusts, read once and empty when it has none. `SSL_CERT_FILE` and
+/// `SSL_CERT_DIR` replace the system's locations, as they do for OpenSSL.
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-fn ssl_cert_overrides() -> Option<&'static [CertificateDer<'static>]> {
-    static ROOTS: OnceLock<Option<Vec<CertificateDer<'static>>>> = OnceLock::new();
-    ROOTS
-        .get_or_init(|| {
-            let has_dir = env::var_os("SSL_CERT_DIR")
-                .is_some_and(|paths| env::split_paths(&paths).any(|p| !p.as_os_str().is_empty()));
-            (env::var_os("SSL_CERT_FILE").is_some() || has_dir)
-                .then(|| rustls_native_certs::load_native_certs().certs)
-        })
-        .as_deref()
+fn system_roots() -> &'static [CertificateDer<'static>] {
+    static ROOTS: OnceLock<Vec<CertificateDer<'static>>> = OnceLock::new();
+    ROOTS.get_or_init(|| rustls_native_certs::load_native_certs().certs)
 }
 
 #[cfg(test)]

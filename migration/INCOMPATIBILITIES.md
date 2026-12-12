@@ -197,6 +197,9 @@ The tree gives a `read` call the title `read: <file>:<first>-<last>`. The origin
 ### I-037 A session without a client is evicted before 60 s when more than eight are loaded (`felan-daemon`)
 The original keeps a session that no client is attached to loaded for 60 s. The Rust daemon does the same for up to eight such sessions. When there are more, it evicts the one detached longest ago at once (ADR-043). `sessions.list` then shows that session as `evicted` with the revision of the eviction, and the next attachment restores it from its file. Sessions with a client, a run, pending work, a waiting question or a blocking process are not affected. No recorded scenario differs.
 
+### I-038 Which certificate authorities are trusted (`felan-tls`)
+The original trusts the list of authorities that Node carries, Mozilla's, and the certificates of `NODE_EXTRA_CA_CERTS`. It does not read the system's store. The Rust build trusts the system's store, which is the Keychain on macOS and the distribution's bundle on Linux, and the certificates of `NODE_EXTRA_CA_CERTS`; on Linux `SSL_CERT_FILE` and `SSL_CERT_DIR` replace the system's locations (ADR-044). Two consequences. An authority that an administrator installed in the system's store is trusted without the variable. And on a Linux system without a certificate bundle, such as the images `debian:bookworm-slim` and `node:22-slim`, every HTTPS request and every `wss` connection fails on the certificate where the original works; the daemon and the clients start, and plain HTTP to a local provider works. Installing the package `ca-certificates` or setting `SSL_CERT_FILE` ends it.
+
 ## Small differences in diagnostics
 
 - Invalid model configuration and invalid JSON report the Rust parser's wording, not the TypeBox or V8 text. Error codes are equal.

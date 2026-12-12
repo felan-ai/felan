@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 149 |
+| Defects of the Rust port | 150 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 54 |
 
@@ -41,7 +41,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-models-google` | 0 | 0 | 1 |
 | `felan-models-responses` | 2 | 0 | 0 |
 | `felan-runtime` | 1 | 0 | 0 |
-| `felan-tls` | 1 | 0 | 0 |
+| `felan-tls` | 2 | 0 | 0 |
 | `felan-tui` | 32 | 4 | 0 |
 | `felan-tui-agents` | 0 | 1 | 0 |
 | `felan-tui-dialogs` | 0 | 2 | 0 |
@@ -1696,6 +1696,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | A session's projection queues its frames, and a pump task sends them to the attachments later. Seven places published a frame with a revision straight to the attachments, past that queue: the update of an execution, the commit of a command, a configuration change during a run, an interrupted held run, a continuation, and two process updates. Their revision was taken from the store after those of the queued frames. The original has no queue, its projection publishes at once. A second defect in the same code: the callback for native events drained the queue itself and dropped a queued projection error without fencing the daemon. |
 | Fix | In the commit of the unit PF3f. `Registry::publish_revisioned` sends what the projection has queued and then the direct frame, under the queue's lock, which the pump now keeps through delivery, so no older frame can be in flight. A queued error fences the daemon wherever the queue is drained. |
 | Held by | `execution_update_does_not_overtake_queued_projection_frames` in `crates/felan-daemon/tests/executions/residency.rs`, which holds the pump: it got revision 4 where it expected 2 before the fix. The stress run of 20 rounds: no revision out of order in 2,560 attachments, with one thread and with eight. |
+
+### R-150 The Linux daemon did not start on a system without a certificate bundle
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. The last stage of `migration/tools/linux-check/tls.sh`, which starts the release daemon in `debian:bookworm-slim`: `Felan daemon could not start`, and `Error: builder error` in the runtime's `stderr.log`. The image has no `libssl3`, which the stage is about, and no certificate bundle either. |
+| Where | `crates/felan-tls/src/lib.rs`, `crates/felan-tls/src/websocket.rs` |
+| Symptom | With rustls on Linux the daemon refused to start in an image without the package `ca-certificates`, also for a user with a local provider over plain HTTP. `node:22-slim` is such an image. The original starts there. |
+| Cause | Without certificates of its own to give, the builder left the trust to reqwest, whose verifier for the platform reads the system's bundle when a client is built and fails when it finds none. The daemon builds a client at its start. The same verifier read the bundle again for every client, and the WebSocket library read it again for every connection. |
+| Fix | In the commit of this entry. `felan-tls` reads the system's certificates once for the process and gives them to every HTTP client and every WebSocket connection. An empty list builds a client whose HTTPS requests fail on the certificate (I-038). |
+| Held by | The same stage of `tls.sh`, which now refuses a smoke image that has a bundle, and the probe's new case with an empty certificate file for HTTPS and for `wss`: 10 checks on rustls. |
 
 ## Bugs of the TypeScript original found while porting
 
