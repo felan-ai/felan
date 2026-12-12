@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 155 |
+| Defects of the Rust port | 157 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 54 |
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 62 | 4 | 2 |
+| `felan-daemon` | 64 | 4 | 2 |
 | `felan-daemon-bin` | 5 | 1 | 0 |
 | `felan-engine` | 12 | 0 | 0 |
 | `felan-ext-background-bash` | 2 | 1 | 0 |
@@ -1765,6 +1765,28 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | The callback ran wherever it was polled. |
 | Fix | `6f8518d4` (unit PF3g2). The callback keeps the handle of the runtime that requested the attachment and runs there when it is polled from another one. If that runtime is gone it denies the attachment and closes the lease. On the same runtime it runs inline as before. |
 | Held by | `foreign_runtime_attachment_runs_on_the_requesting_session_runtime` and `foreign_runtime_attachment_releases_a_lease_after_the_owner_runtime_stops` in `crates/felan-ext-browser/src/races.rs`. |
+
+### R-156 Eviction ran a session's shutdown hooks on the main thread
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. Unit PF3h, a test that blocks a session's worker at a gate and then evicts the session: the extension's shutdown hook ran while its owner was blocked. Only with several session threads (ADR-045). |
+| Where | `crates/felan-daemon/src/eviction.rs`, `src/registry.rs`, `src/server.rs` |
+| Symptom | The idle pass, the bound of eight sessions without a client and the stop of the daemon closed a session from the main thread while the session's own thread could be in the middle of its code: extension hooks and the engine's close ran in parallel with the session they belong to. |
+| Cause | `eviction.rs` and the stop did not name the session threads at all. They read the candidate's state and closed it wherever they ran. |
+| Fix | `f06cb4cb` (unit PF3h). The main thread still chooses. The check of a candidate, the mark that closes it and its disposal run on the root's worker, and the main thread waits for the answer without a lock. The drain settles and disposes each session on its worker in the same way. |
+| Held by | `eviction_and_stop_dispose_sessions_on_their_owners` in `crates/felan-daemon/tests/executions/worker_affinity.rs`, which failed before the fix. |
+
+### R-157 A restore during a reload returned the entry that was being shut down
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. Unit PF3h, a test that holds a reload inside an extension's shutdown hook and restores the same session from another task. Only with several session threads. |
+| Where | `crates/felan-daemon/src/registry.rs` (`close_for_reload`) |
+| Symptom | A session that was being closed to be loaded again, after a configuration change, could be handed to a concurrent restore as it was, half shut down. |
+| Cause | The reload did not hold the lock that serializes the opening of sessions, so a restore found the old entry still registered. With one thread the reload does not yield at that point. |
+| Fix | `f06cb4cb` (unit PF3h). With several threads the reload holds the opening lock until the old entry is removed. |
+| Held by | `restore_waits_until_reload_has_removed_the_old_entry` in the same test file, which failed before the fix. |
 
 ## Bugs of the TypeScript original found while porting
 
