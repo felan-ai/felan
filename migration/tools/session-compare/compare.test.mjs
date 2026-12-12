@@ -242,6 +242,60 @@ test('portable provider paths preserve the suffix, spelling of other bytes and c
   assert(differences(mac, { ...linux, [provider]: jsonLine(row) }).some(d => d.startsWith(`${provider}:`)));
 });
 
+test('Pi Messages replaces only a recorded tool-addition time within the capture', options, () => {
+  const provider = 'provider-requests.jsonl', transcript = 'transcripts/1.jsonl';
+  const session = 'c0de0000-c0de-4c0d-8000-000000000001';
+  const now = Date.parse('2026-12-12T12:00:00.000Z');
+  function capture(start, { offset = 1, skew = 0, path = '/v1/messages', toolsAdded = [{ name: 'read' }], other = 0,
+    sessionId = session } = {}) {
+    const time = start.toString(16).padStart(12, '0');
+    const id = `${time.slice(0, 8)}-${time.slice(8)}-7000-8000-000000000001`;
+    const entry = { role: 'system', content: '', timestamp: start + offset, toolsAdded };
+    const messages = [{ ...entry, timestamp: entry.timestamp + skew }, { role: 'user', content: 'Keep this clock.', timestamp: now + other }];
+    return {
+      'client-frames.jsonl': jsonLine({ frame: { id, op: 'prompt', session, params: {} } }),
+      [transcript]: jsonLine({ type: 'session', id: session }) +
+        jsonLine({ type: 'message', timestamp: new Date(start + 2).toISOString(), message: entry }),
+      [provider]: jsonLine({ method: 'POST', path, headers: { accept: 'text/event-stream' },
+        body: JSON.stringify({ model: 'fixture-radius', context: { messages }, options: { sessionId } }) }),
+    };
+  }
+  const left = capture(now), right = capture(now + 100);
+  assert.deepEqual(normalized(left)[provider], normalized(right)[provider]);
+  for (const change of [{ skew: 1 }, { offset: -1 }, { offset: 3 }, { path: '/v1/chat/completions' },
+    { toolsAdded: [] }, { toolsAdded: [{ name: 'grep' }] }, { other: 1 }]) {
+    assert(differences(left, capture(now + 100, change)).some(d => d.startsWith(`${provider}:`)), JSON.stringify(change));
+  }
+  const unlinked = capture(now, { sessionId: 'other-session' });
+  assert.equal(normalized(unlinked)[provider], unlinked[provider]);
+  const row = JSON.parse(right[provider]);
+  row.body += ' ';
+  assert(differences(left, { ...right, [provider]: jsonLine(row) }).some(d => d.startsWith(`${provider}:`)));
+});
+
+test('Pi Messages replaces only the fixture port in a stored response failure URL', options, () => {
+  const transcript = 'transcripts/1.jsonl';
+  function capture(providerPort, { host = '127.0.0.1', port = providerPort, path = '/v1/messages', status = 400,
+    type = 'pi_messages_response_failure', recordedPort = providerPort } = {}) {
+    const url = `http://${host}:${port}${path}`;
+    const details = { version: 1, provider: 'radius', model: 'fixture-radius', url, status };
+    const message = { role: 'assistant', api: 'pi-messages', provider: 'radius', model: 'fixture-radius', stopReason: 'error',
+      diagnostics: [{ type, details }] };
+    return {
+      'fixture.json': jsonLine({ root: macFixture, uid: 501, providerPort: recordedPort }),
+      [transcript]: jsonLine({ type: 'message', message }),
+    };
+  }
+  const left = capture(31000), right = capture(31001);
+  assert.deepEqual(differences(left, right), []);
+  for (const change of [{ host: 'localhost' }, { port: 31000 }, { path: '/v1/chat/completions' }, { status: 401 },
+    { type: 'other_response_failure' }, { recordedPort: null }, { recordedPort: '31001' }]) {
+    assert(differences(left, capture(31001, change)).some(d => d.startsWith(`${transcript}:`)), JSON.stringify(change));
+  }
+  const exportOf = files => ({ 'fixture.json': files['fixture.json'], 'exports/session.jsonl': files[transcript] });
+  assert(differences(exportOf(left), exportOf(right)).some(d => d.startsWith('exports/session.jsonl:')));
+});
+
 test('fixture-dependent request sizes are checked against the exact canonical request', options, async () => {
   const { canonicalRequestPayload } = await import('../../../packages/session-protocol/dist/requests.js');
   const request = root => ({ v: 1, id: '01a23827-7c85-74dd-9890-a9562a76e247', op: 'sessions.create', params: { cwd: `${root}/work` } });

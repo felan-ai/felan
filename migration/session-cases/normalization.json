@@ -74,6 +74,8 @@
     "fixtureRequestBytes": "Check the stored size of the original request against its exact canonical payload. Then compare its size with the fixture paths replaced.",
     "fixtureComposition": "Check each composition digest against the fixture's host config and resolved providers. Replace only the checkout prefix in the inputs to the portable digest.",
     "fixtureCodexFallbackBytes": "Check the Codex transport diagnostic against the captured fallback POST's raw body length before comparing the body length with fixture paths replaced.",
+    "piMessagesToolAdditionTime": "Pi Messages sends system tool additions in context.messages with their original clocks. Replace only the timestamp of a system message that exactly matches a transcript entry and falls between that session's first captured prompt and the transcript entry's own timestamp.",
+    "piMessagesFailurePort": "A stored Pi Messages response failure includes the request URL. Replace only the port of the exact loopback messages URL verified against the integer providerPort independently recorded by the fixture. The host, scheme, path, status and error still compare.",
     "fixtureCompactionEstimate": "Verify a native compaction estimate against the original transcript branch before recomputing it with fixture paths replaced. The transcript and its projected message must report the same estimated count.",
     "sha256": "Verify a retained request digest against its request. For an internal host.stop after a crash, verify against the matching hello identity and skip generations that did not stop gracefully.",
     "itemId": "The daemon allocates a fresh UUID for each queued input. Responses and queue changes must refer to the same item.",
