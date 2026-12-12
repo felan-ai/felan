@@ -21,9 +21,9 @@ impl Lexer {
     ) {
         let source_length = source.len();
         let math_starts = if self.extensions {
-            math::block_starts(source)
+            math::BlockStarts::new(source)
         } else {
-            Vec::new()
+            math::BlockStarts::default()
         };
         while !source.is_empty() {
             if self.extensions
@@ -151,7 +151,8 @@ impl Lexer {
                 }
             }
             let cut = if self.extensions {
-                math::block_start_after_first(source, source_length - source.len(), &math_starts)
+                math_starts
+                    .after_first(source, source_length - source.len())
                     .unwrap_or(source.len())
             } else {
                 source.len()

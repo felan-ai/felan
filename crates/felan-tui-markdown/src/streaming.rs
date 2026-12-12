@@ -5,7 +5,7 @@ use regex::Regex;
 
 use crate::{
     Markdown, MarkdownOptions, MarkdownTheme,
-    lexer::{BlockType, lex, normalize},
+    lexer::{BlockType, lex_blocks, normalize},
 };
 
 static WHOLE_DOCUMENT: LazyLock<Regex> = LazyLock::new(|| {
@@ -102,7 +102,7 @@ impl StreamingMarkdown {
             return;
         }
         let pending = &self.normalized[self.settled..];
-        let tokenized = lex(pending, false);
+        let tokenized = lex_blocks(pending);
         if tokenized.has_definitions {
             self.use_whole_document(text);
             return;

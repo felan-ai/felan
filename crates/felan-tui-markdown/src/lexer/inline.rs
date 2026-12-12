@@ -159,6 +159,11 @@ impl Lexer {
         } else if self.in_link && OTHER_END_ATAG.matches(raw) {
             self.in_link = false;
         }
+        if !self.in_raw_block && OTHER_START_PRE_SCRIPT_TAG.matches(raw) {
+            self.in_raw_block = true;
+        } else if self.in_raw_block && OTHER_END_PRE_SCRIPT_TAG.matches(raw) {
+            self.in_raw_block = false;
+        }
         Some(Inline::new(raw, InlineKind::Html))
     }
 
@@ -224,6 +229,7 @@ impl Lexer {
         let image = raw.starts_with('!');
         self.in_link = true;
         let outer_link = std::mem::take(&mut self.link_emitted);
+        let outer_raw_block = self.in_raw_block;
         let content = self.inline(&text);
         let has_link = std::mem::replace(&mut self.link_emitted, outer_link);
         self.in_link = false;
@@ -231,6 +237,7 @@ impl Lexer {
             InlineKind::Image(text.into_owned())
         } else {
             if has_link {
+                self.in_raw_block = outer_raw_block;
                 return None;
             }
             self.link_emitted = true;

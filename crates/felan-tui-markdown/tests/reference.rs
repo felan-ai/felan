@@ -104,6 +104,7 @@ impl Report {
 fn markdown_recordings() {
     let mut report = Report::default();
     let mut streams = HashMap::new();
+    let mut direct = HashMap::new();
     let ordinary_theme = theme(false);
     let highlight_theme = theme(true);
     for case in recording(include_str!("../cases/markdown.jsonl")) {
@@ -118,6 +119,19 @@ fn markdown_recordings() {
                     "",
                     padding_x,
                     ordinary_theme.clone(),
+                    MarkdownOptions::default(),
+                )
+            });
+            component.set_text(source);
+            component.render(width)
+        } else if let Some(group) = case["direct"].as_str() {
+            let component = direct.entry(group.to_string()).or_insert_with(|| {
+                Markdown::new(
+                    "",
+                    padding_x,
+                    padding_y,
+                    ordinary_theme.clone(),
+                    None,
                     MarkdownOptions::default(),
                 )
             });

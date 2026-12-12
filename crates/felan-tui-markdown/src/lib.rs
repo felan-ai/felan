@@ -29,7 +29,7 @@ pub fn top_level_blocks(source: &str) -> Vec<TopLevelBlock> {
     } else {
         std::borrow::Cow::Borrowed(source)
     };
-    lexer::lex(&source, false)
+    lexer::lex_blocks(&source)
         .blocks
         .into_iter()
         .map(|block| TopLevelBlock {

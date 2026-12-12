@@ -9,7 +9,7 @@ const other = new Lexer().options.tokenizer.rules.other;
 const selected = {
   block: Object.keys(block.gfm),
   inline: ['_backpedal', 'anyPunctuation', 'autolink', 'blockSkip', 'br', 'code', 'emStrongLDelim', 'escape', 'link', 'nolink', 'punctuation', 'reflink', 'reflinkSearch', 'tag', 'text', 'url'],
-  other: ['codeRemoveIndent', 'outputLinkReplace', 'indentCodeCompensation', 'beginningSpace', 'multipleSpaceGlobal', 'doubleBlankLine', 'blockquoteSetextReplace', 'blockquoteSetextReplace2', 'listIsTask', 'listReplaceTask', 'listTaskCheckbox', 'anyLine', 'tableAlignChars', 'tableRowBlankLine', 'startATag', 'endATag', 'unicodeAlphaNumeric'],
+  other: ['codeRemoveIndent', 'outputLinkReplace', 'indentCodeCompensation', 'beginningSpace', 'multipleSpaceGlobal', 'doubleBlankLine', 'blockquoteSetextReplace', 'blockquoteSetextReplace2', 'listIsTask', 'listReplaceTask', 'listTaskCheckbox', 'anyLine', 'tableAlignChars', 'tableRowBlankLine', 'startATag', 'endATag', 'startPreScriptTag', 'endPreScriptTag', 'unicodeAlphaNumeric'],
 };
 const sources = { block: block.gfm, inline: inline.gfm, other };
 const space = String.raw`\x09-\x0D\x20\xA0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF`;

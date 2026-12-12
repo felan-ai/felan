@@ -1,9 +1,12 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { data, pi } from './latex-data.mjs';
 
 if (process.version !== 'v22.23.4') throw new Error('Use Node.js 22.23.4');
+if (process.env.FELAN_DEPENDENCY_INSTALLS !== 'deny' || !process.permission || process.permission.has('child')) {
+  throw new Error('Run cases/record.sh to record offline');
+}
+const { data, pi } = await import('./latex-data.mjs');
 const { Markdown } = await import(new URL('components/markdown.js', pi));
 const { setCapabilities } = await import(new URL('terminal-image.js', pi));
 const { renderLatex } = await import(new URL('latex.js', pi));
@@ -57,6 +60,29 @@ const streams = {
   reset: ['one\n\ntwo\nline\n\nthree\nline', 'replace\r\n\r\ntab\t and\nnext', '', 'end'],
 };
 
+const repeated = '**Bold** and `code`\n\n> _Quoted_ [link](/quote)\n\n';
+const nested = '- **Outer**\n  - _Inner_\n\n    A | B\n    --|--\n    `x` | [y](/cell)\n\n';
+const links = 'Visit www.example.test\n\n';
+const raw = 'This is **raw**.\n\n';
+const fence = '> ````rs\n> body\n> ```';
+function growing(...deltas) {
+  let source = '';
+  return deltas.map(delta => (source += delta));
+}
+const math = (open, close) => growing(`Lead\n   \n${open}\nx^2\n${close}\n`, `\n  \n${open}\ny_1\n${close}\n`, '\nTail.');
+const anchor = 'An <a href="/open">\n\n' + links + 'Tail';
+const pre = 'An <pre>\n\n' + raw + 'Tail';
+const updates = {
+  repeated: [repeated + repeated + 'Tail', repeated + repeated + 'Tail grows', repeated + 'Tail grows again'],
+  nested: growing(nested + 'Tail', '\nkeeps growing', '.'),
+  lateReference: growing('[a][ref]\n\nNext\nline', '\n\n[ref]: /late', '\n\nEnd\n'),
+  anchor: [links + 'Tail', ...growing(anchor, '\nClose </a>\n\n' + links + 'End\nline', '.')],
+  pre: [raw + 'Tail', ...growing(pre, '\nClose </pre>\n\n' + raw + 'End\nline', '.')],
+  partialFence: [...growing(fence, '\n\n# After\n', '\nEnd\nline', '.'), '# Before\n\n' + fence],
+  mathDollars: math('$$', '$$'),
+  mathBrackets: math('\\[', '\\]'),
+};
+
 function files(dir, suffix) {
   return readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0).flatMap(entry => {
     const path = resolve(dir, entry.name);
@@ -70,7 +96,7 @@ function write(name, rows) {
 
 const markdown = [];
 function record(id, text, width, settings = {}, component) {
-  const { paddingX = 0, paddingY = 0, defaultStyle = false, preserve = false, noLatex = false, hyperlinks = false, highlighted = false, transformed = false, stream } = settings;
+  const { paddingX = 0, paddingY = 0, defaultStyle = false, preserve = false, noLatex = false, hyperlinks = false, highlighted = false, transformed = false } = settings;
   setCapabilities({ images: null, trueColor: false, hyperlinks });
   const options = { preserveOrderedListMarkers: preserve, preserveBackslashEscapes: preserve, renderLatex: !noLatex, transform: transformed ? transform : undefined };
   if (component) component.setText(text);
@@ -94,6 +120,18 @@ for (const [doc, text] of Object.entries(streams)) for (const width of widths) {
   for (const [i, prefix] of cuts.entries()) {
     record(`stream/${doc}/${i}`, prefix, width, { stream, paddingX: 1 }, component);
     record(`prefix/${doc}/${i}`, prefix, width, { paddingX: 2, defaultStyle: true });
+  }
+}
+for (const [name, edits] of Object.entries(updates)) for (const width of widths) {
+  for (const stream of [false, true]) {
+    const group = `${name}/${width}`;
+    const component = stream ? new StreamingMarkdown('', 1, theme) : new Markdown('', 1, 0, theme);
+    for (const [index, source] of edits.entries()) {
+      // A width change forces Pi to render the new tokens instead of returning cached lines.
+      const stepWidth = name === 'anchor' || name === 'pre' ? width + index % 2 : width;
+      const settings = { paddingX: 1, ...(stream ? { stream: group } : { direct: group }) };
+      record(`updates/${stream ? 'stream' : 'direct'}/${name}/${index}`, source, stepWidth, settings, component);
+    }
   }
 }
 const corpus = process.argv[2];

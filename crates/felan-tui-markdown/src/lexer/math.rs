@@ -28,33 +28,42 @@ fn starts_block(line: &str) -> bool {
     prefix(line, "$$").is_some() || prefix(line, "\\[").is_some()
 }
 
-pub(super) fn block_starts(source: &str) -> Vec<usize> {
-    if !source.contains(['$', '\\']) {
-        return Vec::new();
-    }
-    let mut offset = 0;
-    source
-        .split_inclusive('\n')
-        .filter_map(|line| {
-            let begin = offset;
-            offset += line.len();
-            starts_block(line).then_some(begin)
-        })
-        .collect()
-}
+#[derive(Default)]
+pub(super) struct BlockStarts(Vec<(usize, Option<usize>)>);
 
-pub(super) fn block_start_after_first(
-    source: &str,
-    offset: usize,
-    starts: &[usize],
-) -> Option<usize> {
-    let first = source.chars().next()?;
-    if first.len_utf16() == 1 && starts_block(&source[first.len_utf8()..]) {
-        return Some(first.len_utf8());
+impl BlockStarts {
+    pub(super) fn new(source: &str) -> Self {
+        let mut starts = Vec::new();
+        if source.contains(['$', '\\']) {
+            let mut offset: usize = 0;
+            let mut blank = None;
+            for line in source.split_inclusive('\n') {
+                if line.trim_start_matches([' ', '\t']) == "\n" {
+                    blank = offset.checked_sub(1);
+                } else if starts_block(line) {
+                    starts.push((offset, blank));
+                }
+                offset += line.len();
+            }
+        }
+        Self(starts)
     }
-    starts
-        .get(starts.partition_point(|i| *i <= offset))
-        .map(|start| start - offset)
+
+    pub(super) fn after_first(&self, source: &str, offset: usize) -> Option<usize> {
+        let first = source.chars().next()?;
+        let skipped = first.len_utf8();
+        if first.len_utf16() == 1 && starts_block(&source[skipped..]) {
+            return Some(skipped);
+        }
+        let &(start, blank) = self
+            .0
+            .get(self.0.partition_point(|(start, _)| *start <= offset))?;
+        // A blank line only counts if both of its newlines are in Marked's sliced source.
+        if blank.is_some_and(|blank| blank >= offset + skipped) {
+            return None;
+        }
+        Some(start - offset)
+    }
 }
 
 fn table_start(source: &str) -> bool {

@@ -1,12 +1,16 @@
-use std::{borrow::Cow, collections::HashMap};
+use std::{
+    borrow::{Borrow, Cow},
+    collections::HashMap,
+    rc::Rc,
+};
 
 mod block;
 mod inline;
 mod math;
 mod rules;
 
-pub(crate) struct Document {
-    pub(crate) blocks: Vec<Block>,
+pub(crate) struct Document<B> {
+    pub(crate) blocks: Vec<B>,
     pub(crate) has_definitions: bool,
 }
 
@@ -151,31 +155,71 @@ struct Lexer {
     definitions: HashMap<String, String>,
     extensions: bool,
     in_link: bool,
+    in_raw_block: bool,
     link_emitted: bool,
     depth: usize,
 }
 
-pub(crate) fn lex(source: &str, extensions: bool) -> Document {
-    let mut lexer = Lexer {
-        definitions: HashMap::new(),
-        extensions,
-        in_link: false,
-        link_emitted: false,
-        depth: 0,
-    };
-    let mut blocks = lexer.blocks(source, true);
-    if extensions {
-        lexer.fill_inline(&mut blocks);
+impl Lexer {
+    fn new(extensions: bool) -> Self {
+        Self {
+            definitions: HashMap::new(),
+            extensions,
+            in_link: false,
+            in_raw_block: false,
+            link_emitted: false,
+            depth: 0,
+        }
     }
+
+    fn inline_state_clear(&self) -> bool {
+        !self.in_link && !self.in_raw_block
+    }
+}
+
+pub(crate) fn lex_blocks(source: &str) -> Document<Block> {
+    let mut lexer = Lexer::new(false);
+    let blocks = lexer.blocks(source, true);
     Document {
         blocks,
         has_definitions: !lexer.definitions.is_empty(),
     }
 }
 
-pub(crate) fn prepare(blocks: &mut Vec<Block>) {
-    trim_partial_fence(blocks);
-    remove_comments(blocks);
+pub(crate) type InlineCache = HashMap<String, Rc<Block>>;
+
+pub(crate) fn lex_for_rendering(source: &str, cache: &mut InlineCache) -> Document<Rc<Block>> {
+    let mut lexer = Lexer::new(true);
+    let blocks = lexer.blocks(source, true);
+    let has_definitions = !lexer.definitions.is_empty();
+    let previous = std::mem::take(cache);
+    let len = blocks.len();
+    let mut prepared = Vec::with_capacity(len);
+    for (index, mut block) in blocks.into_iter().enumerate() {
+        // The last block can have its closing fence trimmed after the inline pass.
+        let last = index + 1 == len;
+        let can_reuse = !has_definitions && !last && lexer.inline_state_clear();
+        if can_reuse && let Some(cached) = previous.get(&block.raw) {
+            cache.insert(block.raw, cached.clone());
+            prepared.push(cached.clone());
+            continue;
+        }
+        lexer.fill_inline(std::slice::from_mut(&mut block));
+        if last {
+            trim_partial_fence(std::slice::from_mut(&mut block));
+        }
+        remove_nested_comments(&mut block);
+        let block = Rc::new(block);
+        if can_reuse && lexer.inline_state_clear() {
+            cache.insert(block.raw.clone(), block.clone());
+        }
+        prepared.push(block);
+    }
+    remove_comment_blocks(&mut prepared);
+    Document {
+        blocks: prepared,
+        has_definitions,
+    }
 }
 
 fn trim_partial_fence(blocks: &mut [Block]) {
@@ -214,31 +258,43 @@ fn trim_partial_fence(blocks: &mut [Block]) {
     }
 }
 
+fn remove_nested_comments(block: &mut Block) {
+    match &mut block.kind {
+        BlockKind::List(list) => {
+            for item in &mut list.items {
+                remove_comments(&mut item.blocks);
+            }
+        }
+        BlockKind::Quote(children) => remove_comments(children),
+        _ => {}
+    }
+}
+
 fn remove_comments(blocks: &mut Vec<Block>) {
+    for block in blocks.iter_mut() {
+        remove_nested_comments(block);
+    }
+    remove_comment_blocks(blocks);
+}
+
+fn remove_comment_blocks<B: Borrow<Block>>(blocks: &mut Vec<B>) {
     let mut i = blocks.len();
     while i > 0 {
         i -= 1;
-        let Block { raw, kind } = &mut blocks[i];
-        match kind {
-            BlockKind::List(list) => {
-                for item in &mut list.items {
-                    remove_comments(&mut item.blocks);
-                }
-            }
-            BlockKind::Quote(children) => remove_comments(children),
-            BlockKind::Html if trim(&strip_comments(raw)).is_empty() => {
+        let block = blocks[i].borrow();
+        if block.tag() == BlockType::Html && trim(&strip_comments(&block.raw)).is_empty() {
+            blocks.remove(i);
+            let previous_is_space = i > 0 && blocks[i - 1].borrow().tag() == BlockType::Space;
+            if blocks
+                .get(i)
+                .is_some_and(|b| b.borrow().tag() == BlockType::Space)
+                && (i == 0 || previous_is_space)
+            {
                 blocks.remove(i);
-                let previous_is_space = i > 0 && blocks[i - 1].tag() == BlockType::Space;
-                if blocks.get(i).is_some_and(|b| b.tag() == BlockType::Space)
-                    && (i == 0 || previous_is_space)
-                {
-                    blocks.remove(i);
-                } else if i == blocks.len() && previous_is_space {
-                    i -= 1;
-                    blocks.remove(i);
-                }
+            } else if i == blocks.len() && previous_is_space {
+                i -= 1;
+                blocks.remove(i);
             }
-            _ => {}
         }
     }
 }
@@ -298,4 +354,66 @@ fn unescape(source: &str) -> Cow<'_, str> {
         return source.into();
     }
     rules::INLINE_ANY_PUNCTUATION.replace(source, |m, s| s.push_str(m.at(1)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reuses_stable_nested_blocks_across_tail_edits() {
+        let prefix = "- **Outer**\n  - _Inner_\n\n    A | B\n    --|--\n    `x` | [y](/cell)\n\n";
+        let mut cache = InlineCache::new();
+        let first = lex_for_rendering(&format!("{prefix}Tail"), &mut cache);
+        let second = lex_for_rendering(&format!("{prefix}Tail grows"), &mut cache);
+        assert!(first.blocks[0].tag() == BlockType::List);
+        assert!(Rc::ptr_eq(&first.blocks[0], &second.blocks[0]));
+    }
+
+    #[test]
+    fn inline_cache_excludes_documents_with_reference_definitions() {
+        let source = "[one][ref]\n\nTail";
+        let mut cache = InlineCache::new();
+        let first = lex_for_rendering(source, &mut cache);
+        assert!(cache.contains_key(&first.blocks[0].raw));
+        let second = lex_for_rendering(&format!("{source}\n\n[ref]: /late"), &mut cache);
+        assert!(second.has_definitions);
+        assert!(cache.is_empty());
+        assert!(!Rc::ptr_eq(&first.blocks[0], &second.blocks[0]));
+    }
+
+    #[test]
+    fn inline_cache_requires_clear_tag_state() {
+        let mut cache = InlineCache::new();
+        let first = lex_for_rendering("Stable\n\nTail", &mut cache);
+        for (opening, closing) in [("<a href=\"/open\">", "</a>"), ("<pre>", "</pre>")] {
+            let source = format!("Open {opening}\n\nStable\n\nClose {closing}\n\nAfter\n\n");
+            let second = lex_for_rendering(&format!("{source}Tail"), &mut cache);
+            let stable = &second.blocks[2];
+            assert_eq!(first.blocks[0].raw, stable.raw);
+            assert!(!Rc::ptr_eq(&first.blocks[0], stable));
+            assert!(!cache.contains_key(&second.blocks[0].raw));
+            assert!(!cache.contains_key(&stable.raw));
+            assert!(!cache.contains_key(&second.blocks[4].raw));
+            let after = &second.blocks[6];
+            assert!(cache.contains_key(&after.raw));
+            let third = lex_for_rendering(&format!("{source}Tail grows"), &mut cache);
+            assert!(Rc::ptr_eq(after, &third.blocks[6]));
+        }
+    }
+
+    #[test]
+    fn inline_cache_never_stores_or_reuses_the_last_block() {
+        let source = "> ````rs\n> body\n> ```";
+        let mut cache = InlineCache::new();
+        let first = lex_for_rendering(source, &mut cache);
+        assert!(cache.is_empty());
+        let second = lex_for_rendering(&format!("{source}\n\n# After"), &mut cache);
+        assert_eq!(first.blocks[0].raw, second.blocks[0].raw);
+        assert!(cache.contains_key(&second.blocks[0].raw));
+        assert!(!Rc::ptr_eq(&first.blocks[0], &second.blocks[0]));
+        let third = lex_for_rendering(source, &mut cache);
+        assert!(cache.is_empty());
+        assert!(!Rc::ptr_eq(&second.blocks[0], &third.blocks[0]));
+    }
 }

@@ -109,6 +109,7 @@ pub struct Markdown {
     options: MarkdownOptions,
     rendered: Option<(usize, Lines)>,
     blocks: HashMap<String, CachedBlock>,
+    inline_cache: lexer::InlineCache,
     default_prefix: OnceCell<String>,
 }
 
@@ -130,6 +131,7 @@ impl Markdown {
             options,
             rendered: None,
             blocks: HashMap::new(),
+            inline_cache: lexer::InlineCache::new(),
             default_prefix: OnceCell::new(),
         }
     }
@@ -174,22 +176,22 @@ impl Component for Markdown {
         };
         if trim(&text).is_empty() {
             self.blocks.clear();
+            self.inline_cache.clear();
             let empty = lines(std::iter::empty::<Rc<str>>());
             self.rendered = Some((width, empty.clone()));
             return empty;
         }
         let source = lexer::normalize(&text);
         let lexer::Document {
-            mut blocks,
+            blocks,
             has_definitions,
-        } = lexer::lex(&source, true);
-        lexer::prepare(&mut blocks);
+        } = lexer::lex_for_rendering(&source, &mut self.inline_cache);
         let mut previous = std::mem::take(&mut self.blocks);
         let mut rendered = Vec::new();
         let mut blocks = blocks.into_iter().peekable();
         let margin = " ".repeat(self.padding_x);
         while let Some(block) = blocks.next() {
-            let next = blocks.peek().map(Block::tag);
+            let next = blocks.peek().map(|block| block.tag());
             let mut cached = if has_definitions {
                 CachedBlock::default()
             } else {
@@ -212,7 +214,7 @@ impl Component for Markdown {
             }
             rendered.extend(cached.lines.iter().cloned());
             if !has_definitions {
-                self.blocks.insert(block.raw, cached);
+                self.blocks.insert(block.raw.clone(), cached);
             }
         }
         let bg = self
