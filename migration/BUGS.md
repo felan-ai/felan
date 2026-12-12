@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 167 |
+| Defects of the Rust port | 168 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 58 |
 
@@ -30,7 +30,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-ext-browser` | 1 | 0 | 0 |
 | `felan-ext-claude-code` | 4 | 1 | 0 |
 | `felan-ext-codebase-memory` | 1 | 0 | 0 |
-| `felan-ext-codemode` | 1 | 0 | 0 |
+| `felan-ext-codemode` | 2 | 0 | 0 |
 | `felan-ext-discretestack` | 1 | 0 | 0 |
 | `felan-ext-insights` | 1 | 0 | 0 |
 | `felan-ext-mcp` | 2 | 0 | 0 |
@@ -1900,6 +1900,17 @@ The larger part of the sweep's rise was not the store: with the driver slowed to
 | Cause | The original's publisher runs one publication at a time and keeps only the latest waiting state, so a result that arrives while it is busy is shown once, in its last state. The Rust worker took finished jobs after its publication, and for a subscription result published the committed state and then, with `loading` cleared, again. |
 | Fix | In the commit before the one of this entry: a job that was finished when a publication ended is applied together with the clearing of `loading`. A result that arrives while the worker waits is still published in both states, as the original does. |
 | Held by | `subscription_completion_during_publication_skips_the_intermediate_state` and `subscription_completion_while_idle_publishes_both_states`, which hold the lookup at a gate, and the two recorded cases of `migration/session-cases/k49`. |
+
+### R-168 A queued codemode script read the branch's store before its turn
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-13, by the unit X21, in a review of its own port against Pi 1.10.0. Present since codemode was ported. |
+| Where | `crates/felan-ext-codemode/src/execute.rs` |
+| Symptom | A script that waited for a free worker ran with the branch storage as it was when the script was queued. What a script before it had written to the same branch was not visible to it. |
+| Cause | The snapshot of the store was taken before the admission to a worker, where the original reads it when the script starts. |
+| Fix | In `381e1f2d`: the snapshot is read after admission. |
+| Held by | `queued_script_reads_store_after_worker_admission`. |
 
 ## Bugs of the TypeScript original found while porting
 
