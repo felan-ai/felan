@@ -91,22 +91,22 @@ impl Registry {
     pub(crate) async fn restore_runs(self: &Arc<Self>) -> Result<()> {
         let plan = std::mem::take(&mut *self.recovery.lock().unwrap());
         for record in plan.continue_runs {
-            let sid = record["session"].as_str().unwrap();
-            if let Err(err) = self.restore_run(&record).await {
-                eprintln!(
-                    "Held run could not continue: {}",
-                    crate::admission::diagnostic_message(&err.message)
-                );
-                let run = record["run"]["id"].as_str().unwrap();
+            if self.session_threads.is_some() {
+                let sid = record["session"].as_str().unwrap().to_owned();
                 if let Err(err) = self
-                    .interrupt_held_run(sid, run)
-                    .and_then(|()| self.abandon_held_execution(sid))
+                    .on_owner(&sid, |r, _| async move {
+                        r.recover_run(&record).await;
+                        Ok(())
+                    })
+                    .await
                 {
                     eprintln!(
-                        "Held run cleanup failed: {}",
+                        "Held run could not continue: {}",
                         crate::admission::diagnostic_message(&err.message)
                     );
                 }
+            } else {
+                self.recover_run(&record).await;
             }
         }
         for id in plan.restore_sessions {
@@ -122,6 +122,27 @@ impl Registry {
         }
         Ok(())
     }
+
+    async fn recover_run(self: &Arc<Self>, record: &Value) {
+        if let Err(err) = self.restore_run_here(record).await {
+            eprintln!(
+                "Held run could not continue: {}",
+                crate::admission::diagnostic_message(&err.message)
+            );
+            let sid = record["session"].as_str().unwrap();
+            let run = record["run"]["id"].as_str().unwrap();
+            if let Err(err) = self
+                .interrupt_held_run(sid, run)
+                .and_then(|()| self.abandon_held_execution(sid))
+            {
+                eprintln!(
+                    "Held run cleanup failed: {}",
+                    crate::admission::diagnostic_message(&err.message)
+                );
+            }
+        }
+    }
+
     fn interrupt_held_run(&self, sid: &str, held_run: &str) -> Result<()> {
         self.with_revision_store(sid, |store, entry| {
             let Some(row) = store.find_session_metadata(sid)? else {
@@ -148,20 +169,6 @@ impl Registry {
             Ok(())
         })
     }
-    async fn restore_run(self: &Arc<Self>, record: &Value) -> Result<()> {
-        if let Some(thread) = self.session_owner(record["session"].as_str().unwrap())?
-            && thread.is_remote()
-        {
-            let registry = self.clone();
-            let record = record.clone();
-            return crate::session_threads::on(thread, async move {
-                registry.restore_run_here(&record).await
-            })
-            .await;
-        }
-        self.restore_run_here(record).await
-    }
-
     async fn restore_run_here(self: &Arc<Self>, record: &Value) -> Result<()> {
         if self.draining.load(Ordering::Acquire) {
             return Err(reject("busy"));

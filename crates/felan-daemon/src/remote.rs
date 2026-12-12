@@ -1,9 +1,10 @@
 use crate::{
     Error, Result,
-    admission::OrderedAdmission,
+    admission::{OrderedAdmission, Route},
     commands::{RemoteRequest, reject},
     provider::SecretStorage,
     registry::Registry,
+    session_threads::SessionOwner,
 };
 use async_trait::async_trait;
 use felan_models::CancellationToken;
@@ -195,6 +196,30 @@ impl LocalDaemon {
             .ok_or_else(|| felan_remote::Error::msg("Registry is unavailable."))
     }
 }
+fn submit_ordered(
+    admission: &OrderedAdmission,
+    request: &Value,
+    principal: &str,
+    handler: crate::admission::Handler,
+    owner: Option<SessionOwner>,
+) -> Result<futures::future::BoxFuture<'static, Result<Value>>> {
+    if let Some(owner) = owner {
+        Ok(Box::pin(admission.submit_on(
+            request,
+            principal,
+            Some(handler),
+            Route { owner, reply: None },
+        )?))
+    } else {
+        Ok(Box::pin(admission.submit(
+            request,
+            principal,
+            Some(handler),
+            None,
+        )?))
+    }
+}
+
 fn as_remote(error: Error) -> felan_remote::Error {
     felan_remote::Error::new(error.code, error.message)
 }
@@ -380,24 +405,30 @@ impl Daemon for LocalDaemon {
                     .is_some_and(|supported| supported.iter().any(|value| value == kind))
             })
             .collect();
+        let owner = if retained {
+            None
+        } else {
+            registry
+                .session_owner(
+                    request["session"]
+                        .as_str()
+                        .or(remote_session_id.as_deref())
+                        .unwrap_or_default(),
+                )
+                .map_err(as_remote)?
+        };
         let (sent, gate) = oneshot::channel();
-        let result = self
-            .admission
-            .submit(
-                &request,
-                &principal,
-                Some(registry.handler(
-                    origin,
-                    command.into(),
-                    kinds,
-                    CancellationToken::new(),
-                    gate,
-                    Some(RemoteRequest {
-                        session_id: remote_session_id,
-                    }),
-                )),
-                None,
-            )
+        let handler = registry.handler(
+            origin,
+            command.into(),
+            kinds,
+            CancellationToken::new(),
+            gate,
+            Some(RemoteRequest {
+                session_id: remote_session_id,
+            }),
+        );
+        let result = submit_ordered(&self.admission, &request, &principal, handler, owner)
             .map_err(as_remote)?
             .await;
         let _ = sent.send(());
@@ -884,5 +915,69 @@ async fn wait(at: Option<Instant>) {
         sleep_until(at).await;
     } else {
         pending().await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        admission::{Options as AdmissionOptions, Outcome, StoreProtocol},
+        session_threads::SessionThreads,
+        test_support::isolated,
+    };
+    use felan_store::{ControlStore, StoreOptions};
+    use std::{sync::Mutex, thread};
+
+    #[tokio::test]
+    async fn remote_admission_dispatches_on_the_session_owner() -> Result<()> {
+        let Some(fixture) =
+            isolated("remote::tests::remote_admission_dispatches_on_the_session_owner")
+        else {
+            return Ok(());
+        };
+        let ownership = fixture.owner()?;
+        let mut store = ControlStore::open(
+            Arc::new(ownership.clone()),
+            Arc::new(StoreProtocol),
+            StoreOptions::default(),
+        )?;
+        store.create_session(json!({
+            "id":"root", "root":"root", "cwd":ownership.target().directory(),
+            "piPath":ownership.target().directory().join("root.jsonl"), "state":"open",
+            "residency":"warm", "run":{"state":"idle"},
+            "policy":{"effective":"host-default","generation":0}, "title":""
+        }))?;
+        let admission =
+            OrderedAdmission::new(Arc::new(Mutex::new(store)), AdmissionOptions::default())?;
+        let threads = SessionThreads::start(2)?;
+        let owner = threads.reserve("root")?;
+        let expected = owner
+            .runtime()
+            .spawn(async { thread::current().id() })
+            .await
+            .unwrap();
+        let (entered, observed) = oneshot::channel();
+        let (resume, gate) = oneshot::channel();
+        let handler: crate::admission::Handler = Box::new(move |command| {
+            Box::pin(async move {
+                entered.send(thread::current().id()).unwrap();
+                gate.await.unwrap();
+                let result = json!({"v":1,"re":command.request["id"],"outcome":"accepted","result":{"runId":"run"}});
+                Ok(command.dispatch(|| Outcome::ready(result))?)
+            })
+        });
+        let request = json!({
+            "v":1, "id":"01a3185c-5000-7000-8000-000000000001", "op":"prompt",
+            "session":"root", "params":{"text":"offline"}
+        });
+        let pending = submit_ordered(&admission, &request, "remote:test", handler, Some(owner))?;
+        let actual = observed.await.unwrap();
+        resume.send(()).unwrap();
+        let response = pending.await?;
+        threads.stop().await?;
+        assert_eq!(actual, expected);
+        assert_eq!(response["outcome"], "accepted");
+        Ok(())
     }
 }

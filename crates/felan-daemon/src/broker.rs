@@ -475,12 +475,16 @@ impl Registry {
             }
             // The original queues the reply while the child tool is still awaiting its form
             // result. Finishing the turn broadcasts executions.changed to the whole tree.
-            let reply_first = !remote
+            let child_form_reply_first = !remote
                 && item["state"] == "waiting"
                 && item["request"]["kind"] == "form"
                 && item["deferrable"] == true
                 && item["scope"]["kind"] == "session"
                 && item["scope"]["session"] != item["scope"]["root"];
+            // Host replies are queued on main even when the requester runs on a worker.
+            let host_reply_first =
+                self.session_threads.is_some() && item["scope"]["kind"] == "host";
+            let reply_first = child_form_reply_first || host_reply_first;
             self.broker.finish(
                 id,
                 Resolution {
@@ -491,7 +495,8 @@ impl Registry {
             (commit, continuation, reply_first)
         };
         if !reply_first {
-            // A requester that publishes without waiting can get its frame ahead of the reply.
+            // The local session handler and requester share a thread. An immediate presentation
+            // may precede the reply, as when /llama removes its final status.
             tokio::task::yield_now().await;
         }
         if let Ok(entry) = self.entry(req["session"].as_str().unwrap_or_default())
@@ -630,7 +635,7 @@ impl Registry {
     fn expire_background(self: &Arc<Self>, id: String, deadline: Option<u64>) {
         let Some(at) = deadline else { return };
         let weak = Arc::downgrade(self);
-        tokio::spawn(async move {
+        let expire = async move {
             expiry(Some(at)).await;
             if let Some(r) = weak.upgrade()
                 && !r.draining.load(Ordering::Acquire)
@@ -645,7 +650,16 @@ impl Registry {
                     eprintln!("Interaction expiry failed: {error}");
                 }
             }
-        });
+        };
+        if let Some(main) = self
+            .session_threads
+            .as_ref()
+            .and_then(|threads| threads.remote_main())
+        {
+            main.spawn(expire);
+        } else {
+            tokio::spawn(expire);
+        }
     }
 }
 #[async_trait]
@@ -776,6 +790,9 @@ impl SessionUi {
         let (tx, mut rx) = oneshot::channel();
         let (deadline, hold) = {
             let mut s = r.input.store.lock().unwrap();
+            if r.session_threads.is_some() && r.draining.load(Ordering::Acquire) {
+                return Err(reject("busy"));
+            }
             let host = matches!(o.audience, Audience::Host);
             let metadata = if host {
                 None

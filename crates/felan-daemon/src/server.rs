@@ -683,11 +683,11 @@ mod local {
                     if let Some(owner) = owner {
                         let route = Route {
                             owner,
-                            reply: Reply {
+                            reply: Some(Reply {
                                 out: client.out.clone(),
                                 done: done.take(),
                                 flush: op == "session.entry.label",
-                            },
+                            }),
                         };
                         let pending = admission.submit_on(&req, &principal, handler, route)?;
                         client.response_queued = true;
@@ -978,9 +978,12 @@ mod local {
             self.reg().drain_questions()
         }
         async fn wait_for_drain(&self, signal: CancellationToken) -> Result<()> {
-            for (_, e) in self.reg().residents() {
+            async fn settle(
+                e: Arc<crate::registry::Entry>,
+                signal: CancellationToken,
+            ) -> Result<()> {
                 if e.held.load(Ordering::Acquire) {
-                    continue;
+                    return Ok(());
                 }
                 e.cancel_views().await?;
                 let mut done = e.run_done.subscribe();
@@ -990,6 +993,16 @@ mod local {
                     e.wait_shells().await;
                 };
                 tokio::select! {_=signal.cancelled()=>return Err(reject("busy")),_=settled=>{}}
+                Ok(())
+            }
+            for (id, e) in self.reg().residents() {
+                if self.reg().session_threads.is_some() {
+                    self.reg()
+                        .on_owner(&id, |_, _| settle(e, signal.clone()))
+                        .await?;
+                } else {
+                    settle(e, signal.clone()).await?;
+                }
             }
             Ok(())
         }
@@ -998,9 +1011,18 @@ mod local {
                 return Err(reject("unavailable"));
             }
             self.reg().stopping.store(true, Ordering::Release);
-            for (_, e) in self.reg().residents() {
+            for (id, e) in self.reg().residents() {
                 if e.held.load(Ordering::Acquire) {
-                    e.engine.abort().await;
+                    if self.reg().session_threads.is_some() {
+                        self.reg()
+                            .on_owner(&id, |_, _| async move {
+                                e.engine.abort().await;
+                                Ok(())
+                            })
+                            .await?;
+                    } else {
+                        e.engine.abort().await;
+                    }
                 }
             }
             if interrupt {
@@ -1026,15 +1048,23 @@ mod local {
                             ))
                         })?
                     }));
-                futures::future::join_all(self.reg().residents().into_iter().map(
-                    |(_, e)| async move {
-                        e.context_ui.cancel_dialogs();
-                        let _ = e.cancel_views().await;
-                        e.cancel_shells();
-                        e.engine.abort().await;
+                async fn abort(e: Arc<crate::registry::Entry>) -> Result<()> {
+                    e.context_ui.cancel_dialogs();
+                    let _ = e.cancel_views().await;
+                    e.cancel_shells();
+                    e.engine.abort().await;
+                    Ok(())
+                }
+                futures::future::try_join_all(self.reg().residents().into_iter().map(
+                    |(id, e)| async move {
+                        if self.reg().session_threads.is_some() {
+                            self.reg().on_owner(&id, |_, _| abort(e)).await
+                        } else {
+                            abort(e).await
+                        }
                     },
                 ))
-                .await;
+                .await?;
             }
             Ok(())
         }
@@ -1046,17 +1076,13 @@ mod local {
         }
         async fn dispose_sessions(&self) -> Result<()> {
             for (id, e) in self.reg().residents() {
-                let deferred = if self.reg().session_threads.is_some() {
-                    Some(self.schedule.defer_final_writes().await)
-                } else {
-                    None
-                };
-                e.projection.with_state(|p, v, s| {
-                    p.settle_run(s, v, s.session_metadata(&id)?["run"]["id"].as_str())
-                })?;
-                if let Some(deferred) = deferred {
+                if self.reg().session_threads.is_some() {
+                    let deferred = self.schedule.defer_final_writes().await;
                     self.reg().close_during_shutdown(&id, deferred).await?;
                 } else {
+                    e.projection.with_state(|p, v, s| {
+                        p.settle_run(s, v, s.session_metadata(&id)?["run"]["id"].as_str())
+                    })?;
                     self.reg().close(&id, false).await?;
                 }
             }
@@ -1097,8 +1123,18 @@ mod local {
         async fn ownership_lost(&self) {
             self.stop_remote().await;
             self.reg().fenced.store(true, Ordering::Release);
-            for (_, e) in self.reg().residents() {
-                e.engine.abort().await;
+            for (id, e) in self.reg().residents() {
+                if self.reg().session_threads.is_some() {
+                    let _ = self
+                        .reg()
+                        .on_owner(&id, |_, _| async move {
+                            e.engine.abort().await;
+                            Ok(())
+                        })
+                        .await;
+                } else {
+                    e.engine.abort().await;
+                }
             }
         }
     }

@@ -205,7 +205,7 @@ pub type Handler = Box<
 #[cfg(unix)]
 pub(crate) struct Route {
     pub owner: crate::session_threads::SessionOwner,
-    pub reply: crate::server::output::Reply,
+    pub reply: Option<crate::server::output::Reply>,
 }
 type Pending = watch::Receiver<Option<Result<Value>>>;
 #[derive(Default)]
@@ -320,7 +320,10 @@ impl OrderedAdmission {
         let id = req["id"].as_str().unwrap().to_owned();
         let (tx, rx) = oneshot::channel();
         #[cfg(unix)]
-        let reply_id = route.as_ref().map(|_| id.clone());
+        let reply_id = route
+            .as_ref()
+            .and_then(|route| route.reply.as_ref())
+            .map(|_| id.clone());
         if st.request(&id)?.is_some() {
             let r = st.admit(&req, principal, None)?.value;
             if let Some(mut pending) = s.pending.get(&id).cloned() {
@@ -374,7 +377,7 @@ impl OrderedAdmission {
             #[cfg(unix)]
             let (owner, reply) = route
                 .take()
-                .map_or((None, None), |route| (Some(route.owner), Some(route.reply)));
+                .map_or((None, None), |route| (Some(route.owner), route.reply));
             #[cfg(unix)]
             let runtime = owner
                 .as_ref()
@@ -423,10 +426,17 @@ impl OrderedAdmission {
                 .await
                 .map_err(|_| Error::new("unavailable", "Admission stopped before completion."))?;
             #[cfg(unix)]
-            if let (Some(route), Some(id)) = (route, reply_id) {
+            if let (
+                Some(Route {
+                    owner,
+                    reply: Some(reply),
+                }),
+                Some(id),
+            ) = (route, reply_id)
+            {
                 use crate::session_threads::on;
-                return on(route.owner, async move {
-                    route.reply.send(&id, &result).await;
+                return on(owner, async move {
+                    reply.send(&id, &result).await;
                     result
                 })
                 .await;

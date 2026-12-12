@@ -11,7 +11,7 @@ use std::{
 };
 use tokio::{
     io::{AsyncWriteExt, WriteHalf},
-    sync::{Mutex as AsyncMutex, MutexGuard, mpsc, oneshot},
+    sync::{Mutex as AsyncMutex, OwnedMutexGuard, mpsc, oneshot},
 };
 
 type Writer = WriteHalf<LocalConnection>;
@@ -48,8 +48,13 @@ impl Schedule {
             final_writes,
         }
     }
-    pub(crate) async fn defer_final_writes(&self) -> MutexGuard<'_, ()> {
-        self.final_writes.as_ref().unwrap().lock().await
+    pub(crate) async fn defer_final_writes(&self) -> OwnedMutexGuard<()> {
+        self.final_writes
+            .as_ref()
+            .unwrap()
+            .clone()
+            .lock_owned()
+            .await
     }
     pub(crate) fn set_main_only(&self, main_only: bool) {
         self.main_only.store(main_only, Ordering::Release);

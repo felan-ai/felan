@@ -371,6 +371,24 @@ impl Registry {
             .map(Some)
     }
 
+    pub(crate) async fn on_owner<T, F>(
+        self: &Arc<Self>,
+        id: &str,
+        action: impl FnOnce(Arc<Self>, String) -> F,
+    ) -> Result<T>
+    where
+        T: Send + 'static,
+        F: std::future::Future<Output = Result<T>> + Send + 'static,
+    {
+        let owner = self.session_owner(id)?;
+        let future = action(self.clone(), id.into());
+        if let Some(owner) = owner.filter(|owner| owner.is_remote()) {
+            crate::session_threads::on(owner, future).await
+        } else {
+            future.await
+        }
+    }
+
     pub(crate) fn install_entry(&self, id: String, entry: Arc<Entry>) -> Result<()> {
         let mut entries = self.entries.lock().unwrap();
         if let Some(threads) = &self.session_threads {
@@ -508,19 +526,35 @@ impl Registry {
             .collect()
     }
     pub async fn close(&self, id: &str, closed: bool) -> Result<()> {
-        self.dispose(id, closed, false, None).await
+        self.dispose(id, closed, false, &mut None).await
     }
 
     pub(crate) async fn close_for_reload(&self, id: &str) -> Result<()> {
-        self.dispose(id, false, true, None).await
+        let _opening = if self.session_threads.is_some() {
+            Some(self.opening.lock().await)
+        } else {
+            None
+        };
+        self.dispose(id, false, true, &mut None).await
     }
 
     pub(crate) async fn close_during_shutdown(
-        &self,
+        self: &Arc<Self>,
         id: &str,
-        deferred: tokio::sync::MutexGuard<'_, ()>,
+        deferred: tokio::sync::OwnedMutexGuard<()>,
     ) -> Result<()> {
-        self.dispose(id, false, false, Some(deferred)).await
+        let _deferred = self
+            .on_owner(id, |r, id| async move {
+                let entry = r.entry(&id)?;
+                entry.projection.with_state(|p, v, s| {
+                    p.settle_run(s, v, s.session_metadata(&id)?["run"]["id"].as_str())
+                })?;
+                let mut deferred = Some(deferred);
+                r.dispose(&id, false, false, &mut deferred).await?;
+                Ok(deferred)
+            })
+            .await?;
+        Ok(())
     }
 
     async fn dispose(
@@ -528,7 +562,7 @@ impl Registry {
         id: &str,
         closed: bool,
         preserve_view: bool,
-        deferred: Option<tokio::sync::MutexGuard<'_, ()>>,
+        deferred: &mut Option<tokio::sync::OwnedMutexGuard<()>>,
     ) -> Result<()> {
         let e = match self.entry(id) {
             Ok(entry) => entry,
@@ -577,7 +611,8 @@ impl Registry {
                     .collect::<Vec<_>>()
             };
             for (child, entry) in children.into_iter().rev() {
-                self.close_worker_entry(&child, &entry, true, None).await?;
+                self.close_worker_entry(&child, &entry, true, &mut None)
+                    .await?;
             }
         }
         self.close_entry(id, &e, closed, preserve_view, deferred)
@@ -586,7 +621,7 @@ impl Registry {
 
     pub(crate) async fn close_registered_worker(&self, id: &str) -> Result<()> {
         if let Ok(entry) = self.entry(id) {
-            return self.close_worker_entry(id, &entry, true, None).await;
+            return self.close_worker_entry(id, &entry, true, &mut None).await;
         }
         self.close_evicted_worker(id)
     }
@@ -606,7 +641,7 @@ impl Registry {
         id: &str,
         entry: &Entry,
         closed: bool,
-        deferred: Option<tokio::sync::MutexGuard<'_, ()>>,
+        deferred: &mut Option<tokio::sync::OwnedMutexGuard<()>>,
     ) -> Result<()> {
         let lane = entry
             .worker
@@ -630,7 +665,7 @@ impl Registry {
         e: &Entry,
         closed: bool,
         preserve_view: bool,
-        deferred: Option<tokio::sync::MutexGuard<'_, ()>>,
+        deferred: &mut Option<tokio::sync::OwnedMutexGuard<()>>,
     ) -> Result<()> {
         e.engine.suspend_cache_warming(true);
         e.context_ui.cancel_dialogs();
@@ -675,11 +710,22 @@ impl Registry {
             p.transition_for_safety(s, if closed { "closed" } else { "evicted" }, None)
         })?;
         e.flush().await?;
-        // A worker wake is not an opportunity to write while main is waiting for the
-        // final projection. Real provider disposal below can still give the writer a turn.
-        drop(deferred);
         if let Some(scope) = e.scope {
-            self.input.providers.close_session(scope).await?;
+            let dispose = self.input.providers.close_session(scope);
+            if deferred.is_some() {
+                // Moving disposal to a worker must not give the writer a turn by itself.
+                // Return the hold to main unless provider disposal has to wait for work.
+                let mut dispose = std::pin::pin!(dispose);
+                match futures::poll!(&mut dispose) {
+                    Poll::Ready(result) => result?,
+                    Poll::Pending => {
+                        drop(deferred.take());
+                        dispose.await?;
+                    }
+                }
+            } else {
+                dispose.await?;
+            }
         }
         self.entries.lock().unwrap().shift_remove(id);
         if !preserve_view {

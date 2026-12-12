@@ -55,7 +55,7 @@ fn pending_executions(rows: &[Arc<Value>], id: &str, root: &str) -> bool {
 }
 
 impl Registry {
-    pub(crate) async fn evict_idle(&self) -> Result<()> {
+    pub(crate) async fn evict_idle(self: &Arc<Self>) -> Result<()> {
         self.evict_idle_at(now).await
     }
 
@@ -79,15 +79,19 @@ impl Registry {
         Ok(())
     }
 
-    pub(crate) async fn evict_idle_at(&self, clock: impl FnOnce() -> u64) -> Result<()> {
+    pub(crate) async fn evict_idle_at(self: &Arc<Self>, clock: impl FnOnce() -> u64) -> Result<()> {
         self.evict_detached(clock, true).await
     }
 
-    pub(crate) async fn evict_excess_detached(&self) -> Result<()> {
+    pub(crate) async fn evict_excess_detached(self: &Arc<Self>) -> Result<()> {
         self.evict_detached(now, false).await
     }
 
-    async fn evict_detached(&self, clock: impl FnOnce() -> u64, expire_idle: bool) -> Result<()> {
+    async fn evict_detached(
+        self: &Arc<Self>,
+        clock: impl FnOnce() -> u64,
+        expire_idle: bool,
+    ) -> Result<()> {
         // A detach must not wait for a session that is being opened when nothing can be over the limit.
         if !expire_idle && self.residents().len() <= DETACHED_LIMIT {
             return Ok(());
@@ -112,6 +116,12 @@ impl Registry {
             if root != id {
                 warm_children.insert(root);
             }
+        }
+        if self.session_threads.is_some() {
+            let warm_children = warm_children.into_iter().map(str::to_owned).collect();
+            return self
+                .evict_detached_on_owners(residents, rows, warm_children, at, expire_idle)
+                .await;
         }
         let mut eligible = Vec::new();
         for (id, entry) in &residents {
@@ -144,12 +154,83 @@ impl Registry {
         Ok(())
     }
 
-    fn idle_candidate(
+    async fn evict_detached_on_owners(
+        self: &Arc<Self>,
+        residents: Vec<(String, Arc<Entry>)>,
+        rows: Vec<Arc<Value>>,
+        warm_children: HashSet<String>,
+        at: u64,
+        expire_idle: bool,
+    ) -> Result<()> {
+        let rows = Arc::new(rows);
+        let warm_children = Arc::new(warm_children);
+        let mut eligible = Vec::new();
+        for (id, entry) in residents {
+            let rows = rows.clone();
+            let warm_children = Arc::clone(&warm_children);
+            let observed = entry.clone();
+            if let Some(detached) = self
+                .on_owner(&id, |r, id| async move {
+                    if !r.entry(&id).is_ok_and(|e| Arc::ptr_eq(&e, &entry)) {
+                        return Ok(None);
+                    }
+                    Ok(r.idle_candidate(&id, &entry, &rows, &warm_children)?
+                        .map(|_| entry.last_detached.load(Ordering::Acquire)))
+                })
+                .await?
+            {
+                eligible.push((detached, id, observed));
+            }
+        }
+
+        let mut excess = eligible.len().saturating_sub(DETACHED_LIMIT);
+        eligible.sort_unstable_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+        for (detached, id, observed) in eligible {
+            let expired = at.saturating_sub(detached) >= DETACHED_IDLE_MS;
+            if excess == 0 && !(expire_idle && expired) {
+                break;
+            }
+            let warm_children = Arc::clone(&warm_children);
+            let evicted = self
+                .on_owner(&id, |r, id| async move {
+                    let Ok(entry) = r.entry(&id) else {
+                        return Ok(None);
+                    };
+                    if !Arc::ptr_eq(&entry, &observed)
+                        || entry.last_detached.load(Ordering::Acquire) != detached
+                    {
+                        return Ok(None);
+                    }
+                    let rows = r.input.store.lock().unwrap().snapshot()?.sessions;
+                    let Some(discard) = r.idle_candidate(&id, &entry, &rows, &warm_children)?
+                    else {
+                        return Ok(None);
+                    };
+                    entry.closing.store(true, Ordering::Release);
+                    r.evict_candidate(&id, &entry, discard).await?;
+                    Ok(Some(discard))
+                })
+                .await?;
+            if let Some(discard) = evicted {
+                excess = excess.saturating_sub(1);
+                if !discard && !expired {
+                    self.entries
+                        .lock()
+                        .unwrap()
+                        .early_evictions
+                        .insert(id, detached);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn idle_candidate<T: std::borrow::Borrow<str> + Eq + std::hash::Hash>(
         &self,
         id: &str,
         e: &Entry,
         rows: &[Arc<Value>],
-        warm_children: &HashSet<&str>,
+        warm_children: &HashSet<T>,
     ) -> Result<Option<bool>> {
         if self.draining.load(Ordering::Acquire)
             || !e.attachments.clients().is_empty()

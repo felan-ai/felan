@@ -41,10 +41,18 @@ pub trait DetachedProcessAdapter: Send + Sync {
 
 #[derive(Default)]
 pub(crate) struct Processes {
-    views: Mutex<IndexMap<String, Value>>,
-    handles: Mutex<IndexMap<String, Arc<dyn AgentRuntimeProcess>>>,
+    // Take the control store lock before process state when an operation needs both.
+    state: Mutex<ProcessState>,
+    #[cfg(test)]
+    handle_change_gate: Option<Arc<std::sync::Barrier>>,
+}
+
+#[derive(Default)]
+struct ProcessState {
+    views: IndexMap<String, Value>,
+    handles: IndexMap<String, Arc<dyn AgentRuntimeProcess>>,
     /// Stdio processes that carry a service protocol. They do not count as live work.
-    transports: Mutex<IndexSet<String>>,
+    transports: IndexSet<String>,
 }
 fn unavailable(e: impl ToString) -> Error {
     Error::new("unavailable", e.to_string())
@@ -110,8 +118,8 @@ impl Processes {
         let id = view["id"].as_str().unwrap();
         let sid = view["session"].as_str().unwrap();
         r.with_revision_store(sid, |s, entry| {
-            let mut views = self.views.lock().unwrap();
-            let cached = views.get(id);
+            let mut state = self.state.lock().unwrap();
+            let cached = state.views.get(id);
             let prior = if persist || cached.is_none() {
                 s.resource(id)?
             } else {
@@ -146,8 +154,8 @@ impl Processes {
                 Some(n) => n,
                 None => s.advance_transient_revision(sid)?,
             };
-            views.insert(id.into(), view.clone());
-            drop(views);
+            state.views.insert(id.into(), view.clone());
+            drop(state);
             if let Some(e) = entry {
                 r.publish_revisioned(e, json!({"v":1,"session":sid,"rev":rev,"change":{"type":"process.updated","process":view}}))?;
             }
@@ -155,42 +163,64 @@ impl Processes {
         })
     }
     pub(crate) fn register(&self, id: &str, p: Arc<dyn AgentRuntimeProcess>, transport: bool) {
-        self.handles.lock().unwrap().insert(id.into(), p);
+        let mut state = self.state.lock().unwrap();
+        let previous = state.handles.insert(id.into(), p);
+        #[cfg(test)]
+        self.pause_after_handle_change();
         if transport {
-            self.transports.lock().unwrap().insert(id.into());
+            state.transports.insert(id.into());
         }
+        drop(state);
+        drop(previous);
     }
     pub(crate) fn remove_handle(&self, id: &str) {
-        self.handles.lock().unwrap().shift_remove(id);
-        self.transports.lock().unwrap().shift_remove(id);
-        self.views.lock().unwrap().shift_remove(id);
+        let mut state = self.state.lock().unwrap();
+        let removed = state.handles.shift_remove(id);
+        #[cfg(test)]
+        self.pause_after_handle_change();
+        state.transports.shift_remove(id);
+        state.views.shift_remove(id);
+        drop(state);
+        drop(removed);
+    }
+    #[cfg(test)]
+    fn pause_after_handle_change(&self) {
+        if let Some(gate) = &self.handle_change_gate {
+            gate.wait();
+            gate.wait();
+        }
     }
     pub(crate) fn handle(&self, id: &str) -> Option<Arc<dyn AgentRuntimeProcess>> {
-        self.handles.lock().unwrap().get(id).cloned()
+        self.state.lock().unwrap().handles.get(id).cloned()
     }
     pub(crate) fn live_count(&self) -> usize {
-        let handles = self.handles.lock().unwrap();
-        let transports = self.transports.lock().unwrap();
-        let views = self.views.lock().unwrap();
-        handles
+        let state = self.state.lock().unwrap();
+        state
+            .handles
             .keys()
-            .filter(|id| !transports.contains(*id))
-            .filter(|id| views.get(*id).is_some_and(|v| v["state"] == "running"))
+            .filter(|id| !state.transports.contains(*id))
+            .filter(|id| {
+                state
+                    .views
+                    .get(*id)
+                    .is_some_and(|v| v["state"] == "running")
+            })
             .count()
     }
     pub(crate) fn blocks_eviction(&self, rows: &[Arc<Value>], session: Option<&str>) -> bool {
-        let transports = self.transports.lock().unwrap();
+        let state = self.state.lock().unwrap();
         rows.iter().any(|row| {
             session.is_none_or(|id| row["session"] == id)
                 && matches!(row["state"].as_str(), Some("running" | "reconciling"))
-                && !transports.contains(row["id"].as_str().unwrap())
+                && !state.transports.contains(row["id"].as_str().unwrap())
         })
     }
     pub(crate) fn views(&self, rows: &[Arc<Value>]) -> Vec<Value> {
-        let views = self.views.lock().unwrap();
+        let state = self.state.lock().unwrap();
         rows.iter()
             .map(|row| {
-                views
+                state
+                    .views
                     .get(row["id"].as_str().unwrap())
                     .cloned()
                     .unwrap_or_else(|| resource_view(row))
@@ -245,8 +275,8 @@ impl Registry {
             }
             let state = p.state;
             let command = crate::projection::bounded_text(&p.command, 16384);
-            let mut views = self.processes.views.lock().unwrap();
-            let previous = views.get(&p.id);
+            let mut processes = self.processes.state.lock().unwrap();
+            let previous = processes.views.get(&p.id);
             let fallback = if previous.is_none() {
                 prior.as_ref().map(resource_view)
             } else {
@@ -283,8 +313,8 @@ impl Registry {
                 Some(rev) => *rev,
                 None => store.advance_transient_revision(sid)?,
             };
-            views.insert(p.id, view.clone());
-            drop(views);
+            processes.views.insert(p.id, view.clone());
+            drop(processes);
             if let Some(e) = entry {
                 self.publish_revisioned(e, json!({"v":1,"session":sid,"rev":rev,"change":{"type":"process.updated","process":view}}))?;
             }
@@ -339,15 +369,18 @@ impl Registry {
         let rows = self.input.store.lock().unwrap().resources(Some(root))?;
         for row in rows {
             let id = row["id"].as_str().unwrap();
-            if let Some(process) = self.processes.handle(id) {
-                let offset = self
-                    .processes
-                    .views
-                    .lock()
-                    .unwrap()
-                    .get(id)
-                    .and_then(|view| view["outputOffset"].as_u64())
-                    .unwrap_or_default();
+            let process = {
+                let state = self.processes.state.lock().unwrap();
+                state.handles.get(id).map(|process| {
+                    let offset = state
+                        .views
+                        .get(id)
+                        .and_then(|view| view["outputOffset"].as_u64())
+                        .unwrap_or_default();
+                    (process.clone(), offset)
+                })
+            };
+            if let Some((process, offset)) = process {
                 let _ = process
                     .read(
                         offset,
@@ -556,20 +589,21 @@ impl Registry {
         self.process_root(sid, &p["root"])?;
         let id = p["resourceId"].as_str().unwrap();
         let row = self.process_row(sid, id)?;
-        let process = self.processes.handle(id);
         let writing = cmd.request["op"] == "processes.write";
-        if writing
-            && (process.is_none()
-                || self
-                    .processes
-                    .views
-                    .lock()
-                    .unwrap()
-                    .get(id)
-                    .is_none_or(|v| v["controllable"] != true))
-        {
-            return Err(unavailable("Process stdin is unavailable."));
-        }
+        let process = {
+            let state = self.processes.state.lock().unwrap();
+            let handle = state.handles.get(id);
+            if writing
+                && (handle.is_none()
+                    || state
+                        .views
+                        .get(id)
+                        .is_none_or(|v| v["controllable"] != true))
+            {
+                return Err(unavailable("Process stdin is unavailable."));
+            }
+            handle.cloned()
+        };
         let detached = !writing && process.is_none() && row["kind"] == "detached";
         let verified = detached
             && self
@@ -688,4 +722,111 @@ fn page(mut entries: Vec<Value>, p: &Value) -> Result<Value> {
         response["cursor"] = cursor.into()
     }
     Ok(response)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use felan_runtime::ProcessSnapshot;
+    use std::{sync::Barrier, thread};
+
+    struct Process;
+
+    #[async_trait::async_trait]
+    impl AgentRuntimeProcess for Process {
+        fn pid(&self) -> Option<u32> {
+            None
+        }
+        async fn read(
+            &self,
+            _: u64,
+            _: &ProcessReadOptions,
+        ) -> felan_runtime::Result<ProcessSnapshot> {
+            unreachable!()
+        }
+        async fn write(&self, _: &[u8]) -> felan_runtime::Result<()> {
+            unreachable!()
+        }
+        async fn interrupt(&self) -> felan_runtime::Result<()> {
+            unreachable!()
+        }
+        async fn terminate(&self, _: TerminationSignal) -> felan_runtime::Result<()> {
+            unreachable!()
+        }
+        async fn dispose(&self) -> felan_runtime::Result<()> {
+            unreachable!()
+        }
+    }
+
+    fn inspect_during_handle_change<T>(
+        processes: &mut Processes,
+        change: impl FnOnce(&Processes) + Send,
+        inspect: impl FnOnce(&Processes) -> T,
+    ) -> Option<T> {
+        let gate = Arc::new(Barrier::new(2));
+        processes.handle_change_gate = Some(gate.clone());
+        let partial = thread::scope(|scope| {
+            let processes = &*processes;
+            let worker = scope.spawn(move || change(processes));
+            gate.wait();
+            let partial = processes
+                .state
+                .try_lock()
+                .is_ok()
+                .then(|| inspect(processes));
+            gate.wait();
+            worker.join().unwrap();
+            partial
+        });
+        processes.handle_change_gate = None;
+        partial
+    }
+
+    #[test]
+    fn transport_registration_cannot_appear_as_live_work() {
+        let mut processes = Processes::default();
+        processes
+            .state
+            .get_mut()
+            .unwrap()
+            .views
+            .insert("transport".into(), json!({"state":"running"}));
+        let partial = inspect_during_handle_change(
+            &mut processes,
+            |processes| processes.register("transport", Arc::new(Process), true),
+            Processes::live_count,
+        );
+        assert_eq!(partial, None, "counted a half-registered transport");
+        assert!(processes.handle("transport").is_some());
+        assert_eq!(processes.live_count(), 0);
+    }
+
+    #[test]
+    fn handle_removal_cannot_leave_transport_and_view_visible() {
+        let mut processes = Processes::default();
+        let rows = [Arc::new(json!({"id":"transport","state":"running"}))];
+        processes
+            .state
+            .get_mut()
+            .unwrap()
+            .views
+            .insert("transport".into(), json!({"controllable":true}));
+        processes.register("transport", Arc::new(Process), true);
+        assert!(!processes.blocks_eviction(&rows, None));
+        let partial = inspect_during_handle_change(
+            &mut processes,
+            |processes| processes.remove_handle("transport"),
+            |processes| {
+                (
+                    processes.handle("transport").is_some(),
+                    processes.blocks_eviction(&rows, None),
+                    processes.views(&rows)[0]["controllable"].as_bool(),
+                )
+            },
+        );
+        assert_eq!(partial, None, "read a partially removed transport");
+        assert!(processes.handle("transport").is_none());
+        assert!(processes.blocks_eviction(&rows, None));
+        assert_eq!(processes.views(&rows)[0]["controllable"], false);
+    }
 }

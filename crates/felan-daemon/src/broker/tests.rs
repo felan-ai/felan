@@ -113,6 +113,15 @@ fn outcome(reply: Reply) -> Value {
 
 #[tokio::test]
 async fn host_forms_route_to_capable_consoles_and_expire_as_in_typescript() -> Result<()> {
+    host_forms(false).await
+}
+
+#[tokio::test]
+async fn threaded_host_form_waits_for_the_answer_reply() -> Result<()> {
+    host_forms(true).await
+}
+
+async fn host_forms(use_workers: bool) -> Result<()> {
     let reference = felan_json::parse(include_str!("../../tests/broker/reference.json"))?;
     let root = tempfile::Builder::new()
         .prefix("felan-host-form-")
@@ -143,7 +152,7 @@ async fn host_forms_route_to_capable_consoles_and_expire_as_in_typescript() -> R
         reported_config_digest: Default::default(),
     };
     let plan = ProviderPlan::resolve(&config, &manager, &Default::default(), &[])?;
-    let registry = Arc::new(Registry::new(
+    let mut registry = Registry::new(
         RegistryInputs {
             owner: owner.clone(),
             store: store.clone(),
@@ -157,7 +166,11 @@ async fn host_forms_route_to_capable_consoles_and_expire_as_in_typescript() -> R
         Arc::new(|_| None),
         None,
         None,
-    )?);
+    )?;
+    if use_workers && registry.session_threads.is_none() {
+        registry.session_threads = Some(crate::session_threads::SessionThreads::start(2)?);
+    }
+    let registry = Arc::new(registry);
     let schedule = Schedule::new();
     let (tx, mut outputs) = tokio::sync::mpsc::channel(1);
     let listener = listen_local_ipc(owner.clone(), move |conn| {
@@ -185,7 +198,7 @@ async fn host_forms_route_to_capable_consoles_and_expire_as_in_typescript() -> R
     assert!(ui.can_request(&form, Audience::Host));
     let ask = |timeout_ms, transient| {
         let (ui, request) = (ui.clone(), request.clone());
-        tokio::spawn(async move {
+        async move {
             ui.ask(
                 request,
                 VocabularyRequest {
@@ -198,10 +211,32 @@ async fn host_forms_route_to_capable_consoles_and_expire_as_in_typescript() -> R
                 },
             )
             .await
-        })
+        }
     };
 
-    let answered = ask(None, false);
+    let worker = registry
+        .session_threads
+        .as_ref()
+        .map(|threads| threads.reserve("test-root"))
+        .transpose()?;
+    let runtime = worker.as_ref().map_or_else(
+        tokio::runtime::Handle::current,
+        crate::session_threads::SessionOwner::runtime,
+    );
+    let (probe, answer_returned) = oneshot::channel();
+    let (report, pending_before_ack) = oneshot::channel();
+    let question = ask(None, false);
+    let answered = runtime.spawn(async move {
+        let mut question = std::pin::pin!(question);
+        assert!(futures::poll!(question.as_mut()).is_pending());
+        answer_returned.await.unwrap();
+        let resolved = futures::poll!(question.as_mut());
+        report.send(resolved.is_pending()).unwrap();
+        match resolved {
+            std::task::Poll::Ready(result) => result,
+            std::task::Poll::Pending => question.await,
+        }
+    });
     let waiting = frame(&mut connection).await;
     let id = waiting["interaction"]["id"].as_str().unwrap().to_owned();
     compare_frame(waiting, &reference["frames"][0]);
@@ -240,21 +275,30 @@ async fn host_forms_route_to_capable_consoles_and_expire_as_in_typescript() -> R
             .code,
         "forbidden"
     );
-    registry
-        .answer(&request, "console", &["form"], oneshot::channel().1, false)
-        .await?;
+    let (queued, gate) = oneshot::channel();
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        registry.answer(&request, "console", &["form"], gate, false),
+    )
+    .await
+    .expect("host answer must finish before the reply can be queued")?;
     compare_frame(frame(&mut connection).await, &reference["frames"][1]);
+    probe.send(()).unwrap();
+    assert_eq!(pending_before_ack.await.unwrap(), worker.is_some());
+    if worker.is_some() {
+        queued.send(()).unwrap();
+    }
     assert_eq!(outcome(answered.await.unwrap()?), reference["answered"]);
     assert_eq!(store.lock().unwrap().interactions()?.len(), 1);
 
-    let expired = ask(
+    let expired = tokio::spawn(ask(
         reference["frames"][2]["interaction"]["timeout"].as_u64(),
         true,
-    );
+    ));
     compare_frame(frame(&mut connection).await, &reference["frames"][2]);
     compare_frame(frame(&mut connection).await, &reference["frames"][3]);
     assert_eq!(outcome(expired.await.unwrap()?), reference["expired"]);
-    let detached = ask(None, true);
+    let detached = tokio::spawn(ask(None, true));
     compare_frame(frame(&mut connection).await, &reference["frames"][4]);
     registry.console_disconnected("console")?;
     assert_eq!(outcome(detached.await.unwrap()?), reference["detached"]);
@@ -265,6 +309,10 @@ async fn host_forms_route_to_capable_consoles_and_expire_as_in_typescript() -> R
     registry.console_disconnected("observer")?;
     drop(connection);
     listener.close().await;
+    drop(worker);
+    if let Some(threads) = &registry.session_threads {
+        threads.stop().await?;
+    }
     owner.release()?;
     Ok(())
 }

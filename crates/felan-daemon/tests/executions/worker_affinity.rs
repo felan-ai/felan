@@ -10,7 +10,7 @@ use crate::{
 use async_trait::async_trait;
 use felan_extension::{
     Extension, Init,
-    hooks::{AgentStart, SessionStart},
+    hooks::{AgentStart, SessionShutdown, SessionStart},
     services::ExecutionInput,
 };
 use serde_json::{Value, json};
@@ -22,6 +22,7 @@ use std::{
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     net::{TcpListener, UnixStream},
+    sync::oneshot,
     time::timeout,
 };
 
@@ -52,6 +53,41 @@ impl Extension for ObserveThread {
                     "run",
                     thread::current().id(),
                 ));
+                Ok(None)
+            })
+        })?;
+        init.api.registration.on::<SessionShutdown>(|_, context| {
+            Box::pin(async move {
+                HOOKS.lock().unwrap().push((
+                    context.session_id.clone(),
+                    "shutdown",
+                    thread::current().id(),
+                ));
+                Ok(None)
+            })
+        })?;
+        Ok(())
+    }
+}
+
+type ShutdownGate = (oneshot::Sender<()>, oneshot::Receiver<()>);
+static SHUTDOWN_GATE: Mutex<Option<ShutdownGate>> = Mutex::new(None);
+
+struct GateShutdown;
+#[async_trait]
+impl Extension for GateShutdown {
+    fn name(&self) -> &str {
+        "gate-shutdown"
+    }
+
+    async fn register(&self, init: &mut Init<'_>) -> felan_extension::Result<()> {
+        init.api.registration.on::<SessionShutdown>(|_, _| {
+            let gate = SHUTDOWN_GATE.lock().unwrap().take();
+            Box::pin(async move {
+                if let Some((entered, release)) = gate {
+                    entered.send(()).unwrap();
+                    let _ = release.await;
+                }
                 Ok(None)
             })
         })?;
@@ -137,6 +173,138 @@ async fn start_fixture(
     };
     peer.call("hello", json!({"clientVersion":"fixture","protocol":1,"kind":"headless","interactionKinds":[],"capabilities":[],"target":daemon.owner.target().protocol_target()}), None).await;
     (daemon, peer)
+}
+
+#[tokio::test]
+async fn eviction_and_stop_dispose_sessions_on_their_owners() {
+    let Some(fixture) = isolated_with_env(
+        "server::thread_tests::eviction_and_stop_dispose_sessions_on_their_owners",
+        &[("FELAN_DAEMON_THREADS", "2")],
+    ) else {
+        return;
+    };
+    timeout(Duration::from_secs(30), async {
+        let server = Arc::new(
+            SessionServer::new(Arc::new(|_| None))
+                .with_session_extension(|_| Ok(Some(Box::new(ObserveThread)))),
+        );
+        let (daemon, mut peer) =
+            start_fixture(&fixture, "http://127.0.0.1:1/v1", server.clone()).await;
+        let (_, evicted) = peer
+            .call("sessions.create", json!({"cwd":fixture.0}), None)
+            .await;
+        let (_, stopped) = peer
+            .call("sessions.create", json!({"cwd":fixture.0}), None)
+            .await;
+        let evicted = evicted["sessionId"].as_str().unwrap();
+        let stopped = stopped["sessionId"].as_str().unwrap();
+        peer.call(
+            "attach",
+            json!({"expected":daemon.owner.identity()}),
+            Some(stopped),
+        )
+        .await;
+
+        let (entered, ready) = tokio::sync::oneshot::channel();
+        let (release, gate) = std::sync::mpsc::channel();
+        let owner = server.reg().session_owner(evicted).unwrap().unwrap();
+        let blocked = owner.runtime().spawn(async move {
+            entered.send(()).unwrap();
+            let _ = gate.recv();
+        });
+        ready.await.unwrap();
+        let mut sweep = std::pin::pin!(server.reg().evict_idle_at(|| u64::MAX));
+        assert!(futures::poll!(&mut sweep).is_pending());
+        {
+            let hooks = HOOKS.lock().unwrap();
+            assert!(
+                !hooks
+                    .iter()
+                    .any(|(id, event, _)| id == evicted && *event == "shutdown")
+            );
+        }
+        release.send(()).unwrap();
+        blocked.await.unwrap();
+        sweep.await.unwrap();
+        assert!(server.reg().entry(evicted).is_err());
+        assert!(server.reg().entry(stopped).is_ok());
+
+        assert_eq!(daemon.request_stop().await.unwrap()["outcome"], "accepted");
+        daemon.lifecycle.stopped().await;
+        let hooks = HOOKS.lock().unwrap();
+        for id in [evicted, stopped] {
+            let (_, _, owner) = hooks
+                .iter()
+                .find(|(seen, event, _)| seen == id && *event == "open")
+                .unwrap();
+            assert!(hooks.iter().any(|(seen, event, thread)| seen == id
+                && *event == "shutdown"
+                && thread == owner));
+        }
+    })
+    .await
+    .expect("the idle sweep or stop did not settle");
+}
+
+#[tokio::test]
+async fn restore_waits_until_reload_has_removed_the_old_entry() {
+    let Some(fixture) = isolated_with_env(
+        "server::thread_tests::restore_waits_until_reload_has_removed_the_old_entry",
+        &[("FELAN_DAEMON_THREADS", "2")],
+    ) else {
+        return;
+    };
+    timeout(Duration::from_secs(30), async {
+        let (entered, closed) = oneshot::channel();
+        let (release, gate) = oneshot::channel();
+        *SHUTDOWN_GATE.lock().unwrap() = Some((entered, gate));
+        let server = Arc::new(
+            SessionServer::new(Arc::new(|_| None))
+                .with_session_extension(|_| Ok(Some(Box::new(GateShutdown)))),
+        );
+        let (daemon, mut peer) =
+            start_fixture(&fixture, "http://127.0.0.1:1/v1", server.clone()).await;
+        let (_, root) = peer
+            .call("sessions.create", json!({"cwd":fixture.0}), None)
+            .await;
+        let id = root["sessionId"].as_str().unwrap();
+        let registry = server.reg();
+        let old = registry.entry(id).unwrap();
+        let worker = registry.session_owner(id).unwrap().unwrap().runtime();
+        let reload = worker.spawn({
+            let registry = registry.clone();
+            let id = id.to_owned();
+            async move { registry.close_for_reload(&id).await }
+        });
+        closed.await.unwrap();
+        let (polled, waiting) = oneshot::channel();
+        let restore = worker.spawn({
+            let registry = registry.clone();
+            let id = id.to_owned();
+            async move {
+                let mut restore = std::pin::pin!(registry.restore(&id));
+                match futures::poll!(&mut restore) {
+                    std::task::Poll::Ready(result) => {
+                        polled.send(false).unwrap();
+                        result
+                    }
+                    std::task::Poll::Pending => {
+                        polled.send(true).unwrap();
+                        restore.await
+                    }
+                }
+            }
+        });
+        assert!(waiting.await.unwrap());
+        release.send(()).unwrap();
+        reload.await.unwrap().unwrap();
+        assert!(!Arc::ptr_eq(&old, &restore.await.unwrap().unwrap()));
+        drop(peer);
+        assert_eq!(daemon.request_stop().await.unwrap()["outcome"], "accepted");
+        daemon.lifecycle.stopped().await;
+    })
+    .await
+    .expect("reload and restore did not settle");
 }
 
 #[tokio::test]
