@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { ownProcesses } from '../own-processes.mjs';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,7 +41,8 @@ async function checkRunners() {
   const deadline = performance.now() + 45000;
   for (;;) {
     const processes = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8' });
-    const other = processes.split('\n').map(line => runner.exec(line)).find(match => match && Number(match[1]) !== process.pid);
+    const own = ownProcesses();
+    const other = processes.split('\n').map(line => runner.exec(line)).find(match => match && !own.has(Number(match[1])));
     if (!other && !existsSync('/tmp/felan-session-compare-m1')) return;
     assert(performance.now() < deadline, 'The shared comparison runtime is still in use');
     await sleep(1000);

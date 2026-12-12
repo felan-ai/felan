@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { ownProcesses } from '../own-processes.mjs';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -41,9 +42,10 @@ async function waitForComparisonSlot() {
   const runner = /^\s*(\d+)\s+(?:\S*\/)?(?:node|bash|sh)\s+(?:\S*\/)?(?:node|bash|sh)\s+(?:--?[^\s]+\s+)*(?:[^\s]*\/)?(?:migration\/tools\/(?:(?:session|cli|acp|tui)-compare\/run\.mjs|(?:verify|linux-check)\/run\.sh)|migration\/session-cases\/[^\s]*\.mjs)(?:\s|$)/u;
   assert(await until(() => {
     const ps = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8' });
+    const own = ownProcesses();
     return !ps.split('\n').some(line => {
       const match = runner.exec(line);
-      return match && Number(match[1]) !== process.pid;
+      return match && !own.has(Number(match[1]));
     }) && !existsSync('/tmp/felan-session-compare-m1');
   }, 20 * 60_000, 1000), 'Other comparisons did not finish in 20 minutes.');
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { ownProcesses } from '../own-processes.mjs';
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -162,7 +163,8 @@ async function waitForComparisonSlot() {
   const deadline = performance.now() + 45000;
   for (;;) {
     const processes = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8' });
-    const busy = processes.split('\n').map(line => runner.exec(line)).some(match => match && Number(match[1]) !== process.pid);
+    const own = ownProcesses();
+    const busy = processes.split('\n').map(line => runner.exec(line)).some(match => match && !own.has(Number(match[1])));
     if (!busy && !existsSync('/tmp/felan-session-compare-m1')) return;
     assert(performance.now() < deadline, 'The shared comparison runtime is still in use');
     await sleep(1000);

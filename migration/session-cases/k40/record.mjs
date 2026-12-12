@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { ownProcesses } from '../own-processes.mjs';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -42,9 +43,10 @@ async function until(label, read, timeout = 10000) {
 
 async function waitForComparisonSlot() {
   await until('other comparisons to finish', () => {
-    const ps = execFileSync('/bin/ps', ['-Aww', '-o', 'comm=,args='], { encoding: 'utf8' });
-    const runner = /^\s*\S*(?:node|bash)\s+.*migration\/tools\/(?:(?:session|cli|acp|tui)-compare\/run\.mjs|(?:verify|linux-check)\/run\.sh)(?:\s|$)/m;
-    return !runner.test(ps) && !existsSync('/tmp/felan-session-compare-m1');
+    const ps = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8' });
+    const runner = /^\s*(\d+)\s+\S*(?:node|bash)\s+.*migration\/tools\/(?:(?:session|cli|acp|tui)-compare\/run\.mjs|(?:verify|linux-check)\/run\.sh)(?:\s|$)/gm;
+    const own = ownProcesses();
+    return !Array.from(ps.matchAll(runner)).some(([, pid]) => !own.has(Number(pid))) && !existsSync('/tmp/felan-session-compare-m1');
   }, 90000);
 }
 
