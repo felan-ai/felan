@@ -96,6 +96,7 @@ export async function launch(fixture, binary, port, signal, { warmTools = true }
       client,
       identity,
       helloMs,
+      diagnostics: () => `${stderr}\n${diagnostic()}`,
       async stop() {
         process.kill(checkedPid(), 'SIGTERM');
         const exit = await bounded(monitor.done, 8000, 'Daemon stop');

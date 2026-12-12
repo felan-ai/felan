@@ -48,6 +48,21 @@ test('checks use a measured TypeScript recording, report drift, and count succes
   ]);
 });
 
+test('thread matrix checks against TypeScript and reports each prototype separately against the unchanged Rust build', () => {
+  const trials = ['typescript', 'baseline', 'rust-1', 'rust-4'].map((engine, i) => ({
+    ...trial(engine, [sample('hello', 100 - i * 10, i === 3 ? 'different' : 'ok')]), load: [9 + i, 3, 3],
+  }));
+  const checks = checkCases(trials);
+  assert.equal(checks.matched, 2);
+  assert.deepEqual(checks.differences.map(({ engine }) => engine), ['rust-4']);
+  const result = markdown({ threadMatrix: [1, 4], maxLoad: 14, summary: summarize(trials), checks, trials,
+    profiles: [], machine: {}, loadStart: [9], loadEnd: [12] });
+  assert.match(result, /Unchanged Rust .*Rust with 1 thread/);
+  assert.match(result, /Unchanged Rust .*Rust with 4 threads/);
+  assert.match(result, /m1\/rust-4\/active \| 12\.00/);
+  assert.match(result, /load limit: 14/);
+});
+
 test('comparison flags a changed setup and keeps metrics missing from either report', () => {
   const empty = { format: 1, checks: { differences: [] }, trials: [], profiles: [] };
   const before = { ...empty, machine: 'old', summary: summarize([trial('rust', [sample('hello', 12)])]) };

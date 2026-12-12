@@ -16,12 +16,14 @@ import { installSize } from './size.mjs';
 import { caseNames, create, exercise, full, makeFixtureProvider, makeIdleProvider, measureStream, smoke, streamWorkload } from './workloads.mjs';
 
 const help = 'Usage: node migration/tools/perf-compare/run.mjs --rust /absolute/path/to/release/felan-daemon [--out label] [--smoke]\n' +
-  '  [--paced-only [--pace shared|process|bytes|busy ...]] [--budget-seconds N [--resume]]';
+  '  [--paced-only [--pace shared|process|bytes|busy ...]] [--budget-seconds N [--resume]]\n' +
+  '  [--rust-baseline /absolute/path/to/unchanged/felan-daemon [--trials N]] [--max-load N]';
 const { values } = parseArgs({
   options: {
     rust: { type: 'string' }, out: { type: 'string' }, smoke: { type: 'boolean' }, help: { type: 'boolean' },
     'paced-only': { type: 'boolean' }, pace: { type: 'string', multiple: true },
     'budget-seconds': { type: 'string' }, resume: { type: 'boolean' },
+    'rust-baseline': { type: 'string' }, trials: { type: 'string' }, 'max-load': { type: 'string' },
   },
 });
 if (values.help) {
@@ -34,6 +36,15 @@ assert(values.rust?.startsWith('/'), help);
 const rust = realpathSync(values.rust), node = process.version, policy = values.smoke ? smoke : full;
 const pacedOnly = Boolean(values['paced-only']);
 const paces = values.pace ?? ['shared'];
+const baselinePath = values['rust-baseline'];
+assert(baselinePath === undefined || (baselinePath.startsWith('/') && !pacedOnly), '--rust-baseline needs an absolute path and active trials');
+const baseline = baselinePath === undefined ? undefined : realpathSync(baselinePath);
+const matrix = baseline === undefined ? undefined : [1, 2, 4, 8];
+assert(values.trials === undefined || (matrix && !values.smoke), '--trials requires a full Rust thread matrix');
+const repeats = values.smoke ? 1 : Number(values.trials ?? 10);
+assert(Number.isInteger(repeats) && repeats > 0, 'Expected a positive trial count');
+const maxLoad = Number(values['max-load'] ?? 4);
+assert(Number.isFinite(maxLoad) && maxLoad > 0, 'Expected a positive finite load limit');
 assert(pacedOnly || !values.pace, '--pace requires --paced-only');
 assert(paces.every((pace) => ['shared', 'process', 'bytes', 'busy'].includes(pace)), 'Unknown pacing mode');
 assert.equal(new Set(paces).size, paces.length, 'Duplicate pacing mode');
@@ -50,7 +61,6 @@ const out = join(base, label);
 if (!values.resume) mkdirSync(out, { mode: 0o700 });
 assert.equal(realpathSync(out), out, 'Result directory cannot be a symlink');
 
-const repeats = values.smoke ? 1 : 10;
 const idleMs = values.smoke ? 250 : 30_000;
 const idleConcurrency = 4;
 const controller = new AbortController(), { signal } = controller;
@@ -65,6 +75,8 @@ const initial = {
   started: new Date().toISOString(),
   smoke: Boolean(values.smoke),
   repeats,
+  ...(matrix && { threadMatrix: matrix, rustBaseline: binaryStamp(baseline) }),
+  ...(values['max-load'] !== undefined && { maxLoad }),
   pacedOnly,
   paces,
   nextStep: 0,
@@ -90,17 +102,19 @@ const reportFile = join(out, 'report.json');
 if (values.resume) assert(lstatSync(reportFile).isFile(), 'Expected a regular report file');
 const report = values.resume ? JSON.parse(readFileSync(reportFile, 'utf8')) : initial;
 if (values.resume) {
-  for (const key of ['format', 'sha', 'smoke', 'pacedOnly', 'paces', 'config', 'machine']) {
+  for (const key of ['format', 'sha', 'smoke', 'pacedOnly', 'paces', 'config', 'machine', 'repeats', 'threadMatrix', 'rustBaseline', 'maxLoad']) {
     assert(isDeepStrictEqual(report[key], initial[key]), `Cannot resume with different ${key}`);
   }
   assert(!report.finished, 'Cannot resume a finished run');
   assert(isDeepStrictEqual(report.rustBinary, binaryStamp()), 'Cannot resume with a different Rust binary');
 } else report.rustBinary = binaryStamp();
-function binaryStamp() {
-  const { size, mtimeMs } = statSync(rust);
+function binaryStamp(path = rust) {
+  const { size, mtimeMs } = statSync(path);
   return { size, mtimeMs };
 }
-const hosts = ['m1', 'packaged'], engines = ['typescript', 'rust'];
+const hosts = ['m1', 'packaged'];
+const engines = matrix ? ['typescript', 'baseline', ...matrix.map((n) => `rust-${n}`)] : ['typescript', 'rust'];
+const threadCounts = new Map(matrix?.map((n) => [`rust-${n}`, n]));
 const order = (round, list) => round % 2 ? [...list].reverse() : list;
 const atomic = (name, content) => {
   const tmp = join(out, `${name}.${process.pid}.tmp`);
@@ -139,7 +153,9 @@ async function run(host, engine, trial, pace, load) {
   try {
     fixture = isolate(host);
     fake = await makeFixtureProvider(fixture, host, policy, pacedOnly ? 'paced' : undefined, pace);
-    daemon = await launch(fixture, engine === 'rust' ? rust : undefined, fake.port, signal);
+    if (threadCounts.has(engine)) fixture.env.FELAN_DAEMON_THREADS = String(threadCounts.get(engine));
+    const binary = engine === 'typescript' ? undefined : engine === 'baseline' ? baseline : rust;
+    daemon = await launch(fixture, binary, fake.port, signal);
     const record = makeRecord(row, fixture);
     const context = { fixture, fake, daemon, config: policy, signal, pace };
     if (pacedOnly) {
@@ -295,11 +311,12 @@ function schedule() {
   for (let trial = 0; trial <= repeats; trial++) {
     for (const pace of order(trial, paces)) {
       for (const host of order(trial, hosts)) {
-        for (const engine of order(trial, engines)) steps.push({ kind: 'active', pace, host, engine, trial });
+        const roundEngines = matrix ? engines.map((_, i) => engines[(i + trial) % engines.length]) : order(trial, engines);
+        for (const engine of roundEngines) steps.push({ kind: 'active', pace, host, engine, trial });
       }
     }
   }
-  if (!pacedOnly) {
+  if (!pacedOnly && !matrix) {
     if (!values.smoke) {
       for (const host of hosts) {
         for (const name of ['long', 'concurrent-16']) steps.push({ kind: 'profile', host, name });
@@ -310,8 +327,9 @@ function schedule() {
   return steps;
 }
 
-const slotHeld = () => execFileSync('/bin/ps', ['-axww', '-o', 'command='], { encoding: 'utf8', timeout: 5000 })
-  .split('\n').some((command) => /(?:^|\s)(?:[^\s]+\/)?(?:(?:session|cli|acp|tui)-compare\/run\.mjs|verify\/run\.sh|linux-check\/run\.sh)(?:\s|$)/.test(command));
+const slotHeld = () => execFileSync('/bin/ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8', timeout: 5000 })
+  .split('\n').some((row) => Number(row.trimStart().split(/\s+/, 1)[0]) !== process.pid &&
+    /(?:^|\s)(?:[^\s]+\/)?(?:(?:session|cli|acp|tui)-compare\/run\.mjs|perf-compare\/(?:run|stress)\.mjs|verify\/run\.sh|linux-check\/run\.sh)(?:\s|$)/.test(row));
 const readLoad = () => execFileSync('/usr/sbin/sysctl', ['-n', 'vm.loadavg'], { encoding: 'utf8', timeout: 5000 })
   .trim().slice(1, -1).trim().split(/\s+/).map(Number);
 async function quietLoad(latestStart) {
@@ -321,9 +339,9 @@ async function quietLoad(latestStart) {
     signal.throwIfAborted();
     const load = readLoad();
     const busy = slotHeld();
-    if (!busy && load[0] <= 4) return load;
+    if (!busy && load[0] <= maxLoad) return load;
     if (!announced) {
-      console.log(`Waiting for ${busy ? 'the comparison slot' : `load ${load[0].toFixed(2)} to drop to 4`}`);
+      console.log(`Waiting for ${busy ? 'the comparison slot' : `load ${load[0].toFixed(2)} to drop to ${maxLoad}`}`);
       announced = true;
     }
     assert(performance.now() < waitUntil, 'The machine did not become quiet within 20 minutes');
@@ -332,7 +350,7 @@ async function quietLoad(latestStart) {
 }
 
 try {
-  if (!pacedOnly && !report.size && !report.sizeError) {
+  if (!pacedOnly && !matrix && !report.size && !report.sizeError) {
     try {
       report.size = installSize(rust);
     } catch (error) {

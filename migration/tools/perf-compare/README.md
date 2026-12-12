@@ -22,6 +22,10 @@ The command writes `report.json`, `report.md`, and four gzip-compressed Apple sa
 
 The runner checks `sysctl -n vm.loadavg` before each trial, profile, or idle round. It waits while the one-minute load is above 4 or another comparison tool holds the slot. The report lists each measured trial's starting load. To split a long run across bounded foreground commands, set `--out label --budget-seconds 105`. When the runner pauses, repeat the same command with `--resume`. The budget stops the runner from starting another step. It does not interrupt an active fixture.
 
+For the root-thread experiment, pass `--rust-baseline /absolute/path/to/unchanged/felan-daemon` and point `--rust` at the prototype. The runner rotates TypeScript, the unchanged Rust build and the prototype at 1, 2, 4 and 8 threads within each host and trial. It keeps the active workloads and skips idle, install size and profiles. `--trials N` changes the number of measured trials without shrinking any workload.
+
+If a busy machine prevents a run at the default load limit of 4, set `--max-load N` to a higher one-minute load limit. Keep the same value when resuming. Each trial still records its actual starting load. A higher limit does not bypass the comparison slot.
+
 The [initial numbers](first-run/report.md) were collected while other builds ran. [The JSON](first-run/report.json) records the TypeScript outcomes, raw trials, and profiling summaries used in that table.
 
 The [numbers after the two performance units](after-pf2/report.md) are from 2026-12-04, commit `94fe35db`, at a load average of about 6. Of 74 time, CPU and memory metrics on the two hosts the Rust daemon is better on 69, within 3 percent on 2 and worse on 3. `sessions.list` takes 0.34 ms against 0.26 ms on the packaged host and 0.32 against 0.30 ms on the three-extension host. The wall time of the long stream on the three-extension host is 4.8 percent longer.

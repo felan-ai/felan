@@ -56,7 +56,7 @@ export function checkCases(trials) {
               reason: !Object.hasOwn(references, key) ? 'No successful TypeScript recording' : 'Outcome differs from TypeScript',
               actual: row.check,
             });
-          } else if (trial.engine === 'rust') matched++;
+          } else if (trial.engine !== 'typescript') matched++;
         }
       }
     }
@@ -125,14 +125,29 @@ export function markdown(report) {
     'Frame counts are separate observations. Stream checks require contiguous offsets and identical complete text, not identical frame boundaries.',
     'Paced stream wall time ends at the later of run idle and message completion. Provider-to-client timings use the socket receipt of the chunk that completes the frame.',
     '',
-    table(
-      summary.filter((row) => row.engine === 'typescript'),
-      summary.filter((row) => row.engine === 'rust'),
-      (row) => `${groupName(row)}/${row.name}`,
-      'TypeScript',
-      'Rust',
-    ),
-    '',
+    ...(report.threadMatrix ? [
+      `Configured one-minute load limit: ${report.maxLoad ?? 4}.`,
+      '',
+      ...report.threadMatrix.flatMap((threads) => [
+        table(
+          summary.filter((row) => row.engine === 'baseline'),
+          summary.filter((row) => row.engine === `rust-${threads}`),
+          (row) => `${groupName(row)}/${row.name}`,
+          'Unchanged Rust',
+          `Rust with ${threads} ${threads === 1 ? 'thread' : 'threads'}`,
+        ),
+        '',
+      ]),
+    ] : [
+      table(
+        summary.filter((row) => row.engine === 'typescript'),
+        summary.filter((row) => row.engine === 'rust'),
+        (row) => `${groupName(row)}/${row.name}`,
+        'TypeScript',
+        'Rust',
+      ),
+      '',
+    ]),
     ...trialLoads(trials),
     '## Install size',
     '',

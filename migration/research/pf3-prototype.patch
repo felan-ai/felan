@@ -1,0 +1,640 @@
+diff --git a/crates/felan-daemon/src/admission.rs b/crates/felan-daemon/src/admission.rs
+index 0d0f57b8..1379f0b5 100644
+--- a/crates/felan-daemon/src/admission.rs
++++ b/crates/felan-daemon/src/admission.rs
+@@ -150,6 +150,7 @@ impl Default for Options {
+         }
+     }
+ }
++#[derive(Clone)]
+ pub struct Command {
+     pub request: Value,
+     id: String,
+@@ -189,13 +190,21 @@ impl From<Error> for HandlerError {
+         Self::Failed(e)
+     }
+ }
+-pub struct Outcome(BoxFuture<'static, Result<Value>>);
++pub struct Outcome(BoxFuture<'static, Result<Value>>, bool);
+ impl Outcome {
+     pub fn ready(v: Value) -> Self {
+-        Self::pending(async { Ok(v) })
++        Self(Box::pin(async { Ok(v) }), false)
+     }
+     pub fn pending(f: impl Future<Output = Result<Value>> + Send + 'static) -> Self {
+-        Self(Box::pin(f))
++        Self(Box::pin(f), true)
++    }
++    #[cfg(unix)]
++    pub(crate) fn on_thread(self, thread: tokio::runtime::Handle) -> Self {
++        if self.1 {
++            Self::pending(async move { crate::session_threads::on(&thread, self.0).await })
++        } else {
++            self
++        }
+     }
+ }
+ pub type Handler = Box<
+diff --git a/crates/felan-daemon/src/commands.rs b/crates/felan-daemon/src/commands.rs
+index 5e110dc6..0776971a 100644
+--- a/crates/felan-daemon/src/commands.rs
++++ b/crates/felan-daemon/src/commands.rs
+@@ -169,6 +169,36 @@ impl Registry {
+         signal: felan_models::CancellationToken,
+         response_sent: oneshot::Receiver<()>,
+         remote: Option<RemoteRequest>,
++    ) -> Handler {
++        if self.session_threads.is_none() {
++            return self.session_handler(origin, client, kinds, signal, response_sent, remote);
++        }
++        let r = self.clone();
++        let handler = self.session_handler(origin, client, kinds, signal, response_sent, remote);
++        Box::new(move |cmd| {
++            Box::pin(async move {
++                let session = cmd.request["session"].as_str().unwrap_or_default();
++                if let Some(thread) = r.session_thread(session)? {
++                    let cmd = cmd.clone();
++                    let outcome =
++                        crate::session_threads::on(&thread, async move { handler(&cmd).await })
++                            .await?;
++                    Ok(outcome.on_thread(thread))
++                } else {
++                    handler(cmd).await
++                }
++            })
++        })
++    }
++
++    fn session_handler(
++        self: &Arc<Self>,
++        origin: Value,
++        client: String,
++        kinds: Vec<&'static str>,
++        signal: felan_models::CancellationToken,
++        response_sent: oneshot::Receiver<()>,
++        remote: Option<RemoteRequest>,
+     ) -> Handler {
+         let r = self.clone();
+         Box::new(move |cmd| {
+diff --git a/crates/felan-daemon/src/lib.rs b/crates/felan-daemon/src/lib.rs
+index 0f930f4b..6cf03ef5 100644
+--- a/crates/felan-daemon/src/lib.rs
++++ b/crates/felan-daemon/src/lib.rs
+@@ -70,6 +70,8 @@ mod session_management;
+ #[cfg(unix)]
+ pub mod session_services;
+ #[cfg(unix)]
++mod session_threads;
++#[cfg(unix)]
+ mod session_tree;
+ #[cfg(unix)]
+ mod shell;
+diff --git a/crates/felan-daemon/src/registry.rs b/crates/felan-daemon/src/registry.rs
+index a76107bf..605bcb8b 100644
+--- a/crates/felan-daemon/src/registry.rs
++++ b/crates/felan-daemon/src/registry.rs
+@@ -261,6 +261,7 @@ pub(crate) struct Registry {
+     pub projector: Option<Arc<crate::projection::Projector>>,
+     pub entries: Mutex<Entries>,
+     pub opening: tokio::sync::Mutex<()>,
++    pub(crate) session_threads: Option<crate::session_threads::SessionThreads>,
+     pub policy_lane: Mutex<()>,
+     pub draining: AtomicBool,
+     pub stopping: AtomicBool,
+@@ -294,6 +295,7 @@ impl Registry {
+             .into(),
+             recovery: Mutex::new(recovery),
+             opening: Default::default(),
++            session_threads: crate::session_threads::SessionThreads::from_env()?,
+             policy_lane: Default::default(),
+             processes: Default::default(),
+             process_adapter,
+@@ -316,6 +318,19 @@ impl Registry {
+             host_workers: Default::default(),
+         })
+     }
++    pub(crate) fn session_thread(&self, id: &str) -> Result<Option<tokio::runtime::Handle>> {
++        let Some(threads) = &self.session_threads else {
++            return Ok(None);
++        };
++        if id.is_empty() {
++            return Ok(None);
++        }
++        if let Ok(entry) = self.entry(id) {
++            return Ok(threads.remote(entry.process_runtime.root_session()));
++        }
++        let row = self.input.store.lock().unwrap().find_session_metadata(id)?;
++        Ok(threads.remote(row.as_ref().and_then(|r| r["root"].as_str()).unwrap_or(id)))
++    }
+     pub fn entry(&self, id: &str) -> Result<Arc<Entry>> {
+         self.entries
+             .lock()
+diff --git a/crates/felan-daemon/src/run_hold.rs b/crates/felan-daemon/src/run_hold.rs
+index b4b25076..59fdfa70 100644
+--- a/crates/felan-daemon/src/run_hold.rs
++++ b/crates/felan-daemon/src/run_hold.rs
+@@ -152,6 +152,18 @@ impl Registry {
+         Ok(())
+     }
+     async fn restore_run(self: &Arc<Self>, record: &Value) -> Result<()> {
++        if let Some(thread) = self.session_thread(record["session"].as_str().unwrap())? {
++            let registry = self.clone();
++            let record = record.clone();
++            return crate::session_threads::on(&thread, async move {
++                registry.restore_run_here(&record).await
++            })
++            .await;
++        }
++        self.restore_run_here(record).await
++    }
++
++    async fn restore_run_here(self: &Arc<Self>, record: &Value) -> Result<()> {
+         if self.draining.load(Ordering::Acquire) {
+             return Err(reject("busy"));
+         }
+diff --git a/crates/felan-daemon/src/server.rs b/crates/felan-daemon/src/server.rs
+index ce1c23b2..d36291b1 100644
+--- a/crates/felan-daemon/src/server.rs
++++ b/crates/felan-daemon/src/server.rs
+@@ -96,12 +96,14 @@ mod local {
+             self
+         }
+     }
++    #[derive(Clone)]
+     struct Client {
+         id: String,
+         kind: Option<String>,
+         native: bool,
+         ui_actions: bool,
+         header: Option<Value>,
++        response_queued: bool,
+         kinds: Vec<&'static str>,
+         attachments: HashMap<String, String>,
+         out: Sender,
+@@ -183,6 +185,79 @@ mod local {
+                 })
+             })
+         }
++        async fn attach(self: &Arc<Self>, req: &Value, client: &mut Client) -> Result<Value> {
++            let sid = req["session"].as_str().unwrap_or_default();
++            let params = &req["params"];
++            let require_strict = params["requirePolicy"] == "acp-strict";
++            let e = self
++                .restore_from(
++                    sid,
++                    params["sessionDir"].as_str().map(std::path::Path::new),
++                    require_strict,
++                )
++                .await?;
++            let _policy = self.policy_lane.lock().unwrap();
++            if client.out.closed.is_cancelled() {
++                return Err(reject("unavailable"));
++            }
++            let root = self.input.store.lock().unwrap().session_metadata(sid)?["root"]
++                .as_str()
++                .ok_or_else(|| reject("invalid_request"))?
++                .to_owned();
++            if require_strict {
++                self.set_tree_policy(&root, "acp-strict")?;
++            }
++            // Nothing may await from here to the insertion of the attachment. A frame published in
++            // between would be in neither the snapshot nor this client's stream.
++            let snapshot = e.projection.with_state(|p, v, s| {
++                let pending = s
++                    .interactions()?
++                    .into_iter()
++                    .filter(|i| {
++                        i["scope"]["session"] == sid
++                            && matches!(i["state"].as_str(), Some("waiting" | "deferred"))
++                    })
++                    .map(|i| (*i).clone())
++                    .collect::<Vec<_>>();
++                let children = s.session_metadatas()?.into_iter().filter(|row| row["parent"] == sid && row.get("deletedAt").is_none()).map(|r| json!({"session":r["id"],"parent":sid,"root":r["root"],"title":r["title"],"state":r["state"],"run":r["run"]})).collect::<Vec<_>>();
++                p.snapshot(
++                    v,
++                    s,
++                    &json!({"children":children,"processes":self.processes.views(&s.resources(s.session_metadata(sid)?["root"].as_str())?),"interactions":pending}),
++                )
++            })?;
++            // The snapshot covers every frame queued so far, so those go to the earlier attachments only.
++            if let Err(error) = e.publish_queued() {
++                self.fenced.store(true, Ordering::Release);
++                return Err(error);
++            }
++            let id = uuid::Uuid::new_v4().to_string();
++            let replaced = client.attachments.insert(sid.into(), id.clone());
++            if let Some(old) = &replaced {
++                self.broker.detached(old);
++            }
++            let seq = if client.native {
++                client.header = e
++                    .engine
++                    .read_transcript(|t| t.header().map(|h| super::native::frame(sid, 0, h)));
++                Some(u64::from(client.header.is_some()))
++            } else {
++                None
++            };
++            e.attachments
++                .attach(id.clone(), client.out.clone(), seq, replaced.as_deref());
++            let acp =
++                (client.kind.as_deref() == Some("acp")).then(|| crate::broker::AcpAttachment {
++                    root,
++                    session: sid.into(),
++                });
++            self.broker.attached(id.clone(), client.kinds.clone(), acp);
++            self.clients_changed(&mut self.input.store.lock().unwrap())?;
++            Ok(accepted(
++                req,
++                json!({"attachmentId":id,"snapshot":snapshot}),
++            ))
++        }
+         async fn receive(
+             self: &Arc<Self>,
+             raw: &Value,
+@@ -421,76 +496,31 @@ mod local {
+                 }
+                 "attach" => {
+                     check(&params["expected"])?;
+-                    let require_strict = params["requirePolicy"] == "acp-strict";
+-                    let e = self
+-                        .restore_from(
+-                            sid,
+-                            params["sessionDir"].as_str().map(std::path::Path::new),
+-                            require_strict,
+-                        )
++                    if let Some(thread) = self.session_thread(sid)? {
++                        let r = self.clone();
++                        let mut state = client.clone();
++                        let (state, result) = crate::session_threads::on(&thread, async move {
++                            let mut result = r.attach(&req, &mut state).await;
++                            if let Ok(frame) = &result {
++                                state.response_queued = true;
++                                result = state.out.send(frame).and_then(|()| {
++                                    if let Some(header) = state.header.take() {
++                                        state.out.send(&header)?;
++                                    }
++                                    Ok(frame.clone())
++                                });
++                                if result.is_err() {
++                                    state.out.closed.cancel();
++                                }
++                            }
++                            Ok::<_, crate::Error>((state, result))
++                        })
+                         .await?;
+-                    let _policy = self.policy_lane.lock().unwrap();
+-                    if client.out.closed.is_cancelled() {
+-                        return Err(reject("unavailable"));
+-                    }
+-                    let root = self.input.store.lock().unwrap().session_metadata(sid)?["root"]
+-                        .as_str()
+-                        .ok_or_else(|| reject("invalid_request"))?
+-                        .to_owned();
+-                    if require_strict {
+-                        self.set_tree_policy(&root, "acp-strict")?;
+-                    }
+-                    // Nothing may await from here to the insertion of the attachment. A frame published in
+-                    // between would be in neither the snapshot nor this client's stream.
+-                    let snapshot = e.projection.with_state(|p, v, s| {
+-                        let pending = s
+-                            .interactions()?
+-                            .into_iter()
+-                            .filter(|i| {
+-                                i["scope"]["session"] == sid
+-                                    && matches!(i["state"].as_str(), Some("waiting" | "deferred"))
+-                            })
+-                            .map(|i| (*i).clone())
+-                            .collect::<Vec<_>>();
+-                        let children = s.session_metadatas()?.into_iter().filter(|row| row["parent"] == sid && row.get("deletedAt").is_none()).map(|r| json!({"session":r["id"],"parent":sid,"root":r["root"],"title":r["title"],"state":r["state"],"run":r["run"]})).collect::<Vec<_>>();
+-                        p.snapshot(
+-                            v,
+-                            s,
+-                            &json!({"children":children,"processes":self.processes.views(&s.resources(s.session_metadata(sid)?["root"].as_str())?),"interactions":pending}),
+-                        )
+-                    })?;
+-                    // The snapshot covers every frame queued so far, so those go to the earlier attachments only.
+-                    if let Err(error) = e.publish_queued() {
+-                        self.fenced.store(true, Ordering::Release);
+-                        return Err(error);
+-                    }
+-                    let id = uuid::Uuid::new_v4().to_string();
+-                    let replaced = client.attachments.insert(sid.into(), id.clone());
+-                    if let Some(old) = &replaced {
+-                        self.broker.detached(old);
+-                    }
+-                    let seq = if client.native {
+-                        client.header = e.engine.read_transcript(|t| {
+-                            t.header().map(|h| super::native::frame(sid, 0, h))
+-                        });
+-                        Some(u64::from(client.header.is_some()))
++                        *client = state;
++                        result
+                     } else {
+-                        None
+-                    };
+-                    e.attachments
+-                        .attach(id.clone(), client.out.clone(), seq, replaced.as_deref());
+-                    let acp = (client.kind.as_deref() == Some("acp")).then(|| {
+-                        crate::broker::AcpAttachment {
+-                            root,
+-                            session: sid.into(),
+-                        }
+-                    });
+-                    self.broker.attached(id.clone(), client.kinds.clone(), acp);
+-                    self.clients_changed(&mut self.input.store.lock().unwrap())?;
+-                    Ok(accepted(
+-                        &req,
+-                        json!({"attachmentId":id,"snapshot":snapshot}),
+-                    ))
++                        self.attach(&req, client).await
++                    }
+                 }
+                 "detach" => {
+                     let Some(id) = client.attachments.get(sid) else {
+@@ -657,6 +687,7 @@ mod local {
+                 native: false,
+                 ui_actions: false,
+                 header: None,
++                response_queued: false,
+                 kinds: vec![],
+                 attachments: HashMap::new(),
+                 out,
+@@ -701,7 +732,9 @@ mod local {
+                     let v = response.unwrap_or_else(|e| {
+                         crate::admission::failure(raw["id"].as_str().unwrap(), &e)
+                     });
+-                    let sent = if matches!(raw["op"].as_str(), Some("host.stop" | "host.restart")) {
++                    let sent = if std::mem::take(&mut client.response_queued) {
++                        Ok(())
++                    } else if matches!(raw["op"].as_str(), Some("host.stop" | "host.restart")) {
+                         let sent = client.out.send_and_flush(&v).await;
+                         lc.after_response(raw["id"].as_str().unwrap(), v["outcome"] == "accepted");
+                         sent
+diff --git a/crates/felan-daemon/src/session_lifecycle.rs b/crates/felan-daemon/src/session_lifecycle.rs
+index 0d2e3d7a..29051b1d 100644
+--- a/crates/felan-daemon/src/session_lifecycle.rs
++++ b/crates/felan-daemon/src/session_lifecycle.rs
+@@ -2,7 +2,8 @@ use crate::{
+     Error, Result,
+     projection::{CatalogInputs, LiveProjection, SessionView, ViewReader},
+     provider::{
+-        EnvironmentRequest, SESSION_RUNTIME, Service, SessionCompositionRequest, SessionInputs,
++        EnvironmentRequest, SESSION_RUNTIME, Service, SessionCompositionRequest,
++        SessionEnvironment, SessionInputs, SessionRuntimeProvider,
+     },
+     registry::{Entry, Registry},
+     session_services::{OpeningActions, ports},
+@@ -188,6 +189,29 @@ pub(crate) enum OpenTarget<'a> {
+     },
+     Import(&'a crate::admission::Command),
+ }
++enum Activation {
++    New,
++    Child(Value),
++    Resume {
++        registered: bool,
++        execution_instructions: bool,
++    },
++    Copy(String),
++    Import,
++}
++struct PreparedOpen {
++    provider: Arc<dyn SessionRuntimeProvider>,
++    env: Arc<SessionEnvironment>,
++    cwd: PathBuf,
++    packages: Vec<String>,
++    overrides: Vec<Value>,
++    transcript: Transcript,
++    identity: felan_extension::services::SessionRef,
++    path: PathBuf,
++    activation: Activation,
++    params: Value,
++    execution: Option<Value>,
++}
+ impl Registry {
+     pub(crate) async fn create_with_id(
+         self: &Arc<Self>,
+@@ -442,7 +466,6 @@ impl Registry {
+             OpenTarget::Child(child) => Some(child),
+             _ => retained.as_ref(),
+         };
+-        let execution = lineage.and_then(|row| row.get("execution"));
+         if matches!(
+             source,
+             OpenTarget::New(_) | OpenTarget::Child(_) | OpenTarget::Copy { before: None, .. }
+@@ -562,6 +585,69 @@ impl Registry {
+             felan_store::sync_owned_directory(owner, path.parent().unwrap())?;
+             transcript.set_session_file(&path)?;
+         }
++        let activation = match source {
++            OpenTarget::New(_) => Activation::New,
++            OpenTarget::Child(child) => Activation::Child(child.clone()),
++            OpenTarget::Resume {
++                registered,
++                execution_instructions,
++                ..
++            } => Activation::Resume {
++                registered,
++                execution_instructions,
++            },
++            OpenTarget::Copy { session, .. } => Activation::Copy(session.into()),
++            OpenTarget::Import(_) => Activation::Import,
++        };
++        let thread = self
++            .session_threads
++            .as_ref()
++            .and_then(|t| t.remote(&identity.root));
++        let prepared = PreparedOpen {
++            provider: provider.clone(),
++            env,
++            cwd,
++            packages,
++            overrides,
++            transcript,
++            identity,
++            path,
++            activation,
++            params: params.clone(),
++            execution: lineage.and_then(|row| row.get("execution")).cloned(),
++        };
++        if let Some(thread) = thread {
++            let registry = self.clone();
++            crate::session_threads::on(
++                &thread,
++                async move { registry.activate_session(prepared).await },
++            )
++            .await
++        } else {
++            self.activate_session(prepared).await
++        }
++    }
++
++    async fn activate_session(self: &Arc<Self>, prepared: PreparedOpen) -> Result<String> {
++        let PreparedOpen {
++            provider,
++            env,
++            cwd,
++            packages,
++            overrides,
++            transcript,
++            identity,
++            path,
++            activation,
++            params,
++            execution,
++        } = prepared;
++        let source = &activation;
++        let params = &params;
++        let execution = execution.as_ref();
++        let owner = &self.input.owner;
++        let dir = owner.target().agent_dir();
++        let id = identity.id.clone();
+         let user_skill_dir = env.home_dir.join(".agents/skills");
+         let project_skill_dir = env.cwd.join(".agents/skills");
+         let comp = provider
+@@ -616,12 +702,12 @@ impl Registry {
+                 entry: slot.clone(),
+                 session: id.clone(),
+             });
+-            let restored = matches!(source, OpenTarget::Resume { registered: true, .. });
++            let restored = matches!(source, Activation::Resume { registered: true, .. });
+             let mut opts = SessionOptions::new(runtime.clone(), transcript, models.clone());
+             opts.settings = crate::configuration::read_engine_settings(&dir.join("settings.json"))?;
+             let session_extension = self.session_extension
+                 .map(|create| create(&opts.settings)).transpose()?.flatten();
+-            let restoring_ui = matches!(source, OpenTarget::Resume { .. })
++            let restoring_ui = matches!(source, Activation::Resume { .. })
+                 .then(|| crate::context_ui::RestoringUi::new(port.clone(), !restored && session_extension.is_none()));
+             let callbacks: Arc<dyn crate::ui_vocabulary::UiCallbacks> = match &restoring_ui {
+                 Some(ui) => ui.clone(),
+@@ -664,10 +750,10 @@ impl Registry {
+             if let Some(s) = params["instructions"].as_str().or(params["profile"]["instructions"].as_str()) {
+                 opts.append_system_prompt.push(s.into());
+             }
+-            if matches!(source, OpenTarget::Child(_) | OpenTarget::Resume { execution_instructions: true, .. }) {
++            if matches!(source, Activation::Child(_) | Activation::Resume { execution_instructions: true, .. }) {
+                 opts.child_instructions = execution.and_then(|v| v["request"]["appendSystemPrompt"].as_str()).filter(|s| !s.is_empty()).map(str::to_owned);
+             }
+-            if let OpenTarget::Child(child) = source {
++            if let Activation::Child(child) = source {
+                 opts.initial_name = child["execution"]["request"]["description"].as_str().map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "));
+             }
+             let overrides = comp
+@@ -829,7 +915,7 @@ impl Registry {
+             });
+             let view = reader(&engine)?;
+             let branch = view.leaf.as_deref().unwrap_or(&id);
+-            if matches!(source,OpenTarget::Resume{registered:true,..}) {
++            if matches!(source,Activation::Resume{registered:true,..}) {
+                 self.input
+                     .store
+                     .lock()
+@@ -837,15 +923,15 @@ impl Registry {
+                     .update_session(&id, json!({"residency":"warm"}))?;
+             } else {
+                 let mut row = json!({"id":id,"root":identity.root});
+-                if let OpenTarget::Child(child) = source {
++                if let Activation::Child(child) = source {
+                     row["parent"] = child["parent"].clone();
+                     row["execution"] = child["execution"].clone();
+                 }
+                 let _policy = self.policy_lane.lock().unwrap();
+                 let mut s = self.input.store.lock().unwrap();
+                 let policy = match source {
+-                    OpenTarget::Child(_) => s.session_metadata(&identity.root)?["policy"].clone(),
+-                    OpenTarget::Copy { session, .. } => s.session_metadata(session)?["policy"].clone(),
++                    Activation::Child(_) => s.session_metadata(&identity.root)?["policy"].clone(),
++                    Activation::Copy(session) => s.session_metadata(session)?["policy"].clone(),
+                     _ => json!({"effective":crate::execution_policy::initial_mode(params),"generation":0}),
+                 };
+                 let mut fields = json!({
+@@ -855,7 +941,7 @@ impl Registry {
+                     "branch":branch,"observedTip":view.entries.last().map_or_else(||json!(id),|r|r["id"].clone()),
+                     "model":view.model,"thinking":view.thinking
+                 });
+-                if !matches!(source, OpenTarget::New(_)) {
++                if !matches!(source, Activation::New) {
+                     fields.as_object_mut().unwrap().shift_remove("draft");
+                 }
+                 row.as_object_mut().unwrap().extend(std::mem::take(fields.as_object_mut().unwrap()));
+diff --git a/crates/felan-daemon/src/session_threads.rs b/crates/felan-daemon/src/session_threads.rs
+new file mode 100644
+index 00000000..efea0079
+--- /dev/null
++++ b/crates/felan-daemon/src/session_threads.rs
+@@ -0,0 +1,75 @@
++use crate::{Error, Result};
++use std::{
++    cell::Cell,
++    future::Future,
++    hash::{DefaultHasher, Hash, Hasher},
++};
++use tokio::runtime::{Builder, Handle};
++use tokio::sync::watch;
++
++thread_local! {
++    static LANE: Cell<Option<usize>> = const { Cell::new(None) };
++}
++
++pub(crate) struct SessionThreads {
++    workers: Vec<Handle>,
++    _stop: watch::Sender<()>,
++}
++impl SessionThreads {
++    pub(crate) fn from_env() -> Result<Option<Self>> {
++        let count = match std::env::var("FELAN_DAEMON_THREADS") {
++            Err(std::env::VarError::NotPresent) => return Ok(None),
++            value => value
++                .ok()
++                .and_then(|v| v.parse::<usize>().ok())
++                .filter(|n| (1..=64).contains(n))
++                .ok_or_else(|| {
++                    Error::new(
++                        "unavailable",
++                        "FELAN_DAEMON_THREADS must be between 1 and 64.",
++                    )
++                })?,
++        };
++        if count == 1 {
++            return Ok(None);
++        }
++        let (stop, rx) = watch::channel(());
++        let mut workers = Vec::with_capacity(count);
++        for lane in 0..count {
++            let runtime = Builder::new_current_thread().enable_all().build()?;
++            workers.push(runtime.handle().clone());
++            let mut rx = rx.clone();
++            std::thread::Builder::new()
++                .name(format!("felan-root-{lane}"))
++                .spawn(move || {
++                    LANE.set(Some(lane));
++                    runtime.block_on(rx.changed()).ok();
++                })?;
++        }
++        Ok(Some(Self {
++            workers,
++            _stop: stop,
++        }))
++    }
++
++    pub(crate) fn remote(&self, root: &str) -> Option<Handle> {
++        let mut hash = DefaultHasher::new();
++        root.hash(&mut hash);
++        let lane = (hash.finish() % self.workers.len() as u64) as usize;
++        (LANE.get() != Some(lane)).then(|| self.workers[lane].clone())
++    }
++}
++
++pub(crate) async fn on<T, E>(
++    handle: &Handle,
++    future: impl Future<Output = std::result::Result<T, E>> + Send + 'static,
++) -> std::result::Result<T, E>
++where
++    T: Send + 'static,
++    E: From<Error> + Send + 'static,
++{
++    handle
++        .spawn(future)
++        .await
++        .map_err(|e| Error::new("unavailable", format!("Session thread stopped: {e}")))?
++}
