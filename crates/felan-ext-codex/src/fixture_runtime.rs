@@ -3,12 +3,23 @@ use felan_runtime::*;
 use serde_json::Value;
 use std::{
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
 };
+#[derive(Default)]
+pub(super) struct WriteGate {
+    pub started: tokio::sync::Notify,
+    pub release: tokio::sync::Notify,
+}
+
 pub(super) struct Runtime {
     pub host: HostAgentRuntime,
     pub faults: Value,
     pub writes: Mutex<Vec<(PathBuf, bool)>>,
+    pub mkdir_called: AtomicBool,
+    pub write_gate: Option<Arc<WriteGate>>,
 }
 #[async_trait]
 impl AgentRuntime for Runtime {
@@ -38,12 +49,17 @@ impl AgentRuntime for Runtime {
         if p.to_str() == self.faults["write"].as_str() {
             return Err(Error::message("fixture write failed"));
         }
+        if let Some(gate) = &self.write_gate {
+            gate.started.notify_one();
+            gate.release.notified().await;
+        }
         self.host.write_file(p, b, o).await
     }
     async fn list_files(&self, _: &Path, _: &ListFilesOptions) -> Result<Vec<PathBuf>> {
         unreachable!()
     }
     async fn mkdir(&self, p: &Path, r: bool) -> Result<()> {
+        self.mkdir_called.store(true, Ordering::Relaxed);
         self.host.mkdir(p, r).await
     }
     async fn remove(&self, p: &Path, r: bool) -> Result<()> {

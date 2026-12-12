@@ -12,7 +12,7 @@ use felan_extension::{hooks::*, *};
 use felan_models::Model;
 use felan_runtime::AgentRuntime;
 use felan_runtime::{CancellationToken, HostAgentRuntime, HostAgentRuntimeOptions};
-use runtime::{NoticeWriteGate, Runtime};
+use runtime::{Runtime, WriteGate};
 use serde_json::{Value, json};
 use std::{
     io::Write,
@@ -113,7 +113,7 @@ impl HostActions for Host {
     }
 }
 struct Fixture {
-    _dir: TempDir,
+    _dir: Arc<TempDir>,
     rt: Arc<Runtime>,
     ui: TestUi,
     r: Runner,
@@ -125,11 +125,14 @@ impl Fixture {
             .prefix("felan-bash-port-")
             .tempdir_in("/tmp")
             .unwrap();
+        Self::load(Arc::new(dir)).await
+    }
+    async fn load(dir: Arc<TempDir>) -> Self {
         let root = dir.path().canonicalize().unwrap();
         let cwd = root.join("workspace");
-        std::fs::create_dir(&cwd).unwrap();
+        std::fs::create_dir_all(&cwd).unwrap();
         for name in ["session", "agent"] {
-            std::fs::create_dir(dir.path().join(name)).unwrap();
+            std::fs::create_dir_all(dir.path().join(name)).unwrap();
         }
         let rt = Arc::new(Runtime::new(
             HostAgentRuntime::new(
@@ -798,6 +801,61 @@ fn fixed(n: usize) -> String {
 fn record(n: usize) -> Value {
     json!({"id":fixed(n),"info":{"command":format!("command {n}"),"cwd":"$cwd","startedAt":100+n,"updatedAt":200+n,"completedAt":200+n,"status":"completed","exitCode":0}})
 }
+#[test]
+fn background_jobs_launch_on_two_session_runtimes_with_shared_storage() {
+    let dir = Arc::new(tempfile::tempdir_in("/tmp").unwrap());
+    let both_writing = Arc::new(tokio::sync::Barrier::new(2));
+    let threads = ["printf violet", "printf green"].map(|command| {
+        let dir = dir.clone();
+        let both_writing = both_writing.clone();
+        std::thread::spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(async {
+                    tokio::time::timeout(Duration::from_secs(15), async {
+                        let f = Fixture::load(dir).await;
+                        let gate = Arc::new(WriteGate::default());
+                        *f.rt.write_gate.lock().unwrap() = Some(("output.log", gate.clone()));
+                        let (result, ()) = tokio::join!(
+                            f.call(
+                                "bash",
+                                json!({"command":command,"tty":true,"background":true})
+                            ),
+                            async {
+                                gate.started.notified().await;
+                                both_writing.wait().await;
+                                gate.resume.notify_one();
+                            }
+                        );
+                        f.shutdown().await;
+                        let id = result["details"]["id"].as_str().expect("job id");
+                        assert!(valid_id(id));
+                        let paths =
+                            f.rt.storage(felan_runtime::StorageScope::Session)
+                                .root()
+                                .join("background-bash")
+                                .join(workspace_key(f.rt.cwd()))
+                                .join("jobs")
+                                .join(id);
+                        assert_eq!(
+                            std::fs::read_to_string(paths.join("command.sh"))
+                                .unwrap()
+                                .trim_end(),
+                            command
+                        );
+                        id.to_owned()
+                    })
+                    .await
+                    .expect("both jobs must pass the storage gate and launch")
+                })
+        })
+    });
+    let [a, b] = threads.map(|thread| thread.join().unwrap());
+    assert_ne!(a, b);
+}
+
 #[tokio::test]
 async fn notice_hooks_start_writes_and_shutdown_drains_them() {
     for agent_end in [false, true] {
@@ -810,8 +868,8 @@ async fn notice_hooks_start_writes_and_shutdown_drains_them() {
         f.step("$sessionStart", Value::Null).await.unwrap();
         assert!(!f.step("$notice", Value::Null).await.unwrap().is_null());
         let message = f.store_notice().await;
-        let gate = Arc::new(NoticeWriteGate::default());
-        *f.rt.notice_write_gate.lock().unwrap() = Some(gate.clone());
+        let gate = Arc::new(WriteGate::default());
+        *f.rt.write_gate.lock().unwrap() = Some(("info.json", gate.clone()));
         let ctx = f.h.context();
         let time_limit = Duration::from_secs(10);
         tokio::time::timeout(time_limit, async {

@@ -21,8 +21,11 @@ use std::{
     },
     time::Duration,
 };
-use tokio::sync::{Mutex as AsyncMutex, watch};
 use tokio::time::{sleep, timeout};
+use tokio::{
+    runtime::Handle,
+    sync::{Mutex as AsyncMutex, watch},
+};
 use url::Url;
 
 pub static BROWSER_AUTHORIZATION_SERVICE: LazyLock<
@@ -286,11 +289,34 @@ impl Attachments {
                     let mgr = mgr.clone();
                     let a = att.clone();
                     let origin = origin.clone();
-                    Arc::new(move |connection, lease| {
+                    let owner = Handle::current();
+                    Arc::new(move |connection, lease: Option<Arc<dyn Lease>>| {
                         let mgr = mgr.clone();
                         let a = a.clone();
                         let origin = origin.clone();
-                        async move { mgr.attach(&a, &origin, connection, lease).await }.boxed()
+                        let owner = owner.clone();
+                        async move {
+                            if Handle::try_current().is_ok_and(|current| current.id() == owner.id()) {
+                                return mgr.attach(&a, &origin, connection, lease).await;
+                            }
+                            let attached_lease = lease.clone();
+                            match owner
+                                .spawn(async move { mgr.attach(&a, &origin, connection, attached_lease).await })
+                                .await
+                            {
+                                Ok(result) => result,
+                                Err(_) => {
+                                    if let Some(lease) = lease {
+                                        let _ = timeout(Duration::from_secs(5), lease.close()).await;
+                                    }
+                                    AttachmentResult {
+                                        ready: false,
+                                        reason: Some("Chrome attachment is no longer available for this request.".into()),
+                                    }
+                                }
+                            }
+                        }
+                        .boxed()
                     })
                 };
                 let request = Request {

@@ -357,6 +357,8 @@ async fn recorded_patch_calls_and_files() {
                         host: rt,
                         faults: c["faults"].clone(),
                         writes: Default::default(),
+                        mkdir_called: Default::default(),
+                        write_gate: None,
                     }),
                     Arc::new(Host::default()),
                 ),
@@ -431,47 +433,97 @@ async fn recorded_patch_calls_and_files() {
 #[cfg(unix)]
 #[tokio::test]
 async fn recorded_concurrent_exclusive_add() {
-    let c = parse(include_str!("../tests/concurrent-add.json"));
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path();
-    let runtime = Arc::new(fixture_runtime::Runtime {
-        host: felan_runtime::HostAgentRuntime::new(
-            root,
-            felan_runtime::HostAgentRuntimeOptions::new(root.join("session"), root.join("agent")),
+    use std::{future::poll_fn, path::Path, task::Poll, time::Duration};
+
+    async fn session(
+        root: &Path,
+        gate: Option<Arc<fixture_runtime::WriteGate>>,
+    ) -> (
+        Arc<fixture_runtime::Runtime>,
+        Arc<dyn felan_agent::AgentTool>,
+    ) {
+        let runtime = Arc::new(fixture_runtime::Runtime {
+            host: felan_runtime::HostAgentRuntime::new(
+                root,
+                felan_runtime::HostAgentRuntimeOptions::new(
+                    root.join("session"),
+                    root.join("agent"),
+                ),
+            )
+            .unwrap(),
+            faults: Value::Null,
+            writes: Default::default(),
+            mkdir_called: Default::default(),
+            write_gate: gate,
+        });
+        let mut runner = Runner::new(|err| panic!("{err:?}"));
+        runner
+            .load(
+                &CodexExtension,
+                &[],
+                Binding::new(runtime.clone(), Arc::new(Host::default())),
+            )
+            .await
+            .unwrap();
+        (
+            runtime,
+            runner.tools().shift_remove("apply_patch").unwrap().tool,
         )
-        .unwrap(),
-        faults: Value::Null,
-        writes: Default::default(),
-    });
-    let mut runner = Runner::new(|err| panic!("{err:?}"));
-    runner
-        .load(
-            &CodexExtension,
-            &[],
-            Binding::new(runtime.clone(), Arc::new(Host::default())),
-        )
-        .await
-        .unwrap();
-    let tool = runner.tools().shift_remove("apply_patch").unwrap().tool;
-    let args = json!({"input":c["input"]});
-    let signal = felan_agent::CancellationToken::new();
-    let (a, b) = tokio::join!(
-        tool.execute("first", args.clone(), &signal, &|_| {}),
-        tool.execute("second", args, &signal, &|_| {}),
-    );
-    let mut fulfilled = Vec::new();
-    let mut rejected = 0;
-    for result in [a, b] {
-        match result {
-            Ok(result) => fulfilled.push(result["details"]["result"].clone()),
-            Err(_) => rejected += 1,
-        }
     }
-    same(&json!(fulfilled), &c["fulfilled"]);
-    assert_eq!(json!(rejected), c["rejected"]);
-    same(&json!(*runtime.writes.lock().unwrap()), &c["writes"]);
+
+    let c = parse(include_str!("../tests/concurrent-add.json"));
+    let temp = tempfile::tempdir_in("/tmp").unwrap();
+    let gate = Arc::new(fixture_runtime::WriteGate::default());
+    let (a, first) = session(temp.path(), Some(gate.clone())).await;
+    let args = json!({"input":c["input"]});
+    let cap = Duration::from_secs(15);
+    let other = {
+        let root = temp.path().to_owned();
+        let gate = gate.clone();
+        let args = args.clone();
+        std::thread::spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(async {
+                    tokio::time::timeout(cap, async {
+                        let (b, second) = session(&root, None).await;
+                        gate.started.notified().await;
+                        let signal = felan_agent::CancellationToken::new();
+                        let mut patch = second.execute("second", args, &signal, &|_| {});
+                        let pending =
+                            poll_fn(|cx| Poll::Ready(patch.as_mut().poll(cx).is_pending())).await;
+                        assert!(pending);
+                        assert!(!b.mkdir_called.load(std::sync::atomic::Ordering::Relaxed));
+                        gate.release.notify_one();
+                        (patch.await, b)
+                    })
+                    .await
+                    .expect("the first patch must write before the second can enter file I/O")
+                })
+        })
+    };
+    let result = tokio::time::timeout(
+        cap,
+        first.execute(
+            "first",
+            args,
+            &felan_agent::CancellationToken::new(),
+            &|_| {},
+        ),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let (rejected, b) = other.join().unwrap();
+    same(&json!([result["details"]["result"]]), &c["fulfilled"]);
+    assert_eq!(json!(usize::from(rejected.is_err())), c["rejected"]);
+    let mut writes = a.writes.lock().unwrap().clone();
+    writes.append(&mut b.writes.lock().unwrap());
+    same(&json!(writes), &c["writes"]);
     assert_eq!(
-        std::fs::read_to_string(root.join(c["path"].as_str().unwrap())).unwrap(),
+        std::fs::read_to_string(temp.path().join(c["path"].as_str().unwrap())).unwrap(),
         c["contents"]
     );
 }

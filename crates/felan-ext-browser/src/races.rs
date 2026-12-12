@@ -47,6 +47,9 @@ fn connection() -> Connection {
     }
 }
 fn fake() -> Arc<Fake> {
+    fake_with_open(|| {})
+}
+fn fake_with_open(on_open: impl Fn() + Send + Sync + 'static) -> Arc<Fake> {
     let active = Mutex::new(BTreeMap::new());
     Arc::new(Fake::new(move |_, c, a, _| {
         if c == "ldd" {
@@ -61,6 +64,7 @@ fn fake() -> Arc<Fake> {
         let mut map = active.lock().unwrap();
         let value = match cmd {
             "open" => {
+                on_open();
                 map.insert(scope.clone(), true);
                 json!({})
             }
@@ -202,6 +206,96 @@ async fn joined_authorizations_and_independent_grant() {
         assert_eq!(count(&rt, "close"), 1);
     }
 }
+#[tokio::test]
+async fn foreign_runtime_attachment_runs_on_the_requesting_session_runtime() {
+    use std::time::Duration;
+    use tokio::{runtime::Handle, time::timeout};
+
+    let owner = Handle::current().id();
+    let (observed, running_on) = std::sync::mpsc::channel();
+    let rt = fake_with_open(move || observed.send(Handle::current().id()).unwrap());
+    let (owner_state, mut owner_inbox) = state(rt, None);
+    let (send_request, request) = oneshot::channel::<(Request, oneshot::Sender<HostOutcome>)>();
+    let (send_control, control) = oneshot::channel();
+    let foreign = std::thread::spawn(move || {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                timeout(Duration::from_secs(15), async {
+                    assert_ne!(Handle::current().id(), owner);
+                    let (req, answer) = request.await.unwrap();
+                    let (state, mut inbox) = state(fake(), None);
+                    let local = call_for(&state, "authorize", &CancellationToken::new(), "foreign");
+                    let (local_req, local_answer) = inbox.recv().await.unwrap();
+                    let attach = |req: Request| async move {
+                        (req.attach)(connection(), Some(Arc::new(Ticket::default()))).await
+                    };
+                    let (remote, baseline) = tokio::join!(attach(req), attach(local_req));
+                    assert!(remote.ready && baseline.ready);
+                    answer.send(HostOutcome::Authorized).ok().unwrap();
+                    local_answer.send(HostOutcome::Authorized).ok().unwrap();
+                    let local = local.await.unwrap();
+                    let _ = call_for(&state, "revoke", &CancellationToken::new(), "foreign").await;
+                    send_control.send(local).unwrap();
+                })
+                .await
+                .expect("the host must complete both authorization callbacks")
+            });
+    });
+    timeout(Duration::from_secs(15), async {
+        let pending = call_for(
+            &owner_state,
+            "authorize",
+            &CancellationToken::new(),
+            "owner",
+        );
+        let request = owner_inbox.recv().await.unwrap();
+        send_request.send(request).ok().unwrap();
+        assert_eq!(pending.await.unwrap(), control.await.unwrap());
+        call_for(&owner_state, "revoke", &CancellationToken::new(), "owner")
+            .await
+            .unwrap();
+    })
+    .await
+    .unwrap();
+    foreign.join().unwrap();
+    assert_eq!(running_on.try_recv().unwrap(), owner);
+}
+
+#[tokio::test]
+async fn foreign_runtime_attachment_releases_a_lease_after_the_owner_runtime_stops() {
+    use std::time::Duration;
+    use tokio::time::timeout;
+
+    let rt = fake();
+    let (state, mut inbox) = state(rt.clone(), None);
+    let (send_request, request) = oneshot::channel();
+    let cap = Duration::from_secs(15);
+    let owner = std::thread::spawn(move || {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let _call = call_for(&state, "authorize", &CancellationToken::new(), "owner");
+                let (req, _answer) = timeout(cap, inbox.recv()).await.unwrap().unwrap();
+                send_request.send(req).ok().unwrap();
+            });
+    });
+    let req = timeout(cap, request).await.unwrap().unwrap();
+    owner.join().unwrap();
+    let lease = Arc::new(Ticket::default());
+    let result = timeout(cap, (req.attach)(connection(), Some(lease.clone())))
+        .await
+        .unwrap();
+    assert!(!result.ready);
+    assert!(lease.signal.is_cancelled());
+    assert_eq!(lease.closed.load(SeqCst), 1);
+    assert_eq!(count(&rt, "open"), 0);
+}
+
 #[tokio::test]
 async fn cancellation_during_host_discovery_or_native_open() {
     for stage in ["host", "--version", "open"] {

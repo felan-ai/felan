@@ -895,8 +895,27 @@ async fn unsubscribes_before_draining_pending_reports_at_shutdown() {
     f.track_child().await;
     let (pause, Gate(entered, resume)) = pause();
     *f.reporter.next.lock().unwrap() = Some(pause);
-    f.emit(vec![row(completed)]);
-    entered.await.unwrap();
+    let owner = Handle::current().id();
+    let sessions = f.sessions.clone();
+    std::thread::spawn(move || {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                assert_ne!(Handle::current().id(), owner);
+                sessions.emit(
+                    vec![row(completed)],
+                    SessionsEvent::Execution("child".into()),
+                );
+            });
+    })
+    .join()
+    .unwrap();
+    tokio::time::timeout(std::time::Duration::from_secs(15), entered)
+        .await
+        .expect("the report must run after the event publisher's runtime exits")
+        .unwrap();
     let mut shutdown = pin!(f.shutdown());
     let done = poll_once(shutdown.as_mut()).is_ready();
     let listeners = usize::from(f.sessions.listener.lock().unwrap().is_some());

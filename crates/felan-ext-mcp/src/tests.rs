@@ -39,6 +39,7 @@ struct RecordingUi {
     cancel: Mutex<Option<CancelReason>>,
     host_available: bool,
     form_shown: Notify,
+    form_runtime: Mutex<Option<tokio::runtime::Id>>,
     form_signal: Mutex<Option<CancellationToken>>,
 }
 impl RecordingUi {
@@ -85,6 +86,7 @@ impl ExtensionUi for RecordingUi {
         if self.host_available {
             let signal = options.signal.unwrap();
             *self.form_signal.lock().unwrap() = Some(signal.clone());
+            *self.form_runtime.lock().unwrap() = Some(tokio::runtime::Handle::current().id());
             self.form_shown.notify_one();
             signal.cancelled().await;
             return Ok(UiRequestResult::Cancelled {
@@ -269,6 +271,7 @@ struct ServerTrace {
     calls: Mutex<Vec<Value>>,
     token_requests: Mutex<Vec<HashMap<String, String>>>,
     initializes: AtomicU64,
+    parallel_initializes: std::sync::OnceLock<tokio::sync::Barrier>,
     lists: AtomicU64,
     stalled: Notify,
     release: Notify,
@@ -414,12 +417,22 @@ async fn serve(
                 json!({"issuer":base,"authorization_endpoint":format!("{base}/authorize"),"token_endpoint":format!("{base}/token"),"response_types_supported":["code"],"code_challenge_methods_supported":["S256"]}),
             ),
         ),
-        ("POST", "/mcp" | "/streamed" | "/legacy-messages" | "/protected" | "/stalled") => {
+        (
+            "POST",
+            "/mcp" | "/streamed" | "/legacy-messages" | "/protected" | "/stalled" | "/parallel",
+        ) => {
             let req = felan_json::parse(std::str::from_utf8(&body).unwrap()).unwrap();
             if let Some(id) = req.get("id") {
                 let result = match req["method"].as_str().unwrap() {
                     "initialize" => {
                         trace.initializes.fetch_add(1, Ordering::Relaxed);
+                        if path == "/parallel" {
+                            trace
+                                .parallel_initializes
+                                .get_or_init(|| tokio::sync::Barrier::new(2))
+                                .wait()
+                                .await;
+                        }
                         json!({"protocolVersion":req["params"]["protocolVersion"],"capabilities":{"tools":{}},"serverInfo":{"name":"Fixture","version":"1"}})
                     }
                     "tools/list" if req["params"]["cursor"] == "next" => {
@@ -892,6 +905,48 @@ async fn manager_shares_connection_paginates_and_reconnects() {
     assert_eq!(manager.statuses()[0].status, "disconnected");
 }
 
+#[tokio::test]
+async fn sessions_on_two_runtimes_initialize_and_close_the_same_server_independently() {
+    let server = FixtureServer::start().await;
+    let root = tempfile::tempdir_in("/tmp").unwrap();
+    let config = fixture_config(&server, "/parallel");
+    let first = fixture_manager(root.path(), config.clone());
+    let other_root = root.path().to_owned();
+    let (closed, after_close) = tokio::sync::oneshot::channel();
+    let (report, finished) = tokio::sync::oneshot::channel();
+    let other = std::thread::spawn(move || {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                timeout(Duration::from_secs(15), async {
+                    let manager = fixture_manager(&other_root, config);
+                    let tools = manager.list_tools("docs", None).await.unwrap();
+                    after_close.await.unwrap();
+                    let still_connected = manager.list_tools("docs", None).await.unwrap();
+                    assert!(Arc::ptr_eq(&tools, &still_connected));
+                    manager.close().await.unwrap();
+                    report.send(tools).unwrap();
+                })
+                .await
+                .expect("the second session must finish after the first closes");
+            });
+    });
+    let (first_tools, second_tools) = timeout(Duration::from_secs(15), async {
+        let tools = first.list_tools("docs", None).await.unwrap();
+        first.close().await.unwrap();
+        closed.send(()).unwrap();
+        (tools, finished.await.unwrap())
+    })
+    .await
+    .expect("both connections must reach initialize before either can finish");
+    other.join().unwrap();
+    assert_eq!(first_tools, second_tools);
+    assert!(!Arc::ptr_eq(&first_tools, &second_tools));
+    assert_eq!(server.trace.initializes.load(Ordering::Relaxed), 2);
+}
+
 async fn reached(note: &Notify, stage: &str) {
     timeout(Duration::from_secs(15), note.notified())
         .await
@@ -961,7 +1016,13 @@ async fn credentials_reuse_typescript_record_and_rotate_once_under_concurrency()
     let secrets = Arc::new(Secrets::default());
     let initial = secrets.write(&address, &value, None, None).await.unwrap();
     let ui = Arc::new(RecordingUi::default());
-    let oauth = fixture_oauth(root.path(), namespace, secrets.clone(), ui.clone(), None);
+    let oauth = fixture_oauth(
+        root.path(),
+        namespace.clone(),
+        secrets.clone(),
+        ui.clone(),
+        None,
+    );
     let other = fixture_oauth(
         root.path(),
         "/other-agent".into(),
@@ -999,12 +1060,61 @@ async fn credentials_reuse_typescript_record_and_rotate_once_under_concurrency()
         None
     );
 
+    server.trace.stall_token.store(true, Ordering::Relaxed);
+    let (report, finished) = tokio::sync::oneshot::channel();
+    let second = {
+        let root = root.path().to_owned();
+        let secrets = secrets.clone();
+        let protected = protected.clone();
+        let trace = server.trace.clone();
+        std::thread::spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(async {
+                    let oauth = fixture_oauth(&root, namespace, secrets, Arc::default(), None);
+                    reached(&trace.token_stalled, "first runtime's refresh POST").await;
+                    let signal = CancellationToken::new();
+                    let mut refresh = Box::pin(oauth.refresh_after_challenge(
+                        "docs",
+                        &protected,
+                        Some("fixture-expired"),
+                        None,
+                        &signal,
+                    ));
+                    let pending = std::future::poll_fn(|cx| {
+                        std::task::Poll::Ready(
+                            std::future::Future::poll(refresh.as_mut(), cx).is_pending(),
+                        )
+                    })
+                    .await;
+                    assert!(pending);
+                    trace.stall_token.store(false, Ordering::Relaxed);
+                    trace.token_release.notify_one();
+                    report
+                        .send(timeout(Duration::from_secs(15), refresh).await.unwrap())
+                        .unwrap();
+                });
+        })
+    };
     let oauth = Arc::new(oauth);
-    let (first, second) = tokio::join!(
-        oauth.refresh_after_challenge("docs", &protected, Some("fixture-expired"), None, &signal),
-        oauth.refresh_after_challenge("docs", &protected, Some("fixture-expired"), None, &signal),
-    );
-    for result in [first, second] {
+    let (first, other) = timeout(Duration::from_secs(15), async {
+        tokio::join!(
+            oauth.refresh_after_challenge(
+                "docs",
+                &protected,
+                Some("fixture-expired"),
+                None,
+                &signal
+            ),
+            finished,
+        )
+    })
+    .await
+    .unwrap();
+    second.join().unwrap();
+    for result in [first, other.unwrap()] {
         assert_eq!(result.unwrap().as_deref(), Some("fixture-rotated"));
     }
     assert_eq!(server.trace.token_requests.lock().unwrap().len(), 1);
@@ -1203,14 +1313,32 @@ async fn authorization_uses_one_host_form_and_exchanges_pkce_code() {
         Some(callback.clone()),
     );
     let protected = fixture_config(&server, "/protected");
-    let (first, second, ()) = tokio::join!(
-        oauth.authenticate("docs", &protected, None),
-        oauth.authenticate("docs", &protected, None),
-        async {
-            reached(&ui.form_shown, "host authorization form").await;
-            callback.reservation.finish.notify_one();
-        }
-    );
+    let owner = tokio::runtime::Handle::current().id();
+    let publisher = {
+        let ui = ui.clone();
+        let callback = callback.clone();
+        std::thread::spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(async {
+                    assert_ne!(tokio::runtime::Handle::current().id(), owner);
+                    reached(&ui.form_shown, "host authorization form").await;
+                    callback.reservation.finish.notify_one();
+                });
+        })
+    };
+    let (first, second) = timeout(Duration::from_secs(15), async {
+        tokio::join!(
+            oauth.authenticate("docs", &protected, None),
+            oauth.authenticate("docs", &protected, None),
+        )
+    })
+    .await
+    .unwrap();
+    publisher.join().unwrap();
+    assert_eq!(*ui.form_runtime.lock().unwrap(), Some(owner));
     assert_eq!(first.unwrap().status, "authenticated");
     assert_eq!(second.unwrap().status, "authenticated");
     assert_eq!(callback.reservations.load(Ordering::Relaxed), 1);

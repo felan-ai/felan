@@ -11,7 +11,7 @@ use std::{
 use tokio::sync::Notify;
 tokio::task_local!(static PASSIVE: bool);
 #[derive(Default)]
-pub struct NoticeWriteGate {
+pub struct WriteGate {
     pub started: Notify,
     pub resume: Notify,
 }
@@ -22,7 +22,7 @@ pub struct Runtime {
     pub calls: AtomicUsize,
     pub writes: AtomicUsize,
     pub passive_calls: AtomicUsize,
-    pub notice_write_gate: Mutex<Option<Arc<NoticeWriteGate>>>,
+    pub write_gate: Mutex<Option<(&'static str, Arc<WriteGate>)>>,
 }
 impl Runtime {
     pub fn new(host: HostAgentRuntime) -> Self {
@@ -33,7 +33,7 @@ impl Runtime {
             calls: AtomicUsize::new(0),
             writes: AtomicUsize::new(0),
             passive_calls: Default::default(),
-            notice_write_gate: Default::default(),
+            write_gate: Default::default(),
         }
     }
     pub fn reset(&self) {
@@ -84,12 +84,17 @@ impl AgentRuntimeStorage for Runtime {
                 return Err(Error::message(msg));
             }
         }
-        if p.ends_with("info.json") {
-            let gate = self.notice_write_gate.lock().unwrap().take();
-            if let Some(gate) = gate {
-                gate.started.notify_one();
-                gate.resume.notified().await;
+        let gate = {
+            let mut gate = self.write_gate.lock().unwrap();
+            if gate.as_ref().is_some_and(|(file, _)| p.ends_with(file)) {
+                gate.take().map(|(_, gate)| gate)
+            } else {
+                None
             }
+        };
+        if let Some(gate) = gate {
+            gate.started.notify_one();
+            gate.resume.notified().await;
         }
         self.session().write_file(p, b).await
     }

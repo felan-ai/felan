@@ -364,3 +364,57 @@ impl Execution<'_> {
         Ok(result)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use felan_runtime::{HostAgentRuntime, HostAgentRuntimeOptions};
+    use std::{future::Future, task::Poll};
+    use tokio::{sync::oneshot, time::timeout};
+
+    fn root(path: &Path) -> HostAgentRuntime {
+        HostAgentRuntime::new(
+            path,
+            HostAgentRuntimeOptions::new(path.join("session"), path.join("agent")),
+        )
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn codemode_worker_limit_is_shared_across_session_runtimes() {
+        let first = tempfile::tempdir_in("/tmp").unwrap();
+        let second = tempfile::tempdir_in("/tmp").unwrap();
+        let first = workers(&root(first.path()));
+        let cap = Duration::from_secs(15);
+        let all = timeout(
+            cap,
+            first
+                .slots
+                .clone()
+                .acquire_many_owned(first.max.try_into().unwrap()),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let (queued, waiting) = oneshot::channel();
+        let other = std::thread::spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(async {
+                    let second = workers(&root(second.path()));
+                    assert!(std::ptr::eq(first, second));
+                    let mut permit = pin!(second.slots.clone().acquire_owned());
+                    let pending =
+                        poll_fn(|cx| Poll::Ready(permit.as_mut().poll(cx).is_pending())).await;
+                    queued.send(pending).unwrap();
+                    drop(timeout(cap, permit).await.unwrap().unwrap());
+                });
+        });
+        let blocked = timeout(cap, waiting).await.unwrap().unwrap();
+        drop(all);
+        other.join().unwrap();
+        assert!(blocked);
+    }
+}

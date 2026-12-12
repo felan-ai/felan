@@ -2,9 +2,9 @@
 
 use async_trait::async_trait;
 use felan_ext_output_style::{
-    CustomOutputStyleSource, DEFAULT_OUTPUT_STYLE, OUTPUT_STYLES, OutputStyleExtension,
-    format_output_style_section, load_output_style_instructions, parse_output_style,
-    resolve_custom_output_style_source,
+    CustomOutputStyleSource, DEFAULT_OUTPUT_STYLE, OUTPUT_STYLES, OutputStyle,
+    OutputStyleExtension, format_output_style_section, load_output_style_instructions,
+    parse_output_style, resolve_custom_output_style_source,
 };
 use felan_extension::{
     Binding, Extension, ExtensionContext, HostActions, LoadResult, MessageOptions, Result, Runner,
@@ -268,6 +268,116 @@ async fn concise_savings_and_fail_open_reporters() {
                 .is_none(),
             "unexpected extra report: {name}"
         );
+    }
+}
+
+#[test]
+fn two_session_runtimes_return_from_the_hook_before_shared_savings_finish() {
+    use tokio::{runtime::Handle, sync::Semaphore};
+
+    struct GatedReporter {
+        start: std::sync::mpsc::Sender<tokio::runtime::Id>,
+        permit: Semaphore,
+        reports: Reporter,
+    }
+    #[async_trait]
+    impl SavingsReporter for GatedReporter {
+        async fn report(&self, m: SavingsMeasurement) -> Result<()> {
+            self.start.send(Handle::current().id()).unwrap();
+            self.permit.acquire().await.unwrap().forget();
+            self.reports.report(m).await
+        }
+    }
+
+    let all_cases = reference();
+    let case = all_cases["savings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["reports"].as_array().unwrap().len() == 1)
+        .unwrap();
+    let (observed, starts) = std::sync::mpsc::channel();
+    let (returned, hooks) = std::sync::mpsc::channel();
+    let (sender, mut reports) = mpsc::unbounded_channel();
+    let reporter = Arc::new(GatedReporter {
+        start: observed,
+        permit: Semaphore::new(0),
+        reports: Reporter {
+            sender,
+            behavior: String::new(),
+        },
+    });
+    let (stop_a, a_done) = tokio::sync::oneshot::channel();
+    let (stop_b, b_done) = tokio::sync::oneshot::channel();
+    let cap = Duration::from_secs(15);
+    let threads = [a_done, b_done].map(|done| {
+        let reporter = reporter.clone();
+        let returned = returned.clone();
+        let case = case.clone();
+        std::thread::spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(async {
+                    timeout(cap, async {
+                        let extension =
+                            OutputStyleExtension::with_style(OutputStyle::Concise, None).unwrap();
+                        let mut runner = Runner::new(|err| panic!("{}", err.error));
+                        let mut binding =
+                            Binding::new(Arc::new(Runtime::default()), Arc::new(Host));
+                        binding.automation.savings = Some(reporter);
+                        runner.load(&extension, &[], binding).await.unwrap();
+                        let mut event = TurnEnd {
+                            state: Default::default(),
+                            outcome: Outcome::Completed,
+                            turn_index: 0,
+                            message: case["message"].clone(),
+                            tool_results: vec![],
+                            message_entry_id: "entry".into(),
+                            tool_result_entry_ids: vec![],
+                        };
+                        let ctx = ExtensionContext {
+                            model: model(&case["model"]),
+                            ..Default::default()
+                        };
+                        runner
+                            .boundary(&mut event, &ctx, |_| {
+                                Box::pin(async { Ok(BoundaryPreview::default()) })
+                            })
+                            .await
+                            .unwrap();
+                        returned.send(Handle::current().id()).unwrap();
+                        done.await.unwrap();
+                    })
+                    .await
+                    .expect("savings must not stall the hook or outlive the test runtime");
+                });
+        })
+    });
+    let [a, b] = [(); 2].map(|()| hooks.recv_timeout(cap).unwrap());
+    assert_ne!(a, b);
+    let reported = [(); 2].map(|()| starts.recv_timeout(cap).unwrap());
+    assert!(reported.contains(&a) && reported.contains(&b));
+    assert!(matches!(
+        reports.try_recv(),
+        Err(mpsc::error::TryRecvError::Empty)
+    ));
+    reporter.permit.add_permits(2);
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(async {
+            for _ in 0..2 {
+                let report = timeout(cap, reports.recv()).await.unwrap().unwrap();
+                eq(&report, &case["reports"][0], "two runtimes");
+            }
+        });
+    stop_a.send(()).unwrap();
+    stop_b.send(()).unwrap();
+    for thread in threads {
+        thread.join().unwrap();
     }
 }
 
