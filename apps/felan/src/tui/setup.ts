@@ -1,17 +1,19 @@
-import { SetupCatalogSchema, SetupJobSchema, parseSchema, type Operation, type OperationParams, type OperationResult, type SetupCatalog, type SetupJob, type SetupStart } from '@felan-ai/session-protocol';
+import { SetupJobSchema, SetupStatusSchema, parseSchema, type Operation, type OperationParams, type OperationResult, type SetupJob, type SetupStart, type SetupStatus } from '@felan-ai/session-protocol';
 import type { TuiSessionController } from './controller.js';
 import type { TerminalSetupUi } from './setup-ui.js';
 import type { OpenBrowser } from './browser.js';
 
 const REQUIRED = ['host.setup.catalog', 'host.setup.start', 'host.setup.read', 'host.setup.answer', 'host.setup.cancel'] as const;
 const POLL_MS = 500;
+// Each catalog read probes every dependency, so an open status view refreshes less often than a job.
+const CATALOG_REFRESH_MS = 2_000;
 const REQUEST_MS = 15_000;
 const MAX_DURATION_MS = 10 * 60_000;
 const CANCEL_MS = 1_500;
 type SetupOperation = Extract<Operation, `host.setup.${string}`>;
 interface Flow { abort: AbortController; done: Promise<boolean>; job?: SetupJob; cancelling?: Promise<void>; provider?: string }
 type AuthType = 'oauth' | 'api_key';
-type Provider = SetupCatalog['providers'][number];
+type Provider = SetupStatus['providers'][number];
 type LoginOption = { provider: Provider; type: AuthType };
 type Action = { kind: 'cancel' } | { kind: 'answer'; promptId: string; text: string } | { kind: 'link'; index: number };
 
@@ -23,25 +25,25 @@ export class TerminalSetup {
   constructor(private readonly controller: TuiSessionController, private readonly ui: TerminalSetupUi,
     private readonly openBrowser: OpenBrowser) {}
 
-  login(provider?: string): Promise<boolean> { return this.run(false, flow => this.loginFlow(flow, provider)); }
-  logout(): Promise<boolean> { return this.run(false, flow => this.logoutFlow(flow)); }
-  dependencies(automatic = false): Promise<boolean> { return this.run(automatic, flow => this.dependenciesFlow(flow, automatic)); }
+  login(provider?: string): Promise<boolean> { return this.run(flow => this.loginFlow(flow, provider)); }
+  logout(): Promise<boolean> { return this.run(flow => this.logoutFlow(flow)); }
+  dependencies(): Promise<boolean> { return this.run(flow => this.dependenciesFlow(flow)); }
   get busy(): boolean { return this.active !== undefined; }
   subscribe(listener: () => void): () => void { this.listeners.add(listener); return () => this.listeners.delete(listener); }
 
-  private run(automatic: boolean, work: (flow: Flow) => Promise<boolean>): Promise<boolean> {
+  private run(work: (flow: Flow) => Promise<boolean>): Promise<boolean> {
     if (this.closed) return Promise.resolve(false);
     if (this.active) {
-      if (!automatic) this.controller.setNotice('A setup dialog is already open. Finish or cancel it first.');
+      this.controller.setNotice('A setup dialog is already open. Finish or cancel it first.');
       return Promise.resolve(false);
     }
     if (!this.ui.isIdle()) {
-      if (!automatic) this.controller.setNotice('Finish the current dialog before starting setup.');
+      this.controller.setNotice('Finish the current dialog before starting setup.');
       return Promise.resolve(false);
     }
     const missing = REQUIRED.filter(op => !this.controller.client.capabilities?.operations.includes(op));
     if (missing.length) {
-      if (!automatic) this.controller.setNotice('This daemon does not support interactive setup. Upgrade or restart it before using /login or /dependencies.');
+      this.controller.setNotice('This daemon does not support interactive setup. Upgrade or restart it before using /login or /dependencies.');
       return Promise.resolve(false);
     }
     const flow: Flow = { abort: new AbortController(), done: Promise.resolve(false) };
@@ -58,15 +60,17 @@ export class TerminalSetup {
     return flow.done;
   }
 
-  private async catalog(flow: Flow): Promise<SetupCatalog> {
-    const result = parseSchema(SetupCatalogSchema, await this.request('host.setup.catalog', {}, flow.abort.signal));
+  private async readStatus(signal: AbortSignal): Promise<SetupStatus> {
+    const op = this.controller.client.capabilities?.operations.includes('host.setup.status') ? 'host.setup.status' : 'host.setup.catalog';
+    const result = parseSchema(SetupStatusSchema, await this.request(op, {}, signal));
     if (new Set(result.providers.map(value => value.id)).size !== result.providers.length
       || new Set(result.dependencies.map(value => value.id)).size !== result.dependencies.length) throw new Error('Duplicate setup catalog IDs.');
     return result;
   }
 
   private async loginFlow(flow: Flow, providerRef?: string): Promise<boolean> {
-    const catalog = await this.catalog(flow); const signal = flow.abort.signal;
+    const signal = flow.abort.signal; const catalog = await this.readStatus(signal);
+    if (signal.aborted || !this.ui.isIdle()) return false;
     const options: LoginOption[] = catalog.providers.flatMap(provider => provider.methods.map(type => ({ provider, type })))
       .sort((a, b) => a.provider.label.localeCompare(b.provider.label));
     const reference = providerRef?.trim().toLowerCase();
@@ -137,7 +141,7 @@ export class TerminalSetup {
   }
 
   private async logoutFlow(flow: Flow): Promise<boolean> {
-    const { credentials } = await this.catalog(flow); const signal = flow.abort.signal;
+    const signal = flow.abort.signal; const { credentials } = await this.readStatus(signal);
     if (!credentials.length) {
       this.controller.setNotice('No stored credentials to remove. /logout only removes credentials saved by /login; environment variables and models.json config are unchanged.');
       return false;
@@ -150,29 +154,32 @@ export class TerminalSetup {
     return this.start(flow, { kind: 'logout', provider: selected });
   }
 
-  private async dependenciesFlow(flow: Flow, automatic: boolean): Promise<boolean> {
-    const catalog = await this.catalog(flow); const signal = flow.abort.signal;
-    const dependencies = catalog.dependencies.filter(value => !automatic || value.needsSetup);
-    if (!dependencies.length) {
-      if (!automatic) this.controller.setNotice('No optional dependencies require configuration.');
-      return false;
+  private async dependenciesFlow(flow: Flow): Promise<boolean> {
+    const signal = flow.abort.signal;
+    let selectedId: string | undefined;
+    let completed = false;
+    while (!signal.aborted) {
+      let catalog = await this.readStatus(signal);
+      if (!catalog.dependencies.length) { this.controller.setNotice('No add-ons are available.'); break; }
+      if (!this.ui.isIdle()) break;
+      const viewing = new AbortController(); const viewSignal = AbortSignal.any([signal, viewing.signal]);
+      const view = this.ui.dependencies(catalog, selectedId, viewSignal);
+      const refresh = async () => {
+        while (catalog.dependencies.some(row => row.installing)) {
+          await delay(CATALOG_REFRESH_MS, viewSignal);
+          catalog = await this.readStatus(viewSignal);
+          view.update(catalog);
+        }
+        return view.result;
+      };
+      const choice = await Promise.race([view.result, refresh()]).finally(() => viewing.abort());
+      if (!choice || signal.aborted) break;
+      selectedId = choice.id;
+      try { if (await this.start(flow, { kind: 'dependencies', choices: [choice] })) completed = true; }
+      catch { if (!signal.aborted) this.controller.setNotice('Add-on setup could not be completed.'); }
+      finally { await this.cancel(flow); delete flow.job; delete flow.cancelling; }
     }
-    if (automatic && !this.ui.isIdle()) return false;
-    const actionFor = (value: SetupCatalog['dependencies'][number]): 'install' | 'enable' | 'disable' | 'skip' =>
-      !value.available && value.installable ? 'install' : value.available && !value.enabled ? 'enable' : value.enabled ? 'disable' : 'skip';
-    const actionLabel = (value: SetupCatalog['dependencies'][number]) => actionFor(value) === 'install' && value.version ? 'update' : actionFor(value);
-    const selected = await this.ui.checklist(dependencies.map(value => ({ id: value.id,
-      ...(automatic && ['install', 'enable'].includes(actionFor(value)) ? { checked: true } : {}),
-      label: `${actionLabel(value)}: ${value.label}${value.version ? ` (${value.version})` : ''}`,
-      description: `${actionFor(value) === 'install' ? value.description : actionFor(value) === 'disable'
-        ? `Disable ${value.label}; installed software is kept.` : actionFor(value) === 'enable'
-        ? `Enable the installed ${value.label} extension.` : `No changes are available for ${value.label}.`}${value.reason ? ` ${value.reason}` : ''} Checked: ${actionLabel(value)}. Unchecked: leave unchanged.` })), signal);
-    if (selected === undefined || signal.aborted) return false;
-    if (selected.some(id => !dependencies.some(value => value.id === id))) throw new Error('Unknown dependency choice.');
-    const summary = dependencies.map(value => `${selected.includes(value.id) ? actionLabel(value) : 'unchanged'}: ${value.label}${value.version ? ` (${value.version})` : ''}`).join('\n');
-    if (!await this.ui.confirm('Apply extension changes?', summary, { signal }) || signal.aborted) return false;
-    return this.start(flow, { kind: 'dependencies',
-      choices: dependencies.map(value => ({ id: value.id, action: selected.includes(value.id) ? actionFor(value) : 'skip' })) });
+    return completed;
   }
 
   private async start(flow: Flow, params: SetupStart): Promise<boolean> {
@@ -188,6 +195,7 @@ export class TerminalSetup {
 
   private async monitor(flow: Flow): Promise<boolean> {
     const signal = flow.abort.signal;
+    const polling = new AbortController(); const pollSignal = AbortSignal.any([signal, polling.signal]);
     let read: Promise<{ kind: 'read'; job: SetupJob }> | undefined;
     let view: { key: string; abort: AbortController; result: Promise<{ kind: 'action'; value: Action }> } | undefined;
     let answered: string | undefined;
@@ -214,8 +222,8 @@ export class TerminalSetup {
           const abort = new AbortController();
           view = { key, abort, result: this.present(job, abort.signal, answered, flow.provider).then(value => ({ kind: 'action' as const, value })) };
         }
-        read ??= delay(POLL_MS, signal).then(async () => ({ kind: 'read' as const,
-          job: parseSchema(SetupJobSchema, await this.request('host.setup.read', { jobId: job.id }, signal)) }));
+        read ??= delay(POLL_MS, pollSignal).then(async () => ({ kind: 'read' as const,
+          job: parseSchema(SetupJobSchema, await this.request('host.setup.read', { jobId: job.id }, pollSignal)) }));
         const event = await interruptible(Promise.race([view.result, read]), signal);
         if (event.kind === 'read') {
           read = undefined;
@@ -237,7 +245,7 @@ export class TerminalSetup {
         }
       }
       return false;
-    } finally { view?.abort.abort(); void read?.catch(() => {}); }
+    } finally { view?.abort.abort(); polling.abort(); void read?.catch(() => {}); }
   }
 
   private async present(job: SetupJob, signal: AbortSignal, answered?: string, provider?: string): Promise<Action> {

@@ -14,7 +14,7 @@ import { initializeLocalDaemonProcess } from '../src/providers/process-bootstrap
 
 vi.mock('../src/extensions.js', () => { throw new Error('Profile imported terminal extension composition'); });
 vi.mock('../../felan/src/runtime.js', () => { throw new Error('Profile imported interactive runtime composition'); });
-vi.mock('../../felan/src/dependency-onboarding.js', () => { throw new Error('Profile imported terminal prompts'); });
+vi.mock('../../felan/src/dependency-status.js', () => { throw new Error('Profile imported terminal prompts'); });
 
 const roots: string[] = [];
 const policy = { mode: 'host-default', generation: 0 } as const;

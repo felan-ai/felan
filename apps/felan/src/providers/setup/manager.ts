@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { stripVTControlCharacters } from 'node:util';
 import type { AgentRuntime, ModelRuntime, RuntimeDependencyInstallResult } from '@felan-ai/agent-core';
-import { SetupCatalogSchema, SetupJobSchema, SetupStartSchema, parseSchema, type SetupCatalog, type SetupJob, type SetupStart } from '@felan-ai/session-protocol';
-import { isBuiltinExtensionEnabled, isDependencyOnboardingComplete, mergeDaemonGlobalSettings, readDaemonGlobalSettings } from '../global-settings.js';
+import { SetupCatalogSchema, SetupJobSchema, SetupStartSchema, SetupStatusSchema, parseSchema, type SetupCatalog, type SetupJob, type SetupStart, type SetupStatus } from '@felan-ai/session-protocol';
+import { isBuiltinExtensionEnabled, mergeDaemonGlobalSettings, readDaemonGlobalSettings, type DaemonGlobalSettings } from '../global-settings.js';
 import { AuthCleanupError, startAuthWorker } from './auth-driver.js';
-import type { SetupDependency } from '@felan-ai/daemon/session-runtime';
-import { commandError } from '@felan-ai/daemon/provider';
+import type { HostServicesRequest, HostSetup, SetupDependency } from '@felan-ai/daemon/session-runtime';
+import { commandError, redact } from '@felan-ai/daemon/provider';
 
 interface Job {
   client: string;
@@ -21,17 +21,32 @@ export interface SetupManagerOptions {
   runtime: AgentRuntime;
   models: Pick<ModelRuntime, 'getProviders' | 'getProviderAuthStatus' | 'isUsingOAuth' | 'listCredentials' | 'logout'>;
   assertCurrent(): void;
+  dependencyInstalls: HostServicesRequest['dependencyInstalls'];
+  startupSettings?: DaemonGlobalSettings;
   dependencies?: readonly SetupDependency[];
-  /** Session model providers with nothing to install. They count for model readiness and have no checklist row. */
+  /** Session model providers with nothing to install. They count for model readiness and have no dependency row. */
   modelProviders?: readonly Pick<SetupDependency, 'extension' | 'check'>[];
   login?: typeof startAuthWorker;
   refreshModels?(provider: string, signal: AbortSignal): Promise<void>;
   open(value: string, signal: AbortSignal): Promise<void>;
 }
 
-export class HostSetupManager {
+type EnsureOptions = NonNullable<Parameters<HostSetup['ensureDependency']>[1]>;
+type DependencyFailure = Exclude<RuntimeDependencyInstallResult, { status: 'installed' }>;
+interface DependencyInstall {
+  control: AbortController;
+  explicit: AbortController;
+  progress: Set<(message: string) => void>;
+  work: Promise<RuntimeDependencyInstallResult>;
+}
+
+const cancelled: DependencyFailure = Object.freeze({ status: 'cancelled', message: 'Dependency installation was cancelled.' });
+
+export class HostSetupManager implements HostSetup {
   private readonly jobs = new Map<string, Job>();
   private readonly dependencies: readonly SetupDependency[];
+  private readonly dependencyInstalls = new Map<string, DependencyInstall>();
+  private readonly dependencyFailures = new Map<string, DependencyFailure>();
   private closed = false;
   private failure: unknown;
 
@@ -43,25 +58,95 @@ export class HostSetupManager {
     return value ? { label: value.label, description: value.description } : undefined;
   }
 
-  async installApprovedDependency(id: string, signal?: AbortSignal): Promise<RuntimeDependencyInstallResult> {
+  ensureDependency(id: string, options?: EnsureOptions): Promise<RuntimeDependencyInstallResult> {
+    return this.requestDependency(id, options);
+  }
+
+  dependencyInstalling(id: string): boolean { return this.dependencyInstalls.has(id); }
+
+  startDependencyInstalls(): void {
+    if (this.options.dependencyInstalls !== 'allow') return;
+    for (const dependency of this.dependencies) {
+      if (dependency.timing === 'start' && isBuiltinExtensionEnabled(this.options.startupSettings ?? {}, dependency.extension)) {
+        void this.ensureDependency(dependency.id).catch(() => {});
+      }
+    }
+  }
+
+  private async requestDependency(id: string, options: EnsureOptions & {
+    explicit?: boolean; progress?(message: string): void;
+  } = {}): Promise<RuntimeDependencyInstallResult> {
+    if (options.signal?.aborted) return cancelled;
     this.check();
-    if (signal?.aborted) return { status: 'cancelled', message: 'Dependency installation was cancelled.' };
-    if (!this.dependency(id)) return { status: 'unavailable', message: 'Dependency installation is unavailable.' };
-    const client = `runtime-dependency-${randomUUID()}`;
-    const view = this.start({ kind: 'dependencies', choices: [{ id, action: 'install' }] }, client);
-    const job = this.jobs.get(view.id)!;
-    const abort = () => this.abort(job);
-    signal?.addEventListener('abort', abort, { once: true });
+    const dependency = this.dependencies.find(dependency => dependency.id === id);
+    if (!dependency) return { status: 'unavailable', message: 'Unknown runtime dependency.' };
+    if (options.explicit) this.dependencyFailures.delete(id);
+    let active = this.dependencyInstalls.get(id);
+    if (!active) {
+      const control = new AbortController(), explicit = new AbortController(), progress = new Set<(message: string) => void>();
+      const work = Promise.resolve().then(() => this.runDependency(dependency, control.signal, explicit.signal, options.approve,
+        value => { for (const report of progress) report(value); }));
+      active = { control, explicit, progress, work };
+      this.dependencyInstalls.set(id, active);
+    }
+    if (options.explicit) active.explicit.abort();
+    if (options.progress) active.progress.add(options.progress);
+    try { return await waitForResult(active.work, options.signal, cancelled); }
+    finally { if (options.progress) active.progress.delete(options.progress); }
+  }
+
+  private async runDependency(dependency: SetupDependency, signal: AbortSignal, explicit: AbortSignal,
+    approve: EnsureOptions['approve'], progress: (message: string) => void): Promise<RuntimeDependencyInstallResult> {
+    const policy = this.options.dependencyInstalls;
+    const remember = (result: DependencyFailure) => { signal.throwIfAborted(); this.dependencyFailures.set(dependency.id, Object.freeze(result)); return result; };
     try {
-      if (signal?.aborted) abort();
-      await job.work;
-      if (job.view.state === 'completed') return { status: 'installed' };
-      return job.view.state === 'cancelled' ? { status: 'cancelled', message: 'Dependency installation was cancelled.' }
-        : { status: 'unavailable', message: 'Dependency installation failed; inspect the local installation before retrying.' };
-    } finally { signal?.removeEventListener('abort', abort); }
+      signal.throwIfAborted();
+      const runtime = cancellableRuntime(this.options.runtime, signal);
+      const settings = await readDaemonGlobalSettings(this.options.agentDir, this.options.assertCurrent);
+      signal.throwIfAborted();
+      if (!isBuiltinExtensionEnabled(settings, dependency.extension)) return { status: 'unavailable', message: 'The extension is disabled.' };
+      const current = await Promise.resolve().then(() => dependency.check(runtime)).catch(() => ({ available: false }));
+      signal.throwIfAborted();
+      if (current.available) return { status: 'installed' };
+      if (!dependency.install) return { status: 'unavailable', message: 'No managed installer is available for this dependency.' };
+      if (policy === 'deny') return { status: 'unavailable', message: 'Host policy denies dependency installation.' };
+      const failure = this.dependencyFailures.get(dependency.id);
+      if (failure) return failure;
+      if (policy === 'ask' && !explicit.aborted) {
+        const approvalSignal = AbortSignal.any([signal, explicit]);
+        const answer = approve ? await waitForResult(Promise.resolve().then(() => approve(approvalSignal)).catch(() => undefined), approvalSignal, undefined) : undefined;
+        signal.throwIfAborted();
+        if (!explicit.aborted) {
+          if (answer === undefined) return { status: 'unavailable', message: 'Dependency installation requires a local console.' };
+          if (!answer) return remember({ status: 'cancelled', message: 'Dependency installation was not approved.' });
+        }
+        const latest = await readDaemonGlobalSettings(this.options.agentDir, this.options.assertCurrent);
+        signal.throwIfAborted();
+        if (!isBuiltinExtensionEnabled(latest, dependency.extension)) return { status: 'unavailable', message: 'The extension is disabled.' };
+      }
+      this.options.assertCurrent();
+      try {
+        const result = await dependency.install(runtime, progress);
+        signal.throwIfAborted();
+        const status = await dependency.check(runtime);
+        signal.throwIfAborted();
+        if (status.available) return { status: 'installed' };
+        return remember({ status: 'unavailable', message: dependencyMessage(installFailureReason(result) ?? status.reason ?? 'The installed dependency is unavailable.') });
+      } catch (error) {
+        return remember({ status: 'unavailable', message: dependencyMessage(error instanceof Error ? error.message : String(error)) });
+      }
+    } catch {
+      return signal.aborted ? cancelled : { status: 'unavailable', message: 'Local dependency setup is unavailable.' };
+    } finally { this.dependencyInstalls.delete(dependency.id); }
   }
 
   async catalog(): Promise<SetupCatalog> {
+    const { providers, credentials, dependencies } = await this.status();
+    return parseSchema(SetupCatalogSchema, { providers, credentials,
+      dependencies: dependencies.map(({ purpose, timing, source, installing, failure, ...row }) => row) });
+  }
+
+  async status(): Promise<SetupStatus> {
     this.check();
     const settings = await readDaemonGlobalSettings(this.options.agentDir, this.options.assertCurrent);
     const providers = this.options.models.getProviders().flatMap(provider => {
@@ -85,15 +170,17 @@ export class HostSetupManager {
       try { status = await dependency.check(this.options.runtime); }
       catch { status = { available: false, reason: 'Dependency detection failed; inspect the local installation before retrying.' }; }
       const enabled = isBuiltinExtensionEnabled(settings, dependency.extension);
-      const baselineComplete = isDependencyOnboardingComplete(settings, dependency.extension, dependency.revision);
-      return { id: dependency.id, label: dependency.label, description: dependency.description,
-        enabled, available: status.available, installable: !!dependency.install,
-        needsSetup: !baselineComplete || (!!dependency.requiredVersion && enabled && !status.available
-          && !isDependencyOnboardingComplete(settings, dependency.extension, dependency.revision, dependency.requiredVersion)),
-        ...(status.version === undefined ? {} : { version: boundedText(clean(status.version), 128) }),
-        ...(status.reason === undefined ? {} : { reason: boundedText(clean(status.reason), 4096) }) };
+      const failure = this.dependencyFailures.get(dependency.id);
+      return { id: dependency.id, label: dependency.label, description: dependency.description, purpose: dependency.purpose,
+        enabled, available: status.available, installable: enabled && !!dependency.install && this.options.dependencyInstalls !== 'deny',
+        needsSetup: false, installing: this.dependencyInstalling(dependency.id),
+        ...(dependency.timing === undefined ? {} : { timing: dependency.timing }),
+        ...(status.source === undefined ? {} : { source: status.source }),
+        ...(failure === undefined ? {} : { failure: failure.message }),
+        ...(status.version === undefined ? {} : { version: dependencyText(status.version, 128) }),
+        ...(status.reason === undefined ? {} : { reason: dependencyText(status.reason, 4096) }) };
     }));
-    this.check(); return parseSchema(SetupCatalogSchema, { providers, credentials, dependencies });
+    this.check(); return parseSchema(SetupStatusSchema, { providers, credentials, dependencies, dependencyInstalls: this.options.dependencyInstalls });
   }
 
   async modelProviderReady(): Promise<boolean> {
@@ -168,9 +255,17 @@ export class HostSetupManager {
   }
 
   disconnected(client: string): void { for (const job of this.jobs.values()) if (job.client === client) this.abort(job); }
-  beginDrain(): void { this.closed = true; for (const job of this.jobs.values()) this.abort(job); }
+  beginDrain(): void {
+    this.closed = true;
+    for (const job of this.jobs.values()) this.abort(job);
+    for (const install of this.dependencyInstalls.values()) install.control.abort();
+  }
   endDrain(): void { this.closed = false; }
-  async drain(): Promise<void> { this.beginDrain(); await Promise.all([...this.jobs.values()].map(job => job.work)); if (this.failure) throw this.failure; }
+  async drain(): Promise<void> {
+    this.beginDrain();
+    await Promise.all([...Array.from(this.jobs.values(), job => job.work), ...Array.from(this.dependencyInstalls.values(), install => install.work)]);
+    if (this.failure) throw this.failure;
+  }
 
   private check(): void { this.options.assertCurrent(); if (this.closed || this.failure) throw commandError('unavailable'); }
   private abort(job: Job): void { if (!terminal(job.view)) { job.view.state = 'cancelling'; delete job.view.prompt; job.control.abort(); } }
@@ -216,39 +311,29 @@ export class HostSetupManager {
   }
 
   private async install(job: Job, request: Extract<SetupStart, { kind: 'dependencies' }>): Promise<string> {
-    const runtime = cancellableRuntime(this.options.runtime, job.control.signal);
     const lines = new Map<string, string>();
     const render = () => [...lines.values()].join('\n') || 'Saving extension choices…';
     const report = (label: string, status: string) => {
       if (job.control.signal.aborted) return;
-      lines.set(label, `${label}: ${clean(status)}`); job.view.message = render();
+      lines.set(label, `${label}: ${dependencyText(status, 4096)}`); job.view.message = render();
     };
     const results = await Promise.allSettled(request.choices.map(async choice => {
       job.control.signal.throwIfAborted(); this.options.assertCurrent();
       const dependency = this.dependencies.find(dependency => dependency.id === choice.id)!;
-      let enabled = choice.action === 'install' || choice.action === 'enable';
       if (choice.action === 'install') {
         report(dependency.label, 'Installing…');
-        let result: unknown;
-        try { result = await dependency.install!(runtime, value => report(dependency.label, value)); }
-        catch (error) { report(dependency.label, `failed: ${error instanceof Error ? error.message : String(error)}`); throw error; }
-        if (!(await dependency.check(runtime)).available) {
-          report(dependency.label, `failed: ${installFailureReason(result)}`);
-          throw new Error('Installed dependency is unavailable.');
-        }
-      } else if (choice.action === 'skip') {
-        const current = await readDaemonGlobalSettings(this.options.agentDir, this.options.assertCurrent);
-        enabled = isBuiltinExtensionEnabled(current, dependency.extension);
+        const result = await this.requestDependency(choice.id, { explicit: true, signal: job.control.signal,
+          progress: value => report(dependency.label, value) });
+        if (result.status !== 'installed') { report(dependency.label, `failed: ${result.message}`); throw new Error(result.message); }
+        report(dependency.label, 'installed');
+      } else if (choice.action !== 'skip') {
+        await mergeDaemonGlobalSettings(this.options.agentDir, { extensions: [], builtinExtensions: { [dependency.extension]: choice.action === 'enable' } },
+          () => { job.control.signal.throwIfAborted(); this.options.assertCurrent(); });
+        report(dependency.label, `${choice.action}d`);
       }
-      job.control.signal.throwIfAborted();
-      await mergeDaemonGlobalSettings(this.options.agentDir, { extensions: [], dependencyDecisions: [{
-        extension: dependency.extension, revision: dependency.revision, enabled,
-        ...(dependency.requiredVersion === undefined ? {} : { version: dependency.requiredVersion }),
-      }] }, () => { job.control.signal.throwIfAborted(); this.options.assertCurrent(); });
-      if (choice.action !== 'skip') report(dependency.label, choice.action === 'install' ? 'installed' : `${choice.action}d`);
     }));
     job.control.signal.throwIfAborted();
-    if (results.some(result => result.status === 'rejected')) throw new DependencySetupError(`${render()}\nFailed items remain pending. Retry them with /dependencies.`);
+    if (results.some(result => result.status === 'rejected')) throw new DependencySetupError(`${render()}\nReview failed items in /dependencies.`);
     job.committed = true;
     return lines.size ? `${render()}\nNew sessions or an explicit reload pick up changes.` : 'Dependencies updated. New sessions or an explicit reload pick up changes.';
   }
@@ -256,9 +341,28 @@ export class HostSetupManager {
 
 class DependencySetupError extends Error {}
 
-function installFailureReason(result: unknown): string {
-  const reason = typeof result === 'object' && result !== null && 'reason' in result ? result.reason : undefined;
-  return typeof reason === 'string' && reason ? reason : 'the installed dependency is unavailable.';
+function installFailureReason(result: unknown): string | undefined {
+  if (typeof result !== 'object' || result === null) return undefined;
+  const reason = 'reason' in result ? result.reason : 'lastError' in result ? result.lastError : undefined;
+  return typeof reason === 'string' && reason.trim() ? reason : undefined;
+}
+
+async function waitForResult<T>(work: Promise<T>, signal: AbortSignal | undefined, fallback: T): Promise<T> {
+  if (!signal) return work;
+  if (signal.aborted) return fallback;
+  let abort!: () => void;
+  const stopped = new Promise<T>(resolve => { abort = () => resolve(fallback); signal.addEventListener('abort', abort, { once: true }); });
+  try { return await Promise.race([work, stopped]); }
+  finally { signal.removeEventListener('abort', abort); }
+}
+
+function dependencyText(value: string, bytes: number): string {
+  return boundedText(redact(clean(value).replace(/[\u2028\u2029]/gu, ' ')).trim(), bytes);
+}
+
+function dependencyMessage(value: string): string {
+  const reason = dependencyText(value, 4095).replace(/[.!?]+\s+/gu, '; ') || 'The installed dependency is unavailable';
+  return /[.!?]$/u.test(reason) ? reason : `${reason}.`;
 }
 
 function terminal(job: SetupJob): boolean { return ['completed', 'cancelled', 'failed'].includes(job.state); }

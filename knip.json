@@ -167,19 +167,6 @@
         "scripts/**/*.mjs!"
       ]
     },
-    "packages/ext-codebase-memory": {
-      "entry": [
-        "src/index.ts!",
-        "src/runtime.ts!",
-        "test/**/*.test.{ts,mts,mjs}",
-        "scripts/*.mjs!"
-      ],
-      "project": [
-        "src/**/*.{ts,tsx,mts,mjs}!",
-        "test/**/*.{ts,tsx,mts,mjs}",
-        "scripts/**/*.mjs!"
-      ]
-    },
     "packages/ext-codex": {
       "entry": [
         "src/index.ts!",

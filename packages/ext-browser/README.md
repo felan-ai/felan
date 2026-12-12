@@ -2,8 +2,8 @@
 
 Portable Felan browser automation backed by the reviewed `agent-browser 0.37.1`
 CLI. The package does not vendor the upstream Rust daemon or Chrome. It probes
-the exact reviewed CLI on Felan's `AgentRuntime` and otherwise remains safely
-unavailable.
+the exact reviewed CLI on Felan's `AgentRuntime` and asks the host to make it
+available on first use if it is missing.
 
 ## Configured authorization service
 
@@ -94,8 +94,8 @@ The `browser` tool has two operations:
 Install, upgrade, repair, plugin, MCP/stream/dashboard server, chat,
 action-confirmation, raw skill, and cross-session close commands are not
 available through the model tool. `batch` remains unavailable so each browser
-call is visible to the agent runtime. Installation and policy confirmation are
-host-owned and explicit.
+call is visible to the agent runtime. The host owns dependency installation and
+policy confirmation.
 
 Use a bare `['screenshot']` (optionally with flags) when the selected model
 accepts image input. Felan stages that screenshot at a random path in session
@@ -120,24 +120,26 @@ A managed CLI install sets a one-hour daemon idle timeout; it does not install C
 the explicit `agent-browser install` action when a local Chrome for Testing
 binary is needed.
 
-## Runtime dependency and onboarding
+## Runtime dependency
 
-The host checks for the exact reviewed CLI. If it is unavailable, explicit
-dependency setup can request a managed installation or disable the extension.
-The trusted provider applies installation policy and obtains eligible
-local-console consent when required; an extension's session form is not
-installation authority. The managed
+If the exact reviewed CLI is unavailable, the first browser operation that
+needs it requests a managed installation through the optional runtime-dependencies
+service and can display `Installing browser control (first use)…`. On success,
+the extension checks the CLI again and continues the same call. Use
+`/dependencies` to request installation manually. The trusted provider
+applies host policy and obtains eligible local-console consent when required;
+an extension's session form is not installation authority. The managed
 installer downloads the pinned npm archive into Felan agent storage, verifies
 its SHA-512 integrity and platform native binary SHA-256 digest, extracts the
 bundled version-matched skills without lifecycle scripts, and verifies the CLI
 version. A readiness marker is written only after verification, and managed
 binary integrity is checked again before discovery executes it. Concurrent
 installers use separate candidate directories, and discovery considers only
-fully verified candidates. Installation never runs from non-interactive
-startup or a model tool call.
+fully verified candidates.
 
-Cloud and other non-interactive hosts should preinstall the reviewed CLI in
-the active runtime or disable this extension in their host configuration.
+A session using a non-host runtime must use the reviewed CLI already present
+in its runtime image. A non-interactive client on the Felan host can still use
+managed installation if permitted by host policy.
 
 ## Development
 

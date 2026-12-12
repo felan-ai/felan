@@ -1,5 +1,5 @@
 import type { Theme } from '@earendil-works/pi-coding-agent';
-import type { Keybinding, KeybindingsManager } from '@earendil-works/pi-tui';
+import { truncateToWidth, type Keybinding, type KeybindingsManager } from '@earendil-works/pi-tui';
 import { FELAN_VERSION } from '../version.js';
 
 export function startupHeader(theme: Theme, keys: KeybindingsManager, toolsExpanded = false, quiet: boolean | 'header' = false): string {
@@ -16,4 +16,11 @@ export function startupHeader(theme: Theme, keys: KeybindingsManager, toolsExpan
     [hint(key('app.interrupt'), 'interrupt'), hint(`${key('app.clear')}/${key('app.exit')}`, 'clear/exit'),
       hint('/', 'commands'), hint('!', 'bash'), hint(key('app.tools.expand'), toolsExpanded ? 'collapse tools' : 'more'), ...(toolsExpanded ? [hint(key('app.tools.inspect'), 'full details')] : [])].join(theme.fg('muted', ' · ')),
   ].join('\n');
+}
+
+export function startupPrompts(theme: Theme, width: number, quiet: boolean | 'header' = false): string[] {
+  if (quiet || width <= 0) return [];
+  return [`  ${theme.fg('muted', 'Try')}  explain how this project is built and tested`,
+    '       find and fix the failing test', `       ${theme.fg('muted', '/help for commands')}`]
+    .map(line => truncateToWidth(line, width, '…'));
 }

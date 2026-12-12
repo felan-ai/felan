@@ -30,6 +30,7 @@ export interface BrowserAttachment {
   cleanup?: Promise<boolean>;
   cleanupVerified: boolean;
   removeLeaseListener?: () => void;
+  dependencyFailure?: string;
 }
 
 export interface AuthorizationResult {
@@ -37,6 +38,8 @@ export interface AuthorizationResult {
   readonly message?: string;
   readonly reused?: boolean;
 }
+
+export class BrowserDependencyInstallError extends Error {}
 
 export class BrowserAttachments {
   readonly #attempts = new Map<string, BrowserAttachment>();
@@ -46,7 +49,6 @@ export class BrowserAttachments {
   constructor(
     readonly runtime: AgentRuntime,
     readonly host: BrowserAuthorizationHost | undefined,
-    readonly getInvocation: (signal?: AbortSignal) => Promise<AgentBrowserInvocation>,
   ) {}
 
   current(root: BrowserSessionScope): BrowserAttachment | undefined {
@@ -82,6 +84,7 @@ export class BrowserAttachments {
     root: BrowserSessionScope,
     origin: string,
     context: ExtensionContext,
+    getInvocation: (signal: AbortSignal) => Promise<AgentBrowserInvocation>,
     signal?: AbortSignal,
     reason?: string,
   ): Promise<AuthorizationResult> {
@@ -116,11 +119,17 @@ export class BrowserAttachments {
     };
     this.#attempts.set(key, attempt);
     this.#history.add(attempt);
-    attempt.authorization = this.#authorize(attempt, context, signal, reason);
+    attempt.authorization = this.#authorize(attempt, context, getInvocation, signal, reason);
     return attempt.authorization;
   }
 
-  async #authorize(attempt: BrowserAttachment, context: ExtensionContext, signal?: AbortSignal, reason?: string): Promise<AuthorizationResult> {
+  async #authorize(
+    attempt: BrowserAttachment,
+    context: ExtensionContext,
+    getInvocation: (signal: AbortSignal) => Promise<AgentBrowserInvocation>,
+    signal?: AbortSignal,
+    reason?: string,
+  ): Promise<AuthorizationResult> {
     const authorizationSignal = attempt.controller.signal;
     const onAbort = () => attempt.controller.abort();
     signal?.addEventListener('abort', onAbort, { once: true });
@@ -132,7 +141,7 @@ export class BrowserAttachments {
         ...(reason === undefined ? {} : { reason }),
         signal: authorizationSignal,
         extensionContext: context,
-        attach: (connection, lease) => this.#attach(attempt, connection, lease, authorizationSignal),
+        attach: (connection, lease) => this.#attach(attempt, connection, lease, getInvocation),
       }), authorizationSignal);
       if (outcome.status === 'authorized' && attempt.verified && this.#isCurrent(attempt) && !authorizationSignal.aborted) {
         if (!this.#isCurrent(attempt)) throw new Error('Authorization request is no longer active.');
@@ -143,7 +152,7 @@ export class BrowserAttachments {
       if (outcome.status === 'cancelled') return { state: 'cancelled', message: 'Existing-browser authorization was cancelled.' };
       return {
         state: 'unavailable',
-        message: (outcome.status === 'unavailable' ? hostMessage(outcome.message) : undefined)
+        message: attempt.dependencyFailure ?? (outcome.status === 'unavailable' ? hostMessage(outcome.message) : undefined)
           ?? 'Chrome authorization did not complete a verified attachment.',
       };
     } catch {
@@ -151,7 +160,7 @@ export class BrowserAttachments {
       await this.invalidate(attempt);
       return cancelled
         ? { state: 'cancelled', message: 'Existing-browser authorization was cancelled.' }
-        : { state: 'unavailable', message: 'Chrome authorization could not be completed.' };
+        : { state: 'unavailable', message: attempt.dependencyFailure ?? 'Chrome authorization could not be completed.' };
     } finally {
       clearTimeout(timeout);
       signal?.removeEventListener('abort', onAbort);
@@ -162,8 +171,9 @@ export class BrowserAttachments {
     attempt: BrowserAttachment,
     connection: BrowserAuthorizationConnection,
     lease: BrowserAuthorizationLease | undefined,
-    signal: AbortSignal,
+    getInvocation: (signal: AbortSignal) => Promise<AgentBrowserInvocation>,
   ) {
+    const signal = attempt.controller.signal;
     if (attempt.attempted || !this.#isCurrent(attempt) || signal.aborted) {
       if (lease && lease !== attempt.lease) await this.#rejectLease(attempt, lease);
       return { ready: false, reason: 'Chrome attachment is no longer available for this request.' };
@@ -179,7 +189,7 @@ export class BrowserAttachments {
     attempt.removeLeaseListener = () => lease.signal.removeEventListener('abort', onDisconnect);
     try {
       attempt.endpoint = validateConnection(connection);
-      attempt.invocation = await this.getInvocation(signal);
+      attempt.invocation = await getInvocation(signal);
       signal.throwIfAborted();
       if (!this.#isCurrent(attempt)) throw new Error('Authorization request is no longer active.');
       attempt.started = true;
@@ -193,9 +203,10 @@ export class BrowserAttachments {
       if (!this.#isCurrent(attempt)) throw new Error('Authorization request is no longer active.');
       attempt.verified = true;
       return { ready: true };
-    } catch {
+    } catch (error) {
+      if (error instanceof BrowserDependencyInstallError) attempt.dependencyFailure = error.message;
       await this.invalidate(attempt);
-      return { ready: false, reason: 'Chrome did not complete the verified existing-browser connection.' };
+      return { ready: false, reason: attempt.dependencyFailure ?? 'Chrome did not complete the verified existing-browser connection.' };
     }
   }
 

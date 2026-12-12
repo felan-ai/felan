@@ -1,6 +1,6 @@
 {
   "name": "@felan-ai/agent-core",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "Portable Felan agent contracts and composition",
   "license": "MIT",
   "type": "module",

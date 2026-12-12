@@ -1,29 +1,18 @@
 // Long-lived streaming-input prompt for query().
 //
-// The SDK accepts `prompt: AsyncIterable<SDKUserMessage>` and pumps it to the
-// CLI's stdin. Keeping that iterable parked for the life of the query lets us
-// write a steer to stdin *while* a tool is running, which is what makes CC
-// drain it at the next tool boundary (`priority: "next"`) instead of treating
-// it as a follow-up turn.
-//
-// The ack is the load-bearing part. `push()` resolves on the line *after*
-// `yield`, and the SDK's pump is `for await (m of stream) { await
-// transport.write(m) }` — so resuming past the yield proves the write to stdin
-// completed. Callers await that before releasing the MCP tool result, which
-// travels back over the same stdin FIFO; winning that race is what guarantees
-// CC sees the steer before the tool result.
-//
-// The drain and the FIFO ordering are CC CLI internals, not SDK contract, so
-// this can break under a CC upgrade without any type error.
+// Keeping the iterable open lets a steer reach Claude Code while a tool is
+// running, before it drains priority "next" input at the tool boundary. The
+// transport waits for a CLI acknowledgment before resuming the yield, so the
+// caller can release the MCP tool result on a separate pipe without racing it.
 
 import type { SDKUserMessage } from "../sdk/types.js";
 
 export interface PromptStream {
 	stream: AsyncGenerator<SDKUserMessage>;
-	/** Enqueue a message; resolves once the SDK has written it to stdin.
+	/** Enqueue a message; resolves after the transport has sent it.
 	 *  Rejects (never hangs) if the stream is already ended or failed. */
 	push: (msg: SDKUserMessage) => Promise<void>;
-	/** Close the input: the generator returns, the SDK closes the CLI's stdin. */
+	/** Close the input after the transport has sent the queued messages. */
 	end: () => void;
 	/** Abandon the input, rejecting every queued and in-flight ack. */
 	fail: (error: Error) => void;

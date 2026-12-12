@@ -55,9 +55,10 @@ workflow stores no npm credential.
    resolve. The generated file is not committed.
 
    Run `node scripts/audit-packed.mjs` separately for a read-only registry audit
-   of typed metadata from the generated actual `packed-lock.json`. It neither
-   runs application code nor installs packages. Pass `--artifacts <directory>`
-   to inspect copied artifacts from an isolated verification run.
+   of that shrinkwrap, read from the packed `@felan-ai/felan` artifact. It needs
+   only `pack:all`, and neither runs application code nor installs packages.
+   Pass `--artifacts <directory>` to inspect copied artifacts from an isolated
+   verification run.
 4. Confirm that every package already present on npm trusts this repository's
    `release.yml` workflow and the `npm` GitHub environment.
 5. Commit the release-facing changes and push or merge them to `main`.
@@ -97,8 +98,11 @@ packed lock for mixed Pi versions before release.
 Agent Core 0.18 adopts Pi 1.8's session storage behavior. Callers that use
 `SessionManager.open(path)` and want subsequent sessions in the opened file's
 directory must pass that directory explicitly as `sessionDir`. Felan's daemon
-already passes its own session directory. Extensions use the Core 0.18
-compatible-minor peer range.
+already passes its own session directory.
+
+Agent Core 0.19 adopts Pi 1.10's extension API and Code mode behavior. Extensions
+use the Core 0.19 compatible-minor peer range. See the [Code mode migration
+guidance](../user-guide/configuration.md#code-mode) for late tool registration.
 
 ## Bootstrap a new npm package
 
@@ -259,8 +263,10 @@ The release workflow records the packed dependency audit for stable versions:
 node scripts/audit-packed.mjs
 ```
 
-The audit reads typed metadata from the generated actual `packed-lock.json`; it
-does not execute application code or install packages. Use
+The audit reads the `npm-shrinkwrap.json` inside the packed `@felan-ai/felan`
+artifact, which is the dependency tree npm installs for a user. A published
+package outside the app's dependency tree is not covered. The audit does not
+execute application code or install packages. Use
 `--artifacts <directory>` for a custom artifact directory. Record the audit
 output with release evidence; it is advisory and does not gate publication. After publication, record the package
 versions, integrities, provenance, and source commit before updating cloud

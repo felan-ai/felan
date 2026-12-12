@@ -17,11 +17,15 @@ describe('Pi llama.cpp adapter', () => {
     expect(commands).toEqual(['llama']);
   });
 
-  it('authenticates and exposes a mock router catalog through the provider', async () => {
+  it('authenticates and exposes the router catalog with model-specific thinking levels', async () => {
     const requests: Array<{ path: string; authorization: string | undefined }> = [];
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : input);
-      requests.push({ path: url.pathname, authorization: new Headers(init?.headers).get('authorization') ?? undefined });
+      requests.push({ path: url.pathname + url.search, authorization: new Headers(init?.headers).get('authorization') ?? undefined });
+      if (url.pathname === '/props') {
+        return Response.json({ chat_template_caps: { reasoning_effort_levels: ['low', 'medium', 'xhigh'] } });
+      }
+      if (url.pathname !== '/models') throw new Error(`Unexpected llama.cpp endpoint: ${url.pathname}`);
       return Response.json({ data: [{
         id: 'offline-model',
         status: { value: 'sleeping' },
@@ -66,10 +70,14 @@ describe('Pi llama.cpp adapter', () => {
         return true;
       },
     });
-    expect(provider.getModels()).toEqual([expect.objectContaining({ id: 'offline-model', provider: 'llama.cpp' })]);
+    expect(provider.getModels()).toEqual([expect.objectContaining({
+      id: 'offline-model', provider: 'llama.cpp', reasoning: true,
+      thinkingLevelMap: expect.objectContaining({ low: 'low', medium: 'medium', high: null, xhigh: 'xhigh' }),
+    })]);
     expect(requests).toEqual([
       { path: '/models', authorization: 'Bearer test-key' },
       { path: '/models', authorization: 'Bearer test-key' },
+      { path: '/props?model=offline-model&autoload=false', authorization: 'Bearer test-key' },
     ]);
   });
 

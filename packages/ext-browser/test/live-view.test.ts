@@ -26,7 +26,7 @@ describe('browser live view', () => {
     expect(BROWSER_LIVE_VIEW_SERVICE).toMatchObject({
       id: 'felan.browser.live-view', major: 1, key: 'felan.browser.live-view@1',
     });
-    expect(extension.serviceRequirements.optional).toEqual([BROWSER_AUTHORIZATION_SERVICE, BROWSER_LIVE_VIEW_SERVICE]);
+    expect(extension.serviceRequirements.optional).toEqual(expect.arrayContaining([BROWSER_AUTHORIZATION_SERVICE, BROWSER_LIVE_VIEW_SERVICE]));
   });
 
   it.each([false, true])('runs no stream command without a live-view service (authorization: %s)', async withAuthorization => {

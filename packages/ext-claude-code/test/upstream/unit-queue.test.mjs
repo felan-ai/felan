@@ -7,7 +7,7 @@
  * each check the other's map before parking — `pendingResults` holds a result
  * waiting for its handler, `pendingToolCalls` a handler waiting for its result.
  *
- * These drive the real handler through an injected MCP server. A hand-rolled
+ * These drive the MCP server's real tool handler. A hand-rolled
  * model of the state machine pairs by id by construction and therefore cannot
  * express the mispairing this design exists to prevent: handlers once took their
  * id from a positional cursor into `turnToolCallIds` (fixed in fc2efeb6), which
@@ -22,8 +22,8 @@ import { makePromptStream } from "../../src/bridge/prompt-stream.ts";
 const { __test } = await import("../../src/bridge/index.ts");
 
 async function connectClient(server) {
-	return async (name, toolUseId) => ({ result: await server.instance.handlers.get("tools/call")({
-		params: { name, arguments: {}, _meta: { "claudecode/toolUseId": toolUseId } },
+	return async (name, toolUseId) => ({ result: await server.callTool({
+		name, arguments: {}, _meta: { "claudecode/toolUseId": toolUseId },
 	}) });
 }
 

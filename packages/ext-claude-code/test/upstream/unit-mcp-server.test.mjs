@@ -3,8 +3,8 @@
  * (including below the top level), and tool calls must be paired with Claude's
  * own tool_use id.
  *
- * Drives handlers registered on the injected MCP server. Managed-SDK protocol
- * serialization is outside this offline unit suite.
+ * Drives the handlers used by the local MCP server. The CLI fixture suite
+ * exercises serialization across the socket and stdio shim.
  */
 import { describe, it, beforeAll } from "vitest";
 import assert from "node:assert/strict";
@@ -42,7 +42,7 @@ const NESTED_TOOL_SCHEMA = {
 async function connectClient(server) {
 	const request = async (method, params) => {
 		try {
-			return { result: await server.instance.handlers.get(method)({ params }) };
+			return { result: method === "tools/list" ? server.listTools() : await server.callTool(params) };
 		} catch (error) {
 			return { error: { message: error.message } };
 		}

@@ -26,7 +26,15 @@ export const SetupCatalogSchema = Type.Object({
   dependencies: Type.Array(Type.Object({ id: IdSchema, label: unboundedText(1), description: unboundedText(), enabled: Type.Boolean(),
     available: Type.Boolean(), installable: Type.Boolean(), needsSetup: Type.Boolean(), version: Type.Optional(text(128)), reason: Type.Optional(unboundedText()) }, { additionalProperties: false })),
 }, { additionalProperties: false });
+export const SetupStatusSchema = Type.Object({
+  ...SetupCatalogSchema.properties,
+  dependencies: Type.Array(Type.Object({ ...SetupCatalogSchema.properties.dependencies.items.properties,
+    purpose: Type.Optional(unboundedText(1)), timing: Type.Optional(enumOf(['start', 'first-use'] as const)), source: Type.Optional(enumOf(['managed', 'path'] as const)),
+    installing: Type.Optional(Type.Boolean()), failure: Type.Optional(unboundedText()) }, { additionalProperties: false })),
+  dependencyInstalls: Type.Optional(enumOf(['allow', 'ask', 'deny'] as const)),
+}, { additionalProperties: false });
 export type SetupJob = Static<typeof SetupJobSchema>;
 export type SetupPrompt = Static<typeof SetupPromptSchema>;
 export type SetupStart = Static<typeof SetupStartSchema>;
 export type SetupCatalog = Static<typeof SetupCatalogSchema>;
+export type SetupStatus = Static<typeof SetupStatusSchema>;

@@ -66,8 +66,9 @@ export function createLocalSessionRuntime(options: {
     secretStorage: createDaemonSecretStorage(),
     async createHostServices(request) {
       const { agentDir, homeDir, runtime, models, assertCurrent } = request;
+      const readSettings = () => readDaemonGlobalSettings(agentDir, assertCurrent);
       // An unreadable settings.json must not stop the daemon; sessions also fall back to defaults then.
-      const settings = await readDaemonGlobalSettings(agentDir, assertCurrent).catch(() => { assertCurrent(); return {}; });
+      const settings = await readSettings().catch(() => { assertCurrent(); return {}; });
       if (isBuiltinExtensionEnabled(settings, 'discretestack')) {
         models.registerNativeProvider(createDiscreteStackProvider());
       }
@@ -76,8 +77,8 @@ export function createLocalSessionRuntime(options: {
         subscriptions: createHostSubscriptions({ models, claudeCode: claudeCodeUsage }),
         configuration: new DaemonConfiguration({ agentDir, definitions: request.definitions, assertCurrent }),
         prepareRoot: createRootPreparation({ agentDir, homeDir, broker: request.interactions, assertCurrent }),
-        setup: new HostSetupManager({ agentDir, runtime, models, assertCurrent, dependencies: setupDependencies,
-          modelProviders: [antigravityModelProvider(() => readDaemonGlobalSettings(agentDir, assertCurrent),
+        setup: new HostSetupManager({ agentDir, runtime, models, assertCurrent, dependencies: setupDependencies(readSettings), dependencyInstalls: request.dependencyInstalls, startupSettings: settings,
+          modelProviders: [antigravityModelProvider(readSettings,
             createLocalAgentLogger(join(agentDir, 'storage', 'agent')))],
           open: (value, signal) => openHostUrl(runtime, value, signal),
           refreshModels: async (provider, signal) => {

@@ -1,5 +1,5 @@
 import type { AgentRuntime, ExtensionConfigDefinition, ExtensionConfigOverride, ModelRuntime, RuntimeDependencyInstallResult } from '@felan-ai/agent-core';
-import type { HostSubscriptions as HostSubscriptionsResult, JsonValue, OperationParams, OperationResult, SetupCatalog, SetupJob, SetupStart } from '@felan-ai/session-protocol';
+import type { HostSubscriptions as HostSubscriptionsResult, JsonValue, OperationParams, OperationResult, SetupCatalog, SetupJob, SetupStart, SetupStatus } from '@felan-ai/session-protocol';
 import type { InteractionBroker } from './broker.js';
 
 export interface HostConfiguration {
@@ -12,8 +12,12 @@ export interface HostConfiguration {
 
 export interface HostSetup {
   dependency(id: string): { readonly label: string; readonly description: string } | undefined;
-  installApprovedDependency(id: string, signal?: AbortSignal): Promise<RuntimeDependencyInstallResult>;
+  /** `approve` answers a policy that requires consent; it resolves undefined when nobody could be asked, which is not a refusal. */
+  ensureDependency(id: string, options?: { readonly signal?: AbortSignal; approve?(signal?: AbortSignal): Promise<boolean | undefined> }): Promise<RuntimeDependencyInstallResult>;
+  dependencyInstalling(id: string): boolean;
+  startDependencyInstalls(): void;
   catalog(): Promise<SetupCatalog>;
+  status(): Promise<SetupStatus>;
   modelProviderReady?(): Promise<boolean>;
   validateStart(value: SetupStart): void;
   start(request: SetupStart, client: string): SetupJob;
@@ -44,6 +48,7 @@ export interface HostServices {
 }
 
 export interface HostServicesRequest {
+  readonly dependencyInstalls: 'allow' | 'ask' | 'deny';
   readonly agentDir: string;
   readonly homeDir: string;
   readonly runtime: AgentRuntime;

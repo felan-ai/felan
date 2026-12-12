@@ -19,7 +19,7 @@ import { serverFixture } from '../../daemon/test/fixtures/server.js';
 import { offlineModel } from '../../daemon/test/fixtures/registry.js';
 import { SessionClient } from '../src/client/client.js';
 import { waitForDaemonStop } from '../src/client/daemon-stop.js';
-import { setupDependencies } from '../src/providers/dependencies.js';
+import * as dependencies from '../src/providers/dependencies.js';
 import { FELAN_VERSION } from '../src/version.js';
 import { TERMINAL_INTERACTION_KINDS, TERMINAL_UI_CAPABILITIES } from '../src/tui/interactions.js';
 import { TuiAltScreen, type Terminal } from '@earendil-works/pi-tui';
@@ -104,7 +104,9 @@ it.each(['drain', 'force'] as const)('%s stop closes the real context command be
 });
 
 it('stops the real daemon on the first force command with an attached context view open', async () => {
-  for (const dependency of setupDependencies) vi.spyOn(dependency, 'check').mockResolvedValue({ available: false });
+  const { setupDependencies } = dependencies;
+  vi.spyOn(dependencies, 'setupDependencies').mockImplementation(readSettings =>
+    setupDependencies(readSettings).map(dependency => ({ ...dependency, check: async () => ({ available: false }) })));
   const root = await mkdtemp(join(tmpdir(), 'context-stop-'));
   cleanups.push(() => rm(root, { recursive: true, force: true }));
   const directory = join(root, 'daemon');
@@ -163,11 +165,7 @@ it('stops the real daemon on the first force command with an attached context vi
     clientConfigDir: join(root, 'client'), signal: lifetime.signal });
   cleanups.push(async () => { lifetime.abort(); await running; await controller.dispose(); });
   const screen = () => { tui.renderNow(true); return tui.getScreenLines().join('\n'); };
-  await vi.waitFor(() => expect(screen()).toContain('Manage optional extensions'), { timeout: 5000 });
-  expect(controller.sessionId).toBeUndefined();
-  input('\x1b');
-  await vi.waitFor(() => expect(screen()).not.toContain('Manage optional extensions'), { timeout: 5000 });
-  await vi.waitFor(() => expect(controller.sessionId).toBe(session));
+  await vi.waitFor(() => expect(controller.sessionId).toBe(session), { timeout: 5000 });
   const document = () => client.getAttachment(session)?.state.snapshot?.presentation.find(element => element.kind === 'document') as UiDocument | undefined;
   for (let index = 0; index < 3; index++) {
     expect(await client.request('command.invoke', { name: 'context', arguments: '' }, { session })).toMatchObject({ outcome: 'accepted' });

@@ -1,0 +1,177 @@
+#!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import { appendFileSync, writeSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+
+const args = process.argv.slice(2);
+const record = value => {
+  if (process.env.FAKE_CLAUDE_RECORD) appendFileSync(process.env.FAKE_CLAUDE_RECORD, `${JSON.stringify(value)}\n`);
+};
+record({ args, cwd: process.cwd(), pid: process.pid });
+if (args.length === 1 && args[0] === '--version') {
+  console.log(`${process.env.FAKE_CLAUDE_VERSION ?? '2.1.332'} (Claude Code)`);
+  process.exit(0);
+}
+
+const switches = new Set([
+  '--print', '--verbose', '--debug', '--strict-mcp-config', '--include-partial-messages', '--no-session-persistence',
+]);
+const parameters = new Set([
+  '--input-format', '--output-format', '--thinking', '--thinking-display', '--effort', '--max-turns', '--model',
+  '--debug-file', '--resume', '--allowedTools', '--tools', '--mcp-config', '--setting-sources',
+  '--permission-mode', '--settings',
+]);
+const flags = new Map();
+for (let i = 0; i < args.length; i++) {
+  const arg = args[i];
+  const equals = arg.indexOf('=');
+  const flag = equals < 0 ? arg : arg.slice(0, equals);
+  if (flag === process.env.FAKE_CLAUDE_REJECT_FLAG || !(switches.has(flag) || parameters.has(flag))) {
+    writeSync(2, `\n\x1b[31merror: unknown option '${flag}'\x07\x1b[0m\nmore diagnostics\n`);
+    process.exit(2);
+  }
+  flags.set(flag, switches.has(flag) ? true : equals < 0 ? args[++i] : arg.slice(equals + 1));
+}
+if (!flags.get('--print') || !flags.get('--verbose') || flags.get('--input-format') !== 'stream-json'
+  || flags.get('--output-format') !== 'stream-json') {
+  writeSync(2, 'missing stream-JSON options\n');
+  process.exit(2);
+}
+const mode = process.env.FAKE_CLAUDE_MODE;
+if (mode === 'exit-early') {
+  writeSync(2, 'Claude exited before startup\n');
+  process.exit(2);
+}
+if (mode === 'invalid-json') {
+  writeSync(1, 'not JSON\n');
+  process.exit(2);
+}
+if (mode === 'ignore-signals') {
+  process.on('SIGTERM', () => record({ signal: 'SIGTERM' }));
+  setInterval(() => {}, 1_000);
+}
+
+const sessionId = flags.get('--resume') ?? 'e185b140-bb58-4076-8d03-f8f22a423e7b';
+const input = createInterface({ input: process.stdin });
+const emit = message => console.log(JSON.stringify(message));
+const publish = message => emit({ ...message, session_id: sessionId, parent_tool_use_id: null });
+const models = [{ value: 'default', resolvedModel: 'claude-opus-5-5' }, { value: 'claude-opus-4-6' }];
+let initialized = false;
+let turns = 0;
+let waiting = false;
+let steer = '';
+let steerAcknowledged = false;
+
+function result(text) {
+  publish({ type: 'result', subtype: 'success', is_error: false, result: text });
+}
+
+function textReply(text) {
+  const id = `msg_answer_${turns}`;
+  const model = flags.get('--model') ?? 'claude-opus-5-5';
+  const event = data => publish({ type: 'stream_event', event: data });
+  event({ type: 'message_start', message: { id, model, content: [] } });
+  event({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
+  if (mode === 'unknown-turn-message') { publish({ type: 'future_progress', detail: 'future CLI event' }); process.stdout.write('\n'); }
+  if (mode === 'malformed-assistant') publish({ type: 'assistant', message: { content: 'not an array' } });
+  if (mode === 'malformed-control-request') emit({ type: 'control_request', request_id: 'fixture', request: {} });
+  if (mode === 'non-string-type') publish({ type: 42 });
+  event({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } });
+  event({ type: 'content_block_stop', index: 0 });
+  event({ type: 'message_stop' });
+  publish({ type: 'assistant', message: { id, model, role: 'assistant', content: [{ type: 'text', text }] } });
+  result(text);
+}
+
+async function callTool() {
+  const { mcpServers } = JSON.parse(flags.get('--mcp-config'));
+  const name = 'custom-tools';
+  const { type, command, args } = mcpServers[name];
+  if (type !== 'stdio') throw new Error('Expected stdio MCP server');
+  const shim = spawn(command, args, { stdio: ['pipe', 'pipe', 'inherit'] });
+  const responses = createInterface({ input: shim.stdout })[Symbol.asyncIterator]();
+  let nextId = 0;
+  function write(message) {
+    shim.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
+  }
+  async function request(method, params) {
+    const id = ++nextId;
+    write({ id, method, params });
+    const response = await responses.next();
+    if (response.done) throw new Error(`MCP disconnected during ${method}`);
+    const message = JSON.parse(response.value);
+    if (message.id !== id || message.error) throw new Error(`Invalid MCP response to ${method}: ${response.value}`);
+    record({ mcp: method, result: message.result });
+    return message.result;
+  }
+  try {
+    const init = await request('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'fake-claude', version: '1' } });
+    if (init.serverInfo?.name !== name || !init.capabilities?.tools) throw new Error('Incorrect MCP initialization');
+    write({ method: 'notifications/initialized' });
+    const { tools } = await request('tools/list');
+    if (!tools.some(tool => tool.name === 'lookup' && tool.inputSchema?.type === 'object')) throw new Error('Felan tool is not listed');
+    const id = 'toolu_fixture';
+    const arguments_ = { query: 'example' };
+    publish({ type: 'assistant', message: { id: 'msg_tool', model: 'claude-opus-5-5', role: 'assistant', content: [
+      { type: 'tool_use', id, name: `mcp__${name}__lookup`, input: arguments_ },
+    ] } });
+    const reply = await request('tools/call', { name: 'lookup', arguments: arguments_, _meta: { 'claudecode/toolUseId': id } });
+    if (reply.isError) throw new Error('Felan tool failed');
+    if (mode === 'steer' && !steerAcknowledged) throw new Error('The MCP result arrived before the steer acknowledgment');
+    return steer ? `${reply.content[0].text}; steer: ${steer}` : reply.content[0].text;
+  } finally {
+    shim.stdin.end();
+    await responses.return();
+  }
+}
+
+async function receive(line) {
+  const message = JSON.parse(line);
+  record({ input: message });
+  if (message.type === 'control_request') {
+    const { request_id, request } = message;
+    let response;
+    switch (request.subtype) {
+      case 'initialize':
+        initialized = true;
+        response = { models: mode === 'signed-out' ? [] : mode === 'invalid-models' ? {} : models };
+        break;
+      case 'interrupt':
+        if (waiting) {
+          waiting = false;
+          result('interrupted');
+        }
+        break;
+      case 'apply_flag_settings':
+        if (!Object.hasOwn(request.settings, 'effortLevel')) throw new Error('Missing effortLevel');
+        break;
+      case 'get_settings':
+        if (!steer) throw new Error('The settings request arrived before the steer');
+        steerAcknowledged = true;
+        response = {};
+        break;
+      default:
+        emit({ type: 'control_response', response: { subtype: 'error', request_id, error: 'unknown control request' } });
+        return;
+    }
+    emit({ type: 'control_response', response: { subtype: 'success', request_id, response } });
+    return;
+  }
+  if (!initialized || message.type !== 'user' || message.message.role !== 'user') throw new Error('Expected initialized user turn');
+  const content = message.message.content;
+  const text = typeof content === 'string' ? content : content.filter(block => block.type === 'text').map(block => block.text).join('');
+  if (message.priority === 'next') {
+    steer = text;
+    return;
+  }
+  if (++turns === 1) publish({ type: 'system', subtype: 'init', per_turn_effort_active: true });
+  if (text === 'wait for interrupt') waiting = true;
+  else textReply(text === 'use a Felan tool' ? await callTool() : `Echo: ${text}`);
+}
+
+input.on('line', line => void receive(line).catch(error => {
+  writeSync(2, `${error.message}\n`);
+  process.exitCode = 1;
+  input.close();
+  process.stdin.destroy();
+}));

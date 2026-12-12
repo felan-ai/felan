@@ -1,6 +1,6 @@
 {
   "name": "@felan-ai/ext-fusion",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Review parallel model answers and explicitly fuse them with a selected model",
   "license": "MIT",
   "type": "module",
@@ -38,7 +38,7 @@
     "@felan-ai/session-protocol": "workspace:*"
   },
   "peerDependencies": {
-    "@felan-ai/agent-core": "^0.18.0"
+    "@felan-ai/agent-core": "^0.19.0"
   },
   "devDependencies": {
     "@felan-ai/agent-core": "workspace:*"

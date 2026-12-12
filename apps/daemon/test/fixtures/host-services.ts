@@ -68,8 +68,11 @@ export function createTestHostServices(configuration: HostConfiguration): HostSe
     configuration,
     setup: {
       dependency: () => undefined,
-      installApprovedDependency: async () => ({ status: 'unavailable' }),
-      catalog: async () => ({ providers: [], dependencies: [] }),
+      ensureDependency: async () => ({ status: 'unavailable', message: 'Dependency installation is unavailable.' }),
+      dependencyInstalling: () => false,
+      startDependencyInstalls() {},
+      catalog: async () => ({ providers: [], credentials: [], dependencies: [] }),
+      status: async () => ({ providers: [], credentials: [], dependencies: [] }),
       validateStart: unavailable, start: unavailable, read: unavailable, answer: unavailable,
       cancel: unavailable, prepareOpenLink: unavailable,
       disconnected() {}, beginDrain() {}, async drain() {},

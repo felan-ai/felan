@@ -5,10 +5,10 @@ it('publishes the Antigravity extension without runtime dependencies', async () 
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   expect(manifest).toMatchObject({
     name: '@felan-ai/ext-antigravity',
-    version: '0.1.0',
+    version: '0.2.0',
     type: 'module',
     license: 'MIT',
-    peerDependencies: { '@felan-ai/agent-core': '^0.18.0' },
+    peerDependencies: { '@felan-ai/agent-core': '^0.19.0' },
     devDependencies: { '@felan-ai/agent-core': 'workspace:*' },
   });
   expect(manifest.dependencies).toBeUndefined();

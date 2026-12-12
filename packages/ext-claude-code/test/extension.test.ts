@@ -1,10 +1,8 @@
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
-  RUNTIME_DEPENDENCIES_SERVICE,
-  createExtensionServiceAccess,
-  createFelanServiceRegistry,
   createSilentLogger,
   getExtensionConfigDefinition,
   resolveExtensionConfigs,
@@ -12,89 +10,39 @@ import {
   type FelanExtensionAPI,
 } from '@felan-ai/agent-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import extension, {
-  CLAUDE_AGENT_SDK_ENTRY_FILE,
-  CLAUDE_CODE_CONFIG,
-  MANAGED_CLAUDE_AGENT_SDK_VERSION,
-  claudeAgentSdk,
-  claudeCodeSettingsFromConfig,
-  setClaudeAgentSdk,
-} from '../src/index.js';
+import extension, { CLAUDE_CODE_CONFIG, claudeCodeSettingsFromConfig } from '../src/index.js';
 import { __test as bridgeTest } from '../src/bridge/index.js';
 import { sessionCwdFor, setSessionCwdOverride } from '../src/bridge/session-cwd.js';
-import packageLock from '../src/managed/agent-sdk-package-lock.json' with { type: 'json' };
 
 type Command = Parameters<FelanExtensionAPI['registerCommand']>[1];
 type Provider = Parameters<FelanExtensionAPI['registerProvider']>[1];
+type Stream = NonNullable<Provider['streamSimple']>;
+const fake = fileURLToPath(new URL('./fixtures/fake-claude.mjs', import.meta.url));
 const directories: string[] = [];
 const shutdowns: Array<() => Promise<void>> = [];
-const fakeEntryWithModels = (supportedModels: string) => `
-export function query() {
-  return {
-    async *[Symbol.asyncIterator]() {},
-    async interrupt() {},
-    close() {},
-    async supportedModels() { ${supportedModels} },
-  };
-}
-export class McpServer {
-  server = { setRequestHandler() {} };
-}
-export const CallToolRequestSchema = {};
-export const ListToolsRequestSchema = {};
-`;
-const fakeEntrySource = fakeEntryWithModels(
-  `return [{ value: 'default', resolvedModel: 'claude-opus-5-5' }, { value: 'claude-opus-4-6' }];`,
-);
 
 afterEach(async () => {
   for (const shutdown of shutdowns.splice(0)) await shutdown();
+  bridgeTest.resetSharedSession();
   bridgeTest.resetSupportedModels();
   setSessionCwdOverride(undefined);
-  setClaudeAgentSdk(undefined);
   vi.unstubAllEnvs();
-  await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
+  await Promise.all(directories.splice(0).map(directory => rm(directory, { recursive: true, force: true })));
 });
 
-async function fixture(kind: AgentRuntime['kind'] = 'host', source?: string, config: Record<string, unknown> = {}) {
+async function fixture(kind: AgentRuntime['kind'] = 'host', installed = false, config: Record<string, unknown> = {}) {
   const root = await mkdtemp(join(tmpdir(), 'felan-claude-extension-'));
   directories.push(root);
-  if (source !== undefined) {
-    const sdkRoot = join(root, 'claude-code', `agent-sdk-${MANAGED_CLAUDE_AGENT_SDK_VERSION}`);
-    const platformPackage = `@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}`;
-    const versions = {
-      ...packageLock.packages[''].dependencies,
-      [platformPackage]: MANAGED_CLAUDE_AGENT_SDK_VERSION,
-    };
-    for (const [name, version] of Object.entries(versions)) {
-      const manifest = join(sdkRoot, 'node_modules', name, 'package.json');
-      await mkdir(dirname(manifest), { recursive: true });
-      await writeFile(manifest, JSON.stringify({ version }));
-    }
-    await writeFile(join(sdkRoot, 'node_modules', platformPackage, 'claude'), 'fake binary');
-    await writeFile(join(sdkRoot, CLAUDE_AGENT_SDK_ENTRY_FILE), source);
-  }
   const storage = {
     root,
-    readFile: vi.fn(async (path: string) => readFile(join(root, path))),
-    listFiles: vi.fn(async (path: string) => (await readdir(join(root, path))).filter((name) => name === 'claude')),
+    readFile: vi.fn(),
     writeFile: vi.fn(),
-    appendFile: vi.fn(),
-    mkdir: vi.fn(),
-    remove: vi.fn(),
+    mkdir: vi.fn((path: string) => mkdir(join(root, path), { recursive: true })),
   };
-  const logger = { ...createSilentLogger(), warn: vi.fn(), error: vi.fn() };
+  const logger = { ...createSilentLogger(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const runtime = {
-    kind,
-    cwd: root,
-    logger,
-    storage: vi.fn(() => storage),
-    exec: vi.fn(),
-    shell: vi.fn(),
+    kind, cwd: root, logger, storage: vi.fn(() => storage), exec: vi.fn(),
   } as unknown as AgentRuntime;
-  const install = vi.fn(async () => ({ status: 'installed' as const }));
-  const registry = createFelanServiceRegistry();
-  registry.set(RUNTIME_DEPENDENCIES_SERVICE, { install });
   const commands = new Map<string, Command>();
   const providers = new Map<string, Provider>();
   const handlers = new Map<string, Array<(event: unknown, context: unknown) => unknown>>();
@@ -102,8 +50,7 @@ async function fixture(kind: AgentRuntime['kind'] = 'host', source?: string, con
   const pi = {
     runtime,
     agentDir: root,
-    config,
-    services: createExtensionServiceAccess(registry, extension.serviceRequirements),
+    config: { ...(installed ? { pathToClaudeCodeExecutable: fake } : {}), ...config },
     ui: { notify },
     registerCommand: (name: string, command: Command) => commands.set(name, command),
     registerProvider: (name: string, provider: Provider) => providers.set(name, provider),
@@ -112,18 +59,21 @@ async function fixture(kind: AgentRuntime['kind'] = 'host', source?: string, con
     },
   } as unknown as FelanExtensionAPI;
   await extension(pi);
-  shutdowns.push(async () => {
-    for (const handler of handlers.get('session_shutdown') ?? []) {
-      await handler({}, { sessionManager: { getSessionId: () => root }, cwd: root });
-    }
-  });
-  return { runtime, logger, storage, commands, providers, handlers, install, notify };
+  const ctx = { sessionManager: { getSessionId: () => root }, cwd: root, ui: {} };
+  async function emit(event: string, message: unknown) {
+    for (const handler of handlers.get(event) ?? []) await handler(message, ctx);
+  }
+  shutdowns.push(() => emit('session_shutdown', {}));
+  return {
+    runtime, root, storage, logger, commands, providers, handlers, notify, emit,
+    status: () => commands.get('claude-code')!.handler('status', {} as Parameters<Command['handler']>[1]),
+  };
 }
 
 describe('Claude Code configuration', () => {
-  it('associates the definition and optional installation service with the extension', () => {
+  it('associates the definition without requiring an installation service', () => {
     expect(getExtensionConfigDefinition(extension)).toBe(CLAUDE_CODE_CONFIG);
-    expect(extension.serviceRequirements).toEqual({ optional: [RUNTIME_DEPENDENCIES_SERVICE] });
+    expect(extension).not.toHaveProperty('serviceRequirements');
     expect(CLAUDE_CODE_CONFIG).toMatchObject({ id: 'claude-code', title: 'Claude Code' });
   });
 
@@ -184,130 +134,120 @@ describe('Claude Code configuration', () => {
 });
 
 describe('Claude Code extension activation', () => {
-  it('registers only the command when a non-host runtime has no installed SDK', async () => {
-    const h = await fixture('docker');
+  it.each(['host', 'docker'] as const)('registers only the command when no CLI is available (%s)', async (kind) => {
+    const h = await fixture(kind);
     expect([...h.commands.keys()]).toEqual(['claude-code']);
     expect(h.providers.size).toBe(0);
     expect(h.handlers.size).toBe(0);
-    expect(h.logger.warn).toHaveBeenCalledWith(
-      { reason: expect.stringContaining(process.platform === 'win32' ? 'Windows paths are not supported' : '/claude-code install') },
-      expect.stringContaining('not registered'),
-    );
-    expect(h.logger.error).not.toHaveBeenCalled();
-    expect(h.install).not.toHaveBeenCalled();
-    expect(h.runtime.exec).not.toHaveBeenCalled();
-    expect(h.storage.writeFile).not.toHaveBeenCalled();
-  });
-
-  it.skipIf(process.platform === 'win32')('runs Claude Code in a local directory when the workspace is not on this filesystem', async () => {
-    const h = await fixture('daytona', fakeEntrySource);
-    expect(h.providers.has('claude-code')).toBe(true);
-    expect(h.storage.mkdir).toHaveBeenCalledWith('claude-code/workspace', { recursive: true });
-    expect(sessionCwdFor('unknown-session')).toBe(join(h.storage.root, 'claude-code', 'workspace'));
-    expect(h.logger.warn).not.toHaveBeenCalled();
-    expect(h.logger.error).not.toHaveBeenCalled();
-    expect(h.install).not.toHaveBeenCalled();
-    expect(h.runtime.exec).not.toHaveBeenCalled();
-  });
-
-  it.skipIf(process.platform === 'win32')('keeps the session workspace as the Claude Code directory on a host runtime', async () => {
-    const h = await fixture('host', fakeEntrySource);
-    expect(h.providers.has('claude-code')).toBe(true);
-    expect(h.storage.mkdir).not.toHaveBeenCalled();
-    for (const handler of h.handlers.get('session_start') ?? []) {
-      await handler({ reason: 'new' }, { sessionManager: { getSessionId: () => 'session-1' }, cwd: '/repo', ui: {} });
-    }
-    expect(sessionCwdFor('session-1')).toBe('/repo');
-  });
-
-  it('logs a missing SDK without registering a provider or installing anything', async () => {
-    const h = await fixture();
-    expect(h.commands.has('claude-code')).toBe(true);
-    expect(h.providers.size).toBe(0);
-    expect(h.logger.warn).toHaveBeenCalledWith(
-      { reason: expect.stringContaining(process.platform === 'win32' ? 'Windows paths are not supported' : '/claude-code install') },
-      expect.stringContaining('not registered'),
-    );
-    expect(h.install).not.toHaveBeenCalled();
-    expect(h.runtime.exec).not.toHaveBeenCalled();
-    expect(h.storage.writeFile).not.toHaveBeenCalled();
-    expect(h.storage.mkdir).not.toHaveBeenCalled();
-    expect(h.storage.remove).not.toHaveBeenCalled();
-  });
-
-  it.skipIf(process.platform === 'win32')('logs a load failure without registering a provider or installing anything', async () => {
-    const h = await fixture('host', 'export const notAnSdk = true;');
-    expect(h.commands.has('claude-code')).toBe(true);
-    expect(h.providers.size).toBe(0);
-    expect(h.handlers.size).toBe(0);
-    expect(h.logger.error).toHaveBeenCalledWith(
-      { error: expect.stringContaining('missing query export'), runtime: 'host' },
-      expect.stringContaining('/claude-code install'),
-    );
-    expect(h.install).not.toHaveBeenCalled();
-    expect(h.runtime.exec).not.toHaveBeenCalled();
-    expect(() => claudeAgentSdk()).toThrow('Claude Agent SDK is not installed');
-  });
-
-  it.skipIf(process.platform === 'win32')('loads a temporary SDK entry and registers models with the resolved settings', async () => {
-    const h = await fixture('host', fakeEntrySource, {
-      plan: 'max',
-      longContextExtraUsage: true,
-      forceTwoHundredK: ['claude-opus-4-6'],
-    });
-    const provider = h.providers.get('claude-code')!;
-    expect(provider).toMatchObject({ api: 'claude-code', baseUrl: 'claude-code' });
-    expect(provider.models.map((model) => model.id)).toEqual(['claude-opus-5-5', 'claude-opus-4-6']);
-    expect(provider.models.every((model) => model.cost.input > 0 && model.cost.output > 0)).toBe(true);
-    const opus = provider.models.find((model) => model.id === 'claude-opus-4-6');
-    expect(opus && 'contextWindow' in opus ? opus.contextWindow : undefined).toBe(200_000);
-    expect(claudeAgentSdk().query).toBeTypeOf('function');
-    expect(h.logger.warn).not.toHaveBeenCalled();
-    expect(h.logger.error).not.toHaveBeenCalled();
-    expect(h.install).not.toHaveBeenCalled();
-    expect(h.runtime.exec).not.toHaveBeenCalled();
-    await h.commands.get('claude-code')!.handler('status', {} as Parameters<Command['handler']>[1]);
-    expect(h.notify).toHaveBeenLastCalledWith({
-      text: expect.stringMatching(/Provider: registered\nplan=max\nlongContextExtraUsage=true/),
-      level: 'info',
-    });
-  });
-
-  it.skipIf(process.platform === 'win32')('registers no provider when Claude Code does not list its models', async () => {
-    const h = await fixture('host', fakeEntryWithModels(`throw new Error('Not logged in');`));
-    expect(h.providers.size).toBe(0);
-    expect(h.handlers.size).toBe(0);
-    expect(h.logger.warn).toHaveBeenCalledWith(
-      { error: 'Not logged in' },
-      expect.stringContaining('Claude Code did not list its models'),
-    );
-    expect(h.logger.error).not.toHaveBeenCalled();
-    expect(h.install).not.toHaveBeenCalled();
-    await h.commands.get('claude-code')!.handler('status', {} as Parameters<Command['handler']>[1]);
-    expect(h.notify).toHaveBeenLastCalledWith({
-      text: expect.stringContaining('Provider: not registered'),
-      level: 'info',
-    });
-  });
-
-  it.runIf(process.platform === 'win32')('rejects an installed SDK without loading or registering it', async () => {
-    const h = await fixture('host', fakeEntrySource);
-    expect(h.commands.has('claude-code')).toBe(true);
-    expect(h.providers.size).toBe(0);
-    expect(h.handlers.size).toBe(0);
-    expect(h.logger.warn).toHaveBeenCalledWith(
-      { reason: expect.stringContaining('Windows paths are not supported') },
-      expect.stringContaining('not registered'),
+    const log = process.platform === 'win32' ? h.logger.warn : h.logger.debug;
+    expect(log).toHaveBeenCalledWith(
+      { reason: expect.stringContaining(process.platform === 'win32' ? 'macOS and Linux only' : 'not found on PATH') },
+      'Claude Code provider not registered: CLI unavailable',
     );
     expect(h.logger.error).not.toHaveBeenCalled();
     expect(h.storage.readFile).not.toHaveBeenCalled();
-    expect(h.install).not.toHaveBeenCalled();
+    expect(h.storage.writeFile).not.toHaveBeenCalled();
+    expect(h.storage.mkdir).not.toHaveBeenCalled();
     expect(h.runtime.exec).not.toHaveBeenCalled();
-    expect(() => claudeAgentSdk()).toThrow('Claude Agent SDK is not installed');
-    await h.commands.get('claude-code')!.handler('status', {} as Parameters<Command['handler']>[1]);
+    await h.status();
+    expect(h.notify).toHaveBeenLastCalledWith({ text: expect.stringContaining('Provider: not registered'), level: 'warning' });
+  });
+
+  it.skipIf(process.platform === 'win32')('creates a host-local directory for a remote workspace', async () => {
+    const h = await fixture('daytona', true);
+    expect(h.providers.has('claude-code')).toBe(true);
+    expect(h.runtime.storage).toHaveBeenCalledWith('agent');
+    expect(h.storage.mkdir).toHaveBeenCalledWith('claude-code/workspace', { recursive: true });
+    expect(sessionCwdFor('unknown-session')).toBe(join(h.root, 'claude-code', 'workspace'));
+    expect(h.logger.warn).not.toHaveBeenCalled();
+    expect(h.logger.error).not.toHaveBeenCalled();
+    expect(h.runtime.exec).not.toHaveBeenCalled();
+  });
+
+  it.skipIf(process.platform === 'win32')('registers the installed CLI models with the resolved plan settings', async () => {
+    const h = await fixture('host', true, {
+      plan: 'max', longContextExtraUsage: true, forceTwoHundredK: ['claude-opus-4-6'],
+    });
+    const provider = h.providers.get('claude-code')!;
+    expect(provider).toMatchObject({ api: 'claude-code', baseUrl: 'claude-code' });
+    expect(provider.models.map(model => model.id)).toEqual(['claude-opus-5-5', 'claude-opus-4-6']);
+    expect(provider.models.every(model => model.cost.input > 0 && model.cost.output > 0)).toBe(true);
+    const opus = provider.models.find(model => model.id === 'claude-opus-4-6');
+    expect(opus && 'contextWindow' in opus ? opus.contextWindow : undefined).toBe(200_000);
+    expect(h.logger.warn).not.toHaveBeenCalled();
+    expect(h.logger.error).not.toHaveBeenCalled();
+    expect(h.storage.readFile).not.toHaveBeenCalled();
+    expect(h.storage.mkdir).not.toHaveBeenCalled();
+    expect(h.runtime.exec).not.toHaveBeenCalled();
+    await h.emit('session_start', { reason: 'new' });
+    expect(sessionCwdFor(h.root)).toBe(h.root);
+    await h.status();
     expect(h.notify).toHaveBeenLastCalledWith({
-      text: expect.stringContaining('Windows paths are not supported'),
+      text: [
+        `Claude Code: ${fake} (2.1.332)`, 'Models: available', 'Provider: registered',
+        'plan=max', 'longContextExtraUsage=true', 'forceTwoHundredK=["claude-opus-4-6"]',
+      ].join('\n'),
+      level: 'info',
+    });
+  });
+
+  it.skipIf(process.platform === 'win32')('reports missing models without assuming sign-in state and retries after reload', async () => {
+    vi.stubEnv('FAKE_CLAUDE_MODE', 'signed-out');
+    const h = await fixture('host', true);
+    expect(h.providers.size).toBe(0);
+    expect(h.handlers.size).toBe(0);
+    expect(h.logger.warn).toHaveBeenCalledWith(
+      { error: 'Claude Code did not list any models' }, expect.stringContaining('Claude Code did not list its models'),
+    );
+    expect(h.logger.error).not.toHaveBeenCalled();
+    await h.status();
+    expect(h.notify).toHaveBeenLastCalledWith({
+      text: expect.stringContaining('Claude Code is installed but did not list its models, which usually means it is not signed in. Run `claude`, sign in, then run `/reload` in Felan.\nProvider: not registered'),
       level: 'warning',
     });
+    vi.stubEnv('FAKE_CLAUDE_MODE', undefined);
+    expect((await fixture('host', true)).providers.has('claude-code')).toBe(true);
+  });
+
+  it.skipIf(process.platform === 'win32')('keeps the provider unregistered and reports incompatible options', async () => {
+    vi.stubEnv('FAKE_CLAUDE_REJECT_FLAG', '--tools');
+    const h = await fixture('host', true);
+    const diagnostic = 'Claude Code 2.1.332 did not accept Felan\'s options: error: unknown option \'--tools\'.\n'
+      + 'Claude models are unavailable in Felan until this is fixed. Other providers still work.\n'
+      + 'Please report it: https://github.com/felan-ai/felan/issues/new';
+    expect(h.providers.size).toBe(0);
+    expect(h.logger.warn).toHaveBeenCalledWith({ error: diagnostic }, expect.stringContaining('not registered'));
+    await h.status();
+    expect(h.notify).toHaveBeenLastCalledWith({
+      text: [
+        `Claude Code: ${fake} (2.1.332)`, diagnostic, 'Provider: not registered',
+        'plan=pro', 'longContextExtraUsage=false', 'forceTwoHundredK=[]',
+      ].join('\n'),
+      level: 'warning',
+    });
+  });
+
+  it.skipIf(process.platform === 'win32')('acknowledges a steer before the Felan tool result reaches Claude Code', async () => {
+    vi.stubEnv('FAKE_CLAUDE_MODE', 'steer');
+    const h = await fixture('host', true);
+    await h.emit('session_start', { reason: 'new' });
+    const provider = h.providers.get('claude-code')!;
+    const systemPrompt = 'Felan fake CLI: captured system prompt.';
+    bridgeTest.promptCaptures.record(systemPrompt, { custom: 'Fixture context.', contextFiles: [], skills: [] });
+    const context = {
+      systemPrompt,
+      messages: [{ role: 'user' as const, content: 'use a Felan tool', timestamp: 0 }],
+      tools: [{ name: 'lookup', description: 'Lookup', parameters: { type: 'object', properties: { query: { type: 'string' } } } }],
+    };
+    const run = (input: Parameters<Stream>[1]) => provider.streamSimple!(provider.models[0] as Parameters<Stream>[0], input, { sessionId: h.root }).result();
+    const first = await run(context as unknown as Parameters<Stream>[1]);
+    expect(first.stopReason, first.errorMessage).toBe('toolUse');
+    expect(first.content).toEqual([{ type: 'toolCall', id: 'toolu_fixture', name: 'lookup', arguments: { query: 'example' } }]);
+    const second = await run({ ...context, messages: [...context.messages, first, {
+      role: 'toolResult', toolCallId: 'toolu_fixture', toolName: 'lookup', timestamp: 1, isError: false,
+      content: [{ type: 'text', text: 'reply delivered by Felan' }],
+    }, { role: 'user', content: 'continue with the steer', timestamp: 2 }] } as unknown as Parameters<Stream>[1]);
+    expect(second.stopReason, second.errorMessage).toBe('stop');
+    expect(second.content).toEqual([{ type: 'text', text: 'reply delivered by Felan; steer: continue with the steer' }]);
   });
 });

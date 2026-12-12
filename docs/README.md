@@ -17,7 +17,7 @@ to do.
 - [Model Fusion](user-guide/fusion.md) — compare independent model answers
   before explicitly combining them.
 - [Claude Code provider](user-guide/claude-code.md) — use Claude plan login
-  through a managed Agent SDK while Felan keeps the tools and agent loop.
+  through the installed Claude Code CLI while Felan keeps the tools and agent loop.
 - [Antigravity provider](user-guide/antigravity.md) explains how to use your
   Antigravity login through `agy`.
 - [Agents, tasks, and Prewalk](user-guide/agents-tasks-and-prewalk.md) — parallel
@@ -58,14 +58,19 @@ to do.
   classifiers sit behind Felan's portable capability and host-owned selection.
 - [ADR 0017](decisions/0017-session-compaction-methods.md) — why session
   compaction exposes mutually exclusive summary and classifier methods.
-- [ADR 0044](decisions/0044-bridge-claude-code-through-managed-agent-sdk.md) — why
-  Claude Code uses a vendored bridge and explicitly installed Agent SDK.
+- [ADR 0044](decisions/0044-bridge-claude-code-through-managed-agent-sdk.md) —
+  historical Claude Code transport decision, superseded by ADR 0053.
 - [ADR 0045](decisions/0045-compact-before-prompt-cache-expiry.md) — why idle
   sessions may compact before a known prompt-cache expiry without native fallback.
+- [ADR 0052](decisions/0052-install-optional-dependencies-under-host-policy.md) —
+  why the daemon installs add-ons under host policy instead of showing a
+  setup checklist.
+- [ADR 0053](decisions/0053-run-claude-code-through-the-installed-cli.md) —
+  why Felan runs the user's installed Claude Code CLI.
 - [Extension catalog](reference/extension-catalog.md) — every first-party
   package, its host boundary, commands, and runtime conditions.
 - [Runtime dependencies](reference/runtime-dependencies.md) — external
-  executables, onboarding, and unavailable behavior.
+  executables, installation policy, and unavailable behavior.
 
 ## Integrate Felan
 
@@ -89,7 +94,6 @@ The package READMEs are the canonical npm-facing API and development references:
 - [`@felan-ai/ext-claude-code`](../packages/ext-claude-code/README.md)
 - [`@felan-ai/ext-antigravity`](../packages/ext-antigravity/README.md)
 - [`@felan-ai/ext-codex`](../packages/ext-codex/README.md)
-- [`@felan-ai/ext-codebase-memory`](../packages/ext-codebase-memory/README.md)
 - [`@felan-ai/ext-context`](../packages/ext-context/README.md)
 - [`@felan-ai/ext-context-view`](../packages/ext-context-view/README.md)
 - [`@felan-ai/ext-discretestack`](../packages/ext-discretestack/README.md)

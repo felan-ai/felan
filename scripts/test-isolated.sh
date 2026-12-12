@@ -18,6 +18,18 @@ chmod 700 "$root" "$root/run"
 isolated_root="$root"
 environment=("PATH=$PATH")
 case "$kernel" in
+  MINGW*|MSYS*) ;;
+  *)
+    # A developer's own model CLIs would be detected and run by tests; these stand-ins fail every call.
+    mkdir -p "$root/bin"
+    for cli in claude agy; do
+      printf '#!/bin/sh\nexit 127\n' > "$root/bin/$cli"
+      chmod 700 "$root/bin/$cli"
+    done
+    environment=("PATH=$root/bin:$PATH")
+    ;;
+esac
+case "$kernel" in
   MINGW*|MSYS*)
     isolated_root="$(cygpath -w "$root")"
     mkdir -p "$root/AppData/Roaming" "$root/AppData/Local"
@@ -48,6 +60,6 @@ env -i \
   HOME="$isolated_root" TMPDIR="$isolated_root/tmp" \
   FELAN_AGENT_DIR="$isolated_root/.felan" PI_CODING_AGENT_DIR="$isolated_root/.felan/agent" \
   XDG_CONFIG_HOME="$isolated_root/.config" XDG_CACHE_HOME="$isolated_root/.cache" XDG_DATA_HOME="$isolated_root/.local/share" XDG_RUNTIME_DIR="$isolated_root/run" \
-  PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1 FELAN_SKIP_VERSION_CHECK=1 CI=1 \
+  PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1 FELAN_SKIP_VERSION_CHECK=1 FELAN_DEPENDENCY_INSTALLS=deny CI=1 \
   ${store:+npm_config_store_dir="$store"} ${PNPM_HOME:+PNPM_HOME="$PNPM_HOME"} COREPACK_HOME="$corepack_home" \
   "$@"

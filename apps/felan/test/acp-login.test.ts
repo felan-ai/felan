@@ -18,12 +18,13 @@ const catalog: SetupCatalog = { providers: [{ id: 'provider', label: 'Provider',
 const cleanup: Array<() => Promise<void>> = [];
 afterEach(async () => { for (const close of cleanup.splice(0).reverse()) await close(); vi.restoreAllMocks(); });
 
-async function fixture(overrides: Partial<Endpoints> = {}) {
+async function fixture(overrides: Partial<Endpoints> = {}, supportsStatus = false) {
   const directory = await mkdtemp(join(tmpdir(), 'acp-login-client-'));
   const requests: ClientEnvelope[] = []; const clients: SessionClient[] = []; const settings: SessionClientOptions[] = [];
   const errors: string[] = [];
   const endpoints: Endpoints = {
-    'host.setup.catalog': () => catalog, 'host.setup.start': () => waiting, 'host.setup.read': () => completed,
+    'host.setup.catalog': () => catalog, 'host.setup.status': () => ({ ...catalog, dependencyInstalls: 'allow' }),
+    'host.setup.start': () => waiting, 'host.setup.read': () => completed,
     'host.setup.answer': () => ({}), 'host.setup.cancel': () => ({}), 'host.setup.open_link': () => ({}), ...overrides,
   };
   const createClient = (options: SessionClientOptions) => {
@@ -34,7 +35,7 @@ async function fixture(overrides: Partial<Endpoints> = {}) {
       requests.push(request);
       if (request.op === 'hello') {
         fake.reply(request, { attachmentId: 'client', principal: 'principal', daemonVersion: options.expectedDaemonVersion ?? options.clientVersion,
-          protocol: 1, identity, operations: Object.keys(endpoints), interactionKinds: [] }, connection); return;
+          protocol: 1, identity, operations: Object.keys(endpoints).filter(op => supportsStatus || op !== 'host.setup.status'), interactionKinds: [] }, connection); return;
       }
       const endpoint = endpoints[request.op as SetupOperation] as (params: unknown) => unknown;
       void Promise.resolve().then(() => endpoint(request.params)).then(result => fake.reply(request, result, connection), error => {
@@ -52,10 +53,11 @@ async function fixture(overrides: Partial<Endpoints> = {}) {
 }
 
 describe('finite ACP daemon login', () => {
-  it('selects a provider directly, masks API keys and waits for the daemon result without creating a session', async () => {
-    const f = await fixture(); const terminal = new TestLoginTerminal([1, 0], ['test-private-key']);
+  it.each(['host.setup.catalog', 'host.setup.status'] as const)('logs in using %s, masks API keys and waits for the daemon result without creating a session', async op => {
+    const f = await fixture({}, op === 'host.setup.status'); const terminal = new TestLoginTerminal([1, 0], ['test-private-key']);
     expect(await f.run(terminal)).toBe(0);
     expect(terminal.inputRequests).toEqual([{ message: 'Enter API key', options: { secret: true } }]);
+    expect(f.requests.filter(request => request.op === 'host.setup.status' || request.op === 'host.setup.catalog').map(request => request.op)).toEqual([op]);
     expect(f.requests.filter(request => request.op === 'host.setup.start').map(request => request.params)).toEqual([
       { kind: 'login', provider: 'provider', method: 'api_key' },
     ]);

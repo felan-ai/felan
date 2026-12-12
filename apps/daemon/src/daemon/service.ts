@@ -25,7 +25,7 @@ import { BoundedDaemonLogs } from './supervisor.js';
 import { assertTargetIdentity, resolveDaemonTarget, type DaemonTarget } from './target.js';
 import { connectLocalIpc, readControlFrame } from './ipc.js';
 import { prepareHostInteraction } from '../setup/open.js';
-import { loadHostConfig, resolveHostComposition, type HostManager } from './host-config.js';
+import { dependencyInstallPolicy, loadHostConfig, resolveHostComposition, type HostManager } from './host-config.js';
 import { createConfiguredProviders, ProviderStartupError, type LoadedProviders } from './provider-loader.js';
 import { createRegistrySessionsService } from './session-services.js';
 import { createRegisteredWorkerLauncher } from './worker.js';
@@ -76,7 +76,8 @@ export async function startDaemonService(target: DaemonTarget, options: {
       createModelRuntime: makeModels, deferActivation: true, configuration: () => host.configuration,
       secretStorage: sessionRuntime.secretStorage,
       runtimeDependencies: { install: (request, options) => runtimeDependencies ? runtimeDependencies.install(request, options)
-        : Promise.resolve({ status: 'unavailable', message: 'Dependency installation is unavailable.' }) },
+        : Promise.resolve({ status: 'unavailable', message: 'Dependency installation is unavailable.' }),
+        installing: request => runtimeDependencies?.installing?.(request) ?? Promise.resolve(false) },
       serviceRegistry: loadedProviders.services, openServiceScope: loadedProviders.openSession,
       sessions: (current, cwd) => createRegistrySessionsService(registry!, current, cwd),
       openWorker: (current, models, allowed) => createRegisteredWorkerLauncher(registry!, current, models, allowed),
@@ -100,6 +101,7 @@ export async function startDaemonService(target: DaemonTarget, options: {
     const setupRuntime = loadedProviders.services.get(HOST_RUNTIME_SERVICE)!.create(owner.target.agentDir, { pathAccess: 'host', agentDir: owner.target.agentDir,
       agentStorageRoot, sessionStorageRoot: setupStorageRoot });
     const host = await sessionRuntime.createHostServices({ agentDir: owner.target.agentDir, homeDir: homeDir ?? homedir(),
+      dependencyInstalls: dependencyInstallPolicy(hostConfig.config),
       runtime: setupRuntime, models, interactions: { request: broker.request.bind(broker) },
       definitions: await sessionRuntime.configuration(hostConfig.config.extensions.map(row => row.package)),
       refreshModelAvailability: signal => liveRegistry.refreshModelAvailability(signal),
@@ -110,6 +112,7 @@ export async function startDaemonService(target: DaemonTarget, options: {
     services = createDaemonExecutionServices(registry, broker, sessionRuntime);
     loadedProviders.maintenance.bind({ registry, agentDir: owner.target.agentDir, modelRuntime: models, configuration: host.configuration });
     await loadedProviders.activate();
+    try { liveSetup.startDependencyInstalls(); } catch { /* Optional dependency setup must not block startup. */ }
     let finish!: (action: HostAction) => void;
     const stopped = new Promise<HostAction>(resolve => { finish = resolve; });
     let hold: ReturnType<typeof setInterval> | undefined;

@@ -28,8 +28,8 @@ was observed, but its full log was removed by packing and is not counted as a
 second auditable verification run. Review fixes rerun only the changed probes
 and document checks, not the destructive packing pipeline.
 
-The skipped tests are explicit: Codebase Memory's real-binary opt-in E2E (no
-binary configured), the Windows/Git Bash process case (this host is Darwin), and
+The skipped tests are explicit: the retired structural index's real-binary opt-in
+E2E (no binary configured), the Windows/Git Bash process case (this host is Darwin), and
 the memory-process worker fixture when no worker config is supplied. None is
 reported as executed platform or real-service coverage.
 
@@ -42,7 +42,7 @@ Important coverage already present:
 | Runtime, env/process/files, tools | `packages/agent-core/test/{host-agent-runtime,session}.test.ts`, host `runtime.test.ts`; `ext-background-bash/test/**` |
 | Extensions and presentation | Every `packages/ext-*/test`; host `extensions`, `tool-activity`, `subagent-agent-navigator`, `fusion`, `prompt-history`, `powerline`, themes and compaction presentation tests |
 | Memory, children, locking | Host `memory-*`, `subagent-host`, `lock`, `pi-lock`, `model-defaults` tests |
-| Browser/MCP/local onboarding | Host `browser-*`, `chrome-devtools`, `mcp-*`, `project-trust*`, `dependencies`, `dependency-onboarding` tests |
+| Browser/MCP/local onboarding | Host `browser-*`, `chrome-devtools`, `mcp-*`, `project-trust*`, `dependencies`, `dependency-status` tests |
 | Published application boundary | `scripts/test-packed-bin.mjs`: isolated home, exact dependencies, exports, CLI, ACP and headless runtime smoke |
 
 These tests prove current in-process behavior, **not** R1–R5/R10 daemon acceptance.

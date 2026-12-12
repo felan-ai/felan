@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadHostConfig, resolveHostComposition, validPackageSpecifier, type HostConfig } from '../src/daemon/host-config.js';
+import { dependencyInstallPolicy, loadHostConfig, resolveHostComposition, validPackageSpecifier, type HostConfig } from '../src/daemon/host-config.js';
 
 const roots: string[] = [];
 const config = (extensions: string[] = []) => JSON.stringify({ version: 1, services: [], extensions: extensions.map(packageName => ({ package: packageName })), policy: { projectTrust: 'ask' } });
@@ -19,6 +19,19 @@ async function fixture(): Promise<string> {
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
 
 describe('trusted host configuration', () => {
+  it('accepts explicit dependency install policies and rejects unknown values', async () => {
+    const root = await fixture(); const agentDir = join(root, 'agent');
+    const save = (policy: unknown) => writeFile(join(agentDir, 'host.json'), JSON.stringify({ version: 1, services: [], extensions: [], policy }));
+    await save({});
+    expect((await loadHostConfig({ agentDir })).config.policy?.dependencyInstalls).toBeUndefined();
+    for (const dependencyInstalls of ['allow', 'ask', 'deny']) {
+      await save({ dependencyInstalls });
+      expect((await loadHostConfig({ agentDir })).config.policy?.dependencyInstalls).toBe(dependencyInstalls);
+    }
+    await save({ dependencyInstalls: true });
+    await expect(loadHostConfig({ agentDir })).rejects.toMatchObject({ code: 'invalid_host_config' });
+  });
+
   it('accepts an optional positive integer interaction hold in seconds', async () => {
     const root = await fixture(); const agentDir = join(root, 'agent');
     const save = (policy: unknown) => writeFile(join(agentDir, 'host.json'), JSON.stringify({
@@ -90,36 +103,68 @@ describe('trusted host configuration', () => {
     await expect(loadHostConfig({ agentDir })).rejects.toThrow('not valid JSON');
   });
 
-  it.skipIf(process.platform === 'win32')('accepts a symlinked config and rejects POSIX group-writable files', async () => {
+  it('rejects a host.json directory and names its path', async () => {
     const root = await fixture(); const agentDir = join(root, 'agent');
-    const target = join(root, 'target.json'); const link = join(root, 'link.json');
-    await writeFile(target, config(), { mode: 0o600 }); await symlink(target, link);
-    expect((await loadHostConfig({ agentDir, explicitPath: link })).source.path).toBe(link);
-    const path = join(agentDir, 'host.json'); await writeFile(path, config()); await chmod(path, 0o664);
-    await expect(loadHostConfig({ agentDir })).rejects.toThrow('not group or world writable');
+    const path = join(agentDir, 'host.json'); await mkdir(path);
+    await expect(loadHostConfig({ agentDir })).rejects.toMatchObject({ code: 'unsafe_host_config', message: expect.stringContaining(path) });
   });
 
-  it.skipIf(process.platform === 'win32')('keeps public host config mode checks independent of daemon platform support', async () => {
+  it('rejects a missing explicit config and names its path and OS error code', async () => {
+    const root = await fixture(); const agentDir = join(root, 'agent');
+    const explicitPath = join(root, 'missing.json');
+    const loading = loadHostConfig({ agentDir, explicitPath });
+    await expect(loading).rejects.toMatchObject({ code: 'unsafe_host_config', message: expect.stringContaining(explicitPath) });
+    await expect(loading).rejects.toThrow('ENOENT');
+  });
+
+  it.skipIf(process.platform === 'win32')('accepts POSIX group- and world-writable configs from every source, including explicit symlinks', async () => {
+    const root = await fixture(); const agentDir = join(root, 'agent');
+    const explicit = join(root, 'explicit.json'); const link = join(root, 'link.json');
+    const agent = join(agentDir, 'host.json'); const packaged = join(root, 'manager', 'host.json');
+    const paths = [explicit, agent, packaged];
+    for (const path of paths) await writeFile(path, config());
+    await symlink(explicit, link);
+    for (const mode of [0o664, 0o666]) {
+      for (const path of paths) await chmod(path, mode);
+      await expect(loadHostConfig({ agentDir, explicitPath: explicit })).resolves.toMatchObject({ source: { kind: 'explicit', path: explicit } });
+      await expect(loadHostConfig({ agentDir, explicitPath: link })).resolves.toMatchObject({ source: { kind: 'explicit', path: link } });
+      await expect(loadHostConfig({ agentDir })).resolves.toMatchObject({ source: { kind: 'agent-directory', path: agent } });
+      await expect(loadHostConfig({ agentDir: join(root, 'missing-agent'), packagedDefaultPath: packaged }))
+        .resolves.toMatchObject({ source: { kind: 'packaged-default', path: packaged } });
+    }
+  });
+
+  it.skipIf(process.platform === 'win32')('loads host config on unsupported daemon platforms regardless of POSIX write permissions', async () => {
     const root = await fixture(); const agentDir = join(root, 'agent'); const path = join(agentDir, 'host.json');
-    await writeFile(path, config(), { mode: 0o600 });
+    await writeFile(path, config());
     vi.stubGlobal('process', { ...process, platform: 'freebsd', arch: 'ia32' });
     try {
-      await expect(loadHostConfig({ agentDir })).resolves.toMatchObject({ source: { kind: 'agent-directory', path } });
-      await chmod(path, 0o664);
-      await expect(loadHostConfig({ agentDir })).rejects.toThrow('not group or world writable');
+      for (const mode of [0o600, 0o664]) {
+        await chmod(path, mode);
+        await expect(loadHostConfig({ agentDir })).resolves.toMatchObject({ source: { kind: 'agent-directory', path } });
+      }
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it.runIf(process.platform === 'win32')('accepts a private host.json and rejects an Everyone write ACL', async () => {
+  it.runIf(process.platform === 'win32')('accepts host.json before and after granting Everyone write access', async () => {
     const root = await fixture(); const agentDir = join(root, 'agent'); const path = join(agentDir, 'host.json');
     await writeFile(path, config());
     await expect(loadHostConfig({ agentDir })).resolves.toMatchObject({ source: { kind: 'agent-directory', path } });
     try {
       execFileSync('icacls', [path, '/grant', '*S-1-1-0:W'], { windowsHide: true });
-      await expect(loadHostConfig({ agentDir })).rejects.toThrow(/ACL.*write|write.*ACL/i);
+      await expect(loadHostConfig({ agentDir })).resolves.toMatchObject({ source: { kind: 'agent-directory', path } });
     } finally {
       execFileSync('icacls', [path, '/remove:g', '*S-1-1-0'], { windowsHide: true });
     }
+  });
+
+  it.each([
+    [undefined, undefined, 'ask'], ['allow', undefined, 'allow'], ['allow', '', 'allow'], ['allow', 'allow', 'allow'], ['ask', 'allow', 'ask'], ['deny', 'allow', 'deny'],
+    ['allow', 'ask', 'ask'], ['ask', 'ask', 'ask'], ['deny', 'ask', 'deny'], ['allow', 'deny', 'deny'], ['allow', 'off', 'deny'], [undefined, 'deny', 'deny'],
+  ] as const)('lets the launch environment tighten install policy %s with %s to %s, never loosen it', (configured, limit, expected) => {
+    const host = { version: 1, services: [], extensions: [], ...(configured ? { policy: { dependencyInstalls: configured } } : {}) } as HostConfig;
+    vi.stubEnv('FELAN_DEPENDENCY_INSTALLS', limit ?? '');
+    try { expect(dependencyInstallPolicy(host)).toBe(expected); } finally { vi.unstubAllEnvs(); }
   });
 
   it('accepts package export specifiers and refuses paths, URLs and traversal', () => {

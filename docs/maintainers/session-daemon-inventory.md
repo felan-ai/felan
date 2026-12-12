@@ -49,7 +49,6 @@ aliases. At this baseline their names, grouped by prefix, are:
 | `codex-` | `fast`, `priority`, `verbosity`, `force-cached-web-sockets`, `post-agent-run-compaction` |
 | `session-compaction-` | `method`, `model` |
 | `rtk-optimizer-` | `enabled`, `mode`, `guard-when-rtk-missing`, `show-rewrite-notifications`, `compaction-enabled`, `strip-ansi`, `read-compaction`, `truncate`, `truncate-max-chars`, `source-code-filtering-enabled`, `preserve-exact-skill-reads`, `source-filtering`, `smart-truncate`, `smart-truncate-max-lines`, `aggregate-test-output`, `filter-build-output`, `compact-git-output`, `aggregate-linter-output`, `group-search-output`, `track-savings` |
-| `codebase-memory-` | `mode`, `auto-index-path`, `max-cache-bytes` |
 | `context-view-` | `display-mode` |
 | `powerline-` | `style`, `charset`, `auto-wrap`, `padding`, `lines` |
 | Output style | `output-style`, `output-style-instructions`, `output-style-instructions-file` |
@@ -118,7 +117,6 @@ tool, not a daemon connector.
 | `ext-codex` | GPT-specific tools including `apply_patch`; modifies active tool surface | E: exact provider/model guards and Pi transport, no provider-specific policy in generic daemon. P: call renderer. |
 | `ext-session-compaction` | `session_recall`; compaction hooks | E: verified compaction/lineage evidence; P: notification + host compaction-method message (`apps/tui/src/compaction-presentation.ts`). |
 | `ext-rtk-optimizer` | `/rtk` | E: rewrite/optimization/detection/savings; I: installation approval via local host; P: notifications/status. Preserve guarded inactive behavior. |
-| `ext-codebase-memory` | `codebase_memory`, `read_symbol`, `search_and_read_symbols`, `search_code`, plus configured direct MCP catalog; `/codebase-memory` | E: shared runtime/leases/indexing and structured lookup; I: local install approval; P: status, notifications, five call renderers. |
 | `ext-markitdown` | `/markitdown`; conversion hooks/event | E: converter detection/process/cache and PDF bridge; I: explicit local install; P: status/diagnostics. No new converter. |
 | `ext-context` | `/progressive-context`; file-read hooks | E: scoped instruction discovery; P: status/notification. Preserve source paths after conversion. |
 | `ext-context-view` | `/context` | E: context measurements; P: custom context view. No execution in presenter. |
@@ -171,7 +169,7 @@ The remaining host-only presentation inventory is explicit:
 | `herdr.ts` pane reporting | `tui/herdr.ts`: the terminal client reports its own pane from the attached session's run state, waiting interactions and subagent executions. Never bind all sessions to the daemon starter's pane or socket env. |
 | `tool-activity/{state,extension,presentation}.ts` | Execution state in daemon; Alt+T panel and call/result rendering in TUI. |
 | Deleted `startup-header.ts`, `update-notification.ts`, `tui-compatibility.ts`, `overlay-images.ts`; client themes | Replaced by `tui/run.ts`, `tui/screen.ts` and client renderers. `run.ts` checks for updates asynchronously after startup, shows `felan update` guidance and cancels the check on exit. Offline failures are silent; update checks never gate daemon readiness. |
-| `dependency-onboarding.ts`, `project-trust-prompt.ts`; deleted `extension-settings.ts` | TUI prompts/pickers with host-side authorized persistence/install; execution settings now use `tui/preferences.ts` and `config.get/set`. No hidden terminal in daemon. |
+| `dependency-status.ts`, `project-trust-prompt.ts`; deleted `extension-settings.ts` | TUI prompts/pickers with host-side authorized persistence/install; execution settings now use `tui/preferences.ts` and `config.get/set`. No hidden terminal in daemon. |
 | `savings-command.ts::runLocalSavingsCli` | S1.13 proves the entire HostAgentRuntime/query path read-only or routes it through daemon; no presumed standalone-writer exception. |
 
 ## UI categories and known unsupported surfaces

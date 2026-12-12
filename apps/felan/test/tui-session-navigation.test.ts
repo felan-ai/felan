@@ -216,7 +216,7 @@ describe('tree navigator (R18)', () => {
 const listing = (first: SessionRow[]) => ({ first, more: (async function* () {})() });
 function commandFixture(inputs: string[][] = []) {
   const current = snapshot();
-  const controller = { snapshot: current, sessionId: current.session, history: [], notice: '',
+  const controller = { snapshot: current, sessionId: current.session, history: [], promptEchoes: [], notice: '',
     setNotice(message: string) { this.notice = message; },
     create: vi.fn(async () => {}), attach: vi.fn(async () => {}), loadHistory: vi.fn(async () => {}),
     sessionListing: vi.fn(async () => ({ first: [row(current.session, { title: 'Current' }), row('other', { title: 'Other', lastActivity: 0 })], more: (async function* () {})() })),

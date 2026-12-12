@@ -46,6 +46,7 @@ const rtkOptimizerExtension: FelanExtension = async (pi) => {
   let runtimeStatus: RuntimeStatus = { rtkAvailable: false };
   let statusRefresh: Promise<RuntimeStatus> | undefined;
   let missingRtkWarningShown = false;
+  let deferredRtkWarning = false;
 
   const warnedMessages = createBoundedNoticeTracker(100);
   const suggestionNotices = createBoundedNoticeTracker(200);
@@ -59,7 +60,7 @@ const rtkOptimizerExtension: FelanExtension = async (pi) => {
     statusRefresh ??= inspectRtkRuntime(pi.runtime)
       .then((status) => {
         runtimeStatus = status;
-        if (status.rtkAvailable) missingRtkWarningShown = false;
+        if (status.rtkAvailable) deferredRtkWarning = false;
         return status;
       })
       .finally(() => {
@@ -84,12 +85,30 @@ const rtkOptimizerExtension: FelanExtension = async (pi) => {
     ctx.ui.notify(message, level);
   };
 
-  const maybeWarnRtkMissing = (ctx: ExtensionContext): void => {
+  const isRtkInstalling = async (): Promise<boolean> => {
+    try {
+      return await dependencies?.installing?.({ id: 'rtk' }) ?? false;
+    } catch {
+      return false;
+    }
+  };
+
+  const maybeWarnRtkMissing = async (ctx: ExtensionContext): Promise<void> => {
     if (!config.enabled || !config.guardWhenRtkMissing || runtimeStatus.rtkAvailable || missingRtkWarningShown) return;
+
+    if (await isRtkInstalling()) {
+      deferredRtkWarning = true;
+      return;
+    }
+    if (deferredRtkWarning) {
+      await refreshRuntimeStatus();
+      deferredRtkWarning = false;
+    }
+    if (runtimeStatus.rtkAvailable || missingRtkWarningShown) return;
 
     missingRtkWarningShown = true;
     const reason = runtimeStatus.lastError ? ` (${runtimeStatus.lastError})` : '';
-    warnOnce(ctx, `${EXTENSION_NAME}: rtk is unavailable; command rewriting is bypassed${reason}.`);
+    ctx.ui.notify(`${EXTENSION_NAME}: rtk is unavailable; command rewriting is bypassed${reason}. Install it with /dependencies.`, 'warning');
   };
 
   registerRtkCommand(pi, {
@@ -124,9 +143,10 @@ const rtkOptimizerExtension: FelanExtension = async (pi) => {
     toolCallModels.clear();
     codexSessionModels.clear();
     missingRtkWarningShown = false;
+    deferredRtkWarning = false;
     if (config.enabled) {
       await refreshRuntimeStatus();
-      maybeWarnRtkMissing(ctx);
+      await maybeWarnRtkMissing(ctx);
     }
   });
 
@@ -154,7 +174,7 @@ const rtkOptimizerExtension: FelanExtension = async (pi) => {
   pi.on('before_agent_start', async (event, ctx) => {
     if (!config.enabled) return undefined;
     await ensureRuntimeStatusFresh();
-    maybeWarnRtkMissing(ctx);
+    await maybeWarnRtkMissing(ctx);
 
     if (!shouldInjectSourceFilterTroubleshootingNote(config)) return undefined;
     if (!event.systemPromptOptions.promptGuidelines.includes(SOURCE_FILTER_TROUBLESHOOTING_NOTE)) {
@@ -173,10 +193,8 @@ const rtkOptimizerExtension: FelanExtension = async (pi) => {
     if (!command) return undefined;
 
     await ensureRuntimeStatusFresh();
-    if (config.guardWhenRtkMissing && !runtimeStatus.rtkAvailable) {
-      maybeWarnRtkMissing(ctx);
-      return undefined;
-    }
+    await maybeWarnRtkMissing(ctx);
+    if (config.guardWhenRtkMissing && !runtimeStatus.rtkAvailable) return undefined;
 
     const decision = await computeRewriteDecision(pi.runtime, command, {
       ...(runtimeStatus.command === undefined ? {} : { executable: runtimeStatus.command }),

@@ -33,7 +33,7 @@ same forms, documents, views, progress and statuses. See
 | MCP | Required Secrets and optional OAuth Callback; protocol operations stay extension-owned. |
 | Browser | Optional Browser Authorization; generic forms with provider-enforced host policy. |
 | Felan API | Optional Felan Platform access; no feature-specific client contract. |
-| MarkItDown, RTK, Codebase Memory | Optional Runtime Dependencies for explicit installation; existing binaries remain usable without installation support. |
+| MarkItDown, RTK | Optional Runtime Dependencies for explicit installation; existing binaries remain usable without installation support. |
 | Context, Output Style, Codex, Session Compaction, Web Access | Portable runtime/configuration behavior; client-owned tool/message rendering where needed. |
 
 ## Agent and message display

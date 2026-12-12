@@ -78,7 +78,7 @@ Apache License 2.0. Copyright 2025 Zed Industries, Inc. and contributors.
 
 @felan-ai/ext-subagents, @felan-ai/ext-ask-user, @felan-ai/ext-tasks,
 @felan-ai/ext-background-bash, @felan-ai/ext-browser, @felan-ai/ext-web-access,
-@felan-ai/ext-mcp, @felan-ai/ext-codex, and @felan-ai/ext-codebase-memory use TypeBox 1.1.38 from
+@felan-ai/ext-mcp, and @felan-ai/ext-codex use TypeBox 1.1.38 from
 https://github.com/sinclairzx81/typebox, licensed under the MIT License.
 Copyright (c) 2017-2026 Haydn Paterson.
 
@@ -183,17 +183,6 @@ f16fee563f71849cc2b9a94be2b6f70e12fca804.
 Copyright (c) 2026 Umberto B. Package-level attribution and license terms are
 included in packages/ext-codex/NOTICE and LICENSE.
 
-@felan-ai/ext-codebase-memory adapts selected MIT-licensed behavior and prompt
-guidance from pi-cbm 1.2.1 at commit
-921a749d5cea74bda8f647542627ef9518fec272 from
-https://github.com/alexykn/pi-cbm. Copyright (c) 2026 alexykn. It integrates
-with codebase-memory-mcp 0.11.0 at commit
-8972ea69c6ad94b1ef1d4ffbf0a92d78d2db1798 from
-https://github.com/DeusData/codebase-memory-mcp, licensed under MIT. The
-optional native executable is installed only after explicit confirmation and
-is not bundled in the npm package. Package-level attribution is included in
-packages/ext-codebase-memory/NOTICE and LICENSE.
-
 @felan-ai/ext-rtk-optimizer adapts MIT-licensed code and behavior from
 pi-rtk-optimizer 0.9.0 at source commit
 d155d253cb2f1358e34e717d47a82ebccb08cb8e from
@@ -232,5 +221,5 @@ https://github.com/elidickinson/pi-claude-bridge at commit
 874fa7c2678456336f23b64e784e2057e608d83e.
 Copyright (c) 2026 Eli Dickinson, MIT License. Upstream was originally based
 on claude-agent-sdk-pi by Prateek Sunal. Package-level LICENSE and NOTICE
-retain the attribution. The proprietary Claude Agent SDK and Claude Code
-executable are installed separately on explicit approval, not bundled.
+retain the attribution. Felan uses the user's installed Claude Code CLI;
+the executable is not bundled or installed by Felan.

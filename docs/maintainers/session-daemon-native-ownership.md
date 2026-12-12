@@ -84,14 +84,11 @@ checks the immediate parent for write grants to other accounts. Store-root
 directories need not be owner-only; this does not waive private runtime or
 managed-file checks.
 
-`host.json` has a different trust rule because it selects executable providers.
-It must be a regular file without write grants outside the account, SYSTEM,
-Administrators and TrustedInstaller. Other accounts may have read access.
-Windows checks the DACL rather than POSIX mode bits. Non-regular files and
-disallowed write grants produce `unsafe_host_config`; native security-descriptor
-read failures and unsupported ACEs propagate `unsafe_path`. Configuration
-precedence remains an explicit absolute path, agent-directory `host.json`, then
-the manager's packaged default. The generic daemon supplies no implicit default.
+Felan reads `host.json` as ordinary configuration. It must be a regular file;
+the loader does not check permission bits or ACLs. An unopenable or non-regular
+file produces `unsafe_host_config`. Configuration precedence remains an explicit
+absolute path, agent-directory `host.json`, then the manager's packaged default.
+The generic daemon supplies no implicit default.
 
 ## Lifetime locks and fencing
 

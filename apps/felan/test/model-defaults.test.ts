@@ -50,6 +50,7 @@ describe('Felan model defaults', () => {
     expect(FELAN_DEFAULT_MODEL_PER_PROVIDER).toMatchObject({
       'ant-ling': 'Ling-3.1-flash',
       mistral: 'mistral-medium-latest',
+      radius: 'deepseek-v4.1-flash',
       'cloudflare-workers-ai': '@cf/zai-org/glm-5.3',
       'cloudflare-ai-gateway': 'workers-ai/@cf/zai-org/glm-5.3',
     });

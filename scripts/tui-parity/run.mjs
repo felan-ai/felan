@@ -189,10 +189,6 @@ async function snapshot(root) {
 function concurrentActivity(relative) {
   return /^(?:sessions|subagents|storage\/sessions)(?:\/|$)/.test(relative)
     || /(?:^|\/)subscription-usage\.json\..*\.lease\.(?:reclaim|release)-[^/]+(?:\/|$)/.test(relative)
-    || /^(?:storage\/agent\/)?codebase-memory\/cache\/(?:logs\/)?\.worker-(?:log|response)-[^/]+$/.test(relative)
-    || /^storage\/agent\/codebase-memory\/cache\/logs\/[^/]+\.log$/.test(relative)
-    // Live sessions index real repositories here; a sandbox leak would carry the sandbox workspace slug instead.
-    || /^storage\/agent\/codebase-memory\/cache\/[^/]+\.db\.stage\.[^/]+$/.test(relative) && !/felan-parity/.test(relative)
     || /^(?:storage\/agent\/)?savings\/v1\/writers\/[^/]+\/\d+\.json$/.test(relative);
 }
 
@@ -238,7 +234,6 @@ function processRows(output) {
 }
 
 function processRole(commandLine) {
-  if (/codebase-memory|(?:^|[\s/])cbm(?:\s|$)/i.test(commandLine)) return 'codebase-memory/cbm child';
   if (/auth.*worker|worker.*auth/i.test(commandLine)) return 'auth worker';
   if (/daemon-host\.js/.test(commandLine)) return 'daemon';
   if (/\bdaemon (?:start|stop|status)\b/.test(commandLine)) return 'daemon control';
@@ -584,7 +579,7 @@ async function run(options, scenarios) {
     XDG_RUNTIME_DIR: path.join(home(side), '.run'),
     FELAN_AGENT_DIR: side === 'old' ? path.join(root, 'old-agent') : path.join(root, 'new/agent'),
     PI_CODING_AGENT_DIR: side === 'old' ? path.join(root, 'old-agent') : path.join(root, 'new/agent'),
-    PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1',
+    PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1', FELAN_DEPENDENCY_INSTALLS: 'deny',
   });
   const monitor = processMonitor(root, home, env);
   const newCli = [process.execPath, path.join(repo, 'apps/felan/dist/cli.js')];
@@ -991,30 +986,20 @@ async function selfTest() {
   assert.deepEqual(changes.removed.map(entry => entry[0]), ['removed']);
   assert.deepEqual(changes.concurrentActivity.added.map(entry => entry[0]), ['storage/sessions/live/new/file', 'storage/sessions/new']);
   assert.equal(changes.modified.length, 2);
-  const concurrent = ['sessions/new', 'subagents/child/status', 'storage/sessions/new/file', 'subscription-usage.json.foo.lease.reclaim-x/owner', 'subscription-usage.json.foo.lease.release-y', 'storage/agent/codebase-memory/cache/logs/.worker-response-xyz'];
-  const stage = 'storage/agent/codebase-memory/cache/Users-x-repo.db.stage.Ab12';
-  assert.equal(guardChanges([[stage], [`${stage}.lock`]], []).removed.length, 0);
-  assert.equal(guardChanges([['storage/agent/codebase-memory/cache/tmp-felan-parity-x.db.stage.Ab12']], []).removed.length, 1);
+  const concurrent = ['sessions/new', 'subagents/child/status', 'storage/sessions/new/file', 'subscription-usage.json.foo.lease.reclaim-x/owner', 'subscription-usage.json.foo.lease.release-y'];
   const savingsDiff = guardChanges([['storage/agent/savings/v1/writers/w/1.json']], [['storage/agent/savings/v1/writers/w/2.json']]);
   assert.equal(savingsDiff.added.length + savingsDiff.removed.length, 0);
   assert.equal(savingsDiff.concurrentActivity.added.length + savingsDiff.concurrentActivity.removed.length, 2);
-  const logDiff = guardChanges([['storage/agent/codebase-memory/cache/logs/Users-felan-1.log']], [['storage/agent/codebase-memory/cache/logs/Users-felan-2.log']]);
-  assert.equal(logDiff.added.length + logDiff.removed.length, 0);
-  assert.equal(logDiff.concurrentActivity.added.length + logDiff.concurrentActivity.removed.length, 2);
   const concurrentDiff = guardChanges(concurrent.map(name => [name]), concurrent.map(name => [`${name}2`]));
   assert.equal(concurrentDiff.added.length, 0);
   assert.equal(concurrentDiff.removed.length, 0);
   assert.equal(concurrentDiff.concurrentActivity.added.length, concurrent.length);
   assert.equal(concurrentDiff.concurrentActivity.removed.length, concurrent.length);
-  assert.equal(concurrentActivity('storage/agent/codebase-memory/bin/new'), false);
-  assert.equal(concurrentActivity('storage/agent/codebase-memory/cache/logs/nested/other.log'), false);
-  assert.equal(concurrentActivity('storage/agent/codebase-memory/cache/logs/other.json'), false);
   assert.equal(concurrentActivity('settings.json'), false);
   assert.deepEqual(processRows(' 12 1 501 Tue Oct 13 14:38:17 2026 /node /daemon-host.js'), [{ pid: 12, ppid: 1, uid: 501, started: 'Tue Oct 13 14:38:17 2026', command: '/node /daemon-host.js' }]);
   assert.equal(environmentValue('node XDG_HOME=/wrong HOME=/fake FELAN_AGENT_DIR=/agent', 'HOME'), '/fake');
   assert.equal(environmentValue('node HOME=/argument HOME=/actual', 'HOME'), '/actual');
   assert.equal(environmentValue('node XDG_HOME=/wrong', 'HOME'), null);
-  assert.equal(processRole('/bin/cbm serve'), 'codebase-memory/cbm child');
   assert.equal(processRole('/node /daemon-host.js {}'), 'daemon');
   assert.equal(executablePath('/bin/sh', '', 10), '/bin/sh');
   assert.equal(executablePath('sleep', 'p10\nftxt\nn/bin/sleep\nftxt\nn/usr/lib/dyld\n', 10), '/bin/sleep');
@@ -1087,7 +1072,7 @@ async function selfTest() {
     await fs.mkdir(path.join(fixture, 'directory'));
     const large = await fs.open(path.join(fixture, 'large'), 'w');
     await large.truncate(16 * 1024 * 1024 + 1); await large.close();
-    const vanishedConcurrent = ['storage/agent/savings/v1/writers/w/3.json', 'storage/agent/codebase-memory/cache/logs/Users-felan-3.log'];
+    const vanishedConcurrent = ['storage/agent/savings/v1/writers/w/3.json'];
     const scan = await scanGuardContent(fixture, ['hit', 'clean', 'directory', 'large', 'vanished', ...vanishedConcurrent].map(name => [name]), [{ label: 'run id', value: 'marker' }]);
     assert.equal(scan.checked, 2);
     assert.deepEqual(scan.hits, [{ path: 'hit', matches: ['run id'] }]);

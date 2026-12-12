@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { stripTerminalSequences } from '@earendil-works/pi-tui';
 import type { Operation, OperationParams, OperationResult, ResponseFor, SetupCatalog, SetupJob } from '@felan-ai/session-protocol';
 import { TerminalSetup } from '../src/tui/setup.js';
+import { DependencyStatusView, type DependencyChoice } from '../src/dependency-status.js';
+import { createClientKeybindings } from '../src/tui/keybindings.js';
+import { defaultClientTheme } from '../src/tui/theme.js';
 import type { TerminalSetupUi } from '../src/tui/setup-ui.js';
 import type { TuiSessionController } from '../src/tui/controller.js';
 
@@ -26,7 +30,7 @@ function pending<T>(signal?: AbortSignal): Promise<T | undefined> {
 function fixture(overrides: Partial<Endpoints> = {}, supported: SetupOperation[] = operations) {
   const calls: Call[] = [];
   const endpoints: Endpoints = {
-    'host.setup.catalog': () => structuredClone(catalog), 'host.setup.start': () => structuredClone(waiting),
+    'host.setup.catalog': () => structuredClone(catalog), 'host.setup.status': () => structuredClone(catalog), 'host.setup.start': () => structuredClone(waiting),
     'host.setup.read': () => structuredClone(finished), 'host.setup.answer': () => ({}), 'host.setup.cancel': () => ({}),
     'host.setup.open_link': () => ({}), ...overrides,
   };
@@ -46,8 +50,7 @@ function fixture(overrides: Partial<Endpoints> = {}, supported: SetupOperation[]
     select: vi.fn<TerminalSetupUi['select']>().mockResolvedValueOnce('api_key').mockResolvedValue(undefined),
     providers: vi.fn<TerminalSetupUi['providers']>(async (_title, choices) => choices[0]?.value),
     input: vi.fn<TerminalSetupUi['input']>(async () => 'ephemeral-test-secret'),
-    confirm: vi.fn<TerminalSetupUi['confirm']>(async () => true),
-    checklist: vi.fn<TerminalSetupUi['checklist']>(async () => undefined),
+    dependencies: vi.fn<TerminalSetupUi['dependencies']>(() => ({ result: Promise.resolve(undefined), update: vi.fn() })),
     progress: vi.fn<TerminalSetupUi['progress']>((_job, signal) => pending<'links'>(signal)),
   };
   ui.login.mockImplementation(async (job, _provider, signal) => {
@@ -63,11 +66,11 @@ function fixture(overrides: Partial<Endpoints> = {}, supported: SetupOperation[]
   return { setup, calls, endpoints, controller, ui, openBrowser };
 }
 
-it('negotiates setup explicitly and never opens an automatic modal when support is absent', async () => {
+it('negotiates explicit setup commands before opening a dialog', async () => {
   const f = fixture({}, []);
-  expect(await f.setup.dependencies(true)).toBe(false);
-  expect(f.calls).toEqual([]); expect(f.ui.checklist).not.toHaveBeenCalled(); expect(f.controller.setNotice).not.toHaveBeenCalled();
-  expect(await f.setup.login()).toBe(false); expect(f.controller.setNotice).toHaveBeenCalledWith(expect.stringContaining('does not support'));
+  expect(await f.setup.dependencies()).toBe(false); expect(await f.setup.login()).toBe(false);
+  expect(f.calls).toEqual([]); expect(f.ui.dependencies).not.toHaveBeenCalled(); expect(f.ui.select).not.toHaveBeenCalled();
+  expect(f.controller.setNotice).toHaveBeenCalledWith(expect.stringContaining('does not support'));
 });
 
 it('asks for an auth type before a provider and sends secrets only through the ephemeral setup endpoint', async () => {
@@ -80,7 +83,7 @@ it('asks for an auth type before a provider and sends secrets only through the e
   ], expect.any(Object));
   expect(f.ui.providers).toHaveBeenCalledOnce();
   expect(f.ui.select.mock.invocationCallOrder[0]).toBeLessThan(f.ui.providers.mock.invocationCallOrder[0]!);
-  expect(f.ui.confirm).not.toHaveBeenCalled();
+
   expect(f.ui.input).toHaveBeenCalledWith('API key', '', expect.objectContaining({ secret: true, signal: expect.any(AbortSignal) }));
   expect(f.calls.filter(call => call.op === 'host.setup.answer')).toEqual([{ op: 'host.setup.answer', params: { jobId: 'job', promptId: 'secret', text: 'ephemeral-test-secret' } }]);
   expect(JSON.stringify(f.controller.setNotice.mock.calls)).not.toContain('ephemeral-test-secret');
@@ -91,7 +94,7 @@ it('asks for an auth type before a provider and sends secrets only through the e
 it.each(['oauth', 'api_key'] as const)('starts a single-method %s provider directly', async method => {
   const f = fixture({ 'host.setup.catalog': () => ({ ...catalog, providers: [{ ...catalog.providers[0]!, methods: [method] }] }) });
   const work = f.setup.login('Fixture provider'); await vi.advanceTimersByTimeAsync(500); expect(await work).toBe(true);
-  expect(f.ui.select).not.toHaveBeenCalled(); expect(f.ui.providers).not.toHaveBeenCalled(); expect(f.ui.confirm).not.toHaveBeenCalled();
+  expect(f.ui.select).not.toHaveBeenCalled(); expect(f.ui.providers).not.toHaveBeenCalled();
   expect(f.calls.find(call => call.op === 'host.setup.start')?.params).toMatchObject({ method });
 });
 
@@ -101,7 +104,7 @@ it('replaces configured credentials without confirmation and preserves provider 
   expect(f.ui.select.mock.calls[0]?.[0]).toBe('Select authentication method for Fixture provider:');
   expect(f.ui.select.mock.calls[0]?.[1]).toEqual([{ value: 'oauth', label: 'Use subscription' }, { value: 'api_key', label: 'Sign in with an API key' }]);
   expect(f.ui.providers).not.toHaveBeenCalled();
-  expect(f.ui.confirm).not.toHaveBeenCalled();
+
 });
 
 it('uses prompt-specific selection IDs instead of labels', async () => {
@@ -139,112 +142,84 @@ it('does not reopen the same prompt after an accepted answer while the daemon is
   expect(f.ui.input).toHaveBeenCalledTimes(1); expect(f.calls.filter(call => call.op === 'host.setup.answer')).toHaveLength(1);
 });
 
-it('requires explicit unchecked checklist submission and maps unchecked choices to skip', async () => {
-  const dependencies: SetupCatalog['dependencies'] = [
-    { id: 'install', label: 'Installable', description: '', enabled: true, available: false, installable: true, needsSetup: true },
-    { id: 'enable', label: 'Installed', description: 'Verify the installer and install Installed.', enabled: false, available: true, installable: true, needsSetup: true },
-    { id: 'disable', label: 'Enabled', description: 'Verify the installer and install Enabled.', enabled: true, available: true, installable: true, needsSetup: false },
-    { id: 'skip', label: 'Fallback', description: '', enabled: false, available: false, installable: false, needsSetup: true },
-  ];
-  const f = fixture({ 'host.setup.catalog': () => ({ ...catalog, dependencies }), 'host.setup.start': () => ({ ...finished, kind: 'dependencies' }) });
-  let submit!: (value: readonly string[] | undefined) => void;
-  f.ui.checklist.mockImplementation((_options, signal) => new Promise(resolve => { submit = resolve; signal.addEventListener('abort', () => resolve(undefined), { once: true }); }));
-  const work = f.setup.dependencies(); await vi.advanceTimersByTimeAsync(0);
-  expect(f.calls.some(call => call.op === 'host.setup.start')).toBe(false);
-  submit(['install', 'enable', 'disable']); expect(await work).toBe(true);
-  expect(f.ui.checklist.mock.calls[0]![0].some(row => row.checked)).toBe(false);
-  expect(f.ui.checklist.mock.calls[0]?.[0].map(row => row.description)).toEqual(expect.arrayContaining([expect.stringContaining('Unchecked: leave unchanged.')]));
-  const rows = f.ui.checklist.mock.calls[0]![0];
-  expect(rows.find(row => row.id === 'disable')?.description).toBe('Disable Enabled; installed software is kept. Checked: disable. Unchecked: leave unchanged.');
-  expect(rows.find(row => row.id === 'enable')?.description).toBe('Enable the installed Installed extension. Checked: enable. Unchecked: leave unchanged.');
-  expect(rows.find(row => row.id === 'skip')?.description).toContain('No changes are available');
-  expect(f.ui.confirm).toHaveBeenCalledWith('Apply extension changes?', 'install: Installable\nenable: Installed\ndisable: Enabled\nunchanged: Fallback', expect.anything());
-  expect(f.calls.find(call => call.op === 'host.setup.start')?.params).toEqual({ kind: 'dependencies',
-    choices: [{ id: 'install', action: 'install' }, { id: 'enable', action: 'enable' }, { id: 'disable', action: 'disable' }, { id: 'skip', action: 'skip' }] });
-});
+const addon = { id: 'tool', label: 'Tool', description: '', enabled: true, available: false, installable: true, needsSetup: false };
+const dependencyRunning = { ...running, kind: 'dependencies', message: 'Updating add-on' } as const;
+const dependencyFinished = { ...dependencyRunning, state: 'completed' } as const;
 
-it('does not start dependency changes when their confirmation is declined', async () => {
-  const f = fixture({ 'host.setup.catalog': () => ({ ...catalog, dependencies: [
-    { id: 'ready', label: 'Ready', description: '', enabled: true, available: true, installable: true, needsSetup: false },
-  ] }) });
-  f.ui.checklist.mockResolvedValueOnce(['ready']); f.ui.confirm.mockResolvedValueOnce(false);
+it.each([
+  ['host.setup.status', 'Reads documents  Tool  installs on first use'],
+  ['host.setup.catalog', 'Tool  Tool  not installed'],
+] as const)('renders add-on status using only the negotiated %s operation', async (op, row) => {
+  const f = fixture({ 'host.setup.catalog': () => ({ ...catalog, dependencies: [addon] }),
+    'host.setup.status': () => ({ ...catalog, dependencyInstalls: 'allow', dependencies: [{ ...addon, purpose: 'Reads documents', timing: 'first-use' }] }),
+  }, op === 'host.setup.status' ? [...operations, op] : operations);
   expect(await f.setup.dependencies()).toBe(false);
-  expect(f.ui.confirm).toHaveBeenCalledWith('Apply extension changes?', 'disable: Ready', expect.anything());
-  expect(f.calls.some(call => call.op === 'host.setup.start')).toBe(false);
+  expect(f.calls.map(call => call.op)).toEqual([op]);
+  expect(f.ui.dependencies).toHaveBeenCalledOnce();
+  const [current, selectedId] = f.ui.dependencies.mock.calls[0]!;
+  const theme = defaultClientTheme();
+  const view = new DependencyStatusView(current, selectedId, () => theme, createClientKeybindings(), () => 20, vi.fn(), vi.fn());
+  expect(view.render(90).map(stripTerminalSequences).slice(0, 2)).toEqual(['Add-ons', `→ ○ ${row}`]);
+  expect(f.controller.setNotice).not.toHaveBeenCalled();
 });
 
-it('offers only needsSetup dependencies automatically and treats dismissal as no decision', async () => {
-  const f = fixture({ 'host.setup.catalog': () => ({ ...catalog, dependencies: [
-    { id: 'needs', label: 'Needs setup', description: '', enabled: true, available: false, installable: true, needsSetup: true },
-    { id: 'ready', label: 'Ready', description: '', enabled: true, available: true, installable: true, needsSetup: false },
-  ] }) });
-  expect(await f.setup.dependencies(true)).toBe(false);
-  expect(f.ui.checklist.mock.calls[0]?.[0].map(row => row.id)).toEqual(['needs']);
-  expect(f.calls.some(call => call.op === 'host.setup.start')).toBe(false);
-});
-
-it('preselects recommended install and enable rows only during automatic onboarding', async () => {
-  const dependencies: SetupCatalog['dependencies'] = [
-    { id: 'install', label: 'Installable', description: '', enabled: true, available: false, installable: true, needsSetup: true },
-    { id: 'enable', label: 'Installed', description: '', enabled: false, available: true, installable: true, needsSetup: true },
-    { id: 'disable', label: 'Enabled', description: '', enabled: true, available: true, installable: true, needsSetup: true },
-    { id: 'skip', label: 'Fallback', description: '', enabled: false, available: false, installable: false, needsSetup: true },
-  ];
-  const f = fixture({ 'host.setup.catalog': () => ({ ...catalog, dependencies }) });
-  expect(await f.setup.dependencies(true)).toBe(false);
-  expect(f.ui.checklist.mock.calls[0]![0].map(row => [row.id, row.checked === true])).toEqual([
-    ['install', true], ['enable', true], ['disable', false], ['skip', false],
+it.each([
+  ['i', addon, 'install'], ['r', { ...addon, failure: 'Network error' }, 'install'],
+  ['d', { ...addon, available: true }, 'disable'], ['e', { ...addon, enabled: false }, 'enable'],
+] as const)('starts one dependency choice for %s and restores the selected row after progress', async (key, selected, action) => {
+  const other = { ...addon, id: 'other', label: 'Other' };
+  const updated = { ...selected, version: '1.0.0', enabled: action !== 'disable', available: action === 'install' || selected.available };
+  let done = false;
+  const f = fixture({ 'host.setup.status': () => ({ ...catalog, dependencies: [other, done ? updated : selected] }),
+    'host.setup.start': () => dependencyRunning, 'host.setup.read': () => { done = true; return dependencyFinished; } }, [...operations, 'host.setup.status']);
+  let view!: DependencyStatusView;
+  const theme = defaultClientTheme();
+  f.ui.dependencies.mockImplementation((current, selectedId, signal) => ({
+    result: new Promise<DependencyChoice | undefined>(resolve => {
+      view = new DependencyStatusView(current, selectedId, () => theme, createClientKeybindings(), () => 20, vi.fn(), resolve);
+      signal.addEventListener('abort', () => resolve(undefined), { once: true });
+    }), update: current => view.update(current),
+  }));
+  const work = f.setup.dependencies(); await vi.advanceTimersByTimeAsync(0);
+  expect(f.calls.map(call => call.op)).toEqual(['host.setup.status']);
+  view.handleInput('\x1b[B'); view.handleInput(key); await vi.advanceTimersByTimeAsync(0);
+  expect(f.calls.filter(call => call.op === 'host.setup.start')).toEqual([
+    { op: 'host.setup.start', params: { kind: 'dependencies', choices: [{ id: 'tool', action }] } },
   ]);
-  expect(f.calls.some(call => call.op === 'host.setup.start')).toBe(false);
+  expect(f.ui.progress).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(dependencyRunning), expect.any(AbortSignal));
+  await vi.advanceTimersByTimeAsync(500);
+  expect(f.ui.dependencies).toHaveBeenNthCalledWith(2, { ...catalog, dependencies: [other, updated] }, 'tool', expect.any(AbortSignal));
+  expect(view.render(90).find(line => line.includes('→'))).toContain('Tool 1.0.0');
+  view.handleInput('\x1b'); expect(await work).toBe(true);
+  expect(f.calls.map(call => call.op)).toEqual(['host.setup.status', 'host.setup.start', 'host.setup.read', 'host.setup.status']);
+  expect(vi.getTimerCount()).toBe(0);
 });
 
-it('labels an installed runtime upgrade as an update and waits for confirmation before requesting installation', async () => {
-  const description = 'Download the reviewed Claude Agent SDK 0.3.322 installer into Felan agent storage.';
-  const reason = 'Claude Agent SDK 0.3.293 is installed; 0.3.322 is required.';
-  const f = fixture({ 'host.setup.catalog': () => ({ ...catalog, dependencies: [
-    { id: 'claude-code', label: 'Claude Code', description, reason, version: '0.3.293', enabled: true, available: false, installable: true, needsSetup: true },
-  ] }), 'host.setup.start': () => ({ ...finished, kind: 'dependencies' }) });
-  let confirm!: (value: boolean) => void;
-  f.ui.checklist.mockResolvedValueOnce(['claude-code']);
-  f.ui.confirm.mockImplementationOnce(() => new Promise(resolve => { confirm = resolve; }));
-  const work = f.setup.dependencies(true); await vi.advanceTimersByTimeAsync(0);
-  expect(f.ui.checklist.mock.calls[0]?.[0]).toEqual([{ id: 'claude-code', checked: true,
-    label: 'update: Claude Code (0.3.293)', description: `${description} ${reason} Checked: update. Unchecked: leave unchanged.` }]);
-  expect(f.ui.confirm).toHaveBeenCalledWith('Apply extension changes?', 'update: Claude Code (0.3.293)', expect.anything());
-  expect(f.calls.some(call => call.op === 'host.setup.start')).toBe(false);
-  confirm(true); expect(await work).toBe(true);
-  expect(f.calls.find(call => call.op === 'host.setup.start')?.params).toEqual({ kind: 'dependencies', choices: [{ id: 'claude-code', action: 'install' }] });
+it('refreshes an open dependency status view while an installation is running and stops once it is ready', async () => {
+  const readyCatalog = { ...catalog, dependencies: [{ ...addon, available: true, source: 'managed' as const }] };
+  let reads = 0;
+  const f = fixture({ 'host.setup.status': () => ++reads === 1 ? { ...catalog, dependencies: [{ ...addon, installing: true }] } : readyCatalog }, [...operations, 'host.setup.status']);
+  const update = vi.fn(); let close!: () => void;
+  f.ui.dependencies.mockImplementation((_catalog, _id, signal) => ({ update, result: new Promise(resolve => {
+    close = () => resolve(undefined); signal.addEventListener('abort', close, { once: true });
+  }) }));
+  const work = f.setup.dependencies(); await vi.advanceTimersByTimeAsync(500);
+  expect(f.ui.dependencies).toHaveBeenCalledOnce(); expect(update).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1_500); expect(update).toHaveBeenCalledExactlyOnceWith(readyCatalog);
+  await vi.advanceTimersByTimeAsync(4_000); expect(reads).toBe(2);
+  close(); expect(await work).toBe(false); expect(vi.getTimerCount()).toBe(0);
 });
 
-it.each(['dismiss', 'decline', 'skip'] as const)('keeps an installed runtime unchanged after %s', async choice => {
-  const f = fixture({ 'host.setup.catalog': () => ({ ...catalog, dependencies: [
-    { id: 'claude-code', label: 'Claude Code', description: 'Reviewed installer.', version: '0.3.293', enabled: true, available: false, installable: true, needsSetup: true },
-  ] }), 'host.setup.start': () => ({ ...finished, kind: 'dependencies' }) });
-  f.ui.checklist.mockResolvedValueOnce(choice === 'dismiss' ? undefined : choice === 'skip' ? [] : ['claude-code']);
-  f.ui.confirm.mockResolvedValueOnce(choice === 'skip');
-  expect(await f.setup.dependencies(true)).toBe(choice === 'skip');
-  const starts = f.calls.filter(call => call.op === 'host.setup.start');
-  expect(starts).toEqual(choice === 'skip' ? [{ op: 'host.setup.start', params: { kind: 'dependencies', choices: [{ id: 'claude-code', action: 'skip' }] } }] : []);
-  if (choice === 'skip') expect(f.ui.confirm).toHaveBeenCalledWith('Apply extension changes?', 'unchanged: Claude Code (0.3.293)', expect.anything());
-  if (choice === 'dismiss') expect(f.ui.confirm).not.toHaveBeenCalled();
+it('does not start a job or keep polling after closing an installing status view', async () => {
+  const f = fixture({ 'host.setup.status': () => ({ ...catalog, dependencies: [{ ...addon, installing: true }] }) }, [...operations, 'host.setup.status']);
+  expect(await f.setup.dependencies()).toBe(false);
+  expect(f.calls.map(call => call.op)).toEqual(['host.setup.status']); expect(vi.getTimerCount()).toBe(0);
 });
 
-it('does not stack automatic dependency onboarding over another active dialog', async () => {
-  const f = fixture({ 'host.setup.catalog': () => ({ ...catalog, dependencies: [
-    { id: 'needs', label: 'Needs setup', description: '', enabled: true, available: false, installable: true, needsSetup: true },
-  ] }) });
-  f.ui.isIdle.mockReturnValue(false);
-  expect(await f.setup.dependencies(true)).toBe(false); expect(f.ui.checklist).not.toHaveBeenCalled();
-  expect(f.calls.some(call => call.op === 'host.setup.start')).toBe(false);
-});
-
-it('submits skip for every unchecked dependency only after Enter', async () => {
-  const f = fixture({ 'host.setup.catalog': () => ({ ...catalog, dependencies: [
-    { id: 'needs', label: 'Needs setup', description: '', enabled: true, available: false, installable: true, needsSetup: true },
-  ] }), 'host.setup.start': () => ({ ...finished, kind: 'dependencies' }) });
-  f.ui.checklist.mockResolvedValueOnce([]);
-  expect(await f.setup.dependencies(true)).toBe(true);
-  expect(f.calls.find(call => call.op === 'host.setup.start')?.params).toEqual({ kind: 'dependencies', choices: [{ id: 'needs', action: 'skip' }] });
+it('shows a notice instead of opening a view with no add-ons', async () => {
+  const f = fixture(); expect(await f.setup.dependencies()).toBe(false);
+  expect(f.controller.setNotice).toHaveBeenCalledExactlyOnceWith('No add-ons are available.');
+  expect(f.ui.dependencies).not.toHaveBeenCalled();
 });
 
 it('auto-opens authorization URLs once', async () => {
@@ -373,7 +348,7 @@ it('shows ambient authentication instructions without starting or confirming a j
   expect(await f.setup.login()).toBe(false);
   expect(f.ui.select).toHaveBeenCalledWith('Fixture provider setup', [{ value: 'back', label: 'Cloud credentials is configured outside Felan.' }], expect.any(Object));
   expect(f.ui.providers).toHaveBeenCalledTimes(2);
-  expect(f.ui.confirm).not.toHaveBeenCalled(); expect(f.calls.map(call => call.op)).toEqual(['host.setup.catalog']);
+  expect(f.calls.map(call => call.op)).toEqual(['host.setup.catalog']);
 });
 
 it('returns from a cancelled login to its provider selector, then to the auth type selector', async () => {
@@ -405,7 +380,7 @@ it('lists only stored credentials for logout and starts the daemon removal job',
   ]);
   expect(f.calls.find(call => call.op === 'host.setup.start')?.params).toEqual({ kind: 'logout', provider: 'account' });
   expect(f.controller.setNotice).toHaveBeenLastCalledWith('Logged out of Alpha');
-  expect(f.ui.confirm).not.toHaveBeenCalled();
+
 });
 
 it('explains that logout does not remove ambient configuration', async () => {

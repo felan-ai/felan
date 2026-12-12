@@ -16,10 +16,11 @@ import { DaemonControlStore } from '../src/daemon/control-store.js';
 import { TestHostConfiguration as DaemonConfiguration } from './fixtures/host-services.js';
 import * as providerLoader from '../src/daemon/provider-loader.js';
 import { defineServiceProvider } from '../src/daemon/provider.js';
+import { SESSION_RUNTIME_SERVICE } from '../src/daemon/session-runtime.js';
 import { createRuntimeStorageRequest } from '../src/runtime-factory.js';
 
 const cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); });
+afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); vi.unstubAllEnvs(); });
 const testManager = { packageName: '@felan-ai/test-manager', version: '0.0.0',
   resolveFrom: import.meta.url,
   resolveProvider: (specifier: string) => {
@@ -73,6 +74,45 @@ it('assembles owned service state and executes a real offline session before exp
   expect(await client.control('host.stop', 'drain')).toMatchObject({ outcome: 'accepted' });
   expect(await service.stopped).toBe('stop');
   const next = await acquireDaemonOwnership(input); await next.release();
+});
+
+it.each([undefined, 'allow'] as const)('starts dependency setup after provider activation using configured policy %s (or ask by default)', async policy => {
+  vi.stubEnv('FELAN_DEPENDENCY_INSTALLS', '');
+  const { target: input, hostConfigPath } = await target();
+  if (policy !== undefined) {
+    const config = JSON.parse(await readFile(hostConfigPath, 'utf8'));
+    await writeFile(hostConfigPath, JSON.stringify({ ...config, policy: { dependencyInstalls: policy } }));
+  }
+  const original = providerLoader.createConfiguredProviders;
+  const calls: string[] = [];
+  const start = vi.fn(() => { calls.push('background'); throw new Error('test background failure'); });
+  const installing = vi.fn(() => true);
+  let busy: boolean | undefined;
+  const loader = vi.spyOn(providerLoader, 'createConfiguredProviders').mockImplementation(async options => {
+    const providers = await original(options);
+    const runtime = providers.services.get(SESSION_RUNTIME_SERVICE)!;
+    const create = runtime.createHostServices.bind(runtime);
+    vi.spyOn(runtime, 'createHostServices').mockImplementation(async request => {
+      calls.push(request.dependencyInstalls);
+      const host = await create(request);
+      host.setup.startDependencyInstalls = start;
+      host.setup.dependencyInstalling = installing;
+      return host;
+    });
+    return { ...providers, async activate() { await providers.activate(); calls.push('activated'); }, async openSession(context, options) {
+      busy = await context.runtimeDependencies?.installing?.({ id: 'rtk' });
+      return providers.openSession(context, options);
+    } };
+  });
+  cleanups.push(async () => { loader.mockRestore(); });
+  const service = await startDaemonService(input, { manager: testManager, hostConfigPath, createModelRuntime: models });
+  cleanups.push(async () => { if (service.lifecycle.state !== 'stopped') { await service.requestStop('stop', 'force'); await service.stopped; } });
+  expect(calls).toEqual([policy ?? 'ask', 'activated', 'background']);
+  expect(start).toHaveBeenCalledOnce(); expect(service.lifecycle.state).toBe('ready');
+  const client = new SessionClient({ target: input, clientVersion: 'fixture', kind: 'tui', expected: service.owner.identity });
+  cleanups.push(async () => client.close()); await client.connect();
+  expect(await client.request('sessions.create', { cwd: input.directory, model: { provider: 'offline', id: 'fixture' } })).toMatchObject({ outcome: 'accepted' });
+  expect(installing).toHaveBeenCalledExactlyOnceWith('rtk'); expect(busy).toBe(true);
 });
 
 it('reports the provider setup need unless the host lists models or a model dependency is ready', async () => {

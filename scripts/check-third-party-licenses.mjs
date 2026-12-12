@@ -53,9 +53,6 @@ for (const [license, entries] of Object.entries(inventory)) {
     if (entry.name.startsWith('@felan-cloud/')) {
       errors.push(`Public production closure contains private package ${entry.name}`);
     }
-    if (entry.name === '@anthropic-ai/claude-agent-sdk') {
-      errors.push('Public production closure contains the managed-only Claude Agent SDK');
-    }
   }
 }
 
@@ -126,8 +123,6 @@ for (const requiredNotice of [
   '@juanbenjumea/pi-agy',
   'Microsoft MarkItDown 0.1.7',
   'https://github.com/JuliusBrussee/caveman',
-  'pi-cbm 1.2.1',
-  'codebase-memory-mcp 0.11.0',
 ]) {
   if (!notice.includes(requiredNotice)) errors.push(`NOTICE is missing ${requiredNotice}`);
 }
@@ -187,18 +182,6 @@ for (const requiredNotice of [
 ]) {
   if (!codexNotice.includes(requiredNotice)) {
     errors.push(`packages/ext-codex/NOTICE is missing ${requiredNotice}`);
-  }
-}
-const codebaseMemoryNotice = readFileSync(resolve(root, 'packages/ext-codebase-memory/NOTICE'), 'utf8');
-for (const requiredNotice of [
-  'pi-cbm 1.2.1',
-  '921a749d5cea74bda8f647542627ef9518fec272',
-  'codebase-memory-mcp 0.11.0',
-  '8972ea69c6ad94b1ef1d4ffbf0a92d78d2db1798',
-  'TypeBox 1.1.38',
-]) {
-  if (!codebaseMemoryNotice.includes(requiredNotice)) {
-    errors.push(`packages/ext-codebase-memory/NOTICE is missing ${requiredNotice}`);
   }
 }
 const rtkOptimizerNotice = readFileSync(resolve(root, 'packages/ext-rtk-optimizer/NOTICE'), 'utf8');
@@ -342,8 +325,6 @@ for (const requiredNotice of [
   'Copyright 2025 Zed Industries, Inc. and contributors',
   '@napi-rs/keyring 1.3.0',
   'open 11.0.0',
-  '@felan-ai/ext-codebase-memory',
-  'codebase-memory-mcp 0.11.0',
   '@felan-ai/ext-session-compaction',
   '@felan-ai/ext-model-tools',
   '@felan-ai/ext-fusion',

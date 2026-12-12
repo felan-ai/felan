@@ -1,22 +1,24 @@
 import type { Theme } from '@earendil-works/pi-coding-agent';
 import { Container, Input, Key, SelectList, Text, matchesKey, stripTerminalSequences, fuzzyFilter, type SelectItem, type KeybindingsManager, type TUI } from '@earendil-works/pi-tui';
-import type { SetupJob } from '@felan-ai/session-protocol';
-import type { DependencyInstallOption } from '../dependency-onboarding.js';
+import type { SetupJob, SetupStatus } from '@felan-ai/session-protocol';
+import { DependencyInstallProgressLoader, DependencyStatusView, type DependencyChoice } from '../dependency-status.js';
 import { maskedInputLines, selectionHint, type TuiDialogHost, type TuiDialogs } from './dialogs.js';
 import { clientSelectListTheme } from './theme.js';
 
-export interface TerminalSetupUi extends TuiDialogHost {
+export interface TerminalSetupUi extends Pick<TuiDialogHost, 'select' | 'input'> {
   isIdle(): boolean;
   providers(title: string, choices: readonly SelectItem[], initialSearch: string | undefined, signal: AbortSignal): Promise<string | undefined>;
   login(job: SetupJob, provider: string, signal: AbortSignal): Promise<string | undefined>;
-  checklist(options: readonly DependencyInstallOption[], signal: AbortSignal): Promise<readonly string[] | undefined>;
+  dependencies(catalog: SetupStatus, selectedId: string | undefined, signal: AbortSignal): {
+    result: Promise<DependencyChoice | undefined>; update(catalog: SetupStatus): void;
+  };
   progress(job: SetupJob, signal: AbortSignal): Promise<'links' | undefined>;
 }
 
 export function createSetupUi(tui: TUI, dialogs: TuiDialogs, theme: () => Theme, keys: KeybindingsManager, canStart: () => boolean = () => true): TerminalSetupUi {
   return {
     isIdle: () => !tui.hasOverlay() && canStart(),
-    select: dialogs.select.bind(dialogs), input: dialogs.input.bind(dialogs), confirm: dialogs.confirm.bind(dialogs),
+    select: dialogs.select.bind(dialogs), input: dialogs.input.bind(dialogs),
     providers: (title, choices, initialSearch, signal) => dialogs.custom<string | undefined>(done => {
       const content = new Container(); const search = new Input(); search.focused = true;
       search.setValue(initialSearch ?? '');
@@ -84,31 +86,27 @@ export function createSetupUi(tui: TUI, dialogs: TuiDialogs, theme: () => Theme,
         dispose: () => input.setValue(''),
       };
     }, { signal }),
-    checklist: async (options, signal) => {
-      const { DependencyInstallationChecklist } = await import('../dependency-onboarding.js');
-      if (signal.aborted) return undefined;
-      return dialogs.custom<readonly string[] | undefined>(done =>
-        new DependencyInstallationChecklist(tui, theme(), keys, options, done), { signal });
+    dependencies: (catalog, selectedId, signal) => {
+      let view: DependencyStatusView | undefined;
+      const result = dialogs.custom<DependencyChoice | undefined>(done => view = new DependencyStatusView(
+        catalog, selectedId, theme, keys, () => dialogs.viewportHeight(), () => tui.requestRender(), done), { signal });
+      return { result, update: next => view?.update(next) };
     },
-    progress: async (job, signal) => {
-      const { DependencyInstallProgressLoader } = await import('../dependency-onboarding.js');
-      if (signal.aborted) return undefined;
-      return dialogs.custom<'links' | undefined>(done => {
-        const lines = stripTerminalSequences(job.message || 'Waiting for daemon setup…').split('\n');
-        const items = job.kind === 'dependencies' && lines.length > 1 ? lines : [];
-        const loader = new DependencyInstallProgressLoader(tui, theme(), items.length ? 'Setting up extensions…' : lines.join(' '));
-        const list = new Text(items.map(line => theme().fg('muted', line)).join('\n'), 2, 0);
-        const hint = new Text(`${job.links?.length ? 'L opens setup links · ' : ''}Escape cancels this setup job`, 1, 1);
-        return {
-          render: width => [...loader.render(width), ...(items.length ? list.render(width) : []), ...hint.render(width)],
-          invalidate: () => { loader.invalidate(); list.invalidate(); hint.invalidate(); },
-          handleInput: data => {
-            if (keys.matches(data, 'tui.select.cancel') || matchesKey(data, Key.escape)) done(undefined);
-            else if (job.links?.length && data.toLowerCase() === 'l') done('links');
-          },
-          dispose: () => loader.dispose(),
-        };
-      }, { signal });
-    },
+    progress: (job, signal) => dialogs.custom<'links' | undefined>(done => {
+      const lines = stripTerminalSequences(job.message || 'Waiting for daemon setup…').split('\n');
+      const items = job.kind === 'dependencies' && lines.length > 1 ? lines : [];
+      const loader = new DependencyInstallProgressLoader(tui, theme(), items.length ? 'Setting up add-ons…' : lines.join(' '));
+      const list = new Text(items.map(line => theme().fg('muted', line)).join('\n'), 2, 0);
+      const hint = new Text(`${job.links?.length ? 'L opens setup links · ' : ''}Escape cancels this setup job`, 1, 1);
+      return {
+        render: width => [...loader.render(width), ...(items.length ? list.render(width) : []), ...hint.render(width)],
+        invalidate: () => { loader.invalidate(); list.invalidate(); hint.invalidate(); },
+        handleInput: data => {
+          if (keys.matches(data, 'tui.select.cancel') || matchesKey(data, Key.escape)) done(undefined);
+          else if (job.links?.length && data.toLowerCase() === 'l') done('links');
+        },
+        dispose: () => loader.dispose(),
+      };
+    }, { signal }),
   };
 }

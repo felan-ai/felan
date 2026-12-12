@@ -21,6 +21,8 @@ import { remoteHistoryInput } from './remote.js';
 import type { OpenBrowser } from './browser.js';
 import { watchDaemonBuildMismatch } from '../client/build-mismatch.js';
 
+const NO_MODEL_NOTICE = 'No model is available. Use /login, then /new. Your input is retained in the editor/history and was not sent.';
+
 export async function runDaemonTerminal(controller: TuiSessionController, options: TuiSessionOptions & {
   openBrowser: OpenBrowser;
   initialMessage?: string;
@@ -45,13 +47,16 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
   let stopped = false; let exit!: () => void; const finished = new Promise<void>(resolve => { exit = () => { stopped = true; resolve(); }; });
   let setup: TerminalSetup | undefined;
   let startupDeferred = false;
-  let onboardingOffered = false;
+  let loginDraft: string | undefined;
   const updateCheck = new AbortController();
   const setupAction = async (action: 'login' | 'logout' | 'dependencies', provider?: string): Promise<boolean> => {
     if (setup) {
+      const deferredLogin = action === 'login' && loginDraft !== undefined && !controller.sessionId && !setup.busy;
       const completed = await (action === 'login' ? setup.login(provider) : setup[action]());
-      if (completed && action === 'login' && startupDeferred && !controller.sessionId && !stopped) {
-        controller.setNotice('Login completed. Use /new to create a session, then review and submit your retained input. Nothing was sent automatically.');
+      if (deferredLogin && !controller.sessionId && !stopped) {
+        if (loginDraft && !screen.editor.getText()) screen.editor.setText(loginDraft);
+        if (completed) await screen.submit('/new', true);
+        else controller.setNotice(NO_MODEL_NOTICE);
       }
       return completed;
     }
@@ -99,7 +104,6 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
   let footer: ReturnType<typeof createClientPowerlineFooter> | undefined;
   let unsubscribeFooter: (() => void) | undefined;
   let unsubscribeTitle: (() => void) | undefined;
-  let unsubscribeSetup: (() => void) | undefined;
   let unsubscribeColors: (() => void) | undefined;
   let unsubscribeHerdr: (() => void) | undefined;
   const unsubscribeBuildMismatch = watchDaemonBuildMismatch(controller.client,
@@ -123,13 +127,8 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
       themes.setTerminalColors(colors); theme = themes.theme; screen.refreshPresentation();
     };
     void tui.queryTerminalColors({ timeoutMs: 1000, onLateReply: applyTerminalColors }).then(applyTerminalColors).catch(() => {});
-    setup = new TerminalSetup(controller, createSetupUi(tui, screen.dialogs, () => theme, keybindings, () => !interactions?.busy), options.openBrowser);
-    let setupSession: string | undefined;
-    unsubscribeSetup = controller.subscribe(() => {
-      if (!controller.sessionId || controller.state?.status !== 'live' || setupSession === controller.sessionId) return;
-      setupSession = controller.sessionId;
-      if (!stopped && !onboardingOffered && !setup!.busy && !tui.hasOverlay()) void setup!.dependencies(true);
-    });
+    setup = new TerminalSetup(controller, createSetupUi(tui, screen.dialogs, () => theme, keybindings,
+      () => !stopped && !interactions?.busy && screen.editor.focused), options.openBrowser);
     const ui = createPresentationUi(tui, screen.dialogs, () => theme, keybindings, message => controller.setNotice(message));
     builtins = createTerminalPresenters(controller, ui, { settings, presentationPreferences: () => preferences.presentation, toolPresentation: terminalToolPresentation,
       executionsChanged: executions => screen.setExecutions(executions),
@@ -142,9 +141,12 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
       terminal.setProgress((preferences.values.terminalProgress ?? false) && !!controller.snapshot && !['idle', 'interrupted'].includes(controller.snapshot.run.state));
       if (footerSession === controller.sessionId) return;
       footerSession = controller.sessionId; footer?.dispose(); footer = undefined;
-      if (footerSession) footer = createClientPowerlineFooter(controller.client, footerSession, {
-        theme: () => theme, preferences: () => preferences.presentation.powerline, requestRender: () => tui.requestRender(), onError: message => controller.setNotice(message),
-      });
+      if (footerSession) {
+        loginDraft = undefined;
+        footer = createClientPowerlineFooter(controller.client, footerSession, {
+          theme: () => theme, preferences: () => preferences.presentation.powerline, requestRender: () => tui.requestRender(), onError: message => controller.setNotice(message),
+        });
+      }
       screen.setFooter(footer);
     });
     interactions = new TerminalInteractions(controller, builtins.presenters, {
@@ -163,29 +165,23 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
       await loadingPreferences;
       if (stopped) return false;
       if (!controller.client.capabilities?.operations.includes('host.status')) return;
-      const hostStatus = async () => {
-        const response = await controller.perform('host.status', {});
-        if (response.outcome !== 'accepted') throw new Error(controller.notice);
-        return response.result;
-      };
-      let status = await hostStatus();
+      const response = await controller.perform('host.status', {});
+      if (stopped) return false;
+      if (response.outcome !== 'accepted') throw new Error(controller.notice);
+      const status = response.result;
       for (const need of status.setupNeeds) if (need.code === 'remote') controller.announce(need.message, 'warning');
-      const needsProvider = () => status.setupNeeds.some(need => need.code === 'provider');
-      if (status.state !== 'blocked') {
-        onboardingOffered = true;
-        await setup!.dependencies(true);
-        if (stopped) return false;
-        if (needsProvider()) status = await hostStatus();
-      }
       const blocked = status.state === 'blocked';
-      if (!blocked && !needsProvider()) return;
+      if (!blocked && !status.setupNeeds.some(need => need.code === 'provider')) return;
       startupDeferred = true;
       const draft = screen.editor.getExpandedText();
       if (draft) screen.editor.addToHistory(remoteHistoryInput(draft));
       if (options.initialMessage && options.initialMessage !== draft) screen.editor.addToHistory(remoteHistoryInput(options.initialMessage));
       if (!draft && options.initialMessage) screen.editor.setText(options.initialMessage);
-      controller.setNotice(blocked ? formatHostBlocked(status.blocked, { client: 'tui' })
-        : 'No model is available. Use /login, then /new. Your input is retained in the editor/history and was not sent.', blocked);
+      if (blocked) controller.setNotice(formatHostBlocked(status.blocked, { client: 'tui' }), true);
+      else if (!controller.sessionId) {
+        loginDraft = draft || options.initialMessage || '';
+        await setupAction('login');
+      }
       return false;
     }).then(async () => {
       if (stopped) return;
@@ -215,7 +211,7 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
     unsubscribeBuildMismatch();
     stopped = true; preferences.dispose();
     options.signal?.removeEventListener('abort', interrupt); process.removeListener('SIGTERM', interrupt); process.removeListener('SIGHUP', interrupt); process.removeListener('SIGINT', interrupt);
-    unsubscribeColors?.(); unsubscribeSetup?.(); unsubscribeFooter?.(); unsubscribeTitle?.(); unsubscribeHerdr?.(); footer?.dispose();
+    unsubscribeColors?.(); unsubscribeFooter?.(); unsubscribeTitle?.(); unsubscribeHerdr?.(); footer?.dispose();
     const stopInteractions = interactions?.dispose();
     void stopInteractions?.catch(() => {});
     await setup?.dispose();

@@ -19,7 +19,6 @@ export default [
   s('D-mcp', '/mcp status', [...command('/mcp status'), { side: 'old', keys: ['Enter'] }, pause(), screen('view'), ...esc()], ['status', 'empty state'], ['Released TUI first Enter accepts argument completion; second Enter submits.']),
   view('D-markitdown', '/markitdown', ['status']),
   s('D-rtk', '/rtk show', [...command('/rtk show'), { side: 'old', keys: ['Enter'] }, pause(), screen('view'), ...esc()], ['status'], ['Released TUI first Enter accepts argument completion; second Enter submits.']),
-  view('D-codebase-memory', '/codebase-memory', ['status']),
   view('D-dependencies', '/dependencies', ['checklist', 'wording']),
   view('D-progressive-context', '/progressive-context', ['list layout']),
 ];

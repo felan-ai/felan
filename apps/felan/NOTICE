@@ -9,12 +9,6 @@ This package composes the MIT-licensed @felan-ai/agent-core and Felan extension
 packages listed in package.json. Their package-level LICENSE and NOTICE files
 contain the applicable attribution and source provenance.
 
-The optional Codebase Memory integration uses @felan-ai/ext-codebase-memory,
-which adapts pi-cbm 1.2.1 and integrates with codebase-memory-mcp 0.11.0. The
-native executable is installed only after explicit confirmation and is not
-bundled in this npm package. Its package-level LICENSE and NOTICE contain the
-immutable source revisions and terms.
-
 The local-first memory integration is original MIT-licensed Felan code from
 @felan-ai/ext-memory. Its package-level LICENSE and NOTICE contain the
 applicable attribution.
@@ -38,9 +32,8 @@ prompt text is copied. Its package-level LICENSE and NOTICE contain details.
 The Claude Code integration uses @felan-ai/ext-claude-code, adapted from
 pi-claude-bridge 0.9.3 by Eli Dickinson, originally based on Prateek Sunal's
 claude-agent-sdk-pi. Its package-level LICENSE and NOTICE record the MIT
-attribution and source revision. The proprietary Claude Agent SDK and its
-MCP peers are installed only after explicit approval under Anthropic's terms;
-the Claude Agent SDK and Claude Code executable are not bundled.
+attribution and source revision. Felan uses the user's installed Claude Code
+CLI; the executable is not bundled or installed by Felan.
 
 @felan-ai/ext-antigravity is original Felan MIT-licensed extension code
 that provides the Antigravity model provider. Its design was informed by

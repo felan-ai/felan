@@ -15,9 +15,6 @@ import {
   getLocalCodemodeMode,
   getFelanSettings,
   getPiExtensionSettings,
-  isDependencyOnboardingComplete,
-  isBuiltinExtensionEnabled,
-  setDependencyOnboardingDecision,
   resolveExtensionConfigSettings,
   setLocalCodemodeMode,
 } from '../src/providers/settings.js';
@@ -190,56 +187,16 @@ describe('local settings', () => {
     ]);
   });
 
-  it('persists dependency choices without replacing unrelated global settings', async () => {
+  it('loads legacy onboarding settings without using them as extension settings', async () => {
     const root = await temporaryDirectory();
     const agentDir = join(root, '.felan');
     await mkdir(agentDir, { recursive: true });
-    await writeFile(join(agentDir, 'settings.json'), JSON.stringify({
-      defaultProvider: 'anthropic',
-      felanTui: { toolDisplay: 'full' },
-    }));
-
-    await Promise.all([
-      mergeDaemonGlobalSettings(agentDir, { extensions: [], builtinExtensions: { markitdown: false } }, () => {}),
-      setDependencyOnboardingDecision(agentDir, {
-        extension: 'rtkOptimizer',
-        revision: 1,
-        enabled: true,
-      }),
-    ]);
-
-    const settings = JSON.parse(await readFile(join(agentDir, 'settings.json'), 'utf8'));
-    expect(settings).toMatchObject({
-      defaultProvider: 'anthropic',
-      builtinExtensions: { markitdown: false },
-      felanTui: {
-        toolDisplay: 'full',
-        onboarding: { schemaVersion: 1, extensions: { rtkOptimizer: 1 } },
-      },
+    const felanTui = { toolDisplay: 'full', onboarding: { schemaVersion: 1, extensions: { rtkOptimizer: 1 } } };
+    await writeFile(join(agentDir, 'settings.json'), JSON.stringify({ defaultProvider: 'anthropic', felanTui }));
+    await mergeDaemonGlobalSettings(agentDir, { extensions: [], builtinExtensions: { markitdown: false } }, () => {});
+    expect(getFelanSettings(createLocalSettingsManager(root, agentDir))).toMatchObject({
+      defaultProvider: 'anthropic', builtinExtensions: { markitdown: false }, felanTui,
     });
-    expect(isBuiltinExtensionEnabled(settings, 'markitdown')).toBe(false);
-    expect(isDependencyOnboardingComplete(settings, 'rtkOptimizer', 1)).toBe(true);
-    expect(isDependencyOnboardingComplete(settings, 'rtkOptimizer', 2)).toBe(false);
-    const manager = createLocalSettingsManager(root, agentDir);
-    expect(isDependencyOnboardingComplete(getFelanSettings(manager), 'rtkOptimizer', 1)).toBe(true);
-    await setDependencyOnboardingDecision(agentDir, {
-      extension: 'rtkOptimizer',
-      revision: 2,
-      enabled: false,
-    });
-    const cleared = JSON.parse(await readFile(join(agentDir, 'settings.json'), 'utf8'));
-    expect(cleared.felanTui).toEqual({
-      toolDisplay: 'full',
-      onboarding: { schemaVersion: 1, extensions: { rtkOptimizer: 2 } },
-    });
-    expect(cleared.builtinExtensions.rtkOptimizer).toBe(false);
-  });
-
-  it('treats legacy, malformed, and mismatched onboarding records as incomplete', () => {
-    expect(isDependencyOnboardingComplete({ felanTui: { dependencyOnboarding: { rtk: 'continue' } } }, 'rtkOptimizer', 1)).toBe(false);
-    expect(isDependencyOnboardingComplete({ felanTui: { onboarding: { schemaVersion: 2, extensions: { rtkOptimizer: 1 } } } }, 'rtkOptimizer', 1)).toBe(false);
-    expect(isDependencyOnboardingComplete({ felanTui: { onboarding: { schemaVersion: 1, extensions: { rtkOptimizer: '1' } } } }, 'rtkOptimizer', 1)).toBe(false);
-    expect(isDependencyOnboardingComplete({ felanTui: { onboarding: { schemaVersion: 1, extensions: { rtkOptimizer: 2 } } } }, 'rtkOptimizer', 1)).toBe(false);
   });
 
   it('persists namespaced extension configuration without replacing unrelated settings', async () => {

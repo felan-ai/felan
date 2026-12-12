@@ -1,6 +1,6 @@
 # ADR 0044: Bridge Claude Code through a managed Agent SDK
 
-> Status: Accepted
+> Status: Superseded by [ADR 0053](0053-run-claude-code-through-the-installed-cli.md)
 > Date: 2026-10-21
 > Deciders: Felan maintainers
 > Related: [Claude Code guide](../user-guide/claude-code.md), [runtime dependencies](../reference/runtime-dependencies.md#claude-code-managed-runtime), [upstream tracking](../maintainers/upstream-extensions.md#claude-code-bridge)

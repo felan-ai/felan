@@ -1,5 +1,5 @@
-import type { ExtensionContext, FelanExtensionAPI } from '@felan-ai/agent-core';
-import { createExtensionServiceAccess, createFelanServiceRegistry } from '@felan-ai/agent-core';
+import type { ExtensionContext, FelanExtensionAPI, RuntimeDependenciesService } from '@felan-ai/agent-core';
+import { createExtensionServiceAccess, createFelanServiceRegistry, RUNTIME_DEPENDENCIES_SERVICE } from '@felan-ai/agent-core';
 import { describe, expect, it, vi } from 'vitest';
 import rtkOptimizerExtension, { estimateUtf8Tokens } from '../src/index.js';
 import { MemoryRuntime, result } from './test-runtime.js';
@@ -444,7 +444,50 @@ describe('RTK optimizer extension', () => {
 
     expect(event.input.cmd).toBe('git status');
     expect(runtime.execCalls.map((call) => call.args[0])).toEqual(['--version', '--version']);
-    expect(harness.notifications.some(([message]) => message.includes('rtk is unavailable'))).toBe(true);
+    expect(harness.notifications).toEqual([[expect.stringMatching(/rtk is unavailable.*Install it with \/dependencies\.$/u), 'warning']]);
+  });
+
+  it.each([false, true])('rechecks immediately after background install settles (available: %s)', async (installed) => {
+    let available = false;
+    const runtime = new MemoryRuntime(async (_command, args) => {
+      if (!available) return result('', 127, 'not found');
+      return args[0] === '--version' ? result('rtk 1.0.0') : result(`rtk ${args[1]}`);
+    });
+    const installing = vi.fn(async () => true);
+    const install = vi.fn<RuntimeDependenciesService['install']>();
+    const harness = await createHarness(runtime, true, {}, undefined, undefined, { install, installing });
+    await harness.emit('session_start', { reason: 'startup' });
+    const pending = { toolName: 'bash', input: { command: 'git status' } };
+    await harness.emit('tool_call', pending);
+    expect(pending.input.command).toBe('git status');
+    expect(harness.notifications).toEqual([]);
+    expect(installing).toHaveBeenLastCalledWith({ id: 'rtk' });
+
+    const probeCount = runtime.execCalls.length;
+    installing.mockResolvedValue(false);
+    available = installed;
+    const settled = { toolName: 'bash', input: { command: 'git status' } };
+    await harness.emit('tool_call', settled);
+    await harness.emit('tool_call', { toolName: 'bash', input: { command: 'git diff' } });
+    expect(runtime.execCalls.slice(probeCount).some(({ args }) => args[0] === '--version')).toBe(true);
+    if (installed) expect(settled.input.command).toContain('export PATH; rtk git status');
+    else expect(settled.input.command).toBe('git status');
+    expect(harness.notifications).toEqual(installed ? [] : [[expect.stringContaining('Install it with /dependencies.'), 'warning']]);
+    expect(install).not.toHaveBeenCalled();
+  });
+
+  it.each(['missing', 'throws', 'rejects'] as const)('warns when the install status method %s', async mode => {
+    const install = vi.fn<RuntimeDependenciesService['install']>();
+    const installing = mode === 'missing' ? undefined : mode === 'throws'
+      ? () => { throw new Error('status unavailable'); }
+      : async () => { throw new Error('status unavailable'); };
+    const runtime = new MemoryRuntime(async () => result('', 127, 'not found'));
+    const harness = await createHarness(runtime, true, {}, undefined, undefined, {
+      install, ...(installing === undefined ? {} : { installing }),
+    });
+    await harness.emit('session_start', { reason: 'startup' });
+    expect(harness.notifications).toEqual([[expect.stringContaining('Install it with /dependencies.'), 'warning']]);
+    expect(install).not.toHaveBeenCalled();
   });
 
   it('suggests Codex rewrites without mutating the command', async () => {
@@ -481,7 +524,7 @@ function rtkRuntime(): MemoryRuntime {
   });
 }
 
-async function createHarness(runtime: MemoryRuntime, hasUI = true, config: Record<string, unknown> = {}, savings?: { report(measurement: unknown): Promise<void> }, model?: { provider: string; id: string }) {
+async function createHarness(runtime: MemoryRuntime, hasUI = true, config: Record<string, unknown> = {}, savings?: { report(measurement: unknown): Promise<void> }, model?: { provider: string; id: string }, dependencies?: RuntimeDependenciesService) {
   const handlers = new Map<string, Handler[]>();
   const pendingReports: Promise<void>[] = [];
   type Command = {
@@ -501,9 +544,11 @@ async function createHarness(runtime: MemoryRuntime, hasUI = true, config: Recor
       setStatus: (key: string, value: string | undefined) => statuses.push([key, value]),
     },
   } as unknown as ExtensionContext;
+  const registry = createFelanServiceRegistry();
+  if (dependencies) registry.set(RUNTIME_DEPENDENCIES_SERVICE, dependencies);
   const pi = {
     runtime,
-    services: createExtensionServiceAccess(createFelanServiceRegistry(), rtkOptimizerExtension.serviceRequirements!),
+    services: createExtensionServiceAccess(registry, rtkOptimizerExtension.serviceRequirements!),
     ui: { notify: async ({ text, level }: { text: string; level: string }) => { notifications.push([text, level]); } },
     agentDir: '/agent',
     config,

@@ -22,8 +22,8 @@ Ordinary shell calls still default to `cmd.exe`.
 
 WSL is an alternative Linux environment. Install and run the Linux Node.js and
 Felan packages inside WSL rather than mixing its paths and processes with a
-native Windows daemon. Some optional dependencies, including the managed
-Claude Code bridge, remain macOS/Linux-only. See [runtime dependencies](reference/runtime-dependencies.md)
+native Windows daemon. Some optional features, including the Claude Code
+provider, remain macOS/Linux-only. See [runtime dependencies](reference/runtime-dependencies.md)
 and the [Windows coverage limits](maintainers/session-daemon-native-ownership.md#verification).
 
 ## Install or run directly
@@ -65,10 +65,13 @@ Use `/login` to add a provider and `/logout` to remove a stored provider
 credential. Provider credentials stay with the local host; a felan.ai account
 is not required for the terminal application.
 
-On first start, Felan Code shows the [dependency checklist](#first-start-dependency-choices)
-before it asks you to log in. If you already use Claude Code, keep Claude Code
-checked: after it installs, Felan Code starts a session with your Claude Code
-login and `/login` is not needed.
+When the host reports that no model provider is available, the TUI opens
+`/login` for you. After a successful login, Felan creates a session and leaves
+any retained input in the editor without sending it. If you cancel, use
+`/login`, then `/new`, to continue manually. A fresh session shows three
+starter lines below the header unless `quietStartup` is enabled. If you use an
+installed, signed-in [Claude Code CLI](user-guide/claude-code.md), Felan can use
+that provider without a separate Felan login.
 
 ## Run the first task
 
@@ -108,26 +111,17 @@ felan --continue
 Sessions are selected relative to the launch directory. Run Felan Code from the
 same project when continuing project work.
 
-## First-start dependency choices
+## First-start add-ons
 
-Some built-ins need an external executable. In interactive startup, before the
-login prompt, Felan Code shows one checklist for dependencies that have no
-recorded choice. Recommended install and enable choices start checked. Keep an
-item checked to authorize its reviewed installation, or uncheck it to use its
-safe fallback:
+There is no setup checklist. With the default host policy, the daemon installs
+RTK in the background when it starts, and installs MarkItDown and
+`agent-browser` when they are first needed. Claude Code and background process
+utilities are detected, not installed by Felan.
 
-- Claude Code for Claude models through your existing Claude Code login;
-- MarkItDown for office-document conversion;
-- RTK for command rewriting (output compaction still works without it);
-- `agent-browser` for browser automation; and
-- Codebase Memory for structural code exploration; and
-- POSIX process utilities for detached background Bash, which Felan Code does not
-  install.
-
-Escape leaves the current onboarding pass pending. Installation is never started
-by a model tool call. Revisit these choices with `/dependencies`. See [runtime
-dependencies](reference/runtime-dependencies.md) for the exact versions and
-unavailable behavior.
+Open `/dependencies` to check an add-on's status. Select a row and press `d`
+to turn it off or `e` to turn it back on. Changes apply to new sessions or
+after `/reload`. See [runtime dependencies](reference/runtime-dependencies.md)
+for host policy and what happens when an add-on is unavailable.
 
 ## Understand the permission boundary
 

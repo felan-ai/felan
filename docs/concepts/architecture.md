@@ -21,19 +21,11 @@ The same agent-core and extension contracts can therefore run in more than one
 host without moving local credential handling, storage, or presentation into a
 portable package.
 
-The Codebase Memory extension uses Agent Core's optional literal-argv stdio
-process capability for a root-session-scoped warm MCP frontend shared by the
-root agent and its subagents. This keeps protocol stdout separate from
-diagnostics and leaves daemon coordination to the exact upstream binary; see
-the [transport decision](../maintainers/codebase-memory-stdio.md). Its bounded
-recovery wave coordinates only Felan-owned frontends and uses the upstream
-daemon's graceful stop command; it does not mutate upstream coordination state.
-
 ## Ownership layers
 
 | Layer | Owns | Does not own |
 | --- | --- | --- |
-| `apps/felan` | CLI/TUI, ACP, headless, local onboarding presentation | Daemon implementation or cloud policy |
+| `apps/felan` | CLI/TUI, ACP, headless, local service providers and setup presentation | Daemon implementation or cloud policy |
 | `apps/daemon` | Local credentials, settings, session and agent paths, model scope, built-in allowlist, execution, descendants and lifecycle | Dependency on the Felan client application |
 | `packages/ext-*` | Feature schemas, lifecycle behavior, validation, model-facing tools, and host interfaces for one capability | Ambient discovery, credentials, browser callbacks, or application-specific storage unless explicitly defined by its contract |
 | `@felan-ai/agent-core` | `AgentRuntime`, host runtime, base prompt, cwd instructions, model tiers, coding tools, capabilities, resource/session composition, and the public Pi composition surface | Tasks, memory scheduling, Prewalk, local settings, feature policy, and UI |
@@ -56,7 +48,7 @@ For every root session the local host:
 4. selects explicit Agent Skills and the cwd-level `AGENTS.md`/`CLAUDE.md`
    file, then delivers it as hidden user-role request context outside the system
    prompt;
-5. binds daemon-owned adapters such as OAuth storage, dependency onboarding, and
+5. binds daemon-owned adapters such as OAuth storage, runtime dependency requests, and
    memory coordination, while the client binds presentation; and
 6. creates the Pi session and sends projections to attached clients.
 

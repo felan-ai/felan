@@ -33,7 +33,7 @@ export const CLAUDE_CODE_CONFIG = defineExtensionConfig({
       type: 'string',
       optional: true,
       default: undefined,
-      description: 'Absolute path to a Claude Code executable instead of the SDK-bundled binary',
+      description: 'Absolute path to a Claude Code executable instead of looking on PATH',
       validate: (value: unknown) => typeof value === 'string' && isAbsolute(value) && !value.includes('\0')
         ? undefined
         : 'must be an absolute path',

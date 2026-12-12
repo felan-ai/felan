@@ -128,16 +128,19 @@ and disconnect does not transfer the decision to another terminal. See
 [ADR 0031](../decisions/0031-bind-project-trust-to-the-creating-client.md) and
 [ADR 0043](../decisions/0043-apply-external-extension-settings-per-host.md).
 
-`/dependencies` and attachment-time onboarding send explicit choices to the
-daemon. Installers never run in the model or terminal process. `/login` also
+`/dependencies` displays current add-on status and sends explicit install or
+enablement requests to the daemon. The daemon applies host policy for these
+and for automatic installs at daemon start or first use. Installers never run
+in the model or terminal process. `/login` also
 uses daemon setup jobs; credentials travel only through the ephemeral setup
 answer operation, not durable interaction answers or session transcripts.
 Setup dialogs hold focus ahead of newly arriving model questions. Browser and
 report opening require an explicit local action. See
 [ADR 0032](../decisions/0032-isolate-ephemeral-host-authentication.md).
 
-A missing provider does not close the terminal or submit retained input.
-The user can sign in and then create a session explicitly. Daemon management
+A missing provider opens `/login` without closing the terminal or submitting
+retained input. Successful login creates a session; cancelling leaves a notice
+with the manual `/login`, then `/new`, steps. Daemon management
 uses the service described in [session-daemon-service.md](session-daemon-service.md).
 
 ## Acceptance boundaries

@@ -6,11 +6,15 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, expect, it, vi } from 'vitest';
 import { HostAgentRuntime, createFelanServiceRegistry, loadFelanExtensions } from '@felan-ai/agent-core';
-import { builtinExtensionPackages, importLocalExtension, resolveConfiguredExtensionPackages } from '../../src/providers/extensions.js';
+import { builtinExtensionPackages, importLocalExtension, loadLocalExtensionConfigDefinitions, resolveConfiguredExtensionPackages } from '../../src/providers/extensions.js';
 import { createLocalSessionRuntime } from '../../src/providers/session-runtime.js';
+import { createLocalSettingsManager, getFelanSettings, resolveExtensionConfigSettings } from '../../src/providers/settings.js';
 
 const installed: string[] = [];
-afterEach(async () => { await Promise.all(installed.splice(0).map(path => rm(path, { recursive: true, force: true }))); });
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await Promise.all(installed.splice(0).map(path => rm(path, { recursive: true, force: true })));
+});
 
 async function installFixture(source: string) {
   const name = `felan-extension-fixture-${randomUUID()}`;
@@ -33,6 +37,25 @@ it('preserves the supplied host extension order', () => {
   expect(resolveConfiguredExtensionPackages(packages, undefined)).toEqual(packages);
 });
 
+it('loads settings with retired Codebase Memory entries without activating the extension', async () => {
+  const { cwd: directory } = await runtime();
+  await writeFile(join(directory, 'settings.json'), JSON.stringify({
+    builtinExtensions: { codebaseMemory: true, tasks: false },
+    extensionConfig: { codebaseMemory: { mode: 'direct', maxCacheBytes: 0 }, prewalk: { targetThinking: 'high' } },
+  }));
+
+  const settings = getFelanSettings(createLocalSettingsManager(directory, directory));
+  const packages = Object.values(builtinExtensionPackages);
+  expect(resolveConfiguredExtensionPackages(packages, settings.builtinExtensions))
+    .toEqual(packages.filter(name => name !== builtinExtensionPackages.tasks));
+  expect(packages).not.toContain('@felan-ai/ext-codebase-memory');
+  const definitions = await loadLocalExtensionConfigDefinitions([builtinExtensionPackages.prewalk]);
+  const { configs, warnings } = resolveExtensionConfigSettings(settings, definitions);
+  expect([...configs.keys()]).toEqual(['prewalk']);
+  expect(configs.get('prewalk')?.targetThinking).toBe('high');
+  expect(warnings).toEqual([]);
+});
+
 it('lists Claude Code, Antigravity and DiscreteStack in the packaged host and can disable each by its built-in key', async () => {
   const host = JSON.parse(await readFile(new URL('../../src/host.json', import.meta.url), 'utf8')) as {
     extensions: Array<{ package: string }>;
@@ -50,8 +73,9 @@ it('lists Claude Code, Antigravity and DiscreteStack in the packaged host and ca
     .toEqual(packages.filter(name => name !== '@felan-ai/ext-discretestack'));
 });
 
-it('registers the Claude Code command without installing or registering a provider when the SDK is absent', async () => {
+it('registers the Claude Code command without installing or registering a provider when the CLI is absent', async () => {
   const hostRuntime = await runtime();
+  vi.stubEnv('PATH', hostRuntime.cwd);
   const exec = vi.spyOn(hostRuntime, 'exec');
   const loaded = await loadFelanExtensions([builtinExtensionPackages.claudeCode], importLocalExtension, hostRuntime);
   expect(loaded).toHaveLength(1);

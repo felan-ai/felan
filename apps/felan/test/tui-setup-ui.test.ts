@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Theme } from '@earendil-works/pi-coding-agent';
 import type { Component, TUI } from '@earendil-works/pi-tui';
+import type { SetupStatus } from '@felan-ai/session-protocol';
 import { TuiDialogs } from '../src/tui/dialogs.js';
 import { createClientKeybindings } from '../src/tui/keybindings.js';
 import { createSetupUi } from '../src/tui/setup-ui.js';
@@ -9,23 +10,43 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 function fixture() {
   let component!: Component; const hide = vi.fn();
-  const tui = { requestRender: vi.fn(), hasOverlay: () => false, showOverlay(value: Component) { component = value; return { hide }; } } as unknown as TUI;
+  const tui = { terminal: { rows: 30 }, requestRender: vi.fn(), hasOverlay: () => false, showOverlay(value: Component) { component = value; return { hide }; } } as unknown as TUI;
   const theme = { fg: (_name: string, text: string) => text, bold: (text: string) => text } as Theme;
   const dialogs = new TuiDialogs(tui);
   const ui = createSetupUi(tui, dialogs, () => theme, createClientKeybindings());
   return { ui, dialogs, hide, input: (data: string) => component.handleInput?.(data), render: () => component.render(90).join('\n') };
 }
 
-it('uses the unchecked dependency checklist and returns skip selections only on submit', async () => {
-  const f = fixture(); const signal = new AbortController();
+type Dependency = SetupStatus['dependencies'][number];
+const addon: Dependency = { id: 'first', label: 'First', description: '', enabled: true, available: false, installable: true, needsSetup: false };
+const addons = (dependencies: Dependency[]): SetupStatus => ({ providers: [], credentials: [], dependencies });
+
+it.each<[Partial<Dependency>, string[]]>([
+  [{}, ['i install now', 'd turn off']],
+  [{ failure: 'Unavailable' }, ['i install now', 'r retry', 'd turn off']],
+  [{ installing: true }, ['d turn off']],
+  [{ available: true }, ['d turn off']],
+  [{ installable: false, failure: 'Unavailable' }, ['d turn off']],
+  [{ enabled: false, available: true }, ['e turn on']],
+  [{ enabled: false }, ['i install now', 'e turn on']],
+])('only lists actions available for %j', async (changes, keys) => {
+  const f = fixture(); const { result } = f.ui.dependencies(addons([{ ...addon, ...changes }]), undefined, new AbortController().signal);
   try {
-    const result = f.ui.checklist([{ id: 'first', label: 'install: First', description: 'Reviewed dependency' }], signal.signal);
-    await vi.dynamicImportSettled();
-    expect(f.render()).toContain('[ ]'); expect(f.render()).not.toContain('[✓]');
-    f.input('\r'); expect(await result).toEqual([]); expect(f.hide).toHaveBeenCalledOnce();
-    const cancelled = f.ui.checklist([{ id: 'first', label: 'install: First', description: '' }], signal.signal);
-    await vi.dynamicImportSettled();
-    f.input(' '); expect(f.render()).toContain('[✓]'); signal.abort(); expect(await cancelled).toBeUndefined();
+    expect(f.render().split('\n').at(-1)).toBe([...keys, 'Esc close'].join(' · '));
+    const unavailable = ['i', 'r', 'd', 'e'].filter(key => !keys.some(hint => hint.startsWith(`${key} `)));
+    for (const key of unavailable) f.input(key);
+    expect(f.hide).not.toHaveBeenCalled();
+    f.input('\x1b'); expect(await result).toBeUndefined(); expect(f.hide).toHaveBeenCalledOnce();
+  } finally { f.dialogs.dispose(); }
+});
+
+it('changes row actions on navigation and acts on the selected row only', async () => {
+  const f = fixture(); const { result } = f.ui.dependencies(addons([addon, { ...addon, id: 'second', label: 'Second', enabled: false, available: true }]),
+    undefined, new AbortController().signal);
+  try {
+    expect(f.render()).toContain('i install now · d turn off · ↑↓ move · Esc close');
+    f.input('\x1b[B'); expect(f.render()).toContain('e turn on · ↑↓ move · Esc close');
+    f.input('e'); expect(await result).toEqual({ id: 'second', action: 'enable' }); expect(f.hide).toHaveBeenCalledOnce();
   } finally { f.dialogs.dispose(); }
 });
 
@@ -33,7 +54,6 @@ it('stops the existing progress loader when a job completes or its view is repla
   const f = fixture(); const abort = new AbortController();
   try {
     const result = f.ui.progress({ id: 'job', kind: 'dependencies', state: 'running', message: 'Installing reviewed dependency' }, abort.signal);
-    await vi.dynamicImportSettled();
     expect(f.render()).toContain('Installing reviewed dependency'); expect(vi.getTimerCount()).toBeGreaterThan(0);
     abort.abort(); expect(await result).toBeUndefined(); expect(vi.getTimerCount()).toBe(0);
   } finally { f.dialogs.dispose(); }
@@ -43,18 +63,16 @@ it('opens a dependency link picker only on explicit input and stops its loader',
   const f = fixture(); const abort = new AbortController();
   try {
     const result = f.ui.progress({ id: 'job', kind: 'dependencies', state: 'running', message: 'Authorize', links: [{ label: 'Login', url: 'https://example.test' }] }, abort.signal);
-    await vi.dynamicImportSettled();
     expect(f.render()).toContain('L opens setup links'); f.input('l'); expect(await result).toBe('links'); expect(vi.getTimerCount()).toBe(0);
   } finally { f.dialogs.dispose(); }
 });
 
-it('does not open dependency dialogs when cancelled while their renderer loads', async () => {
-  const f = fixture(); const abort = new AbortController();
+it('does not mount dependency status or progress dialogs when already aborted', async () => {
+  const f = fixture(); const abort = new AbortController(); abort.abort();
   try {
-    const checklist = f.ui.checklist([{ id: 'first', label: 'First', description: '' }], abort.signal);
+    const { result } = f.ui.dependencies(addons([addon]), undefined, abort.signal);
     const progress = f.ui.progress({ id: 'job', kind: 'dependencies', state: 'running', message: 'Installing' }, abort.signal);
-    abort.abort();
-    expect(await checklist).toBeUndefined(); expect(await progress).toBeUndefined();
+    expect(await result).toBeUndefined(); expect(await progress).toBeUndefined();
     expect(f.hide).not.toHaveBeenCalled(); expect(vi.getTimerCount()).toBe(0);
   } finally { f.dialogs.dispose(); }
 });

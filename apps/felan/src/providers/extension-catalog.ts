@@ -16,7 +16,6 @@ export const builtinExtensionPackages = {
   discretestack: '@felan-ai/ext-discretestack',
   sessionCompaction: '@felan-ai/ext-session-compaction',
   rtkOptimizer: '@felan-ai/ext-rtk-optimizer',
-  codebaseMemory: '@felan-ai/ext-codebase-memory',
   markitdown: '@felan-ai/ext-markitdown',
   context: '@felan-ai/ext-context',
   contextView: '@felan-ai/ext-context-view',
@@ -35,6 +34,7 @@ export function validateBuiltinExtensionKeys(settings: unknown): asserts setting
   if (settings === undefined) return;
   if (typeof settings !== 'object' || settings === null || Array.isArray(settings)) throw new Error('builtinExtensions must be an object');
   for (const [name, enabled] of Object.entries(settings)) {
+    if (name === 'codebaseMemory') continue;
     if (!Object.hasOwn(builtinExtensionPackages, name)) throw new Error(`Unknown built-in extension: ${name}`);
     if (typeof enabled !== 'boolean') throw new Error(`Built-in extension ${name} must be a boolean`);
   }

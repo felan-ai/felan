@@ -14,7 +14,7 @@ export function createIsolation() {
     PATH: process.env.PATH, LANG: process.env.LANG || 'en_US.UTF-8', TERM: 'xterm-256color', COLORTERM: 'truecolor', SHELL: '/bin/bash', USER: process.env.USER || '',
     HOME: root, TMPDIR: join(root, 'tmp'), FELAN_AGENT_DIR: join(root, '.felan'), PI_CODING_AGENT_DIR: join(root, '.felan/agent'),
     XDG_CONFIG_HOME: join(root, '.config'), XDG_CACHE_HOME: join(root, '.cache'), XDG_DATA_HOME: join(root, '.local/share'), XDG_RUNTIME_DIR: join(root, 'run'),
-    PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1', CI: '1',
+    PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1', FELAN_DEPENDENCY_INSTALLS: 'deny', CI: '1',
     PROBE_RUNTIME: runtime, PROBE_CWD: join(root, 'work'),
   };
   // Deliberately no inherited credentials, NODE_OPTIONS, compile cache, or agent settings.
