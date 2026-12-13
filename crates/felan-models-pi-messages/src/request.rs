@@ -1,4 +1,4 @@
-use felan_models::{Context, Model, StreamOptions};
+use felan_models::{Context, InputContent, Message, Model, StreamOptions};
 use serde_json::{Value, json};
 use url::Url;
 
@@ -44,7 +44,34 @@ pub(crate) fn payload(
         messages.push(head);
     }
     for message in &context.messages {
-        messages.push(serde_json::to_value(message).map_err(|err| err.to_string())?);
+        let mut wire = serde_json::to_value(message).map_err(|err| err.to_string())?;
+        if let Some(fields) = wire.as_object_mut() {
+            // The context wire order follows the objects the agent appends to the transcript.
+            match message {
+                Message::System(system)
+                    if system.timestamp != 0
+                        && matches!(&system.content, InputContent::Text(text) if text.is_empty()) =>
+                {
+                    for name in ["toolsAdded", "toolsRemoved"] {
+                        if let Some(tools) = fields.shift_remove(name) {
+                            fields.insert(name.into(), tools);
+                        }
+                    }
+                }
+                Message::Assistant(assistant) if assistant.thinking_level.is_some() => {
+                    if let Some(level) = fields.shift_remove("thinkingLevel") {
+                        fields.insert("thinkingLevel".into(), level);
+                    }
+                }
+                Message::ToolResult(_) => {
+                    if let Some(timestamp) = fields.shift_remove("timestamp") {
+                        fields.insert("timestamp".into(), timestamp);
+                    }
+                }
+                _ => {}
+            }
+        }
+        messages.push(wire);
     }
     let retention = options
         .cache_retention

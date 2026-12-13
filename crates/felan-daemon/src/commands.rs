@@ -7,8 +7,23 @@ use crate::{
 use felan_engine::PromptInput;
 use felan_extension::hooks::InputSource;
 use serde_json::{Value, json};
-use std::sync::{Arc, atomic::Ordering};
+use std::{
+    future::Future,
+    pin::Pin,
+    sync::{Arc, atomic::Ordering},
+};
 use tokio::sync::oneshot;
+
+async fn poll_prompt_start<T>(
+    effect: Pin<&mut impl Future<Output = T>>,
+    mut started: oneshot::Receiver<()>,
+) -> (Option<T>, bool) {
+    let outcome = match futures::poll!(effect) {
+        std::task::Poll::Ready(result) => Some(result),
+        std::task::Poll::Pending => None,
+    };
+    (outcome, started.try_recv().is_ok())
+}
 
 pub(crate) const OPERATIONS: &[&str] = &[
     "hello",
@@ -426,16 +441,24 @@ impl Registry {
                         if llama && let Some(ui) = &e.llama {
                             ui.command_running.store(true, Ordering::Release);
                         }
-                        let start_before_reply = !command
-                            && images.as_ref().is_none_or(Vec::is_empty)
-                            && !e.engine.has_prompt_hooks();
-                        let (response_sent, reply_barrier, agent_started) = if start_before_reply {
-                            // With no prompt hooks, Pi publishes agent_start before the reply.
-                            let (tx, rx) = oneshot::channel();
-                            (None, Some((tx, response_sent)), Some(rx))
-                        } else {
-                            (Some(response_sent), None, None)
-                        };
+                        let text_prompt = !command && images.as_ref().is_none_or(Vec::is_empty);
+                        let start_before_reply = text_prompt && !e.engine.has_prompt_hooks();
+                        // Pi's codemode prompt hook is synchronous. Do not wait for other hooks
+                        // that suspend, or the prompt reply could wait on an interaction.
+                        let try_start = text_prompt
+                            && !start_before_reply
+                            && e.engine
+                                .active_tools()
+                                .iter()
+                                .any(|name| name == "codemode");
+                        let (release, reply_barrier, agent_started) =
+                            if start_before_reply || try_start {
+                                let (tx, rx) = oneshot::channel();
+                                let (release, accepted) = oneshot::channel();
+                                (Some(release), Some((tx, accepted)), Some(rx))
+                            } else {
+                                (None, None, None)
+                            };
                         let engine = e.engine.clone();
                         let mut effect = Box::pin(async move {
                             let input = PromptInput {
@@ -453,11 +476,17 @@ impl Registry {
                             }
                         });
                         let mut outcome = None;
-                        if let Some(started) = agent_started {
-                            tokio::select! {
-                                biased;
-                                _ = started => {},
-                                result = effect.as_mut() => outcome = Some(result),
+                        let mut flush_before_reply = start_before_reply || extension && !llama;
+                        if let Some(agent_started) = agent_started {
+                            if try_start {
+                                (outcome, flush_before_reply) =
+                                    poll_prompt_start(effect.as_mut(), agent_started).await;
+                            } else {
+                                tokio::select! {
+                                    biased;
+                                    _ = agent_started => {},
+                                    result = effect.as_mut() => outcome = Some(result),
+                                }
                             }
                         } else if extension
                             && !llama
@@ -465,17 +494,16 @@ impl Registry {
                         {
                             outcome = Some(result);
                         }
-                        if (start_before_reply || extension && !llama)
-                            && let Err(error) = e.flush().await
-                        {
+                        if flush_before_reply && let Err(error) = e.flush().await {
                             if started {
                                 r.finish_run(&e, &run_id);
                             }
                             return Err(error.into());
                         }
                         tokio::spawn(async move {
-                            if let Some(response_sent) = response_sent {
-                                let _ = response_sent.await;
+                            let _ = response_sent.await;
+                            if let Some(release) = release {
+                                let _ = release.send(());
                             }
                             let outcome = match outcome {
                                 Some(result) => result,
@@ -879,5 +907,39 @@ impl Registry {
             result["cursor"] = json!(token)
         }
         Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod prompt_order_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn codemode_prompt_reply_order_matches_pi() {
+        let recorded = felan_json::parse(include_str!("../tests/prompt-order.json")).unwrap();
+        for (case, suspend) in [("immediate", false), ("gated", true)] {
+            let trace = std::cell::RefCell::new(Vec::new());
+            let (resume, gate) = oneshot::channel();
+            let (started, worker) = oneshot::channel();
+            let (reply, accepted) = oneshot::channel();
+            let mut effect = std::pin::pin!(async {
+                if suspend {
+                    gate.await.unwrap();
+                }
+                trace.borrow_mut().push("worker");
+                let _ = started.send(());
+                accepted.await.unwrap();
+            });
+            let (outcome, flush) = poll_prompt_start(effect.as_mut(), worker).await;
+            assert!(outcome.is_none());
+            assert_eq!(flush, !trace.borrow().is_empty());
+            trace.borrow_mut().push("reply");
+            reply.send(()).unwrap();
+            if suspend {
+                resume.send(()).unwrap();
+            }
+            effect.await;
+            assert_eq!(json!(*trace.borrow()), recorded[case]);
+        }
     }
 }

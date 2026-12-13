@@ -1,0 +1,19 @@
+{
+  "trace": [
+    "tool_execution_start",
+    "timeout_result",
+    "tool_execution_end",
+    "worker_exit"
+  ],
+  "toolAborted": true,
+  "timeout": {
+    "kind": "timeout",
+    "message": "Execution timed out after 42 ms"
+  },
+  "output": [
+    {
+      "type": "text",
+      "text": "before timeout"
+    }
+  ]
+}

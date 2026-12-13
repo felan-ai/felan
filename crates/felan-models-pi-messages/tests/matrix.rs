@@ -366,6 +366,7 @@ async fn replay(case: &Value, client: &reqwest::Client) -> (usize, bool) {
 fn cases() -> impl Iterator<Item = Value> {
     include_str!("matrix.jsonl")
         .lines()
+        .chain(include_str!("system-patch.jsonl").lines())
         .map(|line| felan_json::parse(line).unwrap())
 }
 

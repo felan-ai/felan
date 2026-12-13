@@ -1,0 +1,56 @@
+[
+  {
+    "id": "agent-browser",
+    "source": "path",
+    "status": {
+      "available": true,
+      "version": "0.37.1",
+      "source": "path"
+    }
+  },
+  {
+    "id": "claude-code",
+    "source": "path",
+    "status": {
+      "available": true,
+      "version": "2.1.322",
+      "source": "path"
+    }
+  },
+  {
+    "id": "markitdown",
+    "source": "managed",
+    "status": {
+      "available": true,
+      "version": "0.1.7",
+      "source": "managed"
+    }
+  },
+  {
+    "id": "markitdown",
+    "source": "path",
+    "status": {
+      "available": true,
+      "version": "0.1.7",
+      "source": "path"
+    }
+  },
+  {
+    "id": "rtk",
+    "source": "managed",
+    "status": {
+      "available": true,
+      "version": "rtk 0.45.0",
+      "source": "managed"
+    }
+  },
+  {
+    "id": "rtk",
+    "source": "path",
+    "status": {
+      "available": true,
+      "version": "rtk 0.45.0",
+      "source": "path"
+    }
+  }
+]

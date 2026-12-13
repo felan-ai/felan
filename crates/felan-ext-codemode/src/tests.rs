@@ -166,7 +166,8 @@ struct Host {
     discovery: bool,
     namespace: Option<NamespaceFixture>,
     started: tokio::sync::Notify,
-    dropped: CancellationToken,
+    release: tokio::sync::Notify,
+    ended: CancellationToken,
     tool_signal: std::sync::Mutex<Option<CancellationToken>>,
 }
 
@@ -190,10 +191,11 @@ impl NestedTools for Host {
         let count = self.calls.fetch_add(1, Ordering::SeqCst) + 1;
         let signal = options.signal.unwrap();
         if self.slow {
-            let _dropper = self.dropped.clone().drop_guard();
             *self.tool_signal.lock().unwrap() = Some(signal.clone());
             self.started.notify_one();
             signal.cancelled().await;
+            self.release.notified().await;
+            self.ended.cancel();
             return Err("fixture cancelled".into());
         }
         if name == "echo" && args["message"] == "connect" {
@@ -549,7 +551,6 @@ async fn cancellation_interrupts_the_vm_and_pending_tool_call() {
             .contains("Script aborted: Execution aborted")
     );
     assert_eq!(result["details"]["calls"][0]["status"], "cancelled");
-    assert!(host.dropped.is_cancelled());
     assert!(
         host.tool_signal
             .lock()
@@ -558,6 +559,11 @@ async fn cancellation_interrupts_the_vm_and_pending_tool_call() {
             .unwrap()
             .is_cancelled()
     );
+    assert!(!host.ended.is_cancelled());
+    host.release.notify_one();
+    tokio::time::timeout(std::time::Duration::from_secs(5), host.ended.cancelled())
+        .await
+        .expect("Cancellation dropped the in-flight nested call before it could end");
 }
 
 #[test]

@@ -1,0 +1,10 @@
+{
+  "immediate": [
+    "worker",
+    "reply"
+  ],
+  "gated": [
+    "reply",
+    "worker"
+  ]
+}

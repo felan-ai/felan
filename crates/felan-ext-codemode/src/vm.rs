@@ -2,7 +2,7 @@ use std::{
     cell::{Cell, RefCell},
     collections::{HashMap, VecDeque},
     rc::Rc,
-    sync::Arc,
+    sync::{Arc, Mutex},
     time::Instant,
 };
 
@@ -22,6 +22,24 @@ pub(crate) enum Output {
     Text(String),
     Console(String),
     Image { data: String, mime: String },
+}
+
+pub(crate) struct OutputBuffer(Mutex<Option<Vec<Output>>>);
+
+impl OutputBuffer {
+    pub(crate) fn new() -> Self {
+        Self(Mutex::new(Some(Vec::new())))
+    }
+
+    pub(crate) fn push(&self, item: Output) {
+        if let Some(items) = self.0.lock().unwrap().as_mut() {
+            items.push(item);
+        }
+    }
+
+    pub(crate) fn take(&self) -> Vec<Output> {
+        self.0.lock().unwrap().take().unwrap_or_default()
+    }
 }
 
 pub(crate) struct Call {
@@ -137,7 +155,6 @@ fn convert(done: Done) -> Result<Success, String> {
 struct State {
     finished: Cell<bool>,
     done: RefCell<Option<Done>>,
-    output: RefCell<Vec<Output>>,
     globals: RefCell<VecDeque<Call>>,
 }
 
@@ -223,6 +240,7 @@ fn run<'js>(
         calls,
         cancelled,
         deadline,
+        output,
     } = args;
     let setup = || -> rquickjs::Result<(Object<'js>, Function<'js>)> {
         let catalog = super::catalog::init(&ctx, &catalog)?;
@@ -257,7 +275,7 @@ fn run<'js>(
                     }
                     "output" => {
                         let text = string(&b)?;
-                        state.output.borrow_mut().push(
+                        output.push(
                             match a.as_string().map(|s| s.to_string()).transpose()?.as_deref() {
                                 Some("console") => Output::Console(text),
                                 Some("image") => Output::Image {
@@ -397,32 +415,29 @@ pub(crate) struct VmArguments {
     pub pending: Vec<String>,
     pub cancelled: CancellationToken,
     pub deadline: Option<Instant>,
+    pub output: Arc<OutputBuffer>,
 }
 
-pub(crate) fn execute(args: VmArguments, replies: mpsc::UnboundedReceiver<Reply>) -> Outcome {
+pub(crate) fn execute(
+    args: VmArguments,
+    replies: mpsc::UnboundedReceiver<Reply>,
+) -> Result<Success, String> {
     let state = Rc::new(State {
         finished: Cell::new(false),
         done: RefCell::new(None),
-        output: RefCell::new(Vec::new()),
         globals: RefCell::new(VecDeque::new()),
     });
-    let result = (|| {
-        let runtime = Runtime::new().map_err(|e| format!("Script sandbox failed: {e}"))?;
-        runtime.set_memory_limit(MEMORY_LIMIT);
-        runtime.set_max_stack_size(STACK_LIMIT);
-        let flag = state.clone();
-        let cancelled = args.cancelled.clone();
-        let deadline = args.deadline;
-        runtime.set_interrupt_handler(Some(Box::new(move || {
-            flag.finished.get()
-                || cancelled.is_cancelled()
-                || deadline.is_some_and(|d| Instant::now() >= d)
-        })));
-        let context = Context::full(&runtime).map_err(|e| format!("Script sandbox failed: {e}"))?;
-        context.with(|ctx| run(ctx, args, &state, replies))
-    })();
-    Outcome {
-        output: state.output.take(),
-        result,
-    }
+    let runtime = Runtime::new().map_err(|e| format!("Script sandbox failed: {e}"))?;
+    runtime.set_memory_limit(MEMORY_LIMIT);
+    runtime.set_max_stack_size(STACK_LIMIT);
+    let flag = state.clone();
+    let cancelled = args.cancelled.clone();
+    let deadline = args.deadline;
+    runtime.set_interrupt_handler(Some(Box::new(move || {
+        flag.finished.get()
+            || cancelled.is_cancelled()
+            || deadline.is_some_and(|d| Instant::now() >= d)
+    })));
+    let context = Context::full(&runtime).map_err(|e| format!("Script sandbox failed: {e}"))?;
+    context.with(|ctx| run(ctx, args, &state, replies))
 }

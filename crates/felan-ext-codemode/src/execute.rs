@@ -13,7 +13,7 @@ use std::{
 use felan_agent::{AgentToolResult, CancellationToken, ToolUpdate};
 use felan_extension::{ExtensionContext, PendingNamespace, tool_context::ExecuteToolOptions};
 use felan_runtime::AgentRuntime;
-use futures::{StreamExt, stream::FuturesUnordered};
+use futures::{StreamExt, future::BoxFuture, stream::FuturesUnordered};
 use serde_json::{Map, Value, json};
 use tokio::sync::{Semaphore, mpsc};
 
@@ -22,7 +22,7 @@ use crate::{
     output::{self, CallRecord},
     pending::PendingCalls,
     source::parse,
-    vm::{self, Call, Outcome, Reply, Request, VmArguments},
+    vm::{self, Call, Outcome, OutputBuffer, Reply, Request, VmArguments},
 };
 
 pub(crate) const STORE_ENTRY: &str = "codemode-store";
@@ -180,6 +180,40 @@ async fn invoke_then_publish<F: Future>(invocation: F, publish: impl FnOnce()) -
     .await
 }
 
+async fn finish_nested<T: Send + 'static>(
+    invocation: impl Future<Output = T> + Send + 'static,
+) -> T {
+    struct InFlight<T: Send + 'static>(Option<BoxFuture<'static, T>>);
+    impl<T: Send + 'static> Drop for InFlight<T> {
+        fn drop(&mut self) {
+            if let Some(invocation) = self.0.take() {
+                // The caller cancels the tool's signal, but the tool pipeline still owns its end event.
+                tokio::spawn(invocation);
+            }
+        }
+    }
+    let mut pending = InFlight(Some(Box::pin(invocation)));
+    let outcome = pending.0.as_mut().unwrap().await;
+    pending.0.take();
+    outcome
+}
+
+type WorkerResult = Result<Result<vm::Success, String>, tokio::task::JoinError>;
+
+fn finish_vm(
+    worker: tokio::task::JoinHandle<Result<vm::Success, String>>,
+    result: Result<WorkerResult, String>,
+    output: &OutputBuffer,
+) -> Outcome {
+    // A timed-out VM may still be unwinding. The blocking task holds its permit until it exits.
+    drop(worker);
+    Outcome {
+        output: output.take(),
+        result: result
+            .and_then(|joined| joined.map_err(|e| format!("Script sandbox failed: {e}"))?),
+    }
+}
+
 fn progress(calls: &[CallRecord]) -> AgentToolResult {
     AgentToolResult::from_iter([
         ("content".into(), json!([])),
@@ -217,17 +251,21 @@ impl Execution<'_> {
                 .map(felan_json::parse)
                 .transpose()
                 .map_err(|error| error.to_string())?;
-            let outcome = self
-                .ctx
-                .execute_tool(
-                    &name,
+            let ctx = self.ctx.clone();
+            let tool_name = name.clone();
+            let tool_signal = signal.clone();
+            let outcome = finish_nested(async move {
+                ctx.execute_tool(
+                    &tool_name,
                     args.unwrap_or(Value::Null),
                     ExecuteToolOptions {
-                        signal: Some(signal.clone()),
+                        signal: Some(tool_signal),
                         on_update: None,
                     },
                 )
-                .await?;
+                .await
+            })
+            .await?;
             Ok::<_, String>((outcome, structured))
         }
         .await;
@@ -327,6 +365,7 @@ impl Execution<'_> {
         let (replies, receiver) = mpsc::unbounded_channel();
         let cancelled = signal.child_token();
         let _stop = cancelled.clone().drop_guard();
+        let output = Arc::new(OutputBuffer::new());
         let args = VmArguments {
             code: source.code.into(),
             catalog: self.catalog.discovery_json([]),
@@ -335,6 +374,7 @@ impl Execution<'_> {
             calls,
             cancelled: cancelled.clone(),
             deadline,
+            output: output.clone(),
         };
         let mut vm = tokio::task::spawn_blocking(move || {
             let _permit = permit;
@@ -343,20 +383,20 @@ impl Execution<'_> {
         let mut pending = FuturesUnordered::new();
         let mut namespace_rows = HashMap::new();
         let deadline_tick = async {
-            if let Some(d) = deadline {
-                tokio::time::sleep_until(d.into()).await
+            if let Some((ms, d)) = timeout.zip(deadline) {
+                tokio::time::sleep_until(d.into()).await;
+                format!("Script timed out: Execution timed out after {ms} ms")
             } else {
-                std::future::pending::<()>().await
+                std::future::pending().await
             }
         };
         tokio::pin!(deadline_tick);
         let mut channel_open = true;
-        let mut reason = None;
         let outcome = loop {
             tokio::select! {
                 biased;
-                _ = cancelled.cancelled() => { reason = Some("Script aborted: Execution aborted".into()); break None; }
-                _ = &mut deadline_tick => { reason = timeout.map(|ms| format!("Script timed out: Execution timed out after {ms} ms")); break None; }
+                _ = cancelled.cancelled() => break Err("Script aborted: Execution aborted".into()),
+                reason = &mut deadline_tick => break Err(reason),
                 Some(finished) = pending.next(), if !pending.is_empty() => {
                     let reply = match finished {
                         Finished::Tool(index, Completion { id, name, status, error, duration_ms, reply }) => {
@@ -412,9 +452,11 @@ impl Execution<'_> {
                         }
                     });
                 }
-                result = &mut vm => break Some(result),
+                result = &mut vm => break Ok(result),
             }
         };
+        let cancelled_early = outcome.is_err();
+        let mut outcome = finish_vm(vm, outcome, &output);
         cancelled.cancel();
         drop(replies);
         drop(incoming);
@@ -422,7 +464,7 @@ impl Execution<'_> {
         for (index, call) in records.iter_mut().enumerate() {
             if call.status == "running" {
                 call.status = "cancelled";
-                if reason.is_some()
+                if cancelled_early
                     && let Some(wait) = namespace_rows.get(&index)
                     && wait.waiting.load(Ordering::Relaxed)
                 {
@@ -431,17 +473,8 @@ impl Execution<'_> {
                 }
             }
         }
-        let mut outcome = match outcome {
-            Some(result) => result,
-            None => vm.await,
-        }
-        .unwrap_or_else(|e| Outcome {
-            output: Vec::new(),
-            result: Err(format!("Script sandbox failed: {e}")),
-        });
-        if let Some(reason) = reason {
-            outcome.result = Err(reason);
-        } else if let (Some(ms), Some(d)) = (timeout, deadline)
+        if !cancelled_early
+            && let (Some(ms), Some(d)) = (timeout, deadline)
             && Instant::now() >= d
             && outcome.result.is_err()
         {
@@ -481,6 +514,73 @@ mod tests {
             HostAgentRuntimeOptions::new(path.join("session"), path.join("agent")),
         )
         .unwrap()
+    }
+
+    fn cancellation_record() -> Value {
+        felan_json::parse(include_str!("../tests/cancellation.json")).unwrap()
+    }
+
+    #[tokio::test]
+    async fn dropped_nested_call_can_still_publish_its_end() {
+        let expected = cancellation_record();
+        let (entered, mut start) = oneshot::channel();
+        let (release, gate) = oneshot::channel();
+        let (ended, end) = oneshot::channel();
+        let signal = CancellationToken::new();
+        let token = signal.clone();
+        {
+            let mut invocation = pin!(finish_nested(async move {
+                entered.send("tool_execution_start").unwrap();
+                gate.await.unwrap();
+                ended
+                    .send(("tool_execution_end", token.is_cancelled()))
+                    .unwrap();
+            }));
+            assert!(futures::poll!(invocation.as_mut()).is_pending());
+            assert_eq!(json!(start.try_recv().unwrap()), expected["trace"][0]);
+            signal.cancel();
+        }
+        let _ = release.send(());
+        let (event, aborted) = end
+            .await
+            .expect("The in-flight call was dropped before its end");
+        assert_eq!(json!(event), expected["trace"][2]);
+        assert_eq!(json!(aborted), expected["toolAborted"]);
+    }
+
+    #[tokio::test]
+    async fn deadline_result_does_not_wait_for_worker_exit() {
+        let expected = cancellation_record();
+        let (release, gate) = oneshot::channel();
+        let (entered, entered_gate) = oneshot::channel();
+        let (exited, exit) = oneshot::channel();
+        let output = Arc::new(OutputBuffer::new());
+        let worker_output = output.clone();
+        let worker = tokio::task::spawn_blocking(move || {
+            worker_output.push(vm::Output::Text("before timeout".into()));
+            entered.send(()).unwrap();
+            gate.blocking_recv().unwrap();
+            worker_output.push(vm::Output::Text("late output".into()));
+            exited.send("worker_exit").unwrap();
+            Ok(Default::default())
+        });
+        entered_gate.await.unwrap();
+        let reason = format!(
+            "Script timed out: {}",
+            expected["timeout"]["message"].as_str().unwrap()
+        );
+        let outcome = finish_vm(worker, Err(reason.clone()), &output);
+        release.send(()).unwrap();
+        let exit = exit.await.unwrap();
+        assert_eq!(outcome.result.err().unwrap(), reason);
+        assert_eq!(
+            json!(["timeout_result", exit]),
+            json!([expected["trace"][1], expected["trace"][3]])
+        );
+        assert!(
+            matches!(outcome.output.as_slice(), [vm::Output::Text(text)] if json!(text) == expected["output"][0]["text"])
+        );
+        assert!(output.take().is_empty());
     }
 
     #[tokio::test]

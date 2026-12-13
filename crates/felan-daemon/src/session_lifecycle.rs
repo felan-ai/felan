@@ -937,9 +937,9 @@ impl Registry {
                 .on::<felan_extension::hooks::BeforeProviderRequest>(move |_, ctx| {
                     let slot = first_request.swap(false,Ordering::AcqRel).then(||before_request.clone());
                     let parent = slot.as_ref().and(parent_entry.as_ref()).and_then(Weak::upgrade);
-                    let codex = ctx.model.as_ref().is_some_and(|m| m.api == "openai-codex-responses");
-                    // Codex projects at assistant start or the normal flush, not at request dispatch.
-                    let entry = slot.filter(|_| !codex).and_then(|s|s.get().and_then(Weak::upgrade));
+                    // These adapters project at assistant start or the normal flush, not at request dispatch.
+                    let coalesce = ctx.model.as_ref().is_some_and(|m| matches!(m.api.as_str(), "openai-codex-responses" | "pi-messages"));
+                    let entry = slot.filter(|_| !coalesce).and_then(|s|s.get().and_then(Weak::upgrade));
                     Box::pin(async move {
                         if let Some(parent) = parent {
                             parent.projection.with_state(|p,v,s|p.refresh(v,s)).map_err(|e|e.message)?;

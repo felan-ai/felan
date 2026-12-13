@@ -132,26 +132,21 @@ impl SetupDependencies for HostDependencies {
                 )
             }
             "claude-code" => {
-                let configured =
-                    settings["extensionConfig"]["claudeCode"]["pathToClaudeCodeExecutable"]
-                        .as_str()
-                        .and_then(|path| {
-                            ClaudeCodeExtension::default()
-                                .config_definition()?
-                                .validate_value(
-                                    "pathToClaudeCodeExecutable",
-                                    &Value::from(path),
-                                    "Claude Code settings",
-                                )
-                                .ok()?;
-                            Some(Path::new(path))
-                        });
+                let configured = ClaudeCodeExtension::default().config_definition().and_then(|definition| {
+                    let value = &settings["extensionConfig"][&definition.id]["pathToClaudeCodeExecutable"];
+                    let path = value.as_str()?;
+                    definition.validate_value("pathToClaudeCodeExecutable", value, "Claude Code settings").ok()?;
+                    Some(Path::new(path))
+                });
                 match inspect_host_claude_code_cli(configured).await {
                     Ok(cli) => json!({"available":true,"version":cli.version,"source":"path"}),
                     Err(reason) => json!({"available":false,"reason":reason}),
                 }
             }
-            "markitdown" => status(MarkitdownExtension::detect_version(rt).await),
+            "markitdown" => match MarkitdownExtension::detect_version_and_source(rt).await {
+                Ok((version, source)) => with_diagnostics(true, Some(version), None, Some(source)),
+                Err(reason) => with_diagnostics(false, None, Some(reason), None),
+            },
             _ => return Err(Error::new("unavailable", "Unknown dependency.")),
         })
     }
@@ -193,13 +188,6 @@ impl SetupDependencies for HostDependencies {
     }
 }
 
-fn status(result: std::result::Result<String, String>) -> Value {
-    match result {
-        Ok(version) => with_diagnostics(true, Some(version), None, None),
-        Err(reason) => with_diagnostics(false, None, Some(reason), None),
-    }
-}
-
 fn with_diagnostics(
     available: bool,
     version: Option<String>,
@@ -224,12 +212,50 @@ mod tests {
     use super::*;
     use felan_runtime::{HostAgentRuntime, HostAgentRuntimeOptions};
 
-    #[cfg(unix)]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[tokio::test]
-    async fn claude_code_probes_a_configured_cli_but_has_no_installer() {
-        use std::{fs, os::unix::fs::PermissionsExt};
-        let fixture = tempfile::tempdir_in("/tmp").unwrap();
-        let root = fixture.path();
+    async fn dependency_sources_match_original_probes() {
+        use std::{env, fs, os::unix::fs::PermissionsExt, process::Command};
+        fn script(path: &Path, body: &str) {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
+            fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let Some(root) = env::var_os("FELAN_TEST_SETUP_SOURCES") else {
+            let fixture = tempfile::tempdir_in("/tmp").unwrap();
+            let root = fixture.path().canonicalize().unwrap();
+            for name in ["home", "tmp", "bin", "storage/agent", "storage/session"] {
+                fs::create_dir_all(root.join(name)).unwrap();
+            }
+            for name in ["claude", "agy"] {
+                script(&root.join("bin").join(name), "exit 127");
+            }
+            let child = Command::new(env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "setup_dependencies::tests::dependency_sources_match_original_probes",
+                ])
+                .env_clear()
+                .env("HOME", root.join("home"))
+                .env("TMPDIR", root.join("tmp"))
+                .env(
+                    "PATH",
+                    env::join_paths([root.join("bin"), "/usr/bin".into(), "/bin".into()]).unwrap(),
+                )
+                .env("FELAN_AGENT_DIR", root.join("storage/agent"))
+                .env("FELAN_DEPENDENCY_INSTALLS", "deny")
+                .env("FELAN_TEST_SETUP_SOURCES", root)
+                .output()
+                .unwrap();
+            let out = String::from_utf8_lossy(&child.stdout);
+            assert!(
+                child.status.success() && out.contains("1 passed"),
+                "{out}\n{}",
+                String::from_utf8_lossy(&child.stderr)
+            );
+            return;
+        };
+        let root = Path::new(&root);
         let storage = root.join("storage/agent");
         let runtime: Arc<dyn AgentRuntime> = Arc::new(
             HostAgentRuntime::new(
@@ -239,20 +265,36 @@ mod tests {
             .unwrap(),
         );
         let cli = root.join("claude");
-        let version = felan_ext_claude_code::MINIMUM_CLAUDE_CODE_VERSION;
-        fs::write(&cli, format!("#!/bin/sh\n[ \"$1\" = --version ] || exit 1\nprintf '%s\\n' '{version} (Claude Code)'\n")).unwrap();
-        fs::set_permissions(&cli, fs::Permissions::from_mode(0o700)).unwrap();
         let dependencies = HostDependencies(AntigravityExtension::default());
-        let settings = json!({"extensionConfig":{"claudeCode":{"pathToClaudeCodeExecutable":cli}}});
-        let status = dependencies
-            .check("claude-code", &runtime, &settings)
-            .await
-            .unwrap();
-        assert_eq!(
-            status,
-            json!({"available":true,"version":version,"source":"path"})
-        );
-        fs::remove_file(cli).unwrap();
+        let settings =
+            json!({"extensionConfig":{"claude-code":{"pathToClaudeCodeExecutable":cli}}});
+        let cases =
+            felan_json::parse(include_str!("../tests/setup-dependency-sources.json")).unwrap();
+        for case in cases.as_array().unwrap() {
+            let id = case["id"].as_str().unwrap();
+            let source = case["source"].as_str().unwrap();
+            let path = match (id, source) {
+                ("claude-code", _) => cli.clone(),
+                ("markitdown", "managed") => storage.join("markitdown/venv/bin/python"),
+                ("rtk", "managed") => storage.join("rtk-optimizer/bin/rtk"),
+                _ => root.join("bin").join(id),
+            };
+            let body = match id {
+                "claude-code" => "printf '%s\\n' '2.1.322 (Claude Code)'",
+                "agent-browser" => "printf '%s\\n' 'agent-browser 0.37.1'",
+                "rtk" => "printf '%s\\n' 'rtk 0.45.0'",
+                "markitdown" => concat!(
+                    "if [ \"$1\" = -m ]; then shift 2; fi\n",
+                    "case \"$1\" in\n--version) printf '%s\\n' 'markitdown 0.1.7';;\n",
+                    "-o) printf '%s\\n' 'Felan MarkItDown PDF probe' > \"$2\";;\n*) exit 1;;\nesac"
+                ),
+                _ => unreachable!(),
+            };
+            script(&path, body);
+            let status = dependencies.check(id, &runtime, &settings).await.unwrap();
+            assert_eq!(status, case["status"], "{id} {source}");
+            fs::remove_file(path).unwrap();
+        }
         let status = dependencies
             .check("claude-code", &runtime, &settings)
             .await

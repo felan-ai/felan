@@ -194,8 +194,10 @@ async fn python(runtime: &dyn AgentRuntime) -> Option<&'static str> {
 }
 
 impl MarkitdownExtension {
-    pub async fn detect_version(runtime: &dyn AgentRuntime) -> Result<String> {
-        detect(runtime).await.map(|i| i.version)
+    pub async fn detect_version_and_source(
+        runtime: &dyn AgentRuntime,
+    ) -> Result<(String, &'static str)> {
+        detect(runtime).await.map(|i| (i.version, i.source))
     }
     pub async fn install_managed(
         runtime: &dyn AgentRuntime,

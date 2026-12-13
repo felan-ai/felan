@@ -54,6 +54,18 @@ function add(name, patch = {}) {
 add("basic");
 add("empty context", { context: { systemPrompt: "", messages: [], tools: [] } });
 add("tools without a system prompt", { context: { messages: [], tools: [tool] } });
+const systemPatch = "session system patch with tool changes";
+if (process.argv.includes("--system-patch")) {
+  add(systemPatch, { context: { messages: [
+    { role: "system", content: "", sections: { cwd: "/work" }, timestamp: 1,
+      toolsAdded: [tool], toolsRemoved: [{ name: "old_tool" }] },
+    user("Continue"),
+    { role: "assistant", content: [call("call_lookup")], api: base.api, provider: base.provider,
+      model: base.id, usage, stopReason: "toolUse", timestamp: 3, durationMs: 42, thinkingLevel: "off" },
+    { role: "toolResult", toolCallId: "call_lookup", toolName: "lookup", content: [text("found")],
+      isError: false, durationMs: 2, timestamp: 4 },
+  ] } });
+}
 add("root URL and debug", { model: { baseUrl: "http://127.0.0.1" }, options: { debug: true }, full: true });
 add("debug replaces duplicate options", { model: { baseUrl: "http://127.0.0.1/a?x=3&debug=0&debug=2&y=4#ignored" }, options: { debug: true } });
 add("query and fragment preserve concatenation", { model: { baseUrl: "http://127.0.0.1/a%2Fb?debug=0&x=hi%20there#first" }, options: { debug: true } });

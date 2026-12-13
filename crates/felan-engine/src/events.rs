@@ -29,6 +29,21 @@ impl AgentSession {
     }
     pub(crate) async fn event_from(&self, mut event: E, parent: Option<&str>) -> Result<()> {
         if let E::MessageStart { message } | E::MessageEnd { message } = &mut event
+            && message["api"] == "pi-messages"
+            && message["diagnostics"]
+                .as_array()
+                .is_some_and(|diagnostics| {
+                    diagnostics
+                        .iter()
+                        .any(|entry| entry["type"] == "pi_messages_response_failure")
+                })
+            && let Some(fields) = message.as_object_mut()
+            && let Some(index) = fields.keys().position(|key| key == "timestamp")
+            && let Some(error) = fields.shift_remove("errorMessage")
+        {
+            fields.shift_insert(index, "errorMessage".into(), error);
+        }
+        if let E::MessageStart { message } | E::MessageEnd { message } = &mut event
             && matches!(
                 message["api"].as_str(),
                 Some("openai-completions" | "anthropic-messages")
