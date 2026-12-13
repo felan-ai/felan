@@ -3,7 +3,7 @@
   "tools": {
     "rtk": "0.40.0",
     "codebase-memory-mcp": {"script": ": > \"$HOME/cbm-started\"; exit 1"},
-    "rg": {"script": "test ! -e \"$HOME/cbm-started\" && test \"$1 $2 $3 $4\" = '--line-number --color=never --hidden --' && exec /usr/bin/grep -n -- \"$5\" \"$6\""}
+    "rg": {"script": "test ! -e \"$HOME/cbm-started\" && test \"$1 $2 $3 $4\" = '--line-number --color=never --hidden --' && sleep 0.1 && exec /usr/bin/grep -n -- \"$5\" \"$6\""}
   },
   "steps": [
     {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
@@ -28,7 +28,7 @@
     },
     {
       "startAfter": "after-grep",
-      "parts": [{"text": "Line 1 contains a violet bicycle."}]
+      "parts": [{"text": "Line 1 contains a violet bicycle.", "delay": 100}]
     }
   ]
 }

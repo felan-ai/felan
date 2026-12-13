@@ -9,7 +9,7 @@
     },
     {
       "key": "storeId",
-      "value": "c9dd0e09-f35c-4b95-a2b7-2f489264dabc"
+      "value": "812e3f5b-2bdb-4f8a-a3e6-ea09938c7771"
     },
     {
       "key": "namespace",
@@ -21,34 +21,34 @@
     },
     {
       "key": "clock",
-      "value": "1797110897012"
+      "value": "1797134678628"
     }
   ],
   "projections": [
     {
-      "id": "[\"01a26c28-15da-72e5-98cf-d4292b7e1479\",\"message:72e65434\"]",
+      "id": "[\"01a26d92-f592-717c-b319-86d93fb79fdf\",\"message:e8ecf9de\"]",
       "ord": 5,
-      "data": "{\"key\":\"message:72e65434\",\"updatedAt\":1797110896652,\"value\":{\"type\":\"message\",\"id\":\"72e65434\",\"entryId\":\"72e65434\",\"state\":\"observed\"}}"
+      "data": "{\"key\":\"message:e8ecf9de\",\"updatedAt\":1797134677984,\"value\":{\"type\":\"message\",\"id\":\"e8ecf9de\",\"entryId\":\"e8ecf9de\",\"state\":\"observed\"}}"
     },
     {
-      "id": "[\"01a26c28-15da-72e5-98cf-d4292b7e1479\",\"message:de3d8d56\"]",
+      "id": "[\"01a26d92-f592-717c-b319-86d93fb79fdf\",\"message:39d80729\"]",
       "ord": 6,
-      "data": "{\"key\":\"message:de3d8d56\",\"updatedAt\":1797110896654,\"value\":{\"type\":\"message\",\"id\":\"de3d8d56\",\"entryId\":\"de3d8d56\",\"state\":\"observed\"}}"
+      "data": "{\"key\":\"message:39d80729\",\"updatedAt\":1797134677985,\"value\":{\"type\":\"message\",\"id\":\"39d80729\",\"entryId\":\"39d80729\",\"state\":\"observed\"}}"
     },
     {
-      "id": "[\"01a26c28-15da-72e5-98cf-d4292b7e1479\",\"message:29598afb-a898-4422-af14-88036830a93d\"]",
+      "id": "[\"01a26d92-f592-717c-b319-86d93fb79fdf\",\"message:4a480094-ebfa-4b44-a9de-7583501884c4\"]",
       "ord": 7,
-      "data": "{\"key\":\"message:29598afb-a898-4422-af14-88036830a93d\",\"updatedAt\":1797110896791,\"value\":{\"type\":\"message\",\"id\":\"29598afb-a898-4422-af14-88036830a93d\",\"entryId\":\"c5355327\",\"state\":\"observed\"}}"
+      "data": "{\"key\":\"message:4a480094-ebfa-4b44-a9de-7583501884c4\",\"updatedAt\":1797134678126,\"value\":{\"type\":\"message\",\"id\":\"4a480094-ebfa-4b44-a9de-7583501884c4\",\"entryId\":\"426c27a1\",\"state\":\"observed\"}}"
     },
     {
-      "id": "[\"01a26c28-15da-72e5-98cf-d4292b7e1479\",\"message:c58df4ce\"]",
+      "id": "[\"01a26d92-f592-717c-b319-86d93fb79fdf\",\"message:6b45156a\"]",
       "ord": 8,
-      "data": "{\"key\":\"message:c58df4ce\",\"updatedAt\":1797110896945,\"value\":{\"type\":\"message\",\"id\":\"c58df4ce\",\"entryId\":\"c58df4ce\",\"state\":\"observed\"}}"
+      "data": "{\"key\":\"message:6b45156a\",\"updatedAt\":1797134678482,\"value\":{\"type\":\"message\",\"id\":\"6b45156a\",\"entryId\":\"6b45156a\",\"state\":\"observed\"}}"
     },
     {
-      "id": "[\"01a26c28-15da-72e5-98cf-d4292b7e1479\",\"message:6146ec12-7228-407f-9a6a-feec7fbcbe8f\"]",
+      "id": "[\"01a26d92-f592-717c-b319-86d93fb79fdf\",\"message:4d67847e-ebe5-4648-938a-2425e75b3665\"]",
       "ord": 9,
-      "data": "{\"key\":\"message:6146ec12-7228-407f-9a6a-feec7fbcbe8f\",\"updatedAt\":1797110896974,\"value\":{\"type\":\"message\",\"id\":\"6146ec12-7228-407f-9a6a-feec7fbcbe8f\",\"entryId\":\"dd422a41\",\"state\":\"observed\"}}"
+      "data": "{\"key\":\"message:4d67847e-ebe5-4648-938a-2425e75b3665\",\"updatedAt\":1797134678607,\"value\":{\"type\":\"message\",\"id\":\"4d67847e-ebe5-4648-938a-2425e75b3665\",\"entryId\":\"1587bcba\",\"state\":\"observed\"}}"
     }
   ],
   "remote_outbox": [],
@@ -56,37 +56,37 @@
     {
       "kind": "settings",
       "id": "settings",
-      "data": "{\"version\":1,\"settings\":{\"installId\":\"1b4dc545-0ebb-4ee7-bdec-e675b6e92227\",\"share\":\"on-request\",\"projects\":[]}}"
+      "data": "{\"version\":1,\"settings\":{\"installId\":\"ecef8873-6a32-4b2b-810f-b7ee66504fd7\",\"share\":\"on-request\",\"projects\":[]}}"
     }
   ],
   "requests": [
     {
-      "id": "01a26c28-15c9-7aa4-b0e9-1eaad7e007bb",
+      "id": "01a26d92-f589-763e-bd89-7dd83cc1a2f4",
       "ord": 1,
-      "data": "{\"id\":\"01a26c28-15c9-7aa4-b0e9-1eaad7e007bb\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"sessions.create\",\"admittedAt\":1797110896076,\"retainUntil\":1797715696076,\"identity\":{\"sha256\":\"c4c04e21a9d496edaf07608eee25009e7bb1c0b2b90953376cf51cb48fa6897a\",\"bytes\":86},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a26c28-15c9-7aa4-b0e9-1eaad7e007bb\",\"outcome\":\"accepted\",\"result\":{\"sessionId\":\"01a26c28-15da-72e5-98cf-d4292b7e1479\"}}}"
+      "data": "{\"id\":\"01a26d92-f589-763e-bd89-7dd83cc1a2f4\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"sessions.create\",\"admittedAt\":1797134677387,\"retainUntil\":1797739477387,\"identity\":{\"sha256\":\"c4c04e21a9d496edaf07608eee25009e7bb1c0b2b90953376cf51cb48fa6897a\",\"bytes\":86},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a26d92-f589-763e-bd89-7dd83cc1a2f4\",\"outcome\":\"accepted\",\"result\":{\"sessionId\":\"01a26d92-f592-717c-b319-86d93fb79fdf\"}}}"
     },
     {
-      "id": "01a26c28-17c7-7914-b44b-399ea69181f0",
+      "id": "01a26d92-f791-7301-be36-f8cb37d68e86",
       "ord": 3,
-      "data": "{\"id\":\"01a26c28-17c7-7914-b44b-399ea69181f0\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"session\":\"01a26c28-15da-72e5-98cf-d4292b7e1479\",\"op\":\"command.invoke\",\"admittedAt\":1797110896584,\"retainUntil\":1797715696584,\"identity\":{\"sha256\":\"4c0c2965520d30fe290c1c789ebe22ac9fb4870ad95f09051a96d8abce5ef1b4\",\"bytes\":123},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a26c28-17c7-7914-b44b-399ea69181f0\",\"outcome\":\"rejected\",\"error\":{\"code\":\"unavailable\",\"message\":\"Unknown or unavailable command: /codebase-memory.\",\"retryable\":false}}}"
+      "data": "{\"id\":\"01a26d92-f791-7301-be36-f8cb37d68e86\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"session\":\"01a26d92-f592-717c-b319-86d93fb79fdf\",\"op\":\"command.invoke\",\"admittedAt\":1797134677906,\"retainUntil\":1797739477906,\"identity\":{\"sha256\":\"9a78489025655c85d9512bed49d49d586ae6009f41b14582712da0bd636fb77e\",\"bytes\":123},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a26d92-f791-7301-be36-f8cb37d68e86\",\"outcome\":\"rejected\",\"error\":{\"code\":\"unavailable\",\"message\":\"Unknown or unavailable command: /codebase-memory.\",\"retryable\":false}}}"
     },
     {
-      "id": "01a26c28-17cc-7e18-89e1-d8526303afa5",
+      "id": "01a26d92-f795-76ec-bdf0-055b0b1ea115",
       "ord": 4,
-      "data": "{\"id\":\"01a26c28-17cc-7e18-89e1-d8526303afa5\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"session\":\"01a26c28-15da-72e5-98cf-d4292b7e1479\",\"op\":\"prompt\",\"admittedAt\":1797110896588,\"retainUntil\":1797715696588,\"identity\":{\"sha256\":\"48e3006c0ccc2d8027fe55082c73d44c0487179f1b38bb21058cf7a618ca9577\",\"bytes\":123},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a26c28-17cc-7e18-89e1-d8526303afa5\",\"outcome\":\"accepted\",\"result\":{\"runId\":\"04e15ef6-3d9e-40a3-b928-88c4eb2a501d\"}}}"
+      "data": "{\"id\":\"01a26d92-f795-76ec-bdf0-055b0b1ea115\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"session\":\"01a26d92-f592-717c-b319-86d93fb79fdf\",\"op\":\"prompt\",\"admittedAt\":1797134677909,\"retainUntil\":1797739477909,\"identity\":{\"sha256\":\"c7ac70f2370757c119a6b39b5792d03732acc7e74f5bcb7f9a78ab3fe01c39f4\",\"bytes\":123},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a26d92-f795-76ec-bdf0-055b0b1ea115\",\"outcome\":\"accepted\",\"result\":{\"runId\":\"e8ceed61-6f2d-49e7-9ce5-fed2ed253c9a\"}}}"
     },
     {
-      "id": "01a26c28-1953-74be-bdde-87755723568b",
+      "id": "01a26d92-fa53-7354-b514-aac618d5ee67",
       "ord": 10,
-      "data": "{\"id\":\"01a26c28-1953-74be-bdde-87755723568b\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.stop\",\"admittedAt\":1797110896980,\"retainUntil\":1797715696980,\"identity\":{\"sha256\":\"28f6d8c81215ae680d854feb64527ce8f0f787697d6c0775767d55eefd8f98d6\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a26c28-1953-74be-bdde-87755723568b\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
+      "data": "{\"id\":\"01a26d92-fa53-7354-b514-aac618d5ee67\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.stop\",\"admittedAt\":1797134678611,\"retainUntil\":1797739478611,\"identity\":{\"sha256\":\"1593a5de87f32def3aec3288ef94a7f8340d917c44eb8422e0f6b4e241f9035c\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a26d92-fa53-7354-b514-aac618d5ee67\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
     }
   ],
   "resources": [],
   "sessions": [
     {
-      "id": "01a26c28-15da-72e5-98cf-d4292b7e1479",
+      "id": "01a26d92-f592-717c-b319-86d93fb79fdf",
       "ord": 2,
-      "data": "{\"id\":\"01a26c28-15da-72e5-98cf-d4292b7e1479\",\"root\":\"01a26c28-15da-72e5-98cf-d4292b7e1479\",\"cwd\":\"/private/tmp/felan-session-compare-m1/work\",\"piPath\":\"/private/tmp/felan-session-compare-m1/rt/agent/sessions/2026-12-12T21-28-16-091Z_01a26c28-15da-72e5-98cf-d4292b7e1479.jsonl\",\"title\":\"\",\"state\":\"open\",\"residency\":\"evicted\",\"run\":{\"state\":\"idle\",\"id\":\"04e15ef6-3d9e-40a3-b928-88c4eb2a501d\",\"origin\":{\"kind\":\"headless\",\"attachment\":\"050a9ab9-0217-4704-a6cb-6ae0f0cdf404\"}},\"draft\":false,\"policy\":{\"effective\":\"host-default\",\"generation\":0},\"branch\":\"dd422a41\",\"observedTip\":\"dd422a41\",\"model\":{\"provider\":\"m1\",\"id\":\"script\"},\"thinking\":\"off\",\"revision\":4097,\"updatedAt\":1797110897012,\"activityAt\":1797110896974}"
+      "data": "{\"id\":\"01a26d92-f592-717c-b319-86d93fb79fdf\",\"root\":\"01a26d92-f592-717c-b319-86d93fb79fdf\",\"cwd\":\"/private/tmp/felan-session-compare-m1/work\",\"piPath\":\"/private/tmp/felan-session-compare-m1/rt/agent/sessions/2026-12-13T04-04-37-394Z_01a26d92-f592-717c-b319-86d93fb79fdf.jsonl\",\"title\":\"\",\"state\":\"open\",\"residency\":\"evicted\",\"run\":{\"state\":\"idle\",\"id\":\"e8ceed61-6f2d-49e7-9ce5-fed2ed253c9a\",\"origin\":{\"kind\":\"headless\",\"attachment\":\"0b7ebb16-3f3f-463b-97da-cc42d3125109\"}},\"draft\":false,\"policy\":{\"effective\":\"host-default\",\"generation\":0},\"branch\":\"1587bcba\",\"observedTip\":\"1587bcba\",\"model\":{\"provider\":\"m1\",\"id\":\"script\"},\"thinking\":\"off\",\"revision\":4097,\"updatedAt\":1797134678628,\"activityAt\":1797134678607}"
     }
   ]
 }

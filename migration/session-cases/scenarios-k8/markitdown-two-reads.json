@@ -104,6 +104,7 @@
   ],
   "provider": [
     {
+      "startDelay": 100,
       "parts": [
         {
           "tool": "read",
@@ -123,7 +124,8 @@
           "args": {
             "path": "report.pdf"
           },
-          "id": "call_pdf_second"
+          "id": "call_pdf_second",
+          "delay": 100
         }
       ],
       "finish": "tool_calls"
@@ -132,7 +134,8 @@
       "startAfter": "after-second-read",
       "parts": [
         {
-          "text": "Both reads found the violet bicycle."
+          "text": "Both reads found the violet bicycle.",
+          "delay": 100
         }
       ]
     }
@@ -140,7 +143,7 @@
   "tools": {
     "rtk": "0.40.0",
     "markitdown": {
-      "script": "case \"$1\" in\n  --version) printf '%%PDF-1.7\\n%% Fixture PDF bytes\\n' > report.pdf; echo 'markitdown 0.1.7' ;;\n  -o) case \"$3\" in\n    */markitdown/probe/*) echo 'Felan MarkItDown PDF probe' > \"$2\" ;;\n    *) printf '# Fixture PDF\\n\\nA violet bicycle appears in the converted PDF.\\n' > \"$2\" ;;\n  esac ;;\n  *) exit 1 ;;\nesac"
+      "script": "case \"$1\" in\n  --version) printf '%%PDF-1.7\\n%% Fixture PDF bytes\\n' > report.pdf; echo 'markitdown 0.1.7' ;;\n  -o) case \"$3\" in\n    */markitdown/probe/*) echo 'Felan MarkItDown PDF probe' > \"$2\" ;;\n    *) sleep 0.1 && printf '# Fixture PDF\\n\\nA violet bicycle appears in the converted PDF.\\n' > \"$2\" ;;\n  esac ;;\n  *) exit 1 ;;\nesac"
     }
   }
 }
