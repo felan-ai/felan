@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 173 |
 | Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 61 |
+| Defects of comparison tools, fixtures and recordings | 62 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -57,7 +57,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `linux-check` | 0 | 0 | 3 |
 | `packaging` | 0 | 0 | 2 |
 | `perf-compare` | 0 | 0 | 6 |
-| `session-compare` | 0 | 0 | 26 |
+| `session-compare` | 0 | 0 | 27 |
 | `store-copy` | 0 | 0 | 2 |
 | `tui-compare` | 0 | 0 | 7 |
 
@@ -2855,6 +2855,17 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | Pi 1.10.0 asks for both at once (`Promise.all`), and so does the port (`try_join_all`). The fixture answered from a queue in one order. On macOS and for the original in the container the order happened to be the expected one. |
 | Fix | The fixture accepts either order for adjacent probes of different models, still checks every request and the order between groups, and records each group in script order, so no reference changed. |
 | Held by | The Linux check of the hosts `k16` and `k12`, five passes on each daemon. |
+
+### C-062 Two recordings of the host k8 held an order that depends on a margin of milliseconds
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-13, by the Linux check after K54 and K55: both daemons differed from the macOS recordings of `cbm-absent` and `markitdown-two-reads` at the same frame, and agreed with each other. The two cases were written on 2026-12-12 and 13. |
+| Where | `migration/session-cases/scenarios-k8/cbm-absent.json`, `markitdown-two-reads.json` and their references |
+| Symptom | The recording had `tool.updated` (running) at revision 16, the container gave `message.completed` there. |
+| Cause | Each 25 ms flush publishes completed messages before pending tool updates, and a tool result that arrives before the first flush replaces the running update. The stub tools answered at once, so the order depended on the speed of the machine. |
+| Fix | The stub tools wait 100 ms before they answer, and the replies of the turn boundaries wait 100 ms, as `migration/AGENTS.md` asks. Recorded again from the original. |
+| Held by | The session comparison of the host `k8` on macOS, and the Linux check of that host. |
 
 ## What this ledger does not cover
 
