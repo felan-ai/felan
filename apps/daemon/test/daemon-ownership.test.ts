@@ -16,6 +16,9 @@ const roots: string[] = [];
 const owners: DaemonOwnership[] = [];
 const children: ChildProcessWithoutNullStreams[] = [];
 const fixture = new URL('./fixtures/daemon-owner.mjs', import.meta.url);
+// A fixture usually answers within milliseconds, but a stalled Windows ARM runner once kept a
+// cold start silent for over 5 s. This bound only catches a hung fixture.
+const FIXTURE_RESPONSE_TIMEOUT_MS = 20_000;
 const ownershipFixture = `
   import { spawn } from 'node:child_process';
   import { acquireDaemonOwnership } from ${JSON.stringify(new URL('../dist/daemon/ownership.js', import.meta.url).href)};
@@ -65,16 +68,30 @@ function start(input: DaemonTarget) {
   const args = windows ? ['--input-type=module', '-e', ownershipFixture, JSON.stringify(input)] : [fileURLToPath(fixture), JSON.stringify(input)];
   const child = spawn(process.execPath, args, { stdio: 'pipe', windowsHide: true, env: { ...(windows ? process.env : { PATH: process.env.PATH }), HOME: '/deliberately-not-the-os-home', FELAN_AGENT_DIR: '/not-the-production-account', ...(process.env.S103_DAEMON_BUILD ? { S103_DAEMON_BUILD: process.env.S103_DAEMON_BUILD } : {}) } });
   children.push(child);
-  const lines: string[] = []; let pending = ''; const waiters: ((line: string) => void)[] = [];
+  const lines: string[] = []; let pending = ''; let stderr = '';
+  const waiters: { resolve: (line: string) => void; reject: (error: Error) => void }[] = [];
+  const state = () => `exit ${child.exitCode ?? child.signalCode ?? 'none'}, stderr: ${stderr.trim() || '(empty)'}`;
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (chunk: string) => { stderr += chunk; });
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', (chunk: string) => {
     pending += chunk;
-    for (;;) { const end = pending.indexOf('\n'); if (end < 0) break; const line = pending.slice(0, end); pending = pending.slice(end + 1); const waiter = waiters.shift(); if (waiter) waiter(line); else lines.push(line); }
+    for (;;) { const end = pending.indexOf('\n'); if (end < 0) break; const line = pending.slice(0, end); pending = pending.slice(end + 1); const waiter = waiters.shift(); if (waiter) waiter.resolve(line); else lines.push(line); }
   });
-  return { child, line: () => lines.length ? Promise.resolve(lines.shift()!) : new Promise<string>((resolve, reject) => { waiters.push(resolve); const timer = setTimeout(() => reject(new Error('fixture response timeout')), 5_000); timer.unref(); }) };
+  // 'close' follows the last stdout chunk, so a line written just before exiting still arrives.
+  child.once('close', () => { for (const waiter of waiters.splice(0)) waiter.reject(new Error(`fixture closed before responding (${state()})`)); });
+  return { child, line: () => lines.length ? Promise.resolve(lines.shift()!) : new Promise<string>((resolve, reject) => {
+    const started = performance.now();
+    const waiter = { resolve: (line: string) => { clearTimeout(timer); resolve(line); }, reject: (error: Error) => { clearTimeout(timer); reject(error); } };
+    const timer = setTimeout(() => {
+      waiters.splice(waiters.indexOf(waiter), 1);
+      reject(new Error(`fixture response timeout after ${Math.round(performance.now() - started)} ms (${state()})`));
+    }, FIXTURE_RESPONSE_TIMEOUT_MS);
+    timer.unref(); waiters.push(waiter);
+  }) };
 }
 
-describe.skipIf(!supported)('kernel-backed daemon ownership', () => {
+describe.skipIf(!supported)('kernel-backed daemon ownership', { timeout: 30_000 }, () => {
   it('resolves the real account independently of HOME and refuses production paths in isolated targets', async () => {
     const account = realAccountLocation();
     const input = await target();
