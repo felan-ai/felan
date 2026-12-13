@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
@@ -30,7 +31,13 @@ async function rpc(method, params = {}) {
   shim.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
   for (;;) {
     const line = await lines.next();
-    if (line.done) throw new Error('MCP shim closed before responding');
+    if (line.done) {
+      // Stopping agy signals its whole process group. The shim can close before this process runs
+      // its own SIGTERM handler, which must still log 'stopped', so leave the exit to that handler.
+      const [, signal] = shim.exitCode === null && shim.signalCode === null ? await once(shim, 'exit') : [shim.exitCode, shim.signalCode];
+      if (signal === 'SIGTERM') await new Promise(() => {});
+      throw new Error('MCP shim closed before responding');
+    }
     const reply = JSON.parse(line.value);
     if (reply.id === id) return reply;
   }
