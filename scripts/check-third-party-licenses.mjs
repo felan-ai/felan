@@ -66,8 +66,8 @@ if (!apachePackages.has('@agentclientprotocol/sdk@1.4.0')) {
 for (const required of [
   '@agentclientprotocol/sdk@1.4.0',
   '@lydell/node-pty@1.2.0-beta.14',
-  '@modelcontextprotocol/client@2.2.0',
-  '@modelcontextprotocol/core@2.2.0',
+  '@modelcontextprotocol/client@2.3.1',
+  '@modelcontextprotocol/core@2.3.1',
   '@napi-rs/keyring@1.3.0',
   'koffi@3.3.2',
   'open@11.0.0',
@@ -112,7 +112,7 @@ for (const requiredNotice of [
   'pi-ask-user 0.14.0',
   '@howaboua/pi-codex-conversion 3.0.15',
   '@howaboua/pi-codex-conversion 3.0.26',
-  '@modelcontextprotocol/client 2.2.0',
+  '@modelcontextprotocol/client 2.3.1',
   '@napi-rs/keyring 1.3.0',
   'open 11.0.0',
   'Koffi 3.3.2',
@@ -290,10 +290,10 @@ for (const requiredNotice of [
   'https://github.com/nicobailon/pi-web-access',
   'd2aab00dcf0547572276d9de4bc4a2a49d640e13',
   '@mozilla/readability 0.6.0',
-  'linkedom 0.16.11',
+  'linkedom 0.18.15',
   'Turndown 7.2.0',
   'TypeBox 1.1.38',
-  'undici 8.11.2',
+  'undici 8.12.4',
 ]) {
   if (!webAccessNotice.includes(requiredNotice)) {
     errors.push(`packages/ext-web-access/NOTICE is missing ${requiredNotice}`);
@@ -306,7 +306,7 @@ for (const requiredNotice of [
   'pi-mcp-adapter 2.26.0',
   '5ee81b47b571b3c4ac2e68a03812c64e3f95cb98',
   '1bf36719cec478a163bb52e3390182963aab9f85',
-  '@modelcontextprotocol/client 2.2.0',
+  '@modelcontextprotocol/client 2.3.1',
   'TypeBox 1.1.38',
 ]) {
   if (!mcpNotice.includes(requiredNotice)) {

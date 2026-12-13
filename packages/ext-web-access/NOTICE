@@ -8,10 +8,10 @@ Copyright (c) 2025 Nico Bailon.
 
 Runtime dependencies include:
 - @mozilla/readability 0.6.0, Apache License 2.0
-- linkedom 0.16.11, ISC License
+- linkedom 0.18.15, ISC License
 - Turndown 7.2.0, MIT License
 - TypeBox 1.1.38, MIT License
-- undici 8.11.2, MIT License
+- undici 8.12.4, MIT License
 
 The full license text for this package is in LICENSE. Dependency license texts
 are available in their published packages.
