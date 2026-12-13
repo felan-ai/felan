@@ -7,7 +7,6 @@ cache_path=/tmp/felan-rust-target/l0
 smoke_image=felan-linux-check:amd64-smoke
 cross_target=x86_64-unknown-linux-gnu
 hosts=(m1 k4 k4-title k7 k7b k8 k9 packaged k12 k16 k18 k19 k20)
-k12_cases=k12-classifier-error,k12-classifier-offered,k12-classifier-unavailable,k12-image-list,k12-image-offered
 k20_cases=queued-image-switch,discretestack-overlay,cloudflare-workers-ai,cloudflare-ai-gateway
 
 snapshot() {
@@ -190,7 +189,6 @@ compare_sessions() {
             fi
             log="$run_dir/compare-$kind-$host.log"
             only=
-            if [[ $host == k12 ]]; then only=$k12_cases; fi
             active=$(ps -Ao pid,comm,args | awk '$2 ~ /(^|\/)node$/ && ($0 ~ "session-compare/run[.]mjs" || $0 ~ "session-cases/k[^/]*/record[.]mjs")')
             if [[ -n $active ]]; then
                 printf 'Another session comparison is running:\n%s\n' "$active" >&2
