@@ -105,7 +105,7 @@ build_daemon() {
 }
 
 compare_captures() {
-    node --input-type=module - "$run_dir/captures" "$k20_cases" "$@" <<'JS'
+    node --input-type=module - "$1" "$k20_cases" "${hosts[@]}" <<'JS'
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { differences } from './migration/tools/session-compare/normalize.mjs';
@@ -160,7 +160,8 @@ JS
 }
 
 compare_sessions() {
-    local rust_ready=$1 kind host ref recorded log active only runner status=0
+    local rust_ready=$1 pass_dir=$2 kind host ref recorded log active runner status=0
+    mkdir -p "$pass_dir"
     local -a args selected
     cd /work
     for kind in rust ts; do
@@ -187,15 +188,14 @@ compare_sessions() {
             else
                 recorded=$(find "$ref" -mindepth 1 -maxdepth 1 -type d | wc -l)
             fi
-            log="$run_dir/compare-$kind-$host.log"
-            only=
+            log="$pass_dir/$kind-$host.log"
             active=$(ps -Ao pid,comm,args | awk '$2 ~ /(^|\/)node$/ && ($0 ~ "session-compare/run[.]mjs" || $0 ~ "session-cases/k[^/]*/record[.]mjs")')
             if [[ -n $active ]]; then
                 printf 'Another session comparison is running:\n%s\n' "$active" >&2
                 return 1
             fi
-            FELAN_COMPARE_HOST="$host" FELAN_COMPARE_KEEP="$run_dir/captures/$kind/$host" \
-                FELAN_COMPARE_ONLY="$only" \
+            FELAN_COMPARE_HOST="$host" FELAN_COMPARE_KEEP="$pass_dir/captures/$kind/$host" \
+                FELAN_COMPARE_ONLY= \
                 node "$runner" compare "${args[@]}" "${selected[@]}" 2>&1 | tee "$log" || status=1
             awk -v kind="$kind" -v host="$host" -v recorded="$recorded" '
                 /^[a-z0-9-]+ matched$/ { matched++ }
@@ -205,12 +205,12 @@ compare_sessions() {
                     kind, host, recorded, matched, failed, recorded - matched - failed }' "$log"
         done
     done
-    if [[ $rust_ready == 1 ]]; then compare_captures "${hosts[@]}" || status=1; fi
+    if [[ $rust_ready == 1 ]]; then compare_captures "$pass_dir/captures" || status=1; fi
     return "$status"
 }
 
 checks() {
-    local mode=$1 ts_installed=$2 ts_ready=0 rust_ready=0 status=0
+    local mode=$1 ts_installed=$2 ts_ready=0 rust_ready=0 status=0 pass
     isolated_home
     if [[ $ts_installed == 1 ]]; then
         printf '\n== Build the TypeScript copy ==\n'
@@ -222,7 +222,10 @@ checks() {
     fi
     if [[ $mode == all || $mode == compare ]]; then
         if [[ $ts_ready == 1 ]]; then
-            compare_sessions "$rust_ready" || status=1
+            for ((pass = 1; pass <= LINUX_CHECK_REPEATS; pass++)); do
+                printf '\n== Session comparison pass %s of %s ==\n' "$pass" "$LINUX_CHECK_REPEATS"
+                compare_sessions "$rust_ready" "$run_dir/pass-$pass" || status=1
+            done
         else
             echo 'Session comparisons did not run: the TypeScript copy is not built.'
             status=1
@@ -258,7 +261,12 @@ run_container() {
     docker run --rm --init --name "$container" --platform linux/arm64 --network "$network" \
         --mount "type=volume,source=$copy,target=/work" \
         --mount "type=volume,source=$cache,target=$cache_path" \
-        -e LINUX_CHECK_JOBS -e LINUX_CHECK_WIP "$image" bash /usr/local/bin/linux-check "$@"
+        -e LINUX_CHECK_JOBS -e LINUX_CHECK_WIP -e LINUX_CHECK_REPEATS "$image" bash /usr/local/bin/linux-check "$@"
+}
+
+usage() {
+    echo "Usage: $0 [all|tests|release|amd64|compare [host ...]]" >&2
+    exit 2
 }
 
 if [[ ${1:-} == _* && (! -f /.dockerenv || $PWD != /work || $0 != /usr/local/bin/linux-check) ]]; then
@@ -280,6 +288,7 @@ case ${1:-all} in
             --registry=https://registry.npmjs.org/ --reporter=append-only
         ;;
     _checks)
+        hosts=("${@:4}")
         checks "$2" "$3"
         exit
         ;;
@@ -289,20 +298,28 @@ case ${1:-all} in
         exit
         ;;
     all | tests | release | compare | amd64) mode=${1:-all} ;;
-    *)
-        echo "Usage: $0 [all|tests|release|compare|amd64]" >&2
-        exit 2
-        ;;
+    *) usage ;;
 esac
 if (($# > 1)); then
-    echo "Usage: $0 [all|tests|release|compare|amd64]" >&2
-    exit 2
+    [[ $mode == compare ]] || usage
+    for host in "${@:2}"; do
+        if [[ ! $host =~ ^[a-z0-9-]+$ || " ${hosts[*]} " != *" $host "* ]]; then
+            printf 'Unknown session host: %s\n' "$host" >&2
+            usage
+        fi
+    done
+    hosts=("${@:2}")
 fi
 
 export LINUX_CHECK_JOBS=${FELAN_LINUX_CHECK_JOBS:-2}
 export LINUX_CHECK_WIP=${FELAN_LINUX_CHECK_WIP:-}
+export LINUX_CHECK_REPEATS=${FELAN_LINUX_CHECK_REPEATS:-1}
 if [[ ! $LINUX_CHECK_JOBS =~ ^[1-9][0-9]*$ ]]; then
     echo 'FELAN_LINUX_CHECK_JOBS must be a positive integer.' >&2
+    exit 2
+fi
+if [[ ! $LINUX_CHECK_REPEATS =~ ^[1-9][0-9]*$ ]]; then
+    echo 'FELAN_LINUX_CHECK_REPEATS must be a positive integer.' >&2
     exit 2
 fi
 tool=$(cd -- "$(dirname -- "$0")" && pwd -P)
@@ -340,7 +357,7 @@ run_container bridge _fetch || status=1
 if [[ $mode == all || $mode == tests || $mode == compare ]]; then
     if run_container bridge _install; then ts_installed=1; else status=1; fi
 fi
-if [[ $mode != amd64 ]]; then run_container none _checks "$mode" "$ts_installed" || status=1; fi
+if [[ $mode != amd64 ]]; then run_container none _checks "$mode" "$ts_installed" "${hosts[@]}" || status=1; fi
 if [[ $mode == all || $mode == amd64 ]]; then
     if run_container none _cross; then
         docker build --platform linux/amd64 --target smoke --tag "$smoke_image" "$tool" && smoke || status=1

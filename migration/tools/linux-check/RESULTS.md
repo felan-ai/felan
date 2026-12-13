@@ -181,3 +181,22 @@ K21 is closed by that change: on macOS the Rust daemon published `executions.cha
 ### After the sync with main
 
 On 2026-12-06 main was merged into the port branch and every reference was recorded again on macOS from the merged TypeScript build (`@felan-ai/felan` 0.42.2, daemon 0.8.15, Pi 1.8.0). The run was taken from a clean clone at `8fd63694`, after the port units for main's changes and before the Claude Code worker hooks and the earlier ready session. The build cache had 2,187 of 7,190 files to rebuild. It selected 207 recordings on 13 hosts. Rust matched 207, TypeScript matched 207, and the Linux pair matched 207. The command exited 0.
+
+### Concurrent llama.cpp property requests after the second sync
+
+At `f7082e51`, five Linux passes of `k16` with the old fixture produced three missing Rust captures for `llama-management-refused`. The Rust daemon matched 27 of 30 comparisons against the recordings. The TypeScript daemon matched all 30.
+
+A request trace reproduced the failure twice more. The fixture had already bound `127.0.0.1:39180` and served both `GET /models` requests and `GET /props`. The next request in each failure was `GET /props?model=sleeping&autoload=false`, 44.0 and 45.0 ms after the fixture seeded the environment. Seeding follows the `listening` event in `migration/tools/session-compare/provider.mjs:363-364,433`. The peer was `127.0.0.1` over IPv4, the expected `Bearer local` was present, and the daemon environment had no proxy variables. The request arrived before the request for `loaded`. The old fixture's FIFO assertion in `migration/tools/session-compare/llama-fixture.mjs:29-32` failed, and `provider.mjs:90-94` destroyed the response. The Rust client reported `client error (SendRequest)` before the scenario timed out waiting for the management dialog.
+
+Pi 1.10.0 uses `Promise.all` in `dist/extensions/llama/provider.js:285`. The Rust port uses `try_join_all` in `crates/felan-models-llama/src/provider.rs:237`. Neither guarantees the arrival order of the per-model requests. In the TypeScript Linux traces the request for `loaded` arrived first, which is also the only order the old fixture accepted on macOS. The fixture now accepts either arrival order for adjacent property requests for distinct models. It still checks the individual requests and the order between groups. It emits each group's records in script order, so the existing recordings and comparison rules did not change.
+
+```sh
+FELAN_LINUX_CHECK_REPEATS=5 migration/tools/linux-check/run.sh compare k16 k12
+```
+
+All five passes matched 13 of 13 recordings on each daemon, including `llama-management-refused`, `k12-radius-error` and `k12-radius-text-tool`. Each pass printed the same pair lines:
+
+```text
+Linux pair k16: 6 matched, 0 differed, 0 missing
+Linux pair k12: 7 matched, 0 differed, 0 missing
+```

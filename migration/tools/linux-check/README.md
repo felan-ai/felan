@@ -27,7 +27,14 @@ Cargo decides by file times whether a cached build is current, and the copy keep
 
 ## Recordings and counts
 
-This tool does not write recordings. See [the session comparison README](../../session-cases/README.md) for recording commands. `compare` includes thirteen hosts. It runs only the five recorded cases on `k12` and invokes the dedicated recorders for `k19` and `k20`. The `k20` count excludes the archived `close-child-question` trial, as the recorder does. It prints counts and the first difference in each unequal artifact, or the operation that failed, for each host and daemon.
+This tool does not write recordings. See [the session comparison README](../../session-cases/README.md) for recording commands. `compare` includes thirteen hosts. It runs all seven recorded cases on `k12` and invokes the dedicated recorders for `k19` and `k20`. The `k20` count excludes the archived `close-child-question` trial, as the recorder does. It prints counts and the first difference in each unequal artifact, or the operation that failed, for each host and daemon.
+
+Pass host names to `compare` to run a subset. Set `FELAN_LINUX_CHECK_REPEATS` to run the comparisons more than once without rebuilding the snapshot. Each pass gets its own capture directory inside the container.
+
+```sh
+FELAN_LINUX_CHECK_REPEATS=5 migration/tools/linux-check/run.sh compare k16
+migration/tools/linux-check/run.sh compare k16 k12
+```
 
 By default `compare` and `all` require committed references. To check a worktree before committing its recordings, run:
 
