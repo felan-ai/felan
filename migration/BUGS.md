@@ -10,14 +10,14 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 173 |
 | Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 58 |
+| Defects of comparison tools, fixtures and recordings | 61 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
 | Crate or tool | Rust port | TypeScript original | Tools, fixtures and recordings |
 | --- | ---: | ---: | ---: |
 | `acp-compare` | 0 | 0 | 2 |
-| `cli-compare` | 0 | 0 | 4 |
+| `cli-compare` | 0 | 0 | 5 |
 | `client-perf` | 0 | 0 | 2 |
 | `felan-auth` | 1 | 0 | 0 |
 | `felan-catalog` | 2 | 0 | 0 |
@@ -57,9 +57,9 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `linux-check` | 0 | 0 | 3 |
 | `packaging` | 0 | 0 | 2 |
 | `perf-compare` | 0 | 0 | 6 |
-| `session-compare` | 0 | 0 | 25 |
+| `session-compare` | 0 | 0 | 26 |
 | `store-copy` | 0 | 0 | 2 |
-| `tui-compare` | 0 | 0 | 6 |
+| `tui-compare` | 0 | 0 | 7 |
 
 ## Defects of the Rust port
 
@@ -2822,6 +2822,39 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | The launchers were written when a daemon read a handful of variables and started no program by name. |
 | Fix | In `455440da`: `migration/tools/offline-environment.mjs`. Every launcher sets `FELAN_DEPENDENCY_INSTALLS=deny`, puts stand-ins for `claude` and `agy` before the system path and after a scenario's own executables, and passes the fixture's variables and the ones its loader or tap needs. |
 | Held by | The tests of the tools, which start each kind of launcher with fakes of both programs that write a marker file and with a fake installer endpoint, and require that neither ran. |
+
+### C-059 The offline launchers dropped the isolation of a restarted daemon
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-13, by the whole verification after the second sync: `restart-cli-ts-daemon` and `restart-tui-ts-daemon` failed with `Daemon child exited before authenticated readiness (exit 1)`. Introduced by the unit S13 (`455440da`), 2026-12-12. |
+| Where | `migration/cli-cases/restart/redirect.mjs`, `migration/cli-cases/restart/fixture.mjs` |
+| Symptom | A restart of the original's daemon from the Rust client, in the comparison only: the replacement daemon exited with 1 before it was ready. The same cases on the Rust daemon passed. |
+| Cause | S13 replaced "pass the whole environment" by a list of variables, and the list for the daemon that a restart starts lacked `NODE_OPTIONS`, which carries the fixture's preload. Without it the replacement checked the real account directory, was refused, and ended. |
+| Fix | In the commit before the one of this entry: the variable is in the list, and the original client's socket hook stays out of the Rust client's environment. |
+| Held by | The restart runs of the verification's stage `extra`, three times in a row. |
+
+### C-060 The launch scenario waited for what main moved behind a login
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-13, by the same verification: `v12c-launch-history` timed out on the side of the original's client with the original's daemon. |
+| Where | `migration/tools/tui-compare/scenarios/logs` |
+| Symptom | The scenario waited for the notice of a deferred launch draft. Since `dab45794` the original opens the login first at a start without a provider and shows the draft after it. |
+| Cause | A scenario written for the start of the build before the merge. |
+| Fix | The scenario cancels the login, then checks that the launch message stays in the editor, can be recalled from the history, starts no model request, and that the client's log holds `connection.ready` only. The reference of the client log is recorded again. |
+| Held by | The two log runs of the stage `extra`. |
+
+### C-061 The llama.cpp fixture fixed the order of two probes that both builds send at once
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-13, by the Linux check of the same verification: no capture of the Rust daemon for `k16/llama-management-refused`, with `Could not reach llama.cpp server ...: client error (SendRequest)` in the dialog. Three of five passes in the container. |
+| Where | `migration/tools/session-compare/llama-fixture.mjs` |
+| Symptom | The fixture's router tore down the response to a request for the properties of the sleeping model when it arrived before the one for the loaded model. The daemon reported an unreachable server. |
+| Cause | Pi 1.10.0 asks for both at once (`Promise.all`), and so does the port (`try_join_all`). The fixture answered from a queue in one order. On macOS and for the original in the container the order happened to be the expected one. |
+| Fix | The fixture accepts either order for adjacent probes of different models, still checks every request and the order between groups, and records each group in script order, so no reference changed. |
+| Held by | The Linux check of the hosts `k16` and `k12`, five passes on each daemon. |
 
 ## What this ledger does not cover
 
