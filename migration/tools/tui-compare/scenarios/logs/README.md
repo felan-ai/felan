@@ -18,6 +18,6 @@ node migration/tools/tui-compare/scenarios/logs/run.mjs --clients ts,rust --pair
 node migration/tools/tui-compare/scenarios/logs/run.mjs --clients ts,rust --pair ts,rust
 ```
 
-Use `--scenario v12c-launch-history`, `--scenario client-log` or `--scenario client-log-unwritable` to select one case. The launch history case uses this runner because the catalog runner waits for a session attachment before it sends keys. A client with no model cannot attach.
+Use `--scenario v12c-launch-history`, `--scenario client-log` or `--scenario client-log-unwritable` to select one case. The launch history case cancels the startup login, then checks that the launch message is still the draft and can be recalled with Up after clearing it. The client must exit without attaching or sending a model request. This case uses its own runner because the catalog runner waits for a session attachment before it sends keys.
 
 The diagnostic comparison replaces timestamps, process and session IDs, daemon instance IDs and the elapsed attach time. It checks the rest of the records, their order, and the file and directory modes. `write_log_matches_original` in `felan-tui-screen` compares the exact bytes that pi-tui writes for a short script. Run it with `cargo test -p felan-tui-screen write_log_matches_original`.

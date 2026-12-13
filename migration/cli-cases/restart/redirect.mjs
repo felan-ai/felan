@@ -23,7 +23,7 @@ if (process.argv[1] === cli) {
 } else if (process.argv[1] === join(repo, 'migration/cli-cases/restart/redirect.mjs')) {
   const [binary, ...args] = process.argv.slice(2);
   assert.equal(env.C7_DYLIB, join(root, 'redirect.dylib'));
-  const child = spawn(binary, args, { env: { ...fixtureEnvironment(env, 'FELAN_DAEMON_COMMAND', 'FELAN_CLI_COMPARE_RUNTIME', 'FELAN_CLI_COMPARE_BACKEND',
+  const child = spawn(binary, args, { env: { ...fixtureEnvironment(env, 'NODE_OPTIONS', 'FELAN_DAEMON_COMMAND', 'FELAN_CLI_COMPARE_RUNTIME', 'FELAN_CLI_COMPARE_BACKEND',
     'FELAN_CLI_COMPARE_NODE', 'FELAN_CLI_COMPARE_REGISTER', 'FELAN_CLI_COMPARE_WRAPPER'), C7_ENDPOINT: env.C7_ENDPOINT,
     C7_GATE: env.C7_GATE, DYLD_INSERT_LIBRARIES: env.C7_DYLIB }, stdio: 'inherit' });
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));

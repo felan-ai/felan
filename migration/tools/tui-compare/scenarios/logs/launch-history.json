@@ -1,0 +1,13 @@
+{
+  "fileMode": 384,
+  "directoryMode": 448,
+  "records": [
+    {
+      "time": "<time>",
+      "pid": "<pid>",
+      "event": "connection.ready",
+      "daemonVersion": "0.9.1",
+      "instanceId": "<instance>"
+    }
+  ]
+}

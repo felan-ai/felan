@@ -14,13 +14,16 @@ const { values } = parseArgs({ options: {
   scenario: { type: 'string', multiple: true },
   record: { type: 'boolean' },
 } });
-const reference = new URL('./client.json', import.meta.url);
+const references = new Map([
+  [launchHistory.id, new URL('./launch-history.json', import.meta.url)],
+  ['client-log', new URL('./client.json', import.meta.url)],
+]);
 const cases = [launchHistory.id, 'client-log', 'client-log-unwritable'];
 const selected = values.scenario ?? cases;
 assert(selected.every(id => cases.includes(id)), `Choose a scenario from ${cases.join(', ')}`);
 assert(['ts,ts', 'ts,rust'].includes(values.pair));
 assert(values.clients === 'ts,rust' || values.pair === 'ts,ts', 'Self launch needs a Rust client');
-assert(!values.record || (values.clients === 'ts,ts' && values.pair === 'ts,ts' && selected.includes('client-log')));
+assert(!values.record || (values.clients === 'ts,ts' && values.pair === 'ts,ts' && selected.some(id => references.has(id))));
 const rust = rustClientPath(values.clients, process.env.FELAN_TUI_RUST_CLIENT);
 const host = hostConfig();
 const pair = values.pair.split(',');
@@ -107,6 +110,8 @@ async function run(id, side, build) {
       return predicate(last);
     }, description).catch(error => { throw Error(`${error.message}\n${last}`); });
     if (history) {
+      await screen(pane => pane.includes('Select authentication method:'), 'startup login');
+      await keys('Escape');
       await launchHistory.check({ screen, keys });
     } else {
       await screen(async () => existsSync(endpoint) && JSON.parse(await daemon('status', '--json')).attachments === 1, 'one attachment');
@@ -116,7 +121,6 @@ async function run(id, side, build) {
     assert.equal(await state('#{pane_dead_status}'), '0', await capture());
     assert.equal(JSON.parse(await daemon('status', '--json')).attachments, 0);
     s.model.verify();
-    if (history) return;
     if (id === 'client-log-unwritable') {
       assert.equal(readFileSync(logParent, 'utf8'), 'not a directory\n');
       assert(!existsSync(log));
@@ -169,7 +173,8 @@ try {
       const a = await run(id, 0, build);
       const b = await run(id, 1, build);
       assert.deepEqual(b, a, id);
-      if (id === 'client-log') {
+      const reference = references.get(id);
+      if (reference) {
         if (values.record) writeFileSync(reference, JSON.stringify(a, null, 2) + '\n');
         else assert.deepEqual(a, JSON.parse(readFileSync(reference, 'utf8')), 'Original log changed');
       }
