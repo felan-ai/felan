@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 168 |
+| Defects of the Rust port | 173 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 58 |
 
@@ -23,14 +23,14 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 68 | 4 | 2 |
-| `felan-daemon-bin` | 5 | 1 | 0 |
+| `felan-daemon` | 69 | 4 | 2 |
+| `felan-daemon-bin` | 6 | 1 | 0 |
 | `felan-engine` | 12 | 0 | 0 |
 | `felan-ext-background-bash` | 2 | 1 | 0 |
 | `felan-ext-browser` | 1 | 0 | 0 |
 | `felan-ext-claude-code` | 4 | 1 | 0 |
 | `felan-ext-codebase-memory` | 1 | 0 | 0 |
-| `felan-ext-codemode` | 2 | 0 | 0 |
+| `felan-ext-codemode` | 4 | 0 | 0 |
 | `felan-ext-discretestack` | 1 | 0 | 0 |
 | `felan-ext-insights` | 1 | 0 | 0 |
 | `felan-ext-mcp` | 2 | 0 | 0 |
@@ -42,6 +42,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-models` | 2 | 0 | 0 |
 | `felan-models-anthropic` | 1 | 0 | 0 |
 | `felan-models-google` | 0 | 0 | 1 |
+| `felan-models-pi-messages` | 1 | 0 | 0 |
 | `felan-models-responses` | 2 | 0 | 0 |
 | `felan-runtime` | 1 | 0 | 0 |
 | `felan-store` | 2 | 0 | 0 |
@@ -1911,6 +1912,61 @@ The larger part of the sweep's rise was not the store: with the driver slowed to
 | Cause | The snapshot of the store was taken before the admission to a worker, where the original reads it when the script starts. |
 | Fix | In `381e1f2d`: the snapshot is read after admission. |
 | Held by | `queued_script_reads_store_after_worker_admission`. |
+
+### R-169 A request to a Radius model and its stored failure differed from the original in three places
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-13, by the two Radius cases of the host `k12`, which the session comparison could record for the first time on 2026-12-12 (unit S15). Present since the `pi-messages` adapter was ported; its own recorded cases did not hold a system message of added tools followed by history. |
+| Where | `crates/felan-models-pi-messages/src/request.rs`, `crates/felan-engine/src/events.rs`, `crates/felan-daemon/src/session_lifecycle.rs` |
+| Symptom | The request lacked the time of the system message that lists added tools and wrote earlier assistant and tool result messages in another field order. A failed request was stored with its timestamp before the error text, where the original writes `errorMessage` first. After the failure the daemon sent `message.completed` where the original sends `branch.updated` first. |
+| Cause | The adapter built those messages from typed values with its own order; the engine wrote the error after the common fields; the daemon flushed its projection early for this API. |
+| Fix | In `81467eba`. |
+| Held by | The recorded cases `k12-radius-error` and `k12-radius-text-tool`, and a new case of the adapter's matrix with a system patch followed by assistant and tool result history. |
+
+### R-170 With codemode on, the reply to a prompt came before the worker's run update
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-13, by the three codemode cases of the host `k15`, recorded again from the merged original (unit X21). |
+| Where | `crates/felan-daemon/src/commands.rs` |
+| Symptom | A client got the accepted reply to its prompt and then `run.updated`. The original sends `run.updated` first when the preflight of the run completes at once, and the reply first when a hook holds it. |
+| Cause | The daemon always answered before it polled the preflight. |
+| Fix | In `81467eba`: the preflight is polled once before the reply, and a reply never waits for a hook that suspends. |
+| Held by | `codemode_prompt_reply_order_matches_pi`, which holds the hook at a gate for the second order, with both orders recorded from the original; the three cases of `k15`. |
+
+### R-171 Claude Code's configured path was read under another key
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-13, by the unit K53, when its recorder for the setup rows used the key the Rust code read and the original did not answer to it. Introduced with the setup row of the installed CLI (`2096a4f9`), 2026-12-12, never shipped. |
+| Where | `crates/felan-daemon-bin/src/setup_dependencies.rs` |
+| Symptom | A path to `claude` that the user configured was ignored by the setup row, which then reported the program found on `PATH` or none. |
+| Cause | The lookup used the configuration identifier `claudeCode`; the original's is `claude-code`. |
+| Fix | In `81467eba`. |
+| Held by | `dependency_sources_match_original_probes`, six rows recorded from the original. |
+
+### R-172 A nested tool call that was cancelled in flight never reported its end
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-13, seen in a review by the unit X21 and shown by the unit K53 with a test that holds the call at a gate. Present since codemode was ported. |
+| Where | `crates/felan-ext-codemode/src/execute.rs` |
+| Symptom | When a script was cancelled while one of its tool calls ran, the call's future was dropped and no completion event followed its start. A client that shows running tool calls kept one open. |
+| Cause | The cancellation dropped every in-flight call. Pi aborts the call's signal and lets the invocation finish. |
+| Fix | In `81467eba`. |
+| Held by | The gated test of the cancellation, with the order recorded from Pi 1.10.0 (`tests/cancellation.json`). |
+
+### R-173 The answer to a codemode timeout waited for the sandbox to exit
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-13, as R-172. Present since codemode was ported. |
+| Where | `crates/felan-ext-codemode/src/vm.rs` |
+| Symptom | A script that ran into its time limit was answered only when its sandbox worker had exited, which a busy script can delay. |
+| Cause | The timeout path awaited the worker. Pi asks the worker to end and answers at once. |
+| Fix | In `81467eba`: the answer keeps the output already produced and does not wait; the worker holds its place in the limit of workers until it has exited. |
+| Held by | A test that holds the worker's exit at a gate. |
 
 ## Bugs of the TypeScript original found while porting
 
