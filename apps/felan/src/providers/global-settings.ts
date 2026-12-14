@@ -4,7 +4,7 @@ import {
   validateExtensionConfigValue,
   type ExtensionConfigDefinition,
 } from '@felan-ai/agent-core';
-import { ConfigValuesSchema, LIMITS, ThinkingSchema, assertJson, parseSchema, type OperationParams } from '@felan-ai/session-protocol';
+import { ConfigValuesSchema, LIMITS, ThinkingSchema, VoiceConfigSchema, assertJson, parseSchema, type OperationParams, type VoiceConfig } from '@felan-ai/session-protocol';
 import { readDaemonSettingsStore, updateDaemonSettingsStore, type MutableDaemonGlobalSettings } from './settings-store.js';
 import { validateBuiltinExtensionKeys } from './extension-catalog.js';
 
@@ -38,6 +38,7 @@ export interface DaemonGlobalSettingsUpdate extends Pick<OperationParams<'config
   readonly defaultModel?: string;
   readonly defaultThinking?: string;
   readonly classifierModel?: string;
+  readonly voice?: VoiceConfig;
   readonly codemode?: 'off' | 'on' | 'only';
   readonly imageAutoResize?: boolean;
   readonly blockImages?: boolean;
@@ -89,10 +90,11 @@ export async function mergeDaemonGlobalSettings(
   }
   if (update.defaultThinking !== undefined) defaults.defaultThinkingLevel = parseSchema(ThinkingSchema, update.defaultThinking);
   const classifierModel = update.classifierModel === undefined ? undefined : parseClassifierModelSetting(update.classifierModel);
+  const voice = update.voice === undefined ? undefined : parseSchema(VoiceConfigSchema, update.voice);
   const codemode = update.codemode === undefined ? undefined : parseSchema(ConfigValuesSchema, { codemode: update.codemode }).codemode;
   const builtins = update.builtinExtensions;
   validateBuiltinExtensionKeys(builtins);
-  if (!extensions.length && !Object.keys(defaults).length && !Object.keys(execution).length && !Object.keys(imageSettings).length && !builtins && classifierModel === undefined && codemode === undefined) throw new Error('Empty configuration update.');
+  if (!extensions.length && !Object.keys(defaults).length && !Object.keys(execution).length && !Object.keys(imageSettings).length && !builtins && classifierModel === undefined && codemode === undefined && voice === undefined) throw new Error('Empty configuration update.');
   await updateDaemonGlobalSettings(agentDir, assertCurrent, settings => {
     if (execution.autoCompact !== undefined) {
       if (settings.compaction !== undefined && !isRecord(settings.compaction)) throw new Error('compaction must be an object');
@@ -112,6 +114,10 @@ export async function mergeDaemonGlobalSettings(
     if (classifierModel !== undefined) {
       if (settings.felanClassifier !== undefined && !isRecord(settings.felanClassifier)) throw new Error('felanClassifier must be an object');
       settings.felanClassifier = { ...settings.felanClassifier, model: classifierModel };
+    }
+    if (voice !== undefined) {
+      if (Object.keys(voice).length) settings.voice = voice;
+      else delete settings.voice;
     }
     if (builtins) {
       if (settings.builtinExtensions !== undefined && !isRecord(settings.builtinExtensions)) throw new Error('builtinExtensions must be an object');

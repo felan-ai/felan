@@ -1,4 +1,4 @@
-import { Key, KeybindingsManager, TUI_KEYBINDINGS, type KeybindingsConfig } from '@earendil-works/pi-tui';
+import { Key, KeybindingsManager, TUI_KEYBINDINGS, type KeybindingsConfig, type KeyId } from '@earendil-works/pi-tui';
 import { parseSchema } from '@felan-ai/session-protocol';
 import { TuiKeybindingsSchema } from './preferences-schema.js';
 
@@ -12,16 +12,18 @@ declare module '@earendil-works/pi-tui' {
 
 const namedKeys = new Set(Object.values(Key).flatMap(value => typeof value === 'string' ? [value.toLowerCase()] : []));
 
+export function isClientKey(key: string): key is KeyId {
+  const modifiers = key.match(/^(?:(?:ctrl|shift|alt|super)\+)*/u)?.[0] ?? '';
+  const parts = modifiers.split('+').filter(Boolean);
+  const base = key.slice(modifiers.length);
+  return new Set(parts).size === parts.length && (/^[a-z0-9]$/u.test(base) || namedKeys.has(base.toLowerCase()));
+}
+
 export function parseClientKeybindings(value: unknown): KeybindingsConfig {
   const bindings = parseSchema(TuiKeybindingsSchema, value);
   for (const [action, binding] of Object.entries(bindings)) {
     for (const key of typeof binding === 'string' ? [binding] : binding) {
-      const modifiers = key.match(/^(?:(?:ctrl|shift|alt|super)\+)*/u)?.[0] ?? '';
-      const parts = modifiers.split('+').filter(Boolean);
-      const base = key.slice(modifiers.length);
-      if (new Set(parts).size !== parts.length || !(/^[a-z0-9]$/u.test(base) || namedKeys.has(base.toLowerCase()))) {
-        throw new Error(`Invalid keybinding for ${action}: ${key}`);
-      }
+      if (!isClientKey(key)) throw new Error(`Invalid keybinding for ${action}: ${key}`);
     }
   }
   return bindings as KeybindingsConfig;

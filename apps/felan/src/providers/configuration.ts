@@ -67,6 +67,7 @@ export class DaemonConfiguration implements HostConfiguration {
       if (!record(settings.felanClassifier)) throw new Error('felanClassifier must be an object');
       if (settings.felanClassifier.model !== undefined) values.classifierModel = settings.felanClassifier.model;
     }
+    if (settings.voice !== undefined) values.voice = settings.voice;
     const builtins = settings.builtinExtensions;
     validateBuiltinExtensionKeys(builtins);
     values.builtinExtensions = Object.fromEntries(Object.keys(builtinExtensionPackages)
@@ -80,6 +81,7 @@ export class DaemonConfiguration implements HostConfiguration {
   }
 
   sessionOverrides(input: unknown, previous: readonly ExtensionConfigOverride[] = []): ReturnType<HostConfiguration['sessionOverrides']> {
+    rejectScopedVoice(input);
     const update = this.prepare('global', input);
     const groups = new Map<string, { extensionId: string; source: string; values: Record<string, unknown> }>(previous.map(row => [row.extensionId, { ...row, values: { ...row.values } }]));
     for (const { definition, field, value } of update.extensions) {
@@ -106,7 +108,11 @@ export class DaemonConfiguration implements HostConfiguration {
   }
 
   prepare(scope: OperationParams<'config.set'>['scope'], input: unknown): DaemonGlobalSettingsUpdate {
-    this.requireGlobal(scope);
+    this.options.assertCurrent();
+    if (scope !== 'global') {
+      rejectScopedVoice(input);
+      throw new ConfigurationUnavailable('This configuration scope is read-only; session model and thinking use their dedicated operations.');
+    }
     const values = parseSchema(ConfigValuesSchema, input);
     validateBuiltinExtensionKeys(values.builtinExtensions);
     const extensions: DaemonGlobalSettingsUpdate['extensions'][number][] = [];
@@ -131,14 +137,14 @@ export class DaemonConfiguration implements HostConfiguration {
       ...(values.defaultModel === undefined ? {} : { defaultModel: values.defaultModel }),
       ...(values.defaultThinking === undefined ? {} : { defaultThinking: values.defaultThinking }),
       ...(values.classifierModel === undefined ? {} : { classifierModel: values.classifierModel }),
+      ...(values.voice === undefined ? {} : { voice: values.voice }),
       ...(values.builtinExtensions === undefined ? {} : { builtinExtensions: values.builtinExtensions }),
     };
   }
+}
 
-  private requireGlobal(scope: string): void {
-    this.options.assertCurrent();
-    if (scope !== 'global') throw new ConfigurationUnavailable('This configuration scope is read-only; session model and thinking use their dedicated operations.');
-  }
+function rejectScopedVoice(input: unknown): void {
+  if (record(input) && input.voice !== undefined) throw new ConfigurationUnavailable('Voice uses global configuration.');
 }
 
 function record(value: unknown): value is Record<string, unknown> { return value !== null && typeof value === 'object' && !Array.isArray(value); }

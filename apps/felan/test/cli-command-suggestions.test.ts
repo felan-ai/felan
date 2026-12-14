@@ -19,6 +19,14 @@ describe('command suggestions', () => {
     expect(suggestTopLevelCommand(args)).toBe('savings');
   });
 
+  it('suggests voice only for a transposition or a command-shaped typo', () => {
+    expect(suggestTopLevelCommand(['vocie'])).toBe('voice');
+    expect(suggestTopLevelCommand(['voic', '--focus', 'session', '--call'])).toBe('voice');
+    expect(suggestTopLevelCommand(['voic', '--focus'])).toBeUndefined();
+    expect(suggestTopLevelCommand(['voice', '--call'])).toBeUndefined();
+    expect(suggestTopLevelCommand(['voice', 'my', 'concerns'])).toBeUndefined();
+  });
+
   it('does not guess between equally close candidates or suggest short commands', () => {
     expect(suggestCommand('estart', DAEMON_COMMANDS)).toBeUndefined();
     expect(suggestCommand('apc', ['acp'])).toBeUndefined();

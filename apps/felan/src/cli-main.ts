@@ -1,6 +1,7 @@
 import type { RunLocalFelanHeadlessOptions } from './headless.js';
 import type { RunDaemonFelanOptions } from './client-application.js';
 import type { CliConfigOption } from './cli-config.js';
+import type { RunVoiceOptions } from './voice/main.js';
 import { FELAN_VERSION } from './version.js';
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
@@ -14,6 +15,7 @@ export interface CliDependencies {
   readonly launchHeadless?: (options: RunLocalFelanHeadlessOptions) => Promise<number>;
   readonly launchAcp?: (options?: { agentDir?: string; daemonRuntime?: string }) => Promise<number>;
   readonly launchAcpLogin?: (options?: { agentDir?: string; daemonRuntime?: string }) => Promise<number>;
+  readonly launchVoice?: (options: RunVoiceOptions) => Promise<number>;
   readonly launchDaemon?: (args: readonly string[]) => Promise<number>;
   readonly update?: () => Promise<number>;
 }
@@ -36,6 +38,7 @@ Options:
   update --check [--json]  Check for a newer release without installing it
   savings            Show persisted estimated API-equivalent savings
   acp [login]        Serve Agent Client Protocol v1 or authenticate in a terminal
+  voice [options]    Open Felan Voice (see felan voice --help)
   daemon [command]   Start, inspect, stop or restart the local daemon
   -h, --help         Show this help
   -v, --version      Print the Felan Code version
@@ -98,6 +101,27 @@ export async function runCli(args: readonly string[], dependencies: CliDependenc
       return runLocalFelanAcp(options);
     });
     return launchAcp(options);
+  }
+
+  if (args[0] === 'voice') {
+    const usage = 'Usage: felan voice [--background] [--call] [--focus <session-id>]';
+    const rest = args.slice(1);
+    if (rest.length === 1 && (rest[0] === '-h' || rest[0] === '--help')) { writeOutput(usage); return 0; }
+    let background = false;
+    let call = false;
+    let focus: string | undefined;
+    let daemonRuntime: string | undefined;
+    for (let index = 0; index < rest.length; index++) {
+      const option = rest[index];
+      const value = rest[index + 1];
+      if (option === '--background' && !background) background = true;
+      else if (option === '--call' && !call) call = true;
+      else if (option === '--focus' && focus === undefined && value && !value.startsWith('-')) { focus = value; index++; }
+      else if (option === '--daemon-runtime' && daemonRuntime === undefined && value && isAbsolute(value)) { daemonRuntime = value; index++; }
+      else { writeError(usage); return 1; }
+    }
+    const launchVoice = dependencies.launchVoice ?? (await import('./voice/main.js')).runVoice;
+    return launchVoice({ background, call, ...(focus === undefined ? {} : { focus }), ...(daemonRuntime ? { daemonRuntime } : {}), writeError });
   }
 
   let continueRecent = false;

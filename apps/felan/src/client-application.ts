@@ -95,6 +95,7 @@ export async function runDaemonFelan(options: RunDaemonFelanOptions = {}, depend
     try {
       const runTerminal = dependencies.runTerminal ?? (await import('./tui/run.js')).runDaemonTerminal;
       await runTerminal(controller, { cwd, openBrowser: openInBrowser, clientConfigDir: clientConfigurationRoot(options),
+        ...(options.daemonRuntime ? { voiceControl: { args: ['--daemon-runtime', resolve(options.daemonRuntime)] } } : {}),
         ...(selected ? { sessionId: selected } : {}), ...(options.sessionDir ? { sessionDir: resolve(options.sessionDir) } : {}),
         ...(first && options.continueRecent ? { continueRecent: true } : {}), ...(first && options.resume ? { resume: true } : {}),
         ...(first && options.extensionPaths?.length ? { extensions: options.extensionPaths.map(path => resolve(path)) } : {}),

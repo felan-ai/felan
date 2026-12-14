@@ -1,0 +1,51 @@
+import { stripVTControlCharacters } from 'node:util';
+import type { Interaction, Message } from '@felan-ai/session-protocol';
+
+export function excerpt(value: string | undefined, limit: number): string {
+  if (!value) return '';
+  let fence: string | undefined;
+  let diff = false;
+  let output = '';
+  for (const raw of stripVTControlCharacters(value).split(/\r?\n/u)) {
+    const line = raw.replace(/^(?: {0,3}> ?)+/u, '');
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/u.exec(line);
+    if (fence) {
+      if (marker?.[1]?.startsWith(fence) && !marker[2]?.trim()) fence = undefined;
+      continue;
+    }
+    if (marker) { fence = marker[1]; diff = false; continue; }
+    if (/^(?:diff --|@@)/u.test(line)) diff = true;
+    if (diff) {
+      if (!line.trim()) diff = false;
+      continue;
+    }
+    if (/^(?: {4}|\t|diff --|index [a-f\d]+\.\.[a-f\d]+|@@|[+-]{3} |[+-](?!\s)|(?:new|deleted) file mode |(?:old|new) mode |\\ No newline at end of file)/iu.test(line)) continue;
+    const text = line.replace(/`+[^`\n]*`+/gu, '').replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim();
+    if (text) output += `${output ? ' ' : ''}${text}`;
+    if (output.length > limit) return `${output.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/u, '').trimEnd()}…`;
+  }
+  return output;
+}
+
+export function messageText(message: Message, limit: number): string {
+  return excerpt(message.content.flatMap(part => part.type === 'text' ? [part.text] : []).join('\n'), limit);
+}
+
+export function sessionTitle(value: string): string {
+  return excerpt(value, 120) || 'Untitled session';
+}
+
+export function questionText(item: Interaction): string {
+  const { request } = item;
+  if (item.authority === 'local-console') return 'This question must be answered in Felan.';
+  switch (request.kind) {
+    case 'select': {
+      const choices = request.choices.slice(0, 20).map((choice, index) => `${index + 1}. ${excerpt(choice.title, 80) || 'Unnamed choice'}`);
+      const rest = request.choices.length - choices.length;
+      return `${excerpt(request.title, 240)} Choices: ${choices.join('; ')}.${rest ? ` ${rest} more in Felan.` : ''}`.trim();
+    }
+    case 'confirm': return [excerpt(request.title, 180), excerpt(request.message, 240), 'Choices: Yes or No.'].filter(Boolean).join(' ');
+    case 'input': return excerpt(request.title, 240) || 'Text input requested.';
+    default: return 'This question must be answered in Felan.';
+  }
+}

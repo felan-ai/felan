@@ -3,11 +3,13 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   configImports: 0,
   updateImports: 0,
+  voiceImports: 0,
   configOptions: vi.fn(async () => [{ name: 'test-fast', extensionId: 'codex', field: 'fast',
     configField: { type: 'boolean', description: 'Fast execution' } }]),
   parseValue: vi.fn((_option: unknown, value: string | boolean) => value),
   update: vi.fn(async () => 7),
   updateCheck: vi.fn(async () => 5),
+  voice: vi.fn(async () => 6),
 }));
 
 vi.mock('../src/cli-config.js', () => {
@@ -18,10 +20,26 @@ vi.mock('../src/update.js', () => {
   state.updateImports += 1;
   return { runFelanUpdate: state.update, runFelanUpdateCheck: state.updateCheck };
 });
+vi.mock('../src/voice/main.js', () => {
+  state.voiceImports += 1;
+  return { runVoice: state.voice };
+});
 
 beforeEach(() => {
   vi.resetModules(); vi.clearAllMocks();
-  state.configImports = 0; state.updateImports = 0;
+  state.configImports = 0; state.updateImports = 0; state.voiceImports = 0;
+});
+
+it('imports voice only to launch the voice command, not to check help or usage', async () => {
+  const { runCli } = await import('../src/cli-main.js');
+  const writeOutput = vi.fn(); const writeError = vi.fn();
+  expect(await runCli(['voice', '--help'], { writeOutput })).toBe(0);
+  expect(await runCli(['voice', '--focus'], { writeError })).toBe(1);
+  expect(state.voiceImports).toBe(0);
+  expect(await runCli(['voice', '--call', '--background', '--focus', 'session'], { writeError })).toBe(6);
+  expect(state.voiceImports).toBe(1);
+  expect(state.voice).toHaveBeenCalledExactlyOnceWith({ background: true, call: true, focus: 'session', writeError });
+  expect(state.configImports).toBe(0);
 });
 
 it('launches ordinary arguments without importing extension definitions or the updater', async () => {

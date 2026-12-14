@@ -1,0 +1,15 @@
+@felan-ai/voice
+Copyright (c) 2026 Felan contributors
+
+The native helper adapts pi-codex-voice from @howaboua/pi-live-voice 0.1.2
+(https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/main/packages/pi-live-voice).
+Copyright (c) 2026 Igor Warzocha. See licenses/pi-live-voice-LICENSE (MIT).
+
+The native audio-processing code includes modified OpenAI Codex code
+(https://github.com/openai/codex) distributed with that upstream helper.
+See licenses/openai-codex-LICENSE and licenses/openai-codex-NOTICE (Apache 2.0).
+The Codex audio code was sourced from revision
+7498521d288b9b3b96ffba4eedf089d8d6e06a84.
+
+Each platform binary is accompanied by bin/<platform>-<arch>/THIRD-PARTY-LICENSES.txt
+with third-party native dependency notices from its Cargo build.

@@ -105,6 +105,32 @@ describe('felan CLI', () => {
     expect(launches[0]).not.toHaveProperty('extensionConfigOverrides');
   });
 
+  it('lists voice in top-level help and prints its usage on -h', async () => {
+    const writeOutput = vi.fn();
+    const launchVoice = vi.fn();
+    expect(await runCli(['--help'], { writeOutput, launchVoice })).toBe(0);
+    expect(writeOutput).toHaveBeenLastCalledWith(expect.stringContaining('voice [options]'));
+    expect(await runCli(['voice', '-h'], { writeOutput, launchVoice })).toBe(0);
+    expect(writeOutput).toHaveBeenLastCalledWith('Usage: felan voice [--background] [--call] [--focus <session-id>]');
+    expect(launchVoice).not.toHaveBeenCalled();
+  });
+
+  it.each([['--focus'], ['--focus', '--call'], ['--focus', 'one', '--focus', 'two'], ['--call', '--call'],
+    ['--background', '--background'], ['--daemon-runtime', 'relative'], ['--unknown'], ['session']])('rejects invalid voice arguments %j before launch', async (...args) => {
+    const writeError = vi.fn();
+    const launchVoice = vi.fn();
+    expect(await runCli(['voice', ...args], { writeError, launchVoice })).toBe(1);
+    expect(writeError).toHaveBeenCalledExactlyOnceWith('Usage: felan voice [--background] [--call] [--focus <session-id>]');
+    expect(launchVoice).not.toHaveBeenCalled();
+  });
+
+  it('passes an explicit isolated daemon runtime to voice, as with ACP', async () => {
+    const daemonRuntime = resolve('voice-fixture');
+    const launchVoice = vi.fn(async () => 0);
+    expect(await runCli(['voice', '--daemon-runtime', daemonRuntime], { launchVoice })).toBe(0);
+    expect(launchVoice).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ daemonRuntime }));
+  });
+
   it('shows ACP help and rejects ACP arguments before launch', async () => {
     const output: string[] = [];
     const errors: string[] = [];

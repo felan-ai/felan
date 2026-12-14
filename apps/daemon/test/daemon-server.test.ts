@@ -12,6 +12,7 @@ import { SessionClient, newRequestId } from '../../felan/src/client/client.js';
 import { createTestHostServices, TestHostConfiguration as DaemonConfiguration } from './fixtures/host-services.js';
 import { accepted, SessionCommands } from '../src/daemon/commands.js';
 import type { AdmittedCommand } from '../src/daemon/admission.js';
+import type { HostVoice } from '../src/daemon/host-services.js';
 import { connectLocalIpc } from '../src/daemon/ipc.js';
 import { SessionServer, type BrokerDispatchPort, type SessionServerOptions } from '../src/daemon/server.js';
 import { protocolTarget } from '../src/daemon/target.js';
@@ -24,7 +25,7 @@ afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) awai
 const configDefinition = defineExtensionConfig({ id: 'codex', title: 'Synthetic config', fields: { fast: configField.boolean({ default: false, description: 'Synthetic value' }) } });
 
 async function fixture(options: { processAdapter?: ProcessAdapter; onStream?: () => Promise<void>; release?: () => void; broker?: BrokerDispatchPort; now?: () => number; extension?: (pi: ExtensionAPI) => void;
-  prepareRoot?: SessionServerOptions['prepareRoot']; setup?: boolean; subscriptions?: SessionServerOptions['subscriptions'];
+  prepareRoot?: SessionServerOptions['prepareRoot']; setup?: boolean; subscriptions?: SessionServerOptions['subscriptions']; voice?: HostVoice;
   compaction?: { reserveTokens: number; keepRecentTokens: number }; skill?: boolean; storeOwnership?: boolean;
   composition?: { managerPackage: string; managerVersion: string; providerDigest: string; configDigest: string };
   currentComposition?: () => Promise<{ managerPackage: string; managerVersion: string; providerDigest: string; configDigest: string }> } = {}) {
@@ -36,7 +37,7 @@ async function fixture(options: { processAdapter?: ProcessAdapter; onStream?: ()
   const server = new SessionServer({ registry: f.registry, configuration, models: f.root.runtime.session.modelRuntime, version: 'fixture',
     ...(options.composition ? { composition: options.composition } : {}), ...(options.currentComposition ? { currentComposition: options.currentComposition } : {}),
     ...(options.prepareRoot ? { prepareRoot: options.prepareRoot } : {}), ...(options.setup ? { setup: createTestHostServices(configuration).setup } : {}),
-    ...(options.subscriptions ? { subscriptions: options.subscriptions } : {}),
+    ...(options.subscriptions ? { subscriptions: options.subscriptions } : {}), ...(options.voice ? { voice: options.voice } : {}),
     ...(options.broker ? { broker: options.broker } : {}), ...(options.now ? { now: options.now } : {}) });
   cleanups.push(async () => { options.release?.(); for (const client of clients) client.close(); for (const socket of sockets) socket.destroy(); server.close(); await storeOwner?.release(); await f.dispose(); });
   if (options.storeOwnership) {
@@ -293,6 +294,108 @@ it('advertises and serves host subscription usage only when the host provides it
   read.mockResolvedValueOnce({ subscriptions: [{ ...usage.subscriptions[0]!, token: 'secret' } as never] });
   const leaked = await peer.exchange({ ...poll, id: 'leak' });
   expect(leaked).toMatchObject({ outcome: 'rejected' }); expect(JSON.stringify(leaked)).not.toContain('secret');
+});
+
+const voiceConnect = { provider: 'openai-codex', model: 'gpt-live-1.1-codex', offer: 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n',
+  instructions: 'Speak briefly.', voice: 'alloy' };
+const voiceRoute = { provider: voiceConnect.provider, instructions: 'Offer session tools.', tools: [],
+  input: [{ type: 'message', role: 'user', text: 'Which sessions are active?' }] } satisfies OperationParams<'host.voice.route'>;
+
+it('advertises voice only when provided and serves fresh local voice connects and routes', async () => {
+  const list = { v: 1, id: 'models', op: 'host.voice.models', params: {} } as const;
+  const call = { v: 1, id: newRequestId(), op: 'host.voice.connect', params: voiceConnect } as const;
+  const step = { v: 1, id: 'route', op: 'host.voice.route', params: voiceRoute } as const;
+  const plain = await fixture(); const unsupported = await plain.raw();
+  const hello = (await unsupported.exchange(headlessHello(plain))).result;
+  for (const request of [list, call, step]) {
+    expect(hello).toMatchObject({ operations: expect.not.arrayContaining([request.op]) });
+    expect(await unsupported.exchange(request)).toMatchObject({ outcome: 'rejected', error: { code: 'unavailable' } });
+  }
+
+  const catalog = { models: [{ provider: voiceConnect.provider, id: voiceConnect.model, label: 'GPT-Live', login: 'Codex · ChatGPT login',
+    billing: 'plan' as const, available: true, voices: ['alloy'], defaultVoice: 'alloy' }] };
+  const models = vi.fn<HostVoice['models']>(async () => catalog);
+  const connect = vi.fn<HostVoice['connect']>().mockResolvedValueOnce({ answer: 'v=0\r\ns=first\r\n' }).mockResolvedValueOnce({ answer: 'v=0\r\ns=second\r\n' });
+  const route = vi.fn<HostVoice['route']>().mockResolvedValueOnce({ output: [{ type: 'message', text: 'First' }] })
+    .mockResolvedValueOnce({ output: [{ type: 'message', text: 'Second' }] });
+  const f = await fixture({ voice: { models, connect, route } }); const peer = await f.raw();
+  for (const request of [list, call, step]) {
+    expect(await peer.exchange(request)).toMatchObject({ outcome: 'rejected', error: { code: 'forbidden' } });
+    expect(await f.server.submitRemote(request, { command: 'fixture' })).toMatchObject({ outcome: 'rejected', error: { code: 'forbidden' } });
+  }
+  expect(models).not.toHaveBeenCalled(); expect(connect).not.toHaveBeenCalled(); expect(route).not.toHaveBeenCalled();
+  expect((await peer.exchange(headlessHello(f))).result).toMatchObject({ operations: expect.arrayContaining([list.op, call.op, step.op]) });
+  expect(await peer.exchange(list)).toEqual({ v: 1, re: list.id, outcome: 'accepted', result: catalog });
+  expect(await peer.exchange(call)).toEqual({ v: 1, re: call.id, outcome: 'accepted', result: { answer: 'v=0\r\ns=first\r\n' } });
+  expect(await peer.exchange(call)).toEqual({ v: 1, re: call.id, outcome: 'accepted', result: { answer: 'v=0\r\ns=second\r\n' } });
+  expect(await peer.exchange(step)).toEqual({ v: 1, re: step.id, outcome: 'accepted', result: { output: [{ type: 'message', text: 'First' }] } });
+  expect(await peer.exchange(step)).toEqual({ v: 1, re: step.id, outcome: 'accepted', result: { output: [{ type: 'message', text: 'Second' }] } });
+  expect(models).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal));
+  expect(connect.mock.calls).toEqual([[voiceConnect, expect.any(AbortSignal)], [voiceConnect, expect.any(AbortSignal)]]);
+  expect(route.mock.calls).toEqual([[voiceRoute, connect.mock.calls[0]?.[1]], [voiceRoute, connect.mock.calls[0]?.[1]]]);
+  expect(f.store.request(call.id)).toBeUndefined();
+  expect(f.store.request(step.id)).toBeUndefined();
+});
+
+it('rejects unsafe voice results and exposes only bounded, redacted error messages', async () => {
+  const models = vi.fn<HostVoice['models']>().mockRejectedValue({ message: 'not an Error', token: 'private-model-token' });
+  const error = Object.assign(new Error(`Voice login expired.\nAuthorization: Bearer synthetic-credential ${'é'.repeat(3_000)}`),
+    { headers: { 'x-private': 'synthetic-header' }, token: 'private-call-token' });
+  const connect = vi.fn<HostVoice['connect']>().mockRejectedValueOnce(error).mockResolvedValueOnce({ answer: 'v=0', token: 'unsafe-result-token' } as never);
+  const route = vi.fn<HostVoice['route']>().mockRejectedValueOnce(error)
+    .mockResolvedValueOnce({ output: [{ type: 'message', text: 'Result', token: 'unsafe-result-token' }] } as never);
+  const f = await fixture({ voice: { models, connect, route } }); const peer = await f.raw();
+  await peer.exchange(headlessHello(f));
+  const catalog = await peer.exchange({ v: 1, id: 'models', op: 'host.voice.models', params: {} });
+  expect(catalog).toMatchObject({ outcome: 'rejected', error: { code: 'unavailable', message: 'Operation could not be completed.' } });
+  const call = { v: 1, id: newRequestId(), op: 'host.voice.connect', params: voiceConnect };
+  const step = { v: 1, id: 'route', op: 'host.voice.route', params: voiceRoute };
+  for (const request of [call, step] as const) {
+    const rejected = parseServerEnvelope(await peer.exchange(request));
+    expect(rejected).toMatchObject({ outcome: 'rejected', error: { code: 'unavailable', message: expect.stringMatching(/^Voice login expired\./u), retryable: false } });
+    if (!('error' in rejected)) throw new Error('Expected voice rejection');
+    expect(Buffer.byteLength(rejected.error.message)).toBeLessThanOrEqual(4096);
+    expect(rejected.error.message).toMatch(/…$/u);
+    const invalid = await peer.exchange(request);
+    expect(invalid).toMatchObject({ outcome: 'rejected' });
+    expect(JSON.stringify([catalog, rejected, invalid])).not.toMatch(/synthetic-credential|synthetic-header|private-model-token|private-call-token|unsafe-result-token/u);
+  }
+});
+
+it.each([
+  { op: 'host.voice.connect', params: voiceConnect }, { op: 'host.voice.route', params: voiceRoute },
+])('aborts in-flight $op when its client disconnects', async ({ op, params }) => {
+  const entered = gate(); const ended = gate();
+  const awaitDisconnect = vi.fn(async (signal: AbortSignal | undefined) => {
+    signal?.addEventListener('abort', ended.resolve, { once: true }); entered.resolve();
+    await ended.promise;
+    signal?.throwIfAborted();
+  });
+  const f = await fixture({ voice: { models: async () => ({ models: [] }),
+    connect: async (_params, signal) => { await awaitDisconnect(signal); return { answer: 'v=0' }; },
+    route: async (_params, signal) => { await awaitDisconnect(signal); return { output: [] }; },
+  }, release: ended.resolve });
+  const peer = await f.raw(); await peer.exchange(headlessHello(f));
+  void peer.exchange({ v: 1, id: newRequestId(), op, params });
+  await entered.promise;
+  const signal = awaitDisconnect.mock.calls[0]?.[0];
+  expect(signal?.aborted).toBe(false);
+  peer.socket.destroy();
+  await ended.promise;
+  expect(signal?.aborted).toBe(true);
+  await f.server.settleCommands();
+});
+
+it('passes voice settings through host configuration and rejects updates outside global scope', async () => {
+  const f = await fixture(); const peer = await f.raw(); await peer.exchange(headlessHello(f));
+  const values = { voice: { model: `${voiceConnect.provider}/${voiceConnect.model}`, voice: 'alloy', key: 'f8' } };
+  const update = { v: 1, op: 'config.set' };
+  expect(await peer.exchange({ ...update, id: newRequestId(), params: { scope: 'global', values } })).toMatchObject({ outcome: 'accepted' });
+  expect(await peer.exchange({ v: 1, id: 'config', op: 'config.get', params: { scope: 'global' } })).toMatchObject({ outcome: 'accepted', result: { values } });
+  for (const scope of ['project', 'session']) {
+    expect(await peer.exchange({ ...update, id: newRequestId(), ...(scope === 'session' ? { session: f.root.sessionId } : {}), params: { scope, values } }))
+      .toMatchObject({ outcome: 'rejected', error: { code: 'invalid_request', message: 'Voice uses global configuration' } });
+  }
 });
 
 function supportedRequests(f: Awaited<ReturnType<typeof fixture>>): Array<{ op: Operation; session?: string; params: Record<string, unknown> }> {

@@ -16,6 +16,7 @@ import { ToolInspector, inspectTools } from './tool-inspector.js';
 import { CommandHelp, commandHelp } from './command-help.js';
 import { remoteHistoryInput } from './remote.js';
 import type { OpenBrowser } from './browser.js';
+import type { TerminalVoice } from './voice.js';
 
 const WORKING_FRAMES = ['⠐◉ ', '⠈◉ ', ' ◉⠁', ' ◉⠂', ' ◉⠄', '⠠◉ '];
 
@@ -56,6 +57,7 @@ export class DaemonTuiScreen {
     logout?(): Promise<boolean>;
     dependencies?(): Promise<boolean>;
     ui?(): Promise<boolean>;
+    voice?: TerminalVoice;
     hasRenderer?(element: Presentation): boolean;
     agents?(id?: string): Promise<void>;
     settings?: () => AgentViewTranscript['settings'];
@@ -67,9 +69,13 @@ export class DaemonTuiScreen {
     const theme = options.theme ?? (() => initialTheme!);
     this.theme = theme;
     const selectList = clientSelectListTheme(theme);
+    const voiceFooter: Component = { render: width => {
+      const status = options.voice?.statusText;
+      return status ? new TruncatedText(theme().fg('dim', status), 1, 0).render(width) : [];
+    }, invalidate() {} };
     this.dialogs = new TuiDialogs(tui, theme, component => this.showInline(component), () => {
       const width = tui.terminal.columns;
-      return Math.max(1, tui.terminal.rows - this.editor.renderRail(width).length - this.footer.render(width).length);
+      return Math.max(1, tui.terminal.rows - this.editor.renderRail(width).length - this.footer.render(width).length - voiceFooter.render(width).length);
     });
     this.editor = new AgentRailEditor(tui, { borderColor: text => (this.editor?.getText().trimStart().startsWith('!')
       ? theme().getBashModeBorderColor() : theme().getThinkingBorderColor(controller.snapshot?.thinking ?? 'off'))(text), selectList },
@@ -91,6 +97,7 @@ export class DaemonTuiScreen {
       { component: this.activity, shrink: 0, visible: () => !this.inlineActive },
       { component: this.editor, shrink: 0, visible: () => !this.inlineActive },
       { component: this.inline, visible: () => this.inlineActive, shrink: 1, minSize: 1 },
+      { component: voiceFooter, shrink: 0 },
       { component: this.footer, shrink: 0 },
       { component: { render: width => this.editor.renderRail(width), invalidate() {} }, shrink: 0 }]);
     this.component = stack;
@@ -101,6 +108,8 @@ export class DaemonTuiScreen {
       else this.trackSubmission(this.submit(text));
     };
     this.removeInput = tui.addInputListener(data => {
+      // Input listeners see releases before the focused component's wantsKeyRelease check.
+      if (options.voice?.handleInput(data, !tui.hasOverlay() && !this.inlineActive)) return { consume: true };
       // A terminal can deliver a release long after its press, such as when a multiplexer releases held keys on focus loss.
       if (tui.hasOverlay() || this.inlineActive || isKeyRelease(data)) return undefined;
       for (const [key, command] of [['app.agents.open', '/agents'], ['app.history.search', '/prompt-history'], ['app.tools.inspect', '/tools']] as const) {

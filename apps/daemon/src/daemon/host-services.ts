@@ -1,5 +1,5 @@
 import type { AgentRuntime, ExtensionConfigDefinition, ExtensionConfigOverride, ModelRuntime, RuntimeDependencyInstallResult } from '@felan-ai/agent-core';
-import type { HostSubscriptions as HostSubscriptionsResult, JsonValue, OperationParams, OperationResult, SetupCatalog, SetupJob, SetupStart, SetupStatus } from '@felan-ai/session-protocol';
+import type { HostSubscriptions as HostSubscriptionsResult, HostVoiceConnectParams, HostVoiceConnectResult, HostVoiceModelsResult, HostVoiceRouteParams, HostVoiceRouteResult, JsonValue, OperationParams, OperationResult, SetupCatalog, SetupJob, SetupStart, SetupStatus } from '@felan-ai/session-protocol';
 import type { InteractionBroker } from './broker.js';
 
 export interface HostConfiguration {
@@ -38,10 +38,18 @@ export interface HostSubscriptions {
   read(): Promise<HostSubscriptionsResult>;
 }
 
+/** Failures can be shown to clients: never include upstream response bodies, headers, or credentials in error messages. */
+export interface HostVoice {
+  models(signal?: AbortSignal): Promise<HostVoiceModelsResult>;
+  connect(params: HostVoiceConnectParams, signal?: AbortSignal): Promise<HostVoiceConnectResult>;
+  route(params: HostVoiceRouteParams, signal?: AbortSignal): Promise<HostVoiceRouteResult>;
+}
+
 export interface HostServices {
   readonly configuration: HostConfiguration;
   readonly setup: HostSetup;
   readonly subscriptions?: HostSubscriptions;
+  readonly voice?: HostVoice;
   prepareRoot?(request: { cwd: string; extensions?: readonly string[] }, caller: {
     recipient?: string; signal: AbortSignal;
   }): Promise<{ cwd: string; extensionPaths: readonly string[] }>;

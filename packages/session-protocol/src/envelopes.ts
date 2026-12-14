@@ -71,6 +71,8 @@ export function parseClientEnvelope(value: unknown): ClientEnvelope {
   if (parsed.op === 'remote.configure') parseRemoteConfigureParams(parsed.params);
   if (parsed.op === 'config.set' && Object.keys(parsed.params.values).length === 0) throw new ProtocolValidationError('invalid_request', 'Empty configuration update');
   if ((parsed.op === 'config.get' || parsed.op === 'config.set') && parsed.params.scope === 'session' && !parsed.session) throw new ProtocolValidationError('invalid_request', 'Session configuration requires a session');
+  if ((parsed.op === 'config.set' && parsed.params.scope !== 'global' && parsed.params.values.voice !== undefined)
+    || (parsed.op === 'sessions.create' && parsed.params.config?.voice !== undefined)) throw new ProtocolValidationError('invalid_request', 'Voice uses global configuration');
   return parsed;
 }
 

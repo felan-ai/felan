@@ -27,6 +27,7 @@ export const packagePaths = [
   'packages/ext-powerline',
   'packages/ext-session-title',
   'packages/ext-session-compaction',
+  'packages/voice',
   'apps/daemon',
   'apps/felan',
 ];

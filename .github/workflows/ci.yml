@@ -36,7 +36,7 @@ jobs:
             run: pnpm test -- --project @felan-ai/felan --reporter=default --reporter=github-actions
           - name: test packages
             os: ubuntu-latest
-            run: pnpm test -- --project '@felan-ai/ext-*' --project @felan-ai/agent-core --project @felan-ai/session-protocol --reporter=default --reporter=github-actions
+            run: pnpm test -- --project '@felan-ai/ext-*' --project @felan-ai/agent-core --project @felan-ai/session-protocol --project @felan-ai/voice --reporter=default --reporter=github-actions
           # Build compiles every workspace with the same sources and options as type-check.
           - name: packed install
             os: ubuntu-latest
@@ -54,7 +54,7 @@ jobs:
             run: scripts/test-isolated.sh pnpm test -- --project @felan-ai/felan --testTimeout=30000 --reporter=default --reporter=github-actions
           - name: test packages
             os: windows-latest
-            run: scripts/test-isolated.sh pnpm test -- --project '@felan-ai/ext-*' --project @felan-ai/agent-core --project @felan-ai/session-protocol --testTimeout=30000 --reporter=default --reporter=github-actions
+            run: scripts/test-isolated.sh pnpm test -- --project '@felan-ai/ext-*' --project @felan-ai/agent-core --project @felan-ai/session-protocol --project @felan-ai/voice --testTimeout=30000 --reporter=default --reporter=github-actions
           - name: packed install
             os: windows-latest
             run: scripts/test-isolated.sh bash -c 'pnpm check:licenses && pnpm pack:all && pnpm test:packed-bin && pnpm test:dist'
@@ -104,10 +104,42 @@ jobs:
           }
       - run: ${{ matrix.run }}
 
+  voice-native:
+    name: voice native (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    defaults:
+      run:
+        working-directory: packages/voice/native
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev cmake
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        id: rust
+        with:
+          toolchain: 1.100.1
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            packages/voice/native/target
+          key: voice-native-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('packages/voice/native/Cargo.lock') }}
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+        if: runner.os == 'Linux'
+      - run: cargo build --locked
+        if: runner.os == 'macOS'
+
   # Branch protection requires a single check named verify.
   verify:
     if: always()
-    needs: check
+    needs: [check, voice-native]
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.check.result }}" = success
+      - run: test "${{ needs.check.result }}" = success && test "${{ needs.voice-native.result }}" = success
