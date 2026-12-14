@@ -10,6 +10,7 @@ import { isClientKey } from './keybindings.js';
 
 const unsupported = 'This Felan daemon has no voice support. Update Felan.';
 const functionKeys = ['f8', 'f9', 'f10', 'f12'];
+const NATIVE_RESTART_MS = 30_000;
 const modelRef = (model: VoiceModel) => `${model.provider}/${model.id}`;
 
 export function voiceCompletions(prefix: string): AutocompleteItem[] {
@@ -60,6 +61,7 @@ export class TerminalVoice {
   private keyEvents = Promise.resolve();
   private closed = false;
   private statusError: string | undefined;
+  private nativeStartedAt = -Infinity;
   private segment = '';
 
   constructor(private readonly controller: TuiSessionController, private readonly agentDir: string,
@@ -83,6 +85,7 @@ export class TerminalVoice {
 
   async loadConfig(): Promise<void> {
     if (this.supported) await this.readConfig().catch(() => undefined);
+    this.keepNativeKey();
   }
 
   async submit(dialogs: TuiDialogHost, argument: string): Promise<boolean> {
@@ -194,6 +197,7 @@ export class TerminalVoice {
     if ((await this.controller.perform('config.set', { scope: 'global', values: { voice: config } })).outcome !== 'accepted') return false;
     this.config = config;
     this.controller.setNotice(nextCall ? 'Voice settings saved for the next call.' : 'Voice settings saved.');
+    this.keepNativeKey();
     return true;
   }
 
@@ -224,6 +228,18 @@ export class TerminalVoice {
     this.focusSession();
     engine.dispatch({ type: 'key', action });
     return engine;
+  }
+
+  /**
+   * The engine's native listener hears right Option, so the TUI keeps an engine running once the user has saved that key.
+   * The default key alone doesn't start one: that would run a voice process and ask for Accessibility for users who never use voice.
+   */
+  private keepNativeKey(): void {
+    if (this.closed || this.engine || this.ensuring || !this.supported || process.platform !== 'darwin' || this.config?.key !== 'right-option') return;
+    const now = performance.now();
+    if (now - this.nativeStartedAt < NATIVE_RESTART_MS) return;
+    this.nativeStartedAt = now;
+    void this.ensure().catch(error => this.reportError(error));
   }
 
   private queueKeyEvent(action: () => void | Promise<void>): void {
@@ -261,6 +277,7 @@ export class TerminalVoice {
       this.focusedSession = undefined;
       if (this.held?.engine === engine) this.held = undefined;
       if (this.segment) { this.segment = ''; this.requestRender(); }
+      this.keepNativeKey();
     });
     return engine;
   }

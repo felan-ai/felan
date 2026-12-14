@@ -61,6 +61,8 @@ choose another voice, key or model. Setup does not ask for API keys.
   Right Option only acts while Felan's terminal is focused. Felan takes priority
   over other dictation apps for that key on a best-effort basis. Grant your terminal
   app one-time access in System Settings → Privacy & Security → Accessibility.
+  After you choose Right Option in `/voice setup`, the TUI keeps Voice running
+  in the background so the key works without `/voice` first.
 - Change the key in `/voice setup`. For terminal shortcuts like `F8`, hold-to-talk
   requires the kitty keyboard protocol; otherwise, press once to start talking
   and again to stop. In tmux, add `set -g focus-events on` to `~/.tmux.conf` so

@@ -115,6 +115,42 @@ it('offers Right Option first on macOS, accepts its custom spelling, and does no
   expect(f.engine.dispatch).not.toHaveBeenCalled();
 });
 
+it('keeps an engine running for a saved Right Option key on macOS and restarts it at most every 30 s after a loss', async () => {
+  Object.defineProperty(process, 'platform', { value: 'darwin' });
+  const f = fixture({ config: { model: modelId, key: 'right-option' } });
+  const second = engineFixture();
+  f.ensure.mockResolvedValueOnce(f.engine).mockResolvedValueOnce(second.engine);
+  let clock = 0;
+  const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+  cleanups.push(async () => { now.mockRestore(); });
+  await f.voice.loadConfig();
+  await vi.waitFor(() => expect(f.ensure).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(f.write).toHaveBeenCalledWith('\x1b[?1004h'));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  clock = 30_000;
+  f.lose();
+  await vi.waitFor(() => expect(f.ensure).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(f.write.mock.calls.filter(([data]) => data === '\x1b[?1004h')).toHaveLength(2));
+  second.lose();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  expect(f.ensure).toHaveBeenCalledTimes(2);
+});
+
+it('does not start an engine for the default key or a saved terminal key', async () => {
+  Object.defineProperty(process, 'platform', { value: 'darwin' });
+  for (const saved of [undefined, { model: modelId }, config]) {
+    const f = fixture(saved ? { config: saved } : {});
+    await f.voice.loadConfig();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(f.ensure).not.toHaveBeenCalled();
+  }
+  Object.defineProperty(process, 'platform', { value: 'linux' });
+  const f = fixture({ config: { model: modelId, key: 'right-option' } });
+  await f.voice.loadConfig();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  expect(f.ensure).not.toHaveBeenCalled();
+});
+
 it('rejects Right Option as a custom key outside macOS', async () => {
   Object.defineProperty(process, 'platform', { value: 'linux' });
   const f = fixture();
