@@ -112,11 +112,23 @@ export interface VoiceSettings {
   readonly provider: string;
   readonly model: string;
   readonly voice?: string;
-  /** Terminal key name as pi-tui spells it, for example `f8`. */
+  /** `right-option` or a pi-tui terminal key name such as `f8`. */
   readonly key: string;
 }
 
-export const DEFAULT_VOICE_KEY = 'f8';
+export const PENDING_UPDATES_NOTICE = 'Session updates waiting. Start voice to hear them.';
+
+export function defaultVoiceKey(): 'right-option' | 'f8' {
+  return process.platform === 'darwin' ? 'right-option' : 'f8';
+}
+
+export function configuredVoiceKey(key: string | undefined): string {
+  return key && (key !== 'right-option' || process.platform === 'darwin') ? key : defaultVoiceKey();
+}
+
+export function voiceKeyLabel(key: string): string {
+  return key === 'right-option' ? 'right ⌥' : key.toUpperCase();
+}
 
 /** The global `voice` config value as stored through `config.set`. `model` is `<provider>/<id>`. */
 export interface VoiceConfigValue {
@@ -133,7 +145,7 @@ export function voiceSettingsFromConfig(config: VoiceConfigValue | undefined): V
     provider: config.model.slice(0, separator),
     model: config.model.slice(separator + 1),
     ...(config.voice ? { voice: config.voice } : {}),
-    key: config.key || DEFAULT_VOICE_KEY,
+    key: configuredVoiceKey(config.key),
   };
 }
 
@@ -168,13 +180,14 @@ export interface VoiceStatus {
  * Key gestures are recognized in the engine so every surface behaves the same.
  * `tap` is sent by terminals that cannot report key release.
  */
-export type VoiceKeyAction = 'down' | 'up' | 'tap';
+export type VoiceKeyAction = 'down' | 'up' | 'cancel' | 'tap';
 
 export type VoiceCommand =
   | { readonly type: 'key'; readonly action: VoiceKeyAction }
   | { readonly type: 'call.start' }
   | { readonly type: 'call.end' }
   | { readonly type: 'focus'; readonly session?: string }
+  | { readonly type: 'window'; readonly focused: boolean }
   | { readonly type: 'shutdown' };
 
 /** The running voice engine, local or reached through the control channel. */

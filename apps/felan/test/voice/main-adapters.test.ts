@@ -1,4 +1,4 @@
-import { VoiceHelperUnavailableError, type VoiceHelper, type VoiceHelperState } from '@felan-ai/voice-helper';
+import { VoiceHelperUnavailableError, type VoiceHelper, type VoiceHelperState } from '@felan-ai/voice';
 import { describe, expect, it, vi } from 'vitest';
 import { createAudioPeer } from '../../src/voice/audio.js';
 import { createVoiceBroker } from '../../src/voice/broker.js';

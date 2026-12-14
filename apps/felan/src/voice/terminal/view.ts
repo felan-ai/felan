@@ -1,7 +1,7 @@
 import type { Theme, ThemeColor } from '@earendil-works/pi-coding-agent';
 import { stripTerminalSequences, truncateToWidth, visibleWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import { uiText } from '../../client/ui.js';
-import { DEFAULT_VOICE_KEY, type VoiceSettings, type VoiceStatus } from '../contracts.js';
+import { defaultVoiceKey, voiceKeyLabel, type VoiceSettings, type VoiceStatus } from '../contracts.js';
 
 const sessionState = {
   waiting: { glyph: '●', color: 'warning', label: 'needs you' },
@@ -35,20 +35,22 @@ type Hint = readonly [key: string, label: string];
 function phasePresentation(status: VoiceStatus, kitty: boolean): {
   glyph: string; phrase: string; color: ThemeColor; glyphColor?: ThemeColor; rule?: ThemeColor; hints: Hint[];
 } {
-  const key = line(status.settings?.key ?? '').toUpperCase() || DEFAULT_VOICE_KEY.toUpperCase();
+  const keyName = line(status.settings?.key ?? '') || defaultVoiceKey();
+  const key = voiceKeyLabel(keyName);
+  const canHold = kitty || keyName === 'right-option';
   const doubleTap = `double-tap ${key}`;
   if (status.phase === 'connecting') return { glyph: '◌', phrase: 'Connecting…', color: 'muted', rule: 'dim', hints: [] };
   if (status.phase === 'speaking') return status.mode === 'call'
     ? { glyph: '◉', phrase: 'In a call · Felan is speaking', color: 'mdLink', hints: [['talk', 'to interrupt'], [doubleTap, 'end call']] }
     : { glyph: '◉', phrase: 'Felan is speaking', color: 'mdLink', hints: [[key, 'interrupt']] };
   if (status.phase === 'listening' && status.mode === 'push-to-talk') {
-    return { glyph: '◉', phrase: 'Listening', color: 'accent', hints: [kitty ? [`release ${key}`, 'send'] : [key, 'mute']] };
+    return { glyph: '◉', phrase: 'Listening', color: 'accent', hints: [canHold ? [`release ${key}`, 'send'] : [key, 'mute']] };
   }
   if (status.phase === 'listening' && status.mode === 'call') {
     return { glyph: '◉', phrase: 'In a call · listening', color: 'accent', hints: [[doubleTap, 'end call']] };
   }
   return { glyph: '○', phrase: 'Voice ready', color: 'text', glyphColor: 'dim', rule: 'border',
-    hints: [[key, kitty ? 'hold to talk' : 'press to talk'], [doubleTap, 'call']] };
+    hints: [[key, canHold ? 'hold to talk' : 'press to talk'], [doubleTap, 'call']] };
 }
 
 function footer(status: VoiceStatus, width: number, rows: number, kitty: boolean, theme: Theme): string[] {

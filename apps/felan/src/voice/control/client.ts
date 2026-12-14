@@ -2,7 +2,7 @@ import { createConnection } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { VoiceEngineHandle, VoiceStatus } from '../contracts.js';
 import { checkVoiceDirectory, isMissingListener, voiceEndpoint, voiceSocketStat } from './endpoint.js';
-import { commandFrame, HANDSHAKE_TIMEOUT_MS, HELLO, readHello, readStatus, receiveVoiceFrames, sendVoiceFrame, VOICE_BUILD } from './protocol.js';
+import { commandFrame, HANDSHAKE_TIMEOUT_MS, HELLO, readHello, readStatus, receiveVoiceFrames, sendVoiceFrame, supportsWindowCommands, VOICE_BUILD } from './protocol.js';
 
 const STALE_SHUTDOWN_MS = 5_000;
 
@@ -92,6 +92,7 @@ async function connectEngine(options: { agentDir: string; timeoutMs?: number }):
       if (!current) {
         current = status;
         clearTimeout(timer);
+        const windowCommands = supportsWindowCommands(hello.build);
         resolve({
           lost,
           build: hello.build,
@@ -101,6 +102,7 @@ async function connectEngine(options: { agentDir: string; timeoutMs?: number }):
             return () => { listeners.delete(listener); };
           },
           dispatch(command) {
+            if (!windowCommands && (command.type === 'window' || command.type === 'key' && command.action === 'cancel')) return;
             if (!socket.destroyed) sendVoiceFrame(socket, commandFrame(command));
           },
           close() { closing = true; socket.destroy(); return disconnected; },

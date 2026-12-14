@@ -9,6 +9,7 @@ import { voiceSettingsFromConfig, type VoiceEngineHandle } from './contracts.js'
 import { resolveVoiceSettings } from './settings.js';
 import { connectVoiceControl, serveVoiceControl, VoiceAlreadyRunningError, type RemoteVoiceEngine, type VoiceControlServer } from './control/index.js';
 import { createVoiceEngine } from './engine/index.js';
+import { createVoiceKeys } from './keys.js';
 import { createVoiceSessions, VOICE_INTERACTION_KINDS } from './sessions/index.js';
 
 const IDLE_TIMEOUT = 5 * 60_000;
@@ -82,7 +83,7 @@ export async function runVoice(options: RunVoiceOptions): Promise<number> {
       if (!engine) {
         const sessions = createVoiceSessions({ client: daemon });
         const local = engine = createVoiceEngine({ settings, loadSettings, sessions, broker: createVoiceBroker(daemon),
-          createPeer: createAudioPeer, ...(options.background ? { log } : {}) });
+          createPeer: createAudioPeer, keys: createVoiceKeys, ...(options.background ? { log } : {}) });
         try {
           control = await serveVoiceControl({ ...local, dispatch(command) {
             if (command.type === 'shutdown') stop();
@@ -100,27 +101,33 @@ export async function runVoice(options: RunVoiceOptions): Promise<number> {
       if (!control) {
         if (options.background) return 0;
         closeClient();
-        void remote?.lost.then(() => {
-          if (signal.aborted) return;
-          log('The voice engine stopped.');
-          stop();
-        });
       }
-      const handle = engine;
-      const start = () => {
+      const start = (handle: VoiceEngineHandle) => {
         if (options.focus !== undefined) handle.dispatch({ type: 'focus', session: options.focus });
         if (options.call) handle.dispatch({ type: 'call.start' });
       };
       if (control && options.background) {
-        start();
-        await waitInBackground(handle, control, signal, log);
+        start(engine);
+        await waitInBackground(engine, control, signal, log);
       } else {
+        // Even the terminal that owns the engine must join the server's per-connection focus tracking.
+        const handle = remote ??= await connectVoiceControl(controlTarget);
+        signal.throwIfAborted();
+        if (!handle) throw new Error('Could not connect to the voice control listener.');
+        void handle.lost.then(() => {
+          if (signal.aborted) return;
+          log('The voice engine stopped.');
+          stop();
+        });
         const { runVoiceTerminal } = await import('./terminal/index.js');
-        await runVoiceTerminal(handle, signal, start, { agentDir: controlTarget.agentDir });
+        await runVoiceTerminal(handle, signal, () => start(handle), { agentDir: controlTarget.agentDir });
       }
       return 0;
     } finally {
-      try { await engine?.close(); }
+      try {
+        try { if (remote !== engine) await remote?.close(); }
+        finally { await engine?.close(); }
+      }
       finally {
         try { await control?.close(); }
         finally { closeClient(); }

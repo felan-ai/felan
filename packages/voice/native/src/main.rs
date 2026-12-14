@@ -1,6 +1,9 @@
 mod audio;
 mod codex_audio;
 mod encoder;
+#[cfg(any(target_os = "macos", test))]
+mod key_press;
+mod keys;
 mod media;
 mod peer;
 mod peer_events;
@@ -17,6 +20,12 @@ use protocol::{Command, Event, PROTOCOL_VERSION, State, read_command};
 
 #[tokio::main(worker_threads = 2)]
 async fn main() -> Result<()> {
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|mode| mode == "keys")
+    {
+        return keys::run().await;
+    }
     let (events, mut rx) = mpsc::channel::<Event>(64);
     let writer = tokio::spawn(async move {
         let mut stdout = tokio::io::stdout();

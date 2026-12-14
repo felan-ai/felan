@@ -1,22 +1,24 @@
 import { isKeyRelease, isKeyRepeat, isKittyProtocolActive, matchesKey, parseKey, type AutocompleteItem, type KeyId } from '@earendil-works/pi-tui';
 import type { VoiceConfig, VoiceModel } from '@felan-ai/session-protocol';
-import { DEFAULT_VOICE_KEY, voiceSettingsFromConfig, type VoiceEngineHandle, type VoiceStatus } from '../voice/contracts.js';
+import { defaultVoiceKey, PENDING_UPDATES_NOTICE, voiceKeyLabel, voiceSettingsFromConfig, type VoiceEngineHandle, type VoiceStatus } from '../voice/contracts.js';
 import { connectVoiceControl, ensureVoiceEngine, type RemoteVoiceEngine } from '../voice/control/index.js';
 import { resolveVoiceSettings } from '../voice/settings.js';
+import { DISABLE_FOCUS_REPORTING, ENABLE_FOCUS_REPORTING, terminalFocus } from '../voice/terminal-focus.js';
 import type { TuiSessionController } from './controller.js';
 import type { TuiDialogHost } from './dialogs.js';
 import { isClientKey } from './keybindings.js';
 
 const unsupported = 'This Felan daemon has no voice support. Update Felan.';
-const keyChoices = [DEFAULT_VOICE_KEY, 'f9', 'f10', 'f12'];
+const functionKeys = ['f8', 'f9', 'f10', 'f12'];
 const modelRef = (model: VoiceModel) => `${model.provider}/${model.id}`;
 
 export function voiceCompletions(prefix: string): AutocompleteItem[] {
   return ['setup', 'stop'].filter(value => value.startsWith(prefix)).map(value => ({ value, label: value }));
 }
 
-function parseVoiceKey(value: string): KeyId | undefined {
+function parseVoiceKey(value: string): KeyId | 'right-option' | undefined {
   const key = value.trim().toLowerCase();
+  if (key === 'right-option') return process.platform === 'darwin' ? key : undefined;
   // A voice shortcut must not open the mic during ordinary typing or take away the way back to /voice setup.
   if (/^(?:shift\+)?(?:.|space)$/u.test(key) || ['enter', 'return', 'escape', 'esc', 'ctrl+m', 'ctrl+['].includes(key)) return;
   return isClientKey(key) ? key : undefined;
@@ -27,6 +29,8 @@ function keyIdentity(data: string): string | undefined {
 }
 
 function statusSegment(status: VoiceStatus): string {
+  // The TUI already shows its sessions, so only key notices such as a missing permission belong in its footer.
+  if (status.notice && status.notice !== PENDING_UPDATES_NOTICE) return status.notice;
   if (status.phase === 'off') return '';
   return `voice · ${status.phase === 'listening' && status.mode === 'push-to-talk' ? 'push to talk' : status.phase}`;
 }
@@ -59,7 +63,7 @@ export class TerminalVoice {
   private segment = '';
 
   constructor(private readonly controller: TuiSessionController, private readonly agentDir: string,
-    private readonly requestRender: () => void, control: TerminalVoiceControl = {}) {
+    private readonly requestRender: () => void, private readonly writeTerminal: (data: string) => void, control: TerminalVoiceControl = {}) {
     this.connectControl = control.connect ?? connectVoiceControl;
     this.ensureEngine = control.ensure ?? ensureVoiceEngine;
     this.engineArgs = control.args ?? [];
@@ -67,7 +71,9 @@ export class TerminalVoice {
   }
 
   get statusText(): string { return this.segment; }
-  private get key(): KeyId { return parseVoiceKey(this.config?.key ?? '') ?? DEFAULT_VOICE_KEY; }
+  private get key(): KeyId | 'right-option' {
+    return parseVoiceKey(this.config?.key ?? this.engine?.status().settings?.key ?? '') ?? defaultVoiceKey();
+  }
   private get supported(): boolean { return this.controller.client.capabilities?.operations.includes('host.voice.models') === true; }
 
   async connect(): Promise<void> {
@@ -101,19 +107,24 @@ export class TerminalVoice {
     return true;
   }
 
+  handleFocus(focused: boolean): void {
+    if (!this.closed) this.engine?.dispatch({ type: 'window', focused });
+  }
+
   handleInput(data: string, allowPress: boolean): boolean {
+    if (terminalFocus(data) !== undefined) return true;
     if (this.closed) return false;
     const held = this.held;
+    const key = this.key;
     if (isKeyRelease(data)) {
       if (held && (matchesKey(data, held.key) || held.identity !== undefined && keyIdentity(data) === held.identity)) {
         this.held = undefined;
         this.queueKeyEvent(() => { held.engine?.dispatch({ type: 'key', action: 'up' }); });
         return true;
       }
-      return allowPress && matchesKey(data, this.key);
+      return allowPress && key !== 'right-option' && matchesKey(data, key);
     }
-    const key = this.key;
-    if (!allowPress || !matchesKey(data, key)) return false;
+    if (!allowPress || key === 'right-option' || !matchesKey(data, key)) return false;
     if (isKeyRepeat(data) || held) return true;
     if (isKittyProtocolActive()) {
       const press: HeldVoiceKey = { key, identity: keyIdentity(data) };
@@ -130,7 +141,9 @@ export class TerminalVoice {
     this.closed = true;
     this.unsubscribeController(); this.unsubscribeStatus?.();
     const engine = this.engine; this.engine = undefined; this.segment = '';
-    await engine?.close();
+    if (engine) {
+      try { this.writeTerminal(DISABLE_FOCUS_REPORTING); } finally { await engine.close(); }
+    }
   }
 
   private async setup(dialogs: TuiDialogHost): Promise<boolean> {
@@ -156,7 +169,9 @@ export class TerminalVoice {
       { initialValue: selected === current.model ? current.voice ?? '' : '' });
     if (voice === undefined) return false;
     const initialKey = this.key;
-    let key = await dialogs.select('Voice key', [...keyChoices.map(value => ({ value, label: value === DEFAULT_VOICE_KEY ? 'F8 (default)' : value.toUpperCase() })),
+    const keyChoices = process.platform === 'darwin' ? ['right-option', ...functionKeys] : functionKeys;
+    let key = await dialogs.select('Voice key', [...keyChoices.map(value => ({ value, label: value === 'right-option' ? 'Right Option (⌥)'
+      : `${voiceKeyLabel(value)}${value === defaultVoiceKey() ? ' (default)' : ''}` })),
       { value: 'custom', label: 'Custom…' }], { initialValue: keyChoices.includes(initialKey) ? initialKey : 'custom' });
     if (key === 'custom') {
       let value = keyChoices.includes(initialKey) ? '' : initialKey;
@@ -234,14 +249,18 @@ export class TerminalVoice {
     if (!engine) return;
     if (this.closed) { await engine.close(); return; }
     this.engine = engine;
+    this.handleFocus(true);
+    this.writeTerminal(ENABLE_FOCUS_REPORTING);
     const unsubscribe = this.unsubscribeStatus = engine.onStatus(status => this.updateStatus(status));
     this.updateStatus(engine.status());
     void engine.lost.then(() => {
       if (this.engine !== engine) return;
       unsubscribe();
       this.engine = undefined;
+      this.writeTerminal(DISABLE_FOCUS_REPORTING);
       this.focusedSession = undefined;
       if (this.held?.engine === engine) this.held = undefined;
+      if (this.segment) { this.segment = ''; this.requestRender(); }
     });
     return engine;
   }

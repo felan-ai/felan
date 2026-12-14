@@ -1,25 +1,16 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
-import { readLines } from './lines.js';
+import { READY_TIMEOUT_MS, spawnVoiceHelper, subscribe, type VoiceHelperProcess } from './helper-process.js';
 import {
-  MAX_DEVICE_ID_BYTES, MAX_LINE_BYTES, MAX_MESSAGE_BYTES, PROTOCOL_VERSION, parseHelperEvent, withinBytes,
+  MAX_DEVICE_ID_BYTES, MAX_MESSAGE_BYTES, PROTOCOL_VERSION, parseHelperEvent, withinBytes,
   type Command, type HelperEvent, type VoiceHelperDevices, type VoiceHelperState,
 } from './protocol.js';
 
-export type { VoiceHelperDevice, VoiceHelperState } from './protocol.js';
+export { resolveVoiceHelperBinary, VoiceHelperUnavailableError } from './helper-process.js';
+export { startVoiceKeyMonitor, type VoiceKeyMonitor } from './key-monitor.js';
+export type { VoiceHelperDevice, VoiceHelperState, VoiceKeyAction, VoiceKeyMonitorStatus } from './protocol.js';
 
-const READY_TIMEOUT_MS = 5_000;
 const COMMAND_TIMEOUT_MS = 5_000;
 const OFFER_TIMEOUT_MS = 15_000;
 const CONNECT_TIMEOUT_MS = 15_000;
-const SHUTDOWN_TIMEOUT_MS = 2_000;
-const KILL_TIMEOUT_MS = 1_000;
-const MAX_LOG_LINE_BYTES = 8 * 1024;
-
-export class VoiceHelperUnavailableError extends Error {
-  override name = 'VoiceHelperUnavailableError';
-}
 
 export interface VoiceHelper {
   listDevices(): Promise<VoiceHelperDevices>;
@@ -35,28 +26,13 @@ export interface VoiceHelper {
   close(): Promise<void>;
 }
 
-function bundledBinary(platform: string, arch: string): string | undefined {
-  if (!/^[a-z0-9]+$/u.test(platform) || !/^[a-z0-9]+$/u.test(arch)) return undefined;
-  const filename = platform === 'win32' ? 'felan-voice-helper.exe' : 'felan-voice-helper';
-  const path = join(import.meta.dirname, '..', 'bin', `${platform}-${arch}`, filename);
-  return existsSync(path) ? path : undefined;
-}
-
-export function resolveVoiceHelperBinary(platform: string = process.platform, arch: string = process.arch): string | undefined {
-  return process.env.FELAN_VOICE_HELPER || bundledBinary(platform, arch);
-}
-
 export async function startVoiceHelper(options?: {
   binaryPath?: string;
   env?: NodeJS.ProcessEnv;
   onLog?: (line: string) => void;
 }): Promise<VoiceHelper> {
   const env = { ...process.env, ...options?.env };
-  const binary = options?.binaryPath ?? (env.FELAN_VOICE_HELPER || bundledBinary(process.platform, process.arch));
-  if (!binary) throw new VoiceHelperUnavailableError(`No Felan voice helper for ${process.platform}-${process.arch}`);
-
-  const child = spawn(binary, [], { env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
-  const helper = new NativeVoiceHelper(child, options?.onLog);
+  const helper = new NativeVoiceHelper(options?.binaryPath, env, options?.onLog);
   try {
     await helper.waitUntilReady();
     return helper;
@@ -80,11 +56,6 @@ function replySlot<T = undefined>(name: string): ReplySlot<T> {
   return { name };
 }
 
-function subscribe<T>(listeners: Set<(value: T) => void>, listener: (value: T) => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
-
 class NativeVoiceHelper implements VoiceHelper {
   private readonly replies = {
     ready: replySlot('ready'),
@@ -96,35 +67,18 @@ class NativeVoiceHelper implements VoiceHelper {
   private readonly eventListeners = new Set<(event: unknown) => void>();
   private readonly stateListeners = new Set<(state: VoiceHelperState) => void>();
   private readonly playbackListeners = new Set<(active: boolean) => void>();
-  private readonly exited: Promise<void>;
+  private readonly process: VoiceHelperProcess;
   private ready = false;
   private state: VoiceHelperState | undefined;
   private failure: Error | undefined;
   private closing: Promise<void> | undefined;
 
-  constructor(private readonly child: ChildProcessWithoutNullStreams, onLog?: (line: string) => void) {
-    this.exited = new Promise((resolve) => child.once('close', () => resolve()));
-    child.once('exit', (code, signal) => this.abort(new Error(`Felan voice helper exited (${signal ?? code ?? 'unknown'})`)));
-    child.on('error', (error: NodeJS.ErrnoException) => this.abort(error.code === 'ENOENT'
-      ? new VoiceHelperUnavailableError('Felan voice helper executable was not found', { cause: error })
-      : error));
-    child.stdin.on('error', () => this.abort(new Error('Felan voice helper input closed')));
-    child.stdout.on('error', () => this.abort(new Error('Felan voice helper output closed')));
-    child.stderr.on('error', () => {});
-    const decoder = new TextDecoder('utf-8', { fatal: true });
-    readLines(child.stdout, MAX_LINE_BYTES, (line) => {
-      if (this.failure) return;
-      let event: HelperEvent;
-      try {
-        event = parseHelperEvent(decoder.decode(line));
-      } catch {
-        this.abort(new Error('Invalid Felan voice helper event'));
-        return;
-      }
-      this.receive(event);
-    }, () => this.abort(new Error('Felan voice helper emitted an oversized event')));
-    if (onLog) readLines(child.stderr, MAX_LOG_LINE_BYTES, (line) => onLog(line.toString('utf8').replace(/\r$/u, '')));
-    else child.stderr.resume();
+  constructor(binaryPath: string | undefined, env: NodeJS.ProcessEnv, onLog?: (line: string) => void) {
+    this.process = spawnVoiceHelper({
+      args: [], binaryPath, env, parse: parseHelperEvent,
+      receive: (event) => this.receive(event), abort: (error) => this.abort(error),
+      ...(onLog ? { onLog } : {}),
+    });
   }
 
   waitUntilReady(): Promise<void> {
@@ -220,14 +174,7 @@ class NativeVoiceHelper implements VoiceHelper {
 
   private write(command: Command): void {
     if (this.failure) throw this.failure;
-    const input = this.child.stdin;
-    const line = `${JSON.stringify(command)}\n`;
-    if (!input.writable || input.writableLength + Buffer.byteLength(line) > MAX_LINE_BYTES) {
-      const error = new Error('Felan voice helper input is unavailable or backpressured');
-      this.abort(error);
-      throw error;
-    }
-    input.write(line);
+    this.process.write(command);
   }
 
   private receive(event: HelperEvent): void {
@@ -278,35 +225,12 @@ class NativeVoiceHelper implements VoiceHelper {
   private terminate(error: Error, state: VoiceHelperState, graceful: boolean): Promise<void> {
     if (this.closing) return this.closing;
     this.failure = error;
-    this.closing = this.reap(graceful);
+    this.closing = this.process.close(graceful);
     this.rejectPending(error);
     this.emitState(state);
     this.eventListeners.clear();
     this.stateListeners.clear();
     this.playbackListeners.clear();
     return this.closing;
-  }
-
-  private async reap(graceful: boolean): Promise<void> {
-    if (graceful && this.child.stdin.writable) {
-      this.child.stdin.end(`${JSON.stringify({ type: 'shutdown' })}\n`);
-      if (await this.waitForExit(SHUTDOWN_TIMEOUT_MS)) return;
-    }
-    if (this.child.pid !== undefined) this.child.kill();
-    if (await this.waitForExit(KILL_TIMEOUT_MS)) return;
-    if (this.child.pid !== undefined) this.child.kill('SIGKILL');
-    if (!await this.waitForExit(KILL_TIMEOUT_MS)) throw new Error('Felan voice helper did not exit after being killed');
-  }
-
-  private async waitForExit(milliseconds: number): Promise<boolean> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      return await Promise.race([
-        this.exited.then(() => true),
-        new Promise<false>((resolve) => { timer = setTimeout(resolve, milliseconds, false); }),
-      ]);
-    } finally {
-      clearTimeout(timer);
-    }
   }
 }

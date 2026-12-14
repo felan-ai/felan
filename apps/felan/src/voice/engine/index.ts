@@ -1,6 +1,8 @@
-import type {
-  AudioPeer, VoiceAnnouncement, VoiceBroker, VoiceCommand, VoiceEngineHandle, VoiceKeyAction, VoiceSessions, VoiceSettings, VoiceStatus,
+import {
+  PENDING_UPDATES_NOTICE, voiceKeyLabel, type AudioPeer, type VoiceAnnouncement, type VoiceBroker, type VoiceCommand, type VoiceEngineHandle,
+  type VoiceKeyAction, type VoiceSessions, type VoiceSettings, type VoiceStatus,
 } from '../contracts.js';
+import type { VoiceKeyMonitor, VoiceKeyMonitorStatus } from '../keys.js';
 import { Captions } from './captions.js';
 import { Delegations } from './delegation.js';
 import { holding, initialGesture, keyGesture, resetGesture } from './gesture.js';
@@ -15,6 +17,7 @@ export interface VoiceEngineOptions {
   readonly sessions: VoiceSessions;
   readonly broker: VoiceBroker;
   readonly createPeer: () => AudioPeer | Promise<AudioPeer>;
+  readonly keys?: () => VoiceKeyMonitor | Promise<VoiceKeyMonitor>;
   readonly now?: () => number;
   readonly timers?: VoiceEngineTimers;
   readonly log?: (line: string) => void;
@@ -23,6 +26,7 @@ export interface VoiceEngineOptions {
 const WARM_MS = 60_000;
 const CONNECT_MS = 45_000;
 const DROPPED = 'Voice connection dropped';
+const KEY_PERMISSION = 'Right Option needs Accessibility access for your terminal app: System Settings → Privacy & Security → Accessibility.';
 const MAX_ANNOUNCEMENTS = 32;
 const RECENT_DELIVERIES = 256;
 const CONTEXT_CHUNK_BYTES = 500;
@@ -42,7 +46,7 @@ type Attempt = {
 };
 
 export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandle {
-  const { loadSettings, sessions, broker, createPeer, timers = systemTimers, now = () => performance.now(), log } = options;
+  const { loadSettings, sessions, broker, createPeer, keys, timers = systemTimers, now = () => performance.now(), log } = options;
   const captions = new Captions();
   const listeners = new Set<(status: VoiceStatus) => void>();
   const pendingAnnouncements = new Map<string, VoiceAnnouncement>();
@@ -58,6 +62,14 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
   let gesture = initialGesture;
   let showKeyHint = false;
   let error: string | undefined;
+  let windowFocused = false;
+  let nativeGesture = false;
+  let monitor: VoiceKeyMonitor | undefined;
+  let wantsMonitor = false;
+  let monitorGeneration = 0;
+  let monitorTask = Promise.resolve();
+  let keyNotice: string | undefined;
+  let keyError: string | undefined;
   let warmTimer: Timer | undefined;
   let hintTimer: Timer | undefined;
   let statusTimer: Timer | undefined;
@@ -73,6 +85,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     error = errorMessage(cause);
     changed();
   });
+  configureMonitor(settings.key === 'right-option');
 
   return {
     status,
@@ -85,14 +98,15 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
   };
 
   function status(): VoiceStatus {
-    const statusNotice = !active?.ready && pendingAnnouncements.size ? 'Session updates waiting. Start voice to hear them.'
-      : showKeyHint && settings ? `Hold ${settings.key.toUpperCase()} to talk · double-tap for a call` : undefined;
+    const statusNotice = keyNotice ?? (!active?.ready && pendingAnnouncements.size ? PENDING_UPDATES_NOTICE
+      : showKeyHint && settings ? `Hold ${voiceKeyLabel(settings.key)} to talk · double-tap for a call` : undefined);
+    const statusError = error ?? keyError;
     return {
       phase: !active ? 'off' : !active.ready ? 'connecting' : active.speech.speaking ? 'speaking' : 'listening',
       mode: inCall ? 'call' : holding(gesture) ? 'push-to-talk' : 'idle',
       micMuted: active?.micMuted !== false,
       ...(settings ? { settings } : {}), ...(focus !== undefined ? { focus } : {}), sessions: summaries, captions: captions.entries,
-      ...(statusNotice ? { notice: statusNotice } : {}), ...(error ? { error } : {}),
+      ...(statusNotice ? { notice: statusNotice } : {}), ...(statusError ? { error: statusError } : {}),
     };
   }
 
@@ -111,7 +125,13 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     switch (command.type) {
       case 'call.start': startCall(); break;
       case 'call.end': end(); break;
-      case 'key': key(command.action); break;
+      case 'key': nativeGesture = false; key(command.action); break;
+      case 'window':
+        if (windowFocused === command.focused) break;
+        windowFocused = command.focused;
+        if (!windowFocused) cancelNativeGesture();
+        if (monitor) armMonitor(monitor);
+        break;
       case 'focus':
         sessions.setFocus(command.session);
         focus = sessions.focus();
@@ -122,6 +142,60 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
         void close().catch(() => log?.('Could not shut down voice'));
         break;
     }
+  }
+
+  function configureMonitor(rightOption: boolean): void {
+    const enabled = rightOption && process.platform === 'darwin' && keys !== undefined;
+    if (enabled === wantsMonitor) return;
+    wantsMonitor = enabled;
+    const generation = ++monitorGeneration;
+    const previous = monitor;
+    monitor = undefined;
+    keyNotice = keyError = undefined;
+    cancelNativeGesture();
+    monitorTask = monitorTask.then(async () => {
+      if (previous) await previous.close();
+      if (!enabled || generation !== monitorGeneration || !keys) return;
+      const current = await keys();
+      if (generation !== monitorGeneration) { await current.close(); return; }
+      monitor = current;
+      current.onKey(action => {
+        if (monitor !== current || !windowFocused) return;
+        nativeGesture = action !== 'cancel';
+        key(action);
+      });
+      current.onStatus(status => { if (monitor === current) updateKeyStatus(status); });
+      if (current.status) updateKeyStatus(current.status);
+      armMonitor(current);
+    }).catch((cause: unknown) => {
+      if (enabled && generation === monitorGeneration) keyFailure(cause);
+      else log?.('Could not close the voice key monitor');
+    });
+  }
+
+  function armMonitor(current: VoiceKeyMonitor): void {
+    try { current.arm(windowFocused); } catch (cause) { keyFailure(cause); }
+  }
+
+  function cancelNativeGesture(): void {
+    if (!nativeGesture) return;
+    nativeGesture = false;
+    key('cancel');
+  }
+
+  function keyFailure(cause: unknown): void {
+    updateKeyStatus({ available: false, reason: 'failed', message: cause instanceof Error ? cause.message : String(cause) });
+  }
+
+  function updateKeyStatus(status: VoiceKeyMonitorStatus): void {
+    keyNotice = undefined;
+    keyError = undefined;
+    if (!status.available) {
+      cancelNativeGesture();
+      if (status.reason === 'permission') keyNotice = KEY_PERMISSION;
+      else if (status.reason === 'failed') keyError = `Right Option monitor failed: ${safeLine(status.message, 400) || 'Unknown error'}`;
+    }
+    changed();
   }
 
   function key(action: VoiceKeyAction): void {
@@ -185,6 +259,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
       const current = loadSettings ? await loadSettings() : settings;
       if (active !== attempt) return;
       settings = current;
+      configureMonitor(current?.key === 'right-option');
       if (!current) {
         fail(attempt, 'Choose a voice model with /voice setup.');
         return;
@@ -375,11 +450,12 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     for (const dispose of unsubscribe) dispose();
     pendingAnnouncements.clear();
     clear(statusTimer);
+    configureMonitor(false);
     end();
     const stopped = status();
     const subscribed = [...listeners];
     listeners.clear();
-    shutdown = Promise.all([closing, Promise.resolve().then(() => sessions.close())]).then(() => {});
+    shutdown = Promise.all([closing, monitorTask, Promise.resolve().then(() => sessions.close())]).then(() => {});
     for (const listener of subscribed) listener(stopped);
     return shutdown;
   }

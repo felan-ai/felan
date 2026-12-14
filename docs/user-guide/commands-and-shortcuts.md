@@ -56,10 +56,15 @@ choose another voice, key or model. Setup does not ask for API keys.
 
 - Run `/voice` to start a call for the current session and `/voice stop` to end it.
   Closing the TUI leaves the call running.
-- Hold the voice key to talk or double-tap it for a call. The default is `F8`.
-  Hold-to-talk requires a terminal with the kitty keyboard protocol; otherwise,
-  press once to start talking and again to stop. On Mac keyboards, `F8` is a
-  media key by default; hold `Fn` to send `F8`.
+- With Voice running, hold the voice key to talk or double-tap it for a call.
+  The default is right Option (`right ⌥`) on macOS and `F8` on Linux and Windows.
+  Right Option only acts while Felan's terminal is focused. Felan takes priority
+  over other dictation apps for that key on a best-effort basis. Grant your terminal
+  app one-time access in System Settings → Privacy & Security → Accessibility.
+- Change the key in `/voice setup`. For terminal shortcuts like `F8`, hold-to-talk
+  requires the kitty keyboard protocol; otherwise, press once to start talking
+  and again to stop. In tmux, add `set -g focus-events on` to `~/.tmux.conf` so
+  Felan receives focus changes.
 - Run `felan voice [--background] [--call] [--focus <id>]` for the standalone
   voice client. Use `--background` to run without the voice screen, `--call`
   to start a call immediately, and `--focus <id>` to select a Felan session.

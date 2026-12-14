@@ -9,7 +9,9 @@ export const HANDSHAKE_TIMEOUT_MS = 10_000;
 /** Client hello. Engines answer with their build so clients can replace one left over from an earlier install or rebuild. */
 export const HELLO = encodeVoiceFrame({ type: 'hello', protocol: 1 });
 // Packed npm files share a fixed mtime, so the version tells installs apart and the mtime tells local rebuilds apart.
-export const VOICE_BUILD = `${FELAN_VERSION}+${Math.trunc(statSync(fileURLToPath(import.meta.url)).mtimeMs)}`;
+const WINDOW_COMMANDS = '-window';
+export const VOICE_BUILD = `${FELAN_VERSION}+${Math.trunc(statSync(fileURLToPath(import.meta.url)).mtimeMs)}${WINDOW_COMMANDS}`;
+export const supportsWindowCommands = (build: string | undefined) => build?.endsWith(WINDOW_COMMANDS) === true;
 export const engineHello = (build: string) => encodeVoiceFrame({ type: 'hello', protocol: 1, build });
 
 function fields(value: unknown, ...keys: string[]): value is Record<string, unknown> {
@@ -28,12 +30,15 @@ export function readHello(value: unknown): { build?: string } | undefined {
 }
 
 function isVoiceCommand(value: unknown): value is VoiceCommand {
-  if (!fields(value, 'type', 'action', 'session')) return false;
+  if (!fields(value, 'type', 'action', 'session', 'focused')) return false;
   switch (value.type) {
     case 'key':
-      return fields(value, 'type', 'action') && (value.action === 'down' || value.action === 'up' || value.action === 'tap');
+      return fields(value, 'type', 'action')
+        && (value.action === 'down' || value.action === 'up' || value.action === 'tap' || value.action === 'cancel');
     case 'focus':
       return fields(value, 'type', 'session') && optionalString(value.session);
+    case 'window':
+      return fields(value, 'type', 'focused') && typeof value.focused === 'boolean';
     case 'call.start':
     case 'call.end':
     case 'shutdown':

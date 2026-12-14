@@ -21,6 +21,10 @@ sonora = { version = "=0.2.0", default-features = false }
 tokio = { version = "=1.54.1", features = ["io-std", "io-util", "macros", "rt-multi-thread", "sync", "time"] }
 webrtc = "=0.21.1"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["CFDate", "CFDictionary", "CFMachPort", "CFNumber", "CFRunLoop", "CFString"] }
+objc2-core-graphics = { version = "=0.3.2", default-features = false, features = ["CGEvent", "CGEventTypes"] }
+
 [profile.release]
 strip = true
 lto = "thin"

@@ -99,7 +99,8 @@ describe('voice control channel', () => {
     expect(updates).toHaveBeenCalledTimes(1);
 
     const commands: VoiceCommand[] = [
-      { type: 'key', action: 'down' }, { type: 'key', action: 'up' }, { type: 'key', action: 'tap' },
+      { type: 'key', action: 'down' }, { type: 'key', action: 'up' }, { type: 'key', action: 'tap' }, { type: 'key', action: 'cancel' },
+      { type: 'window', focused: true }, { type: 'window', focused: false },
       { type: 'call.start' }, { type: 'call.end' }, { type: 'focus', session: 'one' }, { type: 'focus' }, { type: 'shutdown' },
     ];
     for (const command of commands) client.dispatch(command);
@@ -133,6 +134,43 @@ describe('voice control channel', () => {
     expect(f.engine.close).not.toHaveBeenCalled();
   });
 
+  it('only forwards aggregate window focus changes across clients and disconnects', async () => {
+    const f = await fixture();
+    const server = await f.serve();
+    const first = await f.connect();
+    const second = await f.connect();
+    const dispatch = vi.mocked(f.engine.dispatch);
+    const focused = { type: 'window', focused: true } as const;
+    const blurred = { type: 'window', focused: false } as const;
+    const changes = () => dispatch.mock.calls.map(([command]) => command).filter(command => command.type === 'window');
+
+    async function report(client: VoiceEngineHandle, ...states: boolean[]) {
+      for (const state of states) client.dispatch(state ? focused : blurred);
+      const marker = { type: 'focus', session: String(dispatch.mock.calls.length) } as const;
+      client.dispatch(marker);
+      await waitFor(() => expect(dispatch).toHaveBeenLastCalledWith(marker));
+    }
+
+    expect(dispatch).not.toHaveBeenCalled();
+    await report(first, false, true, true);
+    await report(second, true, true);
+    await report(first, false, false);
+    expect(changes()).toEqual([focused]);
+
+    await report(second, false, false);
+    expect(changes()).toEqual([focused, blurred]);
+
+    await report(first, true);
+    await report(second, true);
+    await first.close();
+    await waitFor(() => expect(server.clients()).toBe(1));
+    expect(changes()).toEqual([focused, blurred, focused]);
+
+    await second.close();
+    await waitFor(() => expect(server.clients()).toBe(0));
+    expect(changes()).toEqual([focused, blurred, focused, blurred]);
+  });
+
   it.each(['close', 'invalid frame'])('releases a held key once on disconnect by %s', async reason => {
     const f = await fixture();
     const server = await f.serve();
@@ -155,6 +193,7 @@ describe('voice control channel', () => {
 
   it.each([
     { name: 'releasing the key', actions: ['down', 'up'] },
+    { name: 'cancelling the key', actions: ['down', 'cancel'] },
     { name: 'tapping the key', actions: ['tap'] },
   ] as const)('does not send a key up on disconnect after $name', async ({ actions }) => {
     const f = await fixture();
@@ -199,8 +238,12 @@ describe('voice control channel', () => {
     f.update({ ...INITIAL, phase: 'listening', mode: 'call', micMuted: false });
     const inCall = await connectVoiceControl({ agentDir: f.agentDir });
     expect(inCall?.build).toBe('older');
+    inCall?.dispatch({ type: 'window', focused: true });
+    inCall?.dispatch({ type: 'key', action: 'cancel' });
+    inCall?.dispatch({ type: 'focus', session: 'older-session' });
+    await vi.waitFor(() => expect(f.engine.dispatch).toHaveBeenCalledExactlyOnceWith({ type: 'focus', session: 'older-session' }));
     await inCall?.close();
-    expect(f.engine.dispatch).not.toHaveBeenCalled();
+    vi.mocked(f.engine.dispatch).mockClear();
 
     f.update(INITIAL);
     expect(await connectVoiceControl({ agentDir: f.agentDir })).toBeUndefined();
@@ -286,6 +329,9 @@ describe('voice control channel', () => {
     { title: 'unknown command', hello: true, frame: '{"type":"command","command":{"type":"other"}}\n' },
     { title: 'extra command field', hello: true, frame: '{"type":"command","command":{"type":"call.end","session":"one"}}\n' },
     { title: 'invalid command field', hello: true, frame: '{"type":"command","command":{"type":"key","action":false}}\n' },
+    { title: 'missing window focus', hello: true, frame: '{"type":"command","command":{"type":"window"}}\n' },
+    { title: 'non-boolean window focus', hello: true, frame: '{"type":"command","command":{"type":"window","focused":"true"}}\n' },
+    { title: 'extra window field', hello: true, frame: '{"type":"command","command":{"type":"window","focused":true,"session":"one"}}\n' },
     { title: 'oversized unterminated frame', hello: true, frame: Buffer.alloc(256 * 1024, 'x') },
   ])('disconnects only the client with $title', async ({ hello, frame }) => {
     const f = await fixture();

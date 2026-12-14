@@ -24,9 +24,11 @@ const f8 = '\x1b[19~';
 const f8Repeat = '\x1b[19;1:2~';
 const f8Release = '\x1b[19;1:3~';
 const openBrowser = vi.fn(async () => undefined);
+const platform = process.platform;
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
+  Object.defineProperty(process, 'platform', { value: platform });
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
   setKittyProtocolActive(false);
 });
@@ -65,14 +67,15 @@ function fixture(options: { config?: VoiceConfig; model?: VoiceModel; supported?
   const connect = vi.fn(async () => options.connected ? engine : undefined);
   const ensure = vi.fn(async (_options: Parameters<typeof ensureVoiceEngine>[0]): Promise<RemoteVoiceEngine> => engine);
   const render = vi.fn();
-  const voice = new TerminalVoice(controller, '/fixture', render, { connect, ensure, ...options.args ? { args: options.args } : {} });
+  const write = vi.fn();
+  const voice = new TerminalVoice(controller, '/fixture', render, write, { connect, ensure, ...options.args ? { args: options.args } : {} });
   const dialogs = { input: vi.fn<TuiDialogHost['input']>(async () => undefined), select: vi.fn<TuiDialogHost['select']>(async () => undefined),
     confirm: vi.fn<TuiDialogHost['confirm']>(async () => false) };
   const submit = (text: string) => submitTuiInput(controller, dialogs, text, { cwd: '/fixture', exit() {}, openBrowser, voice });
   const select = (...values: (string | undefined)[]) => { for (const value of values) dialogs.select.mockResolvedValueOnce(value); };
   const saves = () => request.mock.calls.filter(([op]) => op === 'config.set');
   cleanups.push(async () => { await voice.close(); await controller.dispose(); });
-  return { controller, session, engine, update, lose, connect, ensure, render, voice, dialogs, submit, select, saves, request };
+  return { controller, session, engine, update, lose, connect, ensure, render, write, voice, dialogs, submit, select, saves, request };
 }
 
 it('advertises /voice and completes setup and stop', async () => {
@@ -83,6 +86,7 @@ it('advertises /voice and completes setup and stop', async () => {
 });
 
 it('saves setup globally without starting voice, using provider defaults', async () => {
+  Object.defineProperty(process, 'platform', { value: 'linux' });
   const f = fixture();
   f.select(modelId, '', 'f8');
   expect(await f.submit('/voice setup')).toBe(true);
@@ -92,6 +96,33 @@ it('saves setup globally without starting voice, using provider defaults', async
   expect(f.dialogs.select.mock.calls[2]?.[1].map(item => item.label)).toEqual(['F8 (default)', 'F9', 'F10', 'F12', 'Custom…']);
   expect(f.saves()).toEqual([['config.set', { scope: 'global', values: { voice: config } }, {}]]);
   expect(f.ensure).not.toHaveBeenCalled();
+});
+
+it('offers Right Option first on macOS, accepts its custom spelling, and does not match it as terminal input', async () => {
+  Object.defineProperty(process, 'platform', { value: 'darwin' });
+  const f = fixture({ connected: {} });
+  await f.voice.connect();
+  f.select(modelId, '', 'custom');
+  f.dialogs.input.mockResolvedValueOnce(' Right-Option ');
+  expect(await f.submit('/voice setup')).toBe(true);
+  expect(f.dialogs.select.mock.calls[2]).toEqual(['Voice key', [
+    { value: 'right-option', label: 'Right Option (⌥)' }, { value: 'f8', label: 'F8' }, { value: 'f9', label: 'F9' },
+    { value: 'f10', label: 'F10' }, { value: 'f12', label: 'F12' }, { value: 'custom', label: 'Custom…' },
+  ], { initialValue: 'right-option' }]);
+  expect(f.saves()[0]?.[1]).toMatchObject({ values: { voice: { key: 'right-option' } } });
+  f.engine.dispatch.mockClear();
+  for (const data of [f8, f8Release, 'é', 'right-option']) expect(f.voice.handleInput(data, true)).toBe(false);
+  expect(f.engine.dispatch).not.toHaveBeenCalled();
+});
+
+it('rejects Right Option as a custom key outside macOS', async () => {
+  Object.defineProperty(process, 'platform', { value: 'linux' });
+  const f = fixture();
+  f.select(modelId, '', 'custom');
+  f.dialogs.input.mockResolvedValueOnce('right-option').mockResolvedValueOnce('f9');
+  expect(await f.submit('/voice setup')).toBe(true);
+  expect(f.dialogs.input).toHaveBeenCalledTimes(2);
+  expect(f.saves()[0]?.[1]).toMatchObject({ values: { voice: { key: 'f9' } } });
 });
 
 it('keeps setup open on an unavailable login and never asks for credentials', async () => {
@@ -125,7 +156,7 @@ it('starts the first /voice with an available model without setup', async () => 
   expect(f.dialogs.select).not.toHaveBeenCalled();
   expect(f.saves()).toHaveLength(0);
   expect(f.ensure).toHaveBeenCalledOnce();
-  expect(f.engine.dispatch.mock.calls).toEqual([[{ type: 'focus', session: 'session' }], [{ type: 'call.start' }]]);
+  expect(f.engine.dispatch.mock.calls.flat()).toEqual([{ type: 'window', focused: true }, { type: 'focus', session: 'session' }, { type: 'call.start' }]);
 });
 
 it('explains why /voice cannot start when no model is available', async () => {
@@ -141,7 +172,7 @@ it('focuses and starts /voice with a saved model without opening setup', async (
   expect(await f.submit('/voice')).toBe(true);
   expect(f.dialogs.select).not.toHaveBeenCalled();
   expect(f.ensure).toHaveBeenCalledExactlyOnceWith({ agentDir: '/fixture' });
-  expect(f.engine.dispatch.mock.calls).toEqual([[{ type: 'focus', session: 'session' }], [{ type: 'call.start' }]]);
+  expect(f.engine.dispatch.mock.calls.flat()).toEqual([{ type: 'window', focused: true }, { type: 'focus', session: 'session' }, { type: 'call.start' }]);
 });
 
 it('requires confirmation to change the model or voice during a call', async () => {
@@ -162,7 +193,7 @@ it('requires confirmation to change the model or voice during a call', async () 
 it('stops an existing call without spawning and reports when there is no call', async () => {
   const f = fixture({ connected: { phase: 'speaking', mode: 'call' } });
   expect(await f.submit('/voice stop')).toBe(true);
-  expect(f.engine.dispatch).toHaveBeenCalledExactlyOnceWith({ type: 'call.end' });
+  expect(f.engine.dispatch.mock.calls.flat()).toEqual([{ type: 'window', focused: true }, { type: 'call.end' }]);
   f.update({ phase: 'off', mode: 'idle' });
   expect(await f.submit('/voice stop')).toBe(false);
   expect(f.controller.notice).toBe('No voice call is running.');
@@ -186,7 +217,7 @@ it('forwards all Kitty presses and releases in order even before the engine conn
   expect(f.engine.dispatch).not.toHaveBeenCalled();
   ready.resolve(f.engine);
   await released.promise;
-  expect(f.engine.dispatch.mock.calls).toEqual([[{ type: 'focus', session: 'session' }], [{ type: 'key', action: 'down' }], [{ type: 'key', action: 'up' }],
+  expect(f.engine.dispatch.mock.calls).toEqual([[{ type: 'window', focused: true }], [{ type: 'focus', session: 'session' }], [{ type: 'key', action: 'down' }], [{ type: 'key', action: 'up' }],
     [{ type: 'key', action: 'down' }], [{ type: 'key', action: 'up' }]]);
   expect(f.ensure).toHaveBeenCalledOnce();
 });
@@ -206,6 +237,7 @@ it('drops a lost engine and starts a new one with the daemon arguments on the ne
   const notice = vi.spyOn(f.controller, 'setNotice');
   f.lose();
   await vi.waitFor(() => expect(f.voice.statusText).toBe(''), { timeout: 5000 });
+  expect(f.write.mock.calls.flat()).toEqual(['\x1b[?1004h', '\x1b[?1004l']);
   expect(notice).toHaveBeenCalledWith('The voice engine stopped.');
   await new Promise(resolve => setImmediate(resolve));
   expect(f.voice.handleInput(f8, true)).toBe(true);
@@ -213,6 +245,7 @@ it('drops a lost engine and starts a new one with the daemon arguments on the ne
 });
 
 it('uses an available model for the hotkey when nothing is saved, and explains when none is', async () => {
+  Object.defineProperty(process, 'platform', { value: 'linux' });
   const f = fixture();
   await f.voice.loadConfig();
   expect(f.voice.handleInput(f8, true)).toBe(true);
@@ -248,13 +281,17 @@ it('hands focus to another TUI session and reports each status error once while 
   const notice = vi.spyOn(f.controller, 'setNotice');
   f.update({ phase: 'listening', error: 'Audio failed' });
   expect(f.voice.statusText).toBe('voice · listening');
-  expect(f.engine.dispatch.mock.calls).toEqual([[{ type: 'focus', session: 'session' }], [{ type: 'focus', session: 'second' }]]);
+  expect(f.engine.dispatch.mock.calls.flat()).toEqual([{ type: 'window', focused: true }, { type: 'focus', session: 'session' }, { type: 'focus', session: 'second' }]);
   f.update({ mode: 'push-to-talk' });
   expect(f.voice.statusText).toBe('voice · push to talk');
   f.update({ phase: 'speaking' });
   expect(f.voice.statusText).toBe('voice · speaking');
   f.update({ phase: 'off' });
   expect(f.voice.statusText).toBe('');
+  f.update({ notice: 'Session updates waiting. Start voice to hear them.' });
+  expect(f.voice.statusText).toBe('');
+  f.update({ notice: 'Right Option needs Accessibility access for your terminal app: System Settings → Privacy & Security → Accessibility.' });
+  expect(f.voice.statusText).toBe('Right Option needs Accessibility access for your terminal app: System Settings → Privacy & Security → Accessibility.');
   expect(notice).toHaveBeenCalledExactlyOnceWith('Audio failed');
 });
 
@@ -276,8 +313,9 @@ it('shows an existing voice call in the real TUI and closes only its control han
   };
   let input!: (data: string) => void;
   const noop = () => {};
+  const write = vi.fn();
   const terminal: Terminal = { columns: 100, rows: 24, kittyProtocolActive: false, start(listener) { input = listener; }, stop: noop,
-    drainInput: async () => {}, write: noop, moveBy: noop, hideCursor: noop, showCursor: noop, clearLine: noop, clearFromCursor: noop, clearScreen: noop,
+    drainInput: async () => {}, write, moveBy: noop, hideCursor: noop, showCursor: noop, clearLine: noop, clearFromCursor: noop, clearScreen: noop,
     setTitle: noop, setProgress: noop, setProgramStatus: noop };
   const abort = new AbortController();
   const controller = new TuiSessionController(client);
@@ -294,13 +332,20 @@ it('shows an existing voice call in the real TUI and closes only its control han
     expect(text()).toContain('voice · listening');
   }, { timeout: 5000 });
   expect(connect).toHaveBeenCalledExactlyOnceWith({ agentDir: cwd, timeoutMs: 200 });
+  expect(write).toHaveBeenCalledWith('\x1b[?1004h');
+  const remainingInput: string[] = [];
+  tui.addInputListener(data => { remainingInput.push(data); return undefined; });
+  input('a'); input('\x1b[O'); input('\x1b[I'); input('b');
+  expect(remainingInput).toEqual(['a', 'b']);
   setKittyProtocolActive(true);
   input('\x1b[120;5:1u'); input('\x1b[120;5:2u'); input('\x1b[120;1:3u');
   update({ phase: 'speaking' });
   expect(text()).toContain('voice · speaking');
-  const expected = [[{ type: 'focus', session: 'session' }], [{ type: 'key', action: 'down' }], [{ type: 'key', action: 'up' }]];
+  const expected = [[{ type: 'window', focused: true }], [{ type: 'focus', session: 'session' }],
+    [{ type: 'window', focused: false }], [{ type: 'window', focused: true }], [{ type: 'key', action: 'down' }], [{ type: 'key', action: 'up' }]];
   await vi.waitFor(() => expect(engine.dispatch.mock.calls).toEqual(expected), { timeout: 5000 });
   abort.abort(); await running;
+  expect(write).toHaveBeenCalledWith('\x1b[?1004l');
   expect(engine.dispatch.mock.calls).toEqual(expected);
   expect(engine.close).toHaveBeenCalledOnce();
   expect(ensure).not.toHaveBeenCalled();

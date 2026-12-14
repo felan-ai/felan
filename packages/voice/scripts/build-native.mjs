@@ -24,7 +24,7 @@ function cargo(args) {
 const target = process.env.RUST_TARGET?.trim() || process.env.CARGO_BUILD_TARGET?.trim()
   || /^host: (.+)$/mu.exec(cargo(['-vV']).stdout)?.[1];
 const platform = targets.get(target);
-if (!platform) throw new Error(`Unsupported voice helper Rust target: ${target ?? 'unknown'}`);
+if (!platform) throw new Error(`Unsupported @felan-ai/voice Rust target: ${target ?? 'unknown'}`);
 
 const build = cargo(['build', '--release', '--locked', '--target', target, '--message-format=json-render-diagnostics']);
 const manifests = new Map();

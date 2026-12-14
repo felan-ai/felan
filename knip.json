@@ -446,7 +446,7 @@
         "scripts/**/*.mjs!"
       ]
     },
-    "packages/voice-helper": {
+    "packages/voice": {
       "entry": [
         "src/index.ts!",
         "test/**/*.test.{ts,mts,mjs}",

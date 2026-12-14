@@ -128,6 +128,13 @@ pub struct AudioDevice {
 pub async fn read_command(
     reader: &mut (impl AsyncBufRead + Unpin),
 ) -> std::io::Result<Option<Result<Command, &'static str>>> {
+    read_command_with(reader, Command::parse).await
+}
+
+pub async fn read_command_with<T>(
+    reader: &mut (impl AsyncBufRead + Unpin),
+    parse: impl FnOnce(&[u8]) -> Result<T, &'static str>,
+) -> std::io::Result<Option<Result<T, &'static str>>> {
     let mut line = Vec::new();
     let mut oversized = false;
     loop {
@@ -156,7 +163,7 @@ pub async fn read_command(
     Ok(Some(if oversized {
         Err("voice helper command line exceeds 512 KiB")
     } else {
-        Command::parse(&line)
+        parse(&line)
     }))
 }
 

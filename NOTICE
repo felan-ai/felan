@@ -6,10 +6,10 @@ Koffi and its platform prebuild packages retain their upstream license files.
 Felan
 Copyright (c) 2026 Felan contributors
 
-Felan Voice uses @felan-ai/voice-helper for native audio and WebRTC. The
-helper's NOTICE, included licenses, and per-binary THIRD-PARTY-LICENSES.txt
+Felan Voice uses @felan-ai/voice for native audio and WebRTC. The package's
+NOTICE, included licenses, and per-binary THIRD-PARTY-LICENSES.txt
 record attribution for the adapted pi-live-voice and OpenAI Codex code and
-the native dependencies. See packages/voice-helper/NOTICE.
+the native dependencies. See packages/voice/NOTICE.
 
 The development-only scripts/theme-preview.mjs adapts the preview interaction
 pattern from awesome-pi-themes at

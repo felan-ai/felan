@@ -635,6 +635,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-voice-helper"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "bytes",
+ "cpal",
+ "crossbeam-queue",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "opus",
+ "rand",
+ "rtc",
+ "rubato",
+ "serde",
+ "serde_json",
+ "sonora",
+ "tokio",
+ "webrtc",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1272,6 +1294,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-core-graphics"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e022c9d066895efa1345f8e33e584b9f958da2fd4cd116792e15e07e4720a807"
+dependencies = [
+ "bitflags 2.13.2",
+ "objc2-core-foundation",
+]
+
+[[package]]
 name = "objc2-encode"
 version = "4.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1363,26 +1395,6 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
-
-[[package]]
-name = "felan-voice-helper"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "bytes",
- "cpal",
- "crossbeam-queue",
- "opus",
- "rand",
- "rtc",
- "rubato",
- "serde",
- "serde_json",
- "sonora",
- "tokio",
- "webrtc",
-]
 
 [[package]]
 name = "pin-project-lite"

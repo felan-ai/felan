@@ -4,6 +4,18 @@ export const MAX_MESSAGE_BYTES = 64 * 1024;
 export const MAX_DEVICE_ID_BYTES = 512;
 
 export type VoiceHelperState = 'connecting' | 'connected' | 'disconnected' | 'failed' | 'closed';
+export type VoiceKeyAction = 'down' | 'up' | 'cancel';
+
+type VoiceKeyUnavailableReason = 'permission' | 'unsupported' | 'failed';
+export type VoiceKeyMonitorStatus =
+  | { readonly available: true }
+  | { readonly available: false; readonly reason: VoiceKeyUnavailableReason; readonly message: string };
+
+export type VoiceKeyEvent =
+  | { type: 'ready'; version: number }
+  | { type: 'listening' }
+  | { type: 'unavailable'; reason: VoiceKeyUnavailableReason; message: string }
+  | { type: 'key'; action: VoiceKeyAction };
 
 export interface VoiceHelperDevice {
   id: string;
@@ -91,4 +103,32 @@ export function parseHelperEvent(line: string): HelperEvent {
       break;
   }
   throw new Error('Invalid voice helper event');
+}
+
+export function parseVoiceKeyEvent(line: string): VoiceKeyEvent {
+  const event: unknown = JSON.parse(line);
+  if (!record(event)) throw new Error('Invalid voice key monitor event');
+  const fields = Object.keys(event).length;
+  switch (event.type) {
+    case 'ready':
+      if (fields === 2 && typeof event.version === 'number' && Number.isSafeInteger(event.version)) {
+        return { type: 'ready', version: event.version };
+      }
+      break;
+    case 'listening':
+      if (fields === 1) return { type: 'listening' };
+      break;
+    case 'unavailable': {
+      const reason = event.reason;
+      if (fields === 3 && (reason === 'permission' || reason === 'unsupported' || reason === 'failed')
+        && typeof event.message === 'string') return { type: 'unavailable', reason, message: event.message };
+      break;
+    }
+    case 'key': {
+      const action = event.action;
+      if (fields === 2 && (action === 'down' || action === 'up' || action === 'cancel')) return { type: 'key', action };
+      break;
+    }
+  }
+  throw new Error('Invalid voice key monitor event');
 }

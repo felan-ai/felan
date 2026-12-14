@@ -1,5 +1,5 @@
 import type { VoiceConfig, VoiceModel } from '@felan-ai/session-protocol';
-import { DEFAULT_VOICE_KEY, voiceSettingsFromConfig, type VoiceSettings } from './contracts.js';
+import { configuredVoiceKey, voiceSettingsFromConfig, type VoiceSettings } from './contracts.js';
 
 const NO_MODEL = 'No voice model is available. Run /login and sign in to OpenAI Codex.';
 
@@ -9,5 +9,5 @@ export function resolveVoiceSettings(config: VoiceConfig | undefined, models: re
   if (saved) return saved;
   const model = models.find(candidate => candidate.available);
   if (!model) throw new Error(models.find(candidate => candidate.reason)?.reason ?? NO_MODEL);
-  return { provider: model.provider, model: model.id, key: config?.key || DEFAULT_VOICE_KEY };
+  return { provider: model.provider, model: model.id, key: configuredVoiceKey(config?.key) };
 }

@@ -4,8 +4,8 @@ import { packagePaths } from './package-paths.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const selectUnpublished = process.argv.includes('--select-unpublished');
-const voiceHelperOnly = process.argv.includes('--voice-helper-only');
-const voiceHelperName = '@felan-ai/voice-helper';
+const voiceOnly = process.argv.includes('--voice-only');
+const voiceName = '@felan-ai/voice';
 const runtimeDependencyFields = ['dependencies', 'optionalDependencies', 'peerDependencies'];
 const unpublished = [];
 let failed = false;
@@ -40,7 +40,7 @@ function stalePins(manifest, published) {
 
 for (const [index, packagePath] of packagePaths.entries()) {
   const manifest = manifests[index];
-  if (voiceHelperOnly && manifest.name !== voiceHelperName) continue;
+  if (voiceOnly && manifest.name !== voiceName) continue;
   const url = `https://registry.npmjs.org/${encodeURIComponent(manifest.name)}/${encodeURIComponent(manifest.version)}`;
   const response = await fetch(url);
   if (response.status === 404) {
@@ -70,7 +70,7 @@ if (selectUnpublished) {
   const output = [
     `has_packages=${unpublished.length > 0}`,
     `has_stable=${unpublished.some(({ version }) => !version.includes('-'))}`,
-    `has_voice_helper=${unpublished.some(({ name }) => name === voiceHelperName)}`,
+    `has_voice=${unpublished.some(({ name }) => name === voiceName)}`,
     `package_paths=${unpublished.map(({ packagePath }) => packagePath).join(' ')}`,
   ].join('\n');
   if (process.env.GITHUB_OUTPUT) {

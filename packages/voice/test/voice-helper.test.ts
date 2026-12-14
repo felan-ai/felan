@@ -1,7 +1,12 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resolveVoiceHelperBinary, startVoiceHelper, VoiceHelperUnavailableError, type VoiceHelper } from '../src/index.js';
+import {
+  resolveVoiceHelperBinary, startVoiceHelper, startVoiceKeyMonitor, VoiceHelperUnavailableError,
+  type VoiceHelper, type VoiceKeyAction, type VoiceKeyMonitor, type VoiceKeyMonitorStatus,
+} from '../src/index.js';
 
 vi.mock('node:child_process', async () => {
   const original = await vi.importActual<typeof import('node:child_process')>('node:child_process');
@@ -14,6 +19,7 @@ vi.mock('node:child_process', async () => {
 });
 
 let helper: VoiceHelper | undefined;
+let monitor: VoiceKeyMonitor | undefined;
 
 function startFake(mode?: string, onLog?: (line: string) => void): Promise<VoiceHelper> {
   return startVoiceHelper({
@@ -28,6 +34,130 @@ afterEach(async () => {
   vi.unstubAllEnvs();
   await helper?.close();
   helper = undefined;
+  await monitor?.close();
+  monitor = undefined;
+});
+
+function startFakeMonitor(mode?: string): Promise<VoiceKeyMonitor> {
+  vi.stubEnv('FELAN_TEST_HELPER_MODE', mode);
+  vi.stubEnv('FELAN_VOICE_HELPER', process.execPath);
+  return startVoiceKeyMonitor();
+}
+
+function nextKey(monitor: VoiceKeyMonitor, action: VoiceKeyAction): Promise<void> {
+  return new Promise((resolve) => {
+    const unsubscribe = monitor.onKey((value) => {
+      if (value !== action) return;
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
+function nextStatus(monitor: VoiceKeyMonitor): Promise<VoiceKeyMonitorStatus> {
+  if (monitor.status) return Promise.resolve(monitor.status);
+  return new Promise((resolve) => {
+    const unsubscribe = monitor.onStatus((status) => {
+      unsubscribe();
+      resolve(status);
+    });
+  });
+}
+
+describe('Voice key monitor', () => {
+  it('starts on ready, sends arm/disarm, and dispatches status and key events', async () => {
+    monitor = await startFakeMonitor();
+    expect(monitor.status).toBeUndefined();
+    const key = vi.fn();
+    const status = vi.fn();
+    const unsubscribe = monitor.onKey(key);
+    const unsubscribeStatus = monitor.onStatus(status);
+    const cancel = nextKey(monitor, 'cancel');
+    monitor.arm(true);
+    await cancel;
+    expect(monitor.status).toEqual({ available: true });
+    expect(status.mock.calls).toEqual([
+      [{ available: false, reason: 'permission', message: 'Allow Accessibility' }],
+      [{ available: true }],
+    ]);
+    const up = nextKey(monitor, 'up');
+    monitor.arm(false);
+    await up;
+    expect(key.mock.calls).toEqual([['down'], ['cancel'], ['up']]);
+
+    unsubscribe();
+    unsubscribeStatus();
+    const nextCancel = nextKey(monitor, 'cancel');
+    monitor.arm(true);
+    await nextCancel;
+    expect(key).toHaveBeenCalledTimes(3);
+    expect(status).toHaveBeenCalledTimes(2);
+  });
+
+  it('honors an explicit binaryPath and reports an unavailable executable', async () => {
+    vi.stubEnv('FELAN_VOICE_HELPER', process.execPath);
+    const binaryPath = join(import.meta.dirname, 'fixtures', 'missing-helper');
+    await expect(startVoiceKeyMonitor({ binaryPath })).rejects.toBeInstanceOf(VoiceHelperUnavailableError);
+  });
+
+  it.each([
+    ['before-ready', 'did not send ready first'], ['version', 'Unsupported Felan voice helper protocol version 2'],
+  ])('rejects startup for %s output', async (mode, message) => {
+    await expect(startFakeMonitor(mode)).rejects.toThrow(message);
+  });
+
+  it('times out when the helper does not report ready', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const startup = startFakeMonitor('no-ready');
+    const rejected = expect(startup).rejects.toThrow('did not report ready within 5000 ms');
+    await vi.advanceTimersByTimeAsync(5_000);
+    await rejected;
+  });
+
+  it.each([
+    ['oversized', 'emitted an oversized event'], ['unknown', 'Invalid Felan voice helper event'],
+    ['extra', 'Invalid Felan voice helper event'], ['bad-key', 'Invalid Felan voice helper event'],
+    ['bad-message', 'Invalid Felan voice helper event'], ['bad-reason', 'Invalid Felan voice helper event'],
+    ['utf8', 'Invalid Felan voice helper event'], ['duplicate-ready', 'sent ready twice'],
+    ['exit', 'Felan voice helper exited (3)'],
+  ])('reports failure and closes on %s', async (mode, message) => {
+    monitor = await startFakeMonitor(mode);
+    const updates = vi.fn();
+    monitor.onStatus(updates);
+    const status = nextStatus(monitor);
+    monitor.arm(true);
+    await expect(status).resolves.toEqual({ available: false, reason: 'failed', message: expect.stringContaining(message) });
+    await monitor.close();
+    expect(updates.mock.calls).toEqual([[monitor.status]]);
+  });
+
+  it('sends shutdown, closes idempotently and does not report failure', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'felan-voice-keys-'));
+    const shutdownPath = join(directory, 'shutdown.json');
+    try {
+      vi.stubEnv('FELAN_TEST_SHUTDOWN_PATH', shutdownPath);
+      monitor = await startFakeMonitor();
+      const status = vi.fn();
+      monitor.onStatus(status);
+      const close = monitor.close();
+      expect(monitor.close()).toBe(close);
+      await close;
+      expect(JSON.parse(readFileSync(shutdownPath, 'utf8'))).toEqual({ type: 'shutdown' });
+      expect(status).not.toHaveBeenCalled();
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('kills the key helper if it ignores shutdown', async () => {
+    monitor = await startFakeMonitor('stuck');
+    const status = await nextStatus(monitor);
+    expect(status.available).toBe(false);
+    const pid = Number(!status.available && status.message);
+    expect(pid).toBeGreaterThan(0);
+    await monitor.close();
+    expect(() => process.kill(pid, 0)).toThrow();
+  });
 });
 
 describe('Voice helper', () => {

@@ -1,4 +1,4 @@
-import { startVoiceHelper, VoiceHelperUnavailableError, type VoiceHelper } from '@felan-ai/voice-helper';
+import { startVoiceHelper, VoiceHelperUnavailableError, type VoiceHelper } from '@felan-ai/voice';
 import type { AudioPeer } from './contracts.js';
 
 export async function createAudioPeer(start: () => Promise<VoiceHelper> = startVoiceHelper): Promise<AudioPeer> {

@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { backgroundAnsi, parseColor, setKittyProtocolActive, stripTerminalSequences, visibleWidth, type Terminal } from '@earendil-works/pi-tui';
+import { backgroundAnsi, parseColor, setKittyProtocolActive, stripTerminalSequences, TuiAltScreen, visibleWidth, type Terminal } from '@earendil-works/pi-tui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bundledClientThemes, defaultClientTheme, systemClientTheme } from '../../src/tui/theme.js';
 import type { VoiceCommand, VoiceEngineHandle, VoiceStatus } from '../../src/voice/contracts.js';
@@ -71,6 +71,12 @@ describe('voice terminal view', () => {
     expect(screen[20]).toBe(theme.fg('accent', rule));
     expect(screen[21]).toBe(` ${theme.fg('muted', 'double-tap F8')} ${theme.fg('dim', 'end call')}`
       + `${theme.fg('muted', ' · ')}${theme.fg('muted', 'q')} ${theme.fg('dim', 'quit')}`);
+  });
+
+  it('uses the right Option label and hold hints even without Kitty', () => {
+    const status = { ...ready, settings: { ...ready.settings!, key: 'right-option' } };
+    expect(plain(render(status, 90, 12, false)).at(-1)).toBe(' right ⌥ hold to talk · double-tap right ⌥ call · q quit');
+    expect(plain(render({ ...status, phase: 'listening', mode: 'push-to-talk' }, 90, 12, false)).at(-1)).toBe(' release right ⌥ send · q quit');
   });
 
   it('keeps state order stable, aligns visible titles, and counts all sessions', () => {
@@ -278,19 +284,19 @@ it('renders queued updates through pi-tui and forwards a kitty press and release
     f.terminal.input('\x1b[20;5:3~');
     f.update({ phase: 'speaking', mode: 'call', settings: { ...ready.settings!, key: 'f9' } });
     f.terminal.input('\x1b[19;1:3~');
-    expect(f.handle.dispatch.mock.calls.flat()).toEqual([{ type: 'key', action: 'down' }, { type: 'key', action: 'up' }]);
+    expect(f.handle.dispatch.mock.calls.flat()).toEqual([{ type: 'window', focused: true }, { type: 'key', action: 'down' }, { type: 'key', action: 'up' }]);
     await vi.waitFor(() => expect(stripTerminalSequences(f.terminal.written.join(''))).toContain('In a call · Felan is speaking'), { timeout: 10_000 });
   } finally { f.controller.abort(); await f.running; }
 });
 
 it('forwards a legacy F8 press as tap and ignores reported releases or repeats', async () => {
-  const f = await fixture(false, { ...ready, settings: undefined });
+  const f = await fixture(false);
   f.terminal.input('\x1b[19~');
   f.terminal.input('\x1b[19;1:2~');
   f.terminal.input('\x1b[19;1:3~');
   f.terminal.input('q');
   await f.running;
-  expect(f.handle.dispatch.mock.calls.flat()).toEqual([{ type: 'key', action: 'tap' }]);
+  expect(f.handle.dispatch.mock.calls.flat()).toEqual([{ type: 'window', focused: true }, { type: 'key', action: 'tap' }, { type: 'window', focused: false }]);
   expect(f.terminal.stop).toHaveBeenCalledOnce();
 });
 
@@ -298,7 +304,7 @@ it.each([['q', 'q'], ['Esc', '\x1b'], ['Ctrl+C', '\x03']])('%s exits without ask
   const f = await fixture(false, { ...ready, phase: 'listening', mode: 'call' });
   f.terminal.input(input);
   await f.running;
-  expect(f.handle.dispatch).not.toHaveBeenCalled();
+  expect(f.handle.dispatch.mock.calls.flat()).toEqual([{ type: 'window', focused: true }, { type: 'window', focused: false }]);
   expect(f.handle.close).not.toHaveBeenCalled();
   expect(f.terminal.stop).toHaveBeenCalledOnce();
   expect(f.listeners.size).toBe(0);
@@ -309,6 +315,22 @@ it('releases a held microphone key on exit before relinquishing the terminal', a
   f.terminal.input('\x1b[19;1:1~');
   f.terminal.input('q');
   await f.running;
-  expect(f.handle.dispatch.mock.calls.flat()).toEqual([{ type: 'key', action: 'down' }, { type: 'key', action: 'up' }]);
+  expect(f.handle.dispatch.mock.calls.flat()).toEqual([{ type: 'window', focused: true }, { type: 'key', action: 'down' }, { type: 'key', action: 'up' }, { type: 'window', focused: false }]);
   expect(f.handle.dispatch).toHaveBeenCalledBefore(f.terminal.stop);
+});
+
+it('reports window focus without passing the sequences to the view or matching keys for Right Option', async () => {
+  const focus = vi.spyOn(TuiAltScreen.prototype, 'setFocus');
+  const f = await fixture(true, { ...ready, settings: { ...ready.settings!, key: 'right-option' } });
+  try {
+    const view = focus.mock.calls.at(-1)![0] as { handleInput(data: string): void };
+    const input = vi.spyOn(view, 'handleInput');
+    expect(f.terminal.written).toContain('\x1b[?1004h');
+    for (const data of ['\x1b[O', '\x1b[I', '\x1b[19~', 'é']) f.terminal.input(data);
+    expect(input.mock.calls.flat()).toEqual(['\x1b[19~', 'é']);
+  } finally { focus.mockRestore(); f.controller.abort(); await f.running; }
+  expect(f.terminal.written).toContain('\x1b[?1004l');
+  expect(f.handle.dispatch.mock.calls.flat()).toEqual([
+    { type: 'window', focused: true }, { type: 'window', focused: false }, { type: 'window', focused: true }, { type: 'window', focused: false },
+  ]);
 });

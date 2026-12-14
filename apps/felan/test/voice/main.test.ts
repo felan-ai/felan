@@ -3,9 +3,10 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDaemonClient } from '../../src/acp/daemon-session.js';
 import { createAudioPeer } from '../../src/voice/audio.js';
-import type { VoiceCommand, VoiceStatus } from '../../src/voice/contracts.js';
+import { defaultVoiceKey, type VoiceCommand, type VoiceStatus, voiceSettingsFromConfig } from '../../src/voice/contracts.js';
 import { connectVoiceControl, serveVoiceControl, VoiceAlreadyRunningError, type RemoteVoiceEngine } from '../../src/voice/control/index.js';
 import { createVoiceEngine } from '../../src/voice/engine/index.js';
+import { createVoiceKeys } from '../../src/voice/keys.js';
 import { runVoice } from '../../src/voice/main.js';
 import { createVoiceSessions } from '../../src/voice/sessions/index.js';
 import { runVoiceTerminal } from '../../src/voice/terminal/index.js';
@@ -33,6 +34,7 @@ const voiceModels = (available: boolean) => ({ outcome: 'accepted', result: { mo
   label: 'GPT-Live', login: 'Codex · ChatGPT login', billing: 'plan', available, ...available ? {} : { reason: signIn }, voices: ['cove'] }] } });
 const idleMs = 5 * 60_000;
 const agentDir = resolve('voice-agent-fixture');
+const platform = process.platform;
 
 function engineFixture() {
   let status: VoiceStatus = { phase: 'off', mode: 'idle', micMuted: true, sessions: [], captions: [] };
@@ -63,6 +65,7 @@ function fixture(operations = ['host.voice.connect']) {
     request: vi.fn(async () => voiceConfig({ model: 'openai-codex/gpt-live-1.1-codex' })),
   };
   const local = engineFixture();
+  const loopback = engineFixture();
   let clients = 0;
   const listeners = new Set<(count: number) => void>();
   const control = {
@@ -75,10 +78,10 @@ function fixture(operations = ['host.voice.connect']) {
   createClient.mockResolvedValue(client as unknown as Awaited<ReturnType<typeof createDaemonClient>>);
   createEngine.mockReturnValue(local.handle);
   serveControl.mockResolvedValue(control);
-  connectControl.mockResolvedValue(undefined);
+  connectControl.mockImplementation(async () => connectControl.mock.calls.length === 1 ? undefined : loopback.handle);
   terminal.mockImplementation(async (_engine, _signal, start) => start());
   return {
-    client, local, control, listeners, signalSource, writeError,
+    client, local, loopback, control, listeners, signalSource, writeError,
     options: { agentDir, signalSource, writeError },
     setClients(count: number) {
       clients = count;
@@ -88,7 +91,7 @@ function fixture(operations = ['host.voice.connect']) {
 }
 
 beforeEach(() => vi.resetAllMocks());
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); Object.defineProperty(process, 'platform', { value: platform }); });
 
 it('requires the voice operation and closes the dedicated headless client', async () => {
   const f = fixture(['config.get']);
@@ -110,11 +113,14 @@ it.each([false, true])('explains why voice cannot start without a usable model (
   expect(f.client.close).toHaveBeenCalledOnce();
 });
 
-it('uses the first available model when nothing is saved', async () => {
+it.each([['darwin', 'right-option'], ['linux', 'f8'], ['win32', 'f8']])('uses the first available model and platform default on %s', async (os, key) => {
+  Object.defineProperty(process, 'platform', { value: os });
   const f = fixture();
   f.client.request.mockResolvedValueOnce(voiceConfig()).mockResolvedValueOnce(voiceModels(true) as never);
   expect(await runVoice(f.options)).toBe(0);
-  expect(createEngine.mock.calls[0]![0].settings).toEqual({ provider: 'openai-codex', model: 'gpt-live-1.1-codex', key: 'f8' });
+  expect(createEngine.mock.calls[0]![0].settings).toEqual({ provider: 'openai-codex', model: 'gpt-live-1.1-codex', key });
+  expect(voiceSettingsFromConfig({ model: 'openai-codex/gpt-live' })?.key).toBe(key);
+  expect(voiceSettingsFromConfig({ model: 'openai-codex/gpt-live', key: 'right-option' })?.key).toBe(key);
 });
 
 describe('engine ownership', () => {
@@ -124,9 +130,9 @@ describe('engine ownership', () => {
     expect(await runVoice({ ...f.options, daemonRuntime })).toBe(0);
     expect(createClient).toHaveBeenCalledWith({ agentDir, daemonRuntime }, 'headless', ['select', 'confirm', 'input']);
     const controlTarget = { agentDir: join(daemonRuntime, 'client') };
-    expect(connectControl).toHaveBeenCalledExactlyOnceWith(controlTarget);
+    expect(connectControl.mock.calls).toEqual([[controlTarget], [controlTarget]]);
     expect(serveControl).toHaveBeenCalledExactlyOnceWith(expect.anything(), controlTarget);
-    expect(terminal).toHaveBeenCalledExactlyOnceWith(f.local.handle, expect.any(AbortSignal), expect.any(Function), controlTarget);
+    expect(terminal).toHaveBeenCalledExactlyOnceWith(f.loopback.handle, expect.any(AbortSignal), expect.any(Function), controlTarget);
   });
 
   it('starts focus before the call, supplies fresh settings and shuts down the owner on terminal quit', async () => {
@@ -136,13 +142,15 @@ describe('engine ownership', () => {
     expect(await runVoice({ ...f.options, focus: 'work', call: true })).toBe(0);
     expect(createVoiceSessions).toHaveBeenCalledExactlyOnceWith({ client: f.client });
     expect(serveControl).toHaveBeenCalledWith(expect.anything(), { agentDir });
-    expect(terminal).toHaveBeenCalledExactlyOnceWith(f.local.handle, expect.any(AbortSignal), expect.any(Function), { agentDir });
-    expect(f.local.handle.dispatch.mock.calls.flat()).toEqual([{ type: 'focus', session: 'work' }, { type: 'call.start' }]);
+    expect(terminal).toHaveBeenCalledExactlyOnceWith(f.loopback.handle, expect.any(AbortSignal), expect.any(Function), { agentDir });
+    expect(f.loopback.handle.dispatch.mock.calls.flat()).toEqual([{ type: 'focus', session: 'work' }, { type: 'call.start' }]);
     const options = createEngine.mock.calls[0]![0];
-    expect(options.settings).toEqual({ provider: 'openai-codex', model: 'gpt-live', key: 'f8' });
+    expect(options.settings).toEqual({ provider: 'openai-codex', model: 'gpt-live', key: defaultVoiceKey() });
     expect(await options.loadSettings!()).toEqual({ provider: 'openai', model: 'new-model', key: 'f9' });
     expect(f.client.request.mock.calls).toEqual([['config.get', { scope: 'global' }], ['config.get', { scope: 'global' }]]);
     expect(options.createPeer).toBe(createAudioPeer);
+    expect(options.keys).toBe(createVoiceKeys);
+    expect(f.loopback.handle.close).toHaveBeenCalledBefore(f.local.handle.close);
     expect(f.local.handle.close).toHaveBeenCalledBefore(f.control.close);
     expect(f.control.close).toHaveBeenCalledBefore(f.client.close);
   });

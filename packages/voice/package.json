@@ -1,5 +1,5 @@
 {
-  "name": "@felan-ai/voice-helper",
+  "name": "@felan-ai/voice",
   "version": "0.1.0",
   "description": "Native audio and WebRTC helper for Felan Voice",
   "license": "MIT",
@@ -8,7 +8,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/felan-ai/felan.git",
-    "directory": "packages/voice-helper"
+    "directory": "packages/voice"
   },
   "engines": { "node": ">=22.19.0" },
   "files": ["dist", "bin", "NOTICE", "LICENSE", "licenses"],

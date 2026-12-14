@@ -18,7 +18,7 @@ function noticeFiles(root, path = '', recursive = false) {
 }
 
 export function nativeNotices(manifests) {
-  const notices = ['Third-party notices from the crates used to build felan-voice-helper.'];
+  const notices = ['Third-party notices for felan-voice-helper, the native binary in @felan-ai/voice.'];
   for (const id of [...manifests.keys()].sort()) {
     const manifest = manifests.get(id);
     const root = dirname(manifest);

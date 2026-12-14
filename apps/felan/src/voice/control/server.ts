@@ -43,6 +43,7 @@ export async function serveVoiceControl(engine: VoiceEngineHandle, options: { ag
   const release = directory ? claimUnixListener(directory) : undefined;
   const sockets = new Set<Socket>();
   const ready = new Set<Socket>();
+  const focusedSockets = new Set<Socket>();
   const listeners = new Set<(count: number) => void>();
   let unsubscribe: (() => void) | undefined;
   let closing: Promise<void> | undefined;
@@ -52,6 +53,14 @@ export async function serveVoiceControl(engine: VoiceEngineHandle, options: { ag
     for (const listener of [...listeners]) {
       try { listener(ready.size); } catch { /* Observers must not take down the listener. */ }
     }
+  }
+
+  function setWindowFocus(socket: Socket, focused: boolean): void {
+    const wasFocused = focusedSockets.size > 0;
+    if (focused) focusedSockets.add(socket);
+    else focusedSockets.delete(socket);
+    const anyFocused = focusedSockets.size > 0;
+    if (wasFocused !== anyFocused) engine.dispatch({ type: 'window', focused: anyFocused });
   }
 
   function accept(socket: Socket): void {
@@ -64,6 +73,7 @@ export async function serveVoiceControl(engine: VoiceEngineHandle, options: { ag
       sockets.delete(socket);
       clearTimeout(timer);
       if (keyDown) engine.dispatch({ type: 'key', action: 'up' });
+      setWindowFocus(socket, false);
       if (ready.delete(socket)) notify();
     });
     sendVoiceFrame(socket, hello);
@@ -79,6 +89,10 @@ export async function serveVoiceControl(engine: VoiceEngineHandle, options: { ag
       const command = readCommand(frame);
       // Unknown or malformed commands are protocol violations, not engine input.
       if (!command) throw new Error('Invalid voice control command.');
+      if (command.type === 'window') {
+        setWindowFocus(socket, command.focused);
+        return;
+      }
       if (command.type === 'key' && command.action !== 'tap') keyDown = command.action === 'down';
       engine.dispatch(command);
     });

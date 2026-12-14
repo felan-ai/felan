@@ -467,9 +467,17 @@ check. The daemon can still install add-ons under its host policy.
 
 ### Voice
 
-Run `felan voice` to open the standalone voice client. See
-[Felan Voice](commands-and-shortcuts.md#felan-voice-experimental) for setup and
-options. To send a prompt that starts with `voice`, use `felan -- voice …`.
+Run `felan voice` to open the standalone voice client. Hold right Option
+(`right ⌥`) on macOS or `F8` on Linux and Windows to talk; double-tap to start a
+call. Change the key with `/voice setup` in the Felan TUI. Right Option only acts
+while Felan's terminal is focused and takes priority over other dictation apps on
+a best-effort basis. Grant your terminal app one-time access in System Settings →
+Privacy & Security → Accessibility. In tmux, add `set -g focus-events on` to
+`~/.tmux.conf`.
+
+See [Felan Voice](commands-and-shortcuts.md#felan-voice-experimental) for setup,
+terminal keyboard requirements, and options. To send a prompt that starts with
+`voice`, use `felan -- voice …`.
 
 ### Restart the daemon
 

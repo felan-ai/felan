@@ -15,11 +15,11 @@ permissions:
   contents: read
 
 jobs:
-  select-voice-helper:
+  select-voice:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     outputs:
-      has_voice_helper: ${{ steps.release.outputs.has_voice_helper }}
+      has_voice: ${{ steps.release.outputs.has_voice }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,14 +28,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22.23.4
-      - name: Check whether the voice helper needs publishing
+      - name: Check whether @felan-ai/voice needs publishing
         id: release
-        run: node scripts/check-proposed-version.mjs --select-unpublished --voice-helper-only
+        run: node scripts/check-proposed-version.mjs --select-unpublished --voice-only
 
-  voice-helper:
-    name: Build voice helper (${{ matrix.platform }})
-    needs: select-voice-helper
-    if: needs.select-voice-helper.outputs.has_voice_helper == 'true'
+  voice-native:
+    name: Build voice native (${{ matrix.platform }})
+    needs: select-voice
+    if: needs.select-voice.outputs.has_voice == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -81,7 +81,7 @@ jobs:
         if: runner.os != 'Windows'
         env:
           MACOSX_DEPLOYMENT_TARGET: '14.0'
-        run: node packages/voice-helper/scripts/build-native.mjs
+        run: node packages/voice/scripts/build-native.mjs
       - name: Build native helper with MSVC
         if: runner.os == 'Windows'
         shell: cmd
@@ -94,19 +94,19 @@ jobs:
           set "MSVC_ARCH=amd64"
           if /i "%RUNNER_ARCH%"=="ARM64" set "MSVC_ARCH=arm64"
           call "%VS_PATH%\VC\Auxiliary\Build\vcvarsall.bat" %MSVC_ARCH% || exit /b 1
-          node packages/voice-helper/scripts/build-native.mjs
+          node packages/voice/scripts/build-native.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.platform }}
-          path: packages/voice-helper/bin/${{ matrix.platform }}/
+          path: packages/voice/bin/${{ matrix.platform }}/
           if-no-files-found: error
 
   publish:
-    needs: [select-voice-helper, voice-helper]
+    needs: [select-voice, voice-native]
     if: >-
-      !cancelled() && needs.select-voice-helper.result == 'success' &&
-      (needs.voice-helper.result == 'success' ||
-      (needs.voice-helper.result == 'skipped' && needs.select-voice-helper.outputs.has_voice_helper != 'true'))
+      !cancelled() && needs.select-voice.result == 'success' &&
+      (needs.voice-native.result == 'success' ||
+      (needs.voice-native.result == 'skipped' && needs.select-voice.outputs.has_voice != 'true'))
     runs-on: ubuntu-latest
     environment: npm
     permissions:
@@ -128,13 +128,13 @@ jobs:
         id: release
         run: pnpm select:release-packages
       - uses: actions/download-artifact@v4
-        if: steps.release.outputs.has_voice_helper == 'true'
+        if: steps.release.outputs.has_voice == 'true'
         with:
           pattern: '{darwin,linux,win32}-{arm64,x64}'
-          path: packages/voice-helper/bin
+          path: packages/voice/bin
       - name: Check voice helper artifacts and restore executable bits
-        if: steps.release.outputs.has_voice_helper == 'true'
-        working-directory: packages/voice-helper/bin
+        if: steps.release.outputs.has_voice == 'true'
+        working-directory: packages/voice/bin
         shell: bash
         run: |
           for platform in {darwin,linux,win32}-{arm64,x64}; do

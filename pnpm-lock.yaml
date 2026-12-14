@@ -150,9 +150,9 @@ importers:
       '@felan-ai/session-protocol':
         specifier: workspace:*
         version: link:../../packages/session-protocol
-      '@felan-ai/voice-helper':
+      '@felan-ai/voice':
         specifier: workspace:0.1.0
-        version: link:../../packages/voice-helper
+        version: link:../../packages/voice
       '@modelcontextprotocol/client':
         specifier: 2.3.1
         version: 2.3.1
@@ -478,7 +478,7 @@ importers:
         specifier: 1.1.38
         version: 1.1.38
 
-  packages/voice-helper: {}
+  packages/voice: {}
 
 packages:
 

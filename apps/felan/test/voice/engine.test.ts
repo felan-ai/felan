@@ -3,9 +3,12 @@ import type {
   AudioPeer, VoiceAnnouncement, VoiceBroker, VoiceEngineHandle, VoiceSessions, VoiceSessionSummary, VoiceSettings,
 } from '../../src/voice/contracts.js';
 import { createVoiceEngine, type VoiceEngineOptions } from '../../src/voice/engine/index.js';
+import type { VoiceKeyMonitor, VoiceKeyMonitorStatus } from '../../src/voice/keys.js';
 
 type Wire = Readonly<Record<string, unknown>>;
 const settings = { provider: 'openai-codex', model: 'gpt-live-1.1-codex', voice: 'marin', key: 'f8' };
+const rightOption = { ...settings, key: 'right-option' };
+const platform = process.platform;
 const summaries: VoiceSessionSummary[] = [{ session: 'sess-1', title: 'auth-flow', state: 'working' }];
 const tools = ['list_sessions', 'send_message', 'read_session'].map(name => ({ type: 'function' as const, name, description: name, parameters: {} }));
 
@@ -36,9 +39,18 @@ function fakePeer() {
   };
 }
 
+function fakeMonitor(status: VoiceKeyMonitorStatus = { available: true }) {
+  const keys = feed<'down' | 'up' | 'cancel'>();
+  const statuses = feed<VoiceKeyMonitorStatus>();
+  const monitor = { status, arm: vi.fn<(armed: boolean) => void>(), onKey: keys.on, onStatus: statuses.on,
+    close: vi.fn(async () => {}) } satisfies VoiceKeyMonitor;
+  return { monitor, emit: keys.emit, status: statuses.emit };
+}
+
 const engines: VoiceEngineHandle[] = [];
 beforeEach(() => vi.useFakeTimers());
 afterEach(async () => {
+  Object.defineProperty(process, 'platform', { value: platform });
   for (const engine of engines.splice(0)) await engine.close();
   vi.useRealTimers();
 });
@@ -88,6 +100,105 @@ const announcement = (id: string, text = 'Safari passes'): VoiceAnnouncement => 
   id, title: 'auth-flow', session: 'sess-1', kind: 'finished', text,
 });
 
+describe('Right Option monitor', () => {
+  beforeEach(() => Object.defineProperty(process, 'platform', { value: 'darwin' }));
+
+  it('starts on macOS, remains unarmed without focus, and only arms on focus transitions', async () => {
+    const native = fakeMonitor();
+    const keys = vi.fn(async () => native.monitor);
+    const { engine } = setup({ settings: rightOption, keys });
+    await tick();
+    expect(keys).toHaveBeenCalledOnce();
+    native.emit('down');
+    expect(engine.status().phase).toBe('off');
+    for (const focused of [true, true, false]) engine.dispatch({ type: 'window', focused });
+    expect(native.monitor.arm.mock.calls).toEqual([[false], [true], [false]]);
+    await engine.close();
+    expect(native.monitor.close).toHaveBeenCalledOnce();
+  });
+
+  it('never starts outside macOS', async () => {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    const keys = vi.fn(() => fakeMonitor().monitor);
+    const { engine } = setup({ settings: rightOption, keys });
+    engine.dispatch({ type: 'window', focused: true });
+    await tick();
+    expect(keys).not.toHaveBeenCalled();
+  });
+
+  it('starts and closes the monitor when the key changes on settings reload', async () => {
+    const first = fakeMonitor();
+    const second = fakeMonitor();
+    const keys = vi.fn().mockResolvedValueOnce(first.monitor).mockResolvedValueOnce(second.monitor);
+    const loadSettings = vi.fn().mockResolvedValueOnce(rightOption).mockResolvedValueOnce(settings).mockResolvedValueOnce(rightOption);
+    const h = setup({ keys, loadSettings });
+    h.engine.dispatch({ type: 'window', focused: true });
+    await tick();
+    expect(keys).not.toHaveBeenCalled();
+    await h.call();
+    expect(first.monitor.arm).toHaveBeenCalledExactlyOnceWith(true);
+    h.engine.dispatch({ type: 'call.end' });
+    await h.call();
+    expect(first.monitor.close).toHaveBeenCalledOnce();
+    h.engine.dispatch({ type: 'call.end' });
+    await h.call();
+    expect(keys).toHaveBeenCalledTimes(2);
+    expect(second.monitor.arm).toHaveBeenCalledExactlyOnceWith(true);
+    await h.engine.close();
+    expect(second.monitor.close).toHaveBeenCalledOnce();
+  });
+
+  it('closes a monitor that finishes starting after shutdown without arming it', async () => {
+    const native = fakeMonitor();
+    const ready = Promise.withResolvers<VoiceKeyMonitor>();
+    const keys = vi.fn(() => ready.promise);
+    const { engine } = setup({ settings: rightOption, keys });
+    engine.dispatch({ type: 'window', focused: true });
+    await tick();
+    const closed = engine.close();
+    ready.resolve(native.monitor);
+    await closed;
+    expect(native.monitor.arm).not.toHaveBeenCalled();
+    expect(native.monitor.close).toHaveBeenCalledOnce();
+  });
+
+  it('routes down/up/cancel and does not let chords start a call', async () => {
+    const native = fakeMonitor();
+    const { engine } = setup({ settings: rightOption, keys: () => native.monitor });
+    engine.dispatch({ type: 'window', focused: true });
+    await tick();
+    native.emit('down');
+    await tick(50);
+    expect(engine.status()).toMatchObject({ mode: 'push-to-talk', micMuted: false });
+    native.emit('up');
+    expect(engine.status()).toMatchObject({ mode: 'idle', micMuted: true });
+    for (let i = 0; i < 2; i++) {
+      await tick(50);
+      native.emit('down');
+      expect(engine.status()).toMatchObject({ mode: 'push-to-talk', micMuted: false });
+      native.emit('cancel');
+      expect(engine.status()).toMatchObject({ mode: 'idle', micMuted: true });
+    }
+    await tick(400);
+    expect(engine.status().notice).toBeUndefined();
+    native.emit('down');
+    engine.dispatch({ type: 'window', focused: false });
+    native.emit('up');
+    expect(engine.status()).toMatchObject({ mode: 'idle', micMuted: true });
+  });
+
+  it('publishes the initial permission status, clears it, and reports a failure', async () => {
+    const native = fakeMonitor({ available: false, reason: 'permission', message: 'permission denied' });
+    const { engine } = setup({ settings: rightOption, keys: () => native.monitor });
+    await tick();
+    expect(engine.status().notice).toBe('Right Option needs Accessibility access for your terminal app: System Settings → Privacy & Security → Accessibility.');
+    native.status({ available: true });
+    expect(engine.status().notice).toBeUndefined();
+    native.status({ available: false, reason: 'failed', message: 'The helper stopped.' });
+    expect(engine.status().error).toBe('Right Option monitor failed: The helper stopped.');
+  });
+});
+
 describe('call lifecycle', () => {
   it('connects on demand, mutes on release, reuses the warm connection, then closes it', async () => {
     const h = setup();
@@ -98,8 +209,14 @@ describe('call lifecycle', () => {
     expect(h.peer.createOffer).toHaveBeenCalledWith({ inputMuted: true });
     expect(h.broker.connect).toHaveBeenCalledWith({
       provider: settings.provider, model: settings.model, voice: settings.voice, offer: 'offer',
-      instructions: expect.stringContaining('including “what is this session doing?”'),
+      instructions: expect.stringContaining('This voice call is not a session'),
     }, expect.any(AbortSignal));
+    const instructions = h.broker.connect.mock.calls[0]?.[0].instructions;
+    expect(instructions).toContain('A “session” is one Felan coding agent working on a project');
+    expect(instructions).toContain('“This call” and “our conversation” mean the voice call.');
+    expect(instructions).toContain('If “session” is ambiguous, assume a Felan session and delegate.');
+    expect(instructions).toContain('Use client delegation for every request about Felan, sessions');
+    expect(instructions).toContain('Never answer those requests from the call or your own knowledge.');
     expect(h.peer.applyAnswer).toHaveBeenCalledWith('answer');
     expect(h.engine.status()).toMatchObject({ phase: 'listening', micMuted: false, mode: 'push-to-talk' });
     h.key('up');
@@ -309,6 +426,7 @@ describe('client delegation', () => {
     expect(h.broker.route.mock.calls[1]?.[0]).toMatchObject({ input: afterFirst });
     const instructions = h.broker.route.mock.calls[1]?.[0].instructions;
     expect(instructions).toContain('Focused session ID: "sess-2"');
+    expect(instructions).toContain('“This session,” “here,” and “current” mean the focused Felan session.');
     expect(instructions).toContain('Tests in progress');
     expect(instructions).toContain('Please check auth');
     expect(h.broker.route.mock.calls[2]?.[0].input).toEqual([...afterFirst, read, toolOutput('c3', '{"error":"missing"}')]);
@@ -317,6 +435,17 @@ describe('client delegation', () => {
     expect(h.sent()).toEqual([spoke('auth', 'The session is testing auth in Safari.')]);
     expect(h.engine.status().captions.filter(caption => caption.speaker === 'action').map(caption => caption.text))
       .toEqual(['Listed sessions', 'Steered auth-flow', 'Could not read auth-flow']);
+  });
+
+  it('instructs the router to list sessions and ask which one when there is no focus', async () => {
+    const h = setup();
+    h.sessions.setFocus(undefined);
+    await h.call();
+    h.event(delegation());
+    await tick();
+    const instructions = h.broker.route.mock.calls[0]?.[0].instructions;
+    expect(instructions).toContain('Focused session ID: null');
+    expect(instructions).toContain('Use the focused session ID; if it is null, list sessions and ask which one.');
   });
 
   it('bounds requests and answers and chunks the answer on UTF-8 character boundaries', async () => {
@@ -541,7 +670,10 @@ describe('client delegation', () => {
     h.event(delegation());
     await tick();
     expect(h.engine.status().captions.some(caption => caption.id === previousId)).toBe(false);
-    expect(h.broker.route.mock.calls[0]?.[0].instructions).toContain('Recent conversation: [{"speaker":"user","text":"Current transcript"}]');
+    const instructions = h.broker.route.mock.calls[0]?.[0].instructions;
+    expect(instructions).toContain('“Recent conversation” is the voice call between the user and Felan Voice, never a session.');
+    expect(instructions).toContain('Never report the call transcript as session status.');
+    expect(instructions).toContain('Recent conversation: [{"speaker":"user","text":"Current transcript"}]');
   });
 });
 
