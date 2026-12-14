@@ -35,6 +35,7 @@ import { isBuiltinExtensionEnabled, parsePiExtensionSettings, readDaemonGlobalSe
 import { createLocalModelRuntime } from './local-model-runtime.js';
 import { parseApprovalExemptTools } from './tool-policy.js';
 import { createClaudeCodeUsageExtension, createClaudeCodeUsageRecorder, createHostSubscriptions, type ClaudeCodeUsageRecorder } from './host-subscriptions.js';
+import { createHostVoice } from './host-voice.js';
 
 export function createLocalSessionRuntime(options: {
   readonly runtimeService: HostRuntimeService;
@@ -75,6 +76,7 @@ export function createLocalSessionRuntime(options: {
       await claudeCodeUsage.restore(runtime.storage('agent'));
       return {
         subscriptions: createHostSubscriptions({ models, claudeCode: claudeCodeUsage }),
+        voice: createHostVoice({ models }),
         configuration: new DaemonConfiguration({ agentDir, definitions: request.definitions, assertCurrent }),
         prepareRoot: createRootPreparation({ agentDir, homeDir, broker: request.interactions, assertCurrent }),
         setup: new HostSetupManager({ agentDir, runtime, models, assertCurrent, dependencies: setupDependencies(readSettings), dependencyInstalls: request.dependencyInstalls, startupSettings: settings,

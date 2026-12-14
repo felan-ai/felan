@@ -47,6 +47,27 @@ reconnecting in Ns · /reconnect to retry now` and retries automatically with
 backoff until the daemon is back. Automatic retries never start a daemon;
 `/reconnect` retries immediately and starts one if none is running.
 
+## Felan Voice (experimental)
+
+Felan Voice lets you talk with GPT-Live while working in a Felan session.
+Run `/login` and sign in to OpenAI Codex first. Voice then uses **GPT-Live**
+on your Codex login with the default voice and key. Run `/voice setup` only to
+choose another voice, key or model. Setup does not ask for API keys.
+
+- Run `/voice` to start a call for the current session and `/voice stop` to end it.
+  Closing the TUI leaves the call running.
+- Hold the voice key to talk or double-tap it for a call. The default is `F8`.
+  Hold-to-talk requires a terminal with the kitty keyboard protocol; otherwise,
+  press once to start talking and again to stop. On Mac keyboards, `F8` is a
+  media key by default; hold `Fn` to send `F8`.
+- Run `felan voice [--background] [--call] [--focus <id>]` for the standalone
+  voice client. Use `--background` to run without the voice screen, `--call`
+  to start a call immediately, and `--focus <id>` to select a Felan session.
+  If Voice is already running, omit `--background` to apply `--call` or `--focus`.
+
+Audio goes directly to OpenAI. Your Codex token stays in the daemon and is not
+passed to the voice client. See the [Felan Voice design](../research/felan-voice-v2.html).
+
 ## Extension commands
 
 | Command | Purpose |

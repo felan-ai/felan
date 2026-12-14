@@ -465,6 +465,12 @@ extension failures return a non-zero status. `--resume` and UI-only commands are
 interactive-only. Headless startup does not open the TUI or run the update
 check. The daemon can still install add-ons under its host policy.
 
+### Voice
+
+Run `felan voice` to open the standalone voice client. See
+[Felan Voice](commands-and-shortcuts.md#felan-voice-experimental) for setup and
+options. To send a prompt that starts with `voice`, use `felan -- voice …`.
+
 ### Restart the daemon
 
 `/restart` restarts the daemon and then Felan Code, resuming the current

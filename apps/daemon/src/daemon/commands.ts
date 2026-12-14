@@ -1,11 +1,12 @@
-import type { HostConfiguration, HostSetup, HostSubscriptions } from './host-services.js';
+import type { HostConfiguration, HostSetup, HostSubscriptions, HostVoice } from './host-services.js';
 import { registrySessionExecutions } from './session-services.js';
 import { SessionsServiceError, type AgentSession, type ModelRuntime } from '@felan-ai/agent-core';
 import { truncateTail } from '@earendil-works/pi-coding-agent';
 import { LIMITS, parseOperationResult, type ClientEnvelope, type Operation, type OperationParams, type OperationResult, type Origin, type Prompt, type Response } from '@felan-ai/session-protocol';
 import type { SessionRegistry } from './registry.js';
 import type { LegacySession } from './legacy-sessions.js';
-import type { AdmittedCommand, AdmissionOutcome } from './admission.js';
+import { diagnosticMessage, type AdmittedCommand, type AdmissionOutcome } from './admission.js';
+import { wellFormed } from './message-sanitize.js';
 import { boundedText, promptInput } from './projection.js';
 import { projectTreeEntries } from './tree.js';
 import { prepareExport, prepareImport, publishExport, stageImport } from './session-files.js';
@@ -38,6 +39,7 @@ export interface CommandOptions {
   models: Pick<ModelRuntime, 'getAvailable'>;
   setup?: HostSetup;
   subscriptions?: HostSubscriptions;
+  voice?: HostVoice;
   prepareOpenInteraction?(id: string, client: string, signal: AbortSignal): () => Promise<void>;
   invalidated(revisions: Readonly<Record<string, number>>): void;
 }
@@ -53,9 +55,10 @@ export class SessionCommands {
     if (options.setup) for (const op of ['host.setup.catalog', 'host.setup.status', 'host.setup.start', 'host.setup.read', 'host.setup.answer', 'host.setup.cancel', 'host.setup.open_link'] as const) this.operations.add(op);
     if (options.prepareOpenInteraction) this.operations.add('host.open_interaction');
     if (options.subscriptions) this.operations.add('host.subscriptions');
+    if (options.voice) for (const op of ['host.voice.models', 'host.voice.connect', 'host.voice.route'] as const) this.operations.add(op);
   }
 
-  async read(request: ClientEnvelope, client?: string): Promise<Response> {
+  async read(request: ClientEnvelope, client?: string, signal?: AbortSignal): Promise<Response> {
     const { registry, configuration } = this.options;
     switch (request.op) {
       case 'remote.status': {
@@ -77,6 +80,21 @@ export class SessionCommands {
       case 'host.subscriptions': {
         if (!this.options.subscriptions) throw commandError('unavailable');
         return accepted(request, await this.options.subscriptions.read());
+      }
+      case 'host.voice.models':
+      case 'host.voice.connect':
+      case 'host.voice.route': {
+        const { voice } = this.options;
+        if (!voice) throw commandError('unavailable');
+        try {
+          switch (request.op) {
+            case 'host.voice.models': return accepted(request, await voice.models(signal));
+            case 'host.voice.connect': return accepted(request, await voice.connect(request.params, signal));
+            case 'host.voice.route': return accepted(request, await voice.route(request.params, signal));
+          }
+        } catch (error) {
+          return { v: 1, re: request.id, outcome: 'rejected', error: { code: 'unavailable', message: wellFormed(diagnosticMessage(error)), retryable: false } };
+        }
       }
       case 'host.setup.read': {
         if (!this.options.setup || !client) throw commandError('unavailable');

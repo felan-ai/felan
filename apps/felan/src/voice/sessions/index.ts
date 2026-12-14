@@ -1,0 +1,107 @@
+import type { OperationParams } from '@felan-ai/session-protocol';
+import type { VoiceAnnouncement, VoiceSessions, VoiceSessionSummary } from '../contracts.js';
+import { Attachments, ToolError, type VoiceSessionClient } from './client.js';
+import { executeTool, tools } from './tools.js';
+import { SessionWatcher } from './watcher.js';
+
+// Daemon eligibility is additive across attachments. Do not opt voice into setup or approval kinds.
+export const VOICE_INTERACTION_KINDS = ['select', 'confirm', 'input'] as const satisfies readonly OperationParams<'hello'>['interactionKinds'][number][];
+
+export interface VoiceSessionsOptions {
+  readonly client: VoiceSessionClient;
+  readonly cwd?: string;
+  readonly focus?: string;
+}
+
+const POLL_INTERVAL = 2_500;
+
+export function createVoiceSessions(options: VoiceSessionsOptions): VoiceSessions {
+  const { client, cwd = process.cwd() } = options;
+  const attachments = new Attachments(client);
+  const watcher = new SessionWatcher(client, attachments);
+  let focus = options.focus;
+  let summaries: readonly VoiceSessionSummary[] = [];
+  let lifetime: AbortController | undefined;
+  let starting: Promise<void> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let lane: Promise<unknown> = Promise.resolve();
+  const changes = new Set<() => void>();
+  const announcements = new Set<(announcement: VoiceAnnouncement) => void>();
+
+  function serialize<T>(work: () => Promise<T>): Promise<T> {
+    const result = lane.then(work);
+    lane = result.catch(() => {});
+    return result;
+  }
+
+  function changed(): void {
+    for (const listener of changes) { try { listener(); } catch { /* Observers cannot interrupt session operations. */ } }
+  }
+
+  function setFocus(session: string | undefined): void {
+    if (session === focus) return;
+    focus = session;
+    changed();
+  }
+
+  async function poll(controller: AbortController): Promise<void> {
+    const { signal } = controller;
+    try {
+      signal.throwIfAborted();
+      const update = await watcher.poll(focus, signal);
+      signal.throwIfAborted();
+      if (JSON.stringify(summaries) !== JSON.stringify(update.sessions)) {
+        summaries = update.sessions;
+        changed();
+      }
+      for (const announcement of update.announcements) for (const listener of announcements) {
+        if (signal.aborted) return;
+        try { listener(announcement); } catch { /* Other observers still need the announcement. */ }
+      }
+    } catch { /* Preserve the last successful sample through daemon disconnects. */ }
+    finally {
+      if (!signal.aborted) {
+        timer = setTimeout(() => { void serialize(() => poll(controller)); }, POLL_INTERVAL);
+        timer.unref();
+      }
+    }
+  }
+
+  return {
+    tools,
+    focus: () => focus,
+    setFocus,
+    snapshot: () => summaries,
+    onChange(listener) { changes.add(listener); return () => { changes.delete(listener); }; },
+    onAnnouncement(listener) { announcements.add(listener); return () => { announcements.delete(listener); }; },
+    delivered: id => watcher.delivered(id),
+    execute(call, signal) {
+      return serialize(async () => {
+        try {
+          const result = await executeTool({ client, cwd, attachments, focus: () => focus, setFocus,
+            runStarted: (snapshot, runId) => { if (lifetime) watcher.runStarted(snapshot, runId); } }, call, signal);
+          return JSON.stringify(result);
+        } catch (error) {
+          return JSON.stringify(error instanceof ToolError ? { error: error.message, ...error.data }
+            : { error: signal.aborted ? 'Voice tool call cancelled.' : 'Voice tool call could not be completed.' });
+        } finally {
+          for (const id of attachments.ids()) if (!lifetime || !watcher.keep(id)) await attachments.detach(id);
+        }
+      });
+    },
+    start() {
+      if (starting) return starting;
+      const controller = new AbortController();
+      lifetime = controller;
+      starting = serialize(async () => { if (!controller.signal.aborted) { watcher.reset(); await poll(controller); } });
+      return starting;
+    },
+    close() {
+      lifetime?.abort();
+      lifetime = undefined;
+      starting = undefined;
+      clearTimeout(timer);
+      return serialize(async () => { for (const id of attachments.ids()) await attachments.detach(id); });
+    },
+  };
+}

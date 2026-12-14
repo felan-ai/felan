@@ -1,6 +1,6 @@
 export const DAEMON_COMMANDS = ['status', 'start', 'foreground', 'stop', 'restart', 'logs'] as const;
 
-const TOP_LEVEL_COMMANDS = ['daemon', 'update', 'savings', 'acp'] as const;
+const TOP_LEVEL_COMMANDS = ['daemon', 'update', 'savings', 'acp', 'voice'] as const;
 
 export function suggestCommand(input: string, candidates: readonly string[]): string | undefined {
   if (!/^[a-z]{3,}$/u.test(input) || candidates.includes(input)) return undefined;
@@ -23,6 +23,9 @@ export function suggestTopLevelCommand(args: readonly string[]): string | undefi
   }
   if (candidate === 'savings') {
     return hasOnlyOptions(args.slice(1), ['--project', '--daily', '--monthly', '--help'], ['--session', '--format']) ? candidate : undefined;
+  }
+  if (candidate === 'voice') {
+    return hasOnlyOptions(args.slice(1), ['--background', '--call', '--help', '-h'], ['--focus', '--daemon-runtime']) ? candidate : undefined;
   }
   return undefined;
 }

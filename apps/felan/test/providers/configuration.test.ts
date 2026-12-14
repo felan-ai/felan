@@ -30,7 +30,7 @@ it('lets host.json narrow builtinExtensions settings but never lets settings wid
 it('exposes built-in fields only as generic noncredential extension values', async () => {
   const agentDir = await fixture(); const definitions = await configuredDefinitions();
   const globalFields = ['scopedModels', 'defaultModel', 'defaultThinking', 'classifierModel', 'builtinExtensions', 'extensionConfig', 'codemode',
-    'imageAutoResize', 'blockImages', 'autoCompact', 'skillCommands', 'steeringMode', 'followUpMode', 'transport', 'httpIdleTimeoutMs', 'cacheWarming', 'modelThinkingLevels'];
+    'imageAutoResize', 'blockImages', 'autoCompact', 'skillCommands', 'steeringMode', 'followUpMode', 'transport', 'httpIdleTimeoutMs', 'cacheWarming', 'modelThinkingLevels', 'voice'];
   const result = await new DaemonConfiguration({ agentDir, definitions, assertCurrent() {} }).get('global');
   expect(Object.keys(ConfigValuesSchema.properties).sort()).toEqual(globalFields.sort());
   expect(result.writable).toBe(true);
@@ -76,4 +76,32 @@ it('uses the same normalized classifier reference for writes and reads', async (
   await config.set('global', { classifierModel: ' openrouter/ typesafe/jev-1.13 ' });
   expect((await config.get('global')).values.classifierModel).toBe('openrouter/typesafe/jev-1.13');
   expect(getClassifierModelSetting(createLocalSettingsManager(agentDir, agentDir))).toBe('openrouter/typesafe/jev-1.13');
+});
+
+it('round-trips voice configuration through global settings, preserves it on unrelated writes, and clears it with an empty object', async () => {
+  const agentDir = await fixture(); const path = join(agentDir, 'settings.json');
+  const options = { agentDir, definitions: [], assertCurrent() {} };
+  const config = new DaemonConfiguration(options);
+  const voice = { model: 'openai-codex/gpt-live-1.1-codex', voice: 'cove', key: 'f8' };
+  await config.set('global', { voice });
+  await config.set('global', { skillCommands: false });
+  expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({ voice, enableSkillCommands: false });
+  expect((await new DaemonConfiguration(options).get('global')).values.voice).toEqual(voice);
+
+  await config.set('global', { voice: { model: voice.model } });
+  expect((await config.get('global')).values.voice).toEqual({ model: voice.model });
+  await config.set('global', { voice: {} });
+  expect((await config.get('global')).values).not.toHaveProperty('voice');
+  expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({ enableSkillCommands: false });
+});
+
+it('rejects voice writes in non-global scopes without changing the settings file', async () => {
+  const agentDir = await fixture(); const config = new DaemonConfiguration({ agentDir, definitions: [], assertCurrent() {} });
+  const values = { voice: { key: 'f8' } };
+  for (const scope of ['session', 'project'] as const) {
+    expect(() => config.prepare(scope, values)).toThrow('Voice uses global configuration.');
+    await expect(config.set(scope, values)).rejects.toThrow('Voice uses global configuration.');
+  }
+  expect(() => config.sessionOverrides(values)).toThrow('Voice uses global configuration.');
+  expect(await readFile(join(agentDir, 'settings.json'), 'utf8')).toBe('{}');
 });

@@ -1172,7 +1172,11 @@ function validateInstalledPackage(sourcePackage) {
   ) {
     throw new Error(`${manifest.name} packed manifest lost public source provenance`);
   }
-  for (const requiredFile of ['LICENSE', 'NOTICE', 'README.md']) {
+  const isVoiceHelper = manifest.name === '@felan-ai/voice-helper';
+  const requiredFiles = ['LICENSE', 'NOTICE', ...(isVoiceHelper ? [
+    'licenses/openai-codex-LICENSE', 'licenses/openai-codex-NOTICE', 'licenses/pi-live-voice-LICENSE',
+  ] : ['README.md'])];
+  for (const requiredFile of requiredFiles) {
     if (!existsSync(join(packageRoot, requiredFile))) {
       throw new Error(`${manifest.name} packed artifact is missing ${requiredFile}`);
     }
@@ -1191,6 +1195,7 @@ function validateInstalledPackage(sourcePackage) {
     }
   }
   const allowedEntries = ['dist', 'LICENSE', 'NOTICE', 'README.md', 'node_modules', 'package.json'];
+  if (isVoiceHelper) allowedEntries.push('bin', 'licenses');
   if (manifest.name === '@felan-ai/felan') {
     if (!existsSync(join(packageRoot, 'npm-shrinkwrap.json'))) {
       throw new Error(`${manifest.name} packed artifact is missing npm-shrinkwrap.json`);

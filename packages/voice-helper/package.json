@@ -1,0 +1,37 @@
+{
+  "name": "@felan-ai/voice-helper",
+  "version": "0.1.0",
+  "description": "Native audio and WebRTC helper for Felan Voice",
+  "license": "MIT",
+  "private": false,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/felan-ai/felan.git",
+    "directory": "packages/voice-helper"
+  },
+  "engines": { "node": ">=22.19.0" },
+  "files": ["dist", "bin", "NOTICE", "LICENSE", "licenses"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build:native": "node scripts/build-native.mjs",
+    "type-check": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "prepack": "pnpm build"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "executableFiles": [
+      "bin/darwin-arm64/felan-voice-helper",
+      "bin/darwin-x64/felan-voice-helper",
+      "bin/linux-arm64/felan-voice-helper",
+      "bin/linux-x64/felan-voice-helper",
+      "bin/win32-arm64/felan-voice-helper.exe",
+      "bin/win32-x64/felan-voice-helper.exe"
+    ]
+  }
+}

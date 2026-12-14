@@ -8,6 +8,7 @@ import type { TreeViewState } from './tree-navigator.js';
 import { describeHostBlocked, formatHostBlocked } from '../client/daemon-blocked.js';
 import { remoteCompletions, submitRemoteInput } from './remote.js';
 import type { OpenBrowser } from './browser.js';
+import { voiceCompletions, type TerminalVoice } from './voice.js';
 
 type ToolsManager = { getToolPath(tool: 'fd' | 'rg'): string | null };
 
@@ -44,6 +45,7 @@ const BUILTINS: SlashCommand[] = [
   { name: 'exit', description: 'Quit Felan' },
   { name: 'daemon', description: 'Manage the daemon' },
   { name: 'remote', description: 'Share sessions and manage the Felan connection', getArgumentCompletions: remoteCompletions },
+  { name: 'voice', description: 'Start, stop, or set up voice', getArgumentCompletions: voiceCompletions },
 ];
 
 export function tuiCommands(controller: TuiSessionController): SlashCommand[] {
@@ -78,7 +80,7 @@ export function createCommandAutocomplete(controller: TuiSessionController, fall
 }
 
 export async function submitTuiInput(controller: TuiSessionController, dialogs: NavigationDialogs, text: string,
-  options: { cwd: string; exit(): void; openBrowser: OpenBrowser; theme?: () => Theme; requestRender?(): void; setDraft?(text: string): void; preferences?(): Promise<boolean>; login?(provider?: string): Promise<boolean>; logout?(): Promise<boolean>; dependencies?(): Promise<boolean>; ui?(): Promise<boolean>; daemon?(action: DaemonAction, force: boolean): Promise<void> }): Promise<boolean> {
+  options: { cwd: string; exit(): void; openBrowser: OpenBrowser; theme?: () => Theme; requestRender?(): void; setDraft?(text: string): void; preferences?(): Promise<boolean>; login?(provider?: string): Promise<boolean>; logout?(): Promise<boolean>; dependencies?(): Promise<boolean>; ui?(): Promise<boolean>; voice?: TerminalVoice; daemon?(action: DaemonAction, force: boolean): Promise<void> }): Promise<boolean> {
   const trimmed = text.trim();
   if (trimmed === '/exit' || trimmed === '/quit') { options.exit(); return true; }
   if (trimmed === '/history') { await controller.loadHistory(); return true; }
@@ -95,6 +97,10 @@ export async function submitTuiInput(controller: TuiSessionController, dialogs: 
   const [, name = '', argument = ''] = /^\/(\S+)(?:\s+([\s\S]*))?$/u.exec(trimmed) ?? [];
   controller.setNotice('');
   if (name === 'remote') return submitRemoteInput(controller, dialogs, argument, options.openBrowser);
+  if (name === 'voice') {
+    if (!options.voice) throw new Error('Voice is unavailable in this client.');
+    return options.voice.submit(dialogs, argument);
+  }
   if (name === 'ui') {
     if (argument) throw new Error('Usage: /ui');
     if (!options.ui) throw new Error('Session UI is unavailable.');

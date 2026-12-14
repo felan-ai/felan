@@ -87,3 +87,7 @@ Copyright (c) 2020 N-API for Rust.
 
 It uses open 11.0.0 from https://github.com/sindresorhus/open, licensed under
 the MIT License. Copyright (c) Sindre Sorhus.
+
+Felan Voice uses @felan-ai/voice-helper for native audio and WebRTC. See the
+helper package's NOTICE, included licenses, and per-binary
+THIRD-PARTY-LICENSES.txt for third-party attribution.

@@ -1,6 +1,7 @@
 import { Type } from 'typebox';
 import { IdSchema, JsonValueSchema, ThinkingSchema, enumOf, unboundedText } from './schema.js';
 import { LIMITS } from './limits.js';
+import { VoiceConfigSchema } from './voice.js';
 
 export const ConfigValuesSchema = Type.Object({
   extensionConfig: Type.Optional(Type.Record(IdSchema, Type.Record(IdSchema, JsonValueSchema))),
@@ -17,6 +18,7 @@ export const ConfigValuesSchema = Type.Object({
   defaultModel: Type.Optional(IdSchema),
   defaultThinking: Type.Optional(ThinkingSchema),
   classifierModel: Type.Optional(IdSchema),
+  voice: Type.Optional(VoiceConfigSchema),
   builtinExtensions: Type.Optional(Type.Record(Type.String({ pattern: `^[A-Za-z][A-Za-z0-9_-]{0,${LIMITS.idBytes - 1}}$` }), Type.Boolean(), { additionalProperties: false })),
 }, { additionalProperties: false });
 

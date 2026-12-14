@@ -1,0 +1,94 @@
+export const PROTOCOL_VERSION = 1;
+export const MAX_LINE_BYTES = 512 * 1024;
+export const MAX_MESSAGE_BYTES = 64 * 1024;
+export const MAX_DEVICE_ID_BYTES = 512;
+
+export type VoiceHelperState = 'connecting' | 'connected' | 'disconnected' | 'failed' | 'closed';
+
+export interface VoiceHelperDevice {
+  id: string;
+  name: string;
+  isDefault: boolean;
+}
+
+export interface VoiceHelperDevices {
+  inputs: VoiceHelperDevice[];
+  outputs: VoiceHelperDevice[];
+}
+
+export type Command =
+  | { type: 'list_devices' | 'stop' | 'shutdown' }
+  | { type: 'start'; microphone?: string; speaker?: string; input_muted?: boolean }
+  | { type: 'apply_answer'; sdp: string }
+  | { type: 'set_input_muted'; muted: boolean }
+  | { type: 'set_speaker_suppressed'; suppressed: boolean }
+  | { type: 'send_data'; message: string };
+
+export type HelperEvent =
+  | { type: 'ready'; version: number }
+  | ({ type: 'devices' } & VoiceHelperDevices)
+  | { type: 'offer'; sdp: string }
+  | { type: 'state'; state: VoiceHelperState }
+  | { type: 'data'; message: unknown }
+  | { type: 'playback'; active: boolean }
+  | { type: 'error'; message: string }
+  | { type: 'stopped' };
+
+export function withinBytes(value: unknown, limit: number): value is string {
+  return typeof value === 'string' && Buffer.byteLength(value) <= limit;
+}
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function devices(value: unknown): VoiceHelperDevice[] {
+  if (!Array.isArray(value)) throw new Error('Invalid voice helper device list');
+  return value.map((device: unknown) => {
+    if (!record(device) || Object.keys(device).length !== 3 || !withinBytes(device.id, MAX_DEVICE_ID_BYTES)
+      || typeof device.name !== 'string' || typeof device.is_default !== 'boolean') {
+      throw new Error('Invalid voice helper device');
+    }
+    return { id: device.id, name: device.name, isDefault: device.is_default };
+  });
+}
+
+export function parseHelperEvent(line: string): HelperEvent {
+  const event: unknown = JSON.parse(line);
+  if (!record(event)) throw new Error('Invalid voice helper event');
+  const fields = Object.keys(event).length;
+  switch (event.type) {
+    case 'ready':
+      if (fields === 2 && typeof event.version === 'number' && Number.isSafeInteger(event.version)) {
+        return { type: 'ready', version: event.version };
+      }
+      break;
+    case 'devices':
+      if (fields === 3) return { type: 'devices', inputs: devices(event.inputs), outputs: devices(event.outputs) };
+      break;
+    case 'offer':
+      if (fields === 2 && withinBytes(event.sdp, MAX_MESSAGE_BYTES)) return { type: 'offer', sdp: event.sdp };
+      break;
+    case 'state': {
+      const state = event.state;
+      if (fields === 2 && (state === 'connecting' || state === 'connected' || state === 'disconnected'
+        || state === 'failed' || state === 'closed')) return { type: 'state', state };
+      break;
+    }
+    case 'data':
+      if (fields === 2 && withinBytes(event.message, MAX_MESSAGE_BYTES)) {
+        return { type: 'data', message: JSON.parse(event.message) as unknown };
+      }
+      break;
+    case 'playback':
+      if (fields === 2 && typeof event.active === 'boolean') return { type: 'playback', active: event.active };
+      break;
+    case 'error':
+      if (fields === 2 && typeof event.message === 'string') return { type: 'error', message: event.message };
+      break;
+    case 'stopped':
+      if (fields === 1) return { type: 'stopped' };
+      break;
+  }
+  throw new Error('Invalid voice helper event');
+}
