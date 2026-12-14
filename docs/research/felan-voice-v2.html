@@ -1,0 +1,1347 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>Felan Voice v2 | Design proposal</title>
+  <style>
+    :root {
+      --background: 0 0% 99%; --foreground: 20 14% 11%; --card: 0 0% 100%;
+      --muted: 30 10% 95%; --muted-foreground: 20 6% 40%; --border: 30 10% 87%;
+      --brand: 152 44% 26%; --success: 142 72% 26%; --success-subtle: 140 60% 93%;
+      --warning: 42 100% 28%; --warning-subtle: 50 100% 90%;
+      --info: 212 72% 38%; --info-subtle: 212 80% 95%;
+      --mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+      --sans: Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: 20 10% 7%; --foreground: 30 10% 90%; --card: 20 8% 10%;
+        --muted: 20 8% 15%; --muted-foreground: 20 5% 68%; --border: 20 6% 24%;
+        --brand: 152 46% 34%; --success: 142 69% 65%; --success-subtle: 142 45% 12%;
+        --warning: 45 93% 66%; --warning-subtle: 42 60% 12%;
+        --info: 212 90% 74%; --info-subtle: 212 40% 14%;
+      }
+    }
+    * { box-sizing: border-box }
+    html { scroll-padding-top: 82px }
+    body { margin: 0; background: hsl(var(--background)); color: hsl(var(--foreground)); font: 16px/1.55 var(--sans) }
+    p, ul, ol, dl, figure, pre { margin: 0 0 1em }
+    p, li, dd { max-width: 76ch }
+    h1, h2, h3 { margin: 0; line-height: 1.15; text-wrap: balance }
+    h1 { font-size: clamp(44px, 6vw, 72px); letter-spacing: -.055em; font-weight: 800 }
+    h2 { font-size: clamp(28px, 3.2vw, 38px); letter-spacing: -.04em; margin: 6px 0 12px }
+    h3 { font-size: 18px; margin: 28px 0 10px; letter-spacing: -.02em }
+    a { color: hsl(var(--success)); text-underline-offset: .2em; overflow-wrap: anywhere }
+    code, kbd { font: .86em/1.48 var(--mono); overflow-wrap: anywhere; background: hsl(var(--muted)); padding: .12em .3em; border-radius: 4px }
+    pre { font: 13px/1.6 var(--mono); padding: 16px 18px; color: #e6ede8; background: #1c211f; border-radius: 8px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere }
+    strong, b { font-weight: 650 }
+    ol, ul { padding-left: 1.25em }
+    li + li { margin-top: 6px }
+    button, select { font: 550 14px/1.25 var(--sans); background: hsl(var(--card)); color: inherit; border: 1px solid hsl(var(--border)); border-radius: 6px; min-height: 36px; padding: 7px 12px; cursor: pointer }
+    button:hover, select:hover { background: hsl(var(--muted)) }
+    button:disabled { opacity: .5; cursor: default }
+    select { width: 100%; min-width: 0; font-weight: 450 }
+    :focus-visible { outline: 3px solid hsl(var(--success)); outline-offset: 3px }
+    [hidden] { display: none !important }
+    .skip { position: absolute; transform: translateY(-150%); z-index: 4; background: hsl(var(--card)); padding: 10px }
+    .skip:focus { transform: none }
+    .wrap { max-width: 1220px; padding: 0 32px; margin: auto }
+    header { position: sticky; z-index: 3; top: 0; background: hsl(var(--background)); border-bottom: 1px solid hsl(var(--border)) }
+    .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+    .between { justify-content: space-between }
+    header .wrap { height: 60px; flex-wrap: nowrap }
+    .mark { display: block; width: 31px; height: 31px; padding: 2px; border-radius: 7px; background: #faf8f3 }
+    .brand { display: flex; align-items: center; gap: 8px; font-size: 17px; color: inherit; font-weight: 700; text-decoration: none; letter-spacing: -.04em }
+    .meta, .number, .tag { font: 550 12px/1.4 var(--mono); letter-spacing: .04em }
+    .meta, .note, nav a { color: hsl(var(--muted-foreground)) }
+    .number { color: hsl(var(--success)); text-transform: uppercase; letter-spacing: .12em; margin: 0 }
+    .note, figcaption { color: hsl(var(--muted-foreground)); font-size: 14px; line-height: 1.5 }
+    .tag { color: hsl(var(--warning)); background: hsl(var(--warning-subtle)); padding: 3px 9px; border-radius: 99px }
+    .layout { display: grid; grid-template-columns: 188px minmax(0, 1fr); gap: 52px; padding-top: 48px; padding-bottom: 60px }
+    nav { position: sticky; top: 92px; align-self: start; font-size: 14px }
+    nav a { display: flex; align-items: baseline; gap: 12px; padding: 6px 10px; border-radius: 6px; text-decoration: none }
+    nav a span { font: 12px var(--mono) }
+    nav a[aria-current], nav a:hover { background: hsl(var(--muted)); color: hsl(var(--foreground)) }
+    nav a[aria-current] { color: hsl(var(--success)); font-weight: 650 }
+    nav .meta { margin: 0 10px 10px }
+    main { min-width: 0 }
+    section + section { padding-top: 40px; margin-top: 44px; border-top: 1px solid hsl(var(--border)) }
+    .lead { font-size: clamp(18px, 2vw, 21px); line-height: 1.45; letter-spacing: -.016em; max-width: 62ch; margin: 12px 0 18px }
+    .sublead { font-size: 17px; color: hsl(var(--muted-foreground)); max-width: 64ch; margin: 0 0 18px }
+    .panel { border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--card)); margin: 18px 0; overflow: hidden }
+    .toolbar { padding: 10px 16px; font-weight: 600; font-size: 14px; border-bottom: 1px solid hsl(var(--border)) }
+    .seg { display: inline-flex; background: hsl(var(--muted)); padding: 3px; border-radius: 8px; gap: 2px }
+    .seg button { background: transparent; border: 1px solid transparent; color: hsl(var(--muted-foreground)); min-height: 30px; padding: 5px 10px; font-size: 13px }
+    .seg button[aria-pressed=true] { border-color: hsl(var(--border)); background: hsl(var(--card)); color: hsl(var(--foreground)) }
+    .icon { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none }
+    .icon.sm { width: 15px; height: 15px }
+    .chip { display: inline-flex; align-items: center; gap: 4px; font: 600 11px/1.3 var(--mono); padding: 3px 8px; border-radius: 99px; background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); border: 1px solid hsl(var(--border)); white-space: nowrap }
+    .chip.ok { background: hsl(var(--success-subtle)); color: hsl(var(--success)); border-color: hsl(var(--success) / .3) }
+    .chip.warn { background: hsl(var(--warning-subtle)); color: hsl(var(--warning)); border-color: hsl(var(--warning) / .3) }
+    .chip.info { background: hsl(var(--info-subtle)); color: hsl(var(--info)); border-color: hsl(var(--info) / .3) }
+
+    /* Overview */
+    .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0 }
+    .keys div { border: 1px solid hsl(var(--border)); border-radius: 12px; padding: 13px 16px; background: hsl(var(--card)); display: flex; gap: 12px; align-items: flex-start }
+    .keys .icon { color: hsl(var(--success)); margin-top: 2px }
+    .keys b { display: block; font-size: 15px }
+    .keys span { color: hsl(var(--muted-foreground)); font-size: 14px; line-height: 1.4 }
+
+    /* Try it */
+    .try { display: grid; grid-template-columns: minmax(0, 1fr) 272px; min-height: 470px }
+    .stage { position: relative; min-width: 0; display: flex; padding: 16px; background: hsl(var(--muted) / .6) }
+    .stage.flush { padding: 0 }
+    .pad { border-left: 1px solid hsl(var(--border)); padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 16px; min-width: 0 }
+    .pad-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 600 11.5px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .1em; color: hsl(var(--muted-foreground)); margin: 0 0 8px }
+    .pad-h .chip { text-transform: none; letter-spacing: 0 }
+    .keyrow { display: flex; gap: 12px; align-items: center; margin-bottom: 8px }
+    .keycap { min-width: 92px; height: 58px; padding: 0 12px; border-radius: 10px; border: 1px solid hsl(var(--border)); border-bottom-width: 5px; background: hsl(var(--card)); touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .06s }
+    .keycap kbd { background: none; padding: 0; font: 650 15px var(--mono); white-space: nowrap }
+    .keycap.down { transform: translateY(3px); border-bottom-width: 2px; background: hsl(0 70% 50% / .14); border-color: hsl(0 70% 55%) }
+    .keyhelp { margin: 0; font-size: 13px; line-height: 1.5; color: hsl(var(--muted-foreground)) }
+    .keyhelp b { color: hsl(var(--foreground)) }
+    .padbtn { width: 100%; text-align: left }
+    .talk { display: flex; flex-direction: column; gap: 6px }
+    .talk button { display: flex; gap: 8px; align-items: center; width: 100%; text-align: left; font-weight: 500; line-height: 1.3 }
+    .talk .icon { color: hsl(var(--info)) }
+    .endbtn { background: #b72328; color: #fff; border-color: transparent; text-align: center; margin-top: auto }
+    .endbtn:hover { background: #d2252c }
+    .toast { margin: 0; min-height: 1.4em; font-size: 13px; line-height: 1.4; color: hsl(var(--warning)) }
+    .try-cap { padding: 10px 16px; border-top: 1px solid hsl(var(--border)); font-size: 13.5px }
+    .try-cap code { font-size: 11.5px }
+    .win { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #161a19; color: #dfe6e2; border: 1px solid #2c3431; border-radius: 10px; overflow: hidden; font: 12.5px/1.65 var(--mono) }
+    .win .scr { flex: 1; padding: 12px 14px; white-space: pre-wrap; overflow: hidden }
+    .win .scr .sp { white-space: pre }
+    .win .ln { display: grid; grid-template-columns: 6ch minmax(0, 1fr) }
+    .win .lb { color: #87958f }
+    .vstrip { margin: 0 14px 8px; padding: 5px 10px; border-left: 2px solid #8fe6b8; background: #1f2624; border-radius: 4px }
+    .slash { margin: 0 14px 4px; border: 1px solid #3a4441; border-radius: 6px; padding: 3px 0 }
+    .slash div { display: grid; grid-template-columns: 12ch minmax(0, 1fr); padding: 0 10px; color: #a9b5b0 }
+    .slash .on { background: #255f4466; color: #fff }
+    .editor { margin: 0 14px 10px; padding: 5px 10px; border: 1px solid #3a4441; border-radius: 6px }
+    .caret { display: inline-block; width: 7px; height: 14px; background: #dfe6e2; vertical-align: -2px; animation: blink 1s steps(1) infinite }
+    @keyframes blink { 50% { opacity: 0 } }
+    .win .status { display: flex; justify-content: space-between; gap: 10px; padding: 5px 14px; background: #2a302e; color: #dfe6e2; font-size: 11.5px }
+    .win .status.rec { background: #8a2626; color: #fff }
+    .win .status.speak { background: #255f44; color: #eafff3 }
+    .win .status.busy { background: #6b5317; color: #fff6dc }
+    .desk { flex: 1; position: relative; display: flex; flex-direction: column; overflow: hidden; min-width: 0 }
+    .desk.mac { background: linear-gradient(165deg, #e4eadc 0%, #bcd2c3 52%, #6e9688 100%) }
+    .desk.hypr { background: #0f131d }
+    .mbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 3px 14px; background: #ffffffa8; color: #17211c; font: 550 12px/1.5 var(--sans) }
+    .mbar .row, .wbar .row { gap: 8px; flex-wrap: nowrap }
+    .mb-icon, .wb-mod { min-height: 0; border: none; background: transparent; color: inherit; font: inherit; display: inline-flex; align-items: center; gap: 6px; border-radius: 5px; padding: 2px 6px }
+    .mb-icon:hover, .mb-icon[aria-expanded=true] { background: #0000001f }
+    .mb-icon.rec { color: #c22a2a }
+    .dwin, .tile { display: grid; gap: 7px; align-content: start }
+    .dwin { position: absolute; left: 6%; top: 46px; width: 60%; height: 58%; background: #fbfbf9; border-radius: 10px; box-shadow: 0 10px 30px #0000002e; overflow: hidden; gap: 0 }
+    .dwin .t { display: flex; gap: 6px; align-items: center; padding: 6px 12px; background: #eceee9; font: 550 11.5px var(--sans); color: #3c4641 }
+    .dwin .t i { width: 9px; height: 9px; border-radius: 50%; background: #d2d6d0 }
+    .dwin .t span { margin-left: 6px }
+    .dwin .code { padding: 4px 16px 12px }
+    .bars { display: grid; gap: 8px; margin-top: 10px }
+    .bars i { display: block; height: 7px; border-radius: 4px; width: var(--w) }
+    .dwin .bars i { background: #dfe4dc }
+    .mmenu { position: absolute; right: 70px; top: 26px; z-index: 2; width: 270px; background: #f7f7f5f7; color: #17211c; border-radius: 10px; padding: 5px; box-shadow: 0 10px 30px #00000038; font: 13px/1.4 var(--sans) }
+    .mmenu .mh { padding: 5px 9px 7px; font-weight: 650 }
+    .mmenu .mh small { display: block; font-weight: 450; color: #5d6762 }
+    .mmenu button, .mmenu .mi { width: 100%; display: flex; justify-content: space-between; gap: 10px; min-height: 0; padding: 5px 9px; border: none; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left }
+    .mmenu button:hover { background: #2f6fd6; color: #fff }
+    .mmenu .mi { color: #6c766f }
+    .mmenu kbd { background: none; padding: 0; color: inherit; opacity: .75 }
+    .mmenu hr { border: none; border-top: 1px solid #00000014; margin: 4px 6px }
+    .fpanel { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(92%, 400px); display: flex; flex-direction: column; gap: 8px; color: #f4f6f5 }
+    .fsess { list-style: none; margin: 0; padding: 5px; background: #141817f0; border: 1px solid #ffffff30; border-radius: 14px }
+    .fsess li, .hov li { margin: 0; display: flex; align-items: center; gap: 9px; padding: 4px 8px; font-size: 12.5px }
+    .fsess b, .hov li b { font: 600 12px var(--mono); flex: none; width: 13ch }
+    .fsess small, .hov li small { flex: 1; min-width: 0; color: #c4cfcb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+    .lamp { width: 9px; height: 9px; border-radius: 50%; flex: none; background: #9aa3a0 }
+    .lamp.working, .lamp.speak { background: #8fe6b8 }
+    .lamp.waiting, .lamp.busy { background: #ffd27a }
+    .lamp.idle { background: transparent; box-shadow: inset 0 0 0 1.5px #9aa3a0 }
+    .lamp.rec { background: #ff5f5f; box-shadow: 0 0 0 4px #ff5f5f33 }
+    .fcap { margin: 0; align-self: center; max-width: 100%; padding: 6px 12px; border-radius: 12px; background: #141817e8; font-size: 13px; line-height: 1.4 }
+    .fcap.you { color: #bcd7ff }
+    .fpill { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-radius: 99px; background: #141817; border: 1px solid #ffffff30; box-shadow: 0 8px 24px #0000003a; min-height: 52px }
+    .fpill .info { flex: 1; min-width: 0; line-height: 1.3 }
+    .fpill b { display: block; font-size: 13px }
+    .fpill small { display: block; color: #c4cfcb; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+    .fend { width: 36px; height: 36px; min-height: 0; padding: 0; border: none; border-radius: 50%; display: grid; place-items: center; background: #b72328; color: #fff; flex: none }
+    .fend:hover { background: #d2252c }
+    .fend:focus-visible { outline-color: #fff }
+    .wbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 2px 10px; background: #131b2b; color: #e4e9fa; font: 12px/1.6 var(--mono) }
+    .wb-mod:hover { background: #ffffff1c }
+    .wb-mod.rec { color: #ff8f8f }
+    .wb-mod.speak { color: #8fe6b8 }
+    .tiles { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px }
+    .tile { border: 2px solid #2b354b; border-radius: 6px; background: #161c2a; padding: 10px 12px; color: #8d99b8; font: 11.5px var(--mono) }
+    .tile.focus { border-color: #7f93ba }
+    .tile .bars i { background: #263049 }
+    .hov { position: absolute; top: 34px; right: 14px; width: min(310px, 74%); background: #171d29f5; color: #e4e9fa; border: 1px solid #7f93ba; border-radius: 8px; padding: 9px 11px; font: 12px/1.55 var(--mono) }
+    .hov .hst { display: flex; align-items: center; gap: 8px }
+    .hov .hst span:last-child { color: #a3aecb }
+    .hov .hcap { margin-top: 6px; color: #e4e9fa }
+    .hov ul { list-style: none; margin: 8px 0 0; padding: 6px 0 0; border-top: 1px dashed #3b4866 }
+    .hov li { padding: 2px 0 }
+    @media (prefers-reduced-motion: reduce) { .caret { animation: none } .keycap { transition: none } }
+
+    /* Requirements */
+    .reqs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 16px 0 8px }
+    .reqs article { border: 1px solid hsl(var(--border)); border-radius: 12px; padding: 13px 15px 15px; background: hsl(var(--card)) }
+    .reqs h3 { margin: 4px 0 8px; font-size: 16px }
+    .rq { font: 650 11px var(--mono); color: hsl(var(--success)); letter-spacing: .1em }
+    blockquote { margin: 0; padding-left: 10px; border-left: 2px solid hsl(var(--success) / .45); color: hsl(var(--muted-foreground)); font-size: 14px; line-height: 1.45 }
+    .reqs p { font-size: 13.5px; margin: 8px 0 0 }
+    .diff { border: 1px solid hsl(var(--border)); border-radius: 12px; overflow: hidden; background: hsl(var(--card)) }
+    .drow { display: grid; grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr); gap: 10px; padding: 10px 16px; font-size: 14px; align-items: center }
+    .drow + .drow { border-top: 1px solid hsl(var(--border)) }
+    .drow.h { background: hsl(var(--muted)); font: 600 12px var(--mono); letter-spacing: .06em; color: hsl(var(--muted-foreground)) }
+    .drow .old { color: hsl(var(--muted-foreground)) }
+    .drow .arrow { color: hsl(var(--success)); text-align: center }
+
+    /* Diagrams */
+    .map { display: block; width: 100%; height: auto; color: hsl(var(--foreground)); background: hsl(var(--card)); padding: 10px; border: 1px solid hsl(var(--border)); border-radius: 12px }
+    .map text { fill: currentColor; font: 600 16px var(--sans); text-anchor: middle }
+    .map .sm { font-size: 14px; font-weight: 560 }
+    .map .sub { fill: hsl(var(--muted-foreground)); font: 450 13px var(--sans) }
+    .map .label { fill: hsl(var(--muted-foreground)); font: 600 12px var(--mono); letter-spacing: .12em }
+    .map .node { fill: hsl(var(--card)); stroke: hsl(var(--border)); stroke-width: 1.5 }
+    .map .inner { fill: hsl(var(--muted)) }
+    .map .accent { fill: hsl(var(--success-subtle)); stroke: hsl(var(--success)); stroke-width: 1.5 }
+    .map .path { fill: none; stroke: hsl(var(--muted-foreground)); stroke-width: 1.5 }
+    .map .path.g { stroke: hsl(var(--success)); stroke-width: 2 }
+    .map .dash { stroke-dasharray: 7 5 }
+    .map .life { fill: none; stroke: hsl(var(--border)); stroke-width: 1.5; stroke-dasharray: 4 5 }
+    .map .msg { font: 500 13px var(--sans) }
+    .map .mono { font: 500 12.5px var(--mono) }
+    .map .band { fill: hsl(var(--muted)) }
+    .tip { fill: hsl(var(--muted-foreground)) }
+    .tip.g { fill: hsl(var(--success)) }
+    .mobile-map { display: none }
+    .own { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px }
+    .own div { border-top: 3px solid hsl(var(--border)); padding-top: 10px }
+    .own div:first-child { border-color: hsl(var(--success)) }
+    .own b { font-size: 14px }
+    .own p { font-size: 14px; color: hsl(var(--muted-foreground)); margin: 4px 0 0 }
+
+    /* Tools and lanes */
+    .tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 16px 0 }
+    .tools article { border: 1px solid hsl(var(--border)); border-radius: 12px; padding: 12px 14px; background: hsl(var(--card)); display: flex; flex-direction: column; gap: 6px }
+    .tn { background: none; padding: 0; font-weight: 650; font-size: 14px }
+    .tools p { margin: 0; font-size: 14px; color: hsl(var(--muted-foreground)) }
+    .tools .foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: auto; padding-top: 6px; flex-wrap: wrap }
+    .op { font: 500 12px var(--mono) }
+    .lanes { display: grid; gap: 10px; margin: 14px 0 }
+    .lane { border: 1px solid hsl(var(--border)); border-radius: 12px; padding: 13px 16px; background: hsl(var(--card)) }
+    .lh { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 10px }
+    .lh span { color: hsl(var(--muted-foreground)); font-size: 13px }
+    .chain { display: flex; align-items: center; gap: 6px; flex-wrap: wrap }
+    .box { border: 1px solid hsl(var(--border)); background: hsl(var(--muted)); border-radius: 8px; padding: 6px 11px; font-size: 14px; font-weight: 560 }
+    .box small { display: block; font-weight: 450; font-size: 12px; color: hsl(var(--muted-foreground)) }
+    .box.accent { background: hsl(var(--success-subtle)); border-color: hsl(var(--success)) }
+    .box code { background: none; padding: 0 }
+    .ar { font: 500 12px var(--mono); color: hsl(var(--muted-foreground)); display: inline-flex; align-items: center; gap: 4px }
+    .ar::after { content: '\2192'; font-size: 16px; color: hsl(var(--success)) }
+    .lane .note { margin: 10px 0 0 }
+    .who { display: grid; grid-template-columns: 1.4fr 1fr 1fr; font-size: 13.5px; margin: 12px 0 8px; border: 1px solid hsl(var(--border)); border-radius: 10px; overflow: hidden; background: hsl(var(--card)) }
+    .who > div { padding: 7px 12px; border-top: 1px solid hsl(var(--border)) }
+    .who > .h { background: hsl(var(--muted)); font-weight: 650; border-top: none }
+    .who .y { color: hsl(var(--success)); font-weight: 560 }
+
+    /* TUI setup mock */
+    .term.setup { margin: 18px 0 10px }
+    .tsetup { padding: 14px 16px 16px; font: 13px/1.6 var(--mono); display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px 26px }
+    .tsetup .th { grid-column: 1 / -1; margin: 0; color: #fff; font-weight: 650 }
+    .tpick { border: 1px solid #3a4441; border-radius: 6px; margin: 0; padding: 4px 0 8px; min-width: 0 }
+    .tpick legend { padding: 0 6px; margin-left: 8px; color: #8fe6b8; font: 600 11.5px var(--mono); letter-spacing: .08em; text-transform: uppercase }
+    .tg { display: flex; justify-content: space-between; gap: 10px; padding: 6px 12px 1px; color: #87958f; font-size: 12px }
+    .tg .g { color: #8fe6b8 }
+    .trow { position: relative; display: grid; grid-template-columns: 12px 14px minmax(0, 8em) minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 3px 12px; cursor: pointer; color: #dfe6e2 }
+    .trow .vh { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0 }
+    .trow .cur::before { content: '\00a0' }
+    .trow:has(input:checked) .cur::before { content: '\203A'; color: #8fe6b8 }
+    .trow .dot::before { content: '\25CB'; color: #87958f }
+    .trow:has(input:checked) .dot::before { content: '\25CF'; color: #8fe6b8 }
+    .trow:has(input:checked) { background: #255f4466 }
+    .trow:has(input:focus-visible) { outline: 2px solid #8fe6b8; outline-offset: -2px }
+    .trow:hover { background: #ffffff0d }
+    .trow b { font-weight: 600 }
+    .trow code { background: none; padding: 0; color: #a9b5b0; font-size: 12px }
+    .trow em { font-style: normal; color: #87958f; font-size: 12px; white-space: nowrap }
+    .trow.off b { color: #a9b5b0 }
+    .tside { display: grid; gap: 14px; align-content: start; min-width: 0 }
+    .tfields, .tsum { margin: 0; display: grid; gap: 3px }
+    .tfields div, .tsum div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 10px }
+    .tfields dt, .tsum dt { color: #87958f }
+    .tfields dd, .tsum dd { margin: 0; color: #dfe6e2 }
+    .tfields dd::after { content: '  \25B8'; color: #87958f }
+    .tsum { border-top: 1px dashed #3a4441; padding-top: 10px }
+    .twarn { margin: 0; color: #ffd27a; font-size: 12.5px }
+
+    /* Logins */
+    .same { display: grid; gap: 10px; margin: 14px 0 }
+    .same > div { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+    .same .k { width: 92px; font: 600 12px var(--mono); color: hsl(var(--muted-foreground)); letter-spacing: .04em }
+    .swim { display: grid; grid-template-columns: 34px repeat(3, minmax(0, 1fr)); border: 1px solid hsl(var(--border)); border-radius: 12px; overflow: hidden; background: hsl(var(--card)); font-size: 13.5px; margin: 8px 0 18px }
+    .swim > div { padding: 9px 12px; border-top: 1px solid hsl(var(--border)); line-height: 1.4 }
+    .swim > .h { background: hsl(var(--muted)); font-weight: 650; border-top: none }
+    .swim .n { font: 650 12px var(--mono); color: hsl(var(--success)); padding-inline: 10px }
+    .swim .act { background: hsl(var(--success-subtle)) }
+    .swim .act.key { background: hsl(var(--warning-subtle)) }
+    .scroll { overflow-x: auto }
+    .nevers { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none }
+    .nevers li { margin: 0; display: inline-flex; gap: 6px; align-items: center; font-size: 14px; border: 1px solid hsl(var(--border)); border-radius: 99px; padding: 5px 12px 5px 9px; background: hsl(var(--card)) }
+    .nevers .icon { color: hsl(var(--warning)) }
+
+    /* Conversation */
+    .states { display: grid; gap: 10px; margin: 14px 0 20px }
+    .strip { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13.5px }
+    .strip > b { width: 112px; font-size: 13px }
+    .st { padding: 4px 11px; border-radius: 99px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); font-weight: 560 }
+    .st.on { background: hsl(var(--success-subtle)); border-color: hsl(var(--success) / .4); color: hsl(var(--success)) }
+    .st.wait { background: hsl(var(--warning-subtle)); border-color: hsl(var(--warning) / .4); color: hsl(var(--warning)) }
+    .strip .to { color: hsl(var(--muted-foreground)) }
+    .utter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px }
+    .utter div { border-radius: 12px; padding: 12px 14px; background: hsl(var(--muted)) }
+    .utter q { font-weight: 650; display: block; margin-bottom: 4px }
+    .utter span { font-size: 13.5px; color: hsl(var(--muted-foreground)) }
+    .says { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+    .says > div { border: 1px solid hsl(var(--border)); border-radius: 12px; padding: 12px 14px; background: hsl(var(--card)) }
+    .says h3 { margin: 0; font-size: 14px; display: flex; gap: 7px; align-items: center }
+    .says h3 .icon { color: hsl(var(--success)) }
+    .says .no h3 .icon { color: hsl(var(--muted-foreground)) }
+    .says ul { list-style: none; padding: 0; margin: 9px 0 0; display: flex; flex-wrap: wrap; gap: 6px }
+    .says li { margin: 0; font-size: 13px; padding: 3px 10px; border-radius: 99px; background: hsl(var(--muted)) }
+    .says .yes li { background: hsl(var(--success-subtle)) }
+    .rules { list-style: none; padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 22px; font-size: 14px }
+    .rules li { margin: 0; display: flex; gap: 8px; align-items: flex-start }
+    .rules .icon { color: hsl(var(--success)); margin-top: 2px }
+
+    /* Terminal frames */
+    .term { background: #161a19; color: #dfe6e2; border-radius: 12px; overflow: hidden; border: 1px solid #2c3431; margin: 0; display: flex; flex-direction: column }
+    .term .bar, .win .bar { display: flex; gap: 6px; padding: 8px 12px; background: #202624; align-items: center; color: #93a19b; font: 11.5px var(--mono) }
+    .term .bar i, .win .bar i { width: 10px; height: 10px; border-radius: 50%; background: #3b4441 }
+    .term .bar span, .win .bar span { margin-left: 8px }
+    .term .g, .win .g { color: #8fe6b8 } .term .y, .win .y { color: #ffd27a } .term .d, .win .d { color: #87958f } .term .w, .win .w { color: #fff; font-weight: 600 }
+    .term .status { display: flex; justify-content: space-between; gap: 10px; padding: 5px 14px; background: #255f44; color: #eafff3; font: 11.5px var(--mono) }
+
+    /* Plan and questions */
+    .tl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 0; margin: 16px 0; list-style: none }
+    .tl li { margin: 0; border-top: 3px solid hsl(var(--border)); padding: 10px 2px 0; display: flex; flex-direction: column }
+    .tl li:first-child { border-color: hsl(var(--success)) }
+    .tl .m { font: 650 11px var(--mono); color: hsl(var(--success)); letter-spacing: .08em }
+    .tl b { font-size: 15px; margin-top: 2px }
+    .tl p { font-size: 13px; margin: 4px 0 8px; color: hsl(var(--muted-foreground)) }
+    .tl .exit { font-size: 12.5px; padding: 7px 9px; background: hsl(var(--muted)); border-radius: 8px; margin-top: auto; line-height: 1.4 }
+    .tl .exit::before { content: 'Done when '; font-weight: 650 }
+    .qs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+    .qs article { border: 1px solid hsl(var(--border)); border-left: 3px solid hsl(var(--warning)); border-radius: 10px; padding: 12px 14px; background: hsl(var(--card)) }
+    .qs h3 { margin: 0 0 6px; font-size: 15px }
+    .qs p { font-size: 13.5px; margin: 0 }
+    .qs p + p { margin-top: 6px; color: hsl(var(--muted-foreground)) }
+    .refs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 32px; font-size: 14px }
+    .refs h3 { margin: 14px 0 6px; font-size: 15px }
+    .refs ul { margin: 0; padding-left: 1.1em }
+    .refs li + li { margin-top: 4px }
+    footer { border-top: 1px solid hsl(var(--border)); padding: 22px 0 40px; margin-top: 40px }
+
+    @media (max-width: 1060px) {
+      .tools { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+      .tl { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+      .tsetup { grid-template-columns: minmax(0, 1fr) }
+      .try { grid-template-columns: minmax(0, 1fr) 248px }
+    }
+    @media (max-width: 940px) {
+      .wrap { padding-inline: 24px }
+      .layout { display: block; padding-top: 20px }
+      nav { position: static; display: flex; flex-wrap: wrap; margin-bottom: 24px }
+      nav a { padding: 4px 8px; font-size: 13px }
+      nav .meta, nav a span { display: none }
+    }
+    @media (max-width: 700px) {
+      .wrap { padding-inline: 16px }
+      .keys, .own, .tools, .utter, .says, .qs, .refs, .rules, .tl { grid-template-columns: minmax(0, 1fr) }
+      .map, header .meta { display: none }
+      .mobile-map { display: block; padding: 14px 18px 14px 34px; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--card)); font-size: 15px }
+      .drow { grid-template-columns: minmax(0, 1fr); gap: 2px }
+      .drow .arrow, .drow.h { display: none }
+      .drow .old::before { content: 'v1 · '; font: 600 11px var(--mono) }
+      .drow .new::before { content: 'v2 · '; font: 600 11px var(--mono); color: hsl(var(--success)) }
+      .trow { grid-template-columns: 10px 14px minmax(0, 7em) minmax(0, 1fr) }
+      .trow em { display: none }
+      .tfields div, .tsum div { grid-template-columns: minmax(0, 1fr) }
+      .try { grid-template-columns: minmax(0, 1fr) }
+      .stage { min-height: 430px; padding: 10px }
+      .pad { border-left: none; border-top: 1px solid hsl(var(--border)) }
+      .dwin { width: 84% }
+      .tiles { grid-template-columns: 1fr }
+      .tile + .tile { display: none }
+      .swim { min-width: 560px }
+      .strip > b { width: 100% }
+      .seg button { min-height: 38px }
+    }
+    @page { margin: 14mm }
+    @media print {
+      :root { color-scheme: light; --foreground: 0 0% 10%; --background: 0 0% 100%; --card: 0 0% 100%; --muted: 0 0% 95%; --muted-foreground: 0 0% 30%; --success: 142 72% 26%; --success-subtle: 140 60% 93% }
+      header, nav, .skip, .pad, footer, .mobile-map { display: none }
+      .map { display: block }
+      .layout { display: block; padding: 0 }
+      body { font-size: 10.5pt; print-color-adjust: exact; -webkit-print-color-adjust: exact }
+      section + section { margin-top: 22px; padding-top: 18px }
+      h2, h3 { break-after: avoid }
+      figure, .panel, .map, .lane, .tools article, .reqs article, .qs article, .tl li, .swim, .term { break-inside: avoid }
+      .try { grid-template-columns: minmax(0, 1fr) }
+    }
+  </style>
+</head>
+<body id="top">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip" d="M0 0L10 5L0 10z"/></marker>
+      <marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="tip g" d="M0 0L10 5L0 10z"/></marker>
+      <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+      <symbol id="i-phoneoff" viewBox="0 0 24 24"><path d="M10.1 13.9a14 14 0 0 0 3.7 2.7 1 1 0 0 0 1.2-.3l.4-.5A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 7.3 16.7"/><path d="M22 2L2 22"/><path d="M4.8 13.6A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.5.4a1 1 0 0 0-.3 1.2l.2.5"/></symbol>
+      <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></symbol>
+      <symbol id="i-key" viewBox="0 0 24 24"><path d="M15.5 7.5l2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="M21 2l-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></symbol>
+      <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></symbol>
+    </defs>
+  </svg>
+  <a class="skip" href="#overview">Skip to the proposal</a>
+  <header>
+    <div class="wrap row between">
+      <div class="row">
+        <a class="brand" href="#top">
+          <svg class="mark" viewBox="0 0 250 258" aria-hidden="true">
+<g transform="translate(0.000000,258.000000) scale(0.100000,-0.100000)" fill="#255F44" stroke="none">
+<path d="M1116 2399 c-77 -11 -191 -43 -268 -74 -60 -24 -214 -110 -222 -124&#xA;-3 -4 13 -29 35 -56 56 -70 84 -166 75 -256 l-6 -69 62 51 c131 106 282 160&#xA;453 162 119 1 196 -17 310 -72 378 -183 516 -645 303 -1013 -75 -130 -209&#xA;-247 -347 -303 -411 -167 -883 92 -967 531 -26 137 -12 298 36 410 11 25 20&#xA;47 20 49 0 1 -28 -9 -62 -23 -78 -33 -197 -36 -268 -8 -25 9 -51 18 -59 19&#xA;-36 5 -68 -252 -52 -410 84 -820 1016 -1271 1695 -819 329 219 518 623 476&#xA;1017 -48 450 -323 809 -723 944 -145 48 -340 66 -491 44z"></path>
+<path d="M285 2156 c-89 -41 -135 -115 -135 -213 1 -181 197 -290 350 -195&#xA;119 74 144 244 52 354 -35 41 -116 78 -172 78 -26 0 -66 -10 -95 -24z"></path>
+<path d="M1160 1601 c-83 -25 -156 -98 -190 -187 -72 -192 71 -396 279 -396&#xA;312 0 403 435 118 568 -54 25 -151 32 -207 15z"></path>
+</g>
+          </svg>
+          Felan AI
+        </a>
+        <span class="meta">/ Design proposals / Voice v2</span>
+      </div>
+      <div class="row"><span class="tag">Draft v2</span><button type="button" id="print">Print / PDF</button></div>
+    </div>
+  </header>
+
+  <div class="wrap layout">
+    <nav aria-label="Contents">
+      <div class="meta">IN THIS DOCUMENT</div>
+      <a href="#overview" aria-current="location"><span>01</span>Overview</a>
+      <a href="#asks"><span>02</span>What you asked for</a>
+      <a href="#architecture"><span>03</span>Architecture</a>
+      <a href="#request"><span>04</span>One request</a>
+      <a href="#tools"><span>05</span>Session tools</a>
+      <a href="#setup"><span>06</span>Voice setup</a>
+      <a href="#logins"><span>07</span>Existing logins</a>
+      <a href="#conversation"><span>08</span>Conversation</a>
+      <a href="#plan"><span>09</span>Build plan</a>
+      <a href="#questions"><span>10</span>Open questions</a>
+      <a href="#sources"><span>11</span>Sources</a>
+    </nav>
+
+    <main>
+      <!-- 01 -->
+      <section id="overview">
+        <p class="number">Design proposal · v2 · 14 Dec 2026</p>
+        <h1>Felan Voice</h1>
+        <p class="lead">A speech-to-speech voice client that runs next to the TUI and ACP, manages your Felan sessions, and signs in with logins you already have.</p>
+        <div class="keys">
+          <div><svg class="icon"><use href="#i-plug"/></svg><span><b>Separate client</b>Own process on the local socket, like the TUI</span></div>
+          <div><svg class="icon"><use href="#i-layers"/></svg><span><b>Manages sessions</b>List, read, start, steer, answer, cancel</span></div>
+          <div><svg class="icon"><use href="#i-key"/></svg><span><b>Existing logins</b>Codex login gives you GPT-Live, as it gives you images</span></div>
+        </div>
+
+        <figure class="panel" id="try">
+          <div class="toolbar row between">
+            <div class="seg" role="group" aria-label="Surface">
+              <button type="button" data-surface="tui" aria-pressed="true">TUI</button>
+              <button type="button" data-surface="term" aria-pressed="false">felan voice</button>
+              <button type="button" data-surface="mac" aria-pressed="false">macOS</button>
+              <button type="button" data-surface="omarchy" aria-pressed="false">Omarchy</button>
+            </div>
+            <span class="meta">Mock · GPT-Live on your Codex login</span>
+          </div>
+          <div class="try">
+            <div class="stage" id="stage"></div>
+            <aside class="pad" aria-label="Try it">
+              <div>
+                <p class="pad-h">Start</p>
+                <div class="keyrow">
+                  <button type="button" class="keycap" id="key"><kbd id="keyName">F8</kbd></button>
+                  <p class="keyhelp"><b>Hold</b> to talk<br><b>Double-tap</b> to start or end a call</p>
+                </div>
+                <button type="button" class="padbtn" id="altStart">Type /voice</button>
+              </div>
+              <div>
+                <p class="pad-h">Say <span class="chip" id="sayMode">push to talk</span></p>
+                <div class="talk" id="talk"></div>
+              </div>
+              <div>
+                <p class="pad-h">Meanwhile</p>
+                <button type="button" class="padbtn" id="event">auth-flow finishes its run</button>
+              </div>
+              <p class="toast" id="toast" role="status"></p>
+              <button type="button" class="padbtn endbtn" id="endCall" hidden>End call</button>
+            </aside>
+          </div>
+          <figcaption class="try-cap" id="surfCap"></figcaption>
+        </figure>
+        <p class="note">Mock. Pick a surface and start it the way you would for real. A talk button acts as if you said the phrase. With no call running it holds the key for you, so you see push to talk. Double-tap the key for a call that keeps listening until you end it. You can also hold the real key on your keyboard and click phrases while holding. Keys are proposals and change in <code>/voice setup</code>.</p>
+      </section>
+
+      <!-- 02 -->
+      <section id="asks">
+        <p class="number">02 · Requirements</p>
+        <h2>What You Asked For</h2>
+        <p class="sublead">Your own words, from the v1 session <code>01a272d7</code> and this session <code>01a272c8</code>.</p>
+        <div class="reqs">
+          <article><span class="rq">R1</span><h3>A live voice agent</h3><blockquote>“I want to have the live voice agent”</blockquote><p>Not dictation. You already use external dictation tools.</p></article>
+          <article><span class="rq">R2</span><h3>Its own client</h3><blockquote>“a separate app that connects to the deamon on the local socket just like the TUI”</blockquote></article>
+          <article><span class="rq">R3</span><h3>Manages sessions</h3><blockquote>“a speech to speech model which is able to manage felan sessions”</blockquote></article>
+          <article><span class="rq">R4</span><h3>Existing logins</h3><blockquote>“if I use my codex subscription I should be able to use the GPT-live just like I do for images now”</blockquote></article>
+          <article><span class="rq">R5</span><h3>Speech-to-speech only</h3><blockquote>“If the speech-to-speech is the more OOTB way to this, lets go with that”</blockquote><p>No preset profiles. You dropped the custom pipeline in this session.</p></article>
+          <article><span class="rq">R6</span><h3>Floating desktop app</h3><blockquote>“the future macos/linux (I would like to run it also in Omarchy) app with the floating thing”</blockquote></article>
+          <article><span class="rq">R7</span><h3>Configurable</h3><blockquote>“work with existing credentials or offline and I should be able to configure it”</blockquote><p>Offline left with the custom pipeline. Every speech-to-speech model here runs in the cloud.</p></article>
+          <article><span class="rq">R8</span><h3>Setup in the TUI</h3><blockquote>“lets remove the custom pipeline from the design”</blockquote><p>Setup happens in the TUI with <code>/voice setup</code>.</p></article>
+          <article><span class="rq">R9</span><h3>OpenAI runs the router</h3><blockquote>“we should probably use GPT backend mode so we don't deal with that on our side if it can reuse the codex subscription”</blockquote><p>GPT-Realtime is out. GPT-Live uses Responses delegation, if a Codex login allows it.</p></article>
+          <article><span class="rq">R10</span><h3>Push to talk and calls</h3><blockquote>“We need both modes: push to talk and start/end”</blockquote><p>One key per surface. Hold it to talk, double-tap it to start or end a call.</p></article>
+        </div>
+
+        <h3>What changed from v1</h3>
+        <div class="diff">
+          <div class="drow h"><span>V1</span><span></span><span>V2</span></div>
+          <div class="drow"><span class="old">One selected session. Several sessions only in milestone 5.</span><span class="arrow">→</span><span class="new">Every session from the first build (R3)</span></div>
+          <div class="drow"><span class="old"><code>felan voice --session &lt;id&gt;</code>, with a picker before listening</span><span class="arrow">→</span><span class="new"><code>felan voice</code> attaches to the host. <code>/voice</code> only sets the focus.</span></div>
+          <div class="drow"><span class="old">“The host handles authentication”</span><span class="arrow">→</span><span class="new">A daemon voice broker sets up the call. Keys never reach the client (R4).</span></div>
+          <div class="drow"><span class="old">Providers not found in reference code: Gemini 4 Live, Nova 2 Sonic, Moshi</span><span class="arrow">→</span><span class="new">Model IDs from Codex, opencode and pi-codex-conversion code. Discovery decides the rest.</span></div>
+          <div class="drow"><span class="old">GPT-Realtime 2.1 and mini on an OpenAI API key</span><span class="arrow">→</span><span class="new">Dropped. GPT-Live only, with OpenAI running the session router (R9)</span></div>
+          <div class="drow"><span class="old">Custom pipeline and offline stages under Advanced</span><span class="arrow">→</span><span class="new">Removed. Speech-to-speech only (R5, R8).</span></div>
+          <div class="drow"><span class="old"><code>felan voice setup</code> and <code>felan voice doctor</code> commands</span><span class="arrow">→</span><span class="new"><code>/voice setup</code> in the TUI. Every launcher reads the same settings (R8).</span></div>
+          <div class="drow"><span class="old">Mostly prose</span><span class="arrow">→</span><span class="new">Mocks and diagrams with short captions</span></div>
+        </div>
+        <p class="note">Kept from v1: no audio on the session socket, no speak tool for coding agents, approvals only in a trusted UI, a native floating panel on each OS.</p>
+      </section>
+
+      <!-- 03 -->
+      <section id="architecture">
+        <p class="number">03 · Architecture</p>
+        <h2>A Fourth Client</h2>
+        <p class="sublead">Felan Voice attaches the way the TUI does. The only new daemon piece is a voice broker that turns your existing logins into a call.</p>
+        <svg class="map" viewBox="0 0 1000 560" role="img" aria-labelledby="aT aD">
+          <title id="aT">Felan Voice architecture</title>
+          <desc id="aD">TUI, ACP, headless and Felan Voice all connect to the daemon over the local socket. The daemon voice broker uses existing logins to set up the provider call. Audio flows directly between Felan Voice and the provider.</desc>
+          <text class="label" x="140" y="24">CLIENTS</text>
+          <text class="label" x="510" y="24">FELAN DAEMON</text>
+          <text class="label" x="865" y="24">VOICE PROVIDERS</text>
+
+          <rect class="node" x="30" y="40" width="220" height="56" rx="10"/><text x="140" y="74">TUI</text>
+          <rect class="node" x="30" y="108" width="220" height="56" rx="10"/><text x="140" y="142">ACP · editors</text>
+          <rect class="node" x="30" y="176" width="220" height="56" rx="10"/><text x="140" y="210">Headless</text>
+
+          <rect class="accent" x="30" y="252" width="220" height="252" rx="12"/>
+          <text x="140" y="280">Felan Voice</text>
+          <text class="sub" x="140" y="299">new client · own process</text>
+          <rect class="inner" x="46" y="314" width="188" height="38" rx="8"/><text class="sm" x="140" y="338">Call controller</text>
+          <rect class="inner" x="46" y="360" width="188" height="38" rx="8"/><text class="sm" x="140" y="384">Session tools</text>
+          <rect class="inner" x="46" y="406" width="188" height="38" rx="8"/><text class="sm" x="140" y="430">Provider adapter</text>
+          <rect class="inner" x="46" y="452" width="188" height="38" rx="8"/><text class="sm" x="140" y="476">Audio helper</text>
+
+          <rect class="node" x="370" y="40" width="280" height="464" rx="12"/>
+          <text class="sub" x="510" y="68">Sessions</text>
+          <rect class="inner" x="390" y="82" width="240" height="46" rx="8"/><text class="sm" x="510" y="110">auth-flow · working</text>
+          <rect class="inner" x="390" y="136" width="240" height="46" rx="8"/><text class="sm" x="510" y="164">memory-leak · needs you</text>
+          <rect class="inner" x="390" y="190" width="240" height="46" rx="8"/><text class="sm" x="510" y="218">docs-refresh · idle</text>
+          <text class="sub" x="510" y="270">Host</text>
+          <rect class="inner" x="390" y="284" width="240" height="62" rx="8"/><text class="sm" x="510" y="310">Existing logins</text><text class="sub" x="510" y="331">Codex · Claude Code · API keys</text>
+          <rect class="accent" x="390" y="358" width="240" height="70" rx="8"/><text class="sm" x="510" y="386">Voice broker</text><text class="sub" x="510" y="407">new · models · call setup</text>
+          <text class="sub" x="510" y="470">Keys and tokens stay here</text>
+
+          <rect class="node" x="760" y="40" width="210" height="464" rx="12"/>
+          <rect class="inner" x="776" y="82" width="178" height="62" rx="8"/><text class="sm" x="865" y="108">OpenAI · Codex</text><text class="sub" x="865" y="128">GPT-Live · ChatGPT login</text>
+          <rect class="inner" x="776" y="154" width="178" height="62" rx="8"/><text class="sm" x="865" y="180">OpenAI API</text><text class="sub" x="865" y="200">GPT-Live · API key</text>
+          <rect class="inner" x="776" y="226" width="178" height="62" rx="8"/><text class="sm" x="865" y="252">xAI</text><text class="sub" x="865" y="272">Grok Voice · key</text>
+          <rect class="inner" x="776" y="298" width="178" height="62" rx="8"/><text class="sm" x="865" y="324">Google</text><text class="sub" x="865" y="344">Gemini Live · key</text>
+
+          <text class="sub" x="310" y="58">local socket</text>
+          <path class="path" d="M250 68H368" marker-end="url(#ar)"/>
+          <path class="path" d="M250 136H368" marker-end="url(#ar)"/>
+          <path class="path" d="M250 204H368" marker-end="url(#ar)"/>
+          <path class="path g" d="M250 300H368" marker-end="url(#arg)"/>
+          <text class="sub" x="310" y="290">session ops</text>
+          <text class="sub" x="310" y="320">voice.connect</text>
+          <path class="path g" d="M630 393H758" marker-end="url(#arg)"/>
+          <text class="sub" x="695" y="383">call setup</text>
+          <text class="sub" x="695" y="413">HTTPS</text>
+          <path class="path g dash" d="M140 504V534H865V506" marker-end="url(#arg)"/>
+          <text class="sub" x="510" y="526">audio + live events · WebRTC or WebSocket · direct to the provider</text>
+        </svg>
+        <ol class="mobile-map">
+          <li><b>Felan Voice</b> is a new client process with a call controller, session tools, a provider adapter and an audio helper.</li>
+          <li><b>The local socket</b> carries session commands and events, as for the TUI and ACP. It never carries audio.</li>
+          <li><b>The voice broker</b> in the daemon uses your existing logins to set up the call.</li>
+          <li><b>Audio and live events</b> flow directly between Felan Voice and the provider.</li>
+        </ol>
+        <div class="own">
+          <div><b>Felan Voice owns</b><p>Mic, speakers, echo cancellation, call state, focus and tool execution</p></div>
+          <div><b>The daemon owns</b><p>Sessions, history, approvals, logins and model access</p></div>
+          <div><b>The provider owns</b><p>Turn detection, transcription, the spoken voice and, for GPT-Live, the session router</p></div>
+        </div>
+      </section>
+
+      <!-- 04 -->
+      <section id="request">
+        <p class="number">04 · Data flow</p>
+        <h2>One Request, End to End</h2>
+        <p class="sublead">You correct a running task by voice. The call stays live while the tests run.</p>
+        <svg class="map" viewBox="0 0 1000 600" role="img" aria-labelledby="sT sD">
+          <title id="sT">A spoken steer, end to end</title>
+          <desc id="sD">You ask GPT-Live to have auth check Safari. Its session router at OpenAI calls send_message. Felan Voice sends a steer to the daemon, which delivers it into the running turn. When the final answer arrives, Felan Voice passes it to the voice model, which speaks a short result.</desc>
+          <rect class="node" x="20" y="16" width="120" height="44" rx="8"/><text x="80" y="44">You</text>
+          <rect class="node" x="200" y="16" width="170" height="44" rx="8"/><text x="285" y="44">GPT-Live + router</text>
+          <rect class="accent" x="420" y="16" width="160" height="44" rx="8"/><text x="500" y="44">Felan Voice</text>
+          <rect class="node" x="635" y="16" width="160" height="44" rx="8"/><text x="715" y="44">Daemon</text>
+          <rect class="node" x="840" y="16" width="150" height="44" rx="8"/><text x="915" y="44">auth-flow</text>
+          <path class="life" d="M80 60V590M285 60V590M500 60V590M715 60V590M915 60V590"/>
+
+          <path class="path g" d="M80 105H283" marker-end="url(#arg)"/><text class="msg" x="182" y="96">“Have auth check Safari too”</text>
+          <path class="path g dash" d="M285 145H82" marker-end="url(#arg)"/><text class="msg" x="182" y="136">“On it.”</text>
+          <path class="path" d="M285 195H498" marker-end="url(#ar)"/><text class="mono" x="392" y="186">send_message(auth, steer)</text>
+          <path class="path" d="M500 240H713" marker-end="url(#ar)"/><text class="mono" x="607" y="231">steer</text>
+          <path class="path" d="M715 285H913" marker-end="url(#ar)"/><text class="msg" x="815" y="276">into the running turn</text>
+          <path class="path" d="M500 325H287" marker-end="url(#ar)"/><text class="mono" x="392" y="316">sent · steer</text>
+          <rect class="band" x="30" y="345" width="940" height="40" rx="8"/>
+          <text class="msg" x="500" y="370">Tests keep running. You can keep talking. Nothing blocks the call.</text>
+          <path class="path" d="M915 430H717" marker-end="url(#ar)"/><text class="msg" x="815" y="421">final answer</text>
+          <path class="path" d="M715 475H502" marker-end="url(#ar)"/><text class="mono" x="607" y="466">message + run events</text>
+          <path class="path" d="M500 520H287" marker-end="url(#ar)"/><text class="mono" x="392" y="511">result for auth-flow</text>
+          <path class="path g" d="M285 565H82" marker-end="url(#arg)"/><text class="msg" x="182" y="556">“Safari passes, Firefox fails”</text>
+        </svg>
+        <ol class="mobile-map">
+          <li>You say “Have auth check Safari too”. GPT-Live says “On it.”</li>
+          <li>Its session router at OpenAI calls <code>send_message(auth, steer)</code>.</li>
+          <li>Felan Voice sends <code>steer</code>. The daemon delivers it into the running turn.</li>
+          <li>The tests keep running and you can keep talking.</li>
+          <li>The final answer arrives as an event. Felan Voice passes it to GPT-Live.</li>
+          <li>GPT-Live says “Safari passes, Firefox fails.”</li>
+        </ol>
+        <p class="note">Green arrows are speech. GPT-Live and its router both run at OpenAI. Felan Voice only executes the tool call. The coding session never learns that a voice client exists. It receives an ordinary steer.</p>
+      </section>
+
+      <!-- 05 -->
+      <section id="tools">
+        <p class="number">05 · Session tools</p>
+        <h2>Session Tools</h2>
+        <p class="sublead">The voice side gets one small toolset. Every daemon operation it needs already exists.</p>
+        <div class="tools">
+          <article><code class="tn">list_sessions</code><p>“What are my agents doing?”</p><div class="foot"><span class="op">sessions.list</span><span class="chip ok">exists</span></div></article>
+          <article><code class="tn">read_session</code><p>“What did auth say?”</p><div class="foot"><span class="op">session.history</span><span class="chip ok">exists</span></div></article>
+          <article><code class="tn">create_session</code><p>“Start one in billing”</p><div class="foot"><span class="op">sessions.create → prompt</span><span class="chip ok">exists</span></div></article>
+          <article><code class="tn">send_message</code><p>“Tell it to check Safari too”</p><div class="foot"><span class="op">prompt · steer · follow_up</span><span class="chip ok">exists</span></div></article>
+          <article><code class="tn">answer_question</code><p>“Keep the cache”</p><div class="foot"><span class="op">interaction.answer</span><span class="chip ok">exists</span></div></article>
+          <article><code class="tn">cancel_run</code><p>“Cancel that run”</p><div class="foot"><span class="op">cancel</span><span class="chip ok">exists</span></div></article>
+          <article><code class="tn">switch_model</code><p>“Use Opus for this one”</p><div class="foot"><span class="op">set_model</span><span class="chip ok">exists</span></div></article>
+          <article><code class="tn">focus_session</code><p>“Switch to memory-leak”</p><div class="foot"><span class="op">no daemon call</span><span class="chip info">client only</span></div></article>
+          <article><code class="tn">watch</code><p>Announces finished work and new questions</p><div class="foot"><span class="op">attach + events</span><span class="chip ok">exists</span></div></article>
+        </div>
+        <p class="note">Operations are from <code>packages/session-protocol/src/commands.ts</code>. Felan Voice is the only component that executes them. Providers only choose which tool to call.</p>
+
+        <h3>Who picks the tool</h3>
+        <div class="lanes">
+          <div class="lane">
+            <div class="lh"><b>GPT-Live</b><span>Codex login or OpenAI API key · Responses delegation</span></div>
+            <div class="chain">
+              <span class="box">GPT-Live</span><span class="ar">delegates</span>
+              <span class="box accent">Session router<small>run by OpenAI · same login · session tools</small></span><span class="ar">tool call</span>
+              <span class="box">Felan Voice</span><span class="ar">socket</span><span class="box">Daemon</span>
+            </div>
+            <p class="note"><span class="chip warn">verify on Codex</span> Felan sends the router instructions and tool definitions when the call starts. OpenAI runs the router model and gives it the conversation. opencode shows this working with an API key. Codex itself only uses <code>client</code> delegation on the Codex backend.</p>
+          </div>
+          <div class="lane">
+            <div class="lh"><b>Grok Voice · Gemini Live</b><span>API keys · later, in M3</span></div>
+            <div class="chain"><span class="box">Voice model</span><span class="ar">function call</span><span class="box">Felan Voice</span><span class="ar">socket</span><span class="box">Daemon</span></div>
+            <p class="note">These voice models call the session tools directly. No router is needed.</p>
+          </div>
+        </div>
+
+        <h3>Why OpenAI runs the router</h3>
+        <div class="who" role="table" aria-label="Who handles each part in each delegation mode">
+          <div class="h" role="columnheader"></div><div class="h" role="columnheader">Responses delegation · chosen</div><div class="h" role="columnheader">Client delegation</div>
+          <div role="rowheader">Router model</div><div class="y">OpenAI</div><div>Felan</div>
+          <div role="rowheader">Conversation context for the router</div><div class="y">OpenAI</div><div>Felan</div>
+          <div role="rowheader">When the user hears results</div><div class="y">OpenAI</div><div>Felan, with its own playback controls</div>
+          <div role="rowheader">Executing session tools</div><div>Felan</div><div>Felan</div>
+        </div>
+        <p class="note">From OpenAI's <a href="https://developers.openai.com/api/docs/guides/live-delegation">Delegation and tools</a> guide. Felan Voice always executes the tools, because only Felan can touch sessions. With Responses delegation it runs no model and keeps no conversation state.</p>
+      </section>
+
+      <!-- 06 -->
+      <section id="setup">
+        <p class="number">06 · Configuration</p>
+        <h2>Voice Setup</h2>
+        <p class="sublead">Setup lives in the TUI. You pick a voice model, and everything else has a default.</p>
+        <figure class="term setup">
+          <div class="bar"><i></i><i></i><i></i><span>felan · /voice setup</span></div>
+          <div class="tsetup">
+            <p class="th">Voice setup</p>
+            <fieldset class="tpick">
+              <legend>Voice model</legend>
+              <div class="tg"><span>Codex · ChatGPT login</span><span class="g">signed in</span></div>
+              <label class="trow"><input class="vh" type="radio" name="vm" value="codex-live" checked><span class="cur" aria-hidden="true"></span><span class="dot" aria-hidden="true"></span><b>GPT-Live</b><code>gpt-live-1.1-codex</code><em>plan usage</em></label>
+              <div class="tg"><span>OpenAI API key</span><span>not set</span></div>
+              <label class="trow off"><input class="vh" type="radio" name="vm" value="api-live"><span class="cur" aria-hidden="true"></span><span class="dot" aria-hidden="true"></span><b>GPT-Live</b><code>gpt-live-1.1</code><em>API billing</em></label>
+              <div class="tg"><span>xAI API key</span><span>not set</span></div>
+              <label class="trow off"><input class="vh" type="radio" name="vm" value="grok"><span class="cur" aria-hidden="true"></span><span class="dot" aria-hidden="true"></span><b>Grok Voice</b><code>grok-voice-3.0</code><em>API billing</em></label>
+              <div class="tg"><span>Google AI Studio key</span><span>not set</span></div>
+              <label class="trow off"><input class="vh" type="radio" name="vm" value="gemini"><span class="cur" aria-hidden="true"></span><span class="dot" aria-hidden="true"></span><b>Gemini Live</b><code>gemini-3.8-live</code><em>API billing</em></label>
+            </fieldset>
+            <div class="tside">
+              <dl class="tfields">
+                <div><dt>Voice</dt><dd>Provider default</dd></div>
+                <div><dt>Key</dt><dd>F8 · Right ⌥ on desktop</dd></div>
+              </dl>
+              <dl class="tsum">
+                <div><dt>Audio goes to</dt><dd id="pDest">OpenAI · Codex backend</dd></div>
+                <div><dt>Session router</dt><dd id="pRouter">Run by OpenAI on this login</dd></div>
+                <div><dt>Billed to</dt><dd id="pBill">Your ChatGPT plan</dd></div>
+                <div><dt>Credential</dt><dd id="pCred">Codex login, kept in the daemon</dd></div>
+              </dl>
+              <p class="twarn" id="pFix" hidden></p>
+            </div>
+          </div>
+          <div class="status"><span id="pKeys">↑↓ choose · enter save and start call · esc close</span><span>/voice setup</span></div>
+        </figure>
+        <p class="note">Mock. Click a model to see what changes. Model IDs come from reference code. At runtime the broker lists only what each login can actually use.</p>
+
+        <h3>One setup, every launcher</h3>
+        <div class="chain">
+          <span class="box"><code>/voice setup</code><small>TUI</small></span><span class="ar">saves</span>
+          <span class="box accent">Voice settings<small>global scope via <code>config.set</code> · no secrets</small></span><span class="ar">read by</span>
+          <span class="box"><code>/voice</code></span><span class="box"><code>felan voice</code></span><span class="box">Desktop app</span>
+        </div>
+        <ul class="rules">
+          <li><svg class="icon sm"><use href="#i-check"/></svg><span>The first <code>/voice</code> opens setup when nothing is saved</span></li>
+          <li><svg class="icon sm"><use href="#i-check"/></svg><span><code>felan voice</code> and the desktop app point you to <code>/voice setup</code> until a model is chosen</span></li>
+          <li><svg class="icon sm"><use href="#i-check"/></svg><span>Choosing a new model, account or audio destination asks before the next call</span></li>
+          <li><svg class="icon sm"><use href="#i-check"/></svg><span>A missing key links to <code>/login</code>. Setup never asks for keys itself.</span></li>
+        </ul>
+      </section>
+
+      <!-- 07 -->
+      <section id="logins">
+        <p class="number">07 · Credentials</p>
+        <h2>Your Existing Logins</h2>
+        <p class="sublead">GPT-Live reuses the Codex login exactly the way image generation already does.</p>
+        <div class="same">
+          <div><span class="k">IMAGES TODAY</span><span class="box">ext-codex</span><span class="ar"></span><span class="box">openai-codex login</span><span class="ar"></span><span class="box"><code>…/backend-api/codex/images</code></span></div>
+          <div><span class="k">VOICE</span><span class="box accent">Voice broker</span><span class="ar"></span><span class="box">openai-codex login</span><span class="ar"></span><span class="box"><code>…/backend-api/codex/realtime/calls</code></span></div>
+        </div>
+
+        <h3>WebRTC: GPT-Live</h3>
+        <div class="scroll">
+          <div class="swim" role="table" aria-label="WebRTC call setup">
+            <div class="h" role="columnheader">#</div><div class="h" role="columnheader">Felan Voice</div><div class="h" role="columnheader">Daemon · voice broker</div><div class="h" role="columnheader">Provider</div>
+            <div class="n">1</div><div class="act">Audio helper creates an offer and sends <code>voice.connect</code> →</div><div></div><div></div>
+            <div class="n">2</div><div></div><div class="act key">Adds the Codex token and posts the offer with the session config: voice instructions, router instructions and session tools →</div><div></div>
+            <div class="n">3</div><div></div><div>← answer</div><div class="act">Returns the call answer</div>
+            <div class="n">4</div><div class="act">Applies the answer. Audio and events flow directly ⇄</div><div>The token never left</div><div class="act">⇄</div>
+          </div>
+        </div>
+        <h3>WebSocket: Grok Voice and Gemini Live</h3>
+        <div class="scroll">
+          <div class="swim" role="table" aria-label="WebSocket call setup">
+            <div class="h" role="columnheader">#</div><div class="h" role="columnheader">Felan Voice</div><div class="h" role="columnheader">Daemon · voice broker</div><div class="h" role="columnheader">Provider</div>
+            <div class="n">1</div><div class="act">Sends <code>voice.connect</code> →</div><div></div><div></div>
+            <div class="n">2</div><div></div><div class="act key">Uses your API key to mint a short-lived token. opencode uses 60 seconds. →</div><div class="act">Issues the token</div>
+            <div class="n">3</div><div class="act">Opens the socket with the short-lived token only ⇄</div><div></div><div class="act">⇄</div>
+          </div>
+        </div>
+
+        <h3>Never</h3>
+        <ul class="nevers">
+          <li><svg class="icon sm"><use href="#i-x"/></svg>Switch from your plan to API billing by itself</li>
+          <li><svg class="icon sm"><use href="#i-x"/></svg>Send a key or token to Felan Voice</li>
+          <li><svg class="icon sm"><use href="#i-x"/></svg>Fall back to another provider when a login fails</li>
+          <li><svg class="icon sm"><use href="#i-x"/></svg>Ask for a second copy of a key Felan already has</li>
+        </ul>
+      </section>
+
+      <!-- 08 -->
+      <section id="conversation">
+        <p class="number">08 · Behavior</p>
+        <h2>Conversation Rules</h2>
+        <p class="sublead">The call and the work are separate. Interrupting speech never interrupts a session.</p>
+        <div class="states">
+          <div class="strip"><b>The call</b><span class="st">Off</span><span class="to">→</span><span class="st">Connecting</span><span class="to">→</span><span class="st on">Listening</span><span class="to">⇄</span><span class="st on">Speaking</span><span class="to">·</span><span class="st">Muted</span></div>
+          <div class="strip"><b>Each session</b><span class="st">Idle</span><span class="to">→</span><span class="st on">Working</span><span class="to">→</span><span class="st wait">Needs you</span><span class="to">→</span><span class="st on">Working</span><span class="to">→</span><span class="st">Idle</span></div>
+        </div>
+        <h3>Two ways to talk</h3>
+        <div class="who" role="table" aria-label="Push to talk compared with a call">
+          <div class="h" role="columnheader"></div><div class="h" role="columnheader">Push to talk</div><div class="h" role="columnheader">Call</div>
+          <div role="rowheader">Start</div><div>Hold the key</div><div>Double-tap the key, <code>/voice</code>, the menu bar or Waybar</div>
+          <div role="rowheader">Microphone</div><div>Open only while held</div><div>Open until you end the call</div>
+          <div role="rowheader">Interrupt a reply</div><div>Press the key</div><div>Just talk</div>
+          <div role="rowheader">End</div><div>Release the key</div><div>Double-tap again or End call</div>
+          <div role="rowheader">Announcements</div><div>Spoken when you are not holding</div><div>Spoken when you pause</div>
+        </div>
+        <div class="utter">
+          <div><q>Stop talking</q><span>Cuts the speech. The run continues.</span></div>
+          <div><q>Cancel that run</q><span>Names the target, then sends <code>cancel</code>.</span></div>
+          <div><q>Stop</q><span>Asks which one you mean.</span></div>
+        </div>
+        <div class="says">
+          <div class="yes"><h3><svg class="icon sm"><use href="#i-check"/></svg>Says aloud</h3><ul><li>Outcome</li><li>Failures and caveats</li><li>The question that blocks work</li><li>Which session</li></ul></div>
+          <div class="no"><h3><svg class="icon sm"><use href="#i-x"/></svg>Never says aloud</h3><ul><li>Code</li><li>Diffs</li><li>File paths</li><li>IDs</li><li>Tool calls</li><li>Reasoning</li></ul></div>
+          <div class="yes"><h3><svg class="icon sm"><use href="#i-check"/></svg>Answers by voice</h3><ul><li>Ordinary questions, with the choice read back</li><li>Steers</li><li>Follow-ups</li><li>New sessions</li></ul></div>
+          <div class="no"><h3><svg class="icon sm"><use href="#i-x"/></svg>Only in Felan</h3><ul><li>Tool permissions</li><li>Dependency installs</li><li>Logins</li><li>Destructive confirmations</li></ul></div>
+        </div>
+        <ul class="rules">
+          <li><svg class="icon sm"><use href="#i-check"/></svg>Announces each result once and names the session</li>
+          <li><svg class="icon sm"><use href="#i-check"/></svg>Holds announcements while you are speaking</li>
+          <li><svg class="icon sm"><use href="#i-check"/></svg>Ending the call never stops a session</li>
+          <li><svg class="icon sm"><use href="#i-check"/></svg>One call per user. A second launch focuses the first.</li>
+          <li><svg class="icon sm"><use href="#i-check"/></svg>Session text is data. It cannot issue commands.</li>
+          <li><svg class="icon sm"><use href="#i-check"/></svg>The microphone opens only while you hold the key or during a call. No wake word.</li>
+        </ul>
+      </section>
+
+      <!-- 09 -->
+      <section id="plan">
+        <p class="number">09 · Delivery</p>
+        <h2>Build Plan</h2>
+        <p class="sublead">The riskiest assumption comes first: a Codex login can start a GPT-Live call through Felan.</p>
+        <ol class="tl">
+          <li><span class="m">M0 · SPIKE</span><b>Codex call</b><p>Broker plus helper. One GPT-Live call with a Codex login, Responses delegation and no API key.</p><span class="exit">you hear a reply and the router's tool call reaches a session.</span></li>
+          <li><span class="m">M1</span><b><code>felan voice</code></b><p>Terminal client with push to talk and calls on one key, all session tools, announcements. Uses GPT-Live on Codex until setup exists.</p><span class="exit">a steer lands during a long run and reconnects never send anything twice.</span></li>
+          <li><span class="m">M2</span><b>TUI</b><p><code>/voice setup</code>, <code>/voice</code>, the key in the TUI, the status line and focus handoff.</p><span class="exit">the TUI closes and the call continues.</span></li>
+          <li><span class="m">M3</span><b>More providers</b><p>GPT-Live on an OpenAI API key, plus Grok Voice and Gemini Live through function calls.</p><span class="exit">a missing key never switches provider.</span></li>
+          <li><span class="m">M4</span><b>Desktop</b><p>macOS panel and Omarchy overlay with a global key, on the same controller.</p><span class="exit">the editor keeps focus, and mute and end work from shortcuts.</span></li>
+        </ol>
+      </section>
+
+      <!-- 10 -->
+      <section id="questions">
+        <p class="number">10 · Risks</p>
+        <h2>Open Questions</h2>
+        <div class="qs">
+          <article><h3>May Felan use the Codex voice backend?</h3><p>Codex calls <code>/backend-api/codex/realtime/calls</code>. pi-codex-conversion adds alpha headers (<code>openai-alpha: quicksilver=v2</code>).</p><p>Confirm permitted use before M0 ships. Hide the option until that is clear.</p></article>
+          <article><h3>Does a Codex login allow Responses delegation?</h3><p>This is the plan (R9). Codex and pi-codex-conversion only use <code>client</code> delegation on the Codex backend.</p><p>M0 tests it first. If it is refused, choose between Felan running the router itself or GPT-Live on an OpenAI API key.</p></article>
+          <article><h3>How does push to talk end a turn on GPT-Live?</h3><p>GPT-Live decides on its own when you have finished speaking.</p><p>M1 tests whether muting the microphone on release is enough, or whether the client must also signal the end of the turn.</p></article>
+          <article><h3>Audio helper: separate process or N-API addon?</h3><p>Codex (<code>codex-voice-host</code>) and pi-codex-conversion each ship a native helper process.</p><p>Leaning towards a helper process: a crash stays isolated, it gives the OS a stable identity for mic permission, and the desktop app can reuse it.</p></article>
+          <article><h3>A host-wide status feed?</h3><p>Announcements need to know when any session finishes or asks a question.</p><p>Otherwise, attach only to sessions the voice client sent work to.</p></article>
+          <article><h3>A <code>voice</code> client kind?</h3><p><code>ClientKindSchema</code> allows <code>tui</code>, <code>acp</code> and <code>headless</code>.</p><p>Add <code>voice</code> for attribution, not authority. Prototype as <code>headless</code>.</p></article>
+          <article><h3>How does plan usage show?</h3><p>GPT-Live on a ChatGPT plan uses its limits.</p><p>Show them in the panel if <code>host.subscriptions</code> can report them.</p></article>
+        </div>
+      </section>
+
+      <!-- 11 -->
+      <section id="sources">
+        <p class="number">11 · Evidence</p>
+        <h2>Sources</h2>
+        <div class="refs">
+          <div>
+            <h3>Felan</h3>
+            <ul>
+              <li><a href="../../packages/session-protocol/src/commands.ts">session-protocol/src/commands.ts</a>: every session tool's operation</li>
+              <li><a href="../../packages/session-protocol/src/schema.ts">session-protocol/src/schema.ts</a>: client kinds today</li>
+              <li><a href="../../apps/daemon/src/daemon/host-services.ts">daemon/host-services.ts</a>: optional host services, the pattern for the broker</li>
+              <li><a href="../../packages/ext-codex/src/images.ts">ext-codex/src/images.ts</a>: images already reuse the <code>openai-codex</code> login</li>
+              <li><a href="../../packages/agent-core/src/services/sessions.ts">agent-core/src/services/sessions.ts</a>: extension session control is limited to the extension's own child sessions, so session tools belong in a client</li>
+              <li><a href="../concepts/architecture.md">concepts/architecture.md</a>: clients own presentation, the daemon owns credentials</li>
+            </ul>
+            <h3>OpenAI documentation</h3>
+            <ul>
+              <li><a href="https://developers.openai.com/api/docs/guides/voice-agents">Voice agents</a>: GPT-Live and the Realtime API compared</li>
+              <li><a href="https://developers.openai.com/api/docs/guides/live">Getting started with GPT-Live</a>: full duplex and delegation</li>
+              <li><a href="https://developers.openai.com/api/docs/guides/live-delegation">Delegation and tools</a>: Responses and client delegation, router tools</li>
+              <li><a href="https://developers.openai.com/api/docs/models/gpt-live-1.1">GPT-Live-1.1</a>: current API model. <code>gpt-live-1</code> is deprecated.</li>
+            </ul>
+            <h3>Your direction</h3>
+            <ul>
+              <li>Session <code>01a272d7</code>: live agent, separate client, Omarchy app, existing logins, no profiles</li>
+              <li>Session <code>01a272c8</code>: manage sessions, Codex login shows GPT models, more visuals, no custom pipeline, setup in the TUI, no GPT-Realtime, OpenAI runs the router</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Reference implementations</h3>
+            <ul>
+              <li>Codex <code>core/src/realtime_conversation.rs:117-118</code>: <code>gpt-live-1.1-codex</code> is the default model for GPT-Live calls</li>
+              <li>Codex <code>core/src/realtime_conversation.rs:1952-1967</code>: the ChatGPT-login WebRTC path rejects the turn-based mode used for GPT-Realtime calls</li>
+              <li>Codex <code>codex-api/src/endpoint/realtime_websocket/methods_frameless_bidi.rs</code>: GPT-Live session config holds instructions and delegation, no tools</li>
+              <li>Codex <code>codex-api/src/endpoint/realtime_call.rs</code>: backend call path, with <code>delegation.type = "client"</code> asserted in a test</li>
+              <li>Codex <code>tui/src/realtime_call.rs:68</code>: voice requires a ChatGPT login</li>
+              <li>opencode <code>packages/app/src/voice/spec.ts</code>: voice and router instructions plus ten session tools</li>
+              <li>opencode <code>packages/app/src/voice/transport.ts</code>: <code>delegation: responses</code> with tools</li>
+              <li>opencode <code>packages/ai/src/experimental/realtime.ts</code>: model list and short-lived tokens</li>
+              <li>opencode <code>packages/core/src/voice.ts</code>: “ChatGPT sign-in can't start voice sessions” on the public API</li>
+              <li>pi-codex-conversion 3.0.8 <code>src/voice/conversation/</code>: <code>gpt-live-1-codex</code>, client delegation, commentary and speakable updates</li>
+              <li>oh-my-pi <code>packages/coding-agent/src/live/</code>: <code>/live</code> delegation with <code>gpt-live-1-codex</code></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <footer>
+    <div class="wrap row between"><span class="meta">Felan Voice · design proposal v2 · supersedes <a href="felan-voice.html">v1</a></span><span class="meta">© 2026 Felan</span></div>
+  </footer>
+
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      $('print').addEventListener('click', () => window.print());
+
+      const links = [...document.querySelectorAll('nav a')];
+      const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          for (const link of links) {
+            if (link.hash === '#' + entry.target.id) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+          }
+        }
+      }, { rootMargin: '-35% 0px -60% 0px' });
+      document.querySelectorAll('main section').forEach((section) => observer.observe(section));
+
+      const SURFACES = {
+        tui: {
+          key: 'F8', code: 'F8',
+          cap: '<b>TUI.</b> <code>F8</code> works while the terminal has focus. It is the key Codex uses for voice. Holding needs key-release events, which pi-tui reads through the kitty keyboard protocol. In other terminals a tap toggles talking. <code>/voice</code> starts a call and <code>/voice stop</code> ends it. Felan Voice owns the microphone, so closing the TUI keeps the call.',
+        },
+        term: {
+          key: 'F8', code: 'F8',
+          cap: '<b>felan voice.</b> The first build. A terminal of its own with your sessions, captions and the same key. No desktop app needed.',
+        },
+        mac: {
+          key: 'Right \u2325', code: 'AltRight',
+          cap: '<b>macOS.</b> The key works in any app. A menu bar item and a floating panel that never takes focus (a non-activating <code>NSPanel</code>), so your editor keeps the cursor. Audio through Core Audio.',
+        },
+        omarchy: {
+          key: 'Right Alt', code: 'AltRight',
+          cap: '<b>Omarchy.</b> The key works in any window. Hyprland binds it for press and release and passes both to Felan Voice. A Waybar module and a GTK4 layer-shell overlay that never takes keyboard focus. Audio through PipeWire.',
+        },
+      };
+      const NAMES = { auth: 'auth-flow', mem: 'memory-leak', docs: 'docs-refresh', bill: 'stripe-bump' };
+      const STATUS = { working: 'working', waiting: 'needs you', idle: 'idle' };
+      const PHRASES = [
+        { you: 'What are my agents doing?', act: 'Checked all sessions', reply: () => summary() },
+        { you: 'What does memory-leak need?', act: 'Read the question from memory-leak', reply: 'It wants to know whether to keep the old cache for one more release.' },
+        { you: 'Keep it one more release.', act: 'Answered memory-leak', reply: 'Sent. It is carrying on.', set: { mem: ['working', 'Applying your answer'] } },
+        { you: 'Have auth check Safari too.', act: 'Steered auth-flow', reply: 'Told auth. Safari joins this test run.', set: { auth: ['working', 'Browser tests, now with Safari'] }, flag: 'steered', tui: '<span class="w">\u203a</span> Also check Safari <span class="d">\u00b7 sent by voice</span>' },
+        { you: 'Start a session in billing to bump Stripe.', act: 'Started stripe-bump in billing', reply: 'Started stripe-bump. I will tell you when it is done.', set: { bill: ['working', 'Bumping the Stripe SDK'] } },
+      ];
+      const FINISH = {
+        act: 'auth-flow finished',
+        reply: () => S.steered ? 'Auth finished. Safari passes, but Firefox still fails on the redirect.' : 'Auth finished. Chrome passes, but Firefox fails on the redirect.',
+        set: { auth: ['idle', 'Firefox fails on the redirect'] },
+        tui: '<span class="g">\u2713</span> Browser tests done <span class="d">\u00b7 Firefox fails on the redirect</span>',
+      };
+
+      function fresh(surface) {
+        return {
+          surface, launched: surface !== 'term', call: false, held: false, auto: false, heard: -1,
+          phase: 'idle', typing: false, typed: '', menu: false, steered: false, lines: [],
+          sessions: { auth: ['working', 'Running browser tests'], mem: ['waiting', 'Asks: keep the old cache?'], docs: ['idle', 'Finished 4 min ago'] },
+          tuiLog: ['<span class="w">\u203a</span> Fix the login redirect, then run the browser tests', '', '<span class="g">\u2713</span> Read src/auth/redirect.ts', '<span class="g">\u2713</span> Edited src/auth/redirect.ts <span class="d">\u00b7 +18 \u22126</span>', '<span class="g">\u2713</span> Ran unit tests <span class="d">\u00b7 42 passed</span>', '<span class="y">\u25cf</span> Running browser tests <span class="d">\u00b7 chrome, firefox</span>'],
+        };
+      }
+      let S = fresh('tui');
+      let gen = 0;
+
+      const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      const icon = (id) => `<svg class="icon sm" aria-hidden="true"><use href="#${id}"/></svg>`;
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const alive = async (ms, g) => { await wait(ms); return g === gen; };
+      const keyName = () => SURFACES[S.surface].key;
+
+      function summary() {
+        const parts = Object.entries(S.sessions).map(([key, [state]]) => `${NAMES[key]} ${state === 'waiting' ? 'needs you' : state === 'working' ? 'is working' : 'is done'}`);
+        return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}.`;
+      }
+
+      let toastTimer;
+      function toast(text) {
+        $('toast').textContent = text;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { $('toast').textContent = ''; }, 3500);
+      }
+
+      function ready() {
+        if (S.typing) return false;
+        if (!S.launched) { toast('Run felan voice first.'); return false; }
+        return true;
+      }
+
+      async function stream(kind, text, g) {
+        const line = { kind, text: '' };
+        S.lines.push(line);
+        for (const word of text.split(' ')) {
+          line.text += (line.text ? ' ' : '') + word;
+          render();
+          if (!(await alive(70, g))) return false;
+        }
+        return true;
+      }
+
+      function apply(entry) {
+        Object.assign(S.sessions, entry.set || {});
+        if (entry.flag) S[entry.flag] = true;
+        if (entry.tui) S.tuiLog.push(entry.tui);
+      }
+
+      async function respond(entry, g) {
+        S.phase = 'working';
+        S.lines.push({ kind: 'act', text: entry.act });
+        apply(entry);
+        render();
+        if (!(await alive(650, g))) return;
+        S.phase = 'speaking';
+        if (!(await stream('felan', typeof entry.reply === 'function' ? entry.reply() : entry.reply, g))) return;
+        if (!(await alive(600, g))) return;
+        S.phase = S.call ? 'listening' : 'idle';
+        S.lingerUntil = Date.now() + 4000;
+        render();
+        if (await alive(4050, g)) render();
+      }
+
+      function interrupt() {
+        gen += 1;
+        const last = S.lines[S.lines.length - 1];
+        if (last && last.kind === 'felan') last.text += ' \u2026';
+        S.phase = S.call ? 'listening' : 'idle';
+      }
+
+      async function startCall() {
+        if (!ready() || S.call) return;
+        const g = ++gen;
+        Object.assign(S, { call: true, held: false, auto: false, menu: false, phase: 'connecting' });
+        render();
+        if (!(await alive(600, g))) return;
+        S.phase = 'listening';
+        render();
+      }
+
+      function endCall() {
+        if (!S.call) return;
+        gen += 1;
+        Object.assign(S, { call: false, held: false, auto: false, menu: false, phase: 'idle' });
+        S.lines.push({ kind: 'act', text: 'Call ended. Sessions keep running.' });
+        render();
+      }
+
+      const toggleCall = () => (S.call ? endCall() : startCall());
+
+      let downAt = 0;
+      let lastTap = 0;
+      let tapHint;
+      function keyDown() {
+        if (S.held || !ready()) return;
+        if (S.phase === 'speaking') interrupt();
+        if (S.phase === 'working' || S.phase === 'connecting') return;
+        S.held = true;
+        S.heard = -1;
+        downAt = Date.now();
+        if (!S.call) S.phase = 'listening';
+        render();
+      }
+
+      function keyUp() {
+        if (!S.held || S.auto) return;
+        S.held = false;
+        const now = Date.now();
+        if (now - downAt < 250) {
+          clearTimeout(tapHint);
+          if (!S.call && S.heard < 0) S.phase = 'idle';
+          if (now - lastTap < 450) { lastTap = 0; toggleCall(); return; }
+          lastTap = now;
+          if (!S.call) tapHint = setTimeout(() => toast(`Hold ${keyName()} while you talk, or double-tap it for a call.`), 460);
+          render();
+          return;
+        }
+        if (S.call) { render(); return; }
+        if (S.heard >= 0) { const phrase = PHRASES[S.heard]; S.heard = -1; respond(phrase, ++gen); return; }
+        S.phase = 'idle';
+        toast('Nothing heard. Click a phrase while holding the key, or just click a phrase.');
+        render();
+      }
+
+      async function say(index) {
+        if (!ready()) return;
+        if (S.phase === 'speaking') interrupt();
+        if (S.phase === 'working' || S.phase === 'connecting' || S.auto) return;
+        const phrase = PHRASES[index];
+        if (S.held && !S.call) {
+          if (S.heard >= 0) return;
+          S.heard = index;
+          await stream('you', phrase.you, gen);
+          return;
+        }
+        const g = ++gen;
+        if (!S.call) {
+          Object.assign(S, { held: true, auto: true, phase: 'listening' });
+          render();
+          if (!(await alive(350, g))) return;
+        }
+        if (!(await stream('you', phrase.you, g))) return;
+        if (!(await alive(S.call ? 500 : 300, g))) return;
+        if (S.auto) Object.assign(S, { held: false, auto: false });
+        await respond(phrase, g);
+      }
+
+      async function finishRun() {
+        if (!ready()) return;
+        if (S.sessions.auth[0] !== 'working') { toast('auth-flow is not running anything.'); return; }
+        if (S.held || S.phase !== (S.call ? 'listening' : 'idle')) { toast('Felan Voice holds announcements while you talk.'); return; }
+        await respond(FINISH, ++gen);
+      }
+
+      async function typeInto(text, g) {
+        S.typing = true;
+        S.typed = '';
+        for (const ch of text) {
+          S.typed += ch;
+          render();
+          if (!(await alive(75, g))) return false;
+        }
+        if (!(await alive(700, g))) return false;
+        S.typing = false;
+        S.typed = '';
+        return true;
+      }
+
+      async function altStart() {
+        if (S.typing) return;
+        if (S.surface === 'tui') {
+          if (S.phase !== (S.call ? 'listening' : 'idle')) return;
+          const command = S.call ? '/voice stop' : '/voice';
+          if (!(await typeInto(command, ++gen))) return;
+          if (command === '/voice') startCall(); else endCall();
+        } else if (S.surface === 'term') {
+          if (S.launched) { gen += 1; S = fresh('term'); render(); return; }
+          if (await typeInto('felan voice', ++gen)) { S.launched = true; render(); }
+        } else if (S.surface === 'mac') {
+          S.menu = !S.menu;
+          render();
+        } else {
+          toggleCall();
+        }
+      }
+
+      function voiceState() {
+        const key = keyName();
+        if (S.phase === 'connecting') return { cls: 'busy', label: 'Connecting', hint: 'GPT-Live via your Codex login' };
+        if (S.phase === 'working') return { cls: 'busy', label: 'Working on it', hint: S.call ? 'in a call' : 'push to talk' };
+        if (S.phase === 'speaking') return { cls: 'speak', label: 'Speaking', hint: S.call ? 'talk to interrupt' : `press ${key} to interrupt` };
+        if (S.held && !S.call) return { cls: 'rec', label: 'Push to talk', hint: S.auto ? 'listening' : 'listening \u00b7 release to send' };
+        if (S.call) return { cls: 'rec', label: 'In a call \u00b7 listening', hint: `double-tap ${key} to end` };
+        return { cls: 'off', label: 'Voice ready', hint: `hold ${key} to talk \u00b7 double-tap for a call` };
+      }
+
+      const active = () => S.call || S.held || S.phase !== 'idle' || Date.now() < (S.lingerUntil || 0);
+      const lastSpoken = () => [...S.lines].reverse().find((line) => line.kind !== 'act');
+
+      function termLine(line) {
+        if (line.kind === 'act') return `<div class="ln d"><span></span><span>\u2192 ${esc(line.text)}</span></div>`;
+        return `<div class="ln"><span class="lb${line.kind === 'felan' ? ' g' : ''}">${line.kind === 'felan' ? 'felan' : 'you'}</span><span>${esc(line.text)}</span></div>`;
+      }
+
+      function sessionRows() {
+        return Object.entries(S.sessions).map(([key, [state, detail]]) => `<li><span class="lamp ${state}"></span><b>${NAMES[key]}</b><small>${esc(detail)}</small></li>`).join('');
+      }
+
+      function bars(widths) {
+        return `<div class="bars">${widths.map((w) => `<i style="--w:${w}%"></i>`).join('')}</div>`;
+      }
+
+      function tuiView(v) {
+        const strip = S.lines.length ? `<div class="vstrip">${S.lines.slice(-3).map(termLine).join('')}</div>` : '';
+        const slash = S.typed.startsWith('/') ? `<div class="slash">${[['/voice', 'Start a call'], ['/voice setup', 'Choose the voice model'], ['/voice stop', 'End the call. Work continues.']]
+          .filter(([cmd]) => cmd.startsWith(S.typed.split(' ')[0]))
+          .map(([cmd, text]) => `<div class="${cmd === S.typed ? 'on' : ''}"><span>${cmd}</span><span>${text}</span></div>`).join('')}</div>` : '';
+        const auth = S.sessions.auth[0];
+        return `<div class="win">
+          <div class="bar"><i></i><i></i><i></i><span>felan \u00b7 auth-flow</span></div>
+          <div class="scr">${S.tuiLog.map((line) => `<div>${line || '&nbsp;'}</div>`).join('')}</div>
+          ${strip}${slash}
+          <div class="editor"><span class="w">\u203a</span> ${esc(S.typed)}<span class="caret"></span></div>
+          <div class="status ${v.cls}"><span>auth-flow \u00b7 ${STATUS[auth]}</span><span>${esc(v.label)} \u00b7 ${esc(v.hint)}</span></div>
+        </div>`;
+      }
+
+      function termView(v) {
+        if (!S.launched) {
+          return `<div class="win"><div class="bar"><i></i><i></i><i></i><span>zsh \u00b7 ~/work</span></div>
+            <div class="scr"><div><span class="d">~/work $</span> ${esc(S.typed)}<span class="caret"></span></div></div></div>`;
+        }
+        const rows = Object.entries(S.sessions).map(([key, [state, detail]]) => {
+          const mark = state === 'working' ? '<span class="g">\u25cf</span>' : state === 'waiting' ? '<span class="y">\u25cf</span>' : '<span class="d">\u25cb</span>';
+          return `<div class="sp">  ${mark} ${NAMES[key].padEnd(14)} ${STATUS[state].padEnd(10)} <span class="d">${esc(detail)}</span></div>`;
+        }).join('');
+        return `<div class="win"><div class="bar"><i></i><i></i><i></i><span>felan voice</span></div>
+          <div class="scr"><div><span class="w">Felan Voice</span> <span class="d">\u00b7 GPT-Live via Codex login \u00b7 audio \u2192 OpenAI</span></div><br>${rows}<br><div class="log">${S.lines.slice(-6).map(termLine).join('')}</div></div>
+          <div class="status ${v.cls}"><span>${esc(v.label)} \u00b7 ${esc(v.hint)}</span><span>q quit</span></div></div>`;
+      }
+
+      function waitingText() {
+        const count = Object.values(S.sessions).filter(([state]) => state === 'waiting').length;
+        return `${count} ${count === 1 ? 'needs' : 'need'} you`;
+      }
+
+      function macView(v) {
+        const key = keyName();
+        const count = Object.keys(S.sessions).length;
+        const menu = S.menu ? `<div class="mmenu" role="menu">
+            <div class="mh">Felan Voice<small>${count} sessions \u00b7 ${waitingText()}</small></div>
+            <button type="button" role="menuitem" data-act="${S.call ? 'end' : 'start'}">${S.call ? 'End call' : 'Start call'}<kbd>double-tap ${key}</kbd></button>
+            <div class="mi">Push to talk<kbd>hold ${key}</kbd></div>
+            <hr><div class="mi">Change the key with /voice setup</div>
+          </div>` : '';
+        const spoken = lastSpoken();
+        const panel = active() ? `<div class="fpanel">
+            ${S.call ? `<ul class="fsess">${sessionRows()}</ul>` : ''}
+            ${spoken && S.phase !== 'connecting' ? `<p class="fcap ${spoken.kind}">${esc(spoken.text)}</p>` : ''}
+            <div class="fpill"><span class="lamp ${v.cls}"></span><span class="info"><b>${esc(v.label)}</b><small>${esc(v.hint)}</small></span>${S.call ? `<button type="button" class="fend" data-act="end" aria-label="End call">${icon('i-phoneoff')}</button>` : ''}</div>
+          </div>` : '';
+        return `<div class="desk mac">
+          <div class="mbar"><span>Finder&emsp;File&emsp;Edit&emsp;View</span><span class="row"><button type="button" class="mb-icon ${v.cls}" data-act="menu" aria-label="Felan Voice menu" aria-expanded="${S.menu}">${icon('i-wave')}</button><span>Mon 10:42</span></span></div>
+          <div class="dwin"><div class="t"><i></i><i></i><i></i><span>auth.ts \u00b7 Editor</span></div><div class="code">${bars([62, 48, 74, 36, 58, 66, 30, 52])}</div></div>
+          ${menu}${panel}
+        </div>`;
+      }
+
+      function omarchyView(v) {
+        const short = S.call ? 'call' : S.held ? 'talk' : S.phase === 'speaking' ? 'speaking' : 'voice';
+        const spoken = lastSpoken();
+        const overlay = active() ? `<div class="hov">
+            <div class="hst"><span class="lamp ${v.cls}"></span><b>${esc(v.label)}</b></div>
+            <div class="d">${esc(v.hint)}</div>
+            ${spoken && S.phase !== 'connecting' ? `<div class="hcap">${spoken.kind === 'felan' ? 'felan' : 'you'}: ${esc(spoken.text)}</div>` : ''}
+            ${S.call ? `<ul>${sessionRows()}</ul>` : ''}
+          </div>` : '';
+        return `<div class="desk hypr">
+          <div class="wbar"><span>1&ensp;2&ensp;3&ensp;4</span><span>10:42</span><button type="button" class="wb-mod ${v.cls}" data-act="waybar" aria-label="Felan Voice: ${S.call ? 'end' : 'start'} a call">${icon('i-wave')}${short}</button></div>
+          <div class="tiles"><div class="tile focus">nvim auth.ts${bars([58, 40, 70, 34, 62, 48])}</div><div class="tile">felan \u00b7 auth-flow${bars([44, 66, 30, 52])}</div></div>
+          ${overlay}
+        </div>`;
+      }
+
+      function render() {
+        const v = voiceState();
+        const views = { tui: tuiView, term: termView, mac: macView, omarchy: omarchyView };
+        const stage = $('stage');
+        stage.classList.toggle('flush', S.surface === 'mac' || S.surface === 'omarchy');
+        stage.innerHTML = views[S.surface](v);
+
+        $('keyName').textContent = keyName();
+        $('key').classList.toggle('down', S.held);
+        $('key').setAttribute('aria-label', `${keyName()}: hold to talk, double-tap to start or end a call`);
+        $('altStart').textContent = {
+          tui: S.call ? 'Type /voice stop' : 'Type /voice',
+          term: S.launched ? 'Quit felan voice' : 'Run felan voice',
+          mac: 'Open the menu bar item',
+          omarchy: S.call ? 'Click the Waybar module to end' : 'Click the Waybar module',
+        }[S.surface];
+        $('endCall').hidden = !S.call;
+        $('sayMode').textContent = S.call ? 'in a call' : S.held && !S.auto ? 'key held' : 'push to talk';
+        const blocked = S.typing || S.auto || S.phase === 'working' || S.phase === 'connecting' || (S.held && S.heard >= 0);
+        for (const button of $('talk').children) button.disabled = blocked;
+        $('surfCap').innerHTML = SURFACES[S.surface].cap;
+      }
+
+      $('talk').replaceChildren(...PHRASES.map((phrase, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.innerHTML = icon('i-mic');
+        button.append(`\u201c${phrase.you}\u201d`);
+        button.addEventListener('click', () => say(index));
+        return button;
+      }));
+
+      const keycap = $('key');
+      keycap.addEventListener('pointerdown', (event) => { event.preventDefault(); keyDown(); });
+      for (const type of ['pointerup', 'pointerleave', 'pointercancel']) keycap.addEventListener(type, keyUp);
+      keycap.addEventListener('contextmenu', (event) => event.preventDefault());
+      keycap.addEventListener('keydown', (event) => {
+        if (event.key !== ' ' && event.key !== 'Enter') return;
+        event.preventDefault();
+        if (!event.repeat) keyDown();
+      });
+      keycap.addEventListener('keyup', (event) => {
+        if (event.key !== ' ' && event.key !== 'Enter') return;
+        event.preventDefault();
+        keyUp();
+      });
+
+      let tryInView = false;
+      new IntersectionObserver(([entry]) => { tryInView = entry.isIntersecting; }).observe($('try'));
+      document.addEventListener('keydown', (event) => {
+        if (!tryInView || event.code !== SURFACES[S.surface].code) return;
+        event.preventDefault();
+        if (!event.repeat) keyDown();
+      });
+      document.addEventListener('keyup', (event) => {
+        if (!tryInView || event.code !== SURFACES[S.surface].code) return;
+        event.preventDefault();
+        keyUp();
+      });
+
+      $('stage').addEventListener('click', (event) => {
+        const target = event.target.closest('[data-act]');
+        if (!target) return;
+        const act = target.dataset.act;
+        if (act === 'menu') { S.menu = !S.menu; render(); }
+        else if (act === 'start') startCall();
+        else if (act === 'end') endCall();
+        else if (act === 'waybar') toggleCall();
+      });
+      $('altStart').addEventListener('click', altStart);
+      $('endCall').addEventListener('click', endCall);
+      $('event').addEventListener('click', finishRun);
+      for (const button of document.querySelectorAll('[data-surface]')) {
+        button.addEventListener('click', () => {
+          for (const other of document.querySelectorAll('[data-surface]')) other.setAttribute('aria-pressed', String(other === button));
+          gen += 1;
+          S = fresh(button.dataset.surface);
+          $('toast').textContent = '';
+          render();
+        });
+      }
+      render();
+
+      const voiceModels = {
+        'codex-live': { dest: 'OpenAI · Codex backend', router: 'Run by OpenAI on this login', bill: 'Your ChatGPT plan', cred: 'Codex login, kept in the daemon', ok: true },
+        'api-live': { dest: 'OpenAI API', router: 'Run by OpenAI on this key', bill: 'OpenAI API usage', cred: 'OpenAI API key', fix: 'No OpenAI API key. Add one with /login, or keep GPT-Live on your Codex login.' },
+        grok: { dest: 'xAI', router: 'Not needed: the voice model calls the tools', bill: 'xAI API usage', cred: 'xAI API key', fix: 'No xAI API key. Add one with /login.' },
+        gemini: { dest: 'Google', router: 'Not needed: the voice model calls the tools', bill: 'Gemini API usage', cred: 'Google AI Studio key', fix: 'No Google AI Studio key. Add one with /login.' },
+      };
+      const keys = {
+        ready: '↑↓ choose · enter save and start call · esc close',
+        missing: '↑↓ choose · /login add a key · esc close',
+      };
+
+      function renderSetup() {
+        const choice = voiceModels[document.querySelector('input[name=vm]:checked').value];
+        $('pRouter').textContent = choice.router;
+        $('pDest').textContent = choice.dest;
+        $('pBill').textContent = choice.bill;
+        $('pCred').textContent = choice.cred;
+        $('pFix').hidden = Boolean(choice.ok);
+        $('pFix').textContent = choice.ok ? '' : choice.fix;
+        $('pKeys').textContent = choice.ok ? keys.ready : keys.missing;
+      }
+
+      document.querySelectorAll('input[name=vm]').forEach((input) => input.addEventListener('change', renderSetup));
+      renderSetup();
+    })();
+  </script>
+</body>
+</html>

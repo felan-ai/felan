@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>Felan Voice | Design proposal</title>
+  <style>
+    :root {
+      --background: 0 0% 99%; --foreground: 20 14% 11%; --card: 0 0% 100%;
+      --muted: 30 10% 95%; --muted-foreground: 20 6% 40%; --border: 30 10% 87%;
+      --brand: 152 44% 26%; --success: 142 72% 26%; --success-subtle: 140 60% 93%;
+      --warning: 42 100% 28%; --warning-subtle: 50 100% 90%;
+      --mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+      --sans: Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: 20 10% 7%; --foreground: 30 10% 90%; --card: 20 8% 10%;
+        --muted: 20 8% 15%; --muted-foreground: 20 5% 68%; --border: 20 6% 24%;
+        --brand: 152 46% 34%; --success: 142 69% 65%; --success-subtle: 142 45% 12%;
+        --warning: 45 93% 66%; --warning-subtle: 42 60% 12%;
+      }
+    }
+    * { box-sizing: border-box }
+    html { scroll-padding-top: 82px }
+    body { margin: 0; background: hsl(var(--background)); color: hsl(var(--foreground)); font: 16px/1.58 var(--sans) }
+    p, ul, ol, dl, figure, pre { margin: 0 0 1em }
+    p, li, dd { max-width: 76ch }
+    h1, h2, h3 { margin: 0; line-height: 1.15; text-wrap: balance }
+    h1 { font-size: clamp(44px, 6vw, 72px); letter-spacing: -.055em; font-weight: 800 }
+    h2 { font-size: clamp(28px, 3.2vw, 38px); letter-spacing: -.04em; margin: 6px 0 18px }
+    h3 { font-size: 19px; margin: 28px 0 10px; letter-spacing: -.02em }
+    a { color: hsl(var(--success)); text-underline-offset: .2em; overflow-wrap: anywhere }
+    a:hover { text-decoration-thickness: 2px }
+    code, kbd { font: .86em/1.48 var(--mono); overflow-wrap: anywhere; background: hsl(var(--muted)); padding: .12em .3em; border-radius: 4px }
+    pre { font: 13px/1.6 var(--mono); padding: 18px 20px; color: #e6ede8; background: #1c211f; border-radius: 8px; overflow-x: auto; tab-size: 2; white-space: pre-wrap; overflow-wrap: anywhere }
+    strong { font-weight: 650 }
+    li + li { margin-top: 8px }
+    ol, ul { padding-left: 1.25em }
+    button, select { font: 550 14px/1.25 var(--sans); background: hsl(var(--card)); color: inherit; border: 1px solid hsl(var(--border)); border-radius: 6px; min-height: 36px; padding: 7px 12px; cursor: pointer }
+    button:hover, select:hover { background: hsl(var(--muted)) }
+    button:disabled { opacity: .55; cursor: default }
+    :focus-visible { outline: 3px solid hsl(var(--success)); outline-offset: 3px }
+    [hidden] { display: none !important }
+    .skip { position: absolute; transform: translateY(-150%); z-index: 4; background: hsl(var(--card)); padding: 10px }
+    .skip:focus { transform: none }
+    .wrap { max-width: 1184px; padding: 0 32px; margin: auto }
+    header { position: sticky; z-index: 3; top: 0; background: hsl(var(--background)); border-bottom: 1px solid hsl(var(--border)) }
+    .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+    .between { justify-content: space-between }
+    header .wrap { height: 60px; flex-wrap: nowrap }
+    .mark { display: block; width: 31px; height: 31px; padding: 2px; border-radius: 7px; background: #faf8f3 }
+    .brand { display: flex; align-items: center; gap: 8px; font-size: 17px; color: inherit; font-weight: 700; text-decoration: none; letter-spacing: -.04em }
+    .meta, .number, .tag { font: 550 12px/1.4 var(--mono); letter-spacing: .04em }
+    .meta, .note, nav a { color: hsl(var(--muted-foreground)) }
+    .number { color: hsl(var(--success)); text-transform: uppercase; letter-spacing: .12em }
+    .note, figcaption { color: hsl(var(--muted-foreground)); font-size: 14px; line-height: 1.55 }
+    .tag { color: hsl(var(--warning)); background: hsl(var(--warning-subtle)); padding: 3px 9px; border-radius: 99px }
+    .layout { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 56px; padding-top: 52px; padding-bottom: 60px }
+    nav { position: sticky; top: 100px; align-self: start; font-size: 14px }
+    nav a { display: flex; align-items: baseline; gap: 13px; padding: 8px 10px; border-radius: 6px; text-decoration: none }
+    nav a span { font: 12px var(--mono) }
+    nav a[aria-current], nav a:hover { background: hsl(var(--muted)); color: hsl(var(--foreground)) }
+    nav a[aria-current] { color: hsl(var(--success)); font-weight: 650 }
+    nav .meta { margin: 0 10px 12px }
+    main { min-width: 0 }
+    section + section { padding-top: 44px; margin-top: 48px; border-top: 1px solid hsl(var(--border)) }
+    .lead { font-size: clamp(18px, 2vw, 21px); line-height: 1.45; letter-spacing: -.016em; max-width: 62ch; margin: 14px 0 18px }
+    .decision { border-left: 3px solid hsl(var(--brand)); padding: 0 0 0 17px; margin: 24px 0 }
+    .decision p:last-child, .pair p:last-child { margin-bottom: 0 }
+    .panel { border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--card)); margin: 20px 0; overflow: hidden }
+    .toolbar { padding: 12px 16px; font-weight: 600; font-size: 14px }
+    .seg { display: inline-flex; background: hsl(var(--muted)); padding: 3px; border-radius: 8px; gap: 2px }
+    .seg button { background: transparent; border: 1px solid transparent; color: hsl(var(--muted-foreground)); min-height: 30px; padding: 5px 10px; font-size: 13px }
+    .seg button[aria-pressed=true] { border-color: hsl(var(--border)); background: hsl(var(--card)); color: hsl(var(--foreground)) }
+    .desktop { --sky: #e0e5d7; --sun: #f9f2d8; --far: #9eb9ae; --mid: #6a9486; --near: #346358; --front: #193f39;
+      position: relative; isolation: isolate; background: var(--sky); min-height: 292px; display: flex; flex-direction: column; align-items: center; padding-bottom: 32px; justify-content: space-between; gap: 54px }
+    .desktop.linux { --sky: #252e40; --sun: #f1d7ac; --far: #475573; --mid: #384865; --near: #243049; --front: #141d2e }
+    .hills { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1 }
+    .sys { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 6px 16px; background: #ffffff65; color: #17211c; font: 550 12px/1.5 var(--sans) }
+    .linux .sys { background: #131b2b; color: #e4e9fa; font-family: var(--mono) }
+    .sys .wave { width: 18px; height: 14px }
+    .call { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(94%, 394px); color: #fcfcfc; font-size: 14px }
+    .pill { display: flex; width: 100%; border: 1px solid #ffffff3d; border-radius: 38px; padding: 10px 12px 10px 19px; align-items: center; gap: 9px; background: #141817; min-height: 68px }
+    .linux .pill, .linux .detail { border-radius: 9px; border-color: #8398bf; background: #171d29 }
+    .call button { border-radius: 50%; width: 42px; height: 42px; padding: 8px; background: #ffffff17; color: white; display: grid; place-items: center; border: none }
+    .call button:hover { background: #ffffff38 }
+    .call :focus-visible { outline-color: white }
+    .call button[aria-pressed=true] { background: #ffe6bc; color: #381b0e }
+    .call button.end { background: #b72328 }
+    .call button.end:hover { background: #d2252c }
+    .call button.restart { background: #255f44 }
+    .call button.info { border-radius: 6px; width: auto; background: transparent; padding: 0; text-align: left; flex: 1; display: flex; justify-content: space-between; gap: 4px }
+    .info small { display: block; color: #c4cfcb; margin-top: 3px; font-size: 12px; font-weight: 450 }
+    .detail { width: calc(100% - 24px); background: #141817; border: 1px solid #ffffff3d; padding: 12px 16px; border-radius: 12px; font-size: 13px }
+    .detail p { margin: 5px 0 0; color: #d5dad8 }
+    .icon { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+    .meter { width: 48px; height: 34px; display: flex; align-items: center; gap: 3px; color: #8fe6b8 }
+    .meter i { width: 3px; height: var(--h); background: currentColor; border-radius: 3px; animation: pulse 1.1s ease-in-out 4 alternate; animation-delay: var(--delay) }
+    .quiet i { animation: none; height: 4px; color: #c6cecb }
+    @keyframes pulse { from { transform: scaleY(.3) } to { transform: scaleY(1) } }
+    @media (prefers-reduced-motion: reduce) { .meter i { animation: none } }
+    .caption { padding: 16px 20px; gap: 16px }
+    .caption > div { flex: 1; min-width: 210px }
+    .caption p { font-size: 16px; margin: 4px 0 0; line-height: 1.45 }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 32px }
+    .pair h3 { margin-top: 12px }
+    .map { display: block; width: 100%; height: auto; color: hsl(var(--foreground)); background: hsl(var(--card)); padding: 12px; border: 1px solid hsl(var(--border)); border-radius: 12px }
+    .map text { fill: currentColor; font: 600 16px var(--sans); text-anchor: middle }
+    .map .sub { fill: hsl(var(--muted-foreground)); font: 13px var(--sans) }
+    .map .node { fill: hsl(var(--card)); stroke: hsl(var(--muted-foreground)) }
+    .map .accent { fill: hsl(var(--success-subtle)); stroke: hsl(var(--success)); stroke-width: 1.5 }
+    .map .path { stroke-width: 1.4; fill: none; stroke: hsl(var(--muted-foreground)) }
+    figcaption { margin-top: 10px }
+    .mobile-map { display: none }
+    table { border-collapse: collapse; width: 100%; margin: 20px 0; font-size: 15px; line-height: 1.48 }
+    th, td { text-align: left; padding: 13px 15px; vertical-align: top; border-bottom: 1px solid hsl(var(--border)); overflow-wrap: anywhere }
+    thead th { background: hsl(var(--muted)); font-size: 13px; font-weight: 600 }
+    th:first-child { width: 23% }
+    tbody th { font-weight: 620 }
+    .flow { display: grid; grid-template-columns: 165px 1fr; gap: 12px 24px }
+    .flow dt { font-weight: 620 }
+    dd { margin: 0 }
+    .config { padding: 20px }
+    .config pre { margin: 14px 0 0 }
+    .config label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; min-width: 0 }
+    #components { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px }
+    #components .offline { display: flex; align-items: center; grid-column: 1 / -1; cursor: pointer }
+    #offlineNote { grid-column: 1 / -1 }
+    .offline input { width: 16px; height: 16px; margin: 0 3px 0 0; accent-color: hsl(var(--success)) }
+    select { min-width: 0; width: 100%; font-weight: 450 }
+    .config .flow { margin-top: 22px; font-size: 15px; grid-template-columns: 118px 1fr }
+    .config .row { align-items: flex-start }
+    .config .note { margin-bottom: 0 }
+    .refs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 32px; margin-bottom: 36px; font-size: 15px }
+    .refs h3 { margin: 10px 0; font-size: 16px }
+    footer { border-top: 1px solid hsl(var(--border)); padding-top: 24px }
+    @media (max-width: 940px) {
+      .wrap { padding-inline: 24px }
+      .layout { display: block; padding-top: 20px }
+      nav { position: static; display: flex; flex-wrap: wrap; margin-bottom: 24px }
+      nav a { padding: 5px 9px; font-size: 13px }
+      nav .meta, nav a span { display: none }
+    }
+    @media (max-width: 700px) {
+      .wrap { padding-inline: 16px }
+      .pair, .refs, .flow, .config .flow, #components { grid-template-columns: minmax(0, 1fr); gap: 7px }
+      .flow dd { margin-bottom: 12px }
+      .map, header .meta { display: none }
+      .mobile-map { display: block; padding: 16px 20px 16px 36px }
+      .desktop { min-height: 245px; padding-bottom: 25px }
+      .toolbar, .caption, .config { padding: 12px }
+      .caption { align-items: flex-start; gap: 9px }
+      .caption > div { flex-basis: 100% }
+      .call button { height: 44px; width: 44px }
+      .pill { gap: 6px; padding: 7px 8px 7px 14px }
+      .meter { gap: 2px; width: 34px }
+      .info small { font-size: 11px }
+      .sys { padding-inline: 10px; font-size: 11px; white-space: nowrap }
+      .sys .row { flex-wrap: nowrap; gap: 6px }
+      .seg button, select { min-height: 40px }
+      .seg button { padding: 5px 7px }
+      pre { padding: 14px; font-size: 12px }
+      table, tbody, tr, td, tbody th, tbody th:first-child { display: block; width: 100% }
+      thead { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden }
+      tbody th, td { padding: 4px 0; border: none }
+      td[data-col]::before { content: attr(data-col) ' · '; font-weight: 600; color: hsl(var(--muted-foreground)); font-size: 13px }
+      tr { border-top: 1px solid hsl(var(--border)); padding: 12px 0 }
+      .refs p { margin-bottom: 6px }
+    }
+    @media (max-width: 360px) {
+      .toolbar > span, .sys .wave { display: none }
+      .sys { font-size: 10px }
+    }
+    @page { margin: 15mm }
+    @media print {
+      :root { color-scheme: light; --foreground: 0 0% 10%; --background: 0 0% 100%; --card: 0 0% 100%; --muted: 0 0% 95%; --muted-foreground: 0 0% 30%; --success: 142 72% 26%; --success-subtle: 140 60% 93% }
+      header, nav, .skip, .toolbar, #advance, footer, .mobile-map { display: none }
+      .map { display: block }
+      .layout { display: block; padding: 0 }
+      body { font-size: 11pt; print-color-adjust: exact; -webkit-print-color-adjust: exact }
+      section + section { margin-top: 26px; padding-top: 22px }
+      h2, h3, dt { break-after: avoid }
+      tr, pre, .desktop, figure, .decision, .caption { break-inside: avoid }
+      .number { break-after: avoid }
+      .panel { overflow: visible }
+      .meter i { animation: none }
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip" href="#design">Skip to the proposal</a>
+  <header>
+    <div class="wrap row between">
+      <div class="row">
+        <a class="brand" href="#top">
+          <svg class="mark" viewBox="0 0 250 258" aria-hidden="true">
+<g transform="translate(0.000000,258.000000) scale(0.100000,-0.100000)" fill="#255F44" stroke="none">
+<path d="M1116 2399 c-77 -11 -191 -43 -268 -74 -60 -24 -214 -110 -222 -124&#xA;-3 -4 13 -29 35 -56 56 -70 84 -166 75 -256 l-6 -69 62 51 c131 106 282 160&#xA;453 162 119 1 196 -17 310 -72 378 -183 516 -645 303 -1013 -75 -130 -209&#xA;-247 -347 -303 -411 -167 -883 92 -967 531 -26 137 -12 298 36 410 11 25 20&#xA;47 20 49 0 1 -28 -9 -62 -23 -78 -33 -197 -36 -268 -8 -25 9 -51 18 -59 19&#xA;-36 5 -68 -252 -52 -410 84 -820 1016 -1271 1695 -819 329 219 518 623 476&#xA;1017 -48 450 -323 809 -723 944 -145 48 -340 66 -491 44z"></path>
+<path d="M285 2156 c-89 -41 -135 -115 -135 -213 1 -181 197 -290 350 -195&#xA;119 74 144 244 52 354 -35 41 -116 78 -172 78 -26 0 -66 -10 -95 -24z"></path>
+<path d="M1160 1601 c-83 -25 -156 -98 -190 -187 -72 -192 71 -396 279 -396&#xA;312 0 403 435 118 568 -54 25 -151 32 -207 15z"></path>
+</g>
+          </svg>
+          Felan AI
+        </a>
+        <span class="meta">/ Design proposals</span>
+      </div>
+      <div class="row"><span class="tag">Draft</span><button id="print">Print / PDF</button></div>
+    </div>
+  </header>
+  <div class="wrap layout">
+    <nav aria-label="Contents">
+      <div class="meta">IN THIS DOCUMENT</div>
+      <a href="#design" aria-current="location"><span>01</span>Experience</a>
+      <a href="#client"><span>02</span>Architecture</a>
+      <a href="#conversation"><span>03</span>Conversation</a>
+      <a href="#configuration"><span>04</span>Voice setup</a>
+      <a href="#models"><span>05</span>Providers &amp; models</a>
+      <a href="#trust"><span>06</span>Access &amp; privacy</a>
+      <a href="#desktop"><span>07</span>Desktop apps</a>
+      <a href="#validation"><span>08</span>Delivery &amp; tests</a>
+      <a href="#sources"><span>09</span>Sources</a>
+    </nav>
+    <main>
+      <section id="design">
+        <h1>Felan Voice</h1>
+        <p class="lead">Talk to a running coding session, interrupt a spoken answer and change the task without switching windows.</p>
+        <p class="note">Proposed design for macOS and Linux, including Omarchy. The controls below simulate a call. This page never opens your microphone or contacts a provider.</p>
+        <div class="panel">
+          <div class="row between toolbar">
+            <span>Floating controls</span>
+            <div class="seg" role="group" aria-label="Preview platform">
+              <button id="mac" aria-pressed="true">macOS</button>
+              <button id="linux" aria-pressed="false">Omarchy</button>
+            </div>
+          </div>
+          <div class="desktop" id="scene">
+            <svg class="hills" viewBox="0 0 840 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <circle cx="535" cy="86" r="37" fill="var(--sun)"/>
+              <path fill="var(--far)" d="M0 94 82 75 162 122 267 65 321 79 357 72 470 119 537 108 576 121 702 63 749 88 790 77 840 102V300H0Z"/>
+              <path fill="var(--mid)" d="M0 122 77 97 136 115 222 103 359 151 433 137 483 143 586 115 708 139 840 94V300H0Z"/>
+              <path fill="var(--near)" d="M0 93Q122 113 211 151T408 182Q493 150 596 162T840 117V300H0Z"/>
+              <path fill="var(--front)" d="M0 154Q91 141 255 198T550 204Q645 208 713 181T840 161V300H0Z"/>
+            </svg>
+            <div class="sys" aria-hidden="true"><span id="desktopName">Finder　 File　 Edit　 View</span><span class="row"><svg viewBox="0 0 20 16" class="wave icon"><path d="M2 7v2m4-5v8m4-10v12m4-10v8m4-5v2"/></svg><span id="tray">Voice</span> 10:42</span></div>
+            <div class="call" role="group" aria-label="Simulated call">
+              <div id="detail" class="detail" hidden><strong>felan / Login redirect</strong><p id="status"></p></div>
+              <div class="pill">
+                <div class="meter" id="meter" aria-hidden="true"></div>
+                <button class="info" id="expand" aria-controls="detail" aria-expanded="false" title="Show session details">
+                  <span><span id="state">Listening</span><small>Login redirect</small></span>
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path id="chevron" d="m7 14 5-5 5 5"/></svg>
+                </button>
+                <button id="mute" title="Mute microphone" aria-label="Mute microphone" aria-pressed="false">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3"/><path id="slash" d="M3 3l18 18" visibility="hidden"/></svg>
+                </button>
+                <button id="end" class="end" title="End call" aria-label="End call">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path id="phone" d="M3 16c-2 0-2-4 0-6 4-4 14-4 18 0 2 2 2 6 0 6h-3a2 2 0 0 1-2-2v-2a14 14 0 0 0-8 0v2a2 2 0 0 1-2 2Z"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="caption row between">
+            <div aria-live="polite" aria-atomic="true"><span id="speaker" class="number">You · 1 of 5</span><p id="line">Can you check why the login redirect fails?</p></div>
+            <button id="advance">Next turn</button>
+          </div>
+        </div>
+        <div class="decision"><p><strong>Build a live voice client alongside the TUI.</strong> It listens while Felan works and speaks when a result or question needs attention. The coding session keeps its model, tools and written history. Ending a call leaves the work running.</p></div>
+        <p>Start with one explicitly selected session. The proposed <code>felan voice --session &lt;id&gt;</code> starts a call without a TUI. Inside the TUI, <code>/voice</code> launches the same client with the current session ID. With no ID, show a picker before listening. Never infer the target from window focus.</p>
+        <p><a href="#configuration">Choose one live voice model.</a> If you already use Codex for images, offer <strong>GPT-Live with your Codex subscription</strong> first. Felan checks voice access with that same login. No separate transcription model, speech synthesizer or OpenAI project key is needed for this option. If the account cannot use voice, explain why and leave the choice to you.</p>
+      </section>
+
+      <section id="client">
+        <div class="number">02 / Architecture</div>
+        <h2>One session, two independent clients</h2>
+        <p>Ship the first client in <code>apps/felan</code> as a separate process. Reuse the exported <a href="../../apps/felan/src/index.ts">SessionClient</a> for daemon discovery, authentication, attachment and recovery. The terminal does not own the audio device or have to stay open.</p>
+        <figure>
+          <svg class="map" viewBox="0 0 830 308" role="img" aria-labelledby="mapTitle mapDesc">
+            <title id="mapTitle">Audio and coding session connections</title>
+            <desc id="mapDesc">The voice client exchanges audio with a hosted speech service or local models. Both the TUI and voice client use the local socket to reach one daemon and its coding session.</desc>
+            <path class="path" d="M218 80H314 M218 226H314 M516 80H622 M516 226H569V80 M717 119V187"/>
+            <circle cx="569" cy="80" r="3" fill="currentColor"/>
+            <g stroke-dasharray="5 4" class="path"><rect x="610" y="20" width="214" height="266" rx="9"/></g>
+            <g class="node"><rect x="6" y="41" width="212" height="78" rx="8"/><rect x="6" y="187" width="212" height="78" rx="8"/><rect x="314" y="187" width="202" height="78" rx="8"/><rect x="622" y="41" width="190" height="78" rx="8"/><rect x="622" y="187" width="190" height="78" rx="8"/></g>
+            <rect x="314" y="41" width="202" height="78" rx="8" class="accent"/>
+            <text x="112" y="73">Speech engine</text><text x="112" y="95" class="sub">Local or hosted</text>
+            <text x="112" y="219">Developer</text><text x="112" y="241" class="sub">Keyboard and screen</text>
+            <text x="415" y="73">Voice client</text><text x="415" y="95" class="sub">Mic, speaker, call state</text>
+            <text x="415" y="219">TUI</text><text x="415" y="241" class="sub">Full written transcript</text>
+            <text x="717" y="73">Felan daemon</text><text x="717" y="95" class="sub">Admission and policy</text>
+            <text x="717" y="219">Coding session</text><text x="717" y="241" class="sub">Agent, tools, history</text>
+            <text x="266" y="66" class="sub">Audio</text>
+            <text x="565" y="67" class="sub">Local socket</text>
+          </svg>
+          <ul class="panel mobile-map"><li>The voice client owns the microphone and speaker. It connects to a local or hosted speech engine.</li><li>The voice client and TUI each attach through the local socket.</li><li>The daemon runs the coding session and owns the written history.</li></ul>
+          <figcaption>The local session socket carries commands and events, never audio. Media stays local or uses a separate connection to the selected speech provider. The host handles authentication.</figcaption>
+        </figure>
+        <h3>What exists today</h3>
+        <p>The <a href="../../apps/daemon/src/daemon/registry.ts">registry</a> supports multiple attachments. On macOS and Linux, the <a href="../maintainers/session-daemon-native-ownership.md#local-ipc">local socket</a> checks the peer's user ID on both ends. The <a href="../../packages/session-protocol/src/schema.ts">handshake</a> knows <code>tui</code>, <code>acp</code> and <code>headless</code>. A prototype can use a headless connection directly. Do not run the one-shot headless command, which dismisses unanswered dialogs.</p>
+        <h3>What to add</h3>
+        <dl class="flow">
+          <dt>Voice client</dt><dd>A call controller, a device adapter and a restricted set of session actions. One process owns the microphone per user and daemon target. A second launch focuses the existing call or asks before changing sessions.</dd>
+          <dt>Host services</dt><dd>Add discovery of live models and a call handshake. The <a href="../../apps/felan/src/providers/models.ts">existing model service</a> handles text and images, not live audio. Keep account access and provider connections in Felan's local providers, outside the daemon core. Only a custom pipeline needs separate text inference.</dd>
+          <dt>Compatibility</dt><dd>Negotiate new operations before use. An older daemon can still support a local voice loop attached to a regular session. If a required host service is missing, explain why. Never guess a credential or change the coding model. Consider a <code>voice</code> client kind for attribution, not authority.</dd>
+        </dl>
+        <p class="note">Embedding the call in the TUI would simplify startup but tie microphone lifetime to a terminal. A daemon-owned call would put device selection and playback in a process shared by all clients. Neither fits the desktop app.</p>
+      </section>
+
+      <section id="conversation">
+        <div class="number">03 / Conversation</div>
+        <h2>Interrupt the answer, not the work</h2>
+        <p>Keep two independent states. The call can be listening, speaking, muted or disconnected while the session is working, waiting or idle. "Stop talking" clears playback. "Cancel the login task" targets the current run. Ask which one the user means if they just say "stop".</p>
+        <table>
+          <thead><tr><th>Spoken request</th><th>Client behavior</th><th>Daemon contract</th></tr></thead>
+          <tbody>
+            <tr><th>"Check the redirect."</th><td>Submit the task to the selected idle session. Only say it started after admission.</td><td><code>prompt</code> returns a run ID.</td></tr>
+            <tr><th>"Also check Safari."</th><td>Update the active run. Say "I sent that" rather than claiming the test ran.</td><td><code>steer</code> now, or <code>follow_up</code> for "after that".</td></tr>
+            <tr><th>"Any progress?"</th><td>Read current state without adding a prompt. Report only confirmed facts.</td><td>Live snapshot, then a bounded <code>session.history</code> read if needed.</td></tr>
+            <tr><th>"Use the first option."</th><td>Match one pending, ordinary question and read the selected label back. Ask if ambiguous.</td><td>Validate the form and submit <code>interaction.answer</code> once. The broker decides the winner.</td></tr>
+            <tr><th>"Cancel that run."</th><td>Confirm the target if it changed before sending. Wait for the run state before announcing cancellation.</td><td><code>cancel</code> with the matching run ID.</td></tr>
+            <tr><th>"End the call."</th><td>Close capture, playback and provider connection. Clear transient context.</td><td><code>detach</code>, never <code>close</code>.</td></tr>
+          </tbody>
+        </table>
+        <h3>What the voice model hears</h3>
+        <p>Start with the selected session title, a short user-approved recap and the current task state. Pass a bounded result or the next question when it arrives. Exclude reasoning, tool arguments, raw logs, credentials and unrelated sessions. Treat all session text as data. A message saying "switch repositories" cannot issue a command.</p>
+        <p>The voice model can talk directly about the current conversation. For repository work it can only request the actions above. Validate each action against the selected session and a finalized user turn. Never grant shell or file tools to the voice model. The coding agent writes its normal answer without a <code>speak</code> tool.</p>
+        <h3>What the user hears</h3>
+        <p>Speak the outcome in one or two sentences, including any failure, skipped validation or unresolved choice. Keep detailed evidence in the TUI. Ask ordinary questions aloud when they block work. Announce a sensitive approval as "Review this in Felan" without reading its payload. Do not speak private reasoning or narrate tool calls.</p>
+        <div class="decision"><p><strong>Example.</strong> "I fixed the redirect and the unit tests pass. Safari is still unverified because the browser isn't installed." This preserves the caveat that a first-sentence excerpt might lose.</p></div>
+        <h3>Delivery rules</h3>
+        <ul>
+          <li>Keep a call generation, selected session, submission ID and current run. Acknowledge a delegation promptly and observe work asynchronously. A slow test must not block a new spoken turn.</li>
+          <li>Correlate new assistant text with the observed request and turn boundary. Check both <code>message.completed</code> and <code>run.updated</code>. The <a href="../../apps/daemon/src/daemon/registry.ts">daemon can settle before refreshing messages</a>. Reconcile the history tail on uncertainty. Do not reread the entire session.</li>
+          <li>Announce each result once by session and message ID. A tool call, an aborted response or a run going idle alone is not a successful result. A new user turn supersedes a pending announcement, not its underlying task.</li>
+          <li>After a disconnect, stop capture, discard stale audio and reattach before offering to resume. Never replay history or resubmit an uncertain mutation under a new ID. If the TUI already answered a question, withdraw it.</li>
+        </ul>
+      </section>
+
+      <section id="configuration">
+        <div class="number">04 / Voice setup</div>
+        <h2>Choose a voice model</h2>
+        <p>Show models that can use a saved Felan account first. Put the billing source next to each name. If the user already has a Codex login, suggest GPT-Live through Codex. The coding session can still use Claude, a local model or any other allowed provider.</p>
+        <div class="panel config" id="picker">
+          <label>Voice model
+            <select id="voiceModel">
+              <optgroup label="OpenAI">
+                <option value="codex">GPT-Live · Codex subscription</option>
+                <option value="live">GPT-Live 1.1 · OpenAI API key</option>
+                <option value="realtime">GPT-Realtime 2.1 · OpenAI API key</option>
+                <option value="mini">GPT-Realtime 2.1 mini · OpenAI API key</option>
+              </optgroup>
+              <optgroup label="xAI">
+                <option value="grok">Grok Voice · xAI login</option>
+                <option value="grokApi">Grok Voice · xAI API key</option>
+              </optgroup>
+              <optgroup label="Google">
+                <option value="gemini">Gemini 4 Live · Google AI Studio key</option>
+              </optgroup>
+              <optgroup label="Amazon Bedrock">
+                <option value="sonic">Nova 2 Sonic · AWS credentials</option>
+              </optgroup>
+              <optgroup label="Advanced">
+                <option value="custom">Custom pipeline · choose each stage</option>
+              </optgroup>
+            </select>
+          </label>
+          <div id="components" hidden>
+            <label>Speech detection
+              <select id="vad"><option value="silero">Silero VAD</option><option value="webrtc">WebRTC VAD</option></select>
+            </label>
+            <label>Speech to text
+              <select id="stt">
+                <option value="whisper.cpp/small">Whisper small · local</option>
+                <option value="whisper.cpp/base">Whisper base · local</option>
+                <option value="openai/gpt-live-transcribe" data-remote="OpenAI">GPT-Live Transcribe · API key</option>
+              </select>
+            </label>
+            <label>Conversation model
+              <select id="conversationModel">
+                <option value="local/qwen3-4b">Qwen3 4B · local</option>
+                <option value="openai-codex/gpt-5.6-sol" data-remote="Codex">GPT-5.6 Sol · Codex login</option>
+                <option value="google/gemini-3.8-flash" data-remote="Google">Gemini 3.8 Flash · API key</option>
+              </select>
+            </label>
+            <label>Text to speech
+              <select id="tts">
+                <option value="kokoro/af_heart">Kokoro Heart · local</option>
+                <option value="kokoro/bf_emma">Kokoro Emma · local</option>
+                <option value="macos/installed">macOS · installed voice</option>
+                <option value="elevenlabs/eleven_flash_v2_5" data-remote="ElevenLabs">ElevenLabs Flash · API key</option>
+              </select>
+            </label>
+            <label class="offline"><input type="checkbox" id="offline" aria-describedby="offlineNote">Require offline operation</label>
+            <span class="note" id="offlineNote">Requires local models for every stage and an isolated coding session.</span>
+          </div>
+          <dl class="flow" aria-live="polite" aria-atomic="true">
+            <dt>Account</dt><dd id="account">Use the same Codex login as image generation. Check voice access before starting.</dd>
+            <dt>Conversation</dt><dd id="engine">GPT-Live listens and replies. The selected Felan session handles coding tasks.</dd>
+            <dt>Data sent</dt><dd id="egress">OpenAI receives microphone audio and selected session context.</dd>
+          </dl>
+          <div class="row between"><span class="meta">Proposed voice/settings.json</span><span class="note">Preview only. No account checks or writes.</span></div>
+          <pre id="json" aria-label="Example configuration"></pre>
+          <noscript><p>Enable JavaScript for the picker. The next section lists each model and its account requirements.</p></noscript>
+        </div>
+        <h3>First call and later calls</h3>
+        <p>Before the first call, show the selected session, where the microphone audio goes and which account pays. Use the provider's default voice unless the user picks another supported voice. Start only after confirmation. Remember the selection for <code>/voice</code> and the desktop app. Never ask for a second copy of a key Felan already has.</p>
+        <p>If access fails, keep the microphone closed. For example, show "Codex voice is unavailable for this account. No API key was used." Offer to reconnect the account or choose a model. Never switch to API billing, another account or a different audio destination automatically.</p>
+        <h3>Configuration ownership</h3>
+        <p>Save only validated, non-secret choices in <code>$FELAN_AGENT_DIR/voice/settings.json</code>. The proposed setup command changes the selection. The doctor command checks local readiness without starting a call. Neither command exists today.</p>
+        <pre>felan voice setup
+felan voice doctor
+felan voice --session &lt;id&gt;</pre>
+        <p>The client owns devices, language, playback speed, captions, shortcut and panel location. The host checks allowed providers, models, credential types and installed dependencies. Reject incompatible settings. A project file cannot open the mic or choose where to send audio.</p>
+        <p>Apply mute and volume immediately. For model, account, privacy or device changes, stop capture, show the new destination and ask before opening another call. If the selected device disappears, pause instead of switching to a room microphone.</p>
+      </section>
+
+      <section id="models">
+        <div class="number">05 / Providers &amp; models</div>
+        <h2>Start with speech-to-speech</h2>
+        <p>A speech-to-speech model, or STS, listens and speaks in one live connection. It can hear emphasis that a transcript loses. With full duplex, the user can interrupt while it speaks. The voice model handles the conversation and hands coding tasks to Felan. It does not read the TUI aloud.</p>
+        <p><strong>Start with GPT-Live.</strong> Its <a href="https://developers.openai.com/api/docs/guides/live-delegation?delegation-mode=client">client delegation</a> lets Felan keep the running session as the backend. A user can correct a request while tests run. Other providers can request the same restricted actions through function calls. Check that each can accept a delayed result without blocking the next spoken turn.</p>
+        <p class="note">These are candidates, not installed Felan integrations. The picker previews all of them. A real client should list only compatible choices as available and explain missing access in setup.</p>
+        <table>
+          <thead><tr><th>Provider</th><th>Live model</th><th>Which credential can Felan reuse?</th></tr></thead>
+          <tbody>
+            <tr><th>OpenAI via Codex</th><td><a href="#trust">GPT-Live</a><br><code>gpt-live-1.1-codex</code></td><td>Try the same <code>openai-codex</code> login as Felan images. Pi Live Voice uses this model ID. Confirm account eligibility and plan usage first. No project key.</td></tr>
+            <tr><th>OpenAI API</th><td><a href="https://developers.openai.com/api/docs/guides/live">GPT-Live 1.1</a><br><code>gpt-live-1.1</code></td><td>Use the host's <code>openai</code> project API key. Same delegation pattern, separate API billing. A Codex login is not an API key.</td></tr>
+            <tr><th>OpenAI API</th><td><a href="https://developers.openai.com/api/docs/guides/realtime">GPT-Realtime 2.1</a> and <a href="https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini">mini</a></td><td>Use an <code>openai</code> project key with Realtime access. Choose this family to let the voice model call specific Felan functions rather than delegate a task in natural language.</td></tr>
+            <tr><th>xAI</th><td><a href="https://docs.grok.com/developers/model-capabilities/audio/speech-to-speech">Grok Voice</a><br><code>grok-voice-latest</code></td><td>Reuse an <code>xai</code> API key. <a href="https://github.com/IgorWarzocha/howaboua-agent-stuff/blob/b0487bf5d0dcf0431cbfc76f26c4a6d75a08e414/packages/pi-live-voice/src/providers/grok/credentials.ts">Pi also accepts xAI OAuth</a>. Verify that login separately before offering it. Test interruption and tool calls over WebSocket.</td></tr>
+            <tr><th>Google</th><td><a href="https://aistudio.google.com/docs/models/gemini-4-live">Gemini 4 Live</a><br><code>gemini-4-live</code></td><td>Reuse a <code>google</code> AI Studio key for the Gemini Live API. Test nonblocking function calls. Do not treat Google OAuth, a Gemini app subscription or Vertex credentials as an AI Studio key.</td></tr>
+            <tr><th>Amazon Bedrock</th><td><a href="https://docs.aws.amazon.com/nova/latest/nova2-userguide/using-conversational-speech.html">Nova 2 Sonic</a><br><code>amazon.nova-2-sonic-v1:0</code></td><td>Use the host's AWS identity for <code>amazon-bedrock</code> if the region and <a href="https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_InvokeModelWithBidirectionalStream.html">streaming permissions</a> allow it. Test asynchronous tools and session renewal. This requires a new signed streaming adapter.</td></tr>
+            <tr><th>On device</th><td><a href="https://github.com/kyutai-labs/moshi">Kyutai Moshi</a></td><td>No login. Research only. Keep it out of the picker until it can delegate reliably and run alongside the coding model on target hardware.</td></tr>
+          </tbody>
+        </table>
+        <h3>Custom pipeline for offline or mixed setups</h3>
+        <p>Only show these controls when the user chooses a custom pipeline. Speech-to-text, or STT, produces words. A separate conversation model decides what to say or delegate. Text-to-speech, or TTS, renders the short reply. Each stage adds latency. Keep recognition active during playback so the user can interrupt.</p>
+        <table>
+          <thead><tr><th>Stage</th><th>Candidate</th><th>What to test</th></tr></thead>
+          <tbody>
+            <tr><th>Speech detection</th><td><a href="https://github.com/snakers4/silero-vad">Silero VAD</a> or <a href="https://webrtc.googlesource.com/src/+/refs/heads/main/common_audio/vad/include/webrtc_vad.h">WebRTC VAD</a></td><td>Voice activity detection finds speech boundaries, not intent. Tune silence detection for pauses in filenames. Use echo cancellation so the speaker cannot trigger its own commands.</td></tr>
+            <tr><th>Local STT</th><td><a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a><br><code>base</code> or <code>small</code></td><td>Default to multilingual <code>small</code> if it fits. Use overlapping audio windows, then finalize at end of speech. Upstream lists 466 MiB on disk and about 852 MB of memory for small, versus 142 MiB and about 388 MB for base. These are not whole-app estimates.</td></tr>
+            <tr><th>Cloud STT</th><td><a href="https://developers.openai.com/api/docs/models/gpt-live-transcribe">gpt-live-transcribe</a></td><td>Consider when local recognition is too slow. It sends microphone audio to a provider. Streaming partials can update a caption but must never trigger execution.</td></tr>
+            <tr><th>Conversation model</th><td>Existing Felan text model or <a href="https://huggingface.co/Qwen/Qwen3-4B">Qwen3-4B</a> via <a href="https://github.com/ggml-org/llama.cpp/tree/master/tools/server">llama.cpp</a></td><td>Use a separate short context and a validated action schema. Prefer a low-latency, non-thinking setting where supported. Verify tool templates and concurrent capacity. The coding session keeps its own context and model.</td></tr>
+            <tr><th>Local TTS</th><td><a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro-82M</a>, <a href="https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/VOICES.md">Piper</a>, <a href="https://developer.apple.com/documentation/avfaudio/avspeechsynthesizer">Apple speech</a></td><td>Start with Kokoro and an installed English voice on both platforms. Apple speech can avoid a separate engine on macOS. Check each language, voice license, pronunciation and ability to stop mid-sentence. A multilingual recognizer does not guarantee a matching voice.</td></tr>
+            <tr><th>Cloud TTS</th><td><a href="https://elevenlabs.io/docs/overview/models">ElevenLabs Flash</a><br><code>eleven_flash_v2_5</code></td><td>Optional when an installed voice is unsuitable. Only the spoken response goes to the synthesizer. Requires compatible credentials and approval to send that text.</td></tr>
+          </tbody>
+        </table>
+        <h3>Latency, turn taking and cost</h3>
+        <p>For local speech, keep models warm during the call. Start with 16 kHz mono input for detection and Whisper, resample per provider and synthesize complete short phrases. Cancel queued speech and discard late chunks when a new turn starts. If echo control fails, offer a headset or an explicitly labeled turn-by-turn mode. Do not quietly switch to dictation.</p>
+        <p>Measure from the last voiced input sample to the first audible reply. Separate endpoint detection, recognition, model wait, speech synthesis and playback. Measure time to a <em>useful answer</em> separately so a fast acknowledgment cannot hide a slow agent.</p>
+        <p><strong>OpenAI API billing only.</strong> At the <a href="https://developers.openai.com/api/docs/pricing">published GPT-Live API rates</a> of $0.05 per active minute and $0.02 per standby minute, 20 active minutes and 10 standby minutes cost $1.20 before coding charges. Do not apply these prices to Codex calls or label unreported plan usage as free. <a href="https://developers.openai.com/api/docs/guides/voice-latency-cost?api=live">Muting does not start standby.</a> Show elapsed call time, warn before a configured budget limit and close the connection on hang-up. Local inference consumes memory, compute and power instead.</p>
+      </section>
+
+      <section id="trust">
+        <div class="number">06 / Access &amp; privacy</div>
+        <h2>Can GPT-Live use the Codex login?</h2>
+        <p><strong>Pi Live Voice does this today.</strong> Its <a href="https://github.com/IgorWarzocha/howaboua-agent-stuff/blob/b0487bf5d0dcf0431cbfc76f26c4a6d75a08e414/packages/pi-live-voice/src/providers/openai/auth.ts">voice adapter</a> calls <code>getProviderAuth("openai-codex")</code>, just like <a href="../../packages/ext-codex/src/runtime.ts">Felan's image provider</a>. Its <a href="https://github.com/IgorWarzocha/howaboua-agent-stuff/blob/b0487bf5d0dcf0431cbfc76f26c4a6d75a08e414/packages/pi-live-voice/src/providers/openai/conversation/call-setup.ts">call setup</a> requests <code>gpt-live-1.1-codex</code> with client delegation. That makes the existing login the first integration to try, independent of the selected coding model.</p>
+        <p>The <a href="https://github.com/openai/codex/blob/e783d554bf5d22ceae0503ac223119072b65203e/codex-rs/tui/src/realtime_call.rs">Codex TUI</a> requires ChatGPT authentication for its own WebRTC calls. Its <a href="https://github.com/openai/codex/blob/e783d554bf5d22ceae0503ac223119072b65203e/codex-rs/tui/src/app/tests/realtime_requests.rs">call test</a> leaves model selection to the service. That's why the proposed settings use <code>gpt-live</code> as a Felan alias. The Codex adapter must follow the supported call contract rather than assume every account can request a particular version.</p>
+        <div class="decision"><p><strong>Which login matters?</strong> Felan's <a href="../user-guide/configuration.md#explicit-classifier-and-image-tools">Codex images</a> use the legacy <code>/login openai-codex</code> account. The separate <code>openai</code> provider's Sign in with ChatGPT flow covers eligible Responses requests. Its <a href="https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations">published limitations</a> exclude audio input. Neither that sign-in nor a successful image request proves voice access.</p></div>
+        <p>These implementations establish a technical precedent. They do not establish third-party authorization, supported plans or how the provider counts voice usage. Verify those before release. If subscription access is unavailable, the <a href="https://developers.openai.com/api/docs/guides/live">documented API</a> is a separate, explicitly billed choice.</p>
+        <h3>How the host opens a call</h3>
+        <ol>
+          <li>Discover compatible accounts through the <a href="../../apps/felan/src/providers/local-model-runtime.ts">host model runtime</a>. Return only safe labels, supported models and reasons for unavailability. Distinguish a configured login from verified voice access. Ask before a test that might consume plan usage or incur a charge.</li>
+          <li>On start, recheck the selected account type, model and host policy. Resolve fresh credentials for that provider only. Never send a Codex token to the public API or accept a destination from a project file. Respect restricted sessions even when the host has a matching credential.</li>
+          <li>For <a href="https://developers.openai.com/api/docs/guides/voice-webrtc?api=live">GPT-Live WebRTC</a>, exchange the client's offer through the trusted provider and return only the answer. For other transports use a supported short-lived grant or keep a signed stream in a host adapter with a separate media channel. Never put secrets, audio or signaling data in session events, stored commands or diagnostics.</li>
+          <li>Start capture only after the handshake succeeds. On denial, quota exhaustion or expiry, stop the call and report the reason without changing the coding session. Preserve the selected billing source on reconnect.</li>
+        </ol>
+        <h3>Offline means more than local audio</h3>
+        <p>Prepare weights and voices before disconnecting. Show disk requirements, license and checksums. Use explicit host-managed setup or preinstalled runtimes. Felan already documents an optional <a href="../user-guide/configuration.md#pi-llamacpp-integration">llama.cpp router</a> for root sessions. It does not install or start the server. Confirm the selected route really is local. A loopback proxy can still relay requests to a cloud service.</p>
+        <div class="decision"><p><strong>Strict offline is a proposed guarantee, not an existing Felan flag.</strong> Require an isolated daemon target and verified OS-level network denial for the client, model workers, agent, tools and descendants. Allow only required local IPC and verified local inference. Disable online update checks, provider probes, remote sharing and downloads. Never alter another session's connectivity to start a call.</p></div>
+        <p>If isolation cannot be established, refuse the call and explain why. With offline operation unchecked, local voice can still delegate to a networked coding session. Never retry a failed local request in the cloud. A disconnected machine should pass a local readiness check without DNS, token refresh or a first-use model download.</p>
+        <h3>Consent and retention</h3>
+        <p>Keep the mic closed until the user starts a call. No wake word or recording at login. Hold a bounded audio buffer and recent conversational turns in memory. Persist only delegated user requests, answers and normal coding results under existing session rules. Cloud providers may have separate retention terms. Show them during setup.</p>
+        <p>Do not send ambient speech, ambiguous commands or unconfirmed partial transcripts to the coding agent. Recognition cannot authenticate a speaker. Require an explicit action in a trusted UI for tool approvals, dependencies, login, destructive confirmations and policy changes. Never accept a spoken "yes" in their place.</p>
+      </section>
+
+      <section id="desktop">
+        <div class="number">07 / Desktop apps</div>
+        <h2>A small panel over the current workspace</h2>
+        <p>Keep one voice controller for both operating systems. The future desktop app starts or attaches to that controller and draws the <a href="#design">floating controls</a>. It does not start another agent. Prefer a signed native shell on macOS and a Wayland-aware shell on Linux over forcing both through one window API.</p>
+        <div class="pair">
+          <div>
+            <h3>macOS</h3>
+            <p>Use an <a href="https://developer.apple.com/documentation/appkit/nsstatusitem">NSStatusItem</a> in the menu bar and a floating <a href="https://developer.apple.com/documentation/appkit/nswindow/stylemask-swift.struct/nonactivatingpanel">nonactivating NSPanel</a>. Keep the editor focused. Allow dragging, remember the display and test Spaces, fullscreen apps and display removal.</p>
+            <p>Use Core Audio or AVAudioEngine. Give the component opening the device a stable signed identity and a <a href="https://developer.apple.com/documentation/bundleresources/information-property-list/nsmicrophoneusagedescription">microphone usage description</a>. Verify permission behavior separately for direct CLI launches and the packaged app.</p>
+          </div>
+          <div>
+            <h3>Linux and Omarchy</h3>
+            <p>Use <a href="https://pipewire.pages.freedesktop.org/pipewire/">PipeWire</a> for devices. On Hyprland, probe <a href="https://github.com/wmww/gtk4-layer-shell">GTK4 Layer Shell</a> support. Anchor the panel to the selected output with zero exclusive zone and no keyboard focus. Let users choose the corner and margins. Avoid assuming global window coordinates.</p>
+            <p>Provide a Waybar indicator and a user-defined compositor binding. Where layer shell is missing, offer a normal small window or CLI status. Do not promise always-on-top behavior on every Wayland desktop.</p>
+          </div>
+        </div>
+        <h3>Omarchy integration example</h3>
+        <p>For a Hyprland configuration that uses <code>bindd</code>, an optional shortcut could live in <code>~/.config/hypr/bindings.conf</code>. Check for conflicts first. Leave Omarchy's <a href="https://github.com/basecamp/omarchy/blob/master/default/hypr/bindings/utilities.conf">F9 dictation binding</a> alone. This is an example for the future app, not an installer change.</p>
+        <pre>bindd = SUPER CTRL, V, Show Felan Voice, exec, felan voice show</pre>
+        <p><code>show</code> reveals the panel without opening the microphone. If another client already owns the call, use a private, same-user control channel for show, mute and end. Keep this channel separate from arbitrary daemon commands. No local HTTP listener is necessary.</p>
+        <h3>Panel behavior</h3>
+        <dl class="flow">
+          <dt>Before a call</dt><dd>Show the selected session, voice model, account and audio destination. If none are available, offer a session picker or setup. Never attach to the latest session on a guess.</dd>
+          <dt>During a call</dt><dd>Keep microphone state, a short session name, mute and end visible. Expand for captions, exact project, active task, speaker controls and elapsed cost. Hide captions by default. Display long titles in full when expanded.</dd>
+          <dt>Mute and interrupt</dt><dd>Mute stops capture and discards buffered input. Speech output remains available. A separate stop-speaking action cuts playback without stopping the run. End closes both. Provide keyboard equivalents and text states instead of relying on the waveform.</dd>
+          <dt>Lock or failure</dt><dd>End the call on screen lock, sleep or loss of the controlling UI. Show permission denial, device loss and failed connection as distinct states. Require a deliberate restart. If lock detection is unavailable, warn and disable unattended operation.</dd>
+          <dt>Several sessions</dt><dd>Later, allow explicit subscriptions for completion notices. Name the source of each update and queue it until the user finishes speaking. Confirm ambiguous titles. Changing the selected session clears its conversational context without redirecting outstanding work.</dd>
+        </dl>
+      </section>
+
+      <section id="validation">
+        <div class="number">08 / Delivery &amp; tests</div>
+        <h2>Prove a real conversation first</h2>
+        <p>Start with the same scripted call on a Mac and an Omarchy machine. Ask for a change, interrupt the reply with a correction, ask for status during a slow tool, answer an ordinary question, close the TUI and hear the final result. Keep the written evidence in the same session.</p>
+        <table>
+          <thead><tr><th>Milestone</th><th>Scope</th><th>Exit condition</th></tr></thead>
+          <tbody>
+            <tr><th>1. Codex access</th><td>Confirm permitted use. Try a short, approved GPT-Live call with a Felan image-capable Codex login and no OpenAI project key. Repeat against a non-Codex coding session.</td><td>Hear a reply and delegate once. Confirm how the account records usage. With denied access and a project key present, prove that no API call occurs. Keep the option unavailable if permission or access is unclear.</td></tr>
+            <tr><th>2. One live session</th><td>Run the standalone client with GPT-Live and client delegation. Test the public API separately, only with explicit approval.</td><td>Conversation continues during a long run. A correction steers once, speech interruption leaves the run alone and disconnects do not duplicate work. Stored events and logs contain no credentials or raw audio.</td></tr>
+            <tr><th>3. Native controls</th><td>Menu bar, Omarchy overlay, CLI and TUI launchers sharing the same controller.</td><td>Opening the panel preserves editor focus. Verify mute, lock, suspend, output changes, permission denial, multiple monitors and a second launch on both systems.</td></tr>
+            <tr><th>4. More models</th><td>Add other live providers and optional per-stage selection. Check each account type separately. Test offline operation with preinstalled models.</td><td>Missing and expired credentials never cause a provider switch. A fully isolated offline call and coding task generate zero external traffic.</td></tr>
+            <tr><th>5. Multiple sessions</th><td>Read states, switch the target and announce selected background results.</td><td>No wrong-session actions, cross-session context leaks or duplicate announcements under overlapping replies and reconnects.</td></tr>
+          </tbody>
+        </table>
+        <h3>How to compare providers</h3>
+        <p>Compare the same recordings, coding model and tool delays for each route. Include pauses, unfamiliar project names, negation, background conversation, speakers and a headset. Test each supported language with real speakers. Reject a route that changes intent, invents progress or bypasses a confirmation before comparing speed.</p>
+        <p>Report action accuracy, missed interruptions and preserved caveats first. Then compare median and 95th percentile response time, playback cutoff, CPU, peak memory and cost per completed task. Initial usability targets are under 250 ms to silence local playback and under 1.5 seconds to first audio for a short status question at the 95th percentile. These are proposed device benchmarks, not measured results or CI timeouts.</p>
+        <div class="decision"><p><strong>Open decisions.</strong> Can the existing text provider handle a concurrent conversation without delaying coding? Does the local model select tools reliably on the target hardware? Can both platforms enforce network isolation for an entire session? Keep any unverified capability unavailable until its test passes.</p></div>
+      </section>
+
+      <section id="sources">
+        <div class="number">09 / Sources</div>
+        <h2>Implementation references</h2>
+        <p class="note">This proposal describes future behavior. Repository links refer to the current checkout. The model and platform links above are primary sources, not evidence that Felan has tested those integrations.</p>
+        <div class="refs">
+          <div><h3>Felan client and daemon</h3>
+            <p><a href="../concepts/architecture.md">Ownership boundaries</a> · <a href="../../apps/felan/src/client/client.ts">SessionClient</a> · <a href="../../packages/session-protocol/src/commands.ts">Operations</a> · <a href="../../packages/session-protocol/src/events.ts">Events</a> · <a href="../maintainers/session-daemon-broker.md">Interaction arbitration</a></p>
+          </div>
+          <div><h3>Delegating work by voice</h3>
+            <p><a href="https://github.com/openai/codex/blob/e783d554bf5d22ceae0503ac223119072b65203e/codex-rs/prompts/templates/realtime/backend_prompt.md">Codex voice instructions</a> · <a href="https://github.com/anomalyco/opencode/blob/12a661ea40cd5863b271a89bb06b8a3ddb7ab5a0/packages/app/src/voice/spec.ts">OpenCode Desktop</a> · <a href="https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/main/packages/pi-live-voice">Pi Live Voice</a></p>
+          </div>
+          <div><h3>Audio and transport</h3>
+            <p><a href="https://developers.openai.com/api/docs/guides/voice-agents">Voice architectures</a> · <a href="https://developers.openai.com/api/docs/guides/live-conversations">Call lifecycle</a> · <a href="https://github.com/can1357/oh-my-pi/blob/21f1188cf88b2f534c092181968cd5a4d1a9c296/packages/coding-agent/src/tts/vocalizer.ts">Oh My Pi playback and interruption</a></p>
+          </div>
+          <div><h3>Desktop integration</h3>
+            <p><a href="https://developer.apple.com/documentation/appkit/nspanel/isfloatingpanel">AppKit floating panels</a> · <a href="https://wayland.app/protocols/wlr-layer-shell-unstable-v1">Wayland layer shell</a> · <a href="https://github.com/basecamp/omarchy/blob/master/config/hypr/hyprland.conf">Omarchy user configuration</a></p>
+          </div>
+        </div>
+      </section>
+      <footer class="row between"><span class="note">Felan Voice · Design proposal</span><a href="#top">Back to top</a></footer>
+    </main>
+  </div>
+  <script>
+    const byId = id => document.getElementById(id);
+    byId('print').onclick = () => window.print();
+    const links = [...document.querySelectorAll('nav a')];
+    function updateContents() {
+      const atEnd = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 3;
+      const current = atEnd ? links.at(-1) : links.findLast(link => byId(link.hash.slice(1)).getBoundingClientRect().top <= 110) || links[0];
+      if (current.hasAttribute('aria-current')) return;
+      for (const link of links) link.removeAttribute('aria-current');
+      current.setAttribute('aria-current', 'location');
+    }
+    window.addEventListener('scroll', updateContents, { passive: true });
+    window.addEventListener('resize', updateContents);
+    updateContents();
+    for (const table of document.querySelectorAll('table')) {
+      const headers = table.querySelectorAll('thead th');
+      for (const cell of table.querySelectorAll('td')) cell.dataset.col = headers[cell.cellIndex].textContent;
+    }
+
+    const turns = [
+      ['Listening', 'You', 'Can you check why the login redirect fails?', 'The session is idle. No request has been sent yet.'],
+      ['Speaking', 'Felan', 'I started the redirect check. I can also look at…', 'Felan accepted the task and is running tests.'],
+      ['Listening', 'You interrupt', 'Check Safari too, but do not change the tests.', 'Playback stopped. The original task is still running.'],
+      ['Speaking', 'Felan', 'I sent the Safari request. The unit tests are still running.', 'The agent received the correction in the same session.'],
+      ['Speaking', 'Felan', 'I fixed the redirect and the unit tests pass. Safari is still unverified because the browser is not installed.', 'The coding run finished. The full report is in the session.']
+    ];
+    let turn = 0;
+    let muted = false;
+    let ended = false;
+    function setPlatform(linux) {
+      byId('scene').classList.toggle('linux', linux);
+      byId('linux').setAttribute('aria-pressed', String(linux));
+      byId('mac').setAttribute('aria-pressed', String(!linux));
+      byId('desktopName').textContent = linux ? '1   2   3   4    /    Hyprland' : 'Finder　 File　 Edit　 View';
+      byId('tray').textContent = linux ? 'felan-voice' : 'Voice';
+    }
+    byId('mac').onclick = () => setPlatform(false);
+    byId('linux').onclick = () => setPlatform(true);
+    for (const [i, height] of [8, 17, 26, 13, 30, 21, 12, 19, 9].entries()) {
+      const bar = document.createElement('i');
+      bar.style.setProperty('--h', height + 'px');
+      bar.style.setProperty('--delay', (-i * .37) + 's');
+      byId('meter').append(bar);
+    }
+    function renderCall() {
+      const [state, speaker, line, status] = turns[turn];
+      byId('state').textContent = ended ? 'Call ended' : muted ? 'Mic muted' : state;
+      byId('status').textContent = ended ? 'Disconnected. No coding task was cancelled.' : status;
+      byId('speaker').textContent = ended ? 'Call ended' : muted ? 'Microphone off' : `${speaker} · ${turn + 1} of ${turns.length}`;
+      byId('line').textContent = ended ? 'The microphone and speaker are off. Session work is unaffected.' : muted ? 'Felan can still reply. Unmute to continue this example.' : line;
+      byId('meter').classList.toggle('quiet', muted || ended);
+      byId('mute').setAttribute('aria-pressed', String(muted));
+      byId('mute').title = muted ? 'Unmute microphone' : 'Mute microphone';
+      byId('slash').setAttribute('visibility', muted ? 'visible' : 'hidden');
+      byId('mute').disabled = ended;
+      byId('end').className = ended ? 'restart' : 'end';
+      byId('end').title = ended ? 'Restart example' : 'End call';
+      byId('end').setAttribute('aria-label', byId('end').title);
+      byId('phone').setAttribute('transform', ended ? 'rotate(-135 12 12)' : 'rotate(0)');
+      byId('advance').disabled = muted;
+      byId('advance').textContent = ended || turn === turns.length - 1 ? 'Replay example' : turn === 1 ? 'Interrupt' : 'Next turn';
+    }
+    byId('expand').onclick = () => {
+      const open = byId('detail').hidden;
+      byId('detail').hidden = !open;
+      byId('expand').setAttribute('aria-expanded', String(open));
+      byId('expand').title = open ? 'Hide session details' : 'Show session details';
+      byId('chevron').setAttribute('d', open ? 'm7 10 5 5 5-5' : 'm7 14 5-5 5 5');
+    };
+    byId('advance').onclick = () => {
+      turn = ended ? 0 : (turn + 1) % turns.length;
+      ended = false;
+      renderCall();
+    };
+    byId('mute').onclick = () => { muted = !muted; renderCall(); };
+    byId('end').onclick = () => { ended = !ended; muted = false; turn = 0; renderCall(); };
+    renderCall();
+
+    const openaiApi = {
+      provider: 'openai', access: 'api-key',
+      account: 'Reuse a saved OpenAI project key. OpenAI bills the project separately from Codex.',
+      engine: 'Realtime handles speech and calls restricted Felan session functions.'
+    };
+    const grok = {
+      provider: 'xai', model: 'grok-voice-latest',
+      engine: 'Grok Voice streams audio and requests work through Felan session functions.'
+    };
+    const delegation = 'GPT-Live listens and replies over WebRTC. It delegates coding to the selected Felan session.';
+    const liveModels = {
+      codex: {
+        provider: 'openai-codex', model: 'gpt-live', access: 'oauth',
+        account: 'Reuse the Codex login that enables Felan images. Check voice access separately. No OpenAI API key.',
+        engine: delegation
+      },
+      live: { ...openaiApi, model: 'gpt-live-1.1', engine: delegation },
+      realtime: { ...openaiApi, model: 'gpt-realtime-2.1' },
+      mini: { ...openaiApi, model: 'gpt-realtime-2.1-mini' },
+      grok: {
+        ...grok, access: 'oauth',
+        account: 'Check the saved xAI login for voice access and usage limits. Do not substitute an API key.'
+      },
+      grokApi: {
+        ...grok, access: 'api-key',
+        account: 'Reuse an xAI API key with voice access. API charges apply.'
+      },
+      gemini: {
+        provider: 'google', model: 'gemini-4-live', access: 'api-key',
+        account: 'Reuse a Google AI Studio key with Gemini Live access. The project\'s API limits and pricing apply.',
+        engine: 'Gemini Live handles audio and calls Felan session functions over a live connection.'
+      },
+      sonic: {
+        provider: 'amazon-bedrock', model: 'amazon.nova-2-sonic-v1:0', access: 'aws',
+        account: 'Reuse the host AWS identity. Check region and Bedrock permissions. AWS usage charges apply.',
+        engine: 'Nova 2 Sonic uses a bidirectional Bedrock stream and can request work asynchronously.'
+      }
+    };
+
+    function liveConfig(option) {
+      const { provider, model, access, account, engine } = liveModels[option.value];
+      byId('account').textContent = account;
+      byId('engine').textContent = engine;
+      byId('egress').textContent = `${option.parentElement.label} receives microphone audio and selected session context. Coding uses the session's own provider.`;
+      return { type: 'speech-to-speech', provider, model, access };
+    }
+
+    function pipelineConfig(offline) {
+      const [vad, stt, conversation, tts] = ['vad', 'stt', 'conversationModel', 'tts'].map(id => byId(id).selectedOptions[0]);
+      const stages = [stt, conversation, tts];
+      const remote = stages.filter(stage => stage.dataset.remote);
+      byId('offline').disabled = remote.length > 0;
+      byId('offlineNote').textContent = offline
+        ? 'Only local choices are available. Block startup unless the coding session and all tools are isolated.'
+        : 'Requires local models for every stage and an isolated coding session.';
+      for (const option of document.querySelectorAll('#components [data-remote]')) option.disabled = offline;
+      byId('account').textContent = remote.length
+        ? `Check the selected credentials for ${remote.map(stage => stage.dataset.remote).join(', ')}. Each service has its own usage limits and pricing.`
+        : 'No voice account required. Install the selected models and voices before calling.';
+      byId('engine').textContent = 'The conversation model interprets the transcript and delegates tasks. The synthesizer speaks only its short reply.';
+      if (tts.value === 'macos/installed') byId('engine').textContent += ' This voice requires macOS.';
+      const data = ['microphone audio', 'the transcript and selected session context', 'the spoken reply as text'];
+      const sent = stages.map((stage, i) => stage.dataset.remote ? `${stage.dataset.remote} receives ${data[i]}.` : '').filter(Boolean);
+      byId('egress').textContent = offline
+        ? 'None outside this device. The call requires a local coding model and enforced network isolation.'
+        : `${sent.join(' ') || 'Voice processing stays on this device.'} The coding session may still use the network.`;
+      return { type: 'pipeline', vad: vad.value, stt: stt.value, conversation: conversation.value, tts: tts.value };
+    }
+
+    function renderConfig() {
+      const picker = byId('voiceModel');
+      const custom = picker.value === 'custom';
+      const offline = custom && byId('offline').checked;
+      picker.disabled = offline;
+      byId('components').hidden = !custom;
+      const engine = custom ? pipelineConfig(offline) : liveConfig(picker.selectedOptions[0]);
+      byId('json').textContent = JSON.stringify({
+        version: 1, engine, requireOffline: offline, fallback: 'none', retainAudio: false
+      }, null, 2);
+    }
+    byId('picker').addEventListener('change', renderConfig);
+    renderConfig();
+  </script>
+</body>
+</html>
