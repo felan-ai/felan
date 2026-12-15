@@ -149,3 +149,16 @@ it('does not expose approval or tool input in a waiting announcement', async () 
   expect(events).toHaveLength(1);
   expect(events[0]).toMatchObject({ kind: 'question', text: 'This question must be answered in Felan.' });
 });
+
+it('ignores subagent sessions in the overview, announcements and attachments', async () => {
+  const client = new FakeSessionClient();
+  client.add('parent', { title: 'Main work', run: { id: 'main-run', state: 'running' } });
+  client.add('child', { title: 'Subagent', parent: 'parent', root: 'parent', run: { id: 'child-run', state: 'running' } });
+  const { voice, events } = watch(client);
+  await voice.start();
+  expect(voice.snapshot().map(summary => summary.session)).toEqual(['parent']);
+  client.update('child', { run: { id: 'child-run', state: 'idle' } });
+  await tick();
+  expect(events).toEqual([]);
+  expect(client.requests.some(request => request.op === 'attach' && request.session === 'child')).toBe(false);
+});

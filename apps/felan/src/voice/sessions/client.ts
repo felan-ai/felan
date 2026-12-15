@@ -51,7 +51,8 @@ export async function listRecent(client: VoiceSessionClient, pageCount: number, 
     signal.throwIfAborted();
     const result = accepted(await client.request('sessions.list', { limit: 50, ...(cursor ? { cursor } : {}) }));
     signal.throwIfAborted();
-    for (const entry of result.entries) if (!entries.has(entry.session)) entries.set(entry.session, entry);
+    // Subagent sessions belong to their parent's run; voice reports only top-level sessions.
+    for (const entry of result.entries) if (!entry.parent && !entries.has(entry.session)) entries.set(entry.session, entry);
     cursor = result.cursor;
     if (!cursor || cursors.has(cursor)) break;
     cursors.add(cursor);
