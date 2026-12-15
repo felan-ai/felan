@@ -259,12 +259,13 @@ it('hands focus to another TUI session and reports each status error once while 
 });
 
 it.each(['right-option', 'f8'])('ignores a saved %s voice key and only connects on /voice', async key => {
-  Object.defineProperty(process, 'platform', { value: 'darwin' });
   const cwd = await mkdtemp(join(tmpdir(), 'tui-voice-'));
   cleanups.push(() => rm(cwd, { force: true, recursive: true }));
   const transport = new FakeTransport();
   const client = new SessionClient({ target: { kind: 'isolated', directory: cwd, namespaceId: 'voice-test' }, kind: 'tui', clientVersion: 'fixture',
     connector: transport.connector, retries: 0 });
+  // Fake macOS only after the client resolves its real daemon target, which needs the host platform's paths.
+  Object.defineProperty(process, 'platform', { value: 'darwin' });
   transport.onSend = request => {
     switch (request.op) {
       case 'hello': transport.reply(request, { attachmentId: 'client', principal: 'principal', protocol: 1, daemonVersion: 'fixture',

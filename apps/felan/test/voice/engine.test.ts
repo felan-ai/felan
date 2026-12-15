@@ -3,8 +3,10 @@ import type {
   AudioPeer, VoiceAnnouncement, VoiceBroker, VoiceEngineHandle, VoiceSessions, VoiceSessionSummary, VoiceSettings,
 } from '../../src/voice/contracts.js';
 import { createVoiceEngine, type VoiceEngineOptions } from '../../src/voice/engine/index.js';
-import { DECLINED_DELEGATION_TEXT, UPDATE_TAG } from '../../src/voice/engine/instructions.js';
+import { DECLINED_DELEGATION_TEXT } from '../../src/voice/engine/instructions.js';
 import type { VoiceKeyMonitor, VoiceKeyMonitorStatus } from '../../src/voice/keys.js';
+
+const UPDATE_TAG = '[Felan update, not the user]';
 
 type Wire = Readonly<Record<string, unknown>>;
 const settings: VoiceSettings = { provider: 'openai-codex', model: 'gpt-live-1.1-codex', voice: 'marin', key: 'f8', updates: 'immediate' };

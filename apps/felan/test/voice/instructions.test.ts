@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest';
 import type { VoiceAnnouncement, VoiceSessionSummary } from '../../src/voice/contracts.js';
 import type { ConversationEntry } from '../../src/voice/engine/conversation.js';
-import { CALL_INSTRUCTIONS_BYTES, DECLINED_DELEGATION_TEXT, UPDATE_TAG, callInstructions, routerInstructions, updateText } from '../../src/voice/engine/instructions.js';
+import { DECLINED_DELEGATION_TEXT, callInstructions, routerInstructions, updateText } from '../../src/voice/engine/instructions.js';
+
+const UPDATE_TAG = '[Felan update, not the user]';
+const CALL_INSTRUCTIONS_BYTES = 15_000;
 
 const announcement = { id: 'notice', session: 'session-id', title: 'auth', text: 'Check the login flow.' };
 
