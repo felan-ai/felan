@@ -37,7 +37,16 @@ describe('Codex service priority', () => {
         const config = { ...DEFAULT_CODEX_CONFIG, fast, ...(priority === undefined ? {} : { priority }) };
         for (const [id, expectedTier] of [
           ['gpt-6-astra', supportedTier],
-          ['gpt-6.1-sol', priority === 'ultrafast' ? supportedTier : fallbackTier],
+          ['gpt-6.1-sol', supportedTier],
+          ['gpt-6.3-astra', supportedTier],
+          ['gpt-6.10-sol', supportedTier],
+          ['gpt-7-sol', supportedTier],
+          ['gpt-10-astra', supportedTier],
+          ['gpt-5.99-astra', fallbackTier],
+          ['gpt-6-sol', fallbackTier],
+          ['gpt-6.0-sol', fallbackTier],
+          ['gpt-6.3.1-astra', fallbackTier],
+          ['gpt-6.3-other', fallbackTier],
           ['gpt-6.2-astra', supportedTier],
           ['gpt-6.2-sol', supportedTier],
           ['gpt-6.2-astra-preview', fallbackTier],
