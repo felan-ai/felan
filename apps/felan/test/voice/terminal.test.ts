@@ -10,7 +10,7 @@ import { renderVoice } from '../../src/voice/terminal/view.js';
 
 const ready: VoiceStatus = {
   phase: 'off', mode: 'idle', micMuted: true,
-  settings: { provider: 'openai-codex', model: 'gpt-live-1.1-codex', key: 'f8' },
+  settings: { provider: 'openai-codex', model: 'gpt-live-1.1-codex', key: 'f8', updates: 'immediate' },
   sessions: [], captions: [],
 };
 const theme = defaultClientTheme();
@@ -135,7 +135,7 @@ describe('voice terminal view', () => {
     expect(plain(render(ready, 27, 1)).at(-1)).toBe(' ○ Voice ready  q quit');
     expect(plain(render(ready, 6, 1))).toEqual(['q quit']);
     expect(plain(render(ready, 1, 1))).toEqual(['…']);
-    const status: VoiceStatus = { ...ready, phase: 'listening', mode: 'push-to-talk', settings: { provider: 'unlisted', model: 'model', key: 'f9' } };
+    const status: VoiceStatus = { ...ready, phase: 'listening', mode: 'push-to-talk', settings: { ...ready.settings!, provider: 'unlisted', model: 'model', key: 'f9' } };
     expect(plain(render(status, 80, 1, false))).toEqual([' ◉ Listening  F9 mute · q quit']);
     expect(plain(render(status, 80, 5, false))[0]).toBe(' ◉ Felan Voice · model · audio → unlisted');
     expect(plain(render({ ...ready, settings: undefined }, 80, 18)).slice(0, 4)).toEqual(['', ' ◉  Felan Voice', '', ' No sessions yet.']);

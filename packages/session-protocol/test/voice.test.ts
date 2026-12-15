@@ -88,13 +88,17 @@ it('bounds voice router history and results and rejects unexpected fields', () =
 
 it('validates optional voice settings and restricts writes to global configuration', () => {
   const values = { voice: { model: 'openai-codex/gpt-live-1.1-codex', voice: 'alloy', key: 'f8' } };
-  expect(parseClientEnvelope(request('config.set', { scope: 'global', values })).params).toEqual({ scope: 'global', values });
-  expect(parseOperationResult('config.get', { writable: true, values })).toEqual({ writable: true, values });
   expect(parseSchema(ConfigValuesSchema, { voice: { model: 'provider/family/model' } })).toEqual({ voice: { model: 'provider/family/model' } });
+  for (const updates of ['immediate', 'after-you-speak']) {
+    const configured = { voice: { ...values.voice, updates } };
+    expect(parseClientEnvelope(request('config.set', { scope: 'global', values: configured })).params).toEqual({ scope: 'global', values: configured });
+    expect(parseOperationResult('config.get', { writable: true, values: configured })).toEqual({ writable: true, values: configured });
+  }
   for (const scope of ['session', 'project']) expect(() => parseClientEnvelope(request('config.set', { scope, values }))).toThrowError(/Voice uses global configuration/u);
   expect(() => parseClientEnvelope(request('sessions.create', { cwd: '/fixture', config: values }))).toThrowError(/Voice uses global configuration/u);
   for (const voice of [{ model: 'model' }, { model: '/model' }, { model: 'provider/' }, { model: 'provider//model' }, { model: ' provider/model' },
-    { model: `provider/${'x'.repeat(LIMITS.idBytes * 2)}` }, { voice: '' }, { key: 'k'.repeat(33) }, { secret: 'synthetic' }]) {
+    { model: `provider/${'x'.repeat(LIMITS.idBytes * 2)}` }, { voice: '' }, { key: 'k'.repeat(33) },
+    { updates: 'later' }, { updates: null }, { updates: true }, { secret: 'synthetic' }]) {
     expect(() => parseSchema(ConfigValuesSchema, { voice })).toThrowError(ProtocolValidationError);
   }
 });

@@ -9,13 +9,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VoiceCommand, VoiceEngineHandle, VoiceStatus } from '../../src/voice/contracts.js';
 import { voiceEndpoint } from '../../src/voice/control/endpoint.js';
 import { connectVoiceControl, ensureVoiceEngine, serveVoiceControl, VoiceAlreadyRunningError } from '../../src/voice/control/index.js';
-import { commandFrame, VOICE_BUILD } from '../../src/voice/control/protocol.js';
+import { commandFrame, readStatus, VOICE_BUILD } from '../../src/voice/control/protocol.js';
 
 const HELLO = '{"type":"hello","protocol":1}\n';
 const INITIAL: VoiceStatus = { phase: 'off', mode: 'idle', micMuted: true, sessions: [], captions: [] };
 const UPDATE: VoiceStatus = {
   phase: 'speaking', mode: 'call', micMuted: false, focus: 'one', notice: 'ready',
-  settings: { provider: 'openai-codex', model: 'gpt-live', key: 'f8', voice: 'alloy' },
+  settings: { provider: 'openai-codex', model: 'gpt-live', key: 'f8', voice: 'alloy', updates: 'after-you-speak' },
   sessions: [{ session: 'one', title: 'Session', state: 'working', detail: 'Details' }],
   captions: [{ id: 'one', text: 'Hi 👋\nHello', speaker: 'felan', final: true }],
 };
@@ -80,6 +80,15 @@ async function openRawClient(path: string) {
 }
 
 describe('voice control channel', () => {
+  it('defaults the delivery setting in older status frames and rejects invalid values', () => {
+    const { updates: _, ...settings } = UPDATE.settings!;
+    const read = (wireSettings: object) => readStatus({ type: 'status', status: { ...UPDATE, settings: wireSettings } });
+    const immediate = { ...UPDATE, settings: { ...settings, updates: 'immediate' } };
+    expect(read(settings)).toEqual(immediate);
+    expect(read(immediate.settings)).toEqual(immediate);
+    for (const updates of ['later', false, null]) expect(read({ ...settings, updates })).toBeUndefined();
+  });
+
   it('round-trips an initial snapshot, later statuses and every command', async () => {
     const f = await fixture();
     expect(await connectVoiceControl({ agentDir: f.agentDir })).toBeUndefined();

@@ -1,12 +1,13 @@
 import {
   PENDING_UPDATES_NOTICE, voiceKeyLabel, type AudioPeer, type VoiceAnnouncement, type VoiceBroker, type VoiceCommand, type VoiceEngineHandle,
-  type VoiceKeyAction, type VoiceSessions, type VoiceSettings, type VoiceStatus,
+  type VoiceCaption, type VoiceKeyAction, type VoiceSessions, type VoiceSettings, type VoiceStatus,
 } from '../contracts.js';
 import type { VoiceKeyMonitor, VoiceKeyMonitorStatus } from '../keys.js';
 import { Captions } from './captions.js';
-import { Delegations } from './delegation.js';
+import { Conversation } from './conversation.js';
+import { Delegations, type Exchange } from './delegation.js';
 import { holding, initialGesture, keyGesture, resetGesture } from './gesture.js';
-import { announcementText, liveInstructions, routerInstructions } from './instructions.js';
+import { callInstructions, DECLINED_DELEGATION_TEXT, routerInstructions, updateText } from './instructions.js';
 import { providerEvent, safeLine, utf8Prefix } from './protocol.js';
 import { SpeechActivity } from './speech.js';
 import { systemTimers, type VoiceEngineTimers } from './timers.js';
@@ -25,22 +26,30 @@ export interface VoiceEngineOptions {
 
 const WARM_MS = 60_000;
 const CONNECT_MS = 45_000;
+const REPLY_WAIT_MS = 5_000;
+const SESSIONS_WAIT_MS = 5_000;
 const DROPPED = 'Voice connection dropped';
 const KEY_PERMISSION = 'Right Option needs Accessibility access for your terminal app: System Settings → Privacy & Security → Accessibility.';
 const MAX_ANNOUNCEMENTS = 32;
 const RECENT_DELIVERIES = 256;
+const RECENT_TURNS = 256;
 const CONTEXT_CHUNK_BYTES = 500;
 type Timer = ReturnType<typeof setTimeout>;
 type Event = NonNullable<ReturnType<typeof providerEvent>>;
+type Speaker = 'user' | 'felan';
 type Attempt = {
   abort: AbortController;
   created: Promise<AudioPeer | undefined> | undefined;
   peer: AudioPeer | undefined;
   dispose: (() => void)[];
   connectTimer: Timer;
+  replyTimer: Timer | undefined;
   ready: boolean;
   micMuted: boolean | undefined;
   speech: SpeechActivity;
+  userSpoke: boolean;
+  inferredUserTurnEnd: boolean;
+  completedTurns: Set<string>;
   delegations: Delegations | undefined;
   earlyEvents: Event[];
 };
@@ -48,9 +57,12 @@ type Attempt = {
 export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandle {
   const { loadSettings, sessions, broker, createPeer, keys, timers = systemTimers, now = () => performance.now(), log } = options;
   const captions = new Captions();
+  const conversation = new Conversation();
+  const memory: Exchange[] = [];
   const listeners = new Set<(status: VoiceStatus) => void>();
-  const pendingAnnouncements = new Map<string, VoiceAnnouncement>();
+  const pendingAnnouncements = new Map<string, { announcement: VoiceAnnouncement; queuedAtTurn: number }>();
   const recentDeliveries = new Set<string>();
+  let userTurns = 0;
   let settings: VoiceSettings | undefined = options.settings;
   let summaries = sessions.snapshot();
   let focus = sessions.focus();
@@ -80,7 +92,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     changed();
   }), sessions.onAnnouncement(queueAnnouncement)];
 
-  void Promise.resolve().then(() => disposed ? undefined : sessions.start()).catch((cause: unknown) => {
+  const sessionsStarted = Promise.resolve().then(() => disposed ? undefined : sessions.start()).catch((cause: unknown) => {
     if (disposed) return;
     error = errorMessage(cause);
     changed();
@@ -212,6 +224,8 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     }
     if (next.interrupt) active?.speech.interrupt();
     if (!active && holding(gesture)) begin();
+    // Holding the key is direct evidence the user is talking, even before a transcript event arrives.
+    if (active && holding(gesture)) active.userSpoke = true;
     if (active) syncMic(active);
     updateWarmTimer();
     if (gesture.pending?.kind === 'press') {
@@ -242,11 +256,12 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     const attempt: Attempt = {
       abort, created: undefined,
       peer: undefined, dispose: [], ready: false, micMuted: undefined, delegations: undefined, earlyEvents: [],
+      userSpoke: false, inferredUserTurnEnd: false, completedTurns: new Set(), replyTimer: undefined,
       connectTimer: timers.setTimeout(() => fail(attempt, 'Voice connection timed out'), CONNECT_MS),
       speech: new SpeechActivity(timers, suppressed => {
         if (active !== attempt) return;
         try { attempt.peer?.setSpeakerSuppressed(suppressed); } catch { fail(attempt, DROPPED); }
-      }, changed),
+      }, () => speechChanged(attempt)),
     };
     active = attempt;
     error = undefined;
@@ -283,29 +298,41 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
         if (state === 'disconnected' || state === 'failed' || state === 'closed') fail(attempt, DROPPED);
       }));
       subscribe(peer.onPlayback(playing => {
-        if (active === attempt) attempt.speech.playback(playing);
+        if (active !== attempt) return;
+        if (playing) clearReplyWait(attempt);
+        attempt.speech.playback(playing);
       }));
       if (active !== attempt) return;
       // A release during offer/answer must never let a microphone open on a late connection.
       const offer = await peer.createOffer({ inputMuted: true });
       if (active !== attempt) return;
       const { provider, model, voice } = current;
+      // The call's only session overview is the one in its instructions, so wait briefly for the first sample.
+      let waited: Timer | undefined;
+      await Promise.race([sessionsStarted, new Promise<void>(resolve => { waited = timers.setTimeout(resolve, SESSIONS_WAIT_MS); })]);
+      clear(waited);
+      if (active !== attempt) return;
       const { answer } = await broker.connect({
-        provider, model, offer, instructions: liveInstructions, ...(voice ? { voice } : {}),
+        provider, model, offer, ...(voice ? { voice } : {}),
+        instructions: callInstructions({ focus: sessions.focus(), sessions: sessions.snapshot(), conversation: conversation.entries }),
       }, attempt.abort.signal);
       if (active !== attempt) return;
       await peer.applyAnswer(answer);
       if (active !== attempt) return;
-      const captionCursor = captions.cursor;
       attempt.delegations = new Delegations({
-        broker, provider, sessions, timers, now, signal: attempt.abort.signal,
-        instructions: () => routerInstructions(sessions.focus(), sessions.snapshot(), captions.after(captionCursor)),
+        broker, provider, sessions, timers, now, signal: attempt.abort.signal, memory,
+        instructions: () => routerInstructions(sessions.focus(), sessions.snapshot(), conversation.entries),
         speak: (id, text) => {
           if (!speak(attempt, text, id) || active !== attempt) return false;
           updateWarmTimer();
           return true;
         },
-        action: text => { captions.action(text); changed(); },
+        action: text => {
+          captions.action(text);
+          conversation.add({ kind: 'action', text });
+          changed();
+        },
+        settled: changed,
         failed: message => log?.(`Voice router failed: ${message}`),
       });
       clear(attempt.connectTimer);
@@ -342,24 +369,78 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     }
   }
 
-  function speak(attempt: Attempt, text: string, delegationId?: string): boolean {
+  function appendContext(attempt: Attempt, text: string, channel: 'speakable' | 'commentary', delegationId?: string): boolean {
+    if (!attempt.ready || !attempt.peer || active !== attempt) return false;
+    const context = { channel, content: [{ type: 'input_text', text }] };
+    try {
+      attempt.peer.send(delegationId
+        ? { type: 'delegation.context.append', delegation_item_id: delegationId, ...context }
+        : { type: 'session.context.append', ...context });
+      return true;
+    } catch {
+      fail(attempt, DROPPED);
+      return false;
+    }
+  }
+
+  function speak(attempt: Attempt, text: string, delegationId: string): boolean {
     let sent = false;
     for (let remaining = text; remaining;) {
-      if (!attempt.ready || !attempt.peer || active !== attempt) break;
       const chunk = utf8Prefix(remaining, CONTEXT_CHUNK_BYTES);
-      const context = { channel: 'speakable', content: [{ type: 'input_text', text: chunk }] };
-      try {
-        attempt.peer.send(delegationId
-          ? { type: 'delegation.context.append', delegation_item_id: delegationId, ...context }
-          : { type: 'session.context.append', ...context });
-      } catch {
-        fail(attempt, DROPPED);
-        break;
-      }
+      if (!appendContext(attempt, chunk, 'speakable', delegationId)) break;
       sent = true;
       remaining = remaining.slice(chunk.length);
     }
     return sent;
+  }
+
+  function recordTurns(speaker: Speaker, before: readonly VoiceCaption[], final?: { text: string; folded: boolean }): boolean {
+    if (before === captions.entries) return false;
+    // A final transcript can replace several captions that were already finalized after a pause.
+    if (final?.folded) {
+      for (const caption of before) {
+        if (caption.speaker === speaker && !captions.entries.some(next => next.id === caption.id)) conversation.remove(caption.id);
+      }
+    }
+    let finished = false;
+    for (const caption of captions.entries) {
+      if (caption.speaker !== speaker || !caption.final) continue;
+      const previous = before.find(old => old.id === caption.id);
+      if (previous === caption || (final && caption.text !== final.text)) continue;
+      conversation.add({ kind: speaker, text: caption.text }, caption.id);
+      finished ||= !previous?.final;
+    }
+    return finished;
+  }
+
+  function finishCaption(speaker: Speaker): boolean {
+    const before = captions.entries;
+    captions.finish(speaker);
+    return recordTurns(speaker, before);
+  }
+
+  function clearReplyWait(attempt: Attempt): void {
+    clear(attempt.replyTimer);
+    attempt.replyTimer = undefined;
+  }
+
+  function finishUserTurn(attempt: Attempt): void {
+    userTurns++;
+    clearReplyWait(attempt);
+    if (!attempt.speech.speaking) attempt.replyTimer = timers.setTimeout(() => {
+      attempt.replyTimer = undefined;
+      if (active === attempt) changed();
+    }, REPLY_WAIT_MS);
+  }
+
+  function speechChanged(attempt: Attempt): void {
+    if (active !== attempt) return;
+    if (!attempt.speech.userSpeaking && finishCaption('user')) {
+      attempt.inferredUserTurnEnd = true;
+      finishUserTurn(attempt);
+    }
+    if (!attempt.speech.speaking) finishCaption('felan');
+    changed();
   }
 
   function receive(attempt: Attempt, event: Event): void {
@@ -367,26 +448,66 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
       case 'error':
         fail(attempt, event.message);
         break;
-      case 'delta':
+      case 'delta': {
         if (!event.text) return;
-        if (event.speaker === 'user') attempt.speech.input();
+        if (event.speaker === 'user') {
+          attempt.userSpoke = true;
+          attempt.speech.input();
+        }
         if (active !== attempt) return;
+        const before = captions.entries;
         const newTurn = captions.delta(event.speaker, event.text, event.turnId, now());
-        if (event.speaker === 'felan') attempt.speech.output(newTurn);
+        const finished = recordTurns(event.speaker, before);
+        if (event.speaker === 'user') {
+          if (finished) finishUserTurn(attempt);
+          attempt.inferredUserTurnEnd = false;
+        } else {
+          clearReplyWait(attempt);
+          attempt.speech.output(newTurn);
+        }
         changed();
         break;
-      case 'turn.done':
+      }
+      case 'turn.done': {
+        if (event.turnId) {
+          const key = `${event.speaker}:${event.turnId}`;
+          if (attempt.completedTurns.has(key)) return;
+          attempt.completedTurns.add(key);
+          const oldest = attempt.completedTurns.values().next().value;
+          if (attempt.completedTurns.size > RECENT_TURNS && oldest !== undefined) attempt.completedTurns.delete(oldest);
+        }
+        const before = captions.entries;
+        const cursor = captions.cursor;
         captions.turnDone(event.speaker, event.text);
-        if (event.speaker === 'user') attempt.speech.inputDone();
-        else attempt.speech.outputDone();
+        const finished = recordTurns(event.speaker, before, event.text ? { text: event.text, folded: captions.cursor === cursor } : undefined);
+        if (event.speaker === 'user') {
+          attempt.userSpoke = true;
+          if (finished || !attempt.inferredUserTurnEnd) finishUserTurn(attempt);
+          attempt.inferredUserTurnEnd = false;
+          attempt.speech.inputDone();
+        } else {
+          clearReplyWait(attempt);
+          attempt.speech.outputDone();
+        }
         break;
+      }
       case 'speech.started':
-        captions.finish(event.speaker);
-        if (event.speaker === 'user') attempt.speech.input(true);
-        else attempt.speech.output(true, true);
+        if (event.speaker === 'user') {
+          attempt.userSpoke = true;
+          if (finishCaption('user')) finishUserTurn(attempt);
+          attempt.inferredUserTurnEnd = false;
+          attempt.speech.input(true);
+        } else {
+          finishCaption('felan');
+          clearReplyWait(attempt);
+          attempt.speech.output(true, true);
+        }
         break;
       case 'delegation':
-        if (attempt.delegations?.receive(event.id, event.text) === false) fail(attempt, 'Too many voice requests; start a new call.');
+        if (attempt.delegations?.receive(event.id, event.text, attempt.userSpoke ? undefined : () => {
+          log?.('Voice delegation declined without user speech');
+          appendContext(attempt, DECLINED_DELEGATION_TEXT, 'commentary', event.id);
+        }) === false) fail(attempt, 'Too many voice requests; start a new call.');
         break;
     }
   }
@@ -396,15 +517,19 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     if (disposed || recentDeliveries.has(id) || pendingAnnouncements.has(id)) return;
     const oldest = pendingAnnouncements.keys().next().value;
     if (pendingAnnouncements.size >= MAX_ANNOUNCEMENTS && oldest !== undefined) pendingAnnouncements.delete(oldest);
-    pendingAnnouncements.set(id, announcement);
+    pendingAnnouncements.set(id, { announcement, queuedAtTurn: userTurns });
     changed();
   }
 
   function flushAnnouncements(): void {
-    for (const [id, announcement] of pendingAnnouncements) {
-      if (!active?.ready || holding(gesture) || active.speech.userSpeaking || active.speech.speaking) return;
-      // Replaying a partially sent announcement could repeat speech after reconnecting.
-      if (!speak(active, announcementText(announcement))) return;
+    for (const [id, { announcement, queuedAtTurn }] of pendingAnnouncements) {
+      const attempt = active;
+      if (!attempt?.ready || holding(gesture) || attempt.speech.userSpeaking || attempt.speech.speaking
+        || attempt.delegations?.pending || attempt.replyTimer !== undefined) return;
+      if (settings?.updates === 'after-you-speak' && userTurns === queuedAtTurn) return;
+      attempt.userSpoke = false;
+      if (!appendContext(attempt, updateText(announcement), 'speakable')) return;
+      conversation.add({ kind: 'update', update: announcement.kind, title: announcement.title, text: announcement.text });
       pendingAnnouncements.delete(id);
       const oldest = recentDeliveries.values().next().value;
       if (recentDeliveries.size >= RECENT_DELIVERIES && oldest !== undefined) recentDeliveries.delete(oldest);
@@ -432,11 +557,15 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
         closing = attempt.created.then(peer => peer?.close(), () => {}).catch(() => log?.('Could not close the voice audio peer'));
       }
       clear(attempt.connectTimer);
+      clearReplyWait(attempt);
       attempt.abort.abort();
       attempt.speech.close();
       for (const dispose of attempt.dispose) dispose();
-      captions.finish('user');
-      captions.finish('felan');
+      finishCaption('user');
+      finishCaption('felan');
+      // The next peer cannot finalize any captions from this peer.
+      captions.turnDone('user', undefined);
+      captions.turnDone('felan', undefined);
       if (attempt.micMuted === false) {
         try { attempt.peer?.setInputMuted(true); } catch { log?.('Could not mute the closing voice audio peer'); }
       }

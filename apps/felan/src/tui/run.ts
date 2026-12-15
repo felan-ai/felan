@@ -21,7 +21,6 @@ import { remoteHistoryInput } from './remote.js';
 import type { OpenBrowser } from './browser.js';
 import { watchDaemonBuildMismatch } from '../client/build-mismatch.js';
 import { getClientAgentDir } from '../client-application.js';
-import { observeTerminalFocus } from '../voice/terminal-focus.js';
 import { TerminalVoice, type TerminalVoiceControl } from './voice.js';
 
 const NO_MODEL_NOTICE = 'No model is available. Use /login, then /new. Your input is retained in the editor/history and was not sent.';
@@ -46,8 +45,7 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
   const keybindings = createClientKeybindings(options.keybindings);
   setKeybindings(keybindings);
   let theme = themes.theme;
-  const rawTerminal = options.terminal ?? new ProcessTerminal();
-  const terminal = themedClientTerminal(observeTerminalFocus(rawTerminal, focused => voice.handleFocus(focused)), () => theme);
+  const terminal = themedClientTerminal(options.terminal ?? new ProcessTerminal(), () => theme);
   const tui = options.createTui?.(terminal) ?? new TuiAltScreen(terminal);
   let stopped = false; let exit!: () => void; const finished = new Promise<void>(resolve => { exit = () => { stopped = true; resolve(); }; });
   let setup: TerminalSetup | undefined;
@@ -87,7 +85,7 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
   }, themes);
   let builtins: ReturnType<typeof createTerminalPresenters> | undefined;
   const settings = () => preferences.settings;
-  const voice = new TerminalVoice(controller, options.clientConfigDir ?? getClientAgentDir(), () => tui.requestRender(), data => rawTerminal.write(data), options.voiceControl);
+  const voice = new TerminalVoice(controller, options.clientConfigDir ?? getClientAgentDir(), () => tui.requestRender(), options.voiceControl);
   const screen: DaemonTuiScreen = new DaemonTuiScreen(controller, tui, { cwd: options.cwd, openBrowser: options.openBrowser, exit, settings, theme: () => theme, quietStartup: () => preferences.values.quietStartup ?? false, preferences: (): Promise<boolean> => preferences.open(screen.dialogs),
     voice,
     agents: async id => { if (!builtins) throw new Error('Session UI is not ready.'); await builtins.openExecutions(id); },
@@ -124,7 +122,6 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
   try {
     tui.start();
     if (options.signal?.aborted) return;
-    void voice.connect();
     const loadingPreferences = preferences.load();
     if (typeof tui.onTerminalColorSchemeChange === 'function') {
       unsubscribeColors = tui.onTerminalColorSchemeChange(value => { themes.setAppearance(value); theme = themes.theme; screen.refreshPresentation(); });
@@ -170,7 +167,6 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
       const { pickSession } = await import('./session-navigator.js');
       return (await pickSession(screen.dialogs, listing, options.cwd, undefined, () => theme, false))?.session;
     }, async () => {
-      if (!stopped) void voice.loadConfig();
       await loadingPreferences;
       if (stopped) return false;
       if (!controller.client.capabilities?.operations.includes('host.status')) return;

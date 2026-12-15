@@ -108,12 +108,15 @@ export interface AudioPeer {
   close(): Promise<void>;
 }
 
+export type VoiceUpdateDelivery = 'immediate' | 'after-you-speak';
+
 export interface VoiceSettings {
   readonly provider: string;
   readonly model: string;
   readonly voice?: string;
   /** `right-option` or a pi-tui terminal key name such as `f8`. */
   readonly key: string;
+  readonly updates: VoiceUpdateDelivery;
 }
 
 export const PENDING_UPDATES_NOTICE = 'Session updates waiting. Start voice to hear them.';
@@ -135,6 +138,7 @@ export interface VoiceConfigValue {
   readonly model?: string;
   readonly voice?: string;
   readonly key?: string;
+  readonly updates?: VoiceUpdateDelivery;
 }
 
 /** Undefined until a voice model is chosen in `/voice setup`. */
@@ -146,6 +150,7 @@ export function voiceSettingsFromConfig(config: VoiceConfigValue | undefined): V
     model: config.model.slice(separator + 1),
     ...(config.voice ? { voice: config.voice } : {}),
     key: configuredVoiceKey(config.key),
+    updates: config.updates ?? 'immediate',
   };
 }
 

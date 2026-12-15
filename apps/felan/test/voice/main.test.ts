@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { join, resolve } from 'node:path';
+import type { VoiceConfig } from '@felan-ai/session-protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDaemonClient } from '../../src/acp/daemon-session.js';
 import { createAudioPeer } from '../../src/voice/audio.js';
@@ -28,7 +29,7 @@ const createEngine = vi.mocked(createVoiceEngine);
 const connectControl = vi.mocked(connectVoiceControl);
 const serveControl = vi.mocked(serveVoiceControl);
 const terminal = vi.mocked(runVoiceTerminal);
-const voiceConfig = (voice?: { model: string; key?: string }) => ({ outcome: 'accepted', result: { values: { voice } } });
+const voiceConfig = (voice?: VoiceConfig) => ({ outcome: 'accepted', result: { values: { voice } } });
 const signIn = 'Sign in to OpenAI Codex with /login to use GPT-Live.';
 const voiceModels = (available: boolean) => ({ outcome: 'accepted', result: { models: [{ provider: 'openai-codex', id: 'gpt-live-1.1-codex',
   label: 'GPT-Live', login: 'Codex · ChatGPT login', billing: 'plan', available, ...available ? {} : { reason: signIn }, voices: ['cove'] }] } });
@@ -118,9 +119,16 @@ it.each([['darwin', 'right-option'], ['linux', 'f8'], ['win32', 'f8']])('uses th
   const f = fixture();
   f.client.request.mockResolvedValueOnce(voiceConfig()).mockResolvedValueOnce(voiceModels(true) as never);
   expect(await runVoice(f.options)).toBe(0);
-  expect(createEngine.mock.calls[0]![0].settings).toEqual({ provider: 'openai-codex', model: 'gpt-live-1.1-codex', key });
-  expect(voiceSettingsFromConfig({ model: 'openai-codex/gpt-live' })?.key).toBe(key);
+  expect(createEngine.mock.calls[0]![0].settings).toEqual({ provider: 'openai-codex', model: 'gpt-live-1.1-codex', key, updates: 'immediate' });
+  expect(voiceSettingsFromConfig({ model: 'openai-codex/gpt-live' })).toMatchObject({ key, updates: 'immediate' });
   expect(voiceSettingsFromConfig({ model: 'openai-codex/gpt-live', key: 'right-option' })?.key).toBe(key);
+});
+
+it('keeps the saved update delivery when using the first available model', async () => {
+  const f = fixture();
+  f.client.request.mockResolvedValueOnce(voiceConfig({ updates: 'after-you-speak' })).mockResolvedValueOnce(voiceModels(true) as never);
+  expect(await runVoice(f.options)).toBe(0);
+  expect(createEngine.mock.calls[0]![0].settings).toMatchObject({ model: 'gpt-live-1.1-codex', updates: 'after-you-speak' });
 });
 
 describe('engine ownership', () => {
@@ -138,15 +146,15 @@ describe('engine ownership', () => {
   it('starts focus before the call, supplies fresh settings and shuts down the owner on terminal quit', async () => {
     const f = fixture();
     f.client.request.mockResolvedValueOnce(voiceConfig({ model: 'openai-codex/gpt-live' }))
-      .mockResolvedValueOnce(voiceConfig({ model: 'openai/new-model', key: 'f9' }));
+      .mockResolvedValueOnce(voiceConfig({ model: 'openai/new-model', key: 'f9', updates: 'after-you-speak' }));
     expect(await runVoice({ ...f.options, focus: 'work', call: true })).toBe(0);
     expect(createVoiceSessions).toHaveBeenCalledExactlyOnceWith({ client: f.client });
     expect(serveControl).toHaveBeenCalledWith(expect.anything(), { agentDir });
     expect(terminal).toHaveBeenCalledExactlyOnceWith(f.loopback.handle, expect.any(AbortSignal), expect.any(Function), { agentDir });
     expect(f.loopback.handle.dispatch.mock.calls.flat()).toEqual([{ type: 'focus', session: 'work' }, { type: 'call.start' }]);
     const options = createEngine.mock.calls[0]![0];
-    expect(options.settings).toEqual({ provider: 'openai-codex', model: 'gpt-live', key: defaultVoiceKey() });
-    expect(await options.loadSettings!()).toEqual({ provider: 'openai', model: 'new-model', key: 'f9' });
+    expect(options.settings).toEqual({ provider: 'openai-codex', model: 'gpt-live', key: defaultVoiceKey(), updates: 'immediate' });
+    expect(await options.loadSettings!()).toEqual({ provider: 'openai', model: 'new-model', key: 'f9', updates: 'after-you-speak' });
     expect(f.client.request.mock.calls).toEqual([['config.get', { scope: 'global' }], ['config.get', { scope: 'global' }]]);
     expect(options.createPeer).toBe(createAudioPeer);
     expect(options.keys).toBe(createVoiceKeys);

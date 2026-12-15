@@ -468,12 +468,20 @@ check. The daemon can still install add-ons under its host policy.
 ### Voice
 
 Run `felan voice` to open the standalone voice client. Hold right Option
-(`right ⌥`) on macOS or `F8` on Linux and Windows to talk; double-tap to start a
-call. Change the key with `/voice setup` in the Felan TUI. Right Option only acts
-while Felan's terminal is focused and takes priority over other dictation apps on
-a best-effort basis. Grant your terminal app one-time access in System Settings →
-Privacy & Security → Accessibility. In tmux, add `set -g focus-events on` to
-`~/.tmux.conf`.
+(`right ⌥`) on macOS or `F8` on Linux and Windows to talk. Double-tap to start a
+call. The key works in `felan voice` only. Use `/voice setup` in the TUI to change
+it. Use `/voice` and `/voice stop` to start and end calls in the TUI.
+
+Right Option only acts while the voice terminal is focused. Felan takes priority
+over other dictation apps on a best-effort basis. Grant your terminal app one-time
+access in System Settings → Privacy & Security → Accessibility. In tmux, add
+`set -g focus-events on` to `~/.tmux.conf`.
+
+Calls and push-to-talk share one conversation for as long as the voice engine
+runs. It keeps the conversation in memory only. A new connection gets a session
+overview and recent conversation. Felan labels session updates separately from
+your speech. They play when the call is idle by default. Use **Session updates**
+in `/voice setup` to wait until you next finish speaking instead.
 
 See [Felan Voice](commands-and-shortcuts.md#felan-voice-experimental) for setup,
 terminal keyboard requirements, and options. To send a prompt that starts with

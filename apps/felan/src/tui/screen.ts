@@ -108,8 +108,6 @@ export class DaemonTuiScreen {
       else this.trackSubmission(this.submit(text));
     };
     this.removeInput = tui.addInputListener(data => {
-      // Input listeners see releases before the focused component's wantsKeyRelease check.
-      if (options.voice?.handleInput(data, !tui.hasOverlay() && !this.inlineActive)) return { consume: true };
       // A terminal can deliver a release long after its press, such as when a multiplexer releases held keys on focus loss.
       if (tui.hasOverlay() || this.inlineActive || isKeyRelease(data)) return undefined;
       for (const [key, command] of [['app.agents.open', '/agents'], ['app.history.search', '/prompt-history'], ['app.tools.inspect', '/tools']] as const) {

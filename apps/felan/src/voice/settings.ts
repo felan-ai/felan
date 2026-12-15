@@ -9,5 +9,5 @@ export function resolveVoiceSettings(config: VoiceConfig | undefined, models: re
   if (saved) return saved;
   const model = models.find(candidate => candidate.available);
   if (!model) throw new Error(models.find(candidate => candidate.reason)?.reason ?? NO_MODEL);
-  return { provider: model.provider, model: model.id, key: configuredVoiceKey(config?.key) };
+  return { provider: model.provider, model: model.id, key: configuredVoiceKey(config?.key), updates: config?.updates ?? 'immediate' };
 }

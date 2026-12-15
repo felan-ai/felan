@@ -2,7 +2,7 @@ import { statSync } from 'node:fs';
 import type { Socket } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { FELAN_VERSION } from '../../version.js';
-import type { VoiceCommand, VoiceStatus } from '../contracts.js';
+import type { VoiceCommand, VoiceSettings, VoiceStatus, VoiceUpdateDelivery } from '../contracts.js';
 
 const MAX_FRAME = 256 * 1024;
 export const HANDSHAKE_TIMEOUT_MS = 10_000;
@@ -57,15 +57,20 @@ export function commandFrame(command: VoiceCommand): Buffer {
   return encodeVoiceFrame({ type: 'command', command });
 }
 
-function isVoiceStatus(value: unknown): value is VoiceStatus {
+type WireVoiceStatus = Omit<VoiceStatus, 'settings'> & {
+  readonly settings?: Omit<VoiceSettings, 'updates'> & { readonly updates?: VoiceUpdateDelivery };
+};
+
+function isVoiceStatus(value: unknown): value is WireVoiceStatus {
   return fields(value, 'phase', 'mode', 'micMuted', 'settings', 'focus', 'sessions', 'captions', 'notice', 'error')
     && (value.phase === 'off' || value.phase === 'connecting' || value.phase === 'listening' || value.phase === 'speaking')
     && (value.mode === 'idle' || value.mode === 'push-to-talk' || value.mode === 'call')
     && typeof value.micMuted === 'boolean'
     && optionalString(value.focus) && optionalString(value.notice) && optionalString(value.error)
-    && (value.settings === undefined || (fields(value.settings, 'provider', 'model', 'key', 'voice')
+    && (value.settings === undefined || (fields(value.settings, 'provider', 'model', 'key', 'voice', 'updates')
       && typeof value.settings.provider === 'string' && typeof value.settings.model === 'string'
-      && typeof value.settings.key === 'string' && optionalString(value.settings.voice)))
+      && typeof value.settings.key === 'string' && optionalString(value.settings.voice)
+      && (value.settings.updates === undefined || value.settings.updates === 'immediate' || value.settings.updates === 'after-you-speak')))
     && Array.isArray(value.sessions) && value.sessions.every(session => fields(session, 'session', 'title', 'state', 'detail')
       && typeof session.session === 'string' && typeof session.title === 'string' && optionalString(session.detail)
       && (session.state === 'idle' || session.state === 'working' || session.state === 'waiting'))
@@ -75,7 +80,9 @@ function isVoiceStatus(value: unknown): value is VoiceStatus {
 }
 
 export function readStatus(value: unknown): VoiceStatus | undefined {
-  if (fields(value, 'type', 'status') && value.type === 'status' && isVoiceStatus(value.status)) return value.status;
+  if (!fields(value, 'type', 'status') || value.type !== 'status' || !isVoiceStatus(value.status)) return undefined;
+  const { settings, ...status } = value.status;
+  return { ...status, ...(settings ? { settings: { ...settings, updates: settings.updates ?? 'immediate' } } : {}) };
 }
 
 export function statusFrame(status: VoiceStatus): Buffer {

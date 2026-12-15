@@ -17,7 +17,7 @@ const TOOL_FAILED = '{"error":"session tool failed; do not retry an uncertain ac
 const TOOL_TOO_LARGE = '{"error":"session tool output exceeded the limit; the action may have occurred"}';
 
 type Delegation = { id: string; text: string; deadline: number };
-type Exchange = { user: string; assistant: string };
+export type Exchange = { user: string; assistant: string };
 
 interface DelegationOptions {
   broker: VoiceBroker;
@@ -26,9 +26,11 @@ interface DelegationOptions {
   timers: VoiceEngineTimers;
   now: () => number;
   signal: AbortSignal;
+  memory: Exchange[];
   instructions: () => string;
   speak: (id: string, text: string) => boolean;
   action: (text: string) => void;
+  settled: () => void;
   /** Receives the daemon's already-sanitized failure, which is logged but never spoken. */
   failed?: (message: string) => void;
 }
@@ -36,7 +38,6 @@ interface DelegationOptions {
 export class Delegations {
   private readonly queue: Delegation[] = [];
   private readonly seen = new Set<string>();
-  private readonly memory: Exchange[] = [];
   private running = false;
 
   constructor(private readonly options: DelegationOptions) {}
@@ -45,17 +46,21 @@ export class Delegations {
     return this.running;
   }
 
-  receive(id: string, text: string): boolean {
+  receive(id: string, text: string, decline?: () => void): boolean {
     if (this.options.signal.aborted || this.seen.has(id)) return true;
-    if (this.queue.length >= MAX_QUEUED || this.seen.size >= MAX_IDENTITIES) return false;
+    if (this.seen.size >= MAX_IDENTITIES || (!decline && this.queue.length >= MAX_QUEUED)) return false;
     this.seen.add(id);
+    if (decline) {
+      decline();
+      return true;
+    }
     this.queue.push({ id, text, deadline: this.options.now() + DELEGATION_TIMEOUT });
     if (!this.running) void this.drain();
     return true;
   }
 
   private async drain(): Promise<void> {
-    const { signal, speak } = this.options;
+    const { signal, speak, memory, settled } = this.options;
     this.running = true;
     try {
       while (!signal.aborted) {
@@ -63,12 +68,13 @@ export class Delegations {
         if (!request) return;
         const answer = await this.answer(request);
         if (signal.aborted || !speak(request.id, answer)) return;
-        this.memory.push({ user: request.text, assistant: answer });
-        if (this.memory.length > MEMORY_EXCHANGES) this.memory.shift();
+        memory.push({ user: request.text, assistant: answer });
+        if (memory.length > MEMORY_EXCHANGES) memory.shift();
       }
     } finally {
       this.queue.length = 0;
       this.running = false;
+      if (!signal.aborted) settled();
     }
   }
 
@@ -92,9 +98,9 @@ export class Delegations {
   }
 
   private async route(text: string, signal: AbortSignal): Promise<string> {
-    const { broker, provider, instructions, sessions, timers, action } = this.options;
+    const { broker, provider, instructions, sessions, timers, action, memory } = this.options;
     let input: VoiceRouterItem[] = [];
-    for (const { user, assistant } of this.memory) {
+    for (const { user, assistant } of memory) {
       input.push({ type: 'message', role: 'user', text: user }, { type: 'message', role: 'assistant', text: assistant });
     }
     input.push({ type: 'message', role: 'user', text });

@@ -40,6 +40,7 @@ export const HostVoiceRouteResultSchema = Type.Object({
 export const VoiceConfigSchema = Type.Object({
   model: Type.Optional(Type.String({ ...text(LIMITS.idBytes * 2 + 1, 3), pattern: `^${modelPart}/${modelPart}(?:/${modelPart})*$` })),
   voice: Type.Optional(IdSchema), key: Type.Optional(text(32)),
+  updates: Type.Optional(enumOf(['immediate', 'after-you-speak'] as const)),
 }, { additionalProperties: false });
 
 export type VoiceModel = Static<typeof VoiceModelSchema>;
