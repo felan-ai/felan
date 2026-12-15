@@ -41,9 +41,10 @@ retain `fast: true` (priority processing) or `fast: false` (no tier override).
 With neither configured, no premium tier is requested. `normal` explicitly
 requests the standard `default` tier, even when `fast` is true.
 
-Ultrafast currently applies to the exact `gpt-6-astra`, `gpt-6.1-sol`,
-`gpt-6.2-astra`, and `gpt-6.2-sol` model IDs on eligible OpenAI and Codex
-Responses routes. Other eligible GPT models fall back to fast (`priority`).
+On eligible OpenAI and Codex Responses routes, Ultrafast applies to Astra
+from `gpt-6-astra` onward and Sol from `gpt-6.1-sol` onward. Only exact
+`gpt-<major>[.<minor>]-astra` or `gpt-<major>[.<minor>]-sol` IDs qualify.
+Other eligible GPT models, including preview variants, fall back to fast (`priority`).
 Pi does not expose service-tier capability metadata, so this model rule is
 maintained in the extension rather than fetched from a catalog.
 Account, plan, workspace and endpoint eligibility still apply; rejected

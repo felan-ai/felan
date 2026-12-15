@@ -768,10 +768,10 @@ the existing boolean behavior. The `fast` boolean is deprecated and hidden from
 `/settings`, but remains supported in existing config files and CLI options.
 With both omitted, no premium tier is requested.
 `normal` requests the standard tier even if `fast` is true. `ultrafast` requests
-Ultrafast for the exact `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2-astra`, and
-`gpt-6.2-sol` IDs on eligible Responses routes and falls back to fast for other
-eligible GPT models. This capability rule is maintained in the extension
-because Pi does not expose service-tier metadata.
+Ultrafast on eligible Responses routes for Astra 6 and later (e.g.
+`gpt-6.3-astra`) and Sol 6.1 and later (e.g. `gpt-6.1-sol`). Other eligible
+GPT models, including preview variants, fall back to fast. The extension maintains
+this rule because Pi does not expose service-tier metadata.
 Account and workspace access requirements still apply; entitlement errors are
 not automatically retried. Neither reasoning effort nor transport changes.
 Fast and Ultrafast use premium quota/pricing; 2x/8x are not universal billing
