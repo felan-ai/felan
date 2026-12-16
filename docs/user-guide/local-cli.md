@@ -465,6 +465,33 @@ extension failures return a non-zero status. `--resume` and UI-only commands are
 interactive-only. Headless startup does not open the TUI or run the update
 check. The daemon can still install add-ons under its host policy.
 
+### Voice
+
+Run `felan voice` to open the standalone voice client. Hold right Option
+(`right ⌥`) on macOS or `F8` on Linux and Windows to talk. Double-tap to start a
+call. The key works in `felan voice` only. Use `/voice setup` in the TUI to change
+it. Use `/voice` and `/voice stop` to start and end calls in the TUI.
+
+Right Option only acts while the voice terminal is focused. Felan takes priority
+over other dictation apps on a best-effort basis. Grant your terminal app one-time
+access in System Settings → Privacy & Security → Accessibility. In tmux, add
+`set -g focus-events on` to `~/.tmux.conf`.
+
+Calls and push-to-talk share one conversation for as long as the voice engine
+runs. It keeps the conversation in memory only. A new connection gets a session
+overview, the focused session's latest request and answer, and the earlier
+conversation. Voice speaks the result of work you started by voice when the run
+finishes, and questions that block a session. Runs started in Felan reach the
+call as silent context. Felan labels session updates separately from your
+speech. Spoken updates play when the call is idle by default. Use **Session
+updates** in `/voice setup` to wait until you next finish speaking instead.
+Messages that Voice sends to a session end with a `<voice_call>` note that asks
+the agent for an answer that can be read aloud.
+
+See [Felan Voice](commands-and-shortcuts.md#felan-voice-experimental) for setup,
+terminal keyboard requirements, and options. To send a prompt that starts with
+`voice`, use `felan -- voice …`.
+
 ### Restart the daemon
 
 `/restart` restarts the daemon and then Felan Code, resuming the current

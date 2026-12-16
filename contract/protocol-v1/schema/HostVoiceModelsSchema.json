@@ -1,0 +1,86 @@
+{
+  "type": "object",
+  "required": [
+    "models"
+  ],
+  "properties": {
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "provider",
+          "id",
+          "label",
+          "login",
+          "billing",
+          "available",
+          "voices"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "x-maxBytes": 256,
+            "pattern": "^[^\u0000-\u001f-]*$"
+          },
+          "login": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "x-maxBytes": 256,
+            "pattern": "^[^\u0000-\u001f-]*$"
+          },
+          "billing": {
+            "enum": [
+              "plan",
+              "api"
+            ]
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 4096,
+            "x-maxBytes": 4096,
+            "pattern": "^[^\u0000-\u001f-]*$"
+          },
+          "voices": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "x-maxBytes": 128
+            },
+            "maxItems": 32
+          },
+          "defaultVoice": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 32
+    }
+  },
+  "additionalProperties": false
+}

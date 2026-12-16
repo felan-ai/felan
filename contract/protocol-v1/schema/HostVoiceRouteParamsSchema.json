@@ -1,0 +1,159 @@
+{
+  "type": "object",
+  "required": [
+    "provider",
+    "instructions",
+    "tools",
+    "input"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "instructions": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 32768,
+      "x-maxBytes": 32768
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "name",
+          "description",
+          "parameters"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "function"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 4096,
+            "x-maxBytes": 4096
+          },
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "x-jsonValue": true
+            },
+            "x-maxEncodedBytes": 65536
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 32
+    },
+    "input": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "text",
+              "role"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "message"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 16384,
+                "x-maxBytes": 16384
+              },
+              "role": {
+                "enum": [
+                  "user",
+                  "assistant"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "callId",
+              "name",
+              "arguments"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "function_call"
+              },
+              "callId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "x-maxBytes": 256,
+                "pattern": "^[^\\s\u0000-\u001f-]+$"
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "arguments": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 16384,
+                "x-maxBytes": 16384
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "callId",
+              "output"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "function_call_output"
+              },
+              "callId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "x-maxBytes": 256,
+                "pattern": "^[^\\s\u0000-\u001f-]+$"
+              },
+              "output": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 16384,
+                "x-maxBytes": 16384
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 64
+    }
+  },
+  "additionalProperties": false
+}

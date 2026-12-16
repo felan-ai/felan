@@ -114,6 +114,58 @@
       "maxLength": 128,
       "x-maxBytes": 128
     },
+    "voice": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 257,
+          "x-maxBytes": 257,
+          "pattern": "^[^/\\s\u0000-\u001f-]+/[^/\\s\u0000-\u001f-]+(?:/[^/\\s\u0000-\u001f-]+)*$"
+        },
+        "voice": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "key": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32,
+          "x-maxBytes": 32
+        },
+        "updates": {
+          "enum": [
+            "immediate",
+            "after-you-speak"
+          ]
+        },
+        "language": {
+          "enum": [
+            "ar",
+            "bg",
+            "zh",
+            "nl",
+            "en",
+            "fr",
+            "de",
+            "hi",
+            "it",
+            "ja",
+            "ko",
+            "pl",
+            "pt",
+            "ru",
+            "es",
+            "tr",
+            "uk"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
     "builtinExtensions": {
       "type": "object",
       "patternProperties": {

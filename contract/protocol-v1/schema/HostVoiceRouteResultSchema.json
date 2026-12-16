@@ -1,0 +1,70 @@
+{
+  "type": "object",
+  "required": [
+    "output"
+  ],
+  "properties": {
+    "output": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "text"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "message"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 16384,
+                "x-maxBytes": 16384
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "callId",
+              "name",
+              "arguments"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "function_call"
+              },
+              "callId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "x-maxBytes": 256,
+                "pattern": "^[^\\s\u0000-\u001f-]+$"
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "arguments": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 16384,
+                "x-maxBytes": 16384
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "maxItems": 16
+    }
+  },
+  "additionalProperties": false
+}

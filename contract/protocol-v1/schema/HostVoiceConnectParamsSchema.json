@@ -1,0 +1,68 @@
+{
+  "type": "object",
+  "required": [
+    "provider",
+    "model",
+    "offer",
+    "instructions"
+  ],
+  "properties": {
+    "provider": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "offer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 65536,
+      "x-maxBytes": 65536
+    },
+    "instructions": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 16384,
+      "x-maxBytes": 16384
+    },
+    "voice": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "initialItems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "role",
+          "text"
+        ],
+        "properties": {
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "x-maxBytes": 2048
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 48
+    }
+  },
+  "additionalProperties": false
+}

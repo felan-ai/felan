@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "required": [
+    "role",
+    "text"
+  ],
+  "properties": {
+    "role": {
+      "enum": [
+        "user",
+        "assistant"
+      ]
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "x-maxBytes": 2048
+    }
+  },
+  "additionalProperties": false
+}

@@ -9229,6 +9229,58 @@
                           "maxLength": 128,
                           "x-maxBytes": 128
                         },
+                        "voice": {
+                          "type": "object",
+                          "properties": {
+                            "model": {
+                              "type": "string",
+                              "minLength": 3,
+                              "maxLength": 257,
+                              "x-maxBytes": 257,
+                              "pattern": "^[^/\\s\u0000-\u001f-]+/[^/\\s\u0000-\u001f-]+(?:/[^/\\s\u0000-\u001f-]+)*$"
+                            },
+                            "voice": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "x-maxBytes": 128
+                            },
+                            "key": {
+                              "type": "string",
+                              "minLength": 0,
+                              "maxLength": 32,
+                              "x-maxBytes": 32
+                            },
+                            "updates": {
+                              "enum": [
+                                "immediate",
+                                "after-you-speak"
+                              ]
+                            },
+                            "language": {
+                              "enum": [
+                                "ar",
+                                "bg",
+                                "zh",
+                                "nl",
+                                "en",
+                                "fr",
+                                "de",
+                                "hi",
+                                "it",
+                                "ja",
+                                "ko",
+                                "pl",
+                                "pt",
+                                "ru",
+                                "es",
+                                "tr",
+                                "uk"
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        },
                         "builtinExtensions": {
                           "type": "object",
                           "patternProperties": {
@@ -10377,6 +10429,177 @@
                         "additionalProperties": false
                       },
                       "maxItems": 8
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "models"
+                  ],
+                  "properties": {
+                    "models": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "provider",
+                          "id",
+                          "label",
+                          "login",
+                          "billing",
+                          "available",
+                          "voices"
+                        ],
+                        "properties": {
+                          "provider": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "x-maxBytes": 128
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "x-maxBytes": 128
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256,
+                            "x-maxBytes": 256,
+                            "pattern": "^[^\u0000-\u001f-]*$"
+                          },
+                          "login": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256,
+                            "x-maxBytes": 256,
+                            "pattern": "^[^\u0000-\u001f-]*$"
+                          },
+                          "billing": {
+                            "enum": [
+                              "plan",
+                              "api"
+                            ]
+                          },
+                          "available": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "minLength": 0,
+                            "maxLength": 4096,
+                            "x-maxBytes": 4096,
+                            "pattern": "^[^\u0000-\u001f-]*$"
+                          },
+                          "voices": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "x-maxBytes": 128
+                            },
+                            "maxItems": 32
+                          },
+                          "defaultVoice": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "x-maxBytes": 128
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "maxItems": 32
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "answer"
+                  ],
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 65536,
+                      "x-maxBytes": 65536
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "output"
+                  ],
+                  "properties": {
+                    "output": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "type",
+                              "text"
+                            ],
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "message"
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 0,
+                                "maxLength": 16384,
+                                "x-maxBytes": 16384
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "type",
+                              "callId",
+                              "name",
+                              "arguments"
+                            ],
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "function_call"
+                              },
+                              "callId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256,
+                                "x-maxBytes": 256,
+                                "pattern": "^[^\\s\u0000-\u001f-]+$"
+                              },
+                              "name": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                              },
+                              "arguments": {
+                                "type": "string",
+                                "minLength": 0,
+                                "maxLength": 16384,
+                                "x-maxBytes": 16384
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "maxItems": 16
                     }
                   },
                   "additionalProperties": false

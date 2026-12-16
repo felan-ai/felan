@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "required": [
+    "answer"
+  ],
+  "properties": {
+    "answer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 65536,
+      "x-maxBytes": 65536
+    }
+  },
+  "additionalProperties": false
+}

@@ -6,6 +6,11 @@ Koffi and its platform prebuild packages retain their upstream license files.
 Felan
 Copyright (c) 2026 Felan contributors
 
+Felan Voice uses @felan-ai/voice for native audio and WebRTC. The package's
+NOTICE, included licenses, and per-binary THIRD-PARTY-LICENSES.txt
+record attribution for the adapted pi-live-voice and OpenAI Codex code and
+the native dependencies. See packages/voice/NOTICE.
+
 The development-only scripts/theme-preview.mjs adapts the preview interaction
 pattern from awesome-pi-themes at
 https://github.com/isashi/awesome-pi-themes/tree/c75595966366147d747c31ba9db5c7acead2d0b1.
@@ -158,8 +163,8 @@ The upstream was reviewed through pi-mcp-adapter 2.26.0 at npm gitHead
 5ee81b47b571b3c4ac2e68a03812c64e3f95cb98, and nested gateway-request
 recovery is adapted from subsequent main commit
 1bf36719cec478a163bb52e3390182963aab9f85.
-It uses @modelcontextprotocol/client 2.2.0 and
-@modelcontextprotocol/core 2.2.0 from
+It uses @modelcontextprotocol/client 2.3.1 and
+@modelcontextprotocol/core 2.3.1 from
 https://github.com/modelcontextprotocol/typescript-sdk under that project's
 included Apache-2.0/MIT transition terms. Package-level attribution is in
 packages/ext-mcp/NOTICE and LICENSE.

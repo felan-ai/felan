@@ -318,6 +318,21 @@
       "mutation": false,
       "storage": "none"
     },
+    "host.voice.models": {
+      "scope": "host",
+      "mutation": false,
+      "storage": "none"
+    },
+    "host.voice.connect": {
+      "scope": "host",
+      "mutation": true,
+      "storage": "none"
+    },
+    "host.voice.route": {
+      "scope": "host",
+      "mutation": false,
+      "storage": "none"
+    },
     "processes.list": {
       "scope": "session",
       "mutation": false,
@@ -793,6 +808,58 @@
               "minLength": 1,
               "maxLength": 128,
               "x-maxBytes": 128
+            },
+            "voice": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 257,
+                  "x-maxBytes": 257,
+                  "pattern": "^[^/\\s\u0000-\u001f-]+/[^/\\s\u0000-\u001f-]+(?:/[^/\\s\u0000-\u001f-]+)*$"
+                },
+                "voice": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "x-maxBytes": 128
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 32,
+                  "x-maxBytes": 32
+                },
+                "updates": {
+                  "enum": [
+                    "immediate",
+                    "after-you-speak"
+                  ]
+                },
+                "language": {
+                  "enum": [
+                    "ar",
+                    "bg",
+                    "zh",
+                    "nl",
+                    "en",
+                    "fr",
+                    "de",
+                    "hi",
+                    "it",
+                    "ja",
+                    "ko",
+                    "pl",
+                    "pt",
+                    "ru",
+                    "es",
+                    "tr",
+                    "uk"
+                  ]
+                }
+              },
+              "additionalProperties": false
             },
             "builtinExtensions": {
               "type": "object",
@@ -2246,6 +2313,58 @@
               "maxLength": 128,
               "x-maxBytes": 128
             },
+            "voice": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 257,
+                  "x-maxBytes": 257,
+                  "pattern": "^[^/\\s\u0000-\u001f-]+/[^/\\s\u0000-\u001f-]+(?:/[^/\\s\u0000-\u001f-]+)*$"
+                },
+                "voice": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "x-maxBytes": 128
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 32,
+                  "x-maxBytes": 32
+                },
+                "updates": {
+                  "enum": [
+                    "immediate",
+                    "after-you-speak"
+                  ]
+                },
+                "language": {
+                  "enum": [
+                    "ar",
+                    "bg",
+                    "zh",
+                    "nl",
+                    "en",
+                    "fr",
+                    "de",
+                    "hi",
+                    "it",
+                    "ja",
+                    "ko",
+                    "pl",
+                    "pt",
+                    "ru",
+                    "es",
+                    "tr",
+                    "uk"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
             "builtinExtensions": {
               "type": "object",
               "patternProperties": {
@@ -2452,6 +2571,237 @@
     "host.subscriptions": {
       "type": "object",
       "properties": {}
+    },
+    "host.voice.models": {
+      "type": "object",
+      "properties": {}
+    },
+    "host.voice.connect": {
+      "type": "object",
+      "required": [
+        "provider",
+        "model",
+        "offer",
+        "instructions"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "offer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536,
+          "x-maxBytes": 65536
+        },
+        "instructions": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 16384,
+          "x-maxBytes": 16384
+        },
+        "voice": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "initialItems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "role",
+              "text"
+            ],
+            "properties": {
+              "role": {
+                "enum": [
+                  "user",
+                  "assistant"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "x-maxBytes": 2048
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 48
+        }
+      },
+      "additionalProperties": false
+    },
+    "host.voice.route": {
+      "type": "object",
+      "required": [
+        "provider",
+        "instructions",
+        "tools",
+        "input"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "instructions": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32768,
+          "x-maxBytes": 32768
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "type",
+              "name",
+              "description",
+              "parameters"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "function"
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 4096,
+                "x-maxBytes": 4096
+              },
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {
+                  "x-jsonValue": true
+                },
+                "x-maxEncodedBytes": 65536
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 32
+        },
+        "input": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "text",
+                  "role"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "message"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 16384,
+                    "x-maxBytes": 16384
+                  },
+                  "role": {
+                    "enum": [
+                      "user",
+                      "assistant"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "callId",
+                  "name",
+                  "arguments"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "function_call"
+                  },
+                  "callId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "x-maxBytes": 256,
+                    "pattern": "^[^\\s\u0000-\u001f-]+$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "arguments": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 16384,
+                    "x-maxBytes": 16384
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "callId",
+                  "output"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "function_call_output"
+                  },
+                  "callId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "x-maxBytes": 256,
+                    "pattern": "^[^\\s\u0000-\u001f-]+$"
+                  },
+                  "output": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 16384,
+                    "x-maxBytes": 16384
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 64
+        }
+      },
+      "additionalProperties": false
     },
     "session.reload": {
       "type": "object",
@@ -12015,6 +12365,58 @@
               "maxLength": 128,
               "x-maxBytes": 128
             },
+            "voice": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 257,
+                  "x-maxBytes": 257,
+                  "pattern": "^[^/\\s\u0000-\u001f-]+/[^/\\s\u0000-\u001f-]+(?:/[^/\\s\u0000-\u001f-]+)*$"
+                },
+                "voice": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "x-maxBytes": 128
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 32,
+                  "x-maxBytes": 32
+                },
+                "updates": {
+                  "enum": [
+                    "immediate",
+                    "after-you-speak"
+                  ]
+                },
+                "language": {
+                  "enum": [
+                    "ar",
+                    "bg",
+                    "zh",
+                    "nl",
+                    "en",
+                    "fr",
+                    "de",
+                    "hi",
+                    "it",
+                    "ja",
+                    "ko",
+                    "pl",
+                    "pt",
+                    "ru",
+                    "es",
+                    "tr",
+                    "uk"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
             "builtinExtensions": {
               "type": "object",
               "patternProperties": {
@@ -13167,6 +13569,177 @@
       },
       "additionalProperties": false
     },
+    "host.voice.models": {
+      "type": "object",
+      "required": [
+        "models"
+      ],
+      "properties": {
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "provider",
+              "id",
+              "label",
+              "login",
+              "billing",
+              "available",
+              "voices"
+            ],
+            "properties": {
+              "provider": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "x-maxBytes": 128
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "x-maxBytes": 128
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "x-maxBytes": 256,
+                "pattern": "^[^\u0000-\u001f-]*$"
+              },
+              "login": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "x-maxBytes": 256,
+                "pattern": "^[^\u0000-\u001f-]*$"
+              },
+              "billing": {
+                "enum": [
+                  "plan",
+                  "api"
+                ]
+              },
+              "available": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 4096,
+                "x-maxBytes": 4096,
+                "pattern": "^[^\u0000-\u001f-]*$"
+              },
+              "voices": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "x-maxBytes": 128
+                },
+                "maxItems": 32
+              },
+              "defaultVoice": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "x-maxBytes": 128
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 32
+        }
+      },
+      "additionalProperties": false
+    },
+    "host.voice.connect": {
+      "type": "object",
+      "required": [
+        "answer"
+      ],
+      "properties": {
+        "answer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536,
+          "x-maxBytes": 65536
+        }
+      },
+      "additionalProperties": false
+    },
+    "host.voice.route": {
+      "type": "object",
+      "required": [
+        "output"
+      ],
+      "properties": {
+        "output": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "text"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "message"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 16384,
+                    "x-maxBytes": 16384
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "callId",
+                  "name",
+                  "arguments"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "function_call"
+                  },
+                  "callId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "x-maxBytes": 256,
+                    "pattern": "^[^\\s\u0000-\u001f-]+$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "arguments": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 16384,
+                    "x-maxBytes": 16384
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "maxItems": 16
+        }
+      },
+      "additionalProperties": false
+    },
     "processes.read": {
       "type": "object",
       "required": [
@@ -14123,5 +14696,75 @@
     "ui.action",
     "native.events"
   ],
-  "UUID_V7_PATTERN": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+  "UUID_V7_PATTERN": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+  "VOICE_LANGUAGES": [
+    {
+      "id": "ar",
+      "label": "Arabic"
+    },
+    {
+      "id": "bg",
+      "label": "Bulgarian"
+    },
+    {
+      "id": "zh",
+      "label": "Chinese (Mandarin)"
+    },
+    {
+      "id": "nl",
+      "label": "Dutch"
+    },
+    {
+      "id": "en",
+      "label": "English"
+    },
+    {
+      "id": "fr",
+      "label": "French"
+    },
+    {
+      "id": "de",
+      "label": "German"
+    },
+    {
+      "id": "hi",
+      "label": "Hindi"
+    },
+    {
+      "id": "it",
+      "label": "Italian"
+    },
+    {
+      "id": "ja",
+      "label": "Japanese"
+    },
+    {
+      "id": "ko",
+      "label": "Korean"
+    },
+    {
+      "id": "pl",
+      "label": "Polish"
+    },
+    {
+      "id": "pt",
+      "label": "Portuguese"
+    },
+    {
+      "id": "ru",
+      "label": "Russian"
+    },
+    {
+      "id": "es",
+      "label": "Spanish"
+    },
+    {
+      "id": "tr",
+      "label": "Turkish"
+    },
+    {
+      "id": "uk",
+      "label": "Ukrainian"
+    }
+  ]
 }
