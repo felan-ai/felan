@@ -56,6 +56,7 @@ pub enum Outcome {
 }
 
 const BUILTINS: &[(&str, &str)] = &[
+    ("voice", "Start, stop, or set up voice"),
     ("settings", "Open settings menu"),
     ("model", "Select model (opens selector UI)"),
     ("tree", "Navigate session tree (switch branches)"),
@@ -100,6 +101,20 @@ pub fn tui_commands(commands: &[Value]) -> Vec<SlashCommand> {
         .map(|(name, description)| {
             let mut command = SlashCommand::new(*name);
             command.description = Some((*description).into());
+            if *name == "voice" {
+                command.argument_completions = Some(Rc::new(|prefix| {
+                    let options = ["setup", "stop"]
+                        .iter()
+                        .filter(|value| value.starts_with(prefix))
+                        .map(|value| AutocompleteItem {
+                            value: (*value).into(),
+                            label: (*value).into(),
+                            description: None,
+                        })
+                        .collect();
+                    Box::pin(async move { Some(options) })
+                }));
+            }
             if *name == "remote" {
                 command.argument_completions = Some(Rc::new(|prefix| {
                     let options = remote::COMPLETIONS
@@ -138,6 +153,8 @@ pub fn tui_commands(commands: &[Value]) -> Vec<SlashCommand> {
 }
 
 pub struct CommandContext {
+    #[cfg(unix)]
+    pub voice: Option<Rc<crate::voice::TerminalVoice>>,
     pub screen: Rc<DaemonTuiScreen>,
     pub options: TuiSessionOptions,
     pub setup: TerminalSetup,
@@ -244,6 +261,17 @@ impl CommandContext {
                 return Ok(Outcome::Accepted);
             }
             "agents" => return Ok(Outcome::Agents(argument.into())),
+            "voice" => {
+                #[cfg(unix)]
+                let voice = self
+                    .voice
+                    .as_ref()
+                    .ok_or_else(|| error("Voice is unavailable in this client."))?;
+                #[cfg(unix)]
+                return Ok(outcome(voice.submit(dialogs.clone(), argument).await));
+                #[cfg(not(unix))]
+                return Err(error("Voice is unavailable in this client."));
+            }
             "remote" => return Ok(outcome(remote::submit(self, argument).await?)),
             "settings" if argument.is_empty() => {
                 self.settings().await?;

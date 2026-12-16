@@ -1165,6 +1165,7 @@ dependencies = [
 name = "felan-cli"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "felan-acp",
  "felan-client",
  "felan-daemon-bin",
@@ -1173,6 +1174,9 @@ dependencies = [
  "felan-protocol",
  "felan-runtime",
  "felan-tui",
+ "felan-voice-media",
+ "felan-voice-protocol",
+ "felan-voice-runtime",
  "icu_collator",
  "indexmap",
  "nix 0.32.0",
@@ -2252,6 +2256,8 @@ dependencies = [
  "felan-tui-screen",
  "felan-tui-view",
  "felan-tui-widgets",
+ "felan-voice-protocol",
+ "felan-voice-runtime",
  "indexmap",
  "jiff",
  "nix 0.32.0",

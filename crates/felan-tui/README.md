@@ -63,3 +63,30 @@ The runner writes each checkpoint's ANSI bytes, text and comparison result to it
 The tmux runner captures pane text, not the terminal title, color query replies or Herdr reports. It does not configure a daemon build mismatch. The Rust tests check the title, late color callback, mismatch and restart text, and Herdr state decision without starting a client or daemon.
 
 For idle CPU, terminal writes during a stream, and the startup and tool workloads, follow [the client performance README](../../migration/tools/client-perf/README.md). Check the process list before starting either comparison. Run them one at a time.
+
+## Voice
+
+`/voice` starts a call focused on the attached session. `/voice stop` connects only to an existing owner. `/voice setup` selects a model, voice, language, standalone shortcut and update timing. Constructing the adapter does not connect to an owner or intercept keys. Terminal cleanup closes its connection without ending an independent call.
+
+The standalone terminal uses the existing input parser, screen driver and client themes. It forwards focus reports before view input, ignores key repeats, tracks a held shortcut through settings changes, and releases it before terminal cleanup. The main terminal draws a dim voice status line above its footer only when that status is nonempty. Inline dialogs reserve its height.
+
+Record the offline original cases from the repository root with Node 22.23.4. These scripts use the built `original/` checkout and isolated temporary directories. They do not open audio devices or contact a service.
+
+```sh
+node crates/felan-tui/tests/voice-view-record.mjs
+node crates/felan-tui/tests/voice-input-record.mjs
+node crates/felan-tui/tests/terminal-voice-record.mjs
+```
+
+Rust replays the rendered lines, input commands and adapter cases without Node. The input recorder also retains terminal writes, but those full writes are not replayed. Ten recorded setup-dialog paths do not yet have adapter replay tests.
+
+```sh
+export CARGO_TARGET_DIR=/tmp/felan-rust-target/vo8 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_NET_OFFLINE=true CARGO=/opt/homebrew/bin/cargo
+cargo-fmt fmt -p felan-tui -- --check
+cargo-clippy clippy --locked -p felan-tui --all-targets -- -D warnings
+/opt/homebrew/bin/cargo nextest run --locked -p felan-tui --no-fail-fast --test-threads 2
+export FELAN_COMPARE_SLOT=7 FELAN_TUI_RUST_CLIENT=/tmp/felan-rust-target/vo8/release/felan FELAN_TUI_RUST_DAEMON=self
+node migration/tools/tui-compare/run.mjs --clients ts,rust --pair ts,ts --scenario v21-voice-setup-without-login
+```
+
+That scenario opens and cancels setup without a speech-service login. It never starts an owner. Check `/bin/ps` after each run before removing its fixture artifacts.

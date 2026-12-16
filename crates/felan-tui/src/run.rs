@@ -66,8 +66,14 @@ use crate::{
     setup::TerminalSetup,
 };
 
+pub struct VoiceOptions {
+    pub target: felan_voice_runtime::endpoint::ControlTarget,
+    pub launcher: Arc<dyn felan_voice_runtime::control::Launcher>,
+}
+
 #[derive(Default)]
 pub struct TerminalOptions {
+    pub voice: Option<VoiceOptions>,
     pub session: TuiSessionOptions,
     pub initial_message: Option<String>,
     pub initial_draft: String,
@@ -209,6 +215,17 @@ async fn run(
         options.trial,
     );
     let screen = Rc::new(screen);
+    let voice = options.voice.map(|options| {
+        crate::voice::TerminalVoice::new(
+            controller.clone(),
+            options.target,
+            options.launcher,
+            Rc::new({
+                let host = tui.borrow().host();
+                move || host.request_render()
+            }),
+        )
+    });
     let (form_sender, forms) = mpsc::unbounded_channel();
     let signal = CancellationToken::new();
     let context = Rc::new(CommandContext {
@@ -223,6 +240,7 @@ async fn run(
         appearance,
         config_root: options.config_root,
         panel_state: Default::default(),
+        voice,
     });
     if !options.initial_draft.is_empty() {
         screen.set_draft(&options.initial_draft);
@@ -237,6 +255,9 @@ async fn run(
         tui,
         input,
         || {
+            if let Some(voice) = &context.voice {
+                screen.set_voice_status(voice.status_text());
+            }
             if view_dirty.replace(false) {
                 screen.update_view(context.preferences.borrow().values());
             }
@@ -271,6 +292,9 @@ async fn finish(
     let controller = &screen.controller;
     context.signal.cancel();
     context.setup.dispose();
+    if let Some(voice) = &context.voice {
+        voice.close().await;
+    }
     screen
         .dialogs
         .dialogs
@@ -1097,9 +1121,9 @@ async fn wait_for(deadline: Option<Instant>) {
     }
 }
 
-struct ThemedTerminal {
-    terminal: ProcessTerminal,
-    theme: ThemeSource,
+pub(crate) struct ThemedTerminal {
+    pub(crate) terminal: ProcessTerminal,
+    pub(crate) theme: ThemeSource,
 }
 impl Terminal for ThemedTerminal {
     fn start(&mut self) -> io::Result<()> {

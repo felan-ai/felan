@@ -15,6 +15,10 @@ workspace = true
 production-target = ["felan-daemon-bin/production-target"]
 
 [dependencies]
+async-trait.workspace = true
+felan-voice-runtime = { path = "../felan-voice-runtime" }
+felan-voice-media = { path = "../felan-voice-media" }
+felan-voice-protocol = { path = "../felan-voice-protocol" }
 felan-acp = { path = "../felan-acp" }
 felan-client = { path = "../felan-client", features = ["trial"] }
 felan-daemon-bin = { path = "../felan-daemon-bin" }

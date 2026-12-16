@@ -13,10 +13,18 @@ mod settings;
 pub mod setup;
 #[cfg(unix)]
 pub use run::{
-    InstalledBuildProbe, TerminalExit, TerminalOptions, TerminalRelaunch, run_daemon_terminal,
+    InstalledBuildProbe, TerminalExit, TerminalOptions, TerminalRelaunch, VoiceOptions,
+    run_daemon_terminal,
 };
 #[cfg(unix)]
 mod agents;
 mod mermaid;
 mod panels;
 mod terminal_capabilities;
+
+#[cfg(unix)]
+pub mod voice_terminal;
+pub mod voice_view;
+
+#[cfg(unix)]
+pub mod voice;

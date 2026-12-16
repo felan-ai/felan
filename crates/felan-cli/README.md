@@ -4,7 +4,7 @@ This crate builds the `felan` binary. It parses the Felan command line, runs hea
 
 For daemon and client tests, use a fresh, owner-only directory below `/tmp`. Put `HOME` and `FELAN_AGENT_DIR` in that fixture. Pass `--daemon-runtime` to commands that contact the daemon. The runtime directory must contain the `agent` directory before launch. The binary refuses the production daemon. Its savings command reads only the agent directory selected through the isolated environment.
 
-The TUI, ACP serving and ACP login entry points return errors until their crates are wired in. The development build refuses to reinstall the linked checkout. Update checks and installation are offline stubs. The release packaging task must choose how to identify the installed distribution, check releases, and upgrade the executable through the manager that installed it.
+The development build refuses to reinstall the linked checkout. Update checks and installation are offline stubs. The release packaging task must choose how to identify the installed distribution, check releases, and upgrade the executable through the manager that installed it.
 
 ## Installed build identity
 
@@ -52,4 +52,23 @@ Run the comparisons one at a time in the foreground from the checkout root. The 
 ```sh
 node migration/tools/cli-compare/run.mjs compare --client-cmd "$CARGO_TARGET_DIR/release/felan" --daemon ts
 node migration/tools/cli-compare/run.mjs compare --client-cmd "$CARGO_TARGET_DIR/release/felan" --daemon-cmd "$CARGO_TARGET_DIR/release/felan-daemon"
+```
+
+## Voice
+
+`felan voice` runs the standalone terminal or attaches to an existing owner. `--background` runs without a terminal, `--call` starts a call, and `--focus <session-id>` selects a session. `--daemon-runtime <dir>` selects the same isolated daemon as other client commands.
+
+The executable dispatches `--internal-voice-helper` and `--internal-voice-keys` before the ordinary client runtime. Each mode creates its own current-thread runtime. The media crate owns the native key run loop. A detached owner starts this executable through `--internal-voice-owner`, creates a new Unix session before creating its runtime, and runs `voice --background`. Its checked log file and configuration root come from `felan-voice-runtime`.
+
+Voice owners and clients use the CLI version, daemon version, manager package/version and provider digest reported by this build. The identity ends in `-window`. Configuration changes alone do not change it.
+
+On builds without the native helper, the internal helper modes do not exist. The command reports "This build has no voice helper; set FELAN_VOICE_HELPER to an external helper executable." unless that variable names an external helper. This is I-046. The launcher uses the current executable rather than JavaScript's `FELAN_CLI` override, as ADR-051 requires.
+
+Record the voice command cases and check them against the release build from the repository root:
+
+```sh
+export FELAN_COMPARE_SLOT=7
+node migration/tools/cli-compare/run.mjs record --only voice-help --only voice-unknown-option --only voice-mistyped
+node migration/tools/cli-compare/run.mjs compare --client ts --only voice-help --only voice-unknown-option --only voice-mistyped
+node migration/tools/cli-compare/run.mjs compare --client-cmd /tmp/felan-rust-target/vo8/release/felan --daemon ts --only voice-help --only voice-unknown-option --only voice-mistyped
 ```

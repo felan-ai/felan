@@ -12,6 +12,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+felan-voice-protocol = { path = "../felan-voice-protocol" }
+felan-voice-runtime = { path = "../felan-voice-runtime" }
 base64.workspace = true
 felan-client = { path = "../felan-client" }
 felan-json.workspace = true

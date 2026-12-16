@@ -127,6 +127,7 @@ pub struct DaemonTuiScreen {
     transcript: Rc<RefCell<AgentTranscript>>,
     projector: RefCell<TranscriptProjector>,
     transcript_key: RefCell<Option<TranscriptKey>>,
+    voice_status: Rc<RefCell<VoiceStatusLine>>,
     footer: Rc<RefCell<PowerlineFooter>>,
     has_footer: Rc<Cell<bool>>,
     footer_input: RefCell<Option<(Vec<Value>, Value)>>,
@@ -266,6 +267,12 @@ impl DaemonTuiScreen {
         let queue = component_handle(Container::default());
         let activity = component_handle(WorkingIndicator::default());
         let inline = component_handle(Container::default());
+        let frame_width = Rc::new(Cell::new(tui.borrow().terminal().columns()));
+        let voice_status = component_handle(VoiceStatusLine {
+            text: String::new(),
+            theme: theme.clone(),
+            frame_width: frame_width.clone(),
+        });
         let footer = component_handle(PowerlineFooter::default());
         let has_footer = Rc::new(Cell::new(false));
         let rail = component_handle(Rail(editor.clone()));
@@ -308,6 +315,7 @@ impl DaemonTuiScreen {
                         ..Default::default()
                     },
                 ),
+                StackEntry::new(erase_component(&voice_status), fixed.clone()),
                 StackEntry::new(
                     erase_component(&footer),
                     StackEntryOptions {
@@ -344,7 +352,22 @@ impl DaemonTuiScreen {
                     }))
                 }
             }),
-            None,
+            Some(Box::new({
+                let host = tui.borrow().host();
+                let editor = editor.clone();
+                let footer = footer.clone();
+                let voice_status = voice_status.clone();
+                move || {
+                    let width = frame_width.get();
+                    host.terminal_rows()
+                        .saturating_sub(
+                            editor.borrow_mut().render_rail(width).len()
+                                + footer.borrow_mut().render(width).len()
+                                + voice_status.borrow_mut().render(width).len(),
+                        )
+                        .max(1)
+                }
+            })),
         );
         {
             let mut tui = tui.borrow_mut();
@@ -456,6 +479,7 @@ impl DaemonTuiScreen {
                 transcript,
                 projector: RefCell::default(),
                 transcript_key: RefCell::default(),
+                voice_status,
                 footer,
                 has_footer,
                 footer_input: RefCell::default(),
@@ -550,6 +574,10 @@ impl DaemonTuiScreen {
 
     pub(crate) fn activity_deadline(&self) -> Option<Instant> {
         self.activity.borrow().deadline
+    }
+
+    pub(crate) fn set_voice_status(&self, text: String) {
+        self.voice_status.borrow_mut().text = text;
     }
 
     pub(crate) fn clear_footer(&self) {
@@ -1086,4 +1114,23 @@ impl Component for Rail {
         self.0.borrow_mut().render_rail(width)
     }
     fn invalidate(&mut self) {}
+}
+
+struct VoiceStatusLine {
+    text: String,
+    theme: ThemeSource,
+    frame_width: Rc<Cell<usize>>,
+}
+impl Component for VoiceStatusLine {
+    fn render(&mut self, width: usize) -> Lines {
+        self.frame_width.set(width);
+        if self.text.is_empty() || width == 0 {
+            return lines(std::iter::empty::<String>());
+        }
+        let theme = (self.theme)();
+        let text = theme.fg(felan_tui_view::theme::ThemeColor::Dim, &self.text);
+        let text =
+            felan_tui_core::utils::truncate_to_width(&text, width.saturating_sub(2), "…", false);
+        lines([format!(" {text}")])
+    }
 }

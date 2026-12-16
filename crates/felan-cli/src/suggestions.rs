@@ -1,6 +1,6 @@
 pub(crate) const DAEMON_COMMANDS: &[&str] =
     &["status", "start", "foreground", "stop", "restart", "logs"];
-const TOP_LEVEL_COMMANDS: &[&str] = &["daemon", "update", "savings", "acp"];
+const TOP_LEVEL_COMMANDS: &[&str] = &["daemon", "update", "savings", "acp", "voice"];
 
 fn transposed(a: &[u16], b: &[u16]) -> bool {
     a.len() >= 2 && b.len() == a.len() && a[0] == b[1] && a[1] == b[0] && a[2..] == b[2..]
@@ -93,6 +93,11 @@ pub(crate) fn suggest_top_level_command(args: &[String]) -> Option<&'static str>
                 &args[1..],
                 &["--project", "--daily", "--monthly", "--help"],
                 &["--session", "--format"],
+            ),
+            "voice" => has_only_options(
+                &args[1..],
+                &["--background", "--call", "--help", "-h"],
+                &["--focus", "--daemon-runtime"],
             ),
             _ => false,
         }

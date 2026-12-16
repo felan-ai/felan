@@ -8,6 +8,9 @@ mod headless;
 mod savings;
 mod suggestions;
 mod update;
+mod voice;
+pub mod voice_helpers;
+pub mod voice_launcher;
 
 pub use application::{client_options, daemon_target, launch_command};
 pub use cli::{AcpOptions, HeadlessOptions, Mode, TuiOptions};
@@ -31,6 +34,7 @@ pub async fn run_cli(args: &[String]) -> u8 {
             Ok(cli::Invocation::Acp(options)) => run_acp(options).await,
             Ok(cli::Invocation::Daemon(options)) => daemon::run(options).await,
             Ok(cli::Invocation::Savings(options)) => savings::run(options).await,
+            Ok(cli::Invocation::Voice(options)) => voice::run(options).await,
             Ok(cli::Invocation::Update(options)) => update::run(options),
             Err(error) => Err(error),
         }

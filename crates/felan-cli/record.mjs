@@ -31,12 +31,16 @@ try {
       launchHeadless: () => { throw new Error('Recorder does not launch a headless client'); },
       launchAcp: () => { throw new Error('Recorder does not serve ACP'); },
       launchAcpLogin: () => { throw new Error('Recorder does not start ACP login'); },
+      launchVoice: () => { throw new Error('Recorder does not start Voice'); },
       launchDaemon: () => { throw new Error('Recorder does not start a daemon'); },
       update: () => { throw new Error('Recorder does not update'); } });
     return { exit, stdout, stderr };
   }
   record('diagnostics.json', (await run(['--daemon-runtime', runtime, '--diagnostics'])).stdout);
-  const args = [ ['--help'], ['--version', '--junk'], ['--diagnostics'], ['--no-powerline-padding'],
+  const args = [ ['voice', '--help'], ['voice', '-h'], ['voice', '--unknown'],
+    ['voice', '--background', '--background'], ['voice', '--call', '--call'], ['voice', '--focus'],
+    ['voice', '--focus', '-x'], ['voice', '--daemon-runtime', 'relative'], ['voic', '--help'],
+    ['--help'], ['--version', '--junk'], ['--diagnostics'], ['--no-powerline-padding'],
     ['--mode', 'xml'], ['--model', 'test'], ['--session-dir', 'dir'], ['--thinking', 'médium'],
     ['--mode', 'json'], ['--mode', 'text', '--resume'], ['--mode', 'text', '--provider', 'test'],
     ['--mode', 'text', '--powerline-auto-wrap', 'hello'], ['--ask-user-overlay-toggle-key', 'alt++o'],

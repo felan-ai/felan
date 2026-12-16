@@ -19,8 +19,9 @@ import * as v12b from './v12b.mjs';
 import * as v12c from './v12c.mjs';
 import * as v13 from './v13.mjs';
 import * as v19 from './v19.mjs';
+import * as v21 from './v21.mjs';
 
-const later = kind => [v12a, v12b, v12c, v13, v19].flatMap(group => group[kind] ?? []);
+const later = kind => [v12a, v12b, v12c, v13, v19, v21].flatMap(group => group[kind] ?? []);
 const original = [...m1, ...k2, ...k3, ...k5, ...k7, ...k7b, ...startupLogin, ...mermaid, ...shortcuts, ...v8, liveRootHistory, ...later('original')];
 export default original;
 

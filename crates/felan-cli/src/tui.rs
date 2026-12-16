@@ -62,10 +62,22 @@ pub async fn run(options: crate::TuiOptions) -> Result<u8, String> {
     settings.interaction_kinds = TERMINAL_INTERACTION_KINDS.to_vec();
     settings.capabilities = felan_client::ui::GENERIC_UI_CAPABILITIES.to_vec();
     settings.launch = Some(launch);
+    let voice = Some(felan_tui::VoiceOptions {
+        target: felan_voice_runtime::endpoint::ControlTarget::new(
+            config_root
+                .as_ref()
+                .ok_or("Voice needs the client's configuration root.")?,
+            crate::build_identity::voice_build(&probe_target)?,
+        ),
+        launcher: std::sync::Arc::new(crate::voice_launcher::VoiceLauncher {
+            runtime: options.daemon_runtime.clone(),
+        }),
+    });
     let client = SessionClient::new(settings).map_err(|error| error.message)?;
     let result = run_daemon_terminal(
         client,
         TerminalOptions {
+            voice,
             session: TuiSessionOptions {
                 cwd: directory.to_string_lossy().into_owned(),
                 session_id: options.session_id,

@@ -1,0 +1,2409 @@
+[
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "f8",
+    "expected": "f8"
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": " F9 ",
+    "expected": "f9"
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "right-option",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": " Right-Option ",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "ctrl+ctrl+f8",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": " Ctrl+X ",
+    "expected": "ctrl+x"
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "a",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "shift+a",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "space",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "shift+space",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "enter",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "return",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "escape",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "esc",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "ctrl+m",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "ctrl+[",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "ctrl+f8",
+    "expected": "ctrl+f8"
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "alt+f12",
+    "expected": "alt+f12"
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "super+f9",
+    "expected": "super+f9"
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "f13",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "ctrl+shift+f8",
+    "expected": "ctrl+shift+f8"
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "shift+ctrl+f8",
+    "expected": "shift+ctrl+f8"
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "ctrl++",
+    "expected": "ctrl++"
+  },
+  {
+    "kind": "key",
+    "platform": "linux",
+    "input": "ctrl+pageup",
+    "expected": "ctrl+pageup"
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "f8",
+    "expected": "f8"
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": " F9 ",
+    "expected": "f9"
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "right-option",
+    "expected": "right-option"
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": " Right-Option ",
+    "expected": "right-option"
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "ctrl+ctrl+f8",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": " Ctrl+X ",
+    "expected": "ctrl+x"
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "a",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "shift+a",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "space",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "shift+space",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "enter",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "return",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "escape",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "esc",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "ctrl+m",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "ctrl+[",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "ctrl+f8",
+    "expected": "ctrl+f8"
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "alt+f12",
+    "expected": "alt+f12"
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "super+f9",
+    "expected": "super+f9"
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "f13",
+    "expected": null
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "ctrl+shift+f8",
+    "expected": "ctrl+shift+f8"
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "shift+ctrl+f8",
+    "expected": "shift+ctrl+f8"
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "ctrl++",
+    "expected": "ctrl++"
+  },
+  {
+    "kind": "key",
+    "platform": "darwin",
+    "input": "ctrl+pageup",
+    "expected": "ctrl+pageup"
+  },
+  {
+    "kind": "completions",
+    "input": "",
+    "expected": [
+      {
+        "value": "setup",
+        "label": "setup"
+      },
+      {
+        "value": "stop",
+        "label": "stop"
+      }
+    ]
+  },
+  {
+    "kind": "completions",
+    "input": "s",
+    "expected": [
+      {
+        "value": "setup",
+        "label": "setup"
+      },
+      {
+        "value": "stop",
+        "label": "stop"
+      }
+    ]
+  },
+  {
+    "kind": "completions",
+    "input": "st",
+    "expected": [
+      {
+        "value": "stop",
+        "label": "stop"
+      }
+    ]
+  },
+  {
+    "kind": "completions",
+    "input": "se",
+    "expected": [
+      {
+        "value": "setup",
+        "label": "setup"
+      }
+    ]
+  },
+  {
+    "kind": "completions",
+    "input": "stop",
+    "expected": [
+      {
+        "value": "stop",
+        "label": "stop"
+      }
+    ]
+  },
+  {
+    "kind": "completions",
+    "input": "x",
+    "expected": []
+  },
+  {
+    "kind": "status",
+    "input": {
+      "phase": "off",
+      "mode": "idle",
+      "micMuted": true,
+      "sessions": [],
+      "captions": []
+    },
+    "expected": ""
+  },
+  {
+    "kind": "status",
+    "input": {
+      "phase": "connecting",
+      "mode": "call",
+      "micMuted": true,
+      "sessions": [],
+      "captions": []
+    },
+    "expected": "voice · connecting"
+  },
+  {
+    "kind": "status",
+    "input": {
+      "phase": "listening",
+      "mode": "call",
+      "micMuted": true,
+      "sessions": [],
+      "captions": []
+    },
+    "expected": "voice · listening"
+  },
+  {
+    "kind": "status",
+    "input": {
+      "phase": "listening",
+      "mode": "push-to-talk",
+      "micMuted": true,
+      "sessions": [],
+      "captions": []
+    },
+    "expected": "voice · push to talk"
+  },
+  {
+    "kind": "status",
+    "input": {
+      "phase": "speaking",
+      "mode": "call",
+      "micMuted": true,
+      "sessions": [],
+      "captions": []
+    },
+    "expected": "voice · speaking"
+  },
+  {
+    "kind": "status",
+    "input": {
+      "phase": "off",
+      "mode": "idle",
+      "micMuted": true,
+      "sessions": [],
+      "captions": [],
+      "notice": "Session updates waiting. Start voice to hear them."
+    },
+    "expected": ""
+  },
+  {
+    "kind": "status",
+    "input": {
+      "phase": "off",
+      "mode": "idle",
+      "micMuted": true,
+      "sessions": [],
+      "captions": [],
+      "notice": "Right Option needs Accessibility access for your terminal app: System Settings → Privacy & Security → Accessibility."
+    },
+    "expected": "Right Option needs Accessibility access for your terminal app: System Settings → Privacy & Security → Accessibility."
+  },
+  {
+    "kind": "status",
+    "input": {
+      "phase": "off",
+      "mode": "idle",
+      "micMuted": true,
+      "sessions": [],
+      "captions": [],
+      "notice": ""
+    },
+    "expected": ""
+  },
+  {
+    "kind": "status",
+    "input": {
+      "phase": "speaking",
+      "mode": "idle",
+      "micMuted": true,
+      "sessions": [],
+      "captions": [],
+      "notice": "Session updates waiting. Start voice to hear them."
+    },
+    "expected": "voice · speaking"
+  },
+  {
+    "kind": "adapter",
+    "name": "unsupported",
+    "input": {
+      "name": "unsupported",
+      "argument": "setup",
+      "supported": false
+    },
+    "expected": {
+      "accepted": false,
+      "statusText": "",
+      "calls": [
+        [
+          "notice",
+          "This Felan daemon has no voice support. Update Felan."
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "usage",
+    "input": {
+      "name": "usage",
+      "argument": "invalid"
+    },
+    "expected": {
+      "accepted": false,
+      "statusText": "",
+      "calls": [
+        [
+          "notice",
+          "Usage: /voice [setup|stop]"
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "no-call",
+    "input": {
+      "name": "no-call",
+      "argument": "stop"
+    },
+    "expected": {
+      "accepted": false,
+      "statusText": "",
+      "calls": [
+        [
+          "connect",
+          {
+            "agentDir": "/fixture",
+            "timeoutMs": 200
+          }
+        ],
+        [
+          "notice",
+          "No voice call is running."
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "stop-call",
+    "input": {
+      "name": "stop-call",
+      "argument": "stop",
+      "connected": {
+        "phase": "speaking",
+        "mode": "call"
+      }
+    },
+    "expected": {
+      "accepted": true,
+      "statusText": "voice · speaking",
+      "calls": [
+        [
+          "connect",
+          {
+            "agentDir": "/fixture",
+            "timeoutMs": 200
+          }
+        ],
+        [
+          "render"
+        ],
+        [
+          "dispatch",
+          {
+            "type": "call.end"
+          }
+        ],
+        [
+          "close"
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "start-with-available-model",
+    "input": {
+      "name": "start-with-available-model",
+      "argument": ""
+    },
+    "expected": {
+      "accepted": true,
+      "statusText": "",
+      "calls": [
+        [
+          "perform",
+          "config.get",
+          {
+            "scope": "global"
+          }
+        ],
+        [
+          "perform",
+          "host.voice.models",
+          {}
+        ],
+        [
+          "ensure",
+          {
+            "agentDir": "/fixture"
+          }
+        ],
+        [
+          "dispatch",
+          {
+            "type": "focus",
+            "session": "session"
+          }
+        ],
+        [
+          "dispatch",
+          {
+            "type": "call.start"
+          }
+        ],
+        [
+          "close"
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "start-with-saved-model",
+    "input": {
+      "name": "start-with-saved-model",
+      "argument": "",
+      "config": {
+        "model": "openai-codex/gpt-live-1.1-codex",
+        "key": "f8"
+      }
+    },
+    "expected": {
+      "accepted": true,
+      "statusText": "",
+      "calls": [
+        [
+          "perform",
+          "config.get",
+          {
+            "scope": "global"
+          }
+        ],
+        [
+          "ensure",
+          {
+            "agentDir": "/fixture"
+          }
+        ],
+        [
+          "dispatch",
+          {
+            "type": "focus",
+            "session": "session"
+          }
+        ],
+        [
+          "dispatch",
+          {
+            "type": "call.start"
+          }
+        ],
+        [
+          "close"
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "no-session",
+    "input": {
+      "name": "no-session",
+      "argument": "",
+      "session": null
+    },
+    "expected": {
+      "accepted": false,
+      "statusText": "",
+      "calls": [
+        [
+          "perform",
+          "config.get",
+          {
+            "scope": "global"
+          }
+        ],
+        [
+          "perform",
+          "host.voice.models",
+          {}
+        ],
+        [
+          "notice",
+          "No session is attached. Use /new or /sessions."
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "no-models",
+    "input": {
+      "name": "no-models",
+      "argument": "setup",
+      "models": []
+    },
+    "expected": {
+      "accepted": false,
+      "statusText": "",
+      "calls": [
+        [
+          "perform",
+          "host.voice.models",
+          {}
+        ],
+        [
+          "notice",
+          "No voice models are available."
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "setup-defaults",
+    "input": {
+      "name": "setup-defaults",
+      "argument": "setup",
+      "selections": [
+        "openai-codex/gpt-live-1.1-codex",
+        "",
+        "",
+        "f8",
+        "immediate"
+      ]
+    },
+    "expected": {
+      "accepted": true,
+      "statusText": "",
+      "calls": [
+        [
+          "perform",
+          "host.voice.models",
+          {}
+        ],
+        [
+          "perform",
+          "config.get",
+          {
+            "scope": "global"
+          }
+        ],
+        [
+          "select",
+          "Voice setup",
+          [
+            {
+              "value": "openai-codex/gpt-live-1.1-codex",
+              "label": "GPT-Live · gpt-live-1.1-codex — Codex · ChatGPT login · signed in · plan usage"
+            }
+          ],
+          {}
+        ],
+        [
+          "select",
+          "Voice",
+          [
+            {
+              "value": "",
+              "label": "Provider default"
+            },
+            {
+              "value": "cove",
+              "label": "cove"
+            },
+            {
+              "value": "ash",
+              "label": "ash"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ],
+        [
+          "select",
+          "Language",
+          [
+            {
+              "value": "",
+              "label": "Auto (match the language I speak)"
+            },
+            {
+              "value": "ar",
+              "label": "Arabic"
+            },
+            {
+              "value": "bg",
+              "label": "Bulgarian"
+            },
+            {
+              "value": "zh",
+              "label": "Chinese (Mandarin)"
+            },
+            {
+              "value": "nl",
+              "label": "Dutch"
+            },
+            {
+              "value": "en",
+              "label": "English"
+            },
+            {
+              "value": "fr",
+              "label": "French"
+            },
+            {
+              "value": "de",
+              "label": "German"
+            },
+            {
+              "value": "hi",
+              "label": "Hindi"
+            },
+            {
+              "value": "it",
+              "label": "Italian"
+            },
+            {
+              "value": "ja",
+              "label": "Japanese"
+            },
+            {
+              "value": "ko",
+              "label": "Korean"
+            },
+            {
+              "value": "pl",
+              "label": "Polish"
+            },
+            {
+              "value": "pt",
+              "label": "Portuguese"
+            },
+            {
+              "value": "ru",
+              "label": "Russian"
+            },
+            {
+              "value": "es",
+              "label": "Spanish"
+            },
+            {
+              "value": "tr",
+              "label": "Turkish"
+            },
+            {
+              "value": "uk",
+              "label": "Ukrainian"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ],
+        [
+          "select",
+          "Voice key (felan voice)",
+          [
+            {
+              "value": "f8",
+              "label": "F8 (default)"
+            },
+            {
+              "value": "f9",
+              "label": "F9"
+            },
+            {
+              "value": "f10",
+              "label": "F10"
+            },
+            {
+              "value": "f12",
+              "label": "F12"
+            },
+            {
+              "value": "custom",
+              "label": "Custom…"
+            }
+          ],
+          {
+            "initialValue": "f8"
+          }
+        ],
+        [
+          "select",
+          "Session updates",
+          [
+            {
+              "value": "immediate",
+              "label": "Speak right away (default)"
+            },
+            {
+              "value": "after-you-speak",
+              "label": "Wait until I next speak"
+            }
+          ],
+          {
+            "initialValue": "immediate"
+          }
+        ],
+        [
+          "connect",
+          {
+            "agentDir": "/fixture",
+            "timeoutMs": 200
+          }
+        ],
+        [
+          "perform",
+          "config.set",
+          {
+            "scope": "global",
+            "values": {
+              "voice": {
+                "model": "openai-codex/gpt-live-1.1-codex",
+                "key": "f8",
+                "updates": "immediate"
+              }
+            }
+          }
+        ],
+        [
+          "notice",
+          "Voice settings saved."
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "setup-custom-invalid",
+    "input": {
+      "name": "setup-custom-invalid",
+      "argument": "setup",
+      "selections": [
+        "openai-codex/gpt-live-1.1-codex",
+        "",
+        "",
+        "custom",
+        "immediate"
+      ],
+      "inputs": [
+        "ctrl+ctrl+f8",
+        " Ctrl+X "
+      ]
+    },
+    "expected": {
+      "accepted": true,
+      "statusText": "",
+      "calls": [
+        [
+          "perform",
+          "host.voice.models",
+          {}
+        ],
+        [
+          "perform",
+          "config.get",
+          {
+            "scope": "global"
+          }
+        ],
+        [
+          "select",
+          "Voice setup",
+          [
+            {
+              "value": "openai-codex/gpt-live-1.1-codex",
+              "label": "GPT-Live · gpt-live-1.1-codex — Codex · ChatGPT login · signed in · plan usage"
+            }
+          ],
+          {}
+        ],
+        [
+          "select",
+          "Voice",
+          [
+            {
+              "value": "",
+              "label": "Provider default"
+            },
+            {
+              "value": "cove",
+              "label": "cove"
+            },
+            {
+              "value": "ash",
+              "label": "ash"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ],
+        [
+          "select",
+          "Language",
+          [
+            {
+              "value": "",
+              "label": "Auto (match the language I speak)"
+            },
+            {
+              "value": "ar",
+              "label": "Arabic"
+            },
+            {
+              "value": "bg",
+              "label": "Bulgarian"
+            },
+            {
+              "value": "zh",
+              "label": "Chinese (Mandarin)"
+            },
+            {
+              "value": "nl",
+              "label": "Dutch"
+            },
+            {
+              "value": "en",
+              "label": "English"
+            },
+            {
+              "value": "fr",
+              "label": "French"
+            },
+            {
+              "value": "de",
+              "label": "German"
+            },
+            {
+              "value": "hi",
+              "label": "Hindi"
+            },
+            {
+              "value": "it",
+              "label": "Italian"
+            },
+            {
+              "value": "ja",
+              "label": "Japanese"
+            },
+            {
+              "value": "ko",
+              "label": "Korean"
+            },
+            {
+              "value": "pl",
+              "label": "Polish"
+            },
+            {
+              "value": "pt",
+              "label": "Portuguese"
+            },
+            {
+              "value": "ru",
+              "label": "Russian"
+            },
+            {
+              "value": "es",
+              "label": "Spanish"
+            },
+            {
+              "value": "tr",
+              "label": "Turkish"
+            },
+            {
+              "value": "uk",
+              "label": "Ukrainian"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ],
+        [
+          "select",
+          "Voice key (felan voice)",
+          [
+            {
+              "value": "f8",
+              "label": "F8 (default)"
+            },
+            {
+              "value": "f9",
+              "label": "F9"
+            },
+            {
+              "value": "f10",
+              "label": "F10"
+            },
+            {
+              "value": "f12",
+              "label": "F12"
+            },
+            {
+              "value": "custom",
+              "label": "Custom…"
+            }
+          ],
+          {
+            "initialValue": "f8"
+          }
+        ],
+        [
+          "input",
+          "Voice shortcut (felan voice)",
+          "",
+          {
+            "placeholder": "Example: ctrl+f8"
+          }
+        ],
+        [
+          "input",
+          "Choose a valid shortcut that is not a typing key, Enter, or Esc.",
+          "ctrl+ctrl+f8",
+          {
+            "placeholder": "Example: ctrl+f8"
+          }
+        ],
+        [
+          "select",
+          "Session updates",
+          [
+            {
+              "value": "immediate",
+              "label": "Speak right away (default)"
+            },
+            {
+              "value": "after-you-speak",
+              "label": "Wait until I next speak"
+            }
+          ],
+          {
+            "initialValue": "immediate"
+          }
+        ],
+        [
+          "connect",
+          {
+            "agentDir": "/fixture",
+            "timeoutMs": 200
+          }
+        ],
+        [
+          "perform",
+          "config.set",
+          {
+            "scope": "global",
+            "values": {
+              "voice": {
+                "model": "openai-codex/gpt-live-1.1-codex",
+                "key": "ctrl+x",
+                "updates": "immediate"
+              }
+            }
+          }
+        ],
+        [
+          "notice",
+          "Voice settings saved."
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "setup-next-call",
+    "input": {
+      "name": "setup-next-call",
+      "argument": "setup",
+      "connected": {
+        "phase": "listening",
+        "mode": "call"
+      },
+      "selections": [
+        "openai-codex/gpt-live-1.1-codex",
+        "ash",
+        "bg",
+        "f8",
+        "after-you-speak"
+      ],
+      "confirm": true
+    },
+    "expected": {
+      "accepted": true,
+      "statusText": "voice · listening",
+      "calls": [
+        [
+          "perform",
+          "host.voice.models",
+          {}
+        ],
+        [
+          "perform",
+          "config.get",
+          {
+            "scope": "global"
+          }
+        ],
+        [
+          "select",
+          "Voice setup",
+          [
+            {
+              "value": "openai-codex/gpt-live-1.1-codex",
+              "label": "GPT-Live · gpt-live-1.1-codex — Codex · ChatGPT login · signed in · plan usage"
+            }
+          ],
+          {}
+        ],
+        [
+          "select",
+          "Voice",
+          [
+            {
+              "value": "",
+              "label": "Provider default"
+            },
+            {
+              "value": "cove",
+              "label": "cove"
+            },
+            {
+              "value": "ash",
+              "label": "ash"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ],
+        [
+          "select",
+          "Language",
+          [
+            {
+              "value": "",
+              "label": "Auto (match the language I speak)"
+            },
+            {
+              "value": "ar",
+              "label": "Arabic"
+            },
+            {
+              "value": "bg",
+              "label": "Bulgarian"
+            },
+            {
+              "value": "zh",
+              "label": "Chinese (Mandarin)"
+            },
+            {
+              "value": "nl",
+              "label": "Dutch"
+            },
+            {
+              "value": "en",
+              "label": "English"
+            },
+            {
+              "value": "fr",
+              "label": "French"
+            },
+            {
+              "value": "de",
+              "label": "German"
+            },
+            {
+              "value": "hi",
+              "label": "Hindi"
+            },
+            {
+              "value": "it",
+              "label": "Italian"
+            },
+            {
+              "value": "ja",
+              "label": "Japanese"
+            },
+            {
+              "value": "ko",
+              "label": "Korean"
+            },
+            {
+              "value": "pl",
+              "label": "Polish"
+            },
+            {
+              "value": "pt",
+              "label": "Portuguese"
+            },
+            {
+              "value": "ru",
+              "label": "Russian"
+            },
+            {
+              "value": "es",
+              "label": "Spanish"
+            },
+            {
+              "value": "tr",
+              "label": "Turkish"
+            },
+            {
+              "value": "uk",
+              "label": "Ukrainian"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ],
+        [
+          "select",
+          "Voice key (felan voice)",
+          [
+            {
+              "value": "f8",
+              "label": "F8 (default)"
+            },
+            {
+              "value": "f9",
+              "label": "F9"
+            },
+            {
+              "value": "f10",
+              "label": "F10"
+            },
+            {
+              "value": "f12",
+              "label": "F12"
+            },
+            {
+              "value": "custom",
+              "label": "Custom…"
+            }
+          ],
+          {
+            "initialValue": "f8"
+          }
+        ],
+        [
+          "select",
+          "Session updates",
+          [
+            {
+              "value": "immediate",
+              "label": "Speak right away (default)"
+            },
+            {
+              "value": "after-you-speak",
+              "label": "Wait until I next speak"
+            }
+          ],
+          {
+            "initialValue": "immediate"
+          }
+        ],
+        [
+          "connect",
+          {
+            "agentDir": "/fixture",
+            "timeoutMs": 200
+          }
+        ],
+        [
+          "render"
+        ],
+        [
+          "confirm",
+          "Save voice settings?",
+          "Changes apply to the next call."
+        ],
+        [
+          "perform",
+          "config.set",
+          {
+            "scope": "global",
+            "values": {
+              "voice": {
+                "model": "openai-codex/gpt-live-1.1-codex",
+                "voice": "ash",
+                "language": "bg",
+                "key": "f8",
+                "updates": "after-you-speak"
+              }
+            }
+          }
+        ],
+        [
+          "notice",
+          "Voice settings saved for the next call."
+        ],
+        [
+          "close"
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "setup-cancel-next-call",
+    "input": {
+      "name": "setup-cancel-next-call",
+      "argument": "setup",
+      "connected": {
+        "phase": "listening",
+        "mode": "call"
+      },
+      "selections": [
+        "openai-codex/gpt-live-1.1-codex",
+        "ash",
+        "bg",
+        "f8",
+        "after-you-speak"
+      ],
+      "confirm": false
+    },
+    "expected": {
+      "accepted": false,
+      "statusText": "voice · listening",
+      "calls": [
+        [
+          "perform",
+          "host.voice.models",
+          {}
+        ],
+        [
+          "perform",
+          "config.get",
+          {
+            "scope": "global"
+          }
+        ],
+        [
+          "select",
+          "Voice setup",
+          [
+            {
+              "value": "openai-codex/gpt-live-1.1-codex",
+              "label": "GPT-Live · gpt-live-1.1-codex — Codex · ChatGPT login · signed in · plan usage"
+            }
+          ],
+          {}
+        ],
+        [
+          "select",
+          "Voice",
+          [
+            {
+              "value": "",
+              "label": "Provider default"
+            },
+            {
+              "value": "cove",
+              "label": "cove"
+            },
+            {
+              "value": "ash",
+              "label": "ash"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ],
+        [
+          "select",
+          "Language",
+          [
+            {
+              "value": "",
+              "label": "Auto (match the language I speak)"
+            },
+            {
+              "value": "ar",
+              "label": "Arabic"
+            },
+            {
+              "value": "bg",
+              "label": "Bulgarian"
+            },
+            {
+              "value": "zh",
+              "label": "Chinese (Mandarin)"
+            },
+            {
+              "value": "nl",
+              "label": "Dutch"
+            },
+            {
+              "value": "en",
+              "label": "English"
+            },
+            {
+              "value": "fr",
+              "label": "French"
+            },
+            {
+              "value": "de",
+              "label": "German"
+            },
+            {
+              "value": "hi",
+              "label": "Hindi"
+            },
+            {
+              "value": "it",
+              "label": "Italian"
+            },
+            {
+              "value": "ja",
+              "label": "Japanese"
+            },
+            {
+              "value": "ko",
+              "label": "Korean"
+            },
+            {
+              "value": "pl",
+              "label": "Polish"
+            },
+            {
+              "value": "pt",
+              "label": "Portuguese"
+            },
+            {
+              "value": "ru",
+              "label": "Russian"
+            },
+            {
+              "value": "es",
+              "label": "Spanish"
+            },
+            {
+              "value": "tr",
+              "label": "Turkish"
+            },
+            {
+              "value": "uk",
+              "label": "Ukrainian"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ],
+        [
+          "select",
+          "Voice key (felan voice)",
+          [
+            {
+              "value": "f8",
+              "label": "F8 (default)"
+            },
+            {
+              "value": "f9",
+              "label": "F9"
+            },
+            {
+              "value": "f10",
+              "label": "F10"
+            },
+            {
+              "value": "f12",
+              "label": "F12"
+            },
+            {
+              "value": "custom",
+              "label": "Custom…"
+            }
+          ],
+          {
+            "initialValue": "f8"
+          }
+        ],
+        [
+          "select",
+          "Session updates",
+          [
+            {
+              "value": "immediate",
+              "label": "Speak right away (default)"
+            },
+            {
+              "value": "after-you-speak",
+              "label": "Wait until I next speak"
+            }
+          ],
+          {
+            "initialValue": "immediate"
+          }
+        ],
+        [
+          "connect",
+          {
+            "agentDir": "/fixture",
+            "timeoutMs": 200
+          }
+        ],
+        [
+          "render"
+        ],
+        [
+          "confirm",
+          "Save voice settings?",
+          "Changes apply to the next call."
+        ],
+        [
+          "close"
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "cancel-0",
+    "input": {
+      "name": "cancel-0",
+      "argument": "setup",
+      "selections": []
+    },
+    "expected": {
+      "accepted": false,
+      "statusText": "",
+      "calls": [
+        [
+          "perform",
+          "host.voice.models",
+          {}
+        ],
+        [
+          "perform",
+          "config.get",
+          {
+            "scope": "global"
+          }
+        ],
+        [
+          "select",
+          "Voice setup",
+          [
+            {
+              "value": "openai-codex/gpt-live-1.1-codex",
+              "label": "GPT-Live · gpt-live-1.1-codex — Codex · ChatGPT login · signed in · plan usage"
+            }
+          ],
+          {}
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "cancel-1",
+    "input": {
+      "name": "cancel-1",
+      "argument": "setup",
+      "selections": [
+        "openai-codex/gpt-live-1.1-codex"
+      ]
+    },
+    "expected": {
+      "accepted": false,
+      "statusText": "",
+      "calls": [
+        [
+          "perform",
+          "host.voice.models",
+          {}
+        ],
+        [
+          "perform",
+          "config.get",
+          {
+            "scope": "global"
+          }
+        ],
+        [
+          "select",
+          "Voice setup",
+          [
+            {
+              "value": "openai-codex/gpt-live-1.1-codex",
+              "label": "GPT-Live · gpt-live-1.1-codex — Codex · ChatGPT login · signed in · plan usage"
+            }
+          ],
+          {}
+        ],
+        [
+          "select",
+          "Voice",
+          [
+            {
+              "value": "",
+              "label": "Provider default"
+            },
+            {
+              "value": "cove",
+              "label": "cove"
+            },
+            {
+              "value": "ash",
+              "label": "ash"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "cancel-2",
+    "input": {
+      "name": "cancel-2",
+      "argument": "setup",
+      "selections": [
+        "openai-codex/gpt-live-1.1-codex",
+        "ash"
+      ]
+    },
+    "expected": {
+      "accepted": false,
+      "statusText": "",
+      "calls": [
+        [
+          "perform",
+          "host.voice.models",
+          {}
+        ],
+        [
+          "perform",
+          "config.get",
+          {
+            "scope": "global"
+          }
+        ],
+        [
+          "select",
+          "Voice setup",
+          [
+            {
+              "value": "openai-codex/gpt-live-1.1-codex",
+              "label": "GPT-Live · gpt-live-1.1-codex — Codex · ChatGPT login · signed in · plan usage"
+            }
+          ],
+          {}
+        ],
+        [
+          "select",
+          "Voice",
+          [
+            {
+              "value": "",
+              "label": "Provider default"
+            },
+            {
+              "value": "cove",
+              "label": "cove"
+            },
+            {
+              "value": "ash",
+              "label": "ash"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ],
+        [
+          "select",
+          "Language",
+          [
+            {
+              "value": "",
+              "label": "Auto (match the language I speak)"
+            },
+            {
+              "value": "ar",
+              "label": "Arabic"
+            },
+            {
+              "value": "bg",
+              "label": "Bulgarian"
+            },
+            {
+              "value": "zh",
+              "label": "Chinese (Mandarin)"
+            },
+            {
+              "value": "nl",
+              "label": "Dutch"
+            },
+            {
+              "value": "en",
+              "label": "English"
+            },
+            {
+              "value": "fr",
+              "label": "French"
+            },
+            {
+              "value": "de",
+              "label": "German"
+            },
+            {
+              "value": "hi",
+              "label": "Hindi"
+            },
+            {
+              "value": "it",
+              "label": "Italian"
+            },
+            {
+              "value": "ja",
+              "label": "Japanese"
+            },
+            {
+              "value": "ko",
+              "label": "Korean"
+            },
+            {
+              "value": "pl",
+              "label": "Polish"
+            },
+            {
+              "value": "pt",
+              "label": "Portuguese"
+            },
+            {
+              "value": "ru",
+              "label": "Russian"
+            },
+            {
+              "value": "es",
+              "label": "Spanish"
+            },
+            {
+              "value": "tr",
+              "label": "Turkish"
+            },
+            {
+              "value": "uk",
+              "label": "Ukrainian"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "cancel-3",
+    "input": {
+      "name": "cancel-3",
+      "argument": "setup",
+      "selections": [
+        "openai-codex/gpt-live-1.1-codex",
+        "ash",
+        "bg"
+      ]
+    },
+    "expected": {
+      "accepted": false,
+      "statusText": "",
+      "calls": [
+        [
+          "perform",
+          "host.voice.models",
+          {}
+        ],
+        [
+          "perform",
+          "config.get",
+          {
+            "scope": "global"
+          }
+        ],
+        [
+          "select",
+          "Voice setup",
+          [
+            {
+              "value": "openai-codex/gpt-live-1.1-codex",
+              "label": "GPT-Live · gpt-live-1.1-codex — Codex · ChatGPT login · signed in · plan usage"
+            }
+          ],
+          {}
+        ],
+        [
+          "select",
+          "Voice",
+          [
+            {
+              "value": "",
+              "label": "Provider default"
+            },
+            {
+              "value": "cove",
+              "label": "cove"
+            },
+            {
+              "value": "ash",
+              "label": "ash"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ],
+        [
+          "select",
+          "Language",
+          [
+            {
+              "value": "",
+              "label": "Auto (match the language I speak)"
+            },
+            {
+              "value": "ar",
+              "label": "Arabic"
+            },
+            {
+              "value": "bg",
+              "label": "Bulgarian"
+            },
+            {
+              "value": "zh",
+              "label": "Chinese (Mandarin)"
+            },
+            {
+              "value": "nl",
+              "label": "Dutch"
+            },
+            {
+              "value": "en",
+              "label": "English"
+            },
+            {
+              "value": "fr",
+              "label": "French"
+            },
+            {
+              "value": "de",
+              "label": "German"
+            },
+            {
+              "value": "hi",
+              "label": "Hindi"
+            },
+            {
+              "value": "it",
+              "label": "Italian"
+            },
+            {
+              "value": "ja",
+              "label": "Japanese"
+            },
+            {
+              "value": "ko",
+              "label": "Korean"
+            },
+            {
+              "value": "pl",
+              "label": "Polish"
+            },
+            {
+              "value": "pt",
+              "label": "Portuguese"
+            },
+            {
+              "value": "ru",
+              "label": "Russian"
+            },
+            {
+              "value": "es",
+              "label": "Spanish"
+            },
+            {
+              "value": "tr",
+              "label": "Turkish"
+            },
+            {
+              "value": "uk",
+              "label": "Ukrainian"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ],
+        [
+          "select",
+          "Voice key (felan voice)",
+          [
+            {
+              "value": "f8",
+              "label": "F8 (default)"
+            },
+            {
+              "value": "f9",
+              "label": "F9"
+            },
+            {
+              "value": "f10",
+              "label": "F10"
+            },
+            {
+              "value": "f12",
+              "label": "F12"
+            },
+            {
+              "value": "custom",
+              "label": "Custom…"
+            }
+          ],
+          {
+            "initialValue": "f8"
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "cancel-4",
+    "input": {
+      "name": "cancel-4",
+      "argument": "setup",
+      "selections": [
+        "openai-codex/gpt-live-1.1-codex",
+        "ash",
+        "bg",
+        "custom"
+      ]
+    },
+    "expected": {
+      "accepted": false,
+      "statusText": "",
+      "calls": [
+        [
+          "perform",
+          "host.voice.models",
+          {}
+        ],
+        [
+          "perform",
+          "config.get",
+          {
+            "scope": "global"
+          }
+        ],
+        [
+          "select",
+          "Voice setup",
+          [
+            {
+              "value": "openai-codex/gpt-live-1.1-codex",
+              "label": "GPT-Live · gpt-live-1.1-codex — Codex · ChatGPT login · signed in · plan usage"
+            }
+          ],
+          {}
+        ],
+        [
+          "select",
+          "Voice",
+          [
+            {
+              "value": "",
+              "label": "Provider default"
+            },
+            {
+              "value": "cove",
+              "label": "cove"
+            },
+            {
+              "value": "ash",
+              "label": "ash"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ],
+        [
+          "select",
+          "Language",
+          [
+            {
+              "value": "",
+              "label": "Auto (match the language I speak)"
+            },
+            {
+              "value": "ar",
+              "label": "Arabic"
+            },
+            {
+              "value": "bg",
+              "label": "Bulgarian"
+            },
+            {
+              "value": "zh",
+              "label": "Chinese (Mandarin)"
+            },
+            {
+              "value": "nl",
+              "label": "Dutch"
+            },
+            {
+              "value": "en",
+              "label": "English"
+            },
+            {
+              "value": "fr",
+              "label": "French"
+            },
+            {
+              "value": "de",
+              "label": "German"
+            },
+            {
+              "value": "hi",
+              "label": "Hindi"
+            },
+            {
+              "value": "it",
+              "label": "Italian"
+            },
+            {
+              "value": "ja",
+              "label": "Japanese"
+            },
+            {
+              "value": "ko",
+              "label": "Korean"
+            },
+            {
+              "value": "pl",
+              "label": "Polish"
+            },
+            {
+              "value": "pt",
+              "label": "Portuguese"
+            },
+            {
+              "value": "ru",
+              "label": "Russian"
+            },
+            {
+              "value": "es",
+              "label": "Spanish"
+            },
+            {
+              "value": "tr",
+              "label": "Turkish"
+            },
+            {
+              "value": "uk",
+              "label": "Ukrainian"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ],
+        [
+          "select",
+          "Voice key (felan voice)",
+          [
+            {
+              "value": "f8",
+              "label": "F8 (default)"
+            },
+            {
+              "value": "f9",
+              "label": "F9"
+            },
+            {
+              "value": "f10",
+              "label": "F10"
+            },
+            {
+              "value": "f12",
+              "label": "F12"
+            },
+            {
+              "value": "custom",
+              "label": "Custom…"
+            }
+          ],
+          {
+            "initialValue": "f8"
+          }
+        ],
+        [
+          "input",
+          "Voice shortcut (felan voice)",
+          "",
+          {
+            "placeholder": "Example: ctrl+f8"
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "kind": "adapter",
+    "name": "cancel-5",
+    "input": {
+      "name": "cancel-5",
+      "argument": "setup",
+      "selections": [
+        "openai-codex/gpt-live-1.1-codex",
+        "ash",
+        "bg",
+        "f8"
+      ]
+    },
+    "expected": {
+      "accepted": false,
+      "statusText": "",
+      "calls": [
+        [
+          "perform",
+          "host.voice.models",
+          {}
+        ],
+        [
+          "perform",
+          "config.get",
+          {
+            "scope": "global"
+          }
+        ],
+        [
+          "select",
+          "Voice setup",
+          [
+            {
+              "value": "openai-codex/gpt-live-1.1-codex",
+              "label": "GPT-Live · gpt-live-1.1-codex — Codex · ChatGPT login · signed in · plan usage"
+            }
+          ],
+          {}
+        ],
+        [
+          "select",
+          "Voice",
+          [
+            {
+              "value": "",
+              "label": "Provider default"
+            },
+            {
+              "value": "cove",
+              "label": "cove"
+            },
+            {
+              "value": "ash",
+              "label": "ash"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ],
+        [
+          "select",
+          "Language",
+          [
+            {
+              "value": "",
+              "label": "Auto (match the language I speak)"
+            },
+            {
+              "value": "ar",
+              "label": "Arabic"
+            },
+            {
+              "value": "bg",
+              "label": "Bulgarian"
+            },
+            {
+              "value": "zh",
+              "label": "Chinese (Mandarin)"
+            },
+            {
+              "value": "nl",
+              "label": "Dutch"
+            },
+            {
+              "value": "en",
+              "label": "English"
+            },
+            {
+              "value": "fr",
+              "label": "French"
+            },
+            {
+              "value": "de",
+              "label": "German"
+            },
+            {
+              "value": "hi",
+              "label": "Hindi"
+            },
+            {
+              "value": "it",
+              "label": "Italian"
+            },
+            {
+              "value": "ja",
+              "label": "Japanese"
+            },
+            {
+              "value": "ko",
+              "label": "Korean"
+            },
+            {
+              "value": "pl",
+              "label": "Polish"
+            },
+            {
+              "value": "pt",
+              "label": "Portuguese"
+            },
+            {
+              "value": "ru",
+              "label": "Russian"
+            },
+            {
+              "value": "es",
+              "label": "Spanish"
+            },
+            {
+              "value": "tr",
+              "label": "Turkish"
+            },
+            {
+              "value": "uk",
+              "label": "Ukrainian"
+            }
+          ],
+          {
+            "initialValue": ""
+          }
+        ],
+        [
+          "select",
+          "Voice key (felan voice)",
+          [
+            {
+              "value": "f8",
+              "label": "F8 (default)"
+            },
+            {
+              "value": "f9",
+              "label": "F9"
+            },
+            {
+              "value": "f10",
+              "label": "F10"
+            },
+            {
+              "value": "f12",
+              "label": "F12"
+            },
+            {
+              "value": "custom",
+              "label": "Custom…"
+            }
+          ],
+          {
+            "initialValue": "f8"
+          }
+        ],
+        [
+          "select",
+          "Session updates",
+          [
+            {
+              "value": "immediate",
+              "label": "Speak right away (default)"
+            },
+            {
+              "value": "after-you-speak",
+              "label": "Wait until I next speak"
+            }
+          ],
+          {
+            "initialValue": "immediate"
+          }
+        ]
+      ]
+    }
+  }
+]

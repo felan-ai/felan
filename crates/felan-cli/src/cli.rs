@@ -55,6 +55,7 @@ pub(crate) enum Invocation {
     Daemon(daemon::Options),
     Savings(savings::Options),
     Update(update::Options),
+    Voice(crate::voice::Options),
 }
 
 pub(crate) fn parse(args: &[String]) -> Result<Invocation, String> {
@@ -71,6 +72,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Invocation, String> {
         Some("daemon") => return daemon::parse(&args[1..]),
         Some("savings") => return savings::parse(&args[1..]),
         Some("update") => return update::parse(&args[1..]),
+        Some("voice") => return crate::voice::parse(&args[1..]),
         Some("acp") => return parse_acp(&args[1..]),
         Some("login")
             if std::env::var_os(felan_client::application::TRIAL_HOME_ENV).is_some()

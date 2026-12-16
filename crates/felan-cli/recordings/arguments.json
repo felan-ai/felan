@@ -1,6 +1,110 @@
 [
   {
     "args": [
+      "voice",
+      "--help"
+    ],
+    "exit": 0,
+    "stdout": [
+      "Usage: felan voice [--background] [--call] [--focus <session-id>]"
+    ],
+    "stderr": []
+  },
+  {
+    "args": [
+      "voice",
+      "-h"
+    ],
+    "exit": 0,
+    "stdout": [
+      "Usage: felan voice [--background] [--call] [--focus <session-id>]"
+    ],
+    "stderr": []
+  },
+  {
+    "args": [
+      "voice",
+      "--unknown"
+    ],
+    "exit": 1,
+    "stdout": [],
+    "stderr": [
+      "Usage: felan voice [--background] [--call] [--focus <session-id>]"
+    ]
+  },
+  {
+    "args": [
+      "voice",
+      "--background",
+      "--background"
+    ],
+    "exit": 1,
+    "stdout": [],
+    "stderr": [
+      "Usage: felan voice [--background] [--call] [--focus <session-id>]"
+    ]
+  },
+  {
+    "args": [
+      "voice",
+      "--call",
+      "--call"
+    ],
+    "exit": 1,
+    "stdout": [],
+    "stderr": [
+      "Usage: felan voice [--background] [--call] [--focus <session-id>]"
+    ]
+  },
+  {
+    "args": [
+      "voice",
+      "--focus"
+    ],
+    "exit": 1,
+    "stdout": [],
+    "stderr": [
+      "Usage: felan voice [--background] [--call] [--focus <session-id>]"
+    ]
+  },
+  {
+    "args": [
+      "voice",
+      "--focus",
+      "-x"
+    ],
+    "exit": 1,
+    "stdout": [],
+    "stderr": [
+      "Usage: felan voice [--background] [--call] [--focus <session-id>]"
+    ]
+  },
+  {
+    "args": [
+      "voice",
+      "--daemon-runtime",
+      "relative"
+    ],
+    "exit": 1,
+    "stdout": [],
+    "stderr": [
+      "Usage: felan voice [--background] [--call] [--focus <session-id>]"
+    ]
+  },
+  {
+    "args": [
+      "voic",
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": [],
+    "stderr": [
+      "Unknown command: voic. Did you mean: felan voice --help?",
+      "Use felan -- <message> to send this as a prompt."
+    ]
+  },
+  {
+    "args": [
       "--help"
     ],
     "exit": 0,

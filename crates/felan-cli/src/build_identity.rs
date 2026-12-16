@@ -27,6 +27,24 @@ pub fn print(args: &[String]) -> Result<u8, String> {
 }
 
 #[cfg(unix)]
+pub fn voice_build(target: &str) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    let build = installed_build(target)?;
+    let encoded = felan_json::to_string(&serde_json::json!([
+        crate::config::version(),
+        build.daemon_version,
+        build.composition.manager_package,
+        build.composition.manager_version,
+        build.composition.provider_digest,
+    ]));
+    let digest = Sha256::digest(encoded.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    Ok(format!("{}-{digest}-window", crate::config::version()))
+}
+
+#[cfg(unix)]
 pub async fn probe(path: &std::path::Path, target: &str) -> Option<InstalledClientBuild> {
     probe_with_timeout(path, target, std::time::Duration::from_secs(5)).await
 }

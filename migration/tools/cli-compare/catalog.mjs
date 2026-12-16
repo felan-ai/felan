@@ -31,6 +31,9 @@ const twoModels = { extraModels: [{ id: 'alternate-20251101', name: 'Alternate o
 const repeated = JSON.parse(readFileSync(join(scenarios, 'scenarios/s09.json'), 'utf8'));
 
 export const attached = {
+  'voice-help': single('voice', '--help'),
+  'voice-unknown-option': single('voice', '--unknown'),
+  'voice-mistyped': single('voic', '--help'),
   'text-argv': answer,
   'text-stdin-piped': call('text', ['Say hello.'], 'stdin should not replace argv\n'),
   'text-stdin-empty': call('text', ['Say hello.'], ''),
