@@ -21,7 +21,8 @@ try {
   const { openReportOnHost } = await import(dist('open-report'));
   const { REPORT_APP_SCRIPT, REPORT_APP_STYLE, REPORT_FAVICON } = await import(dist('generated/report-app'));
   for (const [name, content] of Object.entries({ 'report.js': REPORT_APP_SCRIPT, 'report.css': REPORT_APP_STYLE, 'favicon.txt': REPORT_FAVICON })) {
-    if (await readFile(new URL(`../assets/${name}`, import.meta.url), 'utf8') !== content) throw Error(`Static bundle differs: ${name}`);
+    if (process.argv.includes('--write')) await writeFile(new URL(`../assets/${name}`, import.meta.url), content);
+    else if (await readFile(new URL(`../assets/${name}`, import.meta.url), 'utf8') !== content) throw Error(`Static bundle differs: ${name}`);
   }
   const OriginalDate = Date;
   globalThis.Date = class FixedDate extends OriginalDate {

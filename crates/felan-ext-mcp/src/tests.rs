@@ -1008,6 +1008,16 @@ fn fixture_oauth(
     )
 }
 
+pub(crate) fn redirect_oauth(root: &Path) -> OAuthSession {
+    fixture_oauth(
+        root,
+        "redirect-fixture".into(),
+        Arc::default(),
+        Arc::default(),
+        None,
+    )
+}
+
 #[tokio::test]
 async fn credentials_reuse_typescript_record_and_rotate_once_under_concurrency() {
     let server = FixtureServer::start().await;

@@ -12,7 +12,7 @@ try {
   const cli = join(root, 'claude');
   await writeFile(cli, '#!/bin/sh\n[ "$1" = --version ] || exit 1\nprintf "2.1.322 (Claude Code)\\n"\n', { mode: 0o700 });
   const checks = setupDependencies(async () => ({ extensionConfig: { 'claude-code': { pathToClaudeCodeExecutable: cli } } }));
-  const versions = { 'agent-browser': 'agent-browser 0.37.1', 'markitdown': 'markitdown 0.1.7', 'rtk': 'rtk 0.45.0' };
+  const versions = { 'agent-browser': 'agent-browser 0.45.1', 'markitdown': 'markitdown 0.1.7', 'rtk': 'rtk 0.45.0' };
   const cases = [
     ['agent-browser', 'path'], ['claude-code', 'path'], ['markitdown', 'managed'],
     ['markitdown', 'path'], ['rtk', 'managed'], ['rtk', 'path'],

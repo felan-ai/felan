@@ -156,6 +156,9 @@ pub(crate) async fn start(
     if std::env::var_os("TERM").is_none() {
         cmd.env("TERM", "xterm-256color")
     }
+    if std::env::var_os("AGENT_BROWSER_IDLE_TIMEOUT_MS").is_none() {
+        cmd.env("AGENT_BROWSER_IDLE_TIMEOUT_MS", "600000")
+    }
     for (k, v) in env {
         cmd.env(k, v)
     }

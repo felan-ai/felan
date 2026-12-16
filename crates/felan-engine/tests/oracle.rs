@@ -591,8 +591,11 @@ fn reference_system_prompt() {
     model["baseUrl"] = json!("http://127.0.0.1/v1");
     let model: Model = serde_json::from_value(model).unwrap();
     assert_eq!(model.id, f["settings"]["defaultModel"]);
+    let fixture = parse(repository_text(
+        "migration/session-cases/reference/s01/fixture.json",
+    ));
     let o = h::PromptOptions {
-        cwd: "/private/tmp/felan-session-compare-m1/work".into(),
+        cwd: format!("{}/work", fixture["root"].as_str().unwrap()),
         custom_prompt: Some(prompt::PREAMBLE.into()),
         model: Some((&model).into()),
         ..Default::default()

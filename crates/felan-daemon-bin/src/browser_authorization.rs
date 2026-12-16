@@ -277,10 +277,11 @@ fn check_environment<K: AsRef<OsStr>>(
 ) -> std::result::Result<(), String> {
     const PREFIX: &[u8] = b"AGENT_BROWSER_";
     if keys.into_iter().any(|key| {
-        key.as_ref()
-            .as_encoded_bytes()
-            .get(..PREFIX.len())
-            .is_some_and(|start| start.eq_ignore_ascii_case(PREFIX))
+        let key = key.as_ref().as_encoded_bytes();
+        !key.eq_ignore_ascii_case(b"AGENT_BROWSER_IDLE_TIMEOUT_MS")
+            && key
+                .get(..PREFIX.len())
+                .is_some_and(|start| start.eq_ignore_ascii_case(PREFIX))
     }) {
         return Err("Browser execution is unavailable with inherited agent-browser configuration. Start Felan without those overrides.".into());
     }
@@ -311,6 +312,112 @@ impl BrowserAuthorizationService for Authorization {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn child_browser_environment_matches_original() {
+        use felan_runtime::{HostAgentRuntime, HostAgentRuntimeOptions, ShellOptions};
+        use std::{env, fs, os::unix::fs::PermissionsExt, process::Command};
+
+        let cases =
+            felan_json::parse(include_str!("browser_authorization/environment.json")).unwrap();
+        let Some(index) = env::var_os("FELAN_TEST_BROWSER_ENV_CASE") else {
+            let root = tempfile::tempdir_in("/tmp").unwrap();
+            for name in ["home", "agent", "tmp", "bin"] {
+                fs::create_dir(root.path().join(name)).unwrap();
+            }
+            for name in ["claude", "agy"] {
+                let path = root.path().join("bin").join(name);
+                fs::write(&path, "#!/bin/sh\nexit 127\n").unwrap();
+                fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+            }
+            for (index, case) in cases.as_array().unwrap().iter().enumerate() {
+                let mut child = Command::new(env::current_exe().unwrap());
+                child
+                    .args([
+                        "--exact",
+                        "browser_authorization::tests::child_browser_environment_matches_original",
+                    ])
+                    .env_clear()
+                    .env("HOME", root.path().join("home"))
+                    .env("FELAN_AGENT_DIR", root.path().join("agent"))
+                    .env("TMPDIR", root.path().join("tmp"))
+                    .env(
+                        "PATH",
+                        env::join_paths([
+                            root.path().join("bin"),
+                            "/usr/bin".into(),
+                            "/bin".into(),
+                        ])
+                        .unwrap(),
+                    )
+                    .env("FELAN_DEPENDENCY_INSTALLS", "deny")
+                    .env("FELAN_TEST_BROWSER_ENV_CASE", index.to_string());
+                for (key, value) in case["input"].as_object().unwrap() {
+                    child.env(key, value.as_str().unwrap());
+                }
+                let output = child.output().unwrap();
+                assert!(
+                    output.status.success()
+                        && String::from_utf8_lossy(&output.stdout).contains("1 passed"),
+                    "{}: {}\n{}",
+                    case["name"],
+                    String::from_utf8_lossy(&output.stdout),
+                    String::from_utf8_lossy(&output.stderr)
+                );
+            }
+            return;
+        };
+        let case = &cases[index.to_str().unwrap().parse::<usize>().unwrap()];
+        let before = env::var_os("AGENT_BROWSER_IDLE_TIMEOUT_MS");
+        let error = check_environment(env::vars_os().map(|(key, _)| key)).err();
+        assert_eq!(json!(error), case["error"]);
+        let root = PathBuf::from(env::var_os("HOME").unwrap());
+        let runtime = HostAgentRuntime::new(
+            &root,
+            HostAgentRuntimeOptions::new(root.join("session"), root.join("storage")),
+        )
+        .unwrap();
+        let result = runtime
+            .exec(
+                "/usr/bin/printenv",
+                &["AGENT_BROWSER_IDLE_TIMEOUT_MS".into()],
+                &Default::default(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(result.code, 0);
+        assert_eq!(result.stdout, case["timeout"]);
+        let result = runtime
+            .shell(
+                "/usr/bin/printenv AGENT_BROWSER_IDLE_TIMEOUT_MS",
+                &ShellOptions {
+                    env: [("AGENT_BROWSER_IDLE_TIMEOUT_MS".into(), "0".into())].into(),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(result.code, 0);
+        assert_eq!(result.stdout, case["overlay"]);
+        assert_eq!(env::var_os("AGENT_BROWSER_IDLE_TIMEOUT_MS"), before);
+    }
+
+    #[test]
+    #[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
+    fn live_original_browser_environment_fixtures() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let output = std::process::Command::new("node")
+            .arg("crates/felan-daemon-bin/src/browser_authorization/record-environment.mjs")
+            .current_dir(root)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
 
     #[test]
     fn rejects_inherited_agent_browser_options_without_reading_values() {

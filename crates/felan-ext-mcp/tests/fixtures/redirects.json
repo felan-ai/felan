@@ -1,0 +1,107 @@
+[
+  {
+    "name": "cross-origin-301",
+    "status": 301,
+    "rejected": true,
+    "requests": {
+      "source": [
+        {
+          "method": "POST",
+          "path": "/mcp",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "x-fixture-secret": "fixture-secret"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"fixture\",\"arguments\":{\"secret\":\"fixture-body\"}}}"
+        }
+      ],
+      "target": []
+    }
+  },
+  {
+    "name": "cross-origin-302",
+    "status": 302,
+    "rejected": true,
+    "requests": {
+      "source": [
+        {
+          "method": "POST",
+          "path": "/mcp",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "x-fixture-secret": "fixture-secret"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"fixture\",\"arguments\":{\"secret\":\"fixture-body\"}}}"
+        }
+      ],
+      "target": []
+    }
+  },
+  {
+    "name": "cross-origin-303",
+    "status": 303,
+    "rejected": true,
+    "requests": {
+      "source": [
+        {
+          "method": "POST",
+          "path": "/mcp",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "x-fixture-secret": "fixture-secret"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"fixture\",\"arguments\":{\"secret\":\"fixture-body\"}}}"
+        }
+      ],
+      "target": []
+    }
+  },
+  {
+    "name": "cross-origin-307",
+    "status": 307,
+    "rejected": true,
+    "requests": {
+      "source": [
+        {
+          "method": "POST",
+          "path": "/mcp",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "x-fixture-secret": "fixture-secret"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"fixture\",\"arguments\":{\"secret\":\"fixture-body\"}}}"
+        }
+      ],
+      "target": []
+    }
+  },
+  {
+    "name": "cross-origin-308",
+    "status": 308,
+    "rejected": true,
+    "requests": {
+      "source": [
+        {
+          "method": "POST",
+          "path": "/mcp",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "x-fixture-secret": "fixture-secret"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"fixture\",\"arguments\":{\"secret\":\"fixture-body\"}}}"
+        }
+      ],
+      "target": []
+    }
+  }
+]

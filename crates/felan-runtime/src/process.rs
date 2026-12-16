@@ -104,6 +104,9 @@ fn command(
         }
     }
     let mut cmd = Command::new(name);
+    if std::env::var_os("AGENT_BROWSER_IDLE_TIMEOUT_MS").is_none() {
+        cmd.env("AGENT_BROWSER_IDLE_TIMEOUT_MS", "600000");
+    }
     cmd.args(args)
         .current_dir(cwd)
         .envs(env)
@@ -632,5 +635,26 @@ mod tests {
         .unwrap();
         let reference = felan_json::parse(include_str!("../tests/signal-fallback.json")).unwrap();
         assert_eq!(serde_json::json!([destinations]), reference);
+    }
+
+    async fn idle_timeout_of_a_child(env: &Environment) -> Option<String> {
+        let child = command("/usr/bin/env", &[], Path::new("/"), env, false).unwrap();
+        let output = child.wait_with_output().await.unwrap();
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .lines()
+            .find_map(|line| line.strip_prefix("AGENT_BROWSER_IDLE_TIMEOUT_MS="))
+            .map(str::to_owned)
+    }
+
+    #[tokio::test]
+    async fn a_child_gets_the_browser_idle_timeout_unless_one_is_set() {
+        let inherited = std::env::var("AGENT_BROWSER_IDLE_TIMEOUT_MS").ok();
+        assert_eq!(
+            idle_timeout_of_a_child(&Environment::new()).await,
+            Some(inherited.unwrap_or_else(|| "600000".into()))
+        );
+        let explicit = Environment::from([("AGENT_BROWSER_IDLE_TIMEOUT_MS".into(), "0".into())]);
+        assert_eq!(idle_timeout_of_a_child(&explicit).await, Some("0".into()));
     }
 }

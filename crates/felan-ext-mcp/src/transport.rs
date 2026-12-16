@@ -564,3 +564,6 @@ fn matching_result(mut response: Value, id: u64) -> Result<Option<Value>> {
             .take(),
     ))
 }
+
+#[cfg(test)]
+mod redirects;

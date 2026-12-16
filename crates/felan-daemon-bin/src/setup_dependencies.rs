@@ -35,7 +35,7 @@ const DEFINITIONS: &[SetupDependency] = &[
         installable: true,
         purpose: "Browser control",
         timing: Some(DependencyTiming::FirstUse),
-        description: "Download and verify reviewed agent-browser 0.37.1 in Felan agent storage.",
+        description: "Download and verify reviewed agent-browser 0.45.1 in Felan agent storage.",
     },
     SetupDependency {
         id: "claude-code",
@@ -284,7 +284,7 @@ mod tests {
             };
             let body = match id {
                 "claude-code" => "printf '%s\\n' '2.1.322 (Claude Code)'",
-                "agent-browser" => "printf '%s\\n' 'agent-browser 0.37.1'",
+                "agent-browser" => "printf '%s\\n' 'agent-browser 0.45.1'",
                 "rtk" => "printf '%s\\n' 'rtk 0.45.0'",
                 "markitdown" => concat!(
                     "if [ \"$1\" = -m ]; then shift 2; fi\n",

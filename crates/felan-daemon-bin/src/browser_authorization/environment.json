@@ -1,0 +1,63 @@
+[
+  {
+    "name": "unset",
+    "input": {},
+    "timeout": "600000\n",
+    "overlay": "0\n",
+    "error": null
+  },
+  {
+    "name": "empty",
+    "input": {
+      "AGENT_BROWSER_IDLE_TIMEOUT_MS": ""
+    },
+    "timeout": "\n",
+    "overlay": "0\n",
+    "error": null
+  },
+  {
+    "name": "zero",
+    "input": {
+      "AGENT_BROWSER_IDLE_TIMEOUT_MS": "0"
+    },
+    "timeout": "0\n",
+    "overlay": "0\n",
+    "error": null
+  },
+  {
+    "name": "explicit",
+    "input": {
+      "AGENT_BROWSER_IDLE_TIMEOUT_MS": "120000"
+    },
+    "timeout": "120000\n",
+    "overlay": "0\n",
+    "error": null
+  },
+  {
+    "name": "other",
+    "input": {
+      "AGENT_BROWSER_PROFILE": "private"
+    },
+    "timeout": "600000\n",
+    "overlay": "0\n",
+    "error": "Browser execution is unavailable with inherited agent-browser configuration. Start Felan without those overrides."
+  },
+  {
+    "name": "mixed-timeout",
+    "input": {
+      "Agent_Browser_Idle_Timeout_Ms": "0"
+    },
+    "timeout": "600000\n",
+    "overlay": "0\n",
+    "error": null
+  },
+  {
+    "name": "mixed-other",
+    "input": {
+      "Agent_Browser_Profile": ""
+    },
+    "timeout": "600000\n",
+    "overlay": "0\n",
+    "error": "Browser execution is unavailable with inherited agent-browser configuration. Start Felan without those overrides."
+  }
+]
