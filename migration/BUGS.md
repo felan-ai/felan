@@ -8,9 +8,9 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 175 |
+| Defects of the Rust port | 177 |
 | Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 79 |
+| Defects of comparison tools, fixtures and recordings | 80 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -28,7 +28,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-engine` | 12 | 0 | 1 |
 | `felan-ext-background-bash` | 2 | 1 | 0 |
 | `felan-ext-browser` | 1 | 0 | 0 |
-| `felan-ext-claude-code` | 4 | 1 | 0 |
+| `felan-ext-claude-code` | 5 | 1 | 1 |
 | `felan-ext-codebase-memory` | 1 | 0 | 0 |
 | `felan-ext-codemode` | 4 | 0 | 0 |
 | `felan-ext-discretestack` | 1 | 0 | 0 |
@@ -42,7 +42,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-models` | 2 | 0 | 0 |
 | `felan-models-anthropic` | 1 | 0 | 0 |
 | `felan-models-google` | 0 | 0 | 1 |
-| `felan-models-pi-messages` | 1 | 0 | 0 |
+| `felan-models-pi-messages` | 2 | 0 | 0 |
 | `felan-models-responses` | 3 | 0 | 0 |
 | `felan-runtime` | 1 | 0 | 0 |
 | `felan-store` | 2 | 0 | 0 |
@@ -1991,6 +1991,28 @@ The larger part of the sweep's rise was not the store: with the driver slowed to
 | Fix | `f22a477d`: the cause is read from the chain and written as Node writes it, with the code and the host. A cause that cannot be told keeps the library's words. |
 | Held by | The tests `json_dns_errors_match_node` and `responses_dns_errors_match_node`, with 16 cases recorded from Node through a resolver that fails without a query to the network. Not held: a lookup that fails for a proxy names the host of the request, because the HTTP library does not keep the name that was looked up. |
 
+### R-176 A stored Pi Messages failure took its time before the error message was built
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, in the Linux check: `k12/k12-radius-error` differed once on the Rust daemon at `transcripts/1.jsonl:6:941`, and matched in five passes of 2026-12-13. Present since the adapter was ported. |
+| Where | `crates/felan-models-pi-messages/src/http.rs`, `response.rs`, `lib.rs` |
+| Symptom | The time in a stored failure (`details.timestampMs`) could be later than the time of the assistant message that holds it. The comparison's rule for that time needs the original's order and then left the number in place. |
+| Cause | The Rust adapter read the clock for the diagnostic first and built the error message after. The original builds the message, which takes its own time, and stamps the diagnostic last. The two reads usually fall into one millisecond, so the order showed only under load. |
+| Fix | `b7f5f5bb`: the order of the three clock reads is the original's. |
+| Held by | The test `response_failure_clocks_follow_error_message_construction`, with a clock that advances at every read. |
+
+### R-177 The Claude Code provider offered a model that the original had dropped
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, when the recordings of the crate were made again: the original's list has 14 models and the product catalog had 15. Present since the second sync with main. |
+| Where | `crates/felan-ext-claude-code/src/catalog.json` |
+| Symptom | `claude-sonnet-4-5` was offered under the Claude Code provider. |
+| Cause | The catalog is a copy of the original's list, and the second sync did not copy it again. The crate's test compared the catalog with a recording that was just as old (C-080), and the session comparison has no host with a usable `claude`. |
+| Fix | `b7f5f5bb`: the catalog is made again from the original. |
+| Held by | `crates/felan-ext-claude-code/tests/provider-record.mjs --check-catalog`, which fails when the product catalog differs from the original's list, and the test `offered_models_and_plan_policy` on the new recording. |
+
 ## Bugs of the TypeScript original found while porting
 
 ### T-001 The original memory worker could read through a symlink outside staging
@@ -3076,6 +3098,17 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | The setup checked out the new commit and installed over the packages of the old one. The installer adds what is missing and does not remove what no manifest names any more. |
 | Fix | In the commit after `185e39ab`: the setup removes the ignored files of the checkout when it moves to another commit, and the helper takes the copy that the original's client loads (`apps/felan/node_modules`). |
 | Held by | The test of the tmux comparison named above. |
+
+### C-080 The recordings of the Claude Code crate were older than the original they are compared with
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by the unit that made the crates reach the original through `original/`: two recorders of the crate disagreed with their own recordings, and one imported a file that main had removed. |
+| Where | `crates/felan-ext-claude-code/tests` |
+| Symptom | `command-cases.json` held the description `Inspect or install the Claude Code model provider` of an older original, `provider-cases.json` another list of models, and `prompts.mjs` could not run. The tests passed, because they replay the recordings and not the original. |
+| Cause | The second sync recorded the session references again and not the recordings inside this crate. Nothing runs a crate's recorders in check mode, so a stale recording is not noticed. |
+| Fix | `b7f5f5bb`: every recording that a test replays is recorded again, and what no test used is deleted. |
+| Held by | `crates/felan-ext-claude-code/tests/record-all.mjs` without `--write`, which fails on a difference. Not held for other crates: see the unit S21. |
 
 ## What this ledger does not cover
 
