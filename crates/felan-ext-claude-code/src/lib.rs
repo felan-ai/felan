@@ -32,6 +32,7 @@ use std::{
 #[derive(Clone, Default)]
 pub struct ClaudeCodeExtension {
     active: Arc<Mutex<Vec<Weak<provider::Provider>>>>,
+    discovery: Arc<detect::CliDiscovery>,
 }
 
 pub use detect::{
@@ -130,13 +131,15 @@ impl Extension for ClaudeCodeExtension {
         command::register(init, activation.clone())?;
         let rt = init.api.runtime.clone();
         let config = init.api.config.clone();
-        let cli = match inspect_host_claude_code_cli(
-            config
-                .get("pathToClaudeCodeExecutable")
-                .and_then(Value::as_str)
-                .map(Path::new),
-        )
-        .await
+        let cli = match self
+            .discovery
+            .inspect(
+                config
+                    .get("pathToClaudeCodeExecutable")
+                    .and_then(Value::as_str)
+                    .map(Path::new),
+            )
+            .await
         {
             Ok(cli) => cli,
             Err(reason) => {

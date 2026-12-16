@@ -1,6 +1,6 @@
 import { offlineEnvironment } from '../offline-environment.mjs';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { basename, join } from 'node:path';
@@ -66,6 +66,9 @@ export function isolate(host) {
     FELAN_DAEMON_FIXTURE_HOST_IO: '1',
     FELAN_PERF_ROOT: root,
   };
+  // macOS examines a new executable the first time it runs, for about 130 ms. A user's own `claude` is not new,
+  // so that time is not a daemon's: each stand-in runs once before a daemon can start it.
+  for (const cli of ['claude', 'agy']) spawnSync(join(root, 'offline-bin', cli), { stdio: 'ignore' });
   const target = { kind: 'isolated', directory, namespaceId: basename(root), storeRoots: [directory] };
   const fixture = {
     root,
