@@ -8,6 +8,10 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 
 pub(crate) fn empty(model: &Model) -> Message {
+    empty_at(model, now())
+}
+
+pub(crate) fn empty_at(model: &Model, timestamp: i64) -> Message {
     Message {
         role: Default::default(),
         content: Vec::new(),
@@ -16,7 +20,7 @@ pub(crate) fn empty(model: &Model) -> Message {
         model: model.id.clone(),
         usage: Usage::default(),
         stop_reason: StopReason::Pending,
-        timestamp: now(),
+        timestamp,
         response_id: None,
         response_model: None,
         end_turn: None,

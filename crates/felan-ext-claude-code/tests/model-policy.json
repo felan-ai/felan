@@ -61,11 +61,6 @@
       "result": "claude-sonnet-4-6"
     },
     {
-      "id": "claude-sonnet-4-5",
-      "settings": {},
-      "result": "claude-sonnet-4-5"
-    },
-    {
       "id": "claude-haiku-5-5",
       "settings": {},
       "result": "claude-haiku-5-5[1m]"
@@ -163,13 +158,6 @@
         "plan": "max"
       },
       "result": "claude-sonnet-4-6"
-    },
-    {
-      "id": "claude-sonnet-4-5",
-      "settings": {
-        "plan": "max"
-      },
-      "result": "claude-sonnet-4-5"
     },
     {
       "id": "claude-haiku-5-5",
@@ -275,13 +263,6 @@
         "longContextExtraUsage": true
       },
       "result": "claude-sonnet-4-6[1m]"
-    },
-    {
-      "id": "claude-sonnet-4-5",
-      "settings": {
-        "longContextExtraUsage": true
-      },
-      "result": "claude-sonnet-4-5"
     },
     {
       "id": "claude-haiku-5-5",
@@ -425,16 +406,6 @@
       "result": "claude-sonnet-4-6"
     },
     {
-      "id": "claude-sonnet-4-5",
-      "settings": {
-        "forceTwoHundredK": [
-          "claude-opus-5",
-          "claude-future-9"
-        ]
-      },
-      "result": "claude-sonnet-4-5"
-    },
-    {
       "id": "claude-haiku-5-5",
       "settings": {
         "forceTwoHundredK": [
@@ -547,13 +518,6 @@
         "forceTwoHundredK": "malformed"
       },
       "result": "claude-sonnet-4-6"
-    },
-    {
-      "id": "claude-sonnet-4-5",
-      "settings": {
-        "forceTwoHundredK": "malformed"
-      },
-      "result": "claude-sonnet-4-5"
     },
     {
       "id": "claude-haiku-5-5",
@@ -1150,54 +1114,6 @@
     },
     {
       "id": "claude-sonnet-4-6",
-      "level": "max",
-      "effort": "max",
-      "native": false
-    },
-    {
-      "id": "claude-sonnet-4-5",
-      "level": null,
-      "effort": null,
-      "native": false
-    },
-    {
-      "id": "claude-sonnet-4-5",
-      "level": "off",
-      "effort": null,
-      "native": false
-    },
-    {
-      "id": "claude-sonnet-4-5",
-      "level": "minimal",
-      "effort": "low",
-      "native": false
-    },
-    {
-      "id": "claude-sonnet-4-5",
-      "level": "low",
-      "effort": "low",
-      "native": false
-    },
-    {
-      "id": "claude-sonnet-4-5",
-      "level": "medium",
-      "effort": "medium",
-      "native": false
-    },
-    {
-      "id": "claude-sonnet-4-5",
-      "level": "high",
-      "effort": "high",
-      "native": false
-    },
-    {
-      "id": "claude-sonnet-4-5",
-      "level": "xhigh",
-      "effort": "max",
-      "native": false
-    },
-    {
-      "id": "claude-sonnet-4-5",
       "level": "max",
       "effort": "max",
       "native": false

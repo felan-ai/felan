@@ -27,6 +27,8 @@ sh crates/felan-models-pi-messages/tests/regenerate.sh --stdout | cmp crates/fel
 
 The recorder uses a fresh temporary home directory and a loopback listener. It refuses to call any other origin and uses only synthetic credentials. It drives the Radius provider, then captures each event when the inner stream pushes it, before another delta can change its shared message. Do not edit the recording by hand.
 
+`response_failure_clocks_follow_error_message_construction` uses an advancing clock to check that the failure detail precedes the error message and the diagnostic follows it. The check does not depend on wall-clock load.
+
 Replay without Node or external services:
 
 ```sh

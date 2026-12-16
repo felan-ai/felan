@@ -19,10 +19,16 @@ try {
   if (!process.exitCode) {
     const { ANTHROPIC_MODELS, CLAUDE_CODE_MODELS, claudeCodeModelId, longContextSettings } = await import(new URL('bridge/models.js', dist));
     const { activateClaudeCodeBridge } = await import(new URL('index.js', dist));
-    await record('../src/catalog.json', {
+    const catalog = {
       models: CLAUDE_CODE_MODELS.map(m => ({...m, provider:'claude-code', api:'claude-code', baseUrl:'claude-code'})),
       midEffort: ANTHROPIC_MODELS.filter(m=>m.compat?.supportsMidConvoEffort === true).map(m=>m.id),
-    });
+    };
+    const source = JSON.parse(await readFile(new URL('../src/catalog.json', import.meta.url), 'utf8'));
+    if (JSON.stringify(source) !== JSON.stringify(catalog)) {
+      const index = catalog.models.findIndex((model, i) => model.id !== source.models[i]?.id);
+      console.error(`Product source differs: src/catalog.json models.${index}.id: ${source.models[index]?.id} != ${catalog.models[index]?.id}; left unchanged`);
+      if (process.argv.includes('--check-catalog')) throw new Error('Product catalog differs from the original');
+    }
     const matrix = [];
     for (const settings of [{}, {plan:'max'}, {plan:'pro',longContextExtraUsage:true}, {forceTwoHundredK: ['claude-opus-5','claude-fable-5-2']}]) {
       for (const offered of [[], CLAUDE_CODE_MODELS.map(m=>({value:m.id})), [{value:'opus',resolvedModel:'claude-opus-5[1m]'}, {value:'claude-haiku-4-5-20251101'},{value:'missing'}]]) {

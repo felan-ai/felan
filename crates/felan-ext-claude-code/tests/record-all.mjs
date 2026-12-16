@@ -16,7 +16,7 @@ try {
     if (child.error) throw child.error;
     assert.equal(child.status, 0, name);
   }
-  for (const name of ['detect', 'query', 'mcp', 'activation', 'provider-cli', 'transcript', 'logging',
+  for (const name of ['config-record', 'provider-record', 'prompts', 'detect', 'query', 'mcp', 'activation', 'provider-cli', 'transcript', 'logging',
     'auth', 'streams', 'recovery', 'live', 'races', 'helper-cases', 'queue']) {
     record(name);
     if (name === 'logging' && args.includes('--write')) record(name, args.filter(arg => arg !== '--write'));

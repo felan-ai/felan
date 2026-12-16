@@ -160,7 +160,7 @@ async fn http_failure(
         };
     }
     details["timestampMs"] = json!(now());
-    let diagnostic = json!({"type":"pi_messages_response_failure", "timestamp":now(), "error":info, "details":details});
+    let diagnostic = json!({"type":"pi_messages_response_failure", "timestamp":null, "error":info, "details":details});
     Failure {
         message,
         diagnostic: Some(diagnostic),

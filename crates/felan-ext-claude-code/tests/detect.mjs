@@ -1,11 +1,23 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import childProcess from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+import { promisify } from 'node:util';
 import { registerClaudeCodeCommand } from '../../../original/packages/ext-claude-code/dist/command.js';
-import { inspectHostClaudeCodeCli } from '../../../original/packages/ext-claude-code/dist/cli/detect.js';
 
 const dir = await mkdtemp('/tmp/cc-detect-');
+const execFile = childProcess.execFile;
+const run = promisify(execFile);
+childProcess.execFile = Object.assign((...args) => execFile(...args), {
+  [promisify.custom]: (...args) => run(...args).catch(error => {
+    console.error(`Probe failed: ${args[0]}: ${error.code ?? error.signal}: ${error.message}`);
+    throw error;
+  }),
+});
+syncBuiltinESMExports();
 try {
+  const { inspectHostClaudeCodeCli } = await import('../../../original/packages/ext-claude-code/dist/cli/detect.js');
   const env = { HOME: dir, TMPDIR: dir, FELAN_AGENT_DIR: dir, FELAN_DEPENDENCY_INSTALLS: 'deny', PATH: 'relative' };
   const probes = [];
   for (const [name, version, mode, configured] of [
@@ -26,6 +38,9 @@ try {
       + (name === 'too-much-stderr' ? "printf '%8193s' x >&2\n" : name === 'too-much-output' ? "printf '%8193s' x\n" : '');
     if (script) await writeFile(join(fixture, name === 'configured' ? 'selected' : 'claude'), script, { mode });
     const result = await inspectHostClaudeCodeCli(configured?.replace('$fixture', fixture), { ...env, PATH: `relative:${fixture}` });
+    if (['too-old', 'configured', 'floor'].includes(name)) {
+      assert.notEqual(result.reason, 'Could not determine the Claude Code version.', `Fixture probe ${name} failed; see the execution error above`);
+    }
     if (result.available) result.path = result.path.replace(fixture, '$fixture');
     probes.push({ name, script, mode, configured, result });
   }
@@ -53,5 +68,7 @@ try {
   else assert.equal(recording, await readFile(path, 'utf8'));
   console.log(`${probes.length} detection cases and ${commands.length} command cases`);
 } finally {
+  childProcess.execFile = execFile;
+  syncBuiltinESMExports();
   await rm(dir, { recursive: true, force: true });
 }

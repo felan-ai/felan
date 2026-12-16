@@ -6,10 +6,9 @@ try {
  for(const k of ['HOME','CLAUDE_CONFIG_DIR','FELAN_AGENT_DIR','PI_CODING_AGENT_DIR']){process.env[k]=`${dir}/${k}`;await mkdir(process.env[k]);}
  for(const k of ['CLAUDE_BRIDGE_DEBUG','CLAUDE_BRIDGE_RECORD_STREAM','CLAUDE_BRIDGE_DEBUG_PATH'])delete process.env[k];
  process.chdir(dir);
- const {activateClaudeCodeBridge,setClaudeAgentSdk}=await import(new URL('dist/index.js',pkg));
+ const {activateClaudeCodeBridge}=await import(new URL('dist/index.js',pkg));
  const {__test}=await import(new URL('dist/bridge/index.js',pkg));
- const {fakeSdk}=await import(new URL('test/upstream/lib/fake-sdk.mjs',pkg));
- setClaudeAgentSdk(fakeSdk());let cfg;const hooks={},steps=[];
+ let cfg;const hooks={},steps=[];
  activateClaudeCodeBridge({on(n,f){hooks[n]=f;},registerProvider(_n,v){cfg=v;}},{settings:{},agentDir:dir,supportedModels:[{value:'claude-haiku-4-5'}]});
  const model={...cfg.models[0],provider:'claude-code',api:'claude-code',baseUrl:'claude-code'};
  const source='before_agent_start';let saved={};

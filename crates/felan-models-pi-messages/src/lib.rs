@@ -66,17 +66,7 @@ impl PiMessages {
             }
             .await;
             let mut message = result.unwrap_or_else(|failure| {
-                let mut output = response::empty(&model);
-                output.stop_reason = if options.signal.is_cancelled() {
-                    StopReason::Aborted
-                } else {
-                    StopReason::Error
-                };
-                output.error_message = Some(failure.message);
-                if output.stop_reason == StopReason::Error {
-                    output.diagnostics = failure.diagnostic.map(|diagnostic| vec![diagnostic]);
-                }
-                output.convert_text()
+                failure_message(&model, failure, options.signal.is_cancelled(), now)
             });
             message.duration_ms = Some((started.elapsed().as_secs_f64() * 1_000.).round() as u64);
             let reason = message.stop_reason;
@@ -93,9 +83,67 @@ impl PiMessages {
     }
 }
 
+fn failure_message(
+    model: &Model,
+    failure: http::Failure,
+    aborted: bool,
+    mut clock: impl FnMut() -> i64,
+) -> AssistantMessage {
+    let mut output = response::empty_at(model, clock());
+    output.stop_reason = if aborted {
+        StopReason::Aborted
+    } else {
+        StopReason::Error
+    };
+    output.error_message = Some(failure.message);
+    if !aborted {
+        output.diagnostics = failure.diagnostic.map(|mut diagnostic| {
+            diagnostic["timestamp"] = clock().into();
+            vec![diagnostic]
+        });
+    }
+    output.convert_text()
+}
+
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as i64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn response_failure_clocks_follow_error_message_construction() {
+        let mut tick = 0;
+        let mut clock = || {
+            tick += 1;
+            tick
+        };
+        let failure_time = clock();
+        let failure = http::Failure {
+            message: "fixture failure".into(),
+            diagnostic: Some(json!({
+                "type": "pi_messages_response_failure",
+                "timestamp": null,
+                "details": {"timestampMs": failure_time}
+            })),
+        };
+        let case = felan_json::parse(
+            include_str!("../tests/matrix.jsonl")
+                .lines()
+                .next()
+                .unwrap(),
+        )
+        .unwrap();
+        let model = serde_json::from_value(case["model"].clone()).unwrap();
+        let message = failure_message(&model, failure, false, clock);
+        let diagnostic = &message.diagnostics.unwrap()[0];
+        assert!(failure_time < message.timestamp);
+        assert!(message.timestamp < diagnostic["timestamp"].as_i64().unwrap());
+    }
 }
