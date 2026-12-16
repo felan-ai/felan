@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 173 |
 | Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 77 |
+| Defects of comparison tools, fixtures and recordings | 79 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -25,7 +25,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-client` | 2 | 0 | 0 |
 | `felan-daemon` | 69 | 4 | 2 |
 | `felan-daemon-bin` | 6 | 1 | 1 |
-| `felan-engine` | 12 | 0 | 0 |
+| `felan-engine` | 12 | 0 | 1 |
 | `felan-ext-background-bash` | 2 | 1 | 0 |
 | `felan-ext-browser` | 1 | 0 | 0 |
 | `felan-ext-claude-code` | 4 | 1 | 0 |
@@ -59,7 +59,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `perf-compare` | 0 | 0 | 7 |
 | `session-compare` | 0 | 0 | 30 |
 | `store-copy` | 0 | 0 | 3 |
-| `tui-compare` | 0 | 0 | 12 |
+| `tui-compare` | 0 | 0 | 13 |
 | `windows-check` | 0 | 0 | 1 |
 
 ## Defects of the Rust port
@@ -3032,6 +3032,28 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | The first scripted reply of each case could start within the 25 ms in which the daemon flushes the pending projection of the message before it, so which frame went out first depended on a margin of milliseconds. It is the order of C-062. |
 | Fix | `0b66f3eb`: `startDelay: 100` on each reply that decides the order. The three session references were recorded again and the three ACP references did not change. |
 | Held by | Runs under a load average above 8: each session case 9 of 9 on each daemon, `ask-user-decline` and `permission-allow` 9 of 9 with the original's client and 8 of 8 in each other pairing. Not held: `task-create` failed once in 9 on the original, because the editor's scripted permission answer can cross the same margin and the ACP driver has no delay for it (S19). |
+
+### C-078 A test held the fixture root of the first host as a constant
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, after every reference was recorded again under comparison slots: `felan-engine::oracle reference_system_prompt` failed, and nothing in the engine had changed. |
+| Where | `crates/felan-engine/tests/oracle.rs` |
+| Symptom | The system prompt that the test builds had `/private/tmp/felan-session-compare-m1/work` as its working directory, and the recorded case `migration/session-cases/reference/s01` now names the root of the slot it was recorded under. |
+| Cause | The comparison slots of 2026-12-16 give a recording its own fixture root, of the same length. The comparison reads the root from the case's `fixture.json`. This test did not. |
+| Fix | `185e39ab`: the test reads the root from `fixture.json` of the case. |
+| Held by | The test itself, against a case recorded under any slot. |
+
+### C-079 The package store of the original kept a package of the commit before
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, after `migration/ORIGINAL` moved to `4706dedd`: the test `clipboard helper resolves the installed original` of the tmux comparison failed with `2 !== 1`. |
+| Where | `migration/tools/original/setup.mjs`, `migration/tools/tui-compare/scenarios/v12a.mjs` |
+| Symptom | `original/node_modules/.pnpm` held two copies of Pi's coding agent, one for each version of a peer package, and the helper that records clipboard cases looked for the package with a pattern and required exactly one. |
+| Cause | The setup checked out the new commit and installed over the packages of the old one. The installer adds what is missing and does not remove what no manifest names any more. |
+| Fix | In the commit after `185e39ab`: the setup removes the ignored files of the checkout when it moves to another commit, and the helper takes the copy that the original's client loads (`apps/felan/node_modules`). |
+| Held by | The test of the tmux comparison named above. |
 
 ## What this ledger does not cover
 
