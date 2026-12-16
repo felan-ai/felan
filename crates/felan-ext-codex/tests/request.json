@@ -4,8 +4,31 @@
     "gpt-6.1-sol",
     "gpt-6.2-astra",
     "gpt-6.2-sol",
+    "gpt-6.3-astra",
+    "gpt-6.3-sol",
+    "gpt-6.10-sol",
+    "gpt-7-astra",
+    "gpt-7-sol",
+    "gpt-10-astra",
+    "gpt-6.0-astra",
+    "gpt-7.0-sol",
+    "gpt-6-sol",
+    "gpt-6.0-sol",
+    "gpt-5.99-astra",
     "gpt-6.2-astra-preview",
     "gpt-6.2-sol-preview",
+    "gpt-6.3.1-astra",
+    "gpt-6.3-other",
+    "gpt-06-astra",
+    "gpt-6.01-sol",
+    "gpt-0-astra",
+    "gpt-6.00-astra",
+    "GPT-6-astra",
+    "gpt-6.-astra",
+    "gpt-6.١-sol",
+    "gpt-6-astra\n",
+    "gpt-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999-sol",
+    "gpt-6.9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999-sol",
     "gpt-5.6-sol",
     "gpt-unknown"
   ],
@@ -54,14 +77,82 @@
           null,
           null,
           null
-        ]
-      ]
-    },
-    {
-      "overrides": {},
-      "provider": "openai",
-      "api": "openai-codex-responses",
-      "tiers": [
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
         [
           null,
           null,
@@ -107,8 +198,285 @@
     {
       "overrides": {},
       "provider": "openai",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "overrides": {},
+      "provider": "openai",
       "api": "openai-responses",
       "tiers": [
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
         [
           null,
           null,
@@ -197,6 +565,121 @@
           "priority",
           "priority",
           "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
         ]
       ]
     },
@@ -246,6 +729,121 @@
           "priority",
           "priority",
           "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
         ]
       ]
     },
@@ -256,6 +854,121 @@
       "provider": "openai",
       "api": "openai-responses",
       "tiers": [
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
         [
           "priority",
           "priority",
@@ -345,6 +1058,121 @@
           "default",
           "default",
           "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
         ]
       ]
     },
@@ -395,6 +1223,121 @@
           "default",
           "default",
           "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
         ]
       ]
     },
@@ -406,6 +1349,121 @@
       "provider": "openai",
       "api": "openai-responses",
       "tiers": [
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
         [
           "default",
           "default",
@@ -495,17 +1553,82 @@
           "default",
           "default",
           "default"
-        ]
-      ]
-    },
-    {
-      "overrides": {
-        "priority": "normal",
-        "fast": true
-      },
-      "provider": "openai",
-      "api": "openai-codex-responses",
-      "tiers": [
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
         [
           "default",
           "default",
@@ -554,8 +1677,288 @@
         "fast": true
       },
       "provider": "openai",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "normal",
+        "fast": true
+      },
+      "provider": "openai",
       "api": "openai-responses",
       "tiers": [
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
         [
           "default",
           "default",
@@ -645,6 +2048,121 @@
           "priority",
           "priority",
           "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
         ]
       ]
     },
@@ -695,6 +2213,121 @@
           "priority",
           "priority",
           "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
         ]
       ]
     },
@@ -706,6 +2339,121 @@
       "provider": "openai",
       "api": "openai-responses",
       "tiers": [
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
         [
           "priority",
           "priority",
@@ -795,6 +2543,121 @@
           "priority",
           "priority",
           "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
         ]
       ]
     },
@@ -845,6 +2708,121 @@
           "priority",
           "priority",
           "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
         ]
       ]
     },
@@ -856,6 +2834,121 @@
       "provider": "openai",
       "api": "openai-responses",
       "tiers": [
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
         [
           "priority",
           "priority",
@@ -927,6 +3020,46 @@
           "ultrafast"
         ],
         [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
           "priority",
           "priority",
           "priority"
@@ -935,6 +3068,81 @@
           "priority",
           "priority",
           "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
         ],
         [
           "priority",
@@ -977,6 +3185,46 @@
           "ultrafast"
         ],
         [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
           "priority",
           "priority",
           "priority"
@@ -985,6 +3233,81 @@
           "priority",
           "priority",
           "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
         ],
         [
           "priority",
@@ -1027,6 +3350,46 @@
           "ultrafast"
         ],
         [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
           "priority",
           "priority",
           "priority"
@@ -1035,6 +3398,81 @@
           "priority",
           "priority",
           "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
         ],
         [
           "priority",
@@ -1077,6 +3515,46 @@
           "ultrafast"
         ],
         [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
           "priority",
           "priority",
           "priority"
@@ -1085,6 +3563,81 @@
           "priority",
           "priority",
           "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
         ],
         [
           "priority",
@@ -1127,6 +3680,46 @@
           "ultrafast"
         ],
         [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
           "priority",
           "priority",
           "priority"
@@ -1135,6 +3728,81 @@
           "priority",
           "priority",
           "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
         ],
         [
           "priority",
@@ -1177,6 +3845,46 @@
           "ultrafast"
         ],
         [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
           "priority",
           "priority",
           "priority"
@@ -1185,6 +3893,81 @@
           "priority",
           "priority",
           "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
         ],
         [
           "priority",
@@ -1322,6 +4105,230 @@
         {
           "model": {
             "provider": "openai-codex",
+            "id": "gpt-6.3-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.3-astra",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.3-astra",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.3-sol",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.3-sol",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.3-sol",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.10-sol",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.10-sol",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.10-sol",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-7-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-7-astra",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-7-astra",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-7-sol",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-7-sol",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-7-sol",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-10-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-10-astra",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-10-astra",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.0-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.0-astra",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.0-astra",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-7.0-sol",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-7.0-sol",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-7.0-sol",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
             "id": "gpt-6-sol",
             "api": "openai-codex-responses"
           },
@@ -1334,6 +4341,510 @@
           "select": true,
           "output": {
             "model": "gpt-6-sol",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.0-sol",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.0-sol",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.0-sol",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-5.99-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-5.99-astra",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-5.99-astra",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.2-astra-preview",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.2-astra-preview",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.2-astra-preview",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.2-sol-preview",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.2-sol-preview",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.2-sol-preview",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.3.1-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.3.1-astra",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.3.1-astra",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.3-other",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.3-other",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.3-other",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-06-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-06-astra",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-06-astra",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.01-sol",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.01-sol",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.01-sol",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-0-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-0-astra",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-0-astra",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.00-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.00-astra",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.00-astra",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "GPT-6-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "GPT-6-astra",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "GPT-6-astra",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.-astra",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.-astra",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.١-sol",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.١-sol",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.١-sol",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6-astra\n",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6-astra\n",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6-astra\n",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999-sol",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999-sol",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999-sol",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999-sol",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999-sol",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999-sol",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-5.6-sol",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-5.6-sol",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-5.6-sol",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-unknown",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-unknown",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-unknown",
             "reasoning": {
               "effort": "high"
             },

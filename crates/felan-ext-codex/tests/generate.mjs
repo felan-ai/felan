@@ -8,6 +8,10 @@ async function record(path, value) {
   const text = JSON.stringify(value, null, 2) + '\n';
   if (process.argv.includes('--write')) await writeFile(file, text);
   else if (await readFile(file, 'utf8') !== text) throw Error(`Original differs: ${file.pathname}`);
+  console.log(`${process.argv.includes('--write') ? 'Recorded' : 'Matched'} ${path}`);
+  if (path === 'request.json') {
+    console.log(`${value.priorityIds.length} identifiers, ${value.priority.length * value.priorityIds.length} priority cases, ${value.traces.reduce((n, trace) => n + trace.steps.length, 0)} request steps`);
+  } else if (path === 'policy.json') console.log(`${value.matrix.length} policy cases`);
 }
 try {
   for (const [k, d] of Object.entries({ HOME: 'home', FELAN_AGENT_DIR: 'agent', PI_CODING_AGENT_DIR: 'pi', TMPDIR: 'tmp' })) {

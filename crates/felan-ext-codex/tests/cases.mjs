@@ -1,4 +1,4 @@
-import { collectRequests } from './requests.mjs';
+import { collectRequests, priorityIds } from './requests.mjs';
 
 const baseTools = ['read', 'bash', 'edit', 'write', 'grep', 'find', 'ls', 'ask_user', 'Agent', 'TaskCreate'];
 function recorder(config, initialTools = baseTools) {
@@ -35,6 +35,7 @@ const models = [
   ['openai','gpt5','openai-responses'],['openai','o3','openai-responses'],['OpenAI','gpt-6-astra','openai-responses'],
   ['custom','gpt-6-astra','openai-responses'],['openai','gpt-6-astra','openai-completions'],['openai-codex','codex-mini','openai-codex-responses'],
   ['openai','gpt-6-astra','openai-codex-responses'],['openai-codex','gpt-6-astra','openai-responses'],
+  ...priorityIds.map(id => ['openai-codex',id,'openai-codex-responses']),
 ].map(([provider,id,api])=>({provider,id,api}));
 const payloads = [{}, {model:'keep',reasoning:{effort:'high'},text:{format:{type:'text'}},service_tier:'ultrafast'},
   {tools:[{type:'function',strict:null,name:'a'},{type:'function',strict:true},{type:'function',strict:false},{type:'function'}, {type:'other',strict:null},null,1],text:'bad'},

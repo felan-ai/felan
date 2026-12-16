@@ -5,8 +5,14 @@ const request = (model, payload, options, select) => ({ model, payload, options,
 const reasoning = { effort: 'high' };
 const responseModels = [codex('gpt-6.1-sol'), { ...codex('gpt-6.1-sol'), provider: 'openai' }, openai('gpt-6.1-sol')];
 const priorities = ['normal', 'fast', 'ultrafast'];
-const priorityIds = ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.2-astra', 'gpt-6.2-sol',
-  'gpt-6.2-astra-preview', 'gpt-6.2-sol-preview', 'gpt-5.6-sol', 'gpt-unknown'];
+export const priorityIds = ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.2-astra', 'gpt-6.2-sol',
+  'gpt-6.3-astra', 'gpt-6.3-sol', 'gpt-6.10-sol', 'gpt-7-astra', 'gpt-7-sol', 'gpt-10-astra',
+  'gpt-6.0-astra', 'gpt-7.0-sol', 'gpt-6-sol', 'gpt-6.0-sol', 'gpt-5.99-astra',
+  'gpt-6.2-astra-preview', 'gpt-6.2-sol-preview', 'gpt-6.3.1-astra', 'gpt-6.3-other',
+  'gpt-06-astra', 'gpt-6.01-sol', 'gpt-0-astra', 'gpt-6.00-astra', 'GPT-6-astra',
+  'gpt-6.-astra', 'gpt-6.١-sol', 'gpt-6-astra\n',
+  `gpt-${'9'.repeat(400)}-sol`, `gpt-6.${'9'.repeat(400)}-sol`,
+  'gpt-5.6-sol', 'gpt-unknown'];
 const toolPayload = {
   tools: [
     { type: 'function', name: 'optional', strict: null, parameters: {} },
@@ -34,7 +40,7 @@ const premium = { service_tier: 'ultrafast' };
 const premiumOptions = { serviceTier: 'ultrafast', transport: 'sse' };
 const cases = [
   ['tier after model select', { priority: 'ultrafast', fast: false },
-    [...priorityIds.slice(0, 4), 'gpt-6-sol', priorityIds[0]].map(id => request(codex(id), { model: id, reasoning }, undefined, true))],
+    [...priorityIds, priorityIds[0]].map(id => request(codex(id), { model: id, reasoning }, undefined, true))],
   ['reasoning update', {}, responseModels.map(model => request(model, payloadWithUpdate))],
   ['premium tier preserved', {}, [request(codex('gpt-6-astra'), premium, premiumOptions)]],
   ['premium tier overridden', { priority: 'normal' }, [request(codex('gpt-6-astra'), premium, premiumOptions)]],

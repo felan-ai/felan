@@ -4,6 +4,8 @@ Load `felan_ext_codex::CodexExtension` with `felan_extension::Runner::load`. It 
 
 The `codex` settings cover legacy fast mode, priority, verbosity, cached WebSockets, deferred post-run compaction and image generation. See `src/config.json` for defaults, allowed values and deprecation text. On eligible Responses requests, the provider-request hook sets verbosity and, when priority or legacy fast mode calls for it, service tier. It changes `strict: null` to `strict: false` only on function tools. The execution contribution reports native thinking-update support on eligible Responses models. Compaction handlers track agent runs and session replacement, defer eligible threshold compaction, and refuse a run hold while the current run owes compaction.
 
+Priority `ultrafast` uses exact lowercase `gpt-<major>-astra` or `gpt-<major>-sol` identifiers with an optional `.minor` after the major. Astra qualifies at version 6 and later, and Sol at version 6.1 and later. Numeric components use ASCII digits without leading zeros. A minor of `0` is valid. Suffixes and extra version components do not qualify. Other eligible models fall back to `priority`. Explicit `normal` selects `default` even with legacy fast mode enabled.
+
 ## Host requirements
 
 Bind workspace file I/O through `AgentRuntime`, active tool selection through `HostActions`, and session state, transcript access and compaction through the hook context. Bind context UI to display compaction errors. File changes run through the bound runtime, including exclusive adds and move rollback. The extension registers the image provider only if `MODELS_SERVICE` is present and `imageGeneration` is enabled. The service supplies initial availability. The model registry supplied on `session_start` supplies auth status and resolves the `openai-codex` token on request. Image generation uses the Codex subscription endpoint and an account ID from that token. The extension invokes no external program. Tests use synthetic tokens and never contact ChatGPT.
@@ -19,6 +21,10 @@ Image provider auth in Rust returns a key and a configured flag, not Pi's auth m
 ## Checking against TypeScript
 
 Run `node crates/felan-ext-codex/tests/generate.mjs` at the repository root. Add `--write` to regenerate the definitions and fixtures. The recorder imports the built TypeScript package in isolated directories. The Rust suite compares recorded hook, request, tool and image results, including the serialized image request body and the patch tool metadata. It replays checked-in data without Node and checks the live recorder when available.
+
+`tests/requests.mjs` supplies the model identifiers shared with `tests/cases.mjs`. The recorder prints the identifier, priority, request-step and policy-case counts. The priority cases check the request tier and both native transports across all three eligible routes, explicit priorities and legacy fast settings. They include the four formerly listed identifiers, later versions, explicit zero minors, malformed identifiers and version components longer than a fixed-width integer.
+
+From the repository root, export `CARGO_TARGET_DIR=/tmp/felan-rust-target/x24 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_NET_OFFLINE=true CARGO=/opt/homebrew/bin/cargo`. Run `cargo-fmt fmt -p felan-ext-codex -- --check`, `cargo-clippy clippy --locked -p felan-ext-codex --all-targets -- -D warnings` and `/opt/homebrew/bin/cargo nextest run --locked -p felan-ext-codex --features migration --no-fail-fast`. The migration feature also checks that the original reproduces the fixtures.
 
 ## TypeScript test map
 

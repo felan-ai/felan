@@ -92,6 +92,25 @@ fn responses(m: &Model) -> bool {
         )
 }
 
+fn supports_ultrafast(id: &str) -> bool {
+    let Some((version, family)) = id.strip_prefix("gpt-").and_then(|id| id.rsplit_once('-')) else {
+        return false;
+    };
+    if !matches!(family, "astra" | "sol") {
+        return false;
+    }
+    let (major, minor) = version.split_once('.').unwrap_or((version, "0"));
+    let canonical = |part: &str| {
+        part == "0"
+            || (matches!(part.as_bytes().first(), Some(b'1'..=b'9'))
+                && part.bytes().all(|b| b.is_ascii_digit()))
+    };
+    if major == "0" || !canonical(major) || !canonical(minor) {
+        return false;
+    }
+    major.len() > 1 || major > "6" || (major == "6" && (family == "astra" || minor != "0"))
+}
+
 pub(crate) struct Policy {
     priority: Option<String>,
     verbosity: String,
@@ -116,14 +135,7 @@ impl Policy {
     fn tier(&self, m: &Model) -> Option<&'static str> {
         Some(match self.priority.as_deref()? {
             "normal" => "default",
-            "ultrafast"
-                if matches!(
-                    m.id.as_str(),
-                    "gpt-6-astra" | "gpt-6.1-sol" | "gpt-6.2-astra" | "gpt-6.2-sol"
-                ) =>
-            {
-                "ultrafast"
-            }
+            "ultrafast" if supports_ultrafast(&m.id) => "ultrafast",
             _ => "priority",
         })
     }
