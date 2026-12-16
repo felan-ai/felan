@@ -57,6 +57,9 @@ function setup() {
     const changed = git(['status', '--porcelain'], original);
     if (!changed.ok || changed.out) throw new Error(`original/ has changes, so it is not moved: ${(changed.out || changed.err).split('\n')[0]}`);
     run('/usr/bin/git', ['checkout', '--detach', want], original);
+    // The packages and the build of the commit before must not stay: a package that the new commit no longer uses
+    // would still be found by a tool that looks through the package store.
+    run('/usr/bin/git', ['clean', '-fdX', '-q'], original);
   }
   // The package store usually has every package already. `--prefer-offline` reaches the registry only for one it lacks.
   run('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], original);

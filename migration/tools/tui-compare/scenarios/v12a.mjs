@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { globSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { globSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = new URL('../../../../', import.meta.url);
 const originalRoot = new URL('original/', root);
@@ -67,10 +67,8 @@ export const full = [];
 const programs = ['pbcopy', 'clip', 'termux-clipboard-set', 'wl-copy', 'xclip', 'xsel', 'wslpath', 'powershell.exe'];
 
 async function recordOneClipboardCase(platform, kernel) {
-  const helper = globSync('node_modules/.pnpm/@earendil-works+pi-coding-agent@*/node_modules/@earendil-works/pi-coding-agent/dist/utils/clipboard.js', {
-    cwd: fileURLToPath(originalRoot),
-  });
-  assert.equal(helper.length, 1);
+  // The copy of Pi that the original's client loads. A glob over the package store can find a second copy.
+  const helper = pathToFileURL(realpathSync(new URL('apps/felan/node_modules/@earendil-works/pi-coding-agent/dist/utils/clipboard.js', originalRoot)));
   const module = source => ({ url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true });
   registerHooks({ resolve(specifier, context, next) {
     if (context.parentURL?.endsWith('/utils/clipboard.js')) {
@@ -82,7 +80,7 @@ async function recordOneClipboardCase(platform, kernel) {
     }
     return next(specifier, context);
   } });
-  const { copyToClipboard } = await import(new URL(helper[0], originalRoot));
+  const { copyToClipboard } = await import(helper);
   try { await copyToClipboard(readFileSync(0, 'utf8')); }
   catch (error) { process.stderr.write(error.message); }
 }
