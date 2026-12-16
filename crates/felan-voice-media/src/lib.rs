@@ -2,26 +2,46 @@
 
 pub mod driver;
 
+#[cfg(target_os = "macos")]
 mod audio;
+#[cfg(target_os = "macos")]
 mod codex_audio;
+#[cfg(target_os = "macos")]
 mod encoder;
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 mod key_press;
+#[cfg(target_os = "macos")]
 mod keys;
+#[cfg(target_os = "macos")]
 mod media;
+#[cfg(target_os = "macos")]
 mod peer;
+#[cfg(target_os = "macos")]
 mod peer_events;
+#[cfg(target_os = "macos")]
 mod playout;
+#[cfg(target_os = "macos")]
 mod protocol;
+#[cfg(target_os = "macos")]
 mod resample;
 
+pub const fn native_helper_available() -> bool {
+    cfg!(target_os = "macos")
+}
+
+#[cfg(target_os = "macos")]
 use anyhow::{Context, Result};
+#[cfg(target_os = "macos")]
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+#[cfg(target_os = "macos")]
 use tokio::sync::mpsc;
 
+#[cfg(target_os = "macos")]
 use peer::Call;
+#[cfg(target_os = "macos")]
 use protocol::{Command, Event, PROTOCOL_VERSION, State, read_command};
 
+#[cfg(target_os = "macos")]
 pub async fn run_helper(
     reader: impl AsyncRead + Unpin,
     writer: impl AsyncWrite + Unpin + Send + 'static,
@@ -61,6 +81,7 @@ pub async fn run_helper(
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 async fn stop(call: &mut Option<Call>, events: &mpsc::Sender<Event>) -> Result<()> {
     if let Some(call) = call.take() {
         let closed = call.close().await;
@@ -75,6 +96,7 @@ async fn stop(call: &mut Option<Call>, events: &mpsc::Sender<Event>) -> Result<(
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 async fn dispatch(
     command: Command,
     call: &mut Option<Call>,
@@ -160,6 +182,7 @@ async fn dispatch(
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 pub async fn run_keys(
     reader: impl AsyncRead + Unpin,
     writer: impl AsyncWrite + Unpin + Send + 'static,

@@ -1,6 +1,8 @@
 # Voice media
 
-The native modules retain the audio and key helper source from `original/packages/voice/native/src`. The library entry points are `run_helper(reader, writer)` and `run_keys(reader, writer)`. They must run only when the caller requests their internal executable modes. Starting an audio peer or a key monitor starts a subprocess. It does not run either native entry point in the caller's process.
+The native modules retain the audio and key helper source from `original/packages/voice/native/src`. They and their audio, WebRTC and key-monitor dependencies compile only on macOS. The macOS library entry points are `run_helper(reader, writer)` and `run_keys(reader, writer)`. They must run only when the caller requests their internal executable modes. Starting an audio peer or a key monitor starts a subprocess. It does not run either native entry point in the caller's process.
+
+The process driver, its line protocol and its implementations of the voice protocol traits compile on every platform. `native_helper_available() -> bool` reports whether this build contains the native helper. It does not inspect the environment, devices or permissions. Callers must gate internal helper entry-point references with `#[cfg(target_os = "macos")]`. On Linux and Windows, callers must require an external helper through `FELAN_VOICE_HELPER` before starting Voice. The caller owns the unavailable-build message. The driver's explicit `binary_override` remains available for adapters and tests.
 
 `driver.rs` and `driver/` port these original sources:
 
@@ -55,7 +57,14 @@ cargo-clippy clippy --locked -p felan-voice-media --all-targets --features migra
 /opt/homebrew/bin/cargo nextest run --locked -p felan-voice-media --features migration --no-fail-fast
 ```
 
-The coordinating session runs `fast` once in comparison slot 6 after integration. No session comparison or `affected` tier is part of this unit.
+Run the verification tier once after the crate checks:
+
+```sh
+export FELAN_COMPARE_SLOT=8
+node migration/tools/verify/run.mjs fast
+```
+
+No session comparison or `affected` tier is part of this check.
 
 ## Limits
 
