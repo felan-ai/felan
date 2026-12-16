@@ -26,7 +26,7 @@ const result = (stdout = '', code = 0, stderr = '', killed = false) => ({
 export async function helpers(root) {
   const load = (module) => import(new URL(`${module}.js`, root));
   const cli = await load('cli'), images = await load('image'), install = await load('installer');
-  const inv = { command: 'agent-browser', version: '0.37.1', source: 'path' };
+  const inv = { command: 'agent-browser', version: '0.45.1', source: 'path' };
   const results = { images: [], assets: [], detect: [], configs: {}, cli: [] };
   const png =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOor68HAAL+AX66JXAlAAAAAElFTkSuQmCC';
@@ -69,7 +69,7 @@ export async function helpers(root) {
   for (const kind of ['host', 'docker']) {
     for (
       const reply of [
-        result('agent-browser v0.37.1'),
+        result('agent-browser v0.45.1'),
         result('other'),
         result('agent-browser 0.1.1'),
         result('', 127, 'missing\x00' + 'x'.repeat(800)),

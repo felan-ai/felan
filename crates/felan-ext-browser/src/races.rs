@@ -58,7 +58,7 @@ fn fake_with_open(on_open: impl Fn() + Send + Sync + 'static) -> Arc<Fake> {
         assert_eq!(c, "agent-browser");
         let cmd = a[0].as_str();
         if cmd == "--version" {
-            return Ok(ok("agent-browser 0.37.1"));
+            return Ok(ok("agent-browser 0.45.1"));
         }
         let scope = &a[a.iter().position(|v| v == "--session").unwrap() + 1];
         let mut map = active.lock().unwrap();
@@ -553,6 +553,53 @@ async fn delayed_host_result_cannot_close_a_new_grant() {
         assert_eq!(count(&rt, "close"), 1);
         assert_eq!(l.closed.load(SeqCst), 1);
         assert_eq!(second.closed.load(SeqCst), 0);
+        s.shutdown().await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn batch_cancellation_stops_before_later_steps() {
+    for attached in [false, true] {
+        let rt = fake();
+        let (s, mut inbox) = state(rt.clone(), None);
+        let signal = CancellationToken::new();
+        let ticket = Arc::new(Ticket::default());
+        if attached {
+            let pending = call(&s, "authorize", &signal);
+            let (req, answer) = inbox.recv().await.unwrap();
+            assert!((req.attach)(connection(), Some(ticket.clone())).await.ready);
+            assert!(answer.send(HostOutcome::Authorized).is_ok());
+            assert_eq!(pending.await.unwrap(), "authorized");
+        }
+        let gate = block(&rt, "snapshot");
+        let state = s.clone();
+        let token = signal.clone();
+        let pending = tokio::spawn(async move {
+            state
+                .browser(
+                    json!({"operation":"batch","commands":[["snapshot"],["eval","42"]]}),
+                    &ExtensionContext::default(),
+                    &token,
+                    &|_| {},
+                )
+                .await
+        });
+        gate.entered.cancelled().await;
+        if attached {
+            ticket.signal.cancel();
+        } else {
+            signal.cancel();
+        }
+        let command_signal = gate.signal.lock().unwrap().as_ref().unwrap().clone();
+        command_signal.cancelled().await;
+        gate.release.cancel();
+        let error = pending.await.unwrap().unwrap_err();
+        assert!(
+            error.contains("aborted") || error.contains("authorization"),
+            "{error}"
+        );
+        assert_eq!(count(&rt, "snapshot"), 1);
+        assert_eq!(count(&rt, "eval"), 0);
         s.shutdown().await.unwrap();
     }
 }

@@ -31,7 +31,7 @@ fn package_config_and_optional_contracts() {
         json!(keys.iter().map(ToString::to_string).collect::<Vec<_>>()),
         defs()["optional"]
     );
-    assert!(include_str!("../NOTICE").contains("agent-browser 0.37.1"));
+    assert!(include_str!("../NOTICE").contains("agent-browser 0.45.1"));
     assert!(include_str!("../NOTICE").contains("TypeBox 1.1.38"));
     assert!(include_str!("../LICENSE").contains("MIT License"));
 }
@@ -155,6 +155,8 @@ async fn recording_host_cases() {
                                 "reason",
                                 "origin",
                                 "args",
+                                "commands",
+                                "bail",
                                 "skill",
                                 "full",
                                 "timeoutMs",

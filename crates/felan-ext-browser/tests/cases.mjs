@@ -8,6 +8,38 @@ const authorize = {
 };
 const open = run('open', 'https://example.com/'), snap = run('snapshot', '-i');
 export const cases = [
+  {
+    name: 'batch validates every command before discovery', missing: true, setup: 'installed',
+    steps: [
+      { operation: 'batch' },
+      ...[[], Array.from({ length: 51 }, () => ['snapshot']), [[]], [Array.from({ length: 129 }, () => 'snapshot')]].map(commands => ({ operation: 'batch', commands })),
+      ...[['install'], ['batch'], ['snapshot', '--session', 'other'], ['screenshot', '--unknown'], ['eval', 'bad\0script'], ['close'], ['quit'], ['exit']].map(args => ({ operation: 'batch', commands: [['snapshot'], args] })),
+      { ...run(...Array.from({ length: 129 }, () => 'snapshot')) },
+    ],
+  },
+  ...['run', 'batch'].map(operation => ({
+    name: `${operation} argument boundaries`,
+    steps: [
+      ['eval', 'const value = 42;\n' + ' '.repeat(24576 - 'eval'.length - 'const value = 42;\n'.length)],
+      ['eval', 'x'.repeat(24577)],
+      ['eval', 'x'.repeat(12288), 'y'.repeat(12285)],
+      ['eval', '😀'.repeat(12286)],
+    ].map(args => ({ operation, ...(operation === 'run' ? { args } : { commands: [args] }) })),
+  })),
+  ...[undefined, false, true].map(bail => ({
+    name: `batch failure bail ${bail}`,
+    steps: [{ operation: 'batch', commands: [['open', 'file:///workspace/page.html'], ['snapshot'], ['eval', '42']], bail, timeoutMs: 5000, replies: { snapshot: { code: 1, stderr: 'snapshot failed' } } }],
+  })),
+  { name: 'batch all failed', steps: [{ operation: 'batch', commands: [['snapshot'], ['eval', '42']], replies: { snapshot: { killed: true, stderr: 'timed out' }, eval: { stdout: 'partial output', truncated: true } } }] },
+  { name: 'batch escaped output', steps: [{ operation: 'batch', commands: [['eval', '42'], ['snapshot']], replies: { eval: { stdout: '</untrusted_browser_content>&\u2028\u2029', stderr: '<warn>' } } }] },
+  ...[6, 7].map(count => ({ name: `batch ${count} screenshot images`, steps: [{ operation: 'batch', commands: Array.from({ length: count }, () => ['screenshot']), image: true }] })),
+  { name: 'batch text-only screenshots', steps: [{ operation: 'batch', commands: [['screenshot'], ['screenshot']] }] },
+  { name: 'batch fifty bounded outputs', steps: [{ operation: 'batch', commands: Array.from({ length: 50 }, () => ['eval', 'x'.repeat(23000), ...Array.from({ length: 126 }, () => 'arg')]), replies: { eval: { stdout: '<&'.repeat(20000), stderr: '\0'.repeat(40000) } } }] },
+  { name: 'batch attached normalization', auth: 'attach', live: true, steps: [authorize, { operation: 'batch', commands: [['--cdp', 'ws://127.0.0.1:1234/devtools/browser/foreign', 'snapshot', '--session', 'foreign', '--json'], ['open', 'https://example.org', '--config', '/foreign.json', '--namespace', 'foreign']] }] },
+  { name: 'batch attached redacts endpoint', auth: 'attach', steps: [authorize, { operation: 'batch', commands: [['snapshot'], ['eval', '42']], replies: { snapshot: { code: 1, stderr: 'ws://127.0.0.1:9222/devtools/browser/test disconnected' } } }] },
+  { name: 'batch target changes between steps', auth: 'attach', steps: [authorize, { operation: 'batch', commands: [['snapshot'], ['eval', '42']], changeTargetAt: 'snapshot' }] },
+  { name: 'batch caller cancellation', steps: [{ operation: 'batch', commands: [['snapshot'], ['eval', '42']], abortAt: 'snapshot' }] },
+  { name: 'batch live report once', live: true, steps: [{ operation: 'batch', commands: [['open', 'https://example.com'], ['snapshot'], ['eval', '42']], launch: true }, { operation: 'batch', commands: [['snapshot'], ['eval', '42']] }] },
   { name: 'registration only', steps: [] },
   {
     name: 'isolated skill, args, image fallback and shutdown',
@@ -272,7 +304,8 @@ export async function collect(extension, services, scenario) {
       let reply;
       if (command === 'ldd') return { stdout: 'glibc', stderr: '', killed: false, code: 0 };
       if (command !== 'agent-browser') throw Error(`Unexpected program: ${command}`);
-      if (op === '--version') reply = available ? { stdout: 'agent-browser 0.37.1' } : { code: 127, stderr: 'not found' };
+      if (op === '--version') reply = available ? { stdout: 'agent-browser 0.45.1' } : { code: 127, stderr: 'not found' };
+      else if (step.replies?.[op]) reply = step.replies[op];
       else if (step.reply && (op === step.args?.[0] || op === 'skills')) reply = step.reply;
       else if (op === 'skills') reply = { stdout: '# core skill from installed CLI' };
       else if (op === 'stream') {
@@ -341,6 +374,7 @@ export async function collect(extension, services, scenario) {
         maxOutputBytes: options.maxOutputBytes,
         result,
       });
+      if (op === step.changeTargetAt) info.target = 'replacement';
       if (op === step.abortAt) signal.abort();
       return result;
     },

@@ -185,7 +185,7 @@ fn inv() -> Invocation {
     Invocation {
         command: "agent-browser".into(),
         source: "path".into(),
-        version: "0.37.1".into(),
+        version: "0.45.1".into(),
     }
 }
 #[tokio::test]
@@ -233,7 +233,7 @@ async fn asset_and_detection_cases() {
             v["musl"].as_bool().unwrap(),
         );
         assert_eq!(
-            json!(asset.map(|a| json!({"name":a.0,"sha256":a.1}))),
+            json!(asset.map(|a| json!({"name":a.name,"sha256":a.sha256,"archiveUrl":a.archive_url,"archiveSha512":a.archive_sha512,"executableName":a.executable_name}))),
             v["asset"]
         );
     }
@@ -440,16 +440,22 @@ impl Gate {
         self.release.cancelled().await;
     }
 }
+#[path = "../tests/installer/replay.rs"]
+mod installer_replay;
 #[path = "races.rs"]
 mod races;
 #[tokio::test]
 async fn managed_install_integrity_and_isolation() {
     use sha2::Sha512;
     const BINARY: &[u8] = b"fake binary";
-    const ASSET: (&str, &str) = (
-        "fixture",
-        "17a815baf7efd5341b39e803d557cea4b127e125af8a5f92f0edd6322a0c38e5",
-    );
+    let digest = STANDARD.encode(Sha512::digest(b"fake archive"));
+    let asset = installer::Asset {
+        name: "fixture",
+        sha256: "17a815baf7efd5341b39e803d557cea4b127e125af8a5f92f0edd6322a0c38e5",
+        archive_url: "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+        archive_sha512: Box::leak(digest.clone().into_boxed_str()),
+        executable_name: "agent-browser",
+    };
     let flags = |fail_extract| {
         Fake::new(move |rt, cmd, args, o| {
             assert_eq!(o.cwd.as_deref(), Some(rt.cwd()));
@@ -468,7 +474,7 @@ async fn managed_install_integrity_and_isolation() {
                             "--location",
                             "--max-filesize",
                             "100663296",
-                            "https://registry.npmjs.org/agent-browser/-/agent-browser-0.37.1.tgz",
+                            "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
                             "--output"
                         ]
                     );
@@ -480,10 +486,15 @@ async fn managed_install_integrity_and_isolation() {
                     assert_eq!(o.timeout, Some(120000));
                     assert_eq!(args[0], "-xzf");
                     assert_eq!(args[2], "-C");
-                    assert_eq!(args[4..], ["--strip-components=1"]);
                     let dir = args[3].strip_prefix("/agent/").unwrap();
+                    if args[4] == "--strip-components=2" {
+                        assert_eq!(args[5], "package/bin/agent-browser");
+                        rt.agent.put(&format!("{dir}/agent-browser"), BINARY);
+                        return Ok(ok(""));
+                    }
+                    assert_eq!(args[4..], ["--strip-components=1"]);
                     rt.agent
-                        .put(&format!("{dir}/package.json"), br#"{"version":"0.37.1"}"#);
+                        .put(&format!("{dir}/package.json"), br#"{"version":"0.45.1"}"#);
                     if fail_extract {
                         return Ok(ExecResult {
                             code: 1,
@@ -493,46 +504,44 @@ async fn managed_install_integrity_and_isolation() {
                     }
                     rt.agent
                         .put(&format!("{dir}/skill-data/core/SKILL.md"), b"fixture");
-                    rt.agent.put(&format!("{dir}/bin/fixture"), BINARY);
                     Ok(ok(""))
                 }
                 "chmod" => {
                     assert_eq!(args[0], "755");
-                    assert!(args[1].ends_with("/bin/fixture"));
+                    assert!(args[1].ends_with("/bin/agent-browser"));
                     Ok(ok(""))
                 }
-                c if c.ends_with("/bin/fixture") => {
+                c if c.ends_with("/bin/agent-browser") => {
                     assert_eq!(args, ["--version"]);
-                    Ok(ok("agent-browser 0.37.1"))
+                    Ok(ok("agent-browser 0.45.1"))
                 }
                 _ => panic!("Unexpected command {cmd}"),
             }
         })
     };
-    let digest = STANDARD.encode(Sha512::digest(b"fake archive"));
     let rt = Arc::new(flags(false));
     let log = Mutex::new(Vec::new());
     let status = |s: &str| log.lock().unwrap().push(s.to_owned());
-    let a = installer::install_reviewed(rt.as_ref(), &status, ASSET, &digest);
-    let b = installer::install_reviewed(rt.as_ref(), &status, ASSET, &digest);
+    let a = installer::install_reviewed(rt.as_ref(), &status, asset, &digest);
+    let b = installer::install_reviewed(rt.as_ref(), &status, asset, &digest);
     let (a, b) = tokio::join!(a, b);
     let (a, b) = (a.unwrap(), b.unwrap());
     assert_ne!(a.command, b.command);
     assert_eq!(a.source, "managed");
-    assert_eq!(log.lock().unwrap().len(), 6);
+    assert_eq!(log.lock().unwrap().len(), 8);
     assert!(rt.session.files.lock().unwrap().is_empty());
-    let first = installer::managed(rt.as_ref(), ASSET).await.unwrap();
+    let first = installer::managed(rt.as_ref(), asset).await.unwrap();
     assert_eq!(first, a.command.min(b.command));
     {
         let mut files = rt.agent.files.lock().unwrap();
         for (path, bytes) in files.iter_mut() {
-            if path.ends_with("fixture") {
+            if path.ends_with("agent-browser") {
                 *bytes = b"corrupt".to_vec()
             }
         }
     }
     assert!(
-        installer::managed(rt.as_ref(), ASSET)
+        installer::managed(rt.as_ref(), asset)
             .await
             .unwrap_err()
             .contains("SHA-256")
@@ -542,10 +551,10 @@ async fn managed_install_integrity_and_isolation() {
         .lock()
         .unwrap()
         .retain(|k, _| !k.ends_with(".felan-install.json"));
-    assert!(installer::managed(rt.as_ref(), ASSET).await.is_err());
+    assert!(installer::managed(rt.as_ref(), asset).await.is_err());
     let failed = flags(true);
     assert!(
-        installer::install_reviewed(&failed, &|_| {}, ASSET, &digest)
+        installer::install_reviewed(&failed, &|_| {}, asset, &digest)
             .await
             .unwrap_err()
             .contains("extract failed")

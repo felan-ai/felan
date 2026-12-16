@@ -22,14 +22,14 @@ fn blocked(s: &str) -> bool {
             | "deny"
             | "webmcp"
             | "auth"
-            | "state"
             | "profile"
             | "profiles"
             | "restore"
             | "session"
             | "config"
+            | "poppy"
+            | "flow"
             | "addinitscript"
-            | "removeinitscript"
     )
 }
 fn known(s: &str) -> bool {
@@ -37,6 +37,7 @@ fn known(s: &str) -> bool {
         s,
         "a11y"
             | "auth"
+            | "autoconnect"
             | "back"
             | "batch"
             | "chat"
@@ -44,26 +45,35 @@ fn known(s: &str) -> bool {
             | "click"
             | "clipboard"
             | "close"
+            | "config"
             | "confirm"
             | "connect"
             | "console"
             | "cookies"
             | "dashboard"
+            | "dblclick"
             | "deny"
+            | "device"
+            | "dialog"
             | "diff"
+            | "doctor"
             | "download"
             | "drag"
             | "errors"
             | "eval"
+            | "exit"
             | "fill"
             | "find"
+            | "flow"
             | "focus"
             | "forward"
+            | "frame"
             | "get"
             | "goto"
             | "highlight"
             | "hover"
             | "inspect"
+            | "install"
             | "is"
             | "key"
             | "keyboard"
@@ -77,11 +87,13 @@ fn known(s: &str) -> bool {
             | "pdf"
             | "plugin"
             | "plugins"
+            | "poppy"
             | "press"
             | "profile"
             | "profiles"
             | "profiler"
             | "pushstate"
+            | "quit"
             | "react"
             | "read"
             | "record"
@@ -100,9 +112,13 @@ fn known(s: &str) -> bool {
             | "state"
             | "storage"
             | "stream"
+            | "swipe"
+            | "tab"
+            | "tap"
             | "trace"
             | "type"
             | "uncheck"
+            | "upgrade"
             | "upload"
             | "vitals"
             | "wait"
@@ -125,12 +141,15 @@ fn global_value(s: &str) -> bool {
             | "--screenshot-format"
             | "--ca-cert"
             | "--model"
+            | "--input-mode"
+            | "--smooth-scrolling"
+            | "--init-script"
     )
 }
 fn connection(s: &str) -> Option<Kind> {
     match s {
-        "--auto-connect" | "--autoconnect" => Some(Kind::Boolean),
-        "--cdp" => Some(Kind::Value),
+        "--auto-connect" | "--autoconnect" | "--no-auto-connect" => Some(Kind::Boolean),
+        "--cdp" | "--cdp-headers" | "--capabilities" => Some(Kind::Value),
         _ => None,
     }
 }
@@ -145,10 +164,9 @@ fn owned(s: &str) -> Option<Kind> {
         | "--no-webmcp" => Some(Kind::Boolean),
         "--session" | "--namespace" | "--idle-timeout" | "--max-output" | "--config"
         | "--allowed-domains" | "--action-policy" | "--confirm-actions" | "--profile"
-        | "--state" | "--session-name" | "--executable-path" | "--extension" | "--init-script"
-        | "--enable" | "--args" | "--provider" | "-p" | "--engine" | "--plugins" | "--plugin" => {
-            Some(Kind::Value)
-        }
+        | "--state" | "--session-name" | "--executable-path" | "--extension" | "--enable"
+        | "--args" | "--provider" | "-p" | "--engine" | "--plugins" | "--plugin" | "--capture"
+        | "--max-sessions" => Some(Kind::Value),
         _ => None,
     }
 }
@@ -161,7 +179,10 @@ fn screenshot_option(s: &str) -> Option<Kind> {
         | "--hide-scrollbars"
         | "--ignore-https-errors"
         | "--no-ca-cert"
-        | "--webgpu" => Some(Kind::Boolean),
+        | "--webgpu"
+        | "--use-system-ca"
+        | "--observe"
+        | "--relaunch" => Some(Kind::Boolean),
         "--screenshot-format"
         | "--screenshot-quality"
         | "--screenshot-dir"
@@ -171,7 +192,10 @@ fn screenshot_option(s: &str) -> Option<Kind> {
         | "--color-scheme"
         | "--download-path"
         | "--ca-cert"
-        | "--headers" => Some(Kind::Value),
+        | "--headers"
+        | "--input-mode"
+        | "--smooth-scrolling"
+        | "--init-script" => Some(Kind::Value),
         _ => None,
     }
 }
@@ -197,11 +221,16 @@ fn value(args: &[String], i: usize) -> Option<&str> {
         .filter(|v| !v.is_empty() && !v.starts_with('-'))
 }
 pub(crate) fn validate(args: &[String]) -> Result<&str, String> {
+    validate_mode(args, false)
+}
+pub(crate) fn validate_mode(args: &[String], attached: bool) -> Result<&str, String> {
     let cmd=args.first().filter(|s|command(s)).ok_or("browser run args must start with an exact lowercase agent-browser command, without whitespace; place global options after the command.")?.as_str();
     if args.iter().any(|a| a.contains('\0')) {
         return Err("browser args cannot contain NUL bytes".into());
     }
-    if blocked(cmd) {
+    let blocked_state = cmd == "state"
+        && (attached || !matches!(args.get(1).map(String::as_str), Some("save" | "load")));
+    if blocked(cmd) || blocked_state || (attached && cmd == "removeinitscript") {
         return Err(format!(
             "The browser tool does not run {cmd}; use /dependencies or host controls."
         ));
@@ -219,6 +248,11 @@ pub(crate) fn validate(args: &[String]) -> Result<&str, String> {
         }
         if connection(opt).is_some() {
             return Err("Existing-browser attachment requires browser_authorize; do not pass CDP or auto-connect options to browser.".into());
+        }
+        if opt == "--authorizer" || (attached && opt == "--init-script") {
+            return Err(format!(
+                "The browser tool does not allow {opt} in this browser session."
+            ));
         }
         if owned(opt).is_some() || opt == "--restore" || opt.starts_with("--restore-") {
             return Err(format!("The browser tool owns {opt}; omit it from args."));
@@ -271,7 +305,9 @@ pub(crate) fn normalize_attached(args: &[String]) -> Result<Vec<String>, String>
             if opt == token {
                 match k {
                     Kind::Value => {
-                        if next.is_none_or(|v| !seen && known(v)) {
+                        if next.is_none_or(|v| {
+                            !seen && known(v) && !(opt == "--capture" && v == "flow")
+                        }) {
                             return Err(needs_value(opt));
                         }
                         i += 1;
@@ -297,7 +333,7 @@ pub(crate) fn normalize_attached(args: &[String]) -> Result<Vec<String>, String>
         }
         i += 1;
     }
-    let cmd = validate(&out)?;
+    let cmd = validate_mode(&out, true)?;
     if cmd == "get" && out.get(1).is_some_and(|v| v == "cdp-url") {
         return Err(
             "The authorized browser connection endpoint is not exposed to browser commands.".into(),
@@ -382,6 +418,11 @@ mod tests {
             let r = felan_json::parse(line).unwrap();
             let args = serde_json::from_value::<Vec<String>>(r["args"].clone()).unwrap();
             assert_eq!(capture(validate(&args)), r["public"], "{args:?}");
+            assert_eq!(
+                capture(validate_mode(&args, true)),
+                r["attachedValidation"],
+                "{args:?}"
+            );
             assert_eq!(
                 capture(normalize_attached(&args)),
                 r["attached"],

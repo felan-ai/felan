@@ -1,0 +1,2646 @@
+{
+  "version": "0.45.1",
+  "mainDigest": "nfnKBPZIIEvjHcsi55jFegJUkg+txdDpw7UnKRLSrcCl8PfN6Mxdc2tCeQYm/jMOJjT0LxAWAZkrzCa8h07ASw==",
+  "fixtureAsset": {
+    "name": "agent-browser-darwin-arm64",
+    "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+    "archiveSha512": "kn6aElIVgvICamrZSozA5SCKoRWZdHClevSJ5eXtg98Apmj7VLC+7pU8I/F2m7VIB51xFPrikBpopd5TdS0VPg==",
+    "executableName": "agent-browser",
+    "sha256": "40aee8f611b673638b46c9a38ac5f7afeeb484278f0fe6c81767e3f7184db790"
+  },
+  "binary": "Zml4dHVyZSByZXZpZXdlZCBicm93c2VyIGJpbmFyeQo=",
+  "mainArchive": "H4sIAAAAAAAAEytITM5OTE/VL4DQelnF+XkMVAYGBgYG5qamYNrAwACdNjAwMkGwQeKGhmZGpgwKBtR2CDZQWlySWMRgQBe7BiGoVipLLSrOzM9TslIy0DMx1TNUqh1oN40C+gFovtcvzs7MydFNSSxJ1E/OL0rVD/b29PHRy02hhh0E87+BGVr+NzY1NBnN//QAygqg6B5oV4yCUTAKRsEooDcAAFBTbagADAAA",
+  "platformArchive": "H4sIAAAAAAAAEytITM5OTE/VT8rM009MT80r0U0qyi8vTi1ioB4wMDAwMDc1BdMGBgbotIGBCRIbJG5oZGZgzqBgQEU34ASlxSWJRQwGdLFrEIK0zIqS0qJUhaLUsszU8tQUBWj0KyRl5iUWVXINtPtGwSgYBaNgFNAGAAC/3l1BAAgAAA==",
+  "assets": [
+    {
+      "platform": "darwin",
+      "arch": "x64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-darwin-x64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-darwin-x64/-/cli-darwin-x64-0.45.1.tgz",
+        "archiveSha512": "p8oXKsVm0upt1GrE0tWNouL4PtrBpW3GI0vfhzACjF8hDodB8kvEdDLj22OrolLUy+Gl0SskbbtAaKQ/hAWYJg==",
+        "executableName": "agent-browser",
+        "sha256": "8bedfd15ffc822f171ea835272d2afb0524489ecbf1204ea4d52d8c8dcf17e7b"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "x64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-darwin-x64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-darwin-x64/-/cli-darwin-x64-0.45.1.tgz",
+        "archiveSha512": "p8oXKsVm0upt1GrE0tWNouL4PtrBpW3GI0vfhzACjF8hDodB8kvEdDLj22OrolLUy+Gl0SskbbtAaKQ/hAWYJg==",
+        "executableName": "agent-browser",
+        "sha256": "8bedfd15ffc822f171ea835272d2afb0524489ecbf1204ea4d52d8c8dcf17e7b"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "x86_64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-darwin-x64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-darwin-x64/-/cli-darwin-x64-0.45.1.tgz",
+        "archiveSha512": "p8oXKsVm0upt1GrE0tWNouL4PtrBpW3GI0vfhzACjF8hDodB8kvEdDLj22OrolLUy+Gl0SskbbtAaKQ/hAWYJg==",
+        "executableName": "agent-browser",
+        "sha256": "8bedfd15ffc822f171ea835272d2afb0524489ecbf1204ea4d52d8c8dcf17e7b"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "x86_64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-darwin-x64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-darwin-x64/-/cli-darwin-x64-0.45.1.tgz",
+        "archiveSha512": "p8oXKsVm0upt1GrE0tWNouL4PtrBpW3GI0vfhzACjF8hDodB8kvEdDLj22OrolLUy+Gl0SskbbtAaKQ/hAWYJg==",
+        "executableName": "agent-browser",
+        "sha256": "8bedfd15ffc822f171ea835272d2afb0524489ecbf1204ea4d52d8c8dcf17e7b"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "arm64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-darwin-arm64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+        "archiveSha512": "aXZ6WQx0vTf+vnxytm1B7ycprkcJ82NA8PzCXj9XisvhTeD0OqlJGMeKxgXXtEdZWY1/CI0oEUbMotcX4p2mfg==",
+        "executableName": "agent-browser",
+        "sha256": "2d066f18d715ef7e89eb5bd4026cd2a266e9532c9e1dcd07fe018bdf87183fc7"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "arm64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-darwin-arm64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+        "archiveSha512": "aXZ6WQx0vTf+vnxytm1B7ycprkcJ82NA8PzCXj9XisvhTeD0OqlJGMeKxgXXtEdZWY1/CI0oEUbMotcX4p2mfg==",
+        "executableName": "agent-browser",
+        "sha256": "2d066f18d715ef7e89eb5bd4026cd2a266e9532c9e1dcd07fe018bdf87183fc7"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "aarch64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-darwin-arm64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+        "archiveSha512": "aXZ6WQx0vTf+vnxytm1B7ycprkcJ82NA8PzCXj9XisvhTeD0OqlJGMeKxgXXtEdZWY1/CI0oEUbMotcX4p2mfg==",
+        "executableName": "agent-browser",
+        "sha256": "2d066f18d715ef7e89eb5bd4026cd2a266e9532c9e1dcd07fe018bdf87183fc7"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "aarch64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-darwin-arm64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+        "archiveSha512": "aXZ6WQx0vTf+vnxytm1B7ycprkcJ82NA8PzCXj9XisvhTeD0OqlJGMeKxgXXtEdZWY1/CI0oEUbMotcX4p2mfg==",
+        "executableName": "agent-browser",
+        "sha256": "2d066f18d715ef7e89eb5bd4026cd2a266e9532c9e1dcd07fe018bdf87183fc7"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "ppc64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "darwin",
+      "arch": "ppc64",
+      "musl": true,
+      "asset": null
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-linux-x64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-linux-x64-gnu/-/cli-linux-x64-gnu-0.45.1.tgz",
+        "archiveSha512": "Qx8QtvN/t893L5IlOCPhM5N36k0687ER++Ha+z/80i7k9WiFbEwYM/uPbBuJIRntuoc6mHI5TSxeBNFm4RaQvA==",
+        "executableName": "agent-browser",
+        "sha256": "02a8212b11c45807eea77cee4dd3cd394f5b7574106d3b7f9d289fc23b934603"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-linux-musl-x64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-linux-x64-musl/-/cli-linux-x64-musl-0.45.1.tgz",
+        "archiveSha512": "pNTzP0ISDf6u1jhoyqTM9ISfeFp/nE29fx3paYp52kugjG4TiB6dbPAkwX/Dk33rotxGBuUw4+4cp7p+hBDB3A==",
+        "executableName": "agent-browser",
+        "sha256": "34c35e3092926ac095dc36a1772980463a1d10012d2a93699bc253869b013a55"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "x86_64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-linux-x64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-linux-x64-gnu/-/cli-linux-x64-gnu-0.45.1.tgz",
+        "archiveSha512": "Qx8QtvN/t893L5IlOCPhM5N36k0687ER++Ha+z/80i7k9WiFbEwYM/uPbBuJIRntuoc6mHI5TSxeBNFm4RaQvA==",
+        "executableName": "agent-browser",
+        "sha256": "02a8212b11c45807eea77cee4dd3cd394f5b7574106d3b7f9d289fc23b934603"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "x86_64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-linux-musl-x64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-linux-x64-musl/-/cli-linux-x64-musl-0.45.1.tgz",
+        "archiveSha512": "pNTzP0ISDf6u1jhoyqTM9ISfeFp/nE29fx3paYp52kugjG4TiB6dbPAkwX/Dk33rotxGBuUw4+4cp7p+hBDB3A==",
+        "executableName": "agent-browser",
+        "sha256": "34c35e3092926ac095dc36a1772980463a1d10012d2a93699bc253869b013a55"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "arm64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-linux-arm64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-linux-arm64-gnu/-/cli-linux-arm64-gnu-0.45.1.tgz",
+        "archiveSha512": "9vX0bkQ/HbkJ5fkt/i2Yie2wM8uKZLE2jMn8PhhQwh/J8hTdSJu6yCmmmha2KJFHbefGtAfTu/AYk+8eN4T56A==",
+        "executableName": "agent-browser",
+        "sha256": "dfb777dc8730ed24ddbb9f832265307d3027c302660a04bd6c83f60fc7dc78c3"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "arm64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-linux-musl-arm64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-linux-arm64-musl/-/cli-linux-arm64-musl-0.45.1.tgz",
+        "archiveSha512": "5nwemF2F+afFQLzGoK4q+M0KeyU/tbgA9eTWkOizjWPVDj8V8WWLygJHGeBY8t6ewsn9xqnVIy3UoDdZnzaiaQ==",
+        "executableName": "agent-browser",
+        "sha256": "e3557e14509dcdb6cbdc18d8c740a1dd95470e185d54ee555aea28c2164d8c5d"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "aarch64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-linux-arm64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-linux-arm64-gnu/-/cli-linux-arm64-gnu-0.45.1.tgz",
+        "archiveSha512": "9vX0bkQ/HbkJ5fkt/i2Yie2wM8uKZLE2jMn8PhhQwh/J8hTdSJu6yCmmmha2KJFHbefGtAfTu/AYk+8eN4T56A==",
+        "executableName": "agent-browser",
+        "sha256": "dfb777dc8730ed24ddbb9f832265307d3027c302660a04bd6c83f60fc7dc78c3"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "aarch64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-linux-musl-arm64",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-linux-arm64-musl/-/cli-linux-arm64-musl-0.45.1.tgz",
+        "archiveSha512": "5nwemF2F+afFQLzGoK4q+M0KeyU/tbgA9eTWkOizjWPVDj8V8WWLygJHGeBY8t6ewsn9xqnVIy3UoDdZnzaiaQ==",
+        "executableName": "agent-browser",
+        "sha256": "e3557e14509dcdb6cbdc18d8c740a1dd95470e185d54ee555aea28c2164d8c5d"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "ppc64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "linux",
+      "arch": "ppc64",
+      "musl": true,
+      "asset": null
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-win32-x64-msvc/-/cli-win32-x64-msvc-0.45.1.tgz",
+        "archiveSha512": "9sarQzsBXqY5RqMi1ub+8IdPe6vHQMH9WaLEr3LQt2hnddsIV81EKLtXkhriAH9NbA36OWk4kb7VgTu9zs2Ydw==",
+        "executableName": "agent-browser.exe",
+        "sha256": "a90d64f8b010b0fcba570b4835ccbf8e5b6ca3b0ac9bc325ecb03fa96b19fa29"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-win32-x64-msvc/-/cli-win32-x64-msvc-0.45.1.tgz",
+        "archiveSha512": "9sarQzsBXqY5RqMi1ub+8IdPe6vHQMH9WaLEr3LQt2hnddsIV81EKLtXkhriAH9NbA36OWk4kb7VgTu9zs2Ydw==",
+        "executableName": "agent-browser.exe",
+        "sha256": "a90d64f8b010b0fcba570b4835ccbf8e5b6ca3b0ac9bc325ecb03fa96b19fa29"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "x86_64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-win32-x64-msvc/-/cli-win32-x64-msvc-0.45.1.tgz",
+        "archiveSha512": "9sarQzsBXqY5RqMi1ub+8IdPe6vHQMH9WaLEr3LQt2hnddsIV81EKLtXkhriAH9NbA36OWk4kb7VgTu9zs2Ydw==",
+        "executableName": "agent-browser.exe",
+        "sha256": "a90d64f8b010b0fcba570b4835ccbf8e5b6ca3b0ac9bc325ecb03fa96b19fa29"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "x86_64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-win32-x64-msvc/-/cli-win32-x64-msvc-0.45.1.tgz",
+        "archiveSha512": "9sarQzsBXqY5RqMi1ub+8IdPe6vHQMH9WaLEr3LQt2hnddsIV81EKLtXkhriAH9NbA36OWk4kb7VgTu9zs2Ydw==",
+        "executableName": "agent-browser.exe",
+        "sha256": "a90d64f8b010b0fcba570b4835ccbf8e5b6ca3b0ac9bc325ecb03fa96b19fa29"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "arm64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-win32-x64-msvc/-/cli-win32-x64-msvc-0.45.1.tgz",
+        "archiveSha512": "9sarQzsBXqY5RqMi1ub+8IdPe6vHQMH9WaLEr3LQt2hnddsIV81EKLtXkhriAH9NbA36OWk4kb7VgTu9zs2Ydw==",
+        "executableName": "agent-browser.exe",
+        "sha256": "a90d64f8b010b0fcba570b4835ccbf8e5b6ca3b0ac9bc325ecb03fa96b19fa29"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "arm64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-win32-x64-msvc/-/cli-win32-x64-msvc-0.45.1.tgz",
+        "archiveSha512": "9sarQzsBXqY5RqMi1ub+8IdPe6vHQMH9WaLEr3LQt2hnddsIV81EKLtXkhriAH9NbA36OWk4kb7VgTu9zs2Ydw==",
+        "executableName": "agent-browser.exe",
+        "sha256": "a90d64f8b010b0fcba570b4835ccbf8e5b6ca3b0ac9bc325ecb03fa96b19fa29"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "aarch64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-win32-x64-msvc/-/cli-win32-x64-msvc-0.45.1.tgz",
+        "archiveSha512": "9sarQzsBXqY5RqMi1ub+8IdPe6vHQMH9WaLEr3LQt2hnddsIV81EKLtXkhriAH9NbA36OWk4kb7VgTu9zs2Ydw==",
+        "executableName": "agent-browser.exe",
+        "sha256": "a90d64f8b010b0fcba570b4835ccbf8e5b6ca3b0ac9bc325ecb03fa96b19fa29"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "aarch64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "archiveUrl": "https://registry.npmjs.org/@agent-browser/cli-win32-x64-msvc/-/cli-win32-x64-msvc-0.45.1.tgz",
+        "archiveSha512": "9sarQzsBXqY5RqMi1ub+8IdPe6vHQMH9WaLEr3LQt2hnddsIV81EKLtXkhriAH9NbA36OWk4kb7VgTu9zs2Ydw==",
+        "executableName": "agent-browser.exe",
+        "sha256": "a90d64f8b010b0fcba570b4835ccbf8e5b6ca3b0ac9bc325ecb03fa96b19fa29"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "ppc64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "win32",
+      "arch": "ppc64",
+      "musl": true,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "x64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "x64",
+      "musl": true,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "x86_64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "x86_64",
+      "musl": true,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "arm64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "arm64",
+      "musl": true,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "aarch64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "aarch64",
+      "musl": true,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "ppc64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "ppc64",
+      "musl": true,
+      "asset": null
+    }
+  ],
+  "cases": [
+    {
+      "name": "success",
+      "expected": {
+        "detection": {
+          "available": true,
+          "invocation": {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "source": "managed",
+            "version": "0.45.1"
+          }
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage...",
+          "Verifying the managed agent-browser CLI and bundled skills..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id3>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id2>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id3>-platform.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin",
+              "--strip-components=2",
+              "package/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "chmod",
+            "args": [
+              "755",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          },
+          {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "args": [
+              "--version"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          }
+        ],
+        "probeMarker": false,
+        "managed": "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/.felan-install.json",
+            "eyJzY2hlbWFWZXJzaW9uIjoxLCJwYWNrYWdlIjoiYWdlbnQtYnJvd3NlciIsInZlcnNpb24iOiIwLjQ1LjEiLCJhcmNoaXZlU2hhNTEyIjoiVXFob2xzK2YvbER6ZVVDSWZicWxBRnVEZzJpMEJvUFJMcnVGTitob1hKVnNHRU5VVmZCNzdDZ3MwTUk1V2d0cUl3M0pwK2RXRnFzZ3NJK015YU0vNlE9PSIsInBsYXRmb3JtQXJjaGl2ZVNoYTUxMiI6ImtuNmFFbElWZ3ZJQ2FtclpTb3pBNVNDS29SV1pkSENsZXZTSjVlWHRnOThBcG1qN1ZMQys3cFU4SS9GMm03VklCNTF4RlByaWtCcG9wZDVUZFMwVlBnPT0iLCJhc3NldCI6ImFnZW50LWJyb3dzZXItZGFyd2luLWFybTY0IiwiYXNzZXRTaGEyNTYiOiI0MGFlZThmNjExYjY3MzYzOGI0NmM5YTM4YWM1ZjdhZmVlYjQ4NDI3OGYwZmU2YzgxNzY3ZTNmNzE4NGRiNzkwIn0K"
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "Zml4dHVyZSByZXZpZXdlZCBicm93c2VyIGJpbmFyeQo="
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/package.json",
+            "eyJ2ZXJzaW9uIjoiMC40NS4xIn0="
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/skill-data/core/SKILL.md",
+            "IyBjb3Jl"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "main-download",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "Failed to download agent-browser: main download failed"
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          }
+        ],
+        "probeMarker": null,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "platform-download",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "Failed to download agent-browser-darwin-arm64: platform download failed"
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          }
+        ],
+        "probeMarker": null,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "main-digest",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "The agent-browser archive did not match the reviewed SHA-512 integrity; refusing to extract it."
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          }
+        ],
+        "probeMarker": null,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "platform-digest",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "The agent-browser-darwin-arm64 archive did not match the reviewed SHA-512 integrity; refusing to extract it."
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          }
+        ],
+        "probeMarker": null,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "main-size",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "The agent-browser archive exceeded 100663296 bytes; refusing to extract it."
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          }
+        ],
+        "probeMarker": null,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "platform-size",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "The agent-browser-darwin-arm64 archive exceeded 100663296 bytes; refusing to extract it."
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          }
+        ],
+        "probeMarker": null,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "main-extract",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "Failed to extract the reviewed agent-browser package: main extract failed"
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id1>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          }
+        ],
+        "probeMarker": null,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "platform-extract",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "Failed to extract the reviewed agent-browser-darwin-arm64 package: platform extract failed"
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id1>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id2>-platform.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>/bin",
+              "--strip-components=2",
+              "package/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          }
+        ],
+        "probeMarker": null,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "missing-package",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "The extracted agent-browser package has no readable package.json."
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id1>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          }
+        ],
+        "probeMarker": null,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "wrong-package",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "The extracted package did not report agent-browser 0.45.1."
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id1>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          }
+        ],
+        "probeMarker": null,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "missing-skill",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "The extracted agent-browser package is missing its version-matched core skill."
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id1>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          }
+        ],
+        "probeMarker": null,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "empty-skill",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "The extracted agent-browser package is missing its version-matched core skill."
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id1>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          }
+        ],
+        "probeMarker": null,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "missing-binary",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "The extracted package is missing agent-browser."
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id1>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id2>-platform.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>/bin",
+              "--strip-components=2",
+              "package/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          }
+        ],
+        "probeMarker": null,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "binary-digest",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "The extracted agent-browser-darwin-arm64 did not match the reviewed SHA-256 digest."
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id1>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id2>-platform.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>/bin",
+              "--strip-components=2",
+              "package/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          }
+        ],
+        "probeMarker": null,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "chmod",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "The managed agent-browser executable could not be made executable: chmod failed"
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id1>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id2>-platform.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>/bin",
+              "--strip-components=2",
+              "package/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "chmod",
+            "args": [
+              "755",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          }
+        ],
+        "probeMarker": null,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "probe-failure",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "Managed agent-browser could not be verified: probe failed"
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage...",
+          "Verifying the managed agent-browser CLI and bundled skills..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id1>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id2>-platform.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>/bin",
+              "--strip-components=2",
+              "package/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "chmod",
+            "args": [
+              "755",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          },
+          {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id3>/bin/agent-browser",
+            "args": [
+              "--version"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          }
+        ],
+        "probeMarker": false,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "wrong-version",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "Managed agent-browser reported 0.37.1 instead of 0.45.1."
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage...",
+          "Verifying the managed agent-browser CLI and bundled skills..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id1>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id2>-platform.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>/bin",
+              "--strip-components=2",
+              "package/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "chmod",
+            "args": [
+              "755",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          },
+          {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id3>/bin/agent-browser",
+            "args": [
+              "--version"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          }
+        ],
+        "probeMarker": false,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "no-version",
+      "expected": {
+        "detection": {
+          "available": false,
+          "reason": "Managed agent-browser reported no version instead of 0.45.1."
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage...",
+          "Verifying the managed agent-browser CLI and bundled skills..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id1>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id1>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id2>-platform.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>/bin",
+              "--strip-components=2",
+              "package/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "chmod",
+            "args": [
+              "755",
+              "/agent/browser/agent-browser-0.45.1/installs/<id3>/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          },
+          {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id3>/bin/agent-browser",
+            "args": [
+              "--version"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          }
+        ],
+        "probeMarker": false,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "marker-missing-platform",
+      "expected": {
+        "detection": {
+          "available": true,
+          "invocation": {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "source": "managed",
+            "version": "0.45.1"
+          }
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage...",
+          "Verifying the managed agent-browser CLI and bundled skills..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id3>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id2>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id3>-platform.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin",
+              "--strip-components=2",
+              "package/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "chmod",
+            "args": [
+              "755",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          },
+          {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "args": [
+              "--version"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          }
+        ],
+        "probeMarker": false,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/.felan-install.json",
+            "eyJzY2hlbWFWZXJzaW9uIjoxLCJwYWNrYWdlIjoiYWdlbnQtYnJvd3NlciIsInZlcnNpb24iOiIwLjQ1LjEiLCJhcmNoaXZlU2hhNTEyIjoiVXFob2xzK2YvbER6ZVVDSWZicWxBRnVEZzJpMEJvUFJMcnVGTitob1hKVnNHRU5VVmZCNzdDZ3MwTUk1V2d0cUl3M0pwK2RXRnFzZ3NJK015YU0vNlE9PSIsImFzc2V0IjoiYWdlbnQtYnJvd3Nlci1kYXJ3aW4tYXJtNjQiLCJhc3NldFNoYTI1NiI6IjQwYWVlOGY2MTFiNjczNjM4YjQ2YzlhMzhhYzVmN2FmZWViNDg0Mjc4ZjBmZTZjODE3NjdlM2Y3MTg0ZGI3OTAifQ=="
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "Zml4dHVyZSByZXZpZXdlZCBicm93c2VyIGJpbmFyeQo="
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/package.json",
+            "eyJ2ZXJzaW9uIjoiMC40NS4xIn0="
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/skill-data/core/SKILL.md",
+            "IyBjb3Jl"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "marker-wrong-platform",
+      "expected": {
+        "detection": {
+          "available": true,
+          "invocation": {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "source": "managed",
+            "version": "0.45.1"
+          }
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage...",
+          "Verifying the managed agent-browser CLI and bundled skills..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id3>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id2>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id3>-platform.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin",
+              "--strip-components=2",
+              "package/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "chmod",
+            "args": [
+              "755",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          },
+          {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "args": [
+              "--version"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          }
+        ],
+        "probeMarker": false,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/.felan-install.json",
+            "eyJzY2hlbWFWZXJzaW9uIjoxLCJwYWNrYWdlIjoiYWdlbnQtYnJvd3NlciIsInZlcnNpb24iOiIwLjQ1LjEiLCJhcmNoaXZlU2hhNTEyIjoiVXFob2xzK2YvbER6ZVVDSWZicWxBRnVEZzJpMEJvUFJMcnVGTitob1hKVnNHRU5VVmZCNzdDZ3MwTUk1V2d0cUl3M0pwK2RXRnFzZ3NJK015YU0vNlE9PSIsInBsYXRmb3JtQXJjaGl2ZVNoYTUxMiI6ImNoYW5nZWQiLCJhc3NldCI6ImFnZW50LWJyb3dzZXItZGFyd2luLWFybTY0IiwiYXNzZXRTaGEyNTYiOiI0MGFlZThmNjExYjY3MzYzOGI0NmM5YTM4YWM1ZjdhZmVlYjQ4NDI3OGYwZmU2YzgxNzY3ZTNmNzE4NGRiNzkwIn0="
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "Zml4dHVyZSByZXZpZXdlZCBicm93c2VyIGJpbmFyeQo="
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/package.json",
+            "eyJ2ZXJzaW9uIjoiMC40NS4xIn0="
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/skill-data/core/SKILL.md",
+            "IyBjb3Jl"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "binary-tampered",
+      "expected": {
+        "detection": {
+          "available": true,
+          "invocation": {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "source": "managed",
+            "version": "0.45.1"
+          }
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage...",
+          "Verifying the managed agent-browser CLI and bundled skills..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id3>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id2>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id3>-platform.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin",
+              "--strip-components=2",
+              "package/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "chmod",
+            "args": [
+              "755",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          },
+          {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "args": [
+              "--version"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          }
+        ],
+        "probeMarker": false,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/.felan-install.json",
+            "eyJzY2hlbWFWZXJzaW9uIjoxLCJwYWNrYWdlIjoiYWdlbnQtYnJvd3NlciIsInZlcnNpb24iOiIwLjQ1LjEiLCJhcmNoaXZlU2hhNTEyIjoiVXFob2xzK2YvbER6ZVVDSWZicWxBRnVEZzJpMEJvUFJMcnVGTitob1hKVnNHRU5VVmZCNzdDZ3MwTUk1V2d0cUl3M0pwK2RXRnFzZ3NJK015YU0vNlE9PSIsInBsYXRmb3JtQXJjaGl2ZVNoYTUxMiI6ImtuNmFFbElWZ3ZJQ2FtclpTb3pBNVNDS29SV1pkSENsZXZTSjVlWHRnOThBcG1qN1ZMQys3cFU4SS9GMm03VklCNTF4RlByaWtCcG9wZDVUZFMwVlBnPT0iLCJhc3NldCI6ImFnZW50LWJyb3dzZXItZGFyd2luLWFybTY0IiwiYXNzZXRTaGEyNTYiOiI0MGFlZThmNjExYjY3MzYzOGI0NmM5YTM4YWM1ZjdhZmVlYjQ4NDI3OGYwZmU2YzgxNzY3ZTNmNzE4NGRiNzkwIn0K"
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "Y2hhbmdlZCBiaW5hcnk="
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/package.json",
+            "eyJ2ZXJzaW9uIjoiMC40NS4xIn0="
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/skill-data/core/SKILL.md",
+            "IyBjb3Jl"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "binary-old-location",
+      "expected": {
+        "detection": {
+          "available": true,
+          "invocation": {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "source": "managed",
+            "version": "0.45.1"
+          }
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage...",
+          "Verifying the managed agent-browser CLI and bundled skills..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id3>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id2>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id3>-platform.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin",
+              "--strip-components=2",
+              "package/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "chmod",
+            "args": [
+              "755",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          },
+          {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "args": [
+              "--version"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          }
+        ],
+        "probeMarker": false,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/.felan-install.json",
+            "eyJzY2hlbWFWZXJzaW9uIjoxLCJwYWNrYWdlIjoiYWdlbnQtYnJvd3NlciIsInZlcnNpb24iOiIwLjQ1LjEiLCJhcmNoaXZlU2hhNTEyIjoiVXFob2xzK2YvbER6ZVVDSWZicWxBRnVEZzJpMEJvUFJMcnVGTitob1hKVnNHRU5VVmZCNzdDZ3MwTUk1V2d0cUl3M0pwK2RXRnFzZ3NJK015YU0vNlE9PSIsInBsYXRmb3JtQXJjaGl2ZVNoYTUxMiI6ImtuNmFFbElWZ3ZJQ2FtclpTb3pBNVNDS29SV1pkSENsZXZTSjVlWHRnOThBcG1qN1ZMQys3cFU4SS9GMm03VklCNTF4RlByaWtCcG9wZDVUZFMwVlBnPT0iLCJhc3NldCI6ImFnZW50LWJyb3dzZXItZGFyd2luLWFybTY0IiwiYXNzZXRTaGEyNTYiOiI0MGFlZThmNjExYjY3MzYzOGI0NmM5YTM4YWM1ZjdhZmVlYjQ4NDI3OGYwZmU2YzgxNzY3ZTNmNzE4NGRiNzkwIn0K"
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser-darwin-arm64",
+            "Zml4dHVyZSByZXZpZXdlZCBicm93c2VyIGJpbmFyeQo="
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/package.json",
+            "eyJ2ZXJzaW9uIjoiMC40NS4xIn0="
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/skill-data/core/SKILL.md",
+            "IyBjb3Jl"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "skill-removed",
+      "expected": {
+        "detection": {
+          "available": true,
+          "invocation": {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "source": "managed",
+            "version": "0.45.1"
+          }
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage...",
+          "Verifying the managed agent-browser CLI and bundled skills..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id3>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id2>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id3>-platform.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin",
+              "--strip-components=2",
+              "package/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "chmod",
+            "args": [
+              "755",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          },
+          {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "args": [
+              "--version"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          }
+        ],
+        "probeMarker": false,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/.felan-install.json",
+            "eyJzY2hlbWFWZXJzaW9uIjoxLCJwYWNrYWdlIjoiYWdlbnQtYnJvd3NlciIsInZlcnNpb24iOiIwLjQ1LjEiLCJhcmNoaXZlU2hhNTEyIjoiVXFob2xzK2YvbER6ZVVDSWZicWxBRnVEZzJpMEJvUFJMcnVGTitob1hKVnNHRU5VVmZCNzdDZ3MwTUk1V2d0cUl3M0pwK2RXRnFzZ3NJK015YU0vNlE9PSIsInBsYXRmb3JtQXJjaGl2ZVNoYTUxMiI6ImtuNmFFbElWZ3ZJQ2FtclpTb3pBNVNDS29SV1pkSENsZXZTSjVlWHRnOThBcG1qN1ZMQys3cFU4SS9GMm03VklCNTF4RlByaWtCcG9wZDVUZFMwVlBnPT0iLCJhc3NldCI6ImFnZW50LWJyb3dzZXItZGFyd2luLWFybTY0IiwiYXNzZXRTaGEyNTYiOiI0MGFlZThmNjExYjY3MzYzOGI0NmM5YTM4YWM1ZjdhZmVlYjQ4NDI3OGYwZmU2YzgxNzY3ZTNmNzE4NGRiNzkwIn0K"
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "Zml4dHVyZSByZXZpZXdlZCBicm93c2VyIGJpbmFyeQo="
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/package.json",
+            "eyJ2ZXJzaW9uIjoiMC40NS4xIn0="
+          ]
+        ]
+      }
+    },
+    {
+      "name": "metadata-tampered",
+      "expected": {
+        "detection": {
+          "available": true,
+          "invocation": {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "source": "managed",
+            "version": "0.45.1"
+          }
+        },
+        "statuses": [
+          "Downloading reviewed agent-browser 0.45.1 package...",
+          "Downloading reviewed agent-browser-darwin-arm64 0.45.1 package...",
+          "Extracting agent-browser 0.45.1 in Felan agent storage...",
+          "Verifying the managed agent-browser CLI and bundled skills..."
+        ],
+        "calls": [
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/agent-browser/-/agent-browser-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id2>.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "curl",
+            "args": [
+              "--proto",
+              "=https",
+              "--tlsv1.2",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--max-filesize",
+              "100663296",
+              "https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz",
+              "--output",
+              "/session/browser/install-<id3>-platform.tgz"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id2>.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>",
+              "--strip-components=1"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "tar",
+            "args": [
+              "-xzf",
+              "/session/browser/install-<id3>-platform.tgz",
+              "-C",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin",
+              "--strip-components=2",
+              "package/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 120000
+          },
+          {
+            "command": "chmod",
+            "args": [
+              "755",
+              "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          },
+          {
+            "command": "/agent/browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "args": [
+              "--version"
+            ],
+            "cwd": "/workspace",
+            "timeout": 10000
+          }
+        ],
+        "probeMarker": false,
+        "managed": null,
+        "sessionFiles": [],
+        "agentFiles": [
+          [
+            "browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64",
+            "BwgJ"
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/.felan-install.json",
+            "eyJzY2hlbWFWZXJzaW9uIjoxLCJwYWNrYWdlIjoiYWdlbnQtYnJvd3NlciIsInZlcnNpb24iOiIwLjQ1LjEiLCJhcmNoaXZlU2hhNTEyIjoiVXFob2xzK2YvbER6ZVVDSWZicWxBRnVEZzJpMEJvUFJMcnVGTitob1hKVnNHRU5VVmZCNzdDZ3MwTUk1V2d0cUl3M0pwK2RXRnFzZ3NJK015YU0vNlE9PSIsInBsYXRmb3JtQXJjaGl2ZVNoYTUxMiI6ImtuNmFFbElWZ3ZJQ2FtclpTb3pBNVNDS29SV1pkSENsZXZTSjVlWHRnOThBcG1qN1ZMQys3cFU4SS9GMm03VklCNTF4RlByaWtCcG9wZDVUZFMwVlBnPT0iLCJhc3NldCI6ImFnZW50LWJyb3dzZXItZGFyd2luLWFybTY0IiwiYXNzZXRTaGEyNTYiOiI0MGFlZThmNjExYjY3MzYzOGI0NmM5YTM4YWM1ZjdhZmVlYjQ4NDI3OGYwZmU2YzgxNzY3ZTNmNzE4NGRiNzkwIn0K"
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/bin/agent-browser",
+            "Zml4dHVyZSByZXZpZXdlZCBicm93c2VyIGJpbmFyeQo="
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/package.json",
+            "eyJ2ZXJzaW9uIjoiMC4zNy4xIn0="
+          ],
+          [
+            "browser/agent-browser-0.45.1/installs/<id1>/skill-data/core/SKILL.md",
+            "IyBjb3Jl"
+          ]
+        ]
+      }
+    }
+  ]
+}
