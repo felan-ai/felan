@@ -68,9 +68,12 @@ test('the reviewed and attached catalogs have distinct names and explicit launch
   assert(Object.keys(attached).length >= 60);
   const names = [...reviewed.map(([name]) => name), ...Object.keys(attached)];
   assert.equal(names.length, new Set(names).size);
+  // These exact invocations end in the argument parser, before a target is resolved: their recordings hold no frame to a
+  // daemon. Any other voice invocation starts or finds an owner and must name the fixture's runtime.
+  const parsedOnly = [['voice', '--help'], ['voice', '--unknown'], ['voic', '--help']].map(args => JSON.stringify(args));
   for (const [name, scenario] of Object.entries(attached)) {
     for (const { args } of scenario.steps) {
-      if (['savings', 'update', 'acp'].includes(args[0])) continue;
+      if (['savings', 'update', 'acp'].includes(args[0]) || parsedOnly.includes(JSON.stringify(args))) continue;
       assert(args.some((arg, index) => arg === '--daemon-runtime' && args[index + 1] === '@runtime@'), name);
     }
   }

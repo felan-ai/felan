@@ -487,12 +487,18 @@ test('Powerline path-dependent context requires the exact startup transcript and
     const full = read(name, refs), key = 'server-frames.jsonl', client = 'client-frames.jsonl', transcript = 'transcripts/1.jsonl';
     const snapshot = full[key].trim().split('\n').map(JSON.parse).find(({ frame }) => frame.result?.snapshot);
     const attach = full[client].trim().split('\n').map(JSON.parse).find(({ frame }) => frame.id === snapshot.frame.re);
+    // A reference names the fixture root of the slot it was recorded under. The candidate is the same capture
+    // under the root a Linux container would give it, which is shorter, so every count that follows from a path changes.
+    const recorded = JSON.parse(full['fixture.json']), moved = recorded.root.replace(/^\/private/, '');
+    assert.notEqual(moved, recorded.root, name);
+    const slug = root => `--${root.slice(1).replaceAll('/', '-')}-work--`;
     const ref = { [key]: jsonLine(snapshot), [client]: jsonLine(attach), [transcript]: full[transcript],
       'transcripts/paths.json': full['transcripts/paths.json'], 'provider-requests.jsonl': full['provider-requests.jsonl'] };
     const candidate = Object.fromEntries(Object.entries(ref).map(([file, text]) => [file,
-      text.replaceAll(macFixture, linuxFixture).replaceAll(namespace(macFixture), namespace(linuxFixture))
-        .replaceAll('--private-tmp-felan-session-compare-m1-work--', '--tmp-felan-session-compare-m1-work--')]));
-    candidate['fixture.json'] = jsonLine({ root: linuxFixture, uid: 501, platform: 'linux' });
+      text.replaceAll(recorded.root, moved).replaceAll(namespace(recorded.root), namespace(moved))
+        .replaceAll(slug(recorded.root), slug(moved))]));
+    ref['fixture.json'] = full['fixture.json'];
+    candidate['fixture.json'] = jsonLine({ ...recorded, root: moved, platform: 'linux' });
     const rows = candidate[key].trim().split('\n').map(JSON.parse);
     const presentation = rows.find(({ frame }) => frame.result?.snapshot).frame.result.snapshot.presentation;
     const context = presentation.find(({ kind }) => kind === 'view').items.find(({ id }) => id === 'context');
