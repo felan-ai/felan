@@ -113,10 +113,12 @@
           "id": "call_pdf_first"
         }
       ],
-      "finish": "tool_calls"
+      "finish": "tool_calls",
+      "startDelay": 100
     },
     {
       "startAfter": "after-first-read",
+      "startDelay": 100,
       "parts": [
         {
           "tool": "read",
@@ -130,6 +132,7 @@
     },
     {
       "startAfter": "after-second-read",
+      "startDelay": 100,
       "parts": [
         {
           "text": "The PDF was blocked and the DOCX used ordinary read."

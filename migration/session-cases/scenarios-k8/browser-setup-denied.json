@@ -107,7 +107,8 @@
           "id": "call_browser"
         }
       ],
-      "finish": "tool_calls"
+      "finish": "tool_calls",
+      "startDelay": 100
     },
     {
       "parts": [
@@ -115,7 +116,8 @@
           "text": "Host policy blocked the browser installation."
         }
       ],
-      "startAfter": "after-browser"
+      "startAfter": "after-browser",
+      "startDelay": 100
     }
   ],
   "tools": {

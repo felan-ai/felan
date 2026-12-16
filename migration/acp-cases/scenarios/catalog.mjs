@@ -93,12 +93,12 @@ export const scenarios = {
   ], [tool('ask_user', { question: 'Which color?' }), answer('Violet.', { startDelay: 100 })]),
   'ask-user-decline': formSession([
     ask([text('Ask which color.')]), elicit, form('decline'), end(),
-  ], [tool('ask_user', { question: 'Which color?' }), answer('No color chosen.', { startDelay: 100 })]),
+  ], [{ ...tool('ask_user', { question: 'Which color?' }), startDelay: 100 }, answer('No color chosen.', { startDelay: 100 })]),
   'task-list': simple([ask([text('List tasks.')]), update('tool_call'), end()], [
     tool('TaskList', {}), answer('There are no tasks.', { startDelay: 100 }),
   ]),
   'task-create': simple([ask([text('Create a task.')]), permission, permAnswer('allow'), end()], [
-    tool('TaskCreate', { title: 'Paint the violet bicycle' }), answer('Task created.', { startDelay: 100 }),
+    { ...tool('TaskCreate', { title: 'Paint the violet bicycle' }), startDelay: 100 }, answer('Task created.', { startDelay: 100 }),
   ]),
   'login-cancel-menu': { login: 'pipe', steps: [{ waitText: 'Selection (Enter to cancel): ' }, { input: '\n' }] },
   'login-invalid-selection': { login: 'pipe', steps: [
@@ -116,7 +116,7 @@ export const scenarios = {
     ask([text('Read fixture.txt')]), update('tool_call'), end(),
   ], [tool('read', { path: 'fixture.txt' }), answer('The bicycle is violet.', { startDelay: 100 })]),
   'permission-allow': simple([ask([text('Write the fixture.')]), permission, permAnswer('allow'), end()], [
-    tool('write', { path: 'fixture.txt', content: 'A blue bicycle.\n' }), answer('Done.', { startDelay: 100 }),
+    { ...tool('write', { path: 'fixture.txt', content: 'A blue bicycle.\n' }), startDelay: 100 }, answer('Done.', { startDelay: 100 }),
   ]),
   'permission-deny': simple([ask([text('Write the fixture.')]), permission, permAnswer('deny'), end()], [
     tool('write', { path: 'fixture.txt', content: 'A blue bicycle.\n' }), answer('Not written.', { startDelay: 100 }),

@@ -13,7 +13,7 @@
     {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
   ],
   "provider": [
-    {"parts":[{"tool":"read","args":{"path":"fixture.txt"},"id":"toolu_fixture_read"}],"finish":"tool_calls"},
-    {"parts":[{"text":"A violet bicycle."}],"startAfter":"after-toolu-fixture-read"}
+    {"parts":[{"tool":"read","args":{"path":"fixture.txt"},"id":"toolu_fixture_read"}],"finish":"tool_calls","startDelay":100},
+    {"parts":[{"text":"A violet bicycle."}],"startAfter":"after-toolu-fixture-read","startDelay":100}
   ]
 }
