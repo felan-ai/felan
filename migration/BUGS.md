@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 173 |
+| Defects of the Rust port | 175 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 79 |
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 69 | 4 | 2 |
+| `felan-daemon` | 70 | 4 | 2 |
 | `felan-daemon-bin` | 6 | 1 | 1 |
 | `felan-engine` | 12 | 0 | 1 |
 | `felan-ext-background-bash` | 2 | 1 | 0 |
@@ -43,7 +43,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-models-anthropic` | 1 | 0 | 0 |
 | `felan-models-google` | 0 | 0 | 1 |
 | `felan-models-pi-messages` | 1 | 0 | 0 |
-| `felan-models-responses` | 2 | 0 | 0 |
+| `felan-models-responses` | 3 | 0 | 0 |
 | `felan-runtime` | 1 | 0 | 0 |
 | `felan-store` | 2 | 0 | 0 |
 | `felan-tls` | 2 | 0 | 0 |
@@ -1968,6 +1968,28 @@ The larger part of the sweep's rise was not the store: with the driver slowed to
 | Cause | The timeout path awaited the worker. Pi asks the worker to end and answers at once. |
 | Fix | In `81467eba`: the answer keeps the output already produced and does not wait; the worker holds its place in the limit of workers until it has exited. |
 | Held by | A test that holds the worker's exit at a gate. |
+
+### R-174 The title of a tool call in the session tree did not follow JavaScript's coercion
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-13, by the store check on a copy of the user's store: 34 views of `session.tree` differed in the title of a `read` call. Present since the tree was ported. |
+| Where | `crates/felan-daemon/src/session_tree.rs` |
+| Symptom | A `read` call with `offset` 126 and `limit` null was titled `README.md:126`, where the original shows `README.md:126-125`. Any argument that is not an integer or a string of the expected kind could differ. |
+| Cause | The Rust formatter read the arguments as integers and strings. The original computes with whatever the model sent, so `null` counts as 0, a string of digits as a number, and a missing path is whatever is truthy. |
+| Fix | `f22a477d`: the formatter follows the coercions of the original's function for truthiness, text and number. |
+| Held by | The test `recorded_tool_titles`, which replays 208 rows of arguments recorded from the original (`crates/felan-daemon/tests/fixtures/tool-titles.json`), and the same table on both daemons in `migration/session-cases/k57`. |
+
+### R-175 A failed name lookup lost its cause
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-13, by the store check: 12 views held `fetch failed: error sending request` where the original stored `fetch failed: getaddrinfo EAI_AGAIN chatgpt.com`. It is what a user sees offline. The unit K42c had done the refused connection and the reset. |
+| Where | `crates/felan-models-responses/src/http.rs`, `crates/felan-models/src/json_request.rs` |
+| Symptom | A request whose host name could not be resolved reported the HTTP library's general sentence. |
+| Cause | The text was taken from the top of the error. The resolver's failure is further down its chain of causes. |
+| Fix | `f22a477d`: the cause is read from the chain and written as Node writes it, with the code and the host. A cause that cannot be told keeps the library's words. |
+| Held by | The tests `json_dns_errors_match_node` and `responses_dns_errors_match_node`, with 16 cases recorded from Node through a resolver that fails without a query to the network. Not held: a lookup that fails for a proxy names the host of the request, because the HTTP library does not keep the name that was looked up. |
 
 ## Bugs of the TypeScript original found while porting
 
