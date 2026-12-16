@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const cryptoMock = vi.hoisted(() => ({
   sha512: undefined as string | undefined,
+  platformSha512: undefined as string | undefined,
   sha256: undefined as string | undefined,
 }));
 
@@ -16,13 +17,14 @@ vi.mock('node:crypto', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:crypto')>();
   return {
     ...original,
-    createHash: (algorithm: string) => {
-      const mocked = algorithm === 'sha512' ? cryptoMock.sha512 : cryptoMock.sha256;
-      if (!mocked) return original.createHash(algorithm);
-      return {
-        update: () => ({ digest: () => mocked }),
-      };
-    },
+    createHash: (algorithm: string) => ({
+      update: (content: Uint8Array) => {
+        const mocked = algorithm === 'sha512'
+          ? content[0] === 2 ? cryptoMock.platformSha512 : cryptoMock.sha512
+          : cryptoMock.sha256;
+        return mocked ? { digest: () => mocked } : original.createHash(algorithm).update(content);
+      },
+    }),
   };
 });
 
@@ -36,35 +38,55 @@ import {
   resolveReviewedAgentBrowserAsset,
 } from '../src/installer.js';
 
-const REVIEWED_ARCHIVE_SHA512 = 'NDojTSXrIq7zS090T0VwI1uzBryZWvewgxXvS0swj8/5GGnziBZLmyhEkfETO8n4n3DsJpZbZkq9F/MV2rIQKw==';
-const REVIEWED_DARWIN_ARM64_SHA256 = 'e52f06476ea0f1d14357c1924ce1d7f1bf08279f2642d74ccfa7ee935c46aea1';
+const REVIEWED_ARCHIVE_SHA512 = 'Uqhols+f/lDzeUCIfbqlAFuDg2i0BoPRLruFN+hoXJVsGENUVfB77Cgs0MI5WgtqIw3Jp+dWFqsgsI+MyaM/6Q==';
+const REVIEWED_PLATFORM_ARCHIVE_SHA512 = 'aXZ6WQx0vTf+vnxytm1B7ycprkcJ82NA8PzCXj9XisvhTeD0OqlJGMeKxgXXtEdZWY1/CI0oEUbMotcX4p2mfg==';
+const REVIEWED_DARWIN_ARM64_SHA256 = '2d066f18d715ef7e89eb5bd4026cd2a266e9532c9e1dcd07fe018bdf87183fc7';
 const SEEDED_INSTALLATION_ID = '00000000-0000-4000-8000-000000000000';
 
 afterEach(() => {
   cryptoMock.sha512 = undefined;
+  cryptoMock.platformSha512 = undefined;
   cryptoMock.sha256 = undefined;
 });
 
 describe('agent-browser runtime installation', () => {
   it('maps only reviewed native release assets', () => {
+    expect(MANAGED_AGENT_BROWSER_VERSION).toBe('0.45.1');
     expect(resolveReviewedAgentBrowserAsset('darwin', 'arm64')).toEqual({
       name: 'agent-browser-darwin-arm64',
       sha256: REVIEWED_DARWIN_ARM64_SHA256,
+      archiveUrl: 'https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz',
+      archiveSha512: REVIEWED_PLATFORM_ARCHIVE_SHA512,
+      executableName: 'agent-browser',
     });
-    expect(resolveReviewedAgentBrowserAsset('linux', 'x64', true)?.name).toBe(
-      'agent-browser-linux-musl-x64',
-    );
-    expect(resolveReviewedAgentBrowserAsset('win32', 'arm64')?.name).toBe(
-      'agent-browser-win32-x64.exe',
+    expect(resolveReviewedAgentBrowserAsset('darwin', 'aarch64')).toEqual(
+      resolveReviewedAgentBrowserAsset('darwin', 'arm64'),
     );
     expect(resolveReviewedAgentBrowserAsset('freebsd', 'x64')).toBeUndefined();
     expect(resolveReviewedAgentBrowserAsset('linux', 'ppc64')).toBeUndefined();
   });
 
+  it.each([
+    ['darwin', 'x86_64', false, 'agent-browser-darwin-x64', 'cli-darwin-x64', 'agent-browser'],
+    ['linux', 'arm64', false, 'agent-browser-linux-arm64', 'cli-linux-arm64-gnu', 'agent-browser'],
+    ['linux', 'x64', false, 'agent-browser-linux-x64', 'cli-linux-x64-gnu', 'agent-browser'],
+    ['linux', 'arm64', true, 'agent-browser-linux-musl-arm64', 'cli-linux-arm64-musl', 'agent-browser'],
+    ['linux', 'x64', true, 'agent-browser-linux-musl-x64', 'cli-linux-x64-musl', 'agent-browser'],
+    ['win32', 'x64', false, 'agent-browser-win32-x64.exe', 'cli-win32-x64-msvc', 'agent-browser.exe'],
+    ['win32', 'arm64', false, 'agent-browser-win32-x64.exe', 'cli-win32-x64-msvc', 'agent-browser.exe'],
+  ] as const)('maps %s %s with musl=%s to %s', (platform, arch, musl, name, packageName, executableName) => {
+    expect(resolveReviewedAgentBrowserAsset(platform, arch, musl)).toMatchObject({
+      name,
+      archiveUrl: `https://registry.npmjs.org/@agent-browser/${packageName}/-/${packageName}-0.45.1.tgz`,
+      archiveSha512: expect.stringMatching(/^[A-Za-z0-9+/]{86}==$/u),
+      executableName,
+    });
+  });
+
   it('uses an agent-storage package path and prefers managed detection over PATH', async () => {
     cryptoMock.sha256 = REVIEWED_DARWIN_ARM64_SHA256;
     const runtime = new MemoryRuntime(async (command) => (
-      command.includes('agent-browser-darwin-arm64')
+      command.endsWith('/bin/agent-browser')
         ? result(`agent-browser ${MANAGED_AGENT_BROWSER_VERSION}\n`)
         : result('', 127, 'not found')
     ));
@@ -75,7 +97,7 @@ describe('agent-browser runtime installation', () => {
       `/agent/browser/agent-browser-${MANAGED_AGENT_BROWSER_VERSION}`,
     );
     await expect(managedAgentBrowserExecutable(runtime, environment)).resolves.toBe(
-      `/agent/browser/agent-browser-${MANAGED_AGENT_BROWSER_VERSION}/installs/${SEEDED_INSTALLATION_ID}/bin/agent-browser-darwin-arm64`,
+      `/agent/browser/agent-browser-${MANAGED_AGENT_BROWSER_VERSION}/installs/${SEEDED_INSTALLATION_ID}/bin/agent-browser`,
     );
     await expect(inspectAgentBrowserRuntime(runtime, environment)).resolves.toMatchObject({
       available: true,
@@ -107,6 +129,41 @@ describe('agent-browser runtime installation', () => {
     );
     await inspectAgentBrowserRuntime(runtime, { platform: 'darwin', arch: 'arm64' });
     expect(runtime.execCalls.some((call) => call.command.includes('/agent/'))).toBe(false);
+  });
+
+  it.each([undefined, 'changed'])('rejects a marker with platform archive SHA-512 %s', async (digest) => {
+    cryptoMock.sha256 = REVIEWED_DARWIN_ARM64_SHA256;
+    const runtime = new MemoryRuntime(async () => result('', 127, 'not found'));
+    seedManagedInstallation(runtime);
+    const markerPath = `browser/agent-browser-${MANAGED_AGENT_BROWSER_VERSION}/installs/${SEEDED_INSTALLATION_ID}/.felan-install.json`;
+    const marker = JSON.parse(new TextDecoder().decode(runtime.agent.files.get(markerPath))) as Record<string, unknown>;
+    marker.platformArchiveSha512 = digest;
+    runtime.agent.files.set(markerPath, new TextEncoder().encode(JSON.stringify(marker)));
+
+    await expect(managedAgentBrowserExecutable(runtime, {
+      platform: 'darwin', arch: 'arm64',
+    })).resolves.toBeUndefined();
+    await expect(inspectAgentBrowserRuntime(runtime, {
+      platform: 'darwin', arch: 'arm64',
+    })).resolves.toMatchObject({
+      available: false,
+      reason: expect.stringContaining('marker is missing or invalid'),
+    });
+    expect(runtime.execCalls.map((call) => call.command)).toEqual(['agent-browser']);
+  });
+
+  it('does not discover a binary at the old platform-named location', async () => {
+    cryptoMock.sha256 = REVIEWED_DARWIN_ARM64_SHA256;
+    const runtime = new MemoryRuntime(async () => result('', 127, 'not found'));
+    seedManagedInstallation(runtime);
+    const root = `browser/agent-browser-${MANAGED_AGENT_BROWSER_VERSION}/installs/${SEEDED_INSTALLATION_ID}`;
+    runtime.agent.files.delete(`${root}/bin/agent-browser`);
+    runtime.agent.files.set(`${root}/bin/agent-browser-darwin-arm64`, Uint8Array.from([4, 5, 6]));
+
+    await expect(managedAgentBrowserExecutable(runtime, {
+      platform: 'darwin', arch: 'arm64',
+    })).resolves.toBeUndefined();
+    expect(runtime.execCalls).toHaveLength(0);
   });
 
   it('accepts a version-reporting PATH CLI and returns bounded missing diagnostics', async () => {
@@ -161,14 +218,16 @@ describe('agent-browser runtime installation', () => {
     expect(runtime.execCalls.filter((call) => call.command === 'agent-browser')).toHaveLength(2);
   });
 
-  it('downloads and verifies the pinned archive, bundled skill, binary, and exact version', async () => {
+  it('downloads and verifies both pinned archives, bundled skill, binary, and exact version', async () => {
     cryptoMock.sha512 = REVIEWED_ARCHIVE_SHA512;
+    cryptoMock.platformSha512 = REVIEWED_PLATFORM_ARCHIVE_SHA512;
     cryptoMock.sha256 = REVIEWED_DARWIN_ARM64_SHA256;
     let runtime!: MemoryRuntime;
     let extractedRelativePath: string | undefined;
+    const markerPresenceAtVersionProbes: boolean[] = [];
     runtime = new MemoryRuntime(async (command, args) => {
       if (command === 'curl') {
-        runtime.writeAbsolute(args.at(-1)!, Uint8Array.from([1, 2, 3]));
+        writeDownloadedArchive(runtime, args);
         return result();
       }
       if (command === 'tar') {
@@ -176,7 +235,10 @@ describe('agent-browser runtime installation', () => {
         return result();
       }
       if (command === 'chmod') return result();
-      if (command.endsWith('agent-browser-darwin-arm64')) {
+      if (command.endsWith('/bin/agent-browser')) {
+        markerPresenceAtVersionProbes.push(
+          [...runtime.agent.files.keys()].some((path) => path.endsWith('/.felan-install.json')),
+        );
         return result(`agent-browser ${MANAGED_AGENT_BROWSER_VERSION}`);
       }
       return result('', 127, 'unexpected command');
@@ -193,40 +255,148 @@ describe('agent-browser runtime installation', () => {
       available: true,
       invocation: {
         command: expect.stringMatching(new RegExp(
-          `^/agent/browser/agent-browser-${MANAGED_AGENT_BROWSER_VERSION.replaceAll('.', '\\.')}/installs/[0-9a-f-]{36}/bin/agent-browser-darwin-arm64$`,
+          `^/agent/browser/agent-browser-${MANAGED_AGENT_BROWSER_VERSION.replaceAll('.', '\\.')}/installs/[0-9a-f-]{36}/bin/agent-browser$`,
           'u',
         )),
         source: 'managed',
         version: MANAGED_AGENT_BROWSER_VERSION,
       },
     });
-    const curl = runtime.execCalls.find((call) => call.command === 'curl');
-    expect(curl?.args).toEqual(expect.arrayContaining([
-      '--proto',
-      '=https',
+    const downloads = runtime.execCalls.filter((call) => call.command === 'curl');
+    expect(downloads).toHaveLength(2);
+    for (const [index, url] of [
       `https://registry.npmjs.org/agent-browser/-/agent-browser-${MANAGED_AGENT_BROWSER_VERSION}.tgz`,
-    ]));
+      'https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz',
+    ].entries()) {
+      expect(downloads[index]?.args).toEqual([
+        '--proto', '=https', '--tlsv1.2', '--fail', '--silent', '--show-error', '--location',
+        '--max-filesize', String(96 * 1024 * 1024), url, '--output', expect.any(String),
+      ]);
+    }
     expect(extractedRelativePath).toBeDefined();
     const extractedPath = `/agent/${extractedRelativePath!}`;
-    expect(runtime.execCalls.find((call) => call.command === 'tar')?.args).toEqual([
+    const extractions = runtime.execCalls.filter((call) => call.command === 'tar');
+    expect(extractions.map((call) => call.args)).toEqual([[
       '-xzf',
       expect.stringMatching(/\/session\/browser\/install-.+\.tgz$/u),
       '-C',
       extractedPath,
       '--strip-components=1',
-    ]);
+    ], [
+      '-xzf',
+      expect.stringMatching(/\/session\/browser\/install-.+-platform\.tgz$/u),
+      '-C',
+      `${extractedPath}/bin`,
+      '--strip-components=2',
+      'package/bin/agent-browser',
+    ]]);
     expect(runtime.execCalls.find((call) => call.command === 'chmod')?.args).toEqual([
       '755',
-      `${extractedPath}/bin/agent-browser-darwin-arm64`,
+      `${extractedPath}/bin/agent-browser`,
     ]);
-    expect(statuses).toHaveLength(3);
+    expect(runtime.execCalls.map((call) => call.command)).toEqual([
+      'curl', 'curl', 'tar', 'tar', 'chmod', `${extractedPath}/bin/agent-browser`,
+    ]);
+    expect(statuses).toHaveLength(4);
+    expect(markerPresenceAtVersionProbes).toEqual([false]);
     expect(runtime.session.files.size).toBe(0);
-    expect(runtime.agent.files.has(
+    expect(JSON.parse(new TextDecoder().decode(runtime.agent.files.get(
       `${extractedRelativePath!}/.felan-install.json`,
-    )).toBe(true);
+    )))).toEqual({
+      schemaVersion: 1,
+      package: 'agent-browser',
+      version: MANAGED_AGENT_BROWSER_VERSION,
+      archiveSha512: REVIEWED_ARCHIVE_SHA512,
+      platformArchiveSha512: REVIEWED_PLATFORM_ARCHIVE_SHA512,
+      asset: 'agent-browser-darwin-arm64',
+      assetSha256: REVIEWED_DARWIN_ARM64_SHA256,
+    });
+    runtime.execCalls.length = 0;
     await expect(inspectAgentBrowserRuntime(runtime, {
       platform: 'darwin',
       arch: 'arm64',
+    })).resolves.toMatchObject({ available: true, invocation: { source: 'managed' } });
+    expect(markerPresenceAtVersionProbes).toEqual([false, true]);
+  });
+
+  it('refuses a platform archive digest mismatch before extracting either archive', async () => {
+    cryptoMock.sha512 = REVIEWED_ARCHIVE_SHA512;
+    cryptoMock.platformSha512 = 'changed';
+    let runtime!: MemoryRuntime;
+    runtime = new MemoryRuntime(async (command, args) => {
+      if (command === 'curl') writeDownloadedArchive(runtime, args);
+      return result();
+    });
+
+    await expect(installManagedAgentBrowser(runtime, () => {}, {
+      platform: 'darwin', arch: 'arm64',
+    })).resolves.toMatchObject({
+      available: false,
+      reason: expect.stringContaining('agent-browser-darwin-arm64 archive did not match the reviewed SHA-512'),
+    });
+    expect(runtime.execCalls.map((call) => call.command)).toEqual(['curl', 'curl']);
+    expect(runtime.session.files.size).toBe(0);
+    expect(runtime.agent.files.size).toBe(0);
+  });
+
+  it.each([
+    ['binary digest mismatch', 'changed', MANAGED_AGENT_BROWSER_VERSION, 'SHA-256'],
+    ['wrong CLI version', REVIEWED_DARWIN_ARM64_SHA256, '0.37.1', 'instead of 0.45.1'],
+  ] as const)('cleans up a %s without changing existing installs', async (_label, binaryDigest, version, diagnostic) => {
+    cryptoMock.sha512 = REVIEWED_ARCHIVE_SHA512;
+    cryptoMock.platformSha512 = REVIEWED_PLATFORM_ARCHIVE_SHA512;
+    cryptoMock.sha256 = binaryDigest;
+    let runtime!: MemoryRuntime;
+    runtime = new MemoryRuntime(async (command, args) => {
+      if (command === 'curl') writeDownloadedArchive(runtime, args);
+      if (command === 'tar') writeExtractedPackage(runtime, args);
+      return command.endsWith('/bin/agent-browser') ? result(`agent-browser ${version}`) : result();
+    });
+    const existingPath = 'browser/agent-browser-0.37.1/installs/previous/bin/agent-browser-darwin-arm64';
+    const existingBinary = Uint8Array.from([7, 8, 9]);
+    runtime.agent.files.set(existingPath, existingBinary);
+
+    await expect(installManagedAgentBrowser(runtime, () => {}, {
+      platform: 'darwin', arch: 'arm64',
+    })).resolves.toMatchObject({
+      available: false,
+      reason: expect.stringContaining(diagnostic),
+    });
+    expect(runtime.execCalls.filter((call) => call.command === 'tar')).toHaveLength(2);
+    if (binaryDigest === 'changed') {
+      expect(runtime.execCalls.map((call) => call.command)).toEqual(['curl', 'curl', 'tar', 'tar']);
+    }
+    expect(runtime.session.files.size).toBe(0);
+    expect([...runtime.agent.files.entries()]).toEqual([[existingPath, existingBinary]]);
+  });
+
+  it('extracts the Windows executable without overwriting package metadata or running chmod', async () => {
+    const asset = resolveReviewedAgentBrowserAsset('win32', 'x64')!;
+    cryptoMock.sha512 = REVIEWED_ARCHIVE_SHA512;
+    cryptoMock.platformSha512 = asset.archiveSha512;
+    cryptoMock.sha256 = asset.sha256;
+    let runtime!: MemoryRuntime;
+    runtime = new MemoryRuntime(async (command, args) => {
+      if (command === 'curl') writeDownloadedArchive(runtime, args);
+      if (command === 'tar') writeExtractedPackage(runtime, args);
+      return command.endsWith('/bin/agent-browser.exe')
+        ? result(`agent-browser ${MANAGED_AGENT_BROWSER_VERSION}`)
+        : result();
+    });
+
+    const installed = await installManagedAgentBrowser(runtime, () => {}, {
+      platform: 'win32', arch: 'x64',
+    });
+    expect(installed).toMatchObject({
+      available: true,
+      invocation: { command: expect.stringMatching(/\/bin\/agent-browser\.exe$/u) },
+    });
+    expect(runtime.execCalls.filter((call) => call.command === 'tar').at(-1)?.args.slice(-2))
+      .toEqual(['--strip-components=2', 'package/bin/agent-browser.exe']);
+    expect(runtime.execCalls.some((call) => call.command === 'chmod')).toBe(false);
+    expect(runtime.session.files.size).toBe(0);
+    await expect(inspectAgentBrowserRuntime(runtime, {
+      platform: 'win32', arch: 'x64',
     })).resolves.toMatchObject({ available: true, invocation: { source: 'managed' } });
   });
 
@@ -246,12 +416,14 @@ describe('agent-browser runtime installation', () => {
     expect(changed).toMatchObject({ available: false, reason: expect.stringContaining('SHA-512') });
     expect(runtime.execCalls.some((call) => call.command === 'tar')).toBe(false);
     expect(runtime.agent.files.size).toBe(0);
+    expect(runtime.session.files.size).toBe(0);
 
     cryptoMock.sha512 = REVIEWED_ARCHIVE_SHA512;
+    cryptoMock.platformSha512 = REVIEWED_PLATFORM_ARCHIVE_SHA512;
     let extractionRuntime!: MemoryRuntime;
     extractionRuntime = new MemoryRuntime(async (command, args) => {
       if (command === 'curl') {
-        extractionRuntime.writeAbsolute(args.at(-1)!, Uint8Array.from([1]));
+        writeDownloadedArchive(extractionRuntime, args);
         return result();
       }
       if (command === 'tar') {
@@ -270,6 +442,7 @@ describe('agent-browser runtime installation', () => {
       arch: 'arm64',
     })).resolves.toMatchObject({ available: false, reason: expect.stringContaining('extract') });
     expect(extractionRuntime.agent.files.size).toBe(0);
+    expect(extractionRuntime.session.files.size).toBe(0);
 
     const unsupported = await installManagedAgentBrowser(runtime, () => {}, {
       platform: 'freebsd',
@@ -302,11 +475,12 @@ describe('agent-browser runtime installation', () => {
 
   it('isolates concurrent managed installations in separately verified directories', async () => {
     cryptoMock.sha512 = REVIEWED_ARCHIVE_SHA512;
+    cryptoMock.platformSha512 = REVIEWED_PLATFORM_ARCHIVE_SHA512;
     cryptoMock.sha256 = REVIEWED_DARWIN_ARM64_SHA256;
     let runtime!: MemoryRuntime;
     runtime = new MemoryRuntime(async (command, args) => {
       if (command === 'curl') {
-        runtime.writeAbsolute(args.at(-1)!, Uint8Array.from([1]));
+        writeDownloadedArchive(runtime, args);
         return result();
       }
       if (command === 'tar') {
@@ -314,7 +488,7 @@ describe('agent-browser runtime installation', () => {
         return result();
       }
       if (command === 'chmod') return result();
-      if (command.endsWith('agent-browser-darwin-arm64')) {
+      if (command.endsWith('/bin/agent-browser')) {
         return result(`agent-browser ${MANAGED_AGENT_BROWSER_VERSION}`);
       }
       return result('', 127, 'unexpected command');
@@ -456,7 +630,7 @@ function seedManagedInstallation(runtime: MemoryRuntime): void {
     new TextEncoder().encode(JSON.stringify({ name: 'agent-browser', version: MANAGED_AGENT_BROWSER_VERSION })),
   );
   runtime.agent.files.set(`${root}/skill-data/core/SKILL.md`, new TextEncoder().encode('# core'));
-  runtime.agent.files.set(`${root}/bin/agent-browser-darwin-arm64`, Uint8Array.from([4, 5, 6]));
+  runtime.agent.files.set(`${root}/bin/agent-browser`, Uint8Array.from([4, 5, 6]));
   runtime.agent.files.set(
     `${root}/.felan-install.json`,
     new TextEncoder().encode(JSON.stringify({
@@ -464,6 +638,7 @@ function seedManagedInstallation(runtime: MemoryRuntime): void {
       package: 'agent-browser',
       version: MANAGED_AGENT_BROWSER_VERSION,
       archiveSha512: REVIEWED_ARCHIVE_SHA512,
+      platformArchiveSha512: REVIEWED_PLATFORM_ARCHIVE_SHA512,
       asset: 'agent-browser-darwin-arm64',
       assetSha256: REVIEWED_DARWIN_ARM64_SHA256,
     })),
@@ -472,6 +647,11 @@ function seedManagedInstallation(runtime: MemoryRuntime): void {
 
 function writeExtractedPackage(runtime: MemoryRuntime, args: readonly string[]): string {
   const packagePath = args[args.indexOf('-C') + 1]!;
+  if (args.includes('--strip-components=2')) {
+    const file = args.at(-1)!.slice('package/bin/'.length);
+    runtime.writeAbsolute(`${packagePath}/${file}`, Uint8Array.from([4, 5, 6]));
+    return packagePath.slice(`${runtime.agent.root}/`.length).replace(/\/bin$/u, '');
+  }
   const packageRelativePath = packagePath.slice(`${runtime.agent.root}/`.length);
   runtime.agent.files.set(
     `${packageRelativePath}/package.json`,
@@ -484,9 +664,11 @@ function writeExtractedPackage(runtime: MemoryRuntime, args: readonly string[]):
     `${packageRelativePath}/skill-data/core/SKILL.md`,
     new TextEncoder().encode('# core'),
   );
-  runtime.agent.files.set(
-    `${packageRelativePath}/bin/agent-browser-darwin-arm64`,
-    Uint8Array.from([4, 5, 6]),
-  );
   return packageRelativePath;
+}
+
+function writeDownloadedArchive(runtime: MemoryRuntime, args: readonly string[]): void {
+  runtime.writeAbsolute(args.at(-1)!, Uint8Array.from([
+    args.some((arg) => arg.includes('/@agent-browser/')) ? 2 : 1,
+  ]));
 }

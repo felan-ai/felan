@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { AgentRuntime, ExecResult } from '@felan-ai/agent-core';
-import { isWindowsRuntimePath, joinRuntimePath } from './runtime-path.js';
+import { joinRuntimePath } from './runtime-path.js';
 
-export const MANAGED_AGENT_BROWSER_VERSION = '0.37.1';
+export const MANAGED_AGENT_BROWSER_VERSION = '0.45.1';
 
 const ARCHIVE_URL = `https://registry.npmjs.org/agent-browser/-/agent-browser-${MANAGED_AGENT_BROWSER_VERSION}.tgz`;
-const ARCHIVE_SHA512_BASE64 = 'NDojTSXrIq7zS090T0VwI1uzBryZWvewgxXvS0swj8/5GGnziBZLmyhEkfETO8n4n3DsJpZbZkq9F/MV2rIQKw==';
+const ARCHIVE_SHA512_BASE64 = 'Uqhols+f/lDzeUCIfbqlAFuDg2i0BoPRLruFN+hoXJVsGENUVfB77Cgs0MI5WgtqIw3Jp+dWFqsgsI+MyaM/6Q==';
 const MAX_ARCHIVE_BYTES = 96 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
 const EXTRACT_TIMEOUT_MS = 120_000;
@@ -19,13 +19,48 @@ const unavailableDetectionCache = new WeakMap<AgentRuntime, {
 }>();
 
 const REVIEWED_ASSETS = {
-  'agent-browser-darwin-arm64': 'e52f06476ea0f1d14357c1924ce1d7f1bf08279f2642d74ccfa7ee935c46aea1',
-  'agent-browser-darwin-x64': 'c79d1e0525c0bf79df9eec355269ae40bcda9c4a3fce3f242c24faecaaaeef84',
-  'agent-browser-linux-arm64': 'd54d3e1262dc1aa0906e0677adc6d0cbb40d1274631f4cf77136bf23a0bc20e9',
-  'agent-browser-linux-musl-arm64': 'ab7afc4e74d1218d32bd12519474dbd6ed9bf32b3a905d7648e9d9400f50083d',
-  'agent-browser-linux-musl-x64': '5318f2ed03a9fae04a9e1f8d274d1a0fd6bf7fd427f32a44224be11f2dc3a37d',
-  'agent-browser-linux-x64': 'f8e5f9294bd0da70dda61854f12004fd61c668cd682bfb600cdf6d0df73dea69',
-  'agent-browser-win32-x64.exe': '29a003139ff4eb96fa4d1ed341830b26eb3e082843bf776b4e88ad3443bb8fde',
+  'agent-browser-darwin-arm64': {
+    archiveUrl: 'https://registry.npmjs.org/@agent-browser/cli-darwin-arm64/-/cli-darwin-arm64-0.45.1.tgz',
+    archiveSha512: 'aXZ6WQx0vTf+vnxytm1B7ycprkcJ82NA8PzCXj9XisvhTeD0OqlJGMeKxgXXtEdZWY1/CI0oEUbMotcX4p2mfg==',
+    executableName: 'agent-browser',
+    sha256: '2d066f18d715ef7e89eb5bd4026cd2a266e9532c9e1dcd07fe018bdf87183fc7',
+  },
+  'agent-browser-darwin-x64': {
+    archiveUrl: 'https://registry.npmjs.org/@agent-browser/cli-darwin-x64/-/cli-darwin-x64-0.45.1.tgz',
+    archiveSha512: 'p8oXKsVm0upt1GrE0tWNouL4PtrBpW3GI0vfhzACjF8hDodB8kvEdDLj22OrolLUy+Gl0SskbbtAaKQ/hAWYJg==',
+    executableName: 'agent-browser',
+    sha256: '8bedfd15ffc822f171ea835272d2afb0524489ecbf1204ea4d52d8c8dcf17e7b',
+  },
+  'agent-browser-linux-arm64': {
+    archiveUrl: 'https://registry.npmjs.org/@agent-browser/cli-linux-arm64-gnu/-/cli-linux-arm64-gnu-0.45.1.tgz',
+    archiveSha512: '9vX0bkQ/HbkJ5fkt/i2Yie2wM8uKZLE2jMn8PhhQwh/J8hTdSJu6yCmmmha2KJFHbefGtAfTu/AYk+8eN4T56A==',
+    executableName: 'agent-browser',
+    sha256: 'dfb777dc8730ed24ddbb9f832265307d3027c302660a04bd6c83f60fc7dc78c3',
+  },
+  'agent-browser-linux-musl-arm64': {
+    archiveUrl: 'https://registry.npmjs.org/@agent-browser/cli-linux-arm64-musl/-/cli-linux-arm64-musl-0.45.1.tgz',
+    archiveSha512: '5nwemF2F+afFQLzGoK4q+M0KeyU/tbgA9eTWkOizjWPVDj8V8WWLygJHGeBY8t6ewsn9xqnVIy3UoDdZnzaiaQ==',
+    executableName: 'agent-browser',
+    sha256: 'e3557e14509dcdb6cbdc18d8c740a1dd95470e185d54ee555aea28c2164d8c5d',
+  },
+  'agent-browser-linux-musl-x64': {
+    archiveUrl: 'https://registry.npmjs.org/@agent-browser/cli-linux-x64-musl/-/cli-linux-x64-musl-0.45.1.tgz',
+    archiveSha512: 'pNTzP0ISDf6u1jhoyqTM9ISfeFp/nE29fx3paYp52kugjG4TiB6dbPAkwX/Dk33rotxGBuUw4+4cp7p+hBDB3A==',
+    executableName: 'agent-browser',
+    sha256: '34c35e3092926ac095dc36a1772980463a1d10012d2a93699bc253869b013a55',
+  },
+  'agent-browser-linux-x64': {
+    archiveUrl: 'https://registry.npmjs.org/@agent-browser/cli-linux-x64-gnu/-/cli-linux-x64-gnu-0.45.1.tgz',
+    archiveSha512: 'Qx8QtvN/t893L5IlOCPhM5N36k0687ER++Ha+z/80i7k9WiFbEwYM/uPbBuJIRntuoc6mHI5TSxeBNFm4RaQvA==',
+    executableName: 'agent-browser',
+    sha256: '02a8212b11c45807eea77cee4dd3cd394f5b7574106d3b7f9d289fc23b934603',
+  },
+  'agent-browser-win32-x64.exe': {
+    archiveUrl: 'https://registry.npmjs.org/@agent-browser/cli-win32-x64-msvc/-/cli-win32-x64-msvc-0.45.1.tgz',
+    archiveSha512: '9sarQzsBXqY5RqMi1ub+8IdPe6vHQMH9WaLEr3LQt2hnddsIV81EKLtXkhriAH9NbA36OWk4kb7VgTu9zs2Ydw==',
+    executableName: 'agent-browser.exe',
+    sha256: 'a90d64f8b010b0fcba570b4835ccbf8e5b6ca3b0ac9bc325ecb03fa96b19fa29',
+  },
 } as const;
 
 export interface AgentBrowserInvocation {
@@ -51,6 +86,9 @@ export interface ManagedAgentBrowserEnvironment {
 export interface ReviewedAgentBrowserAsset {
   readonly name: keyof typeof REVIEWED_ASSETS;
   readonly sha256: string;
+  readonly archiveUrl: string;
+  readonly archiveSha512: string;
+  readonly executableName: 'agent-browser' | 'agent-browser.exe';
 }
 
 export function resolveReviewedAgentBrowserAsset(
@@ -71,7 +109,7 @@ export function resolveReviewedAgentBrowserAsset(
   }
   if (!Object.hasOwn(REVIEWED_ASSETS, name)) return undefined;
   const reviewedName = name as keyof typeof REVIEWED_ASSETS;
-  return { name: reviewedName, sha256: REVIEWED_ASSETS[reviewedName] };
+  return { name: reviewedName, ...REVIEWED_ASSETS[reviewedName] };
 }
 
 export function managedAgentBrowserDirectory(runtime: AgentRuntime): string {
@@ -174,40 +212,47 @@ export async function installManagedAgentBrowser(
   const agentStorage = runtime.storage('agent');
   const archiveRelativePath = `browser/install-${randomUUID()}.tgz`;
   const archivePath = joinRuntimePath(sessionStorage.root, archiveRelativePath);
+  const platformArchiveRelativePath = `browser/install-${randomUUID()}-platform.tgz`;
+  const platformArchivePath = joinRuntimePath(sessionStorage.root, platformArchiveRelativePath);
   const packageRelativePath = `${managedAgentBrowserInstallationsRelativeDirectory()}/${randomUUID()}`;
   const packagePath = joinRuntimePath(agentStorage.root, packageRelativePath);
-  const executablePath = joinRuntimePath(packagePath, 'bin', asset.name);
+  const executablePath = joinRuntimePath(packagePath, 'bin', asset.executableName);
   let installationReady = false;
   let packageTouched = false;
 
   try {
     await sessionStorage.mkdir('browser', { recursive: true });
-    onStatus(`Downloading reviewed agent-browser ${MANAGED_AGENT_BROWSER_VERSION} package...`);
-    const downloaded = await execute(runtime, 'curl', [
-      '--proto',
-      '=https',
-      '--tlsv1.2',
-      '--fail',
-      '--silent',
-      '--show-error',
-      '--location',
-      '--max-filesize',
-      String(MAX_ARCHIVE_BYTES),
-      ARCHIVE_URL,
-      '--output',
-      archivePath,
-    ], DOWNLOAD_TIMEOUT_MS);
-    if (!successful(downloaded)) {
-      return unavailable(`Failed to download agent-browser: ${resultDiagnostic(downloaded)}`);
-    }
+    for (const archive of [
+      { label: 'agent-browser', relativePath: archiveRelativePath, url: ARCHIVE_URL, sha512: ARCHIVE_SHA512_BASE64 },
+      { label: asset.name, relativePath: platformArchiveRelativePath, url: asset.archiveUrl, sha512: asset.archiveSha512 },
+    ]) {
+      onStatus(`Downloading reviewed ${archive.label} ${MANAGED_AGENT_BROWSER_VERSION} package...`);
+      const downloaded = await execute(runtime, 'curl', [
+        '--proto',
+        '=https',
+        '--tlsv1.2',
+        '--fail',
+        '--silent',
+        '--show-error',
+        '--location',
+        '--max-filesize',
+        String(MAX_ARCHIVE_BYTES),
+        archive.url,
+        '--output',
+        joinRuntimePath(sessionStorage.root, archive.relativePath),
+      ], DOWNLOAD_TIMEOUT_MS);
+      if (!successful(downloaded)) {
+        return unavailable(`Failed to download ${archive.label}: ${resultDiagnostic(downloaded)}`);
+      }
 
-    const archive = await sessionStorage.readFile(archiveRelativePath);
-    if (archive.byteLength > MAX_ARCHIVE_BYTES) {
-      return unavailable(`The agent-browser archive exceeded ${MAX_ARCHIVE_BYTES} bytes; refusing to extract it.`);
-    }
-    const archiveDigest = createHash('sha512').update(archive).digest('base64');
-    if (archiveDigest !== ARCHIVE_SHA512_BASE64) {
-      return unavailable('The agent-browser archive did not match the reviewed SHA-512 integrity; refusing to extract it.');
+      const content = await sessionStorage.readFile(archive.relativePath);
+      if (content.byteLength > MAX_ARCHIVE_BYTES) {
+        return unavailable(`The ${archive.label} archive exceeded ${MAX_ARCHIVE_BYTES} bytes; refusing to extract it.`);
+      }
+      const archiveDigest = createHash('sha512').update(content).digest('base64');
+      if (archiveDigest !== archive.sha512) {
+        return unavailable(`The ${archive.label} archive did not match the reviewed SHA-512 integrity; refusing to extract it.`);
+      }
     }
 
     onStatus(`Extracting agent-browser ${MANAGED_AGENT_BROWSER_VERSION} in Felan agent storage...`);
@@ -234,14 +279,26 @@ export async function installManagedAgentBrowser(
     if (!skill || skill.byteLength === 0) {
       return unavailable('The extracted agent-browser package is missing its version-matched core skill.');
     }
-    const executable = await readManagedFile(agentStorage, `${packageRelativePath}/bin/${asset.name}`);
-    if (!executable) return unavailable(`The extracted package is missing ${asset.name}.`);
+    await agentStorage.mkdir(`${packageRelativePath}/bin`, { recursive: true });
+    const platformExtracted = await execute(runtime, 'tar', [
+      '-xzf',
+      platformArchivePath,
+      '-C',
+      joinRuntimePath(packagePath, 'bin'),
+      '--strip-components=2',
+      `package/bin/${asset.executableName}`,
+    ], EXTRACT_TIMEOUT_MS);
+    if (!successful(platformExtracted)) {
+      return unavailable(`Failed to extract the reviewed ${asset.name} package: ${resultDiagnostic(platformExtracted)}`);
+    }
+    const executable = await readManagedFile(agentStorage, `${packageRelativePath}/bin/${asset.executableName}`);
+    if (!executable) return unavailable(`The extracted package is missing ${asset.executableName}.`);
     const executableDigest = createHash('sha256').update(executable).digest('hex');
     if (executableDigest !== asset.sha256) {
       return unavailable(`The extracted ${asset.name} did not match the reviewed SHA-256 digest.`);
     }
 
-    if (!isWindowsRuntimePath(agentStorage.root)) {
+    if (platform !== 'win32') {
       const chmod = await execute(runtime, 'chmod', ['755', executablePath], PROBE_TIMEOUT_MS);
       if (!successful(chmod)) {
         return unavailable(`The managed agent-browser executable could not be made executable: ${resultDiagnostic(chmod)}`);
@@ -273,6 +330,7 @@ export async function installManagedAgentBrowser(
     return unavailable(`Managed agent-browser installation failed: ${sanitizeDiagnostic(errorMessage(error))}`);
   } finally {
     await sessionStorage.remove(archiveRelativePath).catch(() => {});
+    await sessionStorage.remove(platformArchiveRelativePath).catch(() => {});
     if (!installationReady && packageTouched) {
       await agentStorage.remove(packageRelativePath, { recursive: true }).catch(() => {});
     }
@@ -320,7 +378,7 @@ async function findManagedInstallation(
     const failure = await managedInstallationFailure(runtime, asset, packageRelativePath);
     if (failure === undefined) {
       return {
-        command: joinRuntimePath(storage.root, packageRelativePath, 'bin', asset.name),
+        command: joinRuntimePath(storage.root, packageRelativePath, 'bin', asset.executableName),
       };
     }
     firstFailure ??= failure;
@@ -343,8 +401,8 @@ async function managedInstallationFailure(
   }
   const skill = await readManagedFile(storage, `${packageRelativePath}/skill-data/core/SKILL.md`);
   if (!skill || skill.byteLength === 0) return 'version-matched core skill is missing';
-  const executable = await readManagedFile(storage, `${packageRelativePath}/bin/${asset.name}`);
-  if (!executable) return `${asset.name} is missing`;
+  const executable = await readManagedFile(storage, `${packageRelativePath}/bin/${asset.executableName}`);
+  if (!executable) return `${asset.executableName} is missing`;
   const digest = createHash('sha256').update(executable).digest('hex');
   return digest === asset.sha256 ? undefined : `${asset.name} failed its reviewed SHA-256 check`;
 }
@@ -355,6 +413,7 @@ function installMarker(asset: ReviewedAgentBrowserAsset): Record<string, unknown
     package: 'agent-browser',
     version: MANAGED_AGENT_BROWSER_VERSION,
     archiveSha512: ARCHIVE_SHA512_BASE64,
+    platformArchiveSha512: asset.archiveSha512,
     asset: asset.name,
     assetSha256: asset.sha256,
   };

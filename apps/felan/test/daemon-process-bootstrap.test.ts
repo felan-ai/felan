@@ -11,7 +11,7 @@ type HttpBootstrap = Awaited<ReturnType<NonNullable<Parameters<typeof initialize
 beforeEach(async () => {
   vi.resetModules();
   ({ initializeLocalDaemonProcess } = await import('../src/providers/process-bootstrap.js'));
-  for (const name of ['PI_CODING_AGENT_DIR', 'PI_SKIP_VERSION_CHECK', 'HTTP_PROXY', 'HTTPS_PROXY']) {
+  for (const name of ['PI_CODING_AGENT_DIR', 'PI_SKIP_VERSION_CHECK', 'AGENT_BROWSER_IDLE_TIMEOUT_MS', 'HTTP_PROXY', 'HTTPS_PROXY']) {
     vi.stubEnv(name, undefined);
   }
 });
@@ -58,6 +58,7 @@ describe('daemon process initialization from source', () => {
     expect(adapter.configureHttpDispatcher).toHaveBeenCalledExactlyOnceWith(45000);
     expect(process.env.PI_CODING_AGENT_DIR).toBe(agentDir);
     expect(process.env.PI_SKIP_VERSION_CHECK).toBe('1');
+    expect(process.env.AGENT_BROWSER_IDLE_TIMEOUT_MS).toBe('600000');
     expect(process.env.HTTP_PROXY).toBe('http://127.0.0.1:9000');
     expect(process.env.HTTPS_PROXY).toBe('http://127.0.0.1:9123');
 
@@ -83,6 +84,27 @@ describe('daemon process initialization from source', () => {
     expect(adapter.applyHttpProxySettings).toHaveBeenCalledTimes(1);
     expect(adapter.configureHttpDispatcher).toHaveBeenCalledTimes(1);
     expect(process.env).toEqual(environment);
+  });
+
+  it('keeps browser execution available after defaulting the shell browser idle timeout', async () => {
+    const { agentDir } = await temporaryAgentDirectory();
+    const { load } = await httpLoader();
+    const { assertAgentBrowserEnvironment } = await import('../src/providers/browser/chrome-devtools.js');
+
+    await initializeLocalDaemonProcess(agentDir, load);
+
+    expect(process.env.AGENT_BROWSER_IDLE_TIMEOUT_MS).toBe('600000');
+    expect(() => assertAgentBrowserEnvironment()).not.toThrow();
+  });
+
+  it.each(['0', '120000', ''])('preserves a preset browser idle timeout: %j', async (timeout) => {
+    const { agentDir } = await temporaryAgentDirectory();
+    const { load } = await httpLoader();
+    vi.stubEnv('AGENT_BROWSER_IDLE_TIMEOUT_MS', timeout);
+
+    await initializeLocalDaemonProcess(agentDir, load);
+
+    expect(process.env.AGENT_BROWSER_IDLE_TIMEOUT_MS).toBe(timeout);
   });
 
   it.each(['{ "theme": "dark", ', 'null', '"not settings"'])('warns and starts with defaults for invalid settings: %s', async (settings) => {

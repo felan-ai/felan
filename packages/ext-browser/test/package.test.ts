@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { MANAGED_AGENT_BROWSER_VERSION } from '../src/installer.js';
 
 const packageRoot = resolve(import.meta.dirname, '..');
 
@@ -25,7 +26,7 @@ describe('@felan-ai/ext-browser package boundary', () => {
       },
     });
     expect(license).toContain('MIT License');
-    expect(notice).toContain('agent-browser 0.37.1');
+    expect(notice).toContain(`agent-browser ${MANAGED_AGENT_BROWSER_VERSION}`);
     expect(notice).toContain('TypeBox 1.1.38');
   });
 });

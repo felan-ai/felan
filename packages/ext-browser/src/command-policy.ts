@@ -1,15 +1,16 @@
 const BLOCKED_COMMANDS = new Set([
   'install', 'upgrade', 'doctor', 'mcp', 'chat', 'dashboard', 'stream', 'plugin',
-  'plugins', 'batch', 'confirm', 'deny', 'webmcp', 'auth', 'state', 'profile',
-  'profiles', 'restore', 'session', 'config', 'addinitscript',
-  'removeinitscript',
+  'plugins', 'batch', 'confirm', 'deny', 'webmcp', 'auth', 'profile',
+  'profiles', 'restore', 'session', 'config', 'poppy', 'flow', 'addinitscript',
 ]);
+const ISOLATED_ONLY_COMMANDS = new Set(['removeinitscript']);
 
 type OptionKind = 'switch' | 'boolean' | 'value';
 type OptionRules = Readonly<Record<string, OptionKind>>;
 
 const CONNECTION_OPTIONS: OptionRules = {
   '--auto-connect': 'boolean', '--autoconnect': 'boolean', '--cdp': 'value',
+  '--cdp-headers': 'value', '--capabilities': 'value', '--no-auto-connect': 'boolean',
 };
 const OWNED_OPTIONS: OptionRules = {
   '--session': 'value', '--namespace': 'value', '--idle-timeout': 'value',
@@ -19,14 +20,16 @@ const OWNED_OPTIONS: OptionRules = {
   '--allow-file-access': 'boolean', '--profile': 'value', '--state': 'value',
   '--session-name': 'value', '--pin-tab': 'boolean', '--no-pin-tab': 'boolean',
   '--no-auto-dialog': 'boolean', '--no-webmcp': 'boolean',
-  '--executable-path': 'value', '--extension': 'value', '--init-script': 'value',
+  '--executable-path': 'value', '--extension': 'value',
   '--enable': 'value', '--args': 'value', '--provider': 'value', '-p': 'value',
   '--engine': 'value', '--plugins': 'value', '--plugin': 'value',
+  '--capture': 'value', '--max-sessions': 'value',
 };
 const GLOBAL_VALUE_OPTIONS = new Set([
   '--headers', '--proxy', '--proxy-bypass', '--user-agent', '--device',
   '--color-scheme', '--download-path', '--screenshot-dir', '--screenshot-quality',
-  '--screenshot-format', '--ca-cert', '--model',
+  '--screenshot-format', '--ca-cert', '--model', '--input-mode', '--smooth-scrolling',
+  '--init-script',
 ]);
 
 const SCREENSHOT_OPTIONS: OptionRules = {
@@ -34,15 +37,16 @@ const SCREENSHOT_OPTIONS: OptionRules = {
   '--screenshot-format': 'value', '--screenshot-quality': 'value',
 };
 const KNOWN_BROWSER_COMMANDS = new Set([
-  'a11y', 'auth', 'back', 'batch', 'chat', 'check', 'click', 'clipboard', 'close',
-  'confirm', 'connect', 'console', 'cookies', 'dashboard', 'deny', 'diff',
-  'download', 'drag', 'errors', 'eval', 'fill', 'find', 'focus', 'forward', 'get',
-  'goto', 'highlight', 'hover', 'inspect', 'is', 'key', 'keyboard', 'keydown',
+  'a11y', 'auth', 'autoconnect', 'back', 'batch', 'chat', 'check',
+  'click', 'clipboard', 'close', 'config', 'confirm', 'connect', 'console', 'cookies',
+  'dashboard', 'dblclick', 'deny', 'device', 'dialog', 'diff', 'doctor',
+  'download', 'drag', 'errors', 'eval', 'exit', 'fill', 'find', 'flow', 'focus', 'forward', 'frame', 'get',
+  'goto', 'highlight', 'hover', 'inspect', 'install', 'is', 'key', 'keyboard', 'keydown',
   'keyup', 'mcp', 'mouse', 'navigate', 'network', 'open', 'pdf', 'plugin',
-  'plugins', 'press', 'profile', 'profiles', 'profiler', 'pushstate', 'react',
+  'plugins', 'poppy', 'press', 'profile', 'profiles', 'profiler', 'pushstate', 'quit', 'react',
   'read', 'record', 'reload', 'removeinitscript', 'restore', 'screenshot', 'scroll',
   'scrollinto', 'scrollintoview', 'select', 'session', 'set', 'skills', 'snapshot',
-  'state', 'storage', 'stream', 'trace', 'type', 'uncheck', 'upload', 'vitals',
+  'state', 'storage', 'stream', 'swipe', 'tab', 'tap', 'trace', 'type', 'uncheck', 'upgrade', 'upload', 'vitals',
   'wait', 'webmcp', 'window',
 ]);
 
@@ -51,13 +55,14 @@ export function findBrowserCommand(args: readonly string[]): string | undefined 
   return first && /^[a-z][a-z0-9-]*$/u.test(first) ? first : undefined;
 }
 
-export function validateBrowserCommand(args: readonly string[]): string {
+export function validateBrowserCommand(args: readonly string[], { attached = false }: { readonly attached?: boolean } = {}): string {
   const command = findBrowserCommand(args);
   if (!command) {
     throw new Error('browser run args must start with an exact lowercase agent-browser command, without whitespace; place global options after the command.');
   }
   if (args.some(arg => arg.includes('\0'))) throw new Error('browser args cannot contain NUL bytes');
-  if (BLOCKED_COMMANDS.has(command)) {
+  const blockedState = command === 'state' && (attached || !['save', 'load'].includes(args[1] ?? ''));
+  if (BLOCKED_COMMANDS.has(command) || blockedState || (attached && ISOLATED_ONLY_COMMANDS.has(command))) {
     throw new Error(`The browser tool does not run ${command}; use /dependencies or host controls.`);
   }
   if (command === 'connect' || command === 'autoconnect') {
@@ -75,6 +80,9 @@ export function validateBrowserCommand(args: readonly string[]): string {
     }
     if (Object.hasOwn(CONNECTION_OPTIONS, option)) {
       throw new Error('Existing-browser attachment requires browser_authorize; do not pass CDP or auto-connect options to browser.');
+    }
+    if (option === '--authorizer' || (attached && option === '--init-script')) {
+      throw new Error(`The browser tool does not allow ${option} in this browser session.`);
     }
     if (Object.hasOwn(OWNED_OPTIONS, option) || option === '--restore' || option.startsWith('--restore-')) {
       throw new Error(`The browser tool owns ${option}; omit it from args.`);
@@ -118,7 +126,8 @@ export function normalizeAttachedBrowserCommand(args: readonly string[]): readon
       if (token.includes('=')) continue;
       const next = args[index + 1];
       if (kind === 'value') {
-        if (!next || next.startsWith('-') || (!commandSeen && KNOWN_BROWSER_COMMANDS.has(next))) {
+        if (!next || next.startsWith('-') || (!commandSeen && KNOWN_BROWSER_COMMANDS.has(next)
+          && !(option === '--capture' && next === 'flow'))) {
           throw new Error(`Browser option ${option} requires a non-option value.`);
         }
         index++;
@@ -134,7 +143,7 @@ export function normalizeAttachedBrowserCommand(args: readonly string[]): readon
   const reordered = commandIndex > 0
     ? [...normalized.slice(commandIndex), ...normalized.slice(0, commandIndex)]
     : normalized;
-  const command = validateBrowserCommand(reordered);
+  const command = validateBrowserCommand(reordered, { attached: true });
   if (command === 'get' && reordered[1] === 'cdp-url') {
     throw new Error('The authorized browser connection endpoint is not exposed to browser commands.');
   }
@@ -159,6 +168,8 @@ export function inspectScreenshotArguments(args: readonly string[]): { path?: st
     '--proxy': 'value', '--proxy-bypass': 'value', '--user-agent': 'value',
     '--color-scheme': 'value', '--download-path': 'value', '--ca-cert': 'value',
     '--no-ca-cert': 'boolean', '--webgpu': 'boolean', '--headers': 'value',
+    '--input-mode': 'value', '--smooth-scrolling': 'value', '--init-script': 'value',
+    '--use-system-ca': 'boolean', '--observe': 'boolean', '--relaunch': 'boolean',
   });
   requireCount('screenshot', positional, 0, 2);
   validateScreenshotOptions(options);

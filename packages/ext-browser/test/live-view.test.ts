@@ -7,7 +7,7 @@ import {
   type ToolDefinition,
 } from '@felan-ai/agent-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import extension from '../src/extension.js';
+import extension, { MANAGED_AGENT_BROWSER_VERSION } from '../src/extension.js';
 import {
   BROWSER_AUTHORIZATION_SERVICE,
   BROWSER_LIVE_VIEW_SERVICE,
@@ -348,7 +348,7 @@ function createHarness(options: {
   let relaunch = false;
   let streamGate: Promise<void> | undefined;
   const runtime = new BrowserTestRuntime(async (_command, args): Promise<ExecResult> => {
-    if (args[0] === '--version') return result('agent-browser 0.37.1');
+    if (args[0] === '--version') return result(`agent-browser ${MANAGED_AGENT_BROWSER_VERSION}`);
     const key = scopeKey(args);
     if (['close', 'quit', 'exit'].includes(args[0]!)) {
       daemons.delete(key);

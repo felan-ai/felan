@@ -3,12 +3,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AgentRuntime } from '@felan-ai/agent-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { inspectChromeRemoteDebugging, parseDevToolsActivePort } from '../src/providers/browser/chrome-devtools.js';
+import { assertAgentBrowserEnvironment, inspectChromeRemoteDebugging, parseDevToolsActivePort } from '../src/providers/browser/chrome-devtools.js';
 
 const directories: string[] = [];
 afterEach(async () => { await Promise.all(directories.splice(0).map(path => rm(path, { recursive: true, force: true }))); });
 
 describe('Chrome debugging preflight', () => {
+  it.each(['AGENT_BROWSER_IDLE_TIMEOUT_MS', 'agent_browser_idle_timeout_ms'])('permits the inherited %s fallback', name => {
+    expect(() => assertAgentBrowserEnvironment({ [name]: '600000', PATH: '/usr/bin' })).not.toThrow();
+  });
+
+  it.each(['AGENT_BROWSER_CDP', 'AGENT_BROWSER_AUTO_CONNECT', 'AGENT_BROWSER_EXECUTABLE_PATH', 'agent_browser_session'])('rejects inherited %s', name => {
+    expect(() => assertAgentBrowserEnvironment({ AGENT_BROWSER_IDLE_TIMEOUT_MS: '600000', [name]: '' }))
+      .toThrow('inherited agent-browser configuration');
+  });
+
   it.each(['/devtools/browser', '/devtools/browser/test-id'])('accepts browser path %s', (webSocketPath) => {
     expect(parseDevToolsActivePort(`9222\n${webSocketPath}\n`)).toEqual({ port: 9222, webSocketPath });
   });

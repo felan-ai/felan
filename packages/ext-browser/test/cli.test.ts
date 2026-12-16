@@ -2,6 +2,7 @@ import type { AgentBrowserInvocation } from '../src/installer.js';
 import { describe, expect, it } from 'vitest';
 import { formatBrowserOutput } from '../src/boundary.js';
 import {
+  BROWSER_IDLE_TIMEOUT_MS,
   createBrowserAttachmentScope,
   createBrowserSessionScope,
   findBrowserCommand,
@@ -12,13 +13,13 @@ import {
   runBrowserCli,
   runBrowserSkill,
 } from '../src/cli.js';
-import { normalizeAttachedBrowserCommand } from '../src/command-policy.js';
+import { normalizeAttachedBrowserCommand, validateBrowserCommand } from '../src/command-policy.js';
 import { BrowserTestRuntime, result } from './test-runtime.js';
 
 const invocation: AgentBrowserInvocation = {
   command: 'agent-browser',
   source: 'path',
-  version: '0.37.1',
+  version: '0.45.1',
 };
 const attachmentEndpoint = 'ws://127.0.0.1:43111/felan-browser/fixture';
 
@@ -50,6 +51,8 @@ describe('browser CLI adapter', () => {
       ['batch', 'open https://example.com'],
       ['confirm', 'action-1'],
       ['deny', 'action-1'],
+      ['poppy', 'join', 'https://example.com', '--authorizer', 'command'],
+      ['flow', 'list'],
       ['skills', 'get', 'core'],
     ]) {
       expect(() => prepareBrowserCommand(runtime, args)).toThrow();
@@ -111,7 +114,7 @@ describe('browser CLI adapter', () => {
       '--namespace',
       scope.namespace,
       '--idle-timeout',
-      '1h',
+      '600000',
       '--json',
       '--content-boundaries',
       '--max-output',
@@ -129,6 +132,8 @@ describe('browser CLI adapter', () => {
       cdp: null, args: null, executablePath: null, provider: null, engine: null,
       allowFileAccess: false, pinTab: false, noWebmcp: true,
     });
+    expect(BROWSER_IDLE_TIMEOUT_MS).toBe(600_000);
+    expect(readConfig(runtime)).not.toHaveProperty('allowedDomains');
   });
 
   it('creates an attachment scope distinct from ordinary browser work', () => {
@@ -228,8 +233,8 @@ describe('public browser command policy', () => {
     });
 
   it.each([
-    'state', 'auth', 'profile', 'profiles', 'restore', 'session', 'config',
-    'addinitscript', 'removeinitscript', 'connect', 'autoconnect',
+    'auth', 'profile', 'profiles', 'restore', 'session', 'config',
+    'connect', 'autoconnect', 'poppy', 'flow', 'addinitscript',
   ])('blocks %s globally', async (command) => {
     const runtime = new BrowserTestRuntime();
     const scope = createBrowserSessionScope(runtime, 'test');
@@ -243,12 +248,14 @@ describe('public browser command policy', () => {
   it.each([
     '--profile', '--state', '--restore', '--restore-save', '--session-name',
     '--restore-check-url', '--restore-check-text', '--restore-check-fn', '--restore-check-unknown',
-    '--cdp', '--auto-connect', '--autoconnect', '--session', '--namespace', '--idle-timeout',
+    '--cdp', '--cdp-headers', '--capabilities', '--no-auto-connect',
+    '--auto-connect', '--autoconnect', '--session', '--namespace', '--idle-timeout',
     '--json', '--content-boundaries', '--max-output', '--config', '--allowed-domains',
     '--action-policy', '--confirm-actions', '--confirm-interactive', '--allow-file-access',
     '--pin-tab', '--no-pin-tab', '--no-auto-dialog', '--no-webmcp',
-    '--executable-path', '--extension', '--init-script', '--enable', '--args',
+    '--executable-path', '--extension', '--enable', '--args',
     '--provider', '-p', '--engine', '--plugins', '--plugin',
+    '--authorizer', '--capture', '--max-sessions',
   ])('blocks split and equals forms of %s, including native flag-looking text', async (option) => {
     const runtime = new BrowserTestRuntime();
     const scope = createBrowserSessionScope(runtime, 'test');
@@ -264,7 +271,8 @@ describe('public browser command policy', () => {
   it.each([
     '--headers', '--proxy', '--proxy-bypass', '--user-agent', '--device',
     '--color-scheme', '--download-path', '--screenshot-dir', '--screenshot-quality',
-    '--screenshot-format', '--ca-cert', '--model',
+    '--screenshot-format', '--ca-cert', '--model', '--input-mode', '--smooth-scrolling',
+    '--init-script',
   ])('prevents native global %s from consuming trailing session policy', async (option) => {
     const runtime = new BrowserTestRuntime();
     const scope = createBrowserSessionScope(runtime, 'test');
@@ -277,6 +285,50 @@ describe('public browser command policy', () => {
     expect(runtime.sessionStorage.files.size).toBe(0);
     const args = ['open', 'https://example.com', option, 'value'];
     expect(prepareBrowserCommand(runtime, args).args).toEqual(args);
+  });
+
+  it.each([
+    ['removeinitscript', 'script-id'],
+    ['open', 'https://example.com', '--init-script', '/workspace/init.js'],
+    ['state', 'save', '/workspace/state.json'],
+    ['state', 'load', '/workspace/state.json'],
+  ])('allows isolated-only args %j without allowing them on an attachment', async (...args) => {
+    const runtime = new BrowserTestRuntime();
+    const scope = createBrowserSessionScope(runtime, 'test');
+    expect(validateBrowserCommand(args)).toBe(args[0]);
+    expect(validateBrowserCommand(args, { attached: false })).toBe(args[0]);
+    expect(prepareBrowserCommand(runtime, args).args).toEqual(args);
+    for (const prepareScreenshot of [true, false]) {
+      await expect(runBrowserCli(runtime, invocation, args, scope, { prepareScreenshot })).resolves.toMatchObject({ code: 0 });
+    }
+    expect(runtime.calls).toHaveLength(2);
+
+    const attachedRuntime = new BrowserTestRuntime();
+    expect(() => validateBrowserCommand(args, { attached: true })).toThrow();
+    expect(() => normalizeAttachedBrowserCommand(args)).toThrow();
+    for (const prepareScreenshot of [true, false]) {
+      await expect(runBrowserCli(attachedRuntime, invocation, args, scope, {
+        attached: true, attachmentEndpoint, prepareScreenshot,
+      })).rejects.toThrow();
+    }
+    expect(attachedRuntime.calls).toHaveLength(0);
+    expect(attachedRuntime.sessionStorage.files.size).toBe(0);
+  });
+
+  it.each(['list', 'show', 'rename', 'clear', 'clean', 'unknown', 'SAVE', ''])
+    ('rejects the shared or unknown state subcommand %j in either mode', (subcommand) => {
+      const args = subcommand ? ['state', subcommand, 'value'] : ['state'];
+      for (const attached of [false, true]) {
+        expect(() => validateBrowserCommand(args, { attached })).toThrow('does not run state');
+      }
+    });
+
+  it('rejects attached init-script and authorizer options in split and equals forms', () => {
+    for (const option of ['--init-script', '--authorizer']) {
+      for (const tail of [[option, '/workspace/script.js'], [`${option}=/workspace/script.js`]]) {
+        expect(() => normalizeAttachedBrowserCommand(['open', 'https://example.com', ...tail])).toThrow('does not allow');
+      }
+    }
   });
 
   it('retains safe isolated browsing and literal positional text', () => {
@@ -294,6 +346,17 @@ describe('public browser command policy', () => {
       }
     }
     expect(() => prepareBrowserCommand(runtime, ['fill', '@e1', '--', 'literal'])).toThrow('option terminator');
+  });
+
+  it('passes a multiline eval script as one literal argv token in either mode', async () => {
+    const runtime = new BrowserTestRuntime();
+    const script = '(() => {\n  const value = 40;\n  return value + 2;\n})()';
+    for (const attached of [false, true]) {
+      await runBrowserCli(runtime, invocation, ['eval', script], createBrowserSessionScope(runtime, 'test'), {
+        attached, ...(attached ? { attachmentEndpoint } : {}),
+      });
+      expect(runtime.calls.at(-1)?.args.slice(0, 3)).toEqual(['eval', script, '--session']);
+    }
   });
 });
 
@@ -314,6 +377,20 @@ describe('trusted attached browser command policy', () => {
       'fill', '@e1', 'literal --profile', '--json', '--namespace=other',
     ])).toEqual(['fill', '@e1', 'literal --profile']);
     expect(normalizeAttachedBrowserCommand(['eval', 'document.title --session literal'])).toEqual(['eval', 'document.title --session literal']);
+    expect(normalizeAttachedBrowserCommand([
+      '--cdp-headers', '{"Header":"value"}', '--capabilities={}', '--no-auto-connect',
+      '--capture', 'flow', '--max-sessions', '1', 'snapshot',
+    ])).toEqual(['snapshot']);
+  });
+
+  it.each(['dblclick', 'dialog', 'frame', 'tab', 'tap', 'flow', 'poppy'])
+    ('does not consume the 0.45.1 command %s as a routing option value', (command) => {
+      expect(() => normalizeAttachedBrowserCommand(['--session', command])).toThrow('requires a non-option value');
+    });
+
+  it.each(['--input-mode', '--smooth-scrolling'])('reorders the value option %s before the attached command', (option) => {
+    expect(normalizeAttachedBrowserCommand([option, 'value', 'snapshot'])).toEqual(['snapshot', option, 'value']);
+    expect(() => normalizeAttachedBrowserCommand(['snapshot', option])).toThrow('requires a non-option value');
   });
 
   it('normalizes the full attached invocation before Felan appends its routing policy', async () => {
@@ -352,6 +429,7 @@ describe('trusted attached browser command policy', () => {
     }
     expect(new Set(runtime.calls.map((_call, index) => configPath(runtime, index))).size).toBe(1);
     expect(readConfig(runtime)).toMatchObject({ pinTab: true, noAutoDialog: true, noWebmcp: false, engine: null, args: null });
+    expect(readConfig(runtime)).not.toHaveProperty('allowedDomains');
   });
 });
 
@@ -412,6 +490,9 @@ describe('browser configuration, screenshot, and execution boundaries', () => {
       ['screenshot', '#a[href="/"]', '--full'], ['screenshot', '--annotate', 'false'],
       ['screenshot', '--headed', 'false', '--hide-scrollbars', 'true'],
       ['screenshot', '--screenshot-quality', '80', '--screenshot-dir', '/tmp'],
+      ['screenshot', '--input-mode', 'human', '--smooth-scrolling', 'false'],
+      ['screenshot', '--init-script', '/workspace/init.js'],
+      ['screenshot', '--use-system-ca', '--observe', '--relaunch'],
     ]) {
       const prepared = prepareBrowserCommand(runtime, args);
       expect(prepared.generatedScreenshotPath).toMatch(/\/browser\/screenshots\/screenshot-.+\.png$/u);

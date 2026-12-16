@@ -12,7 +12,7 @@ export const MAX_BROWSER_OUTPUT_CHARACTERS = 44_000;
 export const MAX_BROWSER_SKILL_OUTPUT_CHARACTERS = 100_000;
 const DEFAULT_BROWSER_TIMEOUT_MS = 60_000;
 const MAX_BROWSER_TIMEOUT_MS = 300_000;
-const BROWSER_IDLE_TIMEOUT = '1h';
+export const BROWSER_IDLE_TIMEOUT_MS = 600_000;
 
 export interface BrowserSessionScope {
   readonly session: string;
@@ -69,8 +69,8 @@ export function prepareBrowserCommand(
   return preparePublicBrowserCommand(runtime, args, true);
 }
 
-function preparePublicBrowserCommand(runtime: AgentRuntime, args: readonly string[], stageScreenshot: boolean): PreparedBrowserCommand {
-  const command = validateBrowserCommand(args);
+function preparePublicBrowserCommand(runtime: AgentRuntime, args: readonly string[], stageScreenshot: boolean, attached = false): PreparedBrowserCommand {
+  const command = validateBrowserCommand(args, { attached });
   const normalized = [...args];
   if (command !== 'screenshot') return { args: normalized };
   const screenshot = inspectScreenshotArguments(args);
@@ -124,13 +124,13 @@ async function executeBrowserCli(
   isolatedInternal: boolean,
 ): Promise<BrowserCliResult> {
   const sessionStorage = runtime.storage('session');
+  const attached = options.attached === true || options.internalAttachment === true;
   const normalizedArgs = options.internalAttachment || !options.attached
     ? args
     : normalizeAttachedBrowserCommand(args);
   const prepared = options.internalAttachment || isolatedInternal
     ? { args: [...normalizedArgs] }
-    : preparePublicBrowserCommand(runtime, normalizedArgs, options.prepareScreenshot !== false);
-  const attached = options.attached === true || options.internalAttachment === true;
+    : preparePublicBrowserCommand(runtime, normalizedArgs, options.prepareScreenshot !== false, attached);
   const endpoint = options.attachmentEndpoint;
   const localOnly = ['close', 'quit', 'exit'].includes(normalizedArgs[0] ?? '')
     || (normalizedArgs[0] === 'session' && normalizedArgs[1] === 'info');
@@ -157,7 +157,7 @@ async function executeBrowserCli(
     '--namespace',
     scope.namespace,
     '--idle-timeout',
-    BROWSER_IDLE_TIMEOUT,
+    String(BROWSER_IDLE_TIMEOUT_MS),
     ...(options.json === false ? [] : ['--json', '--content-boundaries']),
     '--max-output',
     String(MAX_BROWSER_OUTPUT_CHARACTERS),
@@ -259,7 +259,7 @@ async function writeBrowserConfig(runtime: AgentRuntime, mode: 'isolated' | 'att
     proxy: null, proxyBypass: null, userAgent: null, device: null, headers: null,
     caCert: null, clearCaCert: false, ignoreHttpsErrors: false, allowFileAccess: false,
     headed: false, webgpu: false, debug: false, colorScheme: null, downloadPath: null,
-    actionPolicy: null, confirmActions: null, confirmInteractive: false, allowedDomains: null,
+    actionPolicy: null, confirmActions: null, confirmInteractive: false,
     pinTab: attached, noAutoDialog: attached,
     // Cleanup must not request a local launch through noWebmcp without --cdp.
     noWebmcp: !attached,

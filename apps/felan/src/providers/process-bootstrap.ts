@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import type { AgentSessionRuntimeDiagnostic } from '@felan-ai/agent-core';
+import { BROWSER_IDLE_TIMEOUT_MS } from '@felan-ai/ext-browser';
 import { createDaemonSettingsManager } from './global-settings.js';
 
 interface PiHttpBootstrap {
@@ -61,6 +62,7 @@ async function initialize(
   const timeoutMs = normalizeHttpIdleTimeout(settings.httpIdleTimeoutMs, http, diagnostics);
   process.env.PI_CODING_AGENT_DIR = agentDir;
   process.env.PI_SKIP_VERSION_CHECK = '1';
+  process.env.AGENT_BROWSER_IDLE_TIMEOUT_MS ??= String(BROWSER_IDLE_TIMEOUT_MS);
   http.applyHttpProxySettings(proxy);
   http.configureHttpDispatcher(timeoutMs);
   return Object.freeze({

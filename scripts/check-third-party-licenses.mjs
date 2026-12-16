@@ -163,9 +163,9 @@ if (!backgroundBashNotice.includes('TypeBox 1.1.38')) {
 }
 const browserNotice = readFileSync(resolve(root, 'packages/ext-browser/NOTICE'), 'utf8');
 for (const requiredNotice of [
-  'agent-browser 0.37.1',
+  'agent-browser 0.45.1',
   'Apache License 2.0',
-  'NDojTSXrIq7zS090T0VwI1uzBryZWvewgxXvS0swj8/5GGnziBZLmyhEkfETO8n4n3DsJpZbZkq9F/MV2rIQKw==',
+  'Uqhols+f/lDzeUCIfbqlAFuDg2i0BoPRLruFN+hoXJVsGENUVfB77Cgs0MI5WgtqIw3Jp+dWFqsgsI+MyaM/6Q==',
   'TypeBox 1.1.38',
 ]) {
   if (!browserNotice.includes(requiredNotice)) {

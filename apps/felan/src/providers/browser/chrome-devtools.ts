@@ -22,8 +22,14 @@ export interface ChromeDevToolsDiscoveryOptions {
   readonly run?: (command: string, args: readonly string[], signal: AbortSignal) => Promise<string>;
 }
 
+// The daemon sets this default for shells; Felan's own commands pass an explicit --idle-timeout, which the CLI prefers.
+const PERMITTED_AGENT_BROWSER_VARIABLES = new Set(['AGENT_BROWSER_IDLE_TIMEOUT_MS']);
+
 export function assertAgentBrowserEnvironment(environment: Readonly<Record<string, string | undefined>> = process.env): void {
-  if (Object.entries(environment).some(([name, value]) => name.toUpperCase().startsWith('AGENT_BROWSER_') && value !== undefined)) {
+  if (Object.entries(environment).some(([name, value]) => {
+    const normalized = name.toUpperCase();
+    return normalized.startsWith('AGENT_BROWSER_') && !PERMITTED_AGENT_BROWSER_VARIABLES.has(normalized) && value !== undefined;
+  })) {
     throw new Error('Browser execution is unavailable with inherited agent-browser configuration. Start Felan without those overrides.');
   }
 }

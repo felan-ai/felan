@@ -3,6 +3,8 @@
 > Last updated: 2026-09-10. Felan Code rows reflect local release candidate `0.24.4`
 > in the current repository state; competitor source snapshots remain dated in
 > the [comparison methodology](methodology.md).
+> The browser automation row reflects Felan release candidate `0.44.4`,
+> reviewed 2026-12-16. Other rows retain their earlier review scope.
 
 This document compares behavior reachable from the **local terminal agents**
 provided by Felan Code, OpenAI Codex, OpenCode, Claude Code, Pi, and Oh My Pi (OMP).
@@ -116,7 +118,7 @@ and [RTK optimizer][felan-rtk]; Codex [shell schema][codex-shell]; OpenCode
 | LSP code intelligence | No | No built-in LSP tool | **Conditional:** many server definitions ship but LSP is disabled by default; diagnostics plus navigation/symbol/call-hierarchy tool | **Integration:** LSP tool activates after installing a code-intelligence plugin and server | **Integration:** required | **Ships:** diagnostics, navigation, symbols, rename, code actions, and raw requests |
 | Automatic formatting after edits | No | No built-in formatter manager | **Conditional:** language-specific formatter manager ships disabled by default | Hooks or plugins | **Integration:** required | LSP/code-action and tool workflows; no separate generic formatter manager is claimed here |
 | Debugger/DAP | No | No | No | No built-in debugger tool | **Integration:** required | **Ships:** DAP breakpoints, stepping, stack, variables, threads, and evaluation |
-| Browser automation | **Conditional:** reviewed `agent-browser` 0.37.1 CLI integration with trusted cross-origin HTTP(S) browser_authorize attachment, configurable consent, and screenshot policy | No core browser tool in the reviewed CLI | Plugin/custom tool required | **Integration:** separate Claude-in-Chrome component | **Integration:** required | **Ships:** headless/attached Chrome and Electron/CDP; existing-tab control uses a browser relay integration |
+| Browser automation | **Conditional:** reviewed `agent-browser` 0.45.1 CLI with single-command and sequential batch operations, 10-minute idle cleanup, cross-origin HTTP(S) `browser_authorize` attachment, configurable consent, and bounded screenshots; `--init-script`, `removeinitscript`, and `state save/load` are isolated-only | No core browser tool in the reviewed CLI | Plugin/custom tool required | **Integration:** separate Claude-in-Chrome component | **Integration:** required | **Ships:** headless/attached Chrome and Electron/CDP; existing-tab control uses a browser relay integration |
 | Desktop automation | No | No | Plugin/custom tool required | No general desktop-control tool | **Integration:** required | **Ships:** windows, displays, screenshots, native input, accessibility tree, and clipboard |
 | Persistent Python/JavaScript evaluation | No | **Conditional:** experimental Code Mode exists in source but is disabled by default | No built-in persistent kernel | No persistent general-purpose eval kernel; does have `NotebookEdit` | **Integration:** required | **Ships:** persistent Python and Bun/JavaScript kernels that can call agent tools |
 | Notebook editing | No specialized tool | No specialized tool | Read can attach PDFs/images; no notebook cell editor documented | `NotebookEdit` | **Integration:** required | Unified read plus notebook-aware operations |

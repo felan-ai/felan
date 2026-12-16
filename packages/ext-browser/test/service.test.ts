@@ -8,7 +8,7 @@ import {
   type ToolDefinition,
 } from '@felan-ai/agent-core';
 import { describe, expect, it, vi } from 'vitest';
-import extension, { BROWSER_CONFIG, createBrowserExtension } from '../src/extension.js';
+import extension, { BROWSER_CONFIG, createBrowserExtension, MANAGED_AGENT_BROWSER_VERSION } from '../src/extension.js';
 import {
   BROWSER_AUTHORIZATION_SERVICE,
   BROWSER_LIVE_VIEW_SERVICE,
@@ -106,7 +106,7 @@ function createHarness(service?: BrowserAuthorizationService, policy?: string) {
   const registry = createFelanServiceRegistry();
   if (service) registry.set(BROWSER_AUTHORIZATION_SERVICE, service);
   const runtime = new BrowserTestRuntime(async (_command, args) => args[0] === '--version'
-    ? result('agent-browser 0.37.1')
+    ? result(`agent-browser ${MANAGED_AGENT_BROWSER_VERSION}`)
     : args[0] === 'skills' ? result('# core skill') : result('{"success":true}'));
   const tools = new Map<string, ToolDefinition<any, any, any>>();
   const handlers = new Map<string, (event: unknown, context: ExtensionContext) => unknown>();

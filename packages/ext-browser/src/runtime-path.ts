@@ -10,7 +10,7 @@ export function joinRuntimePath(root: string, ...segments: readonly string[]): s
   return `${prefix}${prefix.endsWith(separator) ? '' : separator}${parts.join(separator)}`;
 }
 
-export function isWindowsRuntimePath(path: string): boolean {
+function isWindowsRuntimePath(path: string): boolean {
   return /^[A-Za-z]:[\\/]/u.test(path)
     || /^\\\\/u.test(path)
     || (path.includes('\\') && !path.includes('/'));
