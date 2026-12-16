@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 177 |
 | Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 80 |
+| Defects of comparison tools, fixtures and recordings | 81 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -59,7 +59,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `perf-compare` | 0 | 0 | 7 |
 | `session-compare` | 0 | 0 | 30 |
 | `store-copy` | 0 | 0 | 3 |
-| `tui-compare` | 0 | 0 | 13 |
+| `tui-compare` | 0 | 0 | 14 |
 | `windows-check` | 0 | 0 | 1 |
 
 ## Defects of the Rust port
@@ -3109,6 +3109,17 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | The second sync recorded the session references again and not the recordings inside this crate. Nothing runs a crate's recorders in check mode, so a stale recording is not noticed. |
 | Fix | `b7f5f5bb`: every recording that a test replays is recorded again, and what no test used is deleted. |
 | Held by | `crates/felan-ext-claude-code/tests/record-all.mjs` without `--write`, which fails on a difference. Not held for other crates: see the unit S21. |
+
+### C-081 Seven cases and scenarios failed under load for seven reasons of timing
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, in the gate of the removal of the TypeScript workspace (three tmux scenarios at a load average of 7 to 14), in the recording of every reference (two session cases and a memory case), and in the runs of the unit S18 (the ACP case `task-create`). Each passed alone. |
+| Where | `migration/tools/tui-compare/scenarios/k4.mjs`, `v13.mjs`, `m3.mjs`; the session scenarios `k4/progressive-context` and `k9/remote-prompt`; `migration/session-cases/k42`; `migration/acp-cases/scenarios/catalog.mjs` and `migration/tools/acp-compare/driver.mjs` |
+| Symptom | `k4-prompt-history`: `3:08:12 PM` on one client and `3:08:11 PM` on the other. `v13-at-files`: an empty line where the menu's rule is. `m3-rtk-show`: both clients waited for `rtk=available` and neither showed it. The session cases: two frames in the other order. The memory case: one `Memory: processing · 5 pending` notification more or fewer. `task-create`: a `tool_call` where the reference has the task count. |
+| Cause | A clock value on the screen; a screen taken before the menu was drawn; a first start of a new executable that macOS examines, which passed the probe's five seconds and was remembered as missing; a scripted reply or a scripted answer of the editor that could start within the 25 ms in which the daemon flushes a pending projection (the order of C-062 and C-077); and in the memory case two status refreshes of the original that overlap, which no script decides. |
+| Fix | `daaf4bdc`: fixed dates, a wait for the finished menu, stand-ins that run once before they are probed, a delay or a gate on each reply that decided an order, a delay for a scripted answer of the editor in the ACP driver, and one named rule for the memory notification. |
+| Held by | Runs at a load average of 8 to 19: 220 of 220 matched (each tmux scenario 10 of 10 in four pairings, each session case and the memory case 10 of 10 on each daemon, `task-create` 10 of 10 in four pairings). Four tests of the tools hold the fixed dates, the delay of the editor's answer and the narrowness of the memory rule. |
 
 ## What this ledger does not cover
 
