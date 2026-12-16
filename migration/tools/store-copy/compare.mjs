@@ -1,7 +1,7 @@
 import { closeSync, createReadStream, existsSync, openSync, readFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { differences, digest, firstDifference, pointerKind, summary } from './canonical.mjs';
+import { differences, digest, firstDifference, pointerKind, summary, valueAt } from './canonical.mjs';
 import { viewPath } from './capture.mjs';
 
 export const pairs = [
@@ -26,6 +26,8 @@ async function map(file, key) {
   for await (const row of lines(file)) entries.set(key(row), row);
   return entries;
 }
+
+const shownSide = value => value === undefined ? { missing: true } : { value };
 
 /** One line of the report names the first difference of a view. The others, up to this many, follow it. */
 const perView = 40;
@@ -76,11 +78,15 @@ export async function compare(dirs, output, selected, comparisons = pairs, input
   const report = line => writeSync(fd, `${line}\n`);
   const complete = new Map();
   let different = false, failed = false, shown = false;
-  function difference(session, view, diff, additional) {
+  function difference(session, view, diff, additional, all = [diff]) {
     report(differenceLine(session, view, diff, additional));
     if (!shown && selected?.[0] === session && selected?.[1] === view) {
-      const shownSide = value => value === undefined ? { missing: true } : { value };
-      process.stdout.write(`${JSON.stringify({ session, view, pointer: diff.pointer, left: shownSide(diff.left), right: shownSide(diff.right) })}\n`);
+      const kinds = new Set();
+      for (const { pointer, left, right } of all) {
+        if (kinds.has(pointerKind(pointer))) continue;
+        kinds.add(pointerKind(pointer));
+        process.stdout.write(`${JSON.stringify({ session, view, pointer, left: shownSide(left), right: shownSide(right) })}\n`);
+      }
       shown = true;
     }
   }
@@ -113,7 +119,7 @@ export async function compare(dirs, output, selected, comparisons = pairs, input
         report(`These two runs started ${Math.floor(apart / 3_600_000)} h ${Math.round(apart % 3_600_000 / 60_000)} min apart. Rows of finished processes, message identifiers and savings records that turned seven days old in between are gone in the later run only, and with them entries of process lists and message identifiers in the views.\n`);
       }
       const [a, b] = await Promise.all([left, right].map(run => map(join(dirs[run], 'digests.jsonl'), viewKey)));
-      let matched = 0, differed = 0;
+      let matched = 0, differed = 0, explained = 0;
       // Per view and kind of pointer: the views that have it, and the views that differ in nothing else.
       const kinds = new Map();
       for (const key of keys(a, b)) {
@@ -121,8 +127,18 @@ export async function compare(dirs, output, selected, comparisons = pairs, input
         if (x?.sha256 === y?.sha256 && x?.count === y?.count) { matched++; continue; }
         const { session, view } = x ?? y;
         const found = await viewDiff(x && viewPath(dirs[left], session, view), y && viewPath(dirs[right], session, view));
+        if (!found.length && x?.count === y?.count) { explained++; continue; }
         if (!found.length) found.push({ pointer: '', left: x?.count, right: y?.count });
-        difference(session, view, found[0], found.length > 1 ? `, and ${found.length - 1}${found.length === perView ? ' or more' : ''} further` : '');
+        if (!shown && selected?.[2] !== undefined && selected[0] === session && selected[1] === view) {
+          const [l, r] = await Promise.all([[left, x], [right, y]].map(async ([run, has]) => {
+            const records = [];
+            if (has) for await (const record of lines(viewPath(dirs[run], session, view))) records.push(record);
+            return valueAt(records, selected[2] === '.' ? '' : selected[2]);
+          }));
+          process.stdout.write(`${JSON.stringify({ session, view, pointer: selected[2], left: shownSide(l), right: shownSide(r) })}\n`);
+          shown = true;
+        }
+        difference(session, view, found[0], found.length > 1 ? `, and ${found.length - 1}${found.length === perView ? ' or more' : ''} further` : '', found);
         for (const diff of found.slice(1)) report(`  - \`${diff.pointer}\`: ${summary(diff.left)} vs ${summary(diff.right)}.`);
         const seen = new Set(found.map(diff => `${view} ${pointerKind(diff.pointer) || '(root)'}`));
         for (const kind of seen) {
@@ -134,6 +150,7 @@ export async function compare(dirs, output, selected, comparisons = pairs, input
         differed++;
       }
       report(`\n${matched} views match. ${differed} views differ.`);
+      if (explained) report(`${explained} more views differ only where a decision or this check explains it: the place of the codemode documentation (I-030), the source of the llama.cpp command (ADR-037), the run that a memory notice names.`);
       if (kinds.size) {
         report('\nBy view and kind of pointer, with the number of views that differ there and of those that differ nowhere else:\n');
         for (const [kind, { views, alone }] of [...kinds].sort((p, q) => q[1].views - p[1].views || (p[0] < q[0] ? -1 : 1))) report(`- \`${kind}\`: ${views}, ${alone}`);

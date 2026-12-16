@@ -6,7 +6,7 @@ usage() {
     echo 'Usage: run.sh COPY --output /tmp/NEW-DIRECTORY [--timeout SECONDS] [--keep-cache] [--keep-volumes] [--limit SESSIONS] [--only RUN,RUN] [--show SESSION VIEW]' >&2
     echo '       run.sh --pristine-from PREFIX [--take RUN=PREFIX] --output /tmp/NEW-DIRECTORY [the options above]' >&2
     echo '       run.sh --synthetic --output /tmp/NEW-DIRECTORY [--timeout SECONDS] [--keep-volumes] [--show SESSION VIEW]' >&2
-    echo '       run.sh --reuse PREFIX --output /tmp/NEW-DIRECTORY [--show SESSION VIEW]' >&2
+    echo '       run.sh --reuse PREFIX --output /tmp/NEW-DIRECTORY [--current-tool] [--show SESSION VIEW [--at POINTER]]' >&2
     echo '       --pace MILLISECONDS waits that long after each session, so that a fast daemon does not hold every session loaded at once.' >&2
     echo '       --rust-env NAME=VALUE sets a variable for the Rust daemon only, for an experiment. The report names it.' >&2
     echo '       --rejection-sample prints the raw message of the first rejection of each code and class, on standard error.' >&2
@@ -23,6 +23,8 @@ taken=()
 rust_env=()
 pace=0
 sample=0
+current_tool=0
+at=
 selected=()
 while (($#)); do
     case $1 in
@@ -39,6 +41,8 @@ while (($#)); do
         --rust-env) (($# >= 2)) || usage; rust_env+=("$2"); shift ;;
         --pace) (($# >= 2)) || usage; pace=$2; shift ;;
         --rejection-sample) sample=1 ;;
+        --current-tool) current_tool=1 ;;
+        --at) (($# >= 2)) || usage; at=$2; shift ;;
         --show) (($# >= 3)) || usage; selected=("$2" "$3"); shift 2 ;;
         --synthetic) synthetic=1 ;;
         -*) usage ;;
@@ -63,6 +67,8 @@ for pair in ${rust_env[@]+"${rust_env[@]}"}; do [[ $pair =~ ^[A-Z_][A-Z0-9_]*=[A
 if [[ -n $reuse ]]; then [[ $reuse =~ $kept && -z $input && ( -z $pristine_from || $pristine_from =~ $kept ) ]] && ((!synthetic)) || usage
 elif [[ -n $pristine_from ]]; then [[ $pristine_from =~ $kept && -z $input ]] && ((!synthetic)) || usage
 elif ((synthetic)); then [[ -z $input ]] || usage; else [[ -n $input ]] || usage; fi
+((!current_tool)) || [[ -n $reuse ]] || usage
+if [[ -n $at ]]; then [[ ${#selected[@]} -eq 2 && $at =~ ^(\.|(/[A-Za-z0-9~_.-]+)+)$ ]] || usage; selected+=("$at"); fi
 [[ $output == /* && ! -e $output && ! -L $output ]] || usage
 name=$(basename -- "$output")
 [[ $name != . && $name != .. && $name != / ]] || usage
@@ -142,6 +148,11 @@ if [[ -n $reuse ]]; then
     for name in work "${runs[@]:1}"; do docker volume inspect "$prefix-$name" >/dev/null 2>&1 || { echo "No kept volume $prefix-$name" >&2; exit 2; }; done
     if docker volume inspect "$prefix-ts-planted" >/dev/null 2>&1; then mode=planted; runs+=(planted ts-planted); fi
     docker volume rm "$prefix-report" >/dev/null 2>&1 || :
+    if ((current_tool)); then
+        # The kept volume holds the tool as it was when the runs were made. The records it compares do not change.
+        docker run "${networkless[@]}" --mount "$mount_work" --mount "type=bind,source=$root/migration/tools/store-copy,target=/tool,readonly" \
+            "$image" bash -ec 'cp /tool/*.mjs /work/migration/tools/store-copy/' >&2
+    fi
 else
 wait_for_checks
 if ! docker image inspect "$image" >/dev/null 2>&1; then

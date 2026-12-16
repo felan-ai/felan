@@ -27,7 +27,9 @@ listing and for each individual session. The default is 300 seconds.
 prefix. They hold the copied store, the daemons' logs and the full records, so
 remove them when you are done: `run.sh --remove PREFIX`. With kept volumes
 `run.sh --reuse PREFIX --output /tmp/NEW-DIRECTORY` compares again without
-running a daemon, which is how `--show` is used after a long run.
+running a daemon, which is how `--show` is used after a long run. The kept
+volumes hold the tool as it was at the run. `--current-tool` copies this
+checkout's comparison program into them first, for a rule added since.
 
 `--pristine-from PREFIX` takes the unpacked store of an earlier run that kept its
 volumes, so the copy is not sent again. `--take RUN=PREFIX` takes one run of an
@@ -145,8 +147,11 @@ and the views that differ nowhere else. Read that list first. Unknown pointer ke
 IDs, filenames and row keys use hashes. Full normalized records and logs stay in
 private temporary volumes until cleanup removes them. Exit 0 means the pairs
 match, 1 means they differ, and 2 means at least one required run could not be
-made. Only `--show SESSION VIEW` prints the normalized values at the first
-matching difference, on standard output. Do not redirect that output to a shared
+made. Only `--show SESSION VIEW` prints normalized values, on standard output:
+for that view the first difference of each kind of pointer among the listed ones.
+With `--at POINTER` it prints instead the whole value under that pointer of the
+report on each side, for instance a list whose entries are shifted. `--at .`
+prints the whole view. Do not redirect that output to a shared
 log or use it without permission to see those values. To use it after a run,
 rerun the comparison with the session label and view from the report.
 `--rejection-sample` prints the raw message of the first rejection of each code and

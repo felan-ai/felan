@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { canonical, digest, firstDifference, rowData, sessionLabel } from './canonical.mjs';
+import { canonical, digest, firstDifference, rowData, sessionLabel, valueAt } from './canonical.mjs';
 import { capture } from './capture.mjs';
 import { compare } from './compare.mjs';
 import { files, rows, withDatabase } from './state.mjs';
@@ -56,6 +56,31 @@ function simulate(dir, text, data, startedAt) {
   writeFileSync(join(dir, 'rows.jsonl'), `${JSON.stringify({ table: 'sessions', id: digest(session), session, value: { data } })}\n`);
   writeFileSync(join(dir, 'files.jsonl'), '');
 }
+
+test('an explained difference is not one, and nothing else in those texts is excused', () => {
+  const docs = place => `Run JavaScript in a sandbox.\nWhen a script does not work as described: ${place}/docs/codemode.md.`;
+  const original = docs('/work/node_modules/pi'), port = docs('https://example.invalid/pi@1.10.0');
+  assert.equal(firstDifference({ description: original }, { description: port }), undefined);
+  assert.equal(firstDifference({ description: original }, { description: port.replace('sandbox', 'box') }).pointer, '/~0key-c9046f7a37ad');
+  assert.equal(firstDifference({ description: original }, { description: 'Run JavaScript in a sandbox.' }).pointer, '/~0key-c9046f7a37ad');
+  const module = '/work/apps/felan/dist/providers/llama/extension.js', inline = '<inline:@felan-ai/felan/providers/llama>';
+  assert.equal(firstDifference({ source: module }, { source: inline }), undefined);
+  assert.equal(firstDifference({ source: module.replace('llama', 'other') }, { source: inline }).pointer, '/~0key-41cf6794ba42');
+  const notice = run => `Memory processing automatically disabled for this project: Three attempts failed. Run: ${run}. Open /memory.`;
+  const one = '01a26da6-49d9-75d9-bd4e-db8422d9edd0', other = '01a26ea5-436d-72a0-a50c-05ff60180093';
+  assert.equal(firstDifference({ text: notice(one) }, { text: notice(other) }), undefined);
+  assert.equal(firstDifference({ text: notice(one) }, { text: notice(other).replace('Three', 'Two') }).pointer, '/text');
+  assert.equal(firstDifference({ text: `Run: ${one}. ` }, { text: `Run: ${other}. ` }).pointer, '/text');
+});
+
+test('a pointer of the report finds its value again', () => {
+  const records = [{ result: { entries: [{ text: 1 }, { private: { text: 2 } }] } }];
+  const { pointer } = firstDifference(records, [{ result: { entries: [{ text: 1 }, { private: { text: 3 } }] } }]);
+  assert.match(pointer, /^\/0\/result\/entries\/1\/~0key-[0-9a-f]{12}\/text$/);
+  assert.equal(valueAt(records, pointer), 2);
+  assert.deepEqual(valueAt(records, '/0/result/entries'), records[0].result.entries);
+  assert.equal(valueAt(records, '/0/result/absent/0'), undefined);
+});
 
 test('report identifies the transcript and SQLite differences without revealing either planted value', async t => {
   const root = scratch(t), dirs = { left: join(root, 'left'), right: join(root, 'right') }, report = join(root, 'report.md');

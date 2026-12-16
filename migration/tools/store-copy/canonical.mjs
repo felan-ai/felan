@@ -64,11 +64,30 @@ function pointerPart(key, array) {
   return `~0key-${digest(key).slice(0, 12)}`;
 }
 
-/** Appends every differing value to `found`, in document order, until it holds `limit` of them. */
+// Differences that a decision of the port, or the way this check runs, explains. Two texts that a rule brings to
+// the same form are equal:
+// - The Rust build has no installation directory. The last sentence of the codemode tool's description names the
+//   sandbox documentation at a URL, and the original at a file of its installation (I-030).
+// - For the same reason the llama.cpp command has an inline source, and in the original the path of its module (ADR-037).
+// - Without a network the memory worker of each run fails three times, and the notice names that run's own identifier.
+const forms = [
+  text => text.replace(/(\nWhen a script does not work as described: )\S+\/docs\/codemode\.md\.$/, '$1'),
+  text => text.replace(/^\/\S*\/providers\/llama\/extension\.js$/, '<inline:@felan-ai/felan/providers/llama>'),
+  text => text.replace(/^(Memory processing automatically disabled for this project: .* Run: )[0-9a-f-]{36}\. /, '$1'),
+];
+const declared = (left, right) => typeof left === 'string' && typeof right === 'string' && forms.some(form => form(left) === form(right));
+
+/**
+ * Appends every differing value to `found`, in document order, until it holds `limit` of them. A difference that a
+ * decision of the port explains is not one.
+ */
 export function differences(left, right, pointer = '', found = [], limit = Infinity) {
   if (found.length >= limit || Object.is(left, right)) return found;
   const type = types(left);
-  if (type !== types(right) || (type !== 'object' && type !== 'array')) { found.push({ pointer, left, right }); return found; }
+  if (type !== types(right) || (type !== 'object' && type !== 'array')) {
+    if (!declared(left, right)) found.push({ pointer, left, right });
+    return found;
+  }
   const keys = type === 'array' ? Array.from({ length: Math.max(left.length, right.length) }, (_, index) => String(index))
     : [...new Set([...Object.keys(left), ...Object.keys(right)])].sort();
   for (const key of keys) {
@@ -77,6 +96,19 @@ export function differences(left, right, pointer = '', found = [], limit = Infin
     if (found.length >= limit) break;
   }
   return found;
+}
+
+/** The value under a pointer of the report, whose unknown keys are digests. */
+export function valueAt(value, pointer) {
+  for (const part of pointer.split('/').slice(1)) {
+    if (value == null || typeof value !== 'object') return undefined;
+    if (Array.isArray(value)) value = value[Number(part)];
+    else {
+      const key = Object.keys(value).find(key => pointerPart(key, false) === part);
+      value = key === undefined ? undefined : value[key];
+    }
+  }
+  return value;
 }
 
 export const firstDifference = (left, right, pointer = '') => differences(left, right, pointer, [], 1)[0];
