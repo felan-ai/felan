@@ -4,10 +4,11 @@ import { spawn } from 'node:child_process';
 import { openSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { resolveClientHostComposition } from '../apps/felan/dist/daemon-entrypoint.js';
+import { tuiFixtureNames } from '../compare-slot.mjs';
 
 const args = process.argv.slice(2), target = JSON.parse(args[0]);
 const root = dirname(process.env.HOME), index = args.indexOf('--host-config');
-assert(['a', 'b'].some(side => root === join(realpathSync('/tmp'), `felan-tui-compare-${side}`)));
+assert(tuiFixtureNames().some(name => root === join(realpathSync('/tmp'), name)));
 assert.equal(target.kind, 'isolated');
 assert.equal(target.directory, join(root, 'rt'));
 assert.equal(process.env.FELAN_AGENT_DIR, join(target.directory, 'agent'));

@@ -23,7 +23,7 @@ export function stageClients(rustClient) {
     replace(join(build.directory, 'apps/daemon/dist/daemon/target.js'), `const allowed = ${JSON.stringify(roots)};`,
       `const allowed = /^\\/private\\/tmp\\/fcp-[a-zA-Z0-9]{6}$/.test(process.env.FELAN_B3_ROOT) ? [process.env.FELAN_B3_ROOT] : [];`);
     replace(join(build.directory, 'rust-daemon/host.mjs'),
-      "assert(['a', 'b'].some(side => root === join(realpathSync('/tmp'), `felan-tui-compare-${side}`)));",
+      "assert(tuiFixtureNames().some(name => root === join(realpathSync('/tmp'), name)));",
       "assert(root === process.env.FELAN_B3_ROOT && /^fcp-[a-zA-Z0-9]{6}$/.test(root.split('/').at(-1)) && realpathSync(root) === root);");
     return build;
   } catch (error) {

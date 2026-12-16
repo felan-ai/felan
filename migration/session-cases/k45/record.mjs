@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { ownProcesses } from '../own-processes.mjs';
+import { compareSlot } from '../../tools/compare-slot.mjs';
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -159,10 +160,11 @@ function scriptsFor(kind, unreachable) {
 }
 
 async function waitForComparisonSlot() {
-  const runner = /^\s*(\d+)\s+\S+\s+(?:\S*\/)?(?:node|bash|sh)\s+(?:--?\S+\s+)*\S*migration\/(?:tools\/(?:(?:session|cli|acp|tui)-compare\/run\.mjs|(?:verify|linux-check)\/run\.sh)|session-cases\/[^ ]+\/[^ ]+\.mjs)(?:\s|$)/;
+  if (compareSlot()) return;
+  const runner = /^\s*(\d+)\s+\S+\s+(?:\S*\/)?(?:node|bash|sh)\s+(?:--?\S+\s+)*\S*migration\/(?:tools\/(?:(?:(?:session|cli|acp|tui)-compare|verify)\/run\.mjs|(?:verify|linux-check)\/run\.sh)|session-cases\/[^ ]+\/[^ ]+\.mjs)(?:\s|$)/;
   const deadline = performance.now() + 45000;
   for (;;) {
-    const processes = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8' });
+    const processes = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 });
     const own = ownProcesses();
     const busy = processes.split('\n').map(line => runner.exec(line)).some(match => match && !own.has(Number(match[1])));
     if (!busy && !existsSync('/tmp/felan-session-compare-m1')) return;
@@ -364,13 +366,17 @@ async function seedInterrupted(i, limit) {
     await fixture.waitForRequests(3);
     await waitIdle(jobs);
     const jobRow = name => rows(i, 'resources').find(row => row.command === command(name));
+    // The daemon rewrites a job file in place, so a poll can read it half written.
+    const notice = row => {
+      try { return JSON.parse(readFileSync(row.reference, 'utf8')).notice; } catch (e) { if (e instanceof SyntaxError) return undefined; throw e; }
+    };
     for (const [index, name] of ['first-job', 'second-job'].entries()) {
       writeFileSync(join(i.work, `release-${name}`), '');
       await fixture.waitForRequests(4 + index);
       await waitIdle(jobs);
       await until(() => `${name} job to be acknowledged. ${stored(i)}`, () => {
         const row = jobRow(name);
-        return row?.state === 'exited' && !row.notice && JSON.parse(readFileSync(row.reference, 'utf8')).notice === 'delivered';
+        return row?.state === 'exited' && !row.notice && notice(row) === 'delivered';
       });
     }
     const fillers = [];

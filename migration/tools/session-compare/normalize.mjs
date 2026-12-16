@@ -160,7 +160,7 @@ const portableChromeToolResult = chromeToolOutput('<fixture-chrome-unavailable>'
 
 function fixtureRules(files) {
   const { root, uid, platform = 'darwin', composition, portableComposition, providerPort } = captureMetadata(files);
-  assert(/^\/(?:[A-Za-z0-9._-]+\/)*felan-session-compare-m1$/.test(root) && Number.isSafeInteger(uid) && uid >= 0,
+  assert(/^\/(?:[A-Za-z0-9._-]+\/)*felan-session-compare-(?:m1|s[1-9])$/.test(root) && Number.isSafeInteger(uid) && uid >= 0,
     'Invalid session comparison fixture metadata');
   const sha256 = value => createHash('sha256').update(value).digest('hex');
   const cwd = `${root}/work`, namespace = `cli-${sha256(`${root}/rt`).slice(0, 32)}`;

@@ -10,7 +10,7 @@ const names = ['catalog-refresh-login', 'catalog-refresh-failure', 'catalog-refr
 const requested = process.argv.slice(2);
 for (const name of requested) assert(names.includes(name), `Unknown catalog scenario ${name}`);
 for (const name of requested.length ? requested : names) {
-  const processes = execFileSync('ps', ['-Ao', 'pid,comm,args'], { encoding: 'utf8' });
+  const processes = execFileSync('ps', ['-Ao', 'pid,comm,args'], { encoding: 'utf8', maxBuffer: 64 << 20 });
   const compare = /^\s*(\d+)\s+(?:\S*\/)?node\s+.*(?:session-compare\/run|session-cases\/(?:k10|k12|k14)\/record)\.mjs/;
   assert(!processes.split('\n').some(line => {
     const match = compare.exec(line);

@@ -13,7 +13,7 @@ registerHooks({
     const result = next(url, context);
     if (!tools.includes(url)) return result;
     const source = Buffer.from(result.source).toString();
-    const fixed = "join(realpathSync('/tmp'), 'felan-session-compare-m1')";
+    const fixed = "join(realpathSync('/tmp'), sessionFixtureName())";
     assert.equal(source.split(fixed).length, 2, 'The fixture isolation root changed. Refusing to start.');
     return { ...result, source: source.replace(fixed, JSON.stringify(root)) };
   },

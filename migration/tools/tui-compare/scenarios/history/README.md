@@ -1,6 +1,6 @@
 # History in tmux
 
-Run `node migration/tools/tui-compare/scenarios/history/run.mjs record` on macOS with Node 22, tmux, and the built TypeScript workspace. It keeps two transcript lines and the request count after two agreeing runs. Move `root-screens.json` aside before recording again. Use `compare ts ts` to check the original. Replace either `ts` with the absolute path to the release `felan` or `felan-daemon` binary for that side. The case uses the fixed m1 comparison directory. Check for other session, CLI, ACP, or tmux comparison runs first.
+Run `node migration/tools/tui-compare/scenarios/history/run.mjs record` on macOS with Node 22, tmux, and the built TypeScript workspace. It keeps two transcript lines and the request count after two agreeing runs. Move `root-screens.json` aside before recording again. Use `compare ts ts` to check the original. Replace either `ts` with the absolute path to the release `felan` or `felan-daemon` binary for that side. Without `FELAN_COMPARE_SLOT`, the case uses the fixed m1 comparison directory. Check for other session, CLI, ACP, or tmux comparison runs first. With an exclusively owned slot from 1 to 9, it uses that slot's session fixture root and can run beside comparisons on other slots.
 
 The fixture holds the root's `/history` cursor request at the client socket. A second connection waits for a new branch frame before releasing the request. The terminal must show both the latest reply and the oldest entry, and the client must issue only one older-page request.
 

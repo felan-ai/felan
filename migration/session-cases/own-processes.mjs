@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
  */
 export function ownProcesses() {
   const rows = new Map();
-  for (const line of execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,ppid=,comm='], { encoding: 'utf8' }).split('\n')) {
+  for (const line of execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,ppid=,comm='], { encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n')) {
     const match = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
     if (match) rows.set(Number(match[1]), { parent: Number(match[2]), program: match[3].trim() });
   }

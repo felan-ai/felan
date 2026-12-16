@@ -32,7 +32,7 @@ registerHooks({
     }
     if (!tools.includes(url)) return result;
     const source = Buffer.from(result.source).toString();
-    const fixed = "join(realpathSync('/tmp'), 'felan-session-compare-m1')";
+    const fixed = "join(realpathSync('/tmp'), sessionFixtureName())";
     assert.equal(source.split(fixed).length, 2, 'The fixture isolation root changed. Refusing to start.');
     let isolated = source.replace(fixed, JSON.stringify(root));
     if (url === tools[0]) {

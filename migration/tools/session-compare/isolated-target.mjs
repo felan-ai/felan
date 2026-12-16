@@ -4,13 +4,14 @@ import { registerHooks } from 'node:module';
 import { join } from 'node:path';
 import { fixtureChromeDiscoverySource } from './chrome-fixture.mjs';
 import { fixtureSecretStorageSource } from './mcp-fixture.mjs';
+import { sessionFixtureName } from '../compare-slot.mjs';
 
 const target = new URL('../../../apps/daemon/dist/daemon/target.js', import.meta.url).href;
 const secretStorage = new URL('../../../apps/felan/dist/providers/credential-storage.js', import.meta.url).href;
 const setupOpen = new URL('../../../apps/felan/dist/providers/setup-open.js', import.meta.url).href;
 const chromeDiscovery = new URL('../../../apps/felan/dist/providers/browser/chrome-devtools.js', import.meta.url).href;
 const fixtureHostIo = process.env.FELAN_DAEMON_FIXTURE_HOST_IO === '1';
-const root = join(realpathSync('/tmp'), 'felan-session-compare-m1');
+const root = join(realpathSync('/tmp'), sessionFixtureName());
 registerHooks({
   load(url, context, next) {
     const result = next(url, context);

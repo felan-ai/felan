@@ -30,7 +30,7 @@ const fileCompletion = {
     until('\n Workspace ready.'), idle(),
     { text: '@' }, ...pane('at-menu', '.field-hidden.md'),
     { text: 'co' }, ...pane('two-letter-filter', '→ comet.md'),
-    clearLine(), { text: '@field/' }, ...pane('scoped-menu', 'field/deep/compass.md'),
+    clearLine(), { text: '@field/' }, ...pane('scoped-menu', '→ deep/'),
     { text: 'co' }, ...pane('scoped-filter', '→ coral.md'),
     keys('Down'), ...pane('move-down', '→ cobalt draft.md'),
     keys('Down'), until('→ compass.md'),

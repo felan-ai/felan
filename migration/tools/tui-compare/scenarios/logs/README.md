@@ -1,6 +1,6 @@
 # Launch history and client logs
 
-Run from the Rust worktree on macOS with Node.js 22.23.4, the built TypeScript workspace and tmux. Wait for any other migration comparison to finish first. The runner creates fresh fixtures under `/tmp`. It denies access to the account home and allows only the fixture's Unix sockets. No model request is expected.
+Run from the Rust worktree on macOS with Node.js 22.23.4, the built TypeScript workspace and tmux. Without a comparison slot, wait for any other migration comparison to finish first. Set `FELAN_COMPARE_SLOT` to an exclusively owned slot from 1 to 9 to use that slot's tmux fixture roots beside other runs. Without it, the runner keeps its fresh random roots under `/tmp`. It denies access to the account home and allows only the fixture's Unix sockets. No model request is expected.
 
 Record the original files:
 

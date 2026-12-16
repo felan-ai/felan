@@ -1,4 +1,5 @@
 import { offlineEnvironment } from '../offline-environment.mjs';
+import { compareSlot, sessionFixtureName } from '../compare-slot.mjs';
 import './isolated-target.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -12,11 +13,11 @@ import { probeDaemon, readControlFrame } from '../../../apps/daemon/dist/daemon/
 import { fixtureScripts, fixtureTools } from './fixture-tools.mjs';
 
 export const cases = fileURLToPath(new URL('../../session-cases/', import.meta.url));
-const fixtureRoot = () => join(realpathSync('/tmp'), 'felan-session-compare-m1');
+const fixtureRoot = () => join(realpathSync('/tmp'), sessionFixtureName());
 const dist = fileURLToPath(new URL('../../../apps/felan/dist/', import.meta.url));
 const active = new Set();
 function groupMembers(group) {
-  const rows = execFileSync('/bin/ps', ['-axww', '-o', 'pgid=,pid=,ppid=,uid=,stat=,command='], { encoding: 'utf8' });
+  const rows = execFileSync('/bin/ps', ['-axww', '-o', 'pgid=,pid=,ppid=,uid=,stat=,command='], { encoding: 'utf8', maxBuffer: 64 << 20 });
   return rows.split('\n').flatMap(row => {
     const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s*(.*)$/u.exec(row);
     return match && Number(match[1]) === group ? [{ pid: match[2], parent: match[3], uid: match[4], state: match[5], command: match[6].slice(0, 160) }] : [];
@@ -40,7 +41,7 @@ function killGroup(child) {
 // a script under the fixture root.
 function killStrays(root) {
   let rows;
-  try { rows = execFileSync('ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8' }); } catch { return; }
+  try { rows = execFileSync('ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8', maxBuffer: 64 << 20 }); } catch { return; }
   for (const row of rows.split('\n')) {
     const [, pid, command] = row.match(/^\s*(\d+)\s+(.*)$/) ?? [];
     if (!pid || Number(pid) === process.pid || !command.includes(`${root}/`)) continue;
@@ -78,6 +79,7 @@ export function isolate(exportFormat = 'jsonl', host = 'm1', tools) {
   if (scripts) fixtureTools(bin, tools, scripts);
   i.env = {
     ...offlineEnvironment(root, tools === undefined ? { path: process.env.PATH } : { fixtureBins: [bin] }),
+    ...(compareSlot() ? { FELAN_COMPARE_SLOT: String(compareSlot()) } : {}),
     NODE_OPTIONS: `--import=${new URL('./isolated-target.mjs', import.meta.url).href}`,
     LANG: 'en_US.UTF-8',
     TZ: 'UTC',

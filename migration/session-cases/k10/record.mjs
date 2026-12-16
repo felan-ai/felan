@@ -9,7 +9,7 @@ import { differences } from '../../tools/session-compare/normalize.mjs';
 const names = ['adapter-credentials-missing', 'bedrock-converse-stream', 'google-generative-ai', 'google-vertex', 'mistral-conversations'];
 const requested = process.argv.slice(2);
 for (const name of requested) assert(names.includes(name), `Unknown adapter scenario: ${name}`);
-const processes = execFileSync('ps', ['-Ao', 'pid,comm,args'], { encoding: 'utf8' });
+const processes = execFileSync('ps', ['-Ao', 'pid,comm,args'], { encoding: 'utf8', maxBuffer: 64 << 20 });
 const commands = /^(\d+)\s+(?:\S*\/)?node\s+.*(?:session-compare\/run|session-cases\/k10\/record)\.mjs/;
 assert(!processes.split('\n').some(line => {
   const match = commands.exec(line.trimStart());

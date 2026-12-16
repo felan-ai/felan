@@ -34,6 +34,10 @@ async function launch(s, resume = false) {
     ...Object.entries(s.env).map(([k, v]) => `${k}=${v}`), ...s.client, '--daemon-runtime', s.rt, ...args);
   await mux(s, 'set-option', '-t', name, 'status', 'off');
   await mux(s, 'set-window-option', '-t', name, 'remain-on-exit', 'on');
+  // tmux's default line for a dead pane ends with the time of death to the second, which differs between the two sides
+  // when their clients exit on either side of a second boundary. The status and signal stay.
+  await mux(s, 'set-window-option', '-t', name, 'remain-on-exit-format',
+    'Pane is dead (#{?#{!=:#{pane_dead_status},},status #{pane_dead_status},}#{?#{!=:#{pane_dead_signal},},signal #{pane_dead_signal},})');
 }
 function hasSession(s) {
   const file = join(s.agent, 'daemon-control/control.sqlite');
@@ -255,14 +259,18 @@ async function run(scenario, pair, clients, build, out, keep, binary, host) {
   return result;
 }
 async function main() {
-  const { values } = parseArgs({ options: { pair: { type: 'string', default: 'ts,rust' }, clients: { type: 'string', default: 'ts,ts' }, scenario: { type: 'string', multiple: true }, keep: { type: 'boolean' }, 'host-config': { type: 'string' } } });
+  const { values } = parseArgs({ options: { pair: { type: 'string', default: 'ts,rust' }, clients: { type: 'string', default: 'ts,ts' }, scenario: { type: 'string', multiple: true }, keep: { type: 'boolean' }, list: { type: 'boolean' }, 'host-config': { type: 'string' } } });
   assert(['ts,ts', 'ts,rust'].includes(values.pair), 'Expected --pair ts,ts or ts,rust');
-  const rustClient = rustClientPath(values.clients, process.env.FELAN_TUI_RUST_CLIENT);
   const pair = values.pair.split(','), clients = values.clients.split(',');
   const host = hostConfig(values['host-config']);
   const available = validate(scenariosForHost(host.kind));
   const selected = values.scenario ? available.filter(c => values.scenario.includes(c.id)) : available;
   for (const id of values.scenario ?? []) assert(selected.some(c => c.id === id), `Unknown scenario: ${id}`);
+  if (values.list) {
+    for (const scenario of selected) console.log(scenario.id);
+    return;
+  }
+  const rustClient = rustClientPath(values.clients, process.env.FELAN_TUI_RUST_CLIENT);
   for (const root of roots) assert(!lstatSync(root, { throwIfNoEntry: false }), `Refusing existing ${root}`);
   process.umask(0o077);
   const binary = process.env.FELAN_TUI_RUST_DAEMON ?? '/tmp/felan-rust-target/parent/debug/felan-daemon';

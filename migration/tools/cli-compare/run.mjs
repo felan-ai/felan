@@ -63,7 +63,7 @@ function seedSavings(i, day, projectKey) {
 // macOS answers a signal to a process group with EPERM, not ESRCH, when every process left in it has exited and waits
 // for its parent. Such a group is gone. A group that still has a running process and refuses the signal is an error.
 function groupMembers(group) {
-  const rows = execFileSync('/bin/ps', ['-axww', '-o', 'pgid=,pid=,ppid=,uid=,stat=,command='], { encoding: 'utf8' });
+  const rows = execFileSync('/bin/ps', ['-axww', '-o', 'pgid=,pid=,ppid=,uid=,stat=,command='], { encoding: 'utf8', maxBuffer: 64 << 20 });
   return rows.split('\n').flatMap(row => {
     const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s*(.*)$/u.exec(row);
     return match && Number(match[1]) === group ? [{ pid: match[2], parent: match[3], uid: match[4], state: match[5], command: match[6].slice(0, 160) }] : [];
@@ -83,7 +83,7 @@ function killGroup(group) {
 }
 
 function fixtureProcesses(i) {
-  const rows = execFileSync('/bin/ps', ['-axww', '-o', 'pid=,pgid=,stat=,command='], { encoding: 'utf8' });
+  const rows = execFileSync('/bin/ps', ['-axww', '-o', 'pid=,pgid=,stat=,command='], { encoding: 'utf8', maxBuffer: 64 << 20 });
   const pidFiles = new Set(readdirSync(join(i.path, 'pids')));
   return rows.split('\n').flatMap(row => {
     const match = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/u.exec(row);

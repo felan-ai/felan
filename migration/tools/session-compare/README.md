@@ -1,8 +1,12 @@
 # Session comparison runner
 
-Run these commands from the worktree root with Node 22.23.4 and the existing TypeScript build. Check `ps` for `session-compare/run.mjs` and host recorders before each run. Wait if one is active. The runner creates a private fixture directory exclusively and never adopts another run's directory.
+Run these commands from the worktree root with Node 22.23.4 and the existing TypeScript build. Without `FELAN_COMPARE_SLOT`, check `ps` for `session-compare/run.mjs` and host recorders before each run. Wait if one is active. The runner creates a private fixture directory exclusively and never adopts another run's directory.
 
-Every launch denies managed dependency installs. With a `tools` map, those executables precede the `claude` and `agy` stand-ins, followed by the system path. Without a `tools` map the stand-ins precede the caller's `PATH`. No other caller environment variables pass to the daemon or client.
+Set `FELAN_COMPARE_SLOT` to a digit between 1 and 9 to use `realpath('/tmp')/felan-session-compare-s<n>`. Each slot has one owner at a time. Different slots can run side by side, and slotted recorders skip their global comparison wait. An unset or empty variable keeps `felan-session-compare-m1` and the existing waits. Slot names have the same length as the default name because some recorded token counts depend on path length.
+
+The loopback platform still uses port 39179 for `k9` and any `k18` platform case. The llama fixture still uses port 39180 for `k16`. Serialize runners that use the same fixed port, even on different slots. Other provider and service fixtures allocate ports dynamically.
+
+Every launch denies managed dependency installs. With a `tools` map, those executables precede the `claude` and `agy` stand-ins, followed by the system path. Without a `tools` map the stand-ins precede the caller's `PATH`. Only the comparison slot passes through as an additional caller environment variable.
 
 ```sh
 ps -Ao pid,comm,args | grep -E '[s]ession-compare/run\.mjs|[s]ession-cases/[^ ]*/record\.mjs'

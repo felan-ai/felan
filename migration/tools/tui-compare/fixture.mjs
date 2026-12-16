@@ -1,6 +1,6 @@
 import { offlineEnvironment } from '../offline-environment.mjs';
 import assert from 'node:assert/strict';
-import { accessSync, closeSync, constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { accessSync, closeSync, constants, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,7 @@ import { provider } from '../session-compare/provider.mjs';
 import { fixtureTools } from '../session-compare/fixture-tools.mjs';
 import { fixtureChromeDiscoverySource } from '../session-compare/chrome-fixture.mjs';
 import { fixtureSecretStorageSource, mcpConfig } from '../session-compare/mcp-fixture.mjs';
+import { tuiFixtureNames } from '../compare-slot.mjs';
 
 export const tool = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(tool, '../../..');
@@ -26,7 +27,7 @@ export function walMode(file) {
   } catch { return false; } finally { if (fd !== undefined) closeSync(fd); }
 }
 const home = userInfo().homedir;
-export const roots = ['a', 'b'].map(suffix => join(tmp, `felan-tui-compare-${suffix}`));
+export const roots = tuiFixtureNames().map(name => join(tmp, name));
 export function hostConfig(path = resolve(tool, '../../session-cases/host.m1.json')) {
   const requested = resolve(path);
   assert(!inside(join(home, '.felan'), requested), 'Refusing account agent directory');
@@ -53,6 +54,15 @@ function ownedDir(path, create) {
     assert(st.isDirectory() && st.ino === ino && st.dev === dev && realpathSync(directory) === directory);
   }
   return { directory, check, remove() { check(); rmSync(directory, { recursive: true }); } };
+}
+// macOS scans an executable the first time it runs, about 1.6 s for Node, and runs the scans one after another, so
+// several comparisons that start together each wait for all of them. A hard link keeps the file that already ran.
+function placeExecutable(src, dest) {
+  try { linkSync(src, dest); }
+  catch (error) {
+    if (!['EXDEV', 'EPERM', 'EMLINK'].includes(error.code)) throw error;
+    copyFileSync(src, dest, constants.COPYFILE_FICLONE);
+  }
 }
 function copy(src, dest) {
   cpSync(src, dest, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE,
@@ -114,7 +124,7 @@ export function stage(rustClient) {
 (deny network-outbound (remote ip))
 (allow network-outbound (remote ip "localhost:*"))
 `);
-    copyFileSync(process.execPath, join(base, 'node'), constants.COPYFILE_FICLONE);
+    placeExecutable(process.execPath, join(base, 'node'));
     copy(join(repo, 'node_modules'), join(base, 'node_modules'));
     for (const group of ['apps', 'packages']) for (const pkg of readdirSync(join(repo, group))) {
       const p = join(group, pkg);
@@ -125,6 +135,7 @@ export function stage(rustClient) {
     }
     copy(join(tool, 'rust-daemon'), join(base, 'rust-daemon'));
     copyFileSync(join(tool, '../offline-environment.mjs'), join(base, 'offline-environment.mjs'));
+    copyFileSync(join(tool, '../compare-slot.mjs'), join(base, 'compare-slot.mjs'));
     const node = join(base, 'node'), cli = join(base, 'apps/felan/dist/cli.js');
     const build = { ...saved, profile, node, cli };
     if (rustClient) {
@@ -132,7 +143,7 @@ export function stage(rustClient) {
       mkdirSync(dir);
       build.rustClient = join(dir, 'felan');
       build.tsDaemon = join(dir, 'ts-daemon.mjs');
-      copyFileSync(rustClient, build.rustClient, constants.COPYFILE_FICLONE);
+      placeExecutable(rustClient, build.rustClient);
       copyFileSync(join(tool, 'client/stand-in.mjs'), join(dir, 'stand-in.mjs'));
       const source = readFileSync(join(tool, 'client/ts-daemon.mjs'), 'utf8');
       writeFileSync(build.tsDaemon, `#!${node}\n${source}`, { flag: 'wx', mode: 0o700 });
@@ -194,6 +205,7 @@ export async function fixture(saved, runtime, build, scenario, binary, host, cli
     PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1',
     // Neither daemon may reach the OS keyring or open an application from a comparison.
     FELAN_DAEMON_FIXTURE_HOST_IO: '1',
+    FELAN_COMPARE_SLOT: process.env.FELAN_COMPARE_SLOT ?? '',
     ...launch.env,
   };
   if (scenario.tools !== undefined || host.kind === 'packaged') {
@@ -262,5 +274,5 @@ esac
     delete models.providers.m1.apiKey;
     writeFileSync(modelPath, JSON.stringify(models));
   }
-  return { ...saved, root, workspace, profile: build.profile, rt, agent, env, client: launch.argv, model, requests, port: new URL(models.providers.m1.baseUrl).port, side: basename(root).at(-1) };
+  return { ...saved, root, workspace, profile: build.profile, rt, agent, env, client: launch.argv, model, requests, port: new URL(models.providers.m1.baseUrl).port, side: ['a', 'b'][roots.indexOf(root)] };
 }

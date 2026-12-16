@@ -75,8 +75,9 @@ test('even-sample median, nearest-rank p95 and full spread', () => {
   assert.equal(statistics(Array.from({ length: 200 }, (_, i) => i + 1)).p95, 190);
 });
 
+// The timeout only catches a hang. Staging the clients and starting a daemon took 29 s at a load average of 16.
 test('the client perf prelaunch creates a packaged session without installers or inherited model CLIs', {
-  skip: process.platform !== 'darwin', timeout: 30000,
+  skip: process.platform !== 'darwin', timeout: 120000,
 }, async t => {
   const { fileURLToPath } = await import('node:url');
   const { createLocalSession, offlineProbe, packagedHost } = await import('../offline-probe.mjs');

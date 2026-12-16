@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { captureScenario } from '../../tools/session-compare/capture.mjs';
 import { ownProcesses } from '../own-processes.mjs';
+import { compareSlot } from '../../tools/compare-slot.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export const rustCodemodeDocs = 'https://cdn.jsdelivr.net/npm/@earendil-works/pi-coding-agent@1.10.0/docs/codemode.md';
@@ -76,12 +77,13 @@ export async function captureOffline(scenario, binary, includeFixture = false) {
 }
 
 async function waitForComparisonSlot() {
-  const nodeRunner = /^\s*(\d+)\s+(?:\S*\/)?node\s+(?!-e\b)(?:\S+\s+)*(?:\S*\/)?(?:tools\/(?:session|cli|acp|tui)-compare\/run|session-cases\/(k\d+)\/record(?:-bash-foreground-cap)?)\.mjs(?:\s|$)/;
+  if (compareSlot()) return;
+  const nodeRunner = /^\s*(\d+)\s+(?:\S*\/)?node\s+(?!-e\b)(?:\S+\s+)*(?:\S*\/)?(?:tools\/(?:(?:session|cli|acp|tui)-compare|verify)\/run|session-cases\/(k\d+)\/record(?:-bash-foreground-cap)?)\.mjs(?:\s|$)/;
   const shellRunner = /^\s*(\d+)\s+(?:(?:\S*\/)?(?:sh|bash)\s+)?(?:\S*\/)?(?:verify|linux-check)\/run\.sh(?:\s|$)/;
   const deadline = performance.now() + 20 * 60 * 1000;
   let waitingOn;
   for (;;) {
-    const rows = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,args='], { encoding: 'utf8', timeout: 5000 });
+    const rows = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,args='], { encoding: 'utf8', maxBuffer: 64 << 20, timeout: 5000 });
     // The verification starts this recorder, so the recorder's own ancestors do not hold the slot.
     const own = ownProcesses();
     const other = rows.split('\n').map(line => nodeRunner.exec(line) ?? shellRunner.exec(line)).find(match => match && !own.has(Number(match[1])));

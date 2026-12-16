@@ -1,4 +1,5 @@
 import { keys, screen } from '../../../../scripts/tui-parity/scenarios/helpers.mjs';
+import { tuiFixtureNames } from '../../compare-slot.mjs';
 
 const until = text => ({ wait: { text, timeoutMs: 12000 } });
 const settled = { wait: { settle: true, timeoutMs: 4500 } };
@@ -16,7 +17,7 @@ import { basename, dirname, join } from 'node:path';
 const cwd = process.cwd();
 const root = dirname(cwd);
 assert.equal(dirname(root), realpathSync('/tmp'));
-assert.match(basename(root), /^felan-tui-compare-[ab]$/);
+assert(${JSON.stringify(tuiFixtureNames())}.includes(basename(root)));
 assert.equal(basename(cwd), 'work');
 const agent = join(root, 'rt', 'agent');
 assert.equal(realpathSync(agent), agent);

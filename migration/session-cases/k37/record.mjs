@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { ownProcesses } from '../own-processes.mjs';
+import { compareSlot } from '../../tools/compare-slot.mjs';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -37,10 +38,11 @@ async function until(label, read) {
 }
 
 async function checkRunners() {
-  const runner = /^\s*(\d+)\s+\S+\s+.*migration\/(?:tools\/(?:(?:session|cli|acp|tui)-compare\/run\.mjs|(?:verify|linux-check)\/run\.sh|tui-compare\/scenarios\/restart\/run\.mjs)|cli-cases\/restart\/run\.mjs|session-cases\/[^ ]+\/[^ ]+\.mjs)(?:\s|$)/;
+  if (compareSlot()) return;
+  const runner = /^\s*(\d+)\s+\S+\s+.*migration\/(?:tools\/(?:(?:(?:session|cli|acp|tui)-compare|verify)\/run\.mjs|(?:verify|linux-check)\/run\.sh|tui-compare\/scenarios\/restart\/run\.mjs)|cli-cases\/restart\/run\.mjs|session-cases\/[^ ]+\/[^ ]+\.mjs)(?:\s|$)/;
   const deadline = performance.now() + 45000;
   for (;;) {
-    const processes = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8' });
+    const processes = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 });
     const own = ownProcesses();
     const other = processes.split('\n').map(line => runner.exec(line)).find(match => match && !own.has(Number(match[1])));
     if (!other && !existsSync('/tmp/felan-session-compare-m1')) return;

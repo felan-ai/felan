@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compare, normalize } from './normalize.mjs';
-import { clientLaunch, hostConfig, rustClientPath, tmp } from './fixture.mjs';
+import { clientLaunch, hostConfig, roots, rustClientPath, tmp } from './fixture.mjs';
+import { tuiFixtureNames } from '../compare-slot.mjs';
 import { initialArguments, launchReady, validate } from './validate.mjs';
 import catalog, { scenariosForHost } from './scenarios/catalog.mjs';
 import k4 from './scenarios/k4.mjs';
@@ -14,6 +16,66 @@ import m3 from './scenarios/m3.mjs';
 const a = { root: '/tmp/fixture-a', port: '55555', sessionId: '01234567-aaaa-7000-8000-0123456789ab' };
 const b = { root: '/tmp/fixture-b', port: '55556', sessionId: '89abcdef-bbbb-7000-8000-0123456789ab' };
 const match = (left, right) => compare(left, right, a, b).match;
+
+test('fixture roots and process seeds use only the selected comparison slot', () => {
+  assert.deepEqual(roots, tuiFixtureNames().map(name => join(tmp, name)));
+  for (const [slot, names] of [['', ['a', 'b']], ['4', ['i', 'j']], ['9', ['s', 't']]]) {
+    const fixture = new URL('./fixture.mjs', import.meta.url).href;
+    const scenarios = new URL('./scenarios/v12b.mjs', import.meta.url).href;
+    const source = `
+      import assert from 'node:assert/strict';
+      import { roots, tmp } from ${JSON.stringify(fixture)};
+      import { original } from ${JSON.stringify(scenarios)};
+      import { join } from 'node:path';
+      const names = ${JSON.stringify(names.map(name => `felan-tui-compare-${name}`))};
+      assert.deepEqual(roots, names.map(name => join(tmp, name)));
+      const seed = original.find(s => s.id === 'v12b-process-navigation').files['seed-processes.mjs'];
+      assert(seed.includes(JSON.stringify(names)));
+    `;
+    const result = spawnSync(process.execPath, ['--input-type=module', '--eval', source], {
+      env: { ...process.env, FELAN_COMPARE_SLOT: slot }, encoding: 'utf8', timeout: 8000,
+    });
+    assert.equal(result.status, 0, result.stderr);
+  }
+});
+
+test('--list selects each host catalog without writes, fixture roots or child processes', () => {
+  const run = new URL('./run.mjs', import.meta.url);
+  const list = args => {
+    const source = `
+      import fs from 'node:fs';
+      import childProcess from 'node:child_process';
+      import { syncBuiltinESMExports } from 'node:module';
+      for (const key of ['mkdirSync', 'mkdtempSync', 'writeFileSync', 'appendFileSync']) {
+        fs[key] = () => { throw Error('Unexpected filesystem write: ' + key); };
+      }
+      for (const key of ['execFile', 'spawn', 'exec', 'spawnSync', 'execFileSync']) {
+        childProcess[key] = () => { throw Error('Unexpected child process: ' + key); };
+      }
+      syncBuiltinESMExports();
+      process.argv = [process.execPath, '--list', '--clients', 'ts,rust', ...${JSON.stringify(args)}];
+      await import(${JSON.stringify(run.href)});
+    `;
+    return spawnSync(process.execPath, ['--input-type=module', '--eval', source], {
+      env: { ...process.env, FELAN_TUI_RUST_CLIENT: '/missing-client', FELAN_TUI_RUST_DAEMON: '/missing-daemon' },
+      encoding: 'utf8', timeout: 8000,
+    });
+  };
+  for (const [kind, host] of [['m1'], ['k4', '../../session-cases/tui/host.k4.json'], ['packaged', '../../../apps/felan/src/host.json']]) {
+    const args = host ? ['--host-config', fileURLToPath(new URL(host, import.meta.url))] : [];
+    const expected = scenariosForHost(kind).map(scenario => scenario.id);
+    const all = list(args);
+    assert.equal(all.status, 0, all.stderr);
+    assert.equal(all.stdout, expected.join('\n') + '\n');
+    const selected = list([...args, '--scenario', expected.at(-1), '--scenario', expected[0]]);
+    assert.equal(selected.status, 0, selected.stderr);
+    assert.equal(selected.stdout, [expected[0], expected.at(-1)].join('\n') + '\n');
+  }
+  const unknown = list(['--scenario', 'unknown-scenario']);
+  assert.equal(unknown.status, 1);
+  assert.equal(unknown.stdout, '');
+  assert.match(unknown.stderr, /Unknown scenario: unknown-scenario/);
+});
 
 test('only side b can select Rust and its client executable must be explicit', () => {
   assert.equal(rustClientPath('ts,ts', 'unused'), undefined);

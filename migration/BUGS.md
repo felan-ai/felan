@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 173 |
 | Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 62 |
+| Defects of comparison tools, fixtures and recordings | 71 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -18,13 +18,13 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | --- | ---: | ---: | ---: |
 | `acp-compare` | 0 | 0 | 2 |
 | `cli-compare` | 0 | 0 | 5 |
-| `client-perf` | 0 | 0 | 2 |
+| `client-perf` | 0 | 0 | 3 |
 | `felan-auth` | 1 | 0 | 0 |
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
 | `felan-daemon` | 69 | 4 | 2 |
-| `felan-daemon-bin` | 6 | 1 | 0 |
+| `felan-daemon-bin` | 6 | 1 | 1 |
 | `felan-engine` | 12 | 0 | 0 |
 | `felan-ext-background-bash` | 2 | 1 | 0 |
 | `felan-ext-browser` | 1 | 0 | 0 |
@@ -52,14 +52,14 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-tui-dialogs` | 0 | 2 | 0 |
 | `felan-tui-forms` | 0 | 2 | 0 |
 | `felan-tui-markdown` | 3 | 0 | 0 |
-| `felan-tui-screen` | 3 | 0 | 0 |
+| `felan-tui-screen` | 3 | 0 | 1 |
 | `felan-tui-view` | 2 | 0 | 0 |
 | `linux-check` | 0 | 0 | 3 |
 | `packaging` | 0 | 0 | 2 |
 | `perf-compare` | 0 | 0 | 6 |
-| `session-compare` | 0 | 0 | 27 |
+| `session-compare` | 0 | 0 | 29 |
 | `store-copy` | 0 | 0 | 2 |
-| `tui-compare` | 0 | 0 | 7 |
+| `tui-compare` | 0 | 0 | 11 |
 
 ## Defects of the Rust port
 
@@ -2866,6 +2866,105 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | Each 25 ms flush publishes completed messages before pending tool updates, and a tool result that arrives before the first flush replaces the running update. The stub tools answered at once, so the order depended on the speed of the machine. |
 | Fix | The stub tools wait 100 ms before they answer, and the replies of the turn boundaries wait 100 ms, as `migration/AGENTS.md` asks. Recorded again from the original. |
 | Held by | The session comparison of the host `k8` on macOS, and the Linux check of that host. |
+
+### C-065 The scoped file menu scenario waited for text that the previous menu also showed
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by two catalogs of the first host run at once on comparison slots: each passed 53 of 54 and failed `v13-at-files` at `scoped-menu`, where the original's client showed `→ comet.md` and the Rust client `→ deep/`. Each passed alone. |
+| Where | `migration/tools/tui-compare/scenarios/v13.mjs` |
+| Symptom | The checkpoint `scoped-menu` captured the menu of the previous step `@co`, with the draft `@field/` already typed. |
+| Cause | The scenario waited for `field/deep/compass.md`, which the `@co` menu also lists, so on a busy machine the wait passed before the scoped menu was drawn. |
+| Fix | In the commit of this entry: the scenario waits for the scoped menu's own entry `→ deep/`. No checkpoint, recording or rule changed. |
+| Held by | `v13-at-files` in the tmux catalogs. Both catalogs of the first host then passed 54 of 54 at once. |
+
+### C-066 The alternate screen replay test measured wheel events against a second clock
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by the first `fast` run of the parallel verification: `alternate_screen_replays_every_write` failed at `crates/felan-tui-screen/tests/alternate.rs:429` with four viewport mismatches, such as 13 against 14 at step 9. It failed in about 7% of runs on a busy machine. |
+| Where | `felan-tui-screen` (`tests/alternate.rs`) |
+| Symptom | Wheel acceleration scrolled one line more or fewer than the recording at some steps. |
+| Cause | The screen took its epoch with `Instant::now()` in `Tui::new_alternate`, and the test took its replay clock from a second `Instant::now()` after it. A preemption between the two shifted every event time and moved the acceleration across a threshold. An offset of 1,167 ns reproduced the failure. |
+| Fix | `01d662ff`: `Tui::new_alternate_at` takes the epoch, and the test passes the start of its own clock. The client still calls `Tui::new_alternate`. |
+| Held by | `alternate_screen_replays_every_write`. |
+
+### C-067 A process list longer than 1 MiB stopped the recorders' waits and the session tool's cleanup
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by the session comparison on comparison slots: the K15 case `codemode-nested-read` failed before its capture with `spawnSync /bin/ps ENOBUFS` while it waited for other comparisons. |
+| Where | `migration/session-cases` (the recorders of `k10`, `k12`, `k14`, `k15`, `k19`, `k20`, `k37`, `k40`, `k42`, `k45` and `k46`, and `own-processes.mjs`), `migration/tools/session-compare/isolation.mjs`, `migration/tools/cli-compare/run.mjs`, `migration/tools/offline-probe.mjs` |
+| Symptom | A recorder that looked for other comparisons failed. `killStrays` in the session tool catches the error, so it returned without ending stray processes. |
+| Cause | `execFileSync` keeps at most 1 MiB of output unless `maxBuffer` is set. The output of `ps` with full command lines passed that once several comparisons ran at once. |
+| Fix | In the commit of this entry: the 17 calls that read `ps` set `maxBuffer` to 64 MiB. |
+| Held by | Nothing checks the limit. |
+
+### C-068 The K45 recorder read a job file while the original rewrote it
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by the K45 recorder on comparison slot 3: the original's case `restored-interrupted-detached-limit` failed with `SyntaxError: Unexpected end of JSON input` at `record.mjs:375` while it polled a job file. The whole recorder then passed 9 of 9, and the case alone 1 of 1. |
+| Where | `migration/session-cases/k45/record.mjs` |
+| Symptom | One poll of a job's `notice` threw and failed the case. |
+| Cause | The original writes a job file in place (`writeJson` in `packages/ext-background-bash/src/job-store.ts:680`), so a poll can read it half written. The original's own reader treats JSON it cannot parse as absent (`readJson`, `:672`). |
+| Fix | In the commit of this entry: the recorder treats a job file it cannot parse as not yet delivered, as the original does, and polls again. Other errors still fail the case. |
+| Held by | Nothing reproduces the timing. |
+
+### C-069 The client performance test's timeout was shorter than a start on a busy machine
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by the first parallel full run, at a load average of up to 37: `the client perf prelaunch creates a packaged session without installers or inherited model CLIs` reached its 30 s timeout. Staging the clients and starting a daemon took 29 s at a load average of 16. |
+| Where | `migration/tools/client-perf/client-perf.test.mjs` |
+| Symptom | The test failed with a timeout and no other error. |
+| Cause | The timeout is there to catch a hang, and it was sized for a quiet machine. |
+| Fix | In the commit of this entry: 120 s. |
+| Held by | The test itself. |
+
+### C-070 The subagent steer scenario steered a child that had not started
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by a parallel full run at six comparisons at once: `k6-subagent-steer` differed at `steer-accepted`, where the original's client showed the child as `starting…` and the line `Session unavailable (running).` under `Message sent to general.` |
+| Where | `migration/tools/tui-compare/scenarios/k6.mjs` |
+| Symptom | The checkpoint depended on whether the child had sent its first request when the steer arrived. |
+| Cause | The scenario steered as soon as the child's view opened. On a busy machine the child was still starting, and a steer that reaches a starting child takes another path. |
+| Fix | In the commit of this entry: the scenario waits for `thinking…` in the child's view before it steers. It then passed 6 of 6 runs with each daemon. |
+| Held by | `k6-subagent-steer` in the tmux catalogs. A steer to a starting child is not compared (row V18 of `MAP.md`). |
+
+### C-071 The tmux fixture copied Node and the Rust client for every run, and each copy waited for the macOS executable scan
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by a parallel full run at six comparisons at once, at a load average of 12.8. In its first five minutes the first scenario of five tmux shards failed because its client did not attach within 12 s, three tests of `felan-ext-antigravity` that start stub scripts missed their limits (one took 8.019 s against 8 s), and one case of the K42 recorder on the original failed. The K42 failure was not examined on its own. A new copy of Node took 1.63 s on its first start and 0.02 s on its second, and six new copies started at once took 6.3 s. |
+| Where | `migration/tools/tui-compare/fixture.mjs` |
+| Symptom | Programs that started in the same minutes as the tmux runs missed their start limits, including the stubs of unrelated tests. |
+| Cause | `stage()` cloned Node and the Rust client into each run's build directory. macOS scans an executable the first time it runs, a clone counts as new (1.76 s), and the scans run one after another, so every new program on the machine waited behind them. The unit PF8 found the same cost in the performance fixture (C-064). |
+| Fix | In the commit of this entry: `stage()` hard-links Node and the Rust client when the build directory is on the same volume, and clones them otherwise. The first start of a hard link took 0.55 s, and six at once took 0.52 s. |
+| Held by | Nothing checks it directly. The four full runs after it at six comparisons at once had none of these failures. |
+
+### C-072 The dependency source test timed the first start of a new stub
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by a parallel full run: `setup_dependencies::tests::dependency_sources_match_original_probes` failed after 16.1 s. The RTK row was `available: false` with the reason `path: timed out or was terminated`, where the recording has `rtk 0.45.0` from `path`. |
+| Where | `felan-daemon-bin` (tests in `src/setup_dependencies.rs`) |
+| Symptom | One dependency row reported a stub as missing. |
+| Cause | The test writes each stub just before it probes it. The probe allows 5 s for `--version` (`crates/felan-ext-rtk-optimizer/src/runtime.rs:43`), and on a busy machine the first start of a new script waited longer than that for the macOS executable scan. |
+| Fix | `01d662ff`: the test runs each stub once before the probe. |
+| Held by | `dependency_sources_match_original_probes`. |
+
+### C-073 The exit key scenario compared the time tmux printed for a dead pane
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by a parallel full run: `m3-exit-keys` differed at `ctrl-d` only in `Pane is dead (status 0, Wed Dec 16 10:16:21 2026)` against `Pane is dead (status 0, Wed Dec 16 10:16:20 2026)`. |
+| Where | `migration/tools/tui-compare/run.mjs` |
+| Symptom | The checkpoint differed when the two clients exited on either side of a second boundary. |
+| Cause | tmux's default `remain-on-exit-format` ends with the time of death, to the second. |
+| Fix | In the commit of this entry: the runner sets a format with the exit status and signal and without the time. |
+| Held by | `m3-exit-keys` in the tmux catalogs. |
 
 ## What this ledger does not cover
 

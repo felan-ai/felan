@@ -5,6 +5,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { captureScenario, keepCapture } from '../../tools/session-compare/capture.mjs';
 import { differences } from '../../tools/session-compare/normalize.mjs';
+import { compareSlot } from '../../tools/compare-slot.mjs';
 
 const [mode, flag, daemon, ...requested] = process.argv.slice(2);
 assert((mode === 'record' || mode === 'compare') &&
@@ -43,10 +44,12 @@ function scenario({ host, model, file }) {
 }
 
 async function capture(test) {
-  const rows = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8' });
-  const runner = /^\s*(\d+)\s+(?:\S*\/)?node\s+.*(?:session-compare\/run|session-cases\/k[^\/]*\/record)\.mjs(?:\s|$)/;
-  const other = rows.split('\n').map(line => runner.exec(line)).find(match => match && Number(match[1]) !== process.pid);
-  assert(!other, `Another session comparison is running: PID ${other?.[1]}`);
+  if (!compareSlot()) {
+    const rows = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 });
+    const runner = /^\s*(\d+)\s+(?:\S*\/)?node\s+.*(?:session-compare\/run|session-cases\/k[^\/]*\/record)\.mjs(?:\s|$)/;
+    const other = rows.split('\n').map(line => runner.exec(line)).find(match => match && Number(match[1]) !== process.pid);
+    assert(!other, `Another session comparison is running: PID ${other?.[1]}`);
+  }
   const input = scenario(test);
   const files = await captureScenario(input, cmd, input.host, true);
   if (input.model.discreteStackOverlay) {

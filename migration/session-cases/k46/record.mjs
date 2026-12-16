@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { ownProcesses } from '../own-processes.mjs';
+import { compareSlot } from '../../tools/compare-slot.mjs';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -39,9 +40,10 @@ async function until(read, timeout, interval = 40) {
 }
 
 async function waitForComparisonSlot() {
-  const runner = /^\s*(\d+)\s+(?:\S*\/)?(?:node|bash|sh)\s+(?:\S*\/)?(?:node|bash|sh)\s+(?:--?[^\s]+\s+)*(?:[^\s]*\/)?(?:migration\/tools\/(?:(?:session|cli|acp|tui)-compare\/run\.mjs|(?:verify|linux-check)\/run\.sh)|migration\/session-cases\/[^\s]*\.mjs)(?:\s|$)/u;
+  if (compareSlot()) return;
+  const runner = /^\s*(\d+)\s+(?:\S*\/)?(?:node|bash|sh)\s+(?:\S*\/)?(?:node|bash|sh)\s+(?:--?[^\s]+\s+)*(?:[^\s]*\/)?(?:migration\/tools\/(?:(?:(?:session|cli|acp|tui)-compare|verify)\/run\.mjs|(?:verify|linux-check)\/run\.sh)|migration\/session-cases\/[^\s]*\.mjs)(?:\s|$)/u;
   assert(await until(() => {
-    const ps = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8' });
+    const ps = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 });
     const own = ownProcesses();
     return !ps.split('\n').some(line => {
       const match = runner.exec(line);

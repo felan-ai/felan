@@ -8,7 +8,7 @@ const cases = [
 ];
 const requested = process.argv.slice(2);
 for (const name of requested) assert(cases.includes(name), `No stable recording for ${name}`);
-const processes = execFileSync('ps', ['-Ao', 'pid,comm,args'], { encoding: 'utf8' });
+const processes = execFileSync('ps', ['-Ao', 'pid,comm,args'], { encoding: 'utf8', maxBuffer: 64 << 20 });
 const compare = /^\s*(\d+)\s+(?:\S*\/)?node\s+.*(?:session-compare\/run|session-cases\/(?:k10|k12)\/record)\.mjs/;
 assert(!processes.split('\n').some(line => {
   const match = compare.exec(line);

@@ -6,6 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs, promisify } from 'node:util';
 import { fixture, hostConfig, reserve, roots, rustClientPath, stage, tmp } from '../../fixture.mjs';
 import { launchHistory } from '../v12c.mjs';
+import { compareSlot } from '../../../compare-slot.mjs';
 
 const exec = promisify(execFile);
 const { values } = parseArgs({ options: {
@@ -159,7 +160,7 @@ async function run(id, side, build) {
 }
 
 // The native daemon requires the parent of its runtime directory to be a direct child of /tmp.
-roots.splice(0, roots.length, ...['a', 'b'].map(side => {
+if (!compareSlot()) roots.splice(0, roots.length, ...['a', 'b'].map(side => {
   const root = mkdtempSync(join(tmp, `felan-logs-${side}-`));
   rmdirSync(root);
   return root;

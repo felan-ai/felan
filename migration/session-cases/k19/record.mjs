@@ -5,6 +5,7 @@ import { dirname, join, relative } from 'node:path';
 import { captureScenario, keepCapture } from '../../tools/session-compare/capture.mjs';
 import { cases } from '../../tools/session-compare/isolation.mjs';
 import { differences } from '../../tools/session-compare/normalize.mjs';
+import { compareSlot } from '../../tools/compare-slot.mjs';
 
 const [mode, flag, daemon, ...requested] = process.argv.slice(2);
 assert((mode === 'record' || mode === 'compare') &&
@@ -23,9 +24,10 @@ function readJson(path) {
 }
 
 function assertExclusive() {
+  if (compareSlot()) return;
   let rows;
   try {
-    rows = execFileSync('ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8' });
+    rows = execFileSync('ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8', maxBuffer: 64 << 20 });
   } catch (error) {
     if (process.platform === 'darwin' && error.code === 'EPERM' && process.env.FELAN_COMPARE_EXTERNAL_PS === '1') return;
     throw error;

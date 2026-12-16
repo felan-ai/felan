@@ -87,7 +87,7 @@ export async function createLocalSession(directory, cwd, { antigravity = false }
 
 export async function reapPackagedDaemon(directory) {
   const target = `"kind":"isolated","directory":${JSON.stringify(directory)}`;
-  const pids = () => execFileSync('/bin/ps', ['-axww', '-o', 'pid=,state=,command='], { encoding: 'utf8' })
+  const pids = () => execFileSync('/bin/ps', ['-axww', '-o', 'pid=,state=,command='], { encoding: 'utf8', maxBuffer: 64 << 20 })
     .split('\n').flatMap(line => {
       const [, pid, stat, command] = /^\s*(\d+)\s+(\S+)\s+(.*)$/.exec(line) ?? [];
       return command?.includes('daemon-host.js') && command.includes(target) && !stat.startsWith('Z') ? [Number(pid)] : [];

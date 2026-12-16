@@ -83,6 +83,7 @@ async function run(kind, index, build, auth, options) {
     HOME: join(root, 'home'), TMPDIR: join(root, 'tmp'), FELAN_AGENT_DIR: agent, PI_CODING_AGENT_DIR: agent,
     XDG_CONFIG_HOME: join(root, 'config'), XDG_CACHE_HOME: join(root, 'cache'), XDG_DATA_HOME: join(root, 'data'),
     XDG_RUNTIME_DIR: join(root, 'run'), PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1',
+    FELAN_COMPARE_SLOT: process.env.FELAN_COMPARE_SLOT ?? '',
   };
   if (kind === 'rust') {
     env.NODE_OPTIONS = `--import=${join(build.directory, 'rust-daemon/register.mjs')}`;

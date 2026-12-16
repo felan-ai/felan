@@ -143,6 +143,21 @@ test('fixture paths, cwd directory and project key compare across machines witho
   ]) assert(differences(mac, portableArtifacts(linuxFixture, 1000, change)).some(d => d.startsWith(`${file}:`)));
 });
 
+test('comparison slot roots normalize only their own fixture values', options, () => {
+  const baseline = portableArtifacts(macFixture, 501);
+  for (const slot of [1, 2, 3]) {
+    const root = `/private/tmp/felan-session-compare-s${slot}`;
+    assert.equal(root.length, macFixture.length);
+    assert.deepEqual(differences(baseline, portableArtifacts(root, 501)), []);
+    assert(differences(baseline, portableArtifacts(root, 501, { cwd: `${macFixture}/work` }))
+      .some(difference => difference.startsWith('client-frames.jsonl:')));
+  }
+  for (const suffix of ['s0', 's10', 's1-other', 'm2']) {
+    assert.throws(() => differences(baseline, portableArtifacts(`/private/tmp/felan-session-compare-${suffix}`, 501)),
+      /Invalid session comparison fixture metadata/);
+  }
+});
+
 test('Chrome ownership warnings only compare equal for the capture platform and warning field', options, () => {
   const macText = 'This host cannot verify ownership of local Chrome.';
   const linuxText = 'Existing-Chrome ownership verification is currently available only on macOS.';
@@ -685,6 +700,10 @@ test('isolation refuses a live fixture and paths outside it', options, async () 
   const { check, isolate, cleanup } = await import('./isolation.mjs');
   const i = isolate();
   try {
+    const { compareSlot, sessionFixtureName } = await import('../compare-slot.mjs');
+    const slot = compareSlot();
+    assert.equal(i.root.split('/').at(-1), sessionFixtureName(slot));
+    assert.equal(i.env.FELAN_COMPARE_SLOT, slot ? String(slot) : undefined);
     assert.throws(() => isolate(), { code: 'EEXIST' });
     i.env.HOME = '/tmp';
     assert.throws(() => check(i));
