@@ -186,10 +186,11 @@ impl Replay {
                 .then(|| Rc::new(|| " End ↓ ".to_owned()) as _),
             ..Default::default()
         };
-        let tui = Tui::new_alternate(terminal, options_tui, options_alt);
+        let now = Instant::now();
+        let tui = Tui::new_alternate_at(terminal, options_tui, options_alt, now);
         Self {
             tui,
-            now: Instant::now(),
+            now,
             size,
             writes,
             events,

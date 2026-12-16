@@ -220,6 +220,9 @@ mod tests {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
             fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+            // macOS scans a new executable on its first run, and on a busy machine that alone took longer than the
+            // probe's 5 s limit. The probe under test then runs a stub that has run once.
+            let _ = Command::new(path).arg("--version").output();
         }
         let Some(root) = env::var_os("FELAN_TEST_SETUP_SOURCES") else {
             let fixture = tempfile::tempdir_in("/tmp").unwrap();

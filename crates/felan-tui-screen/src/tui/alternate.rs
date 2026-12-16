@@ -254,6 +254,17 @@ impl Tui {
         options: TuiOptions,
         alt_options: AltScreenOptions,
     ) -> Self {
+        Self::new_alternate_at(terminal, options, alt_options, Instant::now())
+    }
+
+    /// Wheel acceleration reads event times as fractional milliseconds since `epoch`, so a caller
+    /// that drives the screen with its own clock passes the start of that clock here.
+    pub fn new_alternate_at(
+        terminal: impl Terminal + 'static,
+        options: TuiOptions,
+        alt_options: AltScreenOptions,
+        epoch: Instant,
+    ) -> Self {
         let mut tui = Self::new(terminal, options);
         let environment = Environment::read();
         let wheel = WheelScrollAccelerator::new(
@@ -289,7 +300,7 @@ impl Tui {
             uploads: IndexMap::new(),
             view_render: Rc::new(move || schedule.request(super::RenderRequest::View)),
             wheel,
-            epoch: Instant::now(),
+            epoch,
             mouse: MouseState::default(),
             selection: Selection::default(),
             search: None,

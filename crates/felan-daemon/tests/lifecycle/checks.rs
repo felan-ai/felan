@@ -387,7 +387,7 @@ async fn detached_parent_authenticates_the_endpoint() {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
     let target = f.input();
     let resolved = resolve_daemon_target(&target, &f.coord()).unwrap();
-    let receipt = spawn_detached(
+    let receipt = match spawn_detached(
         &target,
         &f.coord(),
         &executable(),
@@ -396,7 +396,23 @@ async fn detached_parent_authenticates_the_endpoint() {
         Duration::from_secs(10),
     )
     .await
-    .unwrap();
+    {
+        Ok(receipt) => receipt,
+        // The fixture directory is deleted with the test, so the daemon's own logs are printed here.
+        Err(e) => panic!(
+            "{e:?}\n{}",
+            ["stdout.log", "stderr.log"]
+                .map(|name| {
+                    let path = resolved.runtime_directory().join(name);
+                    format!(
+                        "{}:\n{}",
+                        path.display(),
+                        fs::read_to_string(&path).unwrap_or_default()
+                    )
+                })
+                .join("\n")
+        ),
+    };
     let mut c = BufReader::new(connect_local_ipc(&resolved).await.unwrap());
     let mut b = *uuid::Uuid::new_v4().as_bytes();
     b[..6].copy_from_slice(&now().to_be_bytes()[2..]);
