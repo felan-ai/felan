@@ -1,3 +1,3 @@
-{"connection":"a","frame":{"v":1,"id":"01a26c0c-2bdb-76e4-a606-9943b89ad716","op":"hello","params":{"clientVersion":"0.43.1","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"/private/tmp/felan-session-compare-m1/rt/runtime","fixtureRoot":"/private/tmp/felan-session-compare-m1/rt"}}}}
-{"connection":"a","frame":{"v":1,"id":"01a26c0c-2bde-74e4-bc32-580cb2cdbef3","op":"host.setup.catalog","params":{}}}
-{"connection":"a","frame":{"v":1,"id":"01a26c0c-2e14-7ef1-b1aa-d25a5ca17c75","op":"host.setup.status","params":{}}}
+{"connection":"a","frame":{"v":1,"id":"01a27f91-89af-788f-9943-4d4662ab6e85","op":"hello","params":{"clientVersion":"0.44.5","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"/private/tmp/felan-session-compare-s2/rt/runtime","fixtureRoot":"/private/tmp/felan-session-compare-s2/rt"}}}}
+{"connection":"a","frame":{"v":1,"id":"01a27f91-89b2-746e-9b58-0936c31d92b5","op":"host.setup.catalog","params":{}}}
+{"connection":"a","frame":{"v":1,"id":"01a27f91-8c27-799b-a86e-227a6281b5aa","op":"host.setup.status","params":{}}}

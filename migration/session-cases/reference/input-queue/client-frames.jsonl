@@ -1,9 +1,9 @@
-{"connection":"a","frame":{"v":1,"id":"01a26c0a-b5da-771f-bc28-4e6aeed7da93","op":"hello","params":{"clientVersion":"0.43.1","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"/private/tmp/felan-session-compare-m1/rt/runtime","fixtureRoot":"/private/tmp/felan-session-compare-m1/rt"}}}}
-{"connection":"a","frame":{"v":1,"id":"01a26c0a-b5de-776b-a87c-9830a4c49cd7","op":"host.status","params":{}}}
-{"connection":"a","frame":{"v":1,"id":"01a26c0a-b5e0-78e3-bc43-017495ef9e1a","op":"sessions.create","params":{"cwd":"/private/tmp/felan-session-compare-m1/work"}}}
-{"connection":"a","frame":{"v":1,"id":"01a26c0a-b631-7d02-a770-0db8b5499533","op":"attach","session":"01a26c0a-b5ee-7014-85ea-a983b0f956ca","params":{"expected":{"namespaceId":"cli-8dfa3cf7124bf122b374e87a131209d4","instanceId":"b15d936f-fc52-4ae4-aa58-4ca85e1a4b5c","agentDir":"/private/tmp/felan-session-compare-m1/rt/agent","rootSet":["/private/tmp/felan-session-compare-m1/rt"]}}}}
-{"connection":"a","frame":{"v":1,"id":"01a26c0a-b637-7c7c-87c1-fbdd58eb1d2d","op":"prompt","session":"01a26c0a-b5ee-7014-85ea-a983b0f956ca","params":{"text":"Say hello."}}}
-{"connection":"a","frame":{"v":1,"id":"01a26c0a-b6ec-7b41-a2dc-46514078ddd5","op":"steer","session":"01a26c0a-b5ee-7014-85ea-a983b0f956ca","params":{"text":"Next turn"}}}
-{"connection":"a","frame":{"v":1,"id":"01a26c0a-b6f2-7a23-ab72-472c7a4dba43","op":"follow_up","session":"01a26c0a-b5ee-7014-85ea-a983b0f956ca","params":{"text":"One more"}}}
-{"connection":"a","frame":{"v":1,"id":"01a26c0a-b6f7-7f89-8afb-f09ff852d68a","op":"queue.clear","session":"01a26c0a-b5ee-7014-85ea-a983b0f956ca","params":{}}}
-{"connection":"a","frame":{"v":1,"id":"01a26c0a-b700-7cd7-82e5-fed6b6086d13","op":"close","session":"01a26c0a-b5ee-7014-85ea-a983b0f956ca","params":{}}}
+{"connection":"a","frame":{"v":1,"id":"01a27f93-d48e-7ebc-a865-62484e8cbd09","op":"hello","params":{"clientVersion":"0.44.5","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"/private/tmp/felan-session-compare-s1/rt/runtime","fixtureRoot":"/private/tmp/felan-session-compare-s1/rt"}}}}
+{"connection":"a","frame":{"v":1,"id":"01a27f93-d490-7507-a635-7694babdf53e","op":"host.status","params":{}}}
+{"connection":"a","frame":{"v":1,"id":"01a27f93-d492-7995-b05c-059f4abd02a7","op":"sessions.create","params":{"cwd":"/private/tmp/felan-session-compare-s1/work"}}}
+{"connection":"a","frame":{"v":1,"id":"01a27f93-d4c9-7eff-8380-d4ff649234f0","op":"attach","session":"01a27f93-d49c-721f-bda0-41290783f465","params":{"expected":{"namespaceId":"cli-a98724713a849f39d4e0913701521458","instanceId":"21eb0611-11e0-4f13-a8a9-f427d5e04b57","agentDir":"/private/tmp/felan-session-compare-s1/rt/agent","rootSet":["/private/tmp/felan-session-compare-s1/rt"]}}}}
+{"connection":"a","frame":{"v":1,"id":"01a27f93-d4ce-73d1-99ce-df48eaddcf2d","op":"prompt","session":"01a27f93-d49c-721f-bda0-41290783f465","params":{"text":"Say hello."}}}
+{"connection":"a","frame":{"v":1,"id":"01a27f93-d573-7203-a41d-6f31dae17535","op":"steer","session":"01a27f93-d49c-721f-bda0-41290783f465","params":{"text":"Next turn"}}}
+{"connection":"a","frame":{"v":1,"id":"01a27f93-d578-7d7f-ad3a-f053b6ae0bbf","op":"follow_up","session":"01a27f93-d49c-721f-bda0-41290783f465","params":{"text":"One more"}}}
+{"connection":"a","frame":{"v":1,"id":"01a27f93-d57d-7064-b1fd-5b7c2188e595","op":"queue.clear","session":"01a27f93-d49c-721f-bda0-41290783f465","params":{}}}
+{"connection":"a","frame":{"v":1,"id":"01a27f93-d581-70c9-b9c7-ecd9f8b18051","op":"close","session":"01a27f93-d49c-721f-bda0-41290783f465","params":{}}}

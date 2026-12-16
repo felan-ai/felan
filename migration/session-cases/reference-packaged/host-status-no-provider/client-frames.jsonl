@@ -1,2 +1,2 @@
-{"connection":"a","frame":{"v":1,"id":"01a26bee-136b-7fc4-85d1-8b1c856e74b6","op":"hello","params":{"clientVersion":"0.43.1","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"/private/tmp/felan-session-compare-m1/rt/runtime","fixtureRoot":"/private/tmp/felan-session-compare-m1/rt"}}}}
-{"connection":"a","frame":{"v":1,"id":"01a26bee-136f-76ed-939d-9af35d0fefc4","op":"host.status","params":{}}}
+{"connection":"a","frame":{"v":1,"id":"01a27f94-c92c-7809-b615-dbbe7bb77bad","op":"hello","params":{"clientVersion":"0.44.5","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"/private/tmp/felan-session-compare-s2/rt/runtime","fixtureRoot":"/private/tmp/felan-session-compare-s2/rt"}}}}
+{"connection":"a","frame":{"v":1,"id":"01a27f94-c932-756b-8682-66c70af3d8a9","op":"host.status","params":{}}}

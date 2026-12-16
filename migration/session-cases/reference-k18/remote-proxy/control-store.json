@@ -9,19 +9,19 @@
     },
     {
       "key": "storeId",
-      "value": "848fa7e2-8819-4715-b53f-943bcbf5fed4"
+      "value": "6fa6955b-c6a8-4892-b5cc-ce73f2a24a0c"
     },
     {
       "key": "namespace",
-      "value": "cli-8dfa3cf7124bf122b374e87a131209d4"
+      "value": "cli-a500eee5e863f8c5dc0321a40510dcfd"
     },
     {
       "key": "agentDir",
-      "value": "/private/tmp/felan-session-compare-m1/rt/agent"
+      "value": "/private/tmp/felan-session-compare-s3/rt/agent"
     },
     {
       "key": "clock",
-      "value": "1797108021844"
+      "value": "1797436638245"
     }
   ],
   "projections": [],
@@ -30,14 +30,14 @@
     {
       "kind": "settings",
       "id": "settings",
-      "data": "{\"version\":1,\"settings\":{\"installId\":\"1d4bc887-3a67-40b4-9eb4-b51edef9755a\",\"share\":\"on-request\",\"projects\":[],\"apiUrl\":\"http://127.0.0.1:39179\",\"appliedShare\":\"on-request\"}}"
+      "data": "{\"version\":1,\"settings\":{\"installId\":\"dbdeb6f4-a724-46b9-af69-fdbe2eac1bc7\",\"share\":\"on-request\",\"projects\":[],\"apiUrl\":\"http://127.0.0.1:39179\",\"appliedShare\":\"on-request\"}}"
     }
   ],
   "requests": [
     {
-      "id": "01a26bfc-3a51-7b1f-af75-8c80c92a9f8c",
+      "id": "01a27f92-8423-7c0f-ba54-6b77b75d6aee",
       "ord": 1,
-      "data": "{\"id\":\"01a26bfc-3a51-7b1f-af75-8c80c92a9f8c\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.stop\",\"admittedAt\":1797108021842,\"retainUntil\":1797712821842,\"identity\":{\"sha256\":\"430c83f2e338c5942a98bc7f876d09512ddde7b425ba615da0e8e645fe733713\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a26bfc-3a51-7b1f-af75-8c80c92a9f8c\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
+      "data": "{\"id\":\"01a27f92-8423-7c0f-ba54-6b77b75d6aee\",\"principal\":\"local:501:cli-a500eee5e863f8c5dc0321a40510dcfd\",\"op\":\"host.stop\",\"admittedAt\":1797436638243,\"retainUntil\":1798041438243,\"identity\":{\"sha256\":\"397fb06859b47ab0d236b3fd18658929eb704e2f98e2bc9b3e4e48b26a974ffe\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a27f92-8423-7c0f-ba54-6b77b75d6aee\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
     }
   ],
   "resources": [],

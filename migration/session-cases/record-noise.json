@@ -1,7 +1,7 @@
 {
   "config-settings": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -38,7 +38,7 @@
   },
   "host-control": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -75,7 +75,7 @@
   },
   "host-restart": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -112,7 +112,7 @@
   },
   "host-stop": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -149,7 +149,7 @@
   },
   "input-queue": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -186,7 +186,7 @@
   },
   "s01": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -223,7 +223,7 @@
   },
   "s02": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -260,7 +260,7 @@
   },
   "s03": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -297,7 +297,7 @@
   },
   "s04": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -334,7 +334,7 @@
   },
   "s05": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -371,7 +371,7 @@
   },
   "s06": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -408,7 +408,7 @@
   },
   "s07": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -445,7 +445,7 @@
   },
   "s08": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -482,7 +482,7 @@
   },
   "s09": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -524,7 +524,7 @@
   },
   "session-actions": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -561,7 +561,7 @@
   },
   "shell": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -598,7 +598,7 @@
   },
   "session-tree": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -645,7 +645,7 @@
   },
   "session-cross-open": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -724,7 +724,7 @@
   },
   "session-legacy": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -803,7 +803,7 @@
   },
   "idle-eviction": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -840,7 +840,7 @@
   },
   "process-control": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -877,7 +877,7 @@
   },
   "restart-question": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -914,7 +914,7 @@
   },
   "restart-running": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -951,7 +951,7 @@
   },
   "compact-branch": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -988,7 +988,7 @@
   },
   "compact-manual": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -1025,7 +1025,7 @@
   },
   "compact-threshold": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -1062,7 +1062,7 @@
   },
   "compact-overflow": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -1099,7 +1099,7 @@
   },
   "compact-cancelled": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -1136,7 +1136,7 @@
   },
   "executions-empty": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -1173,7 +1173,7 @@
   },
   "skill-command-errors": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -1210,7 +1210,7 @@
   },
   "skill-commands": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -1247,7 +1247,7 @@
   },
   "skill-command-delivery": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -1284,7 +1284,7 @@
   },
   "agent-environment": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -1321,7 +1321,7 @@
   },
   "http-proxy": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -1358,7 +1358,7 @@
   },
   "http-idle-between-chunks": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -1395,7 +1395,7 @@
   },
   "live-history": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -1432,7 +1432,7 @@
   },
   "compact-byte-limit": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -1469,7 +1469,7 @@
   },
   "retry-malformed-response": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -1506,7 +1506,7 @@
   },
   "retry-upstream-sse": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -1543,7 +1543,7 @@
   },
   "session-tree-destination": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },

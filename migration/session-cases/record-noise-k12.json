@@ -1,7 +1,7 @@
 {
   "k12-classifier-offered": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -38,7 +38,7 @@
   },
   "k12-classifier-unavailable": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -75,7 +75,7 @@
   },
   "k12-image-offered": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -112,7 +112,7 @@
   },
   "k12-classifier-error": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -149,7 +149,7 @@
   },
   "k12-image-list": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },

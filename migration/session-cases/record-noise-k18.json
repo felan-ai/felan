@@ -1,7 +1,7 @@
 {
   "legacy-powerline": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -33,7 +33,7 @@
   },
   "session-codex-priority": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -70,7 +70,7 @@
   },
   "prompt-image-resize-off": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -107,7 +107,7 @@
   },
   "prompt-image-resize-on": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -144,7 +144,7 @@
   },
   "remote-proxy": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -186,7 +186,7 @@
   },
   "cache-warming-idle": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -223,7 +223,7 @@
   },
   "subagent-max-depth": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -265,7 +265,7 @@
   },
   "child-question-answer": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },

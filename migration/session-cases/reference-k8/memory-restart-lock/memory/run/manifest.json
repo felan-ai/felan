@@ -1,17 +1,17 @@
 {
   "version": 1,
   "kind": "memory",
-  "sessionId": "01a26c28-eb81-71d9-9e7a-5e498c36a91b",
-  "sessionFile": "2026-12-12T21-29-10-785Z_01a26c28-eb81-71d9-9e7a-5e498c36a91b.jsonl",
-  "projectKey": "56c8e6539170ea03d636aa00f5c7e8159cc70408b155bbff7d0d7827f85f3649",
-  "projectRoot": "/private/tmp/felan-session-compare-m1/work",
-  "startedAt": "2026-12-12T21:29:10.785Z",
+  "sessionId": "01a27f93-794c-70b4-9280-a10bed9224f1",
+  "sessionFile": "2026-12-16T15-58-21-004Z_01a27f93-794c-70b4-9280-a10bed9224f1.jsonl",
+  "projectKey": "0cb32a2742b297b1d320d3b2dd258dd3446c9b58d2fa4d39a86521f43cad863f",
+  "projectRoot": "/private/tmp/felan-session-compare-s2/work",
+  "startedAt": "2026-12-16T15:58:21.005Z",
   "status": "started",
   "phase": "model",
   "checkpoints": [
     {
       "sessionId": "insights-blue",
-      "sessionFile": "/private/tmp/felan-session-compare-m1/rt/agent/sessions/--private-tmp-felan-session-compare-m1-work--/insights-blue.jsonl",
+      "sessionFile": "/private/tmp/felan-session-compare-s2/rt/agent/sessions/--private-tmp-felan-session-compare-s2-work--/insights-blue.jsonl",
       "leafId": "ab12bc36",
       "transcriptDigest": "b8912751b519aedd51aaccd7d37579eaab96e55d3ae2a2fa325f4eb312665fd1"
     }

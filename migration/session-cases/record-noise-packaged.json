@@ -1,7 +1,7 @@
 {
   "packaged-catalog": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -38,7 +38,7 @@
   },
   "user-host-disabled-extension": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -99,7 +99,7 @@
   },
   "packaged-prompt": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -136,7 +136,7 @@
   },
   "savings-command": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -173,7 +173,7 @@
   },
   "savings-command-data": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -210,7 +210,7 @@
   },
   "savings-command-text": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -348,7 +348,7 @@
   },
   "user-host-legacy-codebase-memory": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },

@@ -38,7 +38,7 @@
   },
   "codex-responses-sse": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -75,7 +75,7 @@
   },
   "openai-responses": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -112,7 +112,7 @@
   },
   "provider-shell-key": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -149,7 +149,7 @@
   },
   "provider-switch": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -186,7 +186,7 @@
   },
   "provider-unauthorized": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -223,7 +223,7 @@
   },
   "codex-websocket-continuation": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -260,7 +260,7 @@
   },
   "codex-websocket-fallback": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -297,7 +297,7 @@
   },
   "codex-websocket-reconnect": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -334,7 +334,7 @@
   },
   "codex-websocket-tool": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -371,7 +371,7 @@
   },
   "codex-websocket-connect-timeout": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -408,7 +408,7 @@
   },
   "bedrock-converse-stream": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -445,7 +445,7 @@
   },
   "google-generative-ai": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -482,7 +482,7 @@
   },
   "google-vertex": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -519,7 +519,7 @@
   },
   "mistral-conversations": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -556,7 +556,7 @@
   },
   "adapter-credentials-missing": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -593,7 +593,7 @@
   },
   "retry-throttling": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },

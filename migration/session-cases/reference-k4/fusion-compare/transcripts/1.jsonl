@@ -1,3 +1,3 @@
-{"type":"session","version":3,"id":"01a26bf5-97af-7235-ad42-ce523b87d9a8","timestamp":"2026-12-12T20:33:06.991Z","cwd":"/private/tmp/felan-session-compare-m1/work"}
-{"type":"model_change","id":"d0318dc8","parentId":null,"timestamp":"2026-12-12T20:33:07.015Z","provider":"m1","modelId":"script"}
-{"type":"thinking_level_change","id":"72cfd6d0","parentId":"d0318dc8","timestamp":"2026-12-12T20:33:07.015Z","thinkingLevel":"off"}
+{"type":"session","version":3,"id":"01a27f97-1b2b-7128-8e33-ddeddb5ce81e","timestamp":"2026-12-16T16:02:19.051Z","cwd":"/private/tmp/felan-session-compare-s1/work"}
+{"type":"model_change","id":"6368c6e7","parentId":null,"timestamp":"2026-12-16T16:02:19.078Z","provider":"m1","modelId":"script"}
+{"type":"thinking_level_change","id":"aa6bb00f","parentId":"6368c6e7","timestamp":"2026-12-16T16:02:19.078Z","thinkingLevel":"off"}

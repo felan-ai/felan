@@ -1,17 +1,17 @@
 {
   "version": 1,
   "kind": "memory",
-  "sessionId": "01a26c29-03b9-779d-9e2d-a5e6cdd6b694",
-  "sessionFile": "2026-12-12T21-29-16-985Z_01a26c29-03b9-779d-9e2d-a5e6cdd6b694.jsonl",
-  "projectKey": "56c8e6539170ea03d636aa00f5c7e8159cc70408b155bbff7d0d7827f85f3649",
-  "projectRoot": "/private/tmp/felan-session-compare-m1/work",
-  "startedAt": "2026-12-12T21:29:16.986Z",
+  "sessionId": "01a27f93-91b4-7083-a4cf-1a8d2187e905",
+  "sessionFile": "2026-12-16T15-58-27-253Z_01a27f93-91b4-7083-a4cf-1a8d2187e905.jsonl",
+  "projectKey": "0cb32a2742b297b1d320d3b2dd258dd3446c9b58d2fa4d39a86521f43cad863f",
+  "projectRoot": "/private/tmp/felan-session-compare-s2/work",
+  "startedAt": "2026-12-16T15:58:27.253Z",
   "status": "cancelled",
   "phase": "model",
   "checkpoints": [
     {
       "sessionId": "insights-blue",
-      "sessionFile": "/private/tmp/felan-session-compare-m1/rt/agent/sessions/--private-tmp-felan-session-compare-m1-work--/insights-blue.jsonl",
+      "sessionFile": "/private/tmp/felan-session-compare-s2/rt/agent/sessions/--private-tmp-felan-session-compare-s2-work--/insights-blue.jsonl",
       "leafId": "ab12bc36",
       "transcriptDigest": "b8912751b519aedd51aaccd7d37579eaab96e55d3ae2a2fa325f4eb312665fd1"
     }
@@ -30,6 +30,6 @@
     "totalTokens": 15,
     "costUsd": 0
   },
-  "finishedAt": "2026-12-12T21:29:17.276Z",
+  "finishedAt": "2026-12-16T15:58:27.548Z",
   "error": "This operation was aborted"
 }

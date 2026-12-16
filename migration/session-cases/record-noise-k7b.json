@@ -1,7 +1,7 @@
 {
   "setup-api-key": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -33,7 +33,7 @@
   },
   "setup-cancel": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -65,7 +65,7 @@
   },
   "setup-catalog-versions": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -97,7 +97,7 @@
   },
   "claude-code": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -134,7 +134,7 @@
   },
   "catalog-refresh-agent-offline": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -176,7 +176,7 @@
   },
   "catalog-refresh-failure": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -218,7 +218,7 @@
   },
   "catalog-refresh-login": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -260,7 +260,7 @@
   },
   "catalog-refresh-offline": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -302,7 +302,7 @@
   },
   "setup-policy-deny": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -334,7 +334,7 @@
   },
   "setup-status": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },

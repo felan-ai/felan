@@ -9,19 +9,19 @@
     },
     {
       "key": "storeId",
-      "value": "f51521f9-ebe2-4154-b76e-b64a49af206f"
+      "value": "aa150ab2-0ac3-4293-b774-90abdb2c0035"
     },
     {
       "key": "namespace",
-      "value": "cli-8dfa3cf7124bf122b374e87a131209d4"
+      "value": "cli-6b4ca30b02a522513349f9eb74ec55cd"
     },
     {
       "key": "agentDir",
-      "value": "/private/tmp/felan-session-compare-m1/rt/agent"
+      "value": "/private/tmp/felan-session-compare-s2/rt/agent"
     },
     {
       "key": "clock",
-      "value": "1797107094544"
+      "value": "1797436787209"
     }
   ],
   "projections": [],
@@ -30,14 +30,14 @@
     {
       "kind": "settings",
       "id": "settings",
-      "data": "{\"version\":1,\"settings\":{\"installId\":\"a5899e02-3912-452d-b0ac-21bafd1accfa\",\"share\":\"on-request\",\"projects\":[]}}"
+      "data": "{\"version\":1,\"settings\":{\"installId\":\"f4fef7a5-caf2-44da-b420-8ce4f32ae3c5\",\"share\":\"on-request\",\"projects\":[]}}"
     }
   ],
   "requests": [
     {
-      "id": "01a26bee-140d-792c-8072-bbc148c4376b",
+      "id": "01a27f94-ca05-7ed8-a98a-e8806c6a972c",
       "ord": 1,
-      "data": "{\"id\":\"01a26bee-140d-792c-8072-bbc148c4376b\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.stop\",\"admittedAt\":1797107094542,\"retainUntil\":1797711894542,\"identity\":{\"sha256\":\"7410031f803c315db765aba44d0ef52a66dfc26c2fa6a4d743e569265db96beb\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a26bee-140d-792c-8072-bbc148c4376b\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
+      "data": "{\"id\":\"01a27f94-ca05-7ed8-a98a-e8806c6a972c\",\"principal\":\"local:501:cli-6b4ca30b02a522513349f9eb74ec55cd\",\"op\":\"host.stop\",\"admittedAt\":1797436787206,\"retainUntil\":1798041587206,\"identity\":{\"sha256\":\"051f1fceda0b55bfe9b0a34f282baf06766ed5f42e797489b44fd7607d8db86a\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a27f94-ca05-7ed8-a98a-e8806c6a972c\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
     }
   ],
   "resources": [],

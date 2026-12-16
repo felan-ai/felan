@@ -16,6 +16,7 @@ Options:
   update --check [--json]  Check for a newer release without installing it
   savings            Show persisted estimated API-equivalent savings
   acp [login]        Serve Agent Client Protocol v1 or authenticate in a terminal
+  voice [options]    Open Felan Voice (see felan voice --help)
   daemon [command]   Start, inspect, stop or restart the local daemon
   -h, --help         Show this help
   -v, --version      Print the Felan Code version

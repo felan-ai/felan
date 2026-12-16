@@ -1,7 +1,7 @@
 {
   "generated-title": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -38,7 +38,7 @@
   },
   "rename-generated-title": {
     "fixture.json": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
