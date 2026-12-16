@@ -34,6 +34,19 @@ Read `docs/rust/DECISIONS.md`, `docs/rust/GLOSSARY.md`, `crates/AGENTS.md` and `
 - Write output that is compared with the original through the JSON writer in `felan-protocol`. See `migration/RULES.md`.
 - The rules for Rust code, the cargo commands and the dependency rules are in `crates/AGENTS.md`.
 
+## Verification
+
+Run these from the repository root. `migration/tools/verify/README.md` has the options, selected checks and result format.
+
+- Run `node migration/tools/verify/run.mjs fast` after every change.
+- Run `node migration/tools/verify/run.mjs affected` before a unit's work is committed. It selects comparisons from changed paths; `--since REF` sets the base.
+- Run `node migration/tools/verify/run.mjs full` on a bundle of units, before a push and after a sync with main.
+- Run `node migration/tools/verify/run.mjs perf` alone on a quiet machine when a change can affect speed and before a release. Performance measurements and load tests, including `perf-compare`, `client-perf`, stress and sweeps, need the machine to themselves.
+
+`FELAN_COMPARE_SLOT=1..9` gives a comparison its own fixture roots through `migration/tools/compare-slot.mjs`. `run.mjs` uses slots 1 to 6 by default. The coordinating session assigns each unit that runs comparisons at the same time its own slot from 7 to 9, so units no longer wait for each other. Comparisons without a slot keep the old fixed roots and waits. A unit exports its slot, `FELAN_COMPARE_SLOT=<n>`, in every shell that runs a comparison or `run.mjs`, and `run.mjs` then uses that slot and the output directory `/tmp/felan-verify-slot<n>`. Runs with different slots and output directories can overlap. Each slot, each output directory and each shared resource has a lock file, and `perf` holds every slot.
+
+Some jobs still share fixed ports: 39179 for k9 and k18, 39180 for k16, and 41081 and 41082 for k8 and some tmux scenarios. `run.mjs` locks those ports. Separate slots do not isolate fixed ports.
+
 ## Comparisons
 
 Run the session comparison and the tmux comparison against a release build: `/opt/homebrew/bin/cargo build --release -p felan-daemon-bin`, then pass `$CARGO_TARGET_DIR/release/felan-daemon`. The release build is what ships, and a debug build is slow enough to cross the daemon's 25 ms projection interval and change frame order in one scenario. Run comparisons in the foreground. Never leave a comparison running after you stop.

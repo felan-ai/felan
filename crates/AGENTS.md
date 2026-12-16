@@ -27,12 +27,14 @@ Run these from the repository root. Use your own target directory so parallel bu
 
 ```sh
 export CARGO_TARGET_DIR=/tmp/felan-rust-target/<your-task-key>
-export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_NET_OFFLINE=true CARGO=/opt/homebrew/bin/cargo
 cargo-fmt fmt -p <crate>
-cargo-clippy clippy -p <crate> --all-targets -- -D warnings
-cargo test -p <crate>
+cargo-clippy clippy --locked -p <crate> --all-targets -- -D warnings
+/opt/homebrew/bin/cargo nextest run --locked -p <crate> --no-fail-fast
 ```
 
-Set both variables of the second line in every cargo command. Without them one target directory grows to 60 GB (30 GB of incremental data, the rest debug information), and a command that omits them rebuilds everything a second time. Delete your target directory when your task is done.
+Set every variable of the second line in every cargo command. Without the first two, one target directory grows to 60 GB (30 GB of incremental data, the rest debug information), and a command that omits them rebuilds everything a second time. `CARGO` makes nextest's own cargo calls use the same toolchain. Delete your target directory when your task is done, but never `/tmp/felan-rust-target/parent`, which the verification shares.
+
+`cargo nextest run` replaces `cargo test`. It runs each test in its own process and many at once, with the settings in `.config/nextest.toml`, which has no retries. Add `--features migration` for a crate that declares the feature to run the tests that compare with the TypeScript original. The workspace has no doctests, so nextest covers every test. `migration/AGENTS.md` says which verification tier to run for a port change.
 
 On the port's development machine, use `cargo-fmt fmt` and `cargo-clippy clippy`, not `cargo fmt` and `cargo clippy`, because the subcommand form resolves to an older rustup toolchain there. If cargo output looks summarized or cut off, call `/opt/homebrew/bin/cargo` by its absolute path.

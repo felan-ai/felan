@@ -22,7 +22,7 @@ The Rust product is outside it: the Cargo workspace at the repository root (`Car
 | `tools/tui-compare` | Runs the TypeScript and the Rust terminal client side by side in tmux and compares the screens. |
 | `tools/protocol-contract` | Derives `contract/protocol-v1` from the TypeScript session protocol. |
 | `tools/perf-compare`, `tools/client-perf`, `tools/perf-audit` | Performance of the Rust build against the TypeScript build. |
-| `tools/verify` | Runs every check of the port on one commit. |
+| `tools/verify` | Selects checks through the `fast`, `affected`, `full` and `perf` tiers. |
 | `tools/linux-check`, `tools/windows-check` | Build, tests and comparisons in a Linux container, and a type check for Windows. |
 | `tools/cli-cases` | Inputs and the isolation check for the first-stage unit recordings. |
 
@@ -33,14 +33,18 @@ Migration material also sits inside the crates, beside the data it produces:
 
 ## Running the migration checks
 
-All of them need Node.js 22.23.4, `pnpm install` and a built TypeScript workspace at the commit the recordings were made from.
+All of them need Node.js 22.23.4, installed TypeScript dependencies and a built TypeScript workspace at the commit the recordings were made from. Do not rebuild it while units run. Rust tests use cargo-nextest and the checked-in `.config/nextest.toml`.
 
 ```sh
-cargo test --workspace --features migration   # Rust tests, including those that run the TypeScript original
-migration/tools/verify/run.sh                  # every comparison, one after the other
+export CARGO_TARGET_DIR=/tmp/felan-rust-target/parent CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_NET_OFFLINE=true CARGO=/opt/homebrew/bin/cargo
+/opt/homebrew/bin/cargo nextest run --locked --workspace --features migration --no-fail-fast
+node migration/tools/verify/run.mjs fast
+node migration/tools/verify/run.mjs affected
+node migration/tools/verify/run.mjs full
+node migration/tools/verify/run.mjs perf
 ```
 
-Each tool's `README.md` has its own commands. Run one comparison at a time.
+`migration/AGENTS.md` says when to run each tier; `migration/tools/verify/README.md` has the details. Each tool's `README.md` has its own commands. Concurrent comparisons use distinct `FELAN_COMPARE_SLOT` values assigned by the coordinating session. `run.mjs` uses slots 1 to 6 by default; units use assigned slots 7 to 9. Unslotted comparisons keep their fixed roots and waits. Runs with different slots and output directories can overlap. Each slot, each output directory and each shared resource has a lock file, and `perf` holds every slot. Performance measurements and load tests still run alone on a quiet machine.
 
 ## At the switch
 
