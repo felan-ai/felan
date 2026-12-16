@@ -1,8 +1,11 @@
+import type { VoiceModel } from '@felan-ai/session-protocol';
 import {
-  PENDING_UPDATES_NOTICE, voiceKeyLabel, type AudioPeer, type VoiceAnnouncement, type VoiceBroker, type VoiceCommand, type VoiceEngineHandle,
-  type VoiceCaption, type VoiceKeyAction, type VoiceProgress, type VoiceSessions, type VoiceSettings, type VoiceStatus,
+  PENDING_UPDATES_NOTICE, voiceKeyLabel, type AudioPeer, type VoiceAnnouncement, type VoiceBroker, type VoiceChoices, type VoiceCommand,
+  type VoiceEngineHandle, type VoiceCaption, type VoiceKeyAction, type VoiceProgress, type VoiceSessions, type VoiceSettings,
+  type VoiceSettingsUpdate, type VoiceStatus,
 } from '../contracts.js';
 import type { VoiceKeyMonitor, VoiceKeyMonitorStatus } from '../keys.js';
+import { voiceChoices, voiceLanguageLabel } from '../settings.js';
 import { Captions } from './captions.js';
 import { Conversation } from './conversation.js';
 import { Delegations, type Exchange } from './delegation.js';
@@ -15,6 +18,10 @@ import { systemTimers, type VoiceEngineTimers } from './timers.js';
 export interface VoiceEngineOptions {
   readonly settings: VoiceSettings;
   readonly loadSettings?: () => Promise<VoiceSettings | undefined>;
+  /** Lists the voice models so clients can offer settings choices. */
+  readonly voiceModels?: () => Promise<readonly VoiceModel[]>;
+  /** Validates and saves a client's settings change. Throws a message fit for the user. */
+  readonly saveSettings?: (update: VoiceSettingsUpdate) => Promise<void>;
   readonly sessions: VoiceSessions;
   readonly broker: VoiceBroker;
   readonly createPeer: () => AudioPeer | Promise<AudioPeer>;
@@ -35,6 +42,7 @@ const RECENT_DELIVERIES = 256;
 const RECENT_TURNS = 256;
 const MAX_VOICE_WORK = 64;
 const CONTEXT_CHUNK_BYTES = 500;
+const NEXT_CALL_NOTICE = 'Voice settings saved for the next call.';
 type Timer = ReturnType<typeof setTimeout>;
 type Event = NonNullable<ReturnType<typeof providerEvent>>;
 type Speaker = 'user' | 'felan';
@@ -57,7 +65,7 @@ type Attempt = {
 };
 
 export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandle {
-  const { loadSettings, sessions, broker, createPeer, keys, timers = systemTimers, now = () => performance.now(), log } = options;
+  const { loadSettings, voiceModels, saveSettings, sessions, broker, createPeer, keys, timers = systemTimers, now = () => performance.now(), log } = options;
   const captions = new Captions();
   const conversation = new Conversation();
   const memory: Exchange[] = [];
@@ -69,6 +77,10 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
   const recentDeliveries = new Set<string>();
   let userTurns = 0;
   let settings: VoiceSettings | undefined = options.settings;
+  let choices: VoiceChoices | undefined;
+  let settingsTask = Promise.resolve();
+  let settingsNotice: string | undefined;
+  let settingsError: string | undefined;
   let summaries = sessions.snapshot();
   let focus = sessions.focus();
   let active: Attempt | undefined;
@@ -103,6 +115,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     changed();
   });
   configureMonitor(settings.key === 'right-option');
+  refreshChoices();
 
   return {
     status,
@@ -116,14 +129,14 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
 
   function status(): VoiceStatus {
     const speakablePending = [...pendingAnnouncements.values()].some(({ announcement }) => announcement.kind === 'question' || voiceWork.has(announcement.session));
-    const statusNotice = keyNotice ?? (!active?.ready && speakablePending ? PENDING_UPDATES_NOTICE
+    const statusNotice = keyNotice ?? settingsNotice ?? (!active?.ready && speakablePending ? PENDING_UPDATES_NOTICE
       : showKeyHint && settings ? `Hold ${voiceKeyLabel(settings.key)} to talk · double-tap for a call` : undefined);
-    const statusError = error ?? keyError;
+    const statusError = error ?? keyError ?? settingsError;
     return {
       phase: !active ? 'off' : !active.ready ? 'connecting' : active.speech.speaking ? 'speaking' : 'listening',
       mode: inCall ? 'call' : holding(gesture) ? 'push-to-talk' : 'idle',
       micMuted: active?.micMuted !== false,
-      ...(settings ? { settings } : {}), ...(focus !== undefined ? { focus } : {}), sessions: summaries, captions: captions.entries,
+      ...(settings ? { settings } : {}), ...(choices ? { choices } : {}), ...(focus !== undefined ? { focus } : {}), sessions: summaries, captions: captions.entries,
       ...(statusNotice ? { notice: statusNotice } : {}), ...(statusError ? { error: statusError } : {}),
     };
   }
@@ -157,10 +170,47 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
         summaries = sessions.snapshot();
         changed();
         break;
+      case 'settings': updateSettings(command.settings); break;
       case 'shutdown':
         void close().catch(() => log?.('Could not shut down voice'));
         break;
     }
+  }
+
+  function refreshChoices(): void {
+    if (!voiceModels) return;
+    void voiceModels().then(models => {
+      if (disposed) return;
+      choices = voiceChoices(models);
+      changed();
+    }, () => log?.('Could not list the voice models'));
+  }
+
+  function updateSettings(update: VoiceSettingsUpdate): void {
+    if (!saveSettings) {
+      settingsError = 'This voice engine cannot change settings.';
+      changed();
+      return;
+    }
+    settingsTask = settingsTask.then(async () => {
+      try {
+        await saveSettings(update);
+        const current = loadSettings ? await loadSettings() : settings;
+        if (disposed) return;
+        const before = settings;
+        settings = current;
+        settingsError = undefined;
+        configureMonitor(current?.key === 'right-option');
+        const reconnect = before?.provider !== current?.provider || before?.model !== current?.model
+          || before?.voice !== current?.voice || before?.language !== current?.language;
+        if (active && reconnect) settingsNotice = NEXT_CALL_NOTICE;
+      } catch (cause) {
+        if (disposed) return;
+        settingsError = errorMessage(cause);
+      }
+      changed();
+      refreshChoices();
+    });
   }
 
   function configureMonitor(rightOption: boolean): void {
@@ -282,6 +332,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
       if (active !== attempt) return;
       settings = current;
       configureMonitor(current?.key === 'right-option');
+      refreshChoices();
       if (!current) {
         fail(attempt, 'Choose a voice model with /voice setup.');
         return;
@@ -317,6 +368,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
       const offer = await peer.createOffer({ inputMuted: true });
       if (active !== attempt) return;
       const { provider, model, voice } = current;
+      const language = voiceLanguageLabel(current.language);
       // The startup context is only sent once, so wait briefly for its first sample.
       let waited: Timer | undefined;
       await Promise.race([Promise.all([sessionsStarted, focused]), new Promise<void>(resolve => { waited = timers.setTimeout(resolve, SESSIONS_WAIT_MS); })]);
@@ -326,7 +378,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
       const { answer } = await broker.connect({
         provider, model, offer, ...(voice ? { voice } : {}),
         instructions: callInstructions({ focus: sessions.focus(), sessions: sessions.snapshot(), conversation: conversation.entries,
-          ...(focusContext ? { focusContext } : {}) }),
+          ...(focusContext ? { focusContext } : {}), ...(language ? { language } : {}) }),
         ...(items.length ? { initialItems: items } : {}),
       }, attempt.abort.signal);
       if (active !== attempt) return;
@@ -334,7 +386,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
       if (active !== attempt) return;
       attempt.delegations = new Delegations({
         broker, provider, sessions, timers, now, signal: attempt.abort.signal, memory,
-        instructions: () => routerInstructions(sessions.focus(), sessions.snapshot(), conversation.entries),
+        instructions: () => routerInstructions(sessions.focus(), sessions.snapshot(), conversation.entries, language),
         reply: (id, text, channel) => {
           if (!reply(attempt, text, id, channel) || active !== attempt) return false;
           updateWarmTimer();
@@ -609,6 +661,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     hintTimer = warmTimer = undefined;
     showKeyHint = false;
     error = failure;
+    settingsNotice = settingsError = undefined;
     if (attempt) {
       if (attempt.created) {
         closing = attempt.created.then(peer => peer?.close(), () => {}).catch(() => log?.('Could not close the voice audio peer'));

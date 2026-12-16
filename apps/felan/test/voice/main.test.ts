@@ -131,6 +131,20 @@ it('keeps the saved update delivery when using the first available model', async
   expect(createEngine.mock.calls[0]![0].settings).toMatchObject({ model: 'gpt-live-1.1-codex', updates: 'after-you-speak' });
 });
 
+it('saves a client settings change merged into the global voice config', async () => {
+  const f = fixture();
+  expect(await runVoice(f.options)).toBe(0);
+  const options = createEngine.mock.calls[0]![0];
+  f.client.request.mockClear();
+  f.client.request.mockResolvedValueOnce(voiceConfig({ model: 'openai-codex/gpt-live-1.1-codex', voice: 'cove', key: 'f9' }))
+    .mockResolvedValueOnce(voiceModels(true) as never).mockResolvedValueOnce({ outcome: 'accepted', result: {} } as never);
+  await options.saveSettings!({ language: 'bg', updates: 'after-you-speak' });
+  expect(f.client.request.mock.calls).toEqual([['config.get', { scope: 'global' }], ['host.voice.models', {}],
+    ['config.set', { scope: 'global', values: { voice: { model: 'openai-codex/gpt-live-1.1-codex', voice: 'cove', key: 'f9', language: 'bg', updates: 'after-you-speak' } } }]]);
+  f.client.request.mockResolvedValueOnce(voiceModels(true) as never);
+  expect(await options.voiceModels!()).toMatchObject([{ id: 'gpt-live-1.1-codex', voices: ['cove'] }]);
+});
+
 describe('engine ownership', () => {
   it('keeps the control listener in the isolated client directory when testing an isolated daemon', async () => {
     const f = fixture();

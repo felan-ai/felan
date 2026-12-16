@@ -82,13 +82,14 @@ it('advertises /voice and completes setup and stop', async () => {
 it('saves setup globally without starting voice, using provider defaults', async () => {
   Object.defineProperty(process, 'platform', { value: 'linux' });
   const f = fixture();
-  f.select(modelId, '', 'f8', 'immediate');
+  f.select(modelId, '', '', 'f8', 'immediate');
   expect(await f.submit('/voice setup')).toBe(true);
   expect(f.dialogs.select.mock.calls[0]?.slice(0, 2)).toEqual(['Voice setup', [{ value: modelId,
     label: 'GPT-Live · gpt-live-1.1-codex — Codex · ChatGPT login · signed in · plan usage' }]]);
   expect(f.dialogs.select.mock.calls[1]?.[1]).toEqual([{ value: '', label: 'Provider default' }, { value: 'cove', label: 'cove' }, { value: 'ash', label: 'ash' }]);
-  expect(f.dialogs.select.mock.calls[2]?.[1].map(item => item.label)).toEqual(['F8 (default)', 'F9', 'F10', 'F12', 'Custom…']);
-  expect(f.dialogs.select.mock.calls[3]).toEqual(['Session updates', [
+  expect(f.dialogs.select.mock.calls[2]?.[2]).toEqual({ initialValue: '' });
+  expect(f.dialogs.select.mock.calls[3]?.[1].map(item => item.label)).toEqual(['F8 (default)', 'F9', 'F10', 'F12', 'Custom…']);
+  expect(f.dialogs.select.mock.calls[4]).toEqual(['Session updates', [
     { value: 'immediate', label: 'Speak right away (default)' },
     { value: 'after-you-speak', label: 'Wait until I next speak' },
   ], { initialValue: 'immediate' }]);
@@ -99,10 +100,10 @@ it('saves setup globally without starting voice, using provider defaults', async
 it('offers Right Option first on macOS, accepts its custom spelling, and saves it without starting voice', async () => {
   Object.defineProperty(process, 'platform', { value: 'darwin' });
   const f = fixture({ connected: {} });
-  f.select(modelId, '', 'custom', 'immediate');
+  f.select(modelId, '', '', 'custom', 'immediate');
   f.dialogs.input.mockResolvedValueOnce(' Right-Option ');
   expect(await f.submit('/voice setup')).toBe(true);
-  expect(f.dialogs.select.mock.calls[2]).toEqual(['Voice key (felan voice)', [
+  expect(f.dialogs.select.mock.calls[3]).toEqual(['Voice key (felan voice)', [
     { value: 'right-option', label: 'Right Option (⌥)' }, { value: 'f8', label: 'F8' }, { value: 'f9', label: 'F9' },
     { value: 'f10', label: 'F10' }, { value: 'f12', label: 'F12' }, { value: 'custom', label: 'Custom…' },
   ], { initialValue: 'right-option' }]);
@@ -113,7 +114,7 @@ it('offers Right Option first on macOS, accepts its custom spelling, and saves i
 it('rejects Right Option as a custom key outside macOS', async () => {
   Object.defineProperty(process, 'platform', { value: 'linux' });
   const f = fixture();
-  f.select(modelId, '', 'custom', 'immediate');
+  f.select(modelId, '', '', 'custom', 'immediate');
   f.dialogs.input.mockResolvedValueOnce('right-option').mockResolvedValueOnce('f9');
   expect(await f.submit('/voice setup')).toBe(true);
   expect(f.dialogs.input).toHaveBeenCalledTimes(2);
@@ -132,8 +133,8 @@ it('keeps setup open on an unavailable login and never asks for credentials', as
 });
 
 it.each([
-  ['model', [undefined]], ['voice', [modelId, undefined]], ['key', [modelId, 'ash', undefined]],
-  ['custom', [modelId, 'ash', 'custom']], ['session updates', [modelId, 'ash', 'f8', undefined]],
+  ['model', [undefined]], ['voice', [modelId, undefined]], ['language', [modelId, 'ash', undefined]], ['key', [modelId, 'ash', 'bg', undefined]],
+  ['custom', [modelId, 'ash', 'bg', 'custom']], ['session updates', [modelId, 'ash', 'bg', 'f8', undefined]],
 ] as const)('cancels setup at the %s step before saving', async (_step, steps) => {
   const f = fixture();
   f.select(...steps);
@@ -175,11 +176,11 @@ it('focuses and starts /voice with a saved model without opening setup', async (
 
 it('requires confirmation to change the model or voice during a call', async () => {
   const f = fixture({ config, connected: { mode: 'call', phase: 'listening' } });
-  f.select(modelId, 'ash', 'f9', 'immediate');
+  f.select(modelId, 'ash', '', 'f9', 'immediate');
   expect(await f.submit('/voice setup')).toBe(false);
   expect(f.dialogs.confirm).toHaveBeenCalledExactlyOnceWith('Save voice settings?', 'Changes apply to the next call.');
   expect(f.saves()).toHaveLength(0);
-  f.select(modelId, 'ash', 'f9', 'immediate');
+  f.select(modelId, 'ash', '', 'f9', 'immediate');
   f.dialogs.confirm.mockResolvedValueOnce(true);
   expect(await f.submit('/voice setup')).toBe(true);
   expect(f.saves()).toHaveLength(1);
@@ -187,16 +188,29 @@ it('requires confirmation to change the model or voice during a call', async () 
   expect(f.engine.dispatch).not.toHaveBeenCalled();
 });
 
+it('offers Auto and the languages, and asks before changing the language during a call', async () => {
+  const f = fixture({ config, connected: { mode: 'call', phase: 'listening' } });
+  f.select(modelId, '', 'bg', 'f8', 'immediate');
+  f.dialogs.confirm.mockResolvedValueOnce(true);
+  expect(await f.submit('/voice setup')).toBe(true);
+  expect(f.dialogs.confirm).toHaveBeenCalledOnce();
+  expect(f.saves()).toEqual([['config.set', { scope: 'global', values: { voice: { ...config, language: 'bg', updates: 'immediate' } } }, {}]]);
+  const languageStep = f.dialogs.select.mock.calls[2]!;
+  expect(languageStep[0]).toBe('Language');
+  expect(languageStep[1][0]).toEqual({ value: '', label: 'Auto (match the language I speak)' });
+  expect(languageStep[1]).toContainEqual({ value: 'bg', label: 'Bulgarian' });
+});
+
 it('saves an update-only change during a call without confirmation and preselects it on reopening', async () => {
   const f = fixture({ config, connected: { mode: 'call', phase: 'listening' } });
-  f.select(modelId, '', 'f8', 'after-you-speak');
+  f.select(modelId, '', '', 'f8', 'after-you-speak');
   expect(await f.submit('/voice setup')).toBe(true);
   expect(f.dialogs.confirm).not.toHaveBeenCalled();
   expect(f.saves()).toEqual([['config.set', { scope: 'global', values: { voice: { ...config, updates: 'after-you-speak' } } }, {}]]);
   expect(f.controller.notice).toBe('Voice settings saved.');
   expect(f.engine.dispatch).not.toHaveBeenCalled();
 
-  f.select(modelId, '', 'f8', undefined);
+  f.select(modelId, '', '', 'f8', undefined);
   expect(await f.submit('/voice setup')).toBe(false);
   expect(f.dialogs.select).toHaveBeenLastCalledWith('Session updates', expect.any(Array), { initialValue: 'after-you-speak' });
   expect(f.saves()).toHaveLength(1);
@@ -228,7 +242,7 @@ it('drops a lost engine and starts a new one with the daemon arguments on the ne
 
 it('re-prompts for an invalid custom key and saves the new key', async () => {
   const f = fixture({ config, connected: {} });
-  f.select(modelId, '', 'custom', 'immediate');
+  f.select(modelId, '', '', 'custom', 'immediate');
   f.dialogs.input.mockResolvedValueOnce('ctrl+ctrl+f8').mockResolvedValueOnce(' Ctrl+X ');
   expect(await f.submit('/voice setup')).toBe(true);
   expect(f.dialogs.input).toHaveBeenCalledTimes(2);

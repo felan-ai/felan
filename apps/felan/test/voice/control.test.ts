@@ -89,6 +89,18 @@ describe('voice control channel', () => {
     for (const updates of ['later', false, null]) expect(read({ ...settings, updates })).toBeUndefined();
   });
 
+  it('reads settings choices and a pinned language, and rejects invalid settings commands', () => {
+    const choices = { models: [{ model: 'openai-codex/gpt-live', label: 'GPT-Live', available: true, voices: ['alloy'], defaultVoice: 'alloy' }],
+      languages: [{ id: 'bg', label: 'Bulgarian' }] };
+    const status = { ...UPDATE, settings: { ...UPDATE.settings!, language: 'bg' as const }, choices };
+    expect(readStatus({ type: 'status', status })).toEqual(status);
+    expect(readStatus({ type: 'status', status: { ...status, settings: { ...status.settings, language: 'Bulgarian' } } })).toBeUndefined();
+    expect(readStatus({ type: 'status', status: { ...status, choices: { ...choices, models: [{ ...choices.models[0], token: 'x' }] } } })).toBeUndefined();
+    for (const settings of [{}, { language: 'xx' }, { voice: 3 }, { updates: 'later' }, { key: 'f8' }]) {
+      expect(() => commandFrame({ type: 'settings', settings } as VoiceCommand)).toThrow('Invalid voice control command.');
+    }
+  });
+
   it('round-trips an initial snapshot, later statuses and every command', async () => {
     const f = await fixture();
     expect(await connectVoiceControl({ agentDir: f.agentDir })).toBeUndefined();
@@ -110,7 +122,9 @@ describe('voice control channel', () => {
     const commands: VoiceCommand[] = [
       { type: 'key', action: 'down' }, { type: 'key', action: 'up' }, { type: 'key', action: 'tap' }, { type: 'key', action: 'cancel' },
       { type: 'window', focused: true }, { type: 'window', focused: false },
-      { type: 'call.start' }, { type: 'call.end' }, { type: 'focus', session: 'one' }, { type: 'focus' }, { type: 'shutdown' },
+      { type: 'call.start' }, { type: 'call.end' }, { type: 'focus', session: 'one' }, { type: 'focus' },
+      { type: 'settings', settings: { model: 'openai-codex/gpt-live', voice: null, language: 'bg', updates: 'immediate' } },
+      { type: 'settings', settings: { language: null } }, { type: 'shutdown' },
     ];
     for (const command of commands) client.dispatch(command);
     await waitFor(() => expect(f.engine.dispatch).toHaveBeenCalledTimes(commands.length));

@@ -1,5 +1,5 @@
 import { type AutocompleteItem, type KeyId } from '@earendil-works/pi-tui';
-import type { VoiceConfig, VoiceModel } from '@felan-ai/session-protocol';
+import { VOICE_LANGUAGES, type VoiceConfig, type VoiceModel } from '@felan-ai/session-protocol';
 import { defaultVoiceKey, PENDING_UPDATES_NOTICE, voiceKeyLabel, voiceSettingsFromConfig, type VoiceStatus } from '../voice/contracts.js';
 import { connectVoiceControl, ensureVoiceEngine, type RemoteVoiceEngine } from '../voice/control/index.js';
 import { resolveVoiceSettings } from '../voice/settings.js';
@@ -114,6 +114,9 @@ export class TerminalVoice {
     const voice = await dialogs.select('Voice', [{ value: '', label: 'Provider default' }, ...model.voices.map(value => ({ value, label: value }))],
       { initialValue: selected === current.model ? current.voice ?? '' : '' });
     if (voice === undefined) return false;
+    const language = await dialogs.select('Language', [{ value: '', label: 'Auto (match the language I speak)' },
+      ...VOICE_LANGUAGES.map(({ id, label }) => ({ value: id, label }))], { initialValue: current.language ?? '' });
+    if (language === undefined) return false;
     const initialKey = parseVoiceKey(current.key ?? '') ?? defaultVoiceKey();
     const keyChoices = process.platform === 'darwin' ? ['right-option', ...functionKeys] : functionKeys;
     let key = await dialogs.select('Voice key (felan voice)', [...keyChoices.map(value => ({ value, label: value === 'right-option' ? 'Right Option (⌥)'
@@ -136,12 +139,13 @@ export class TerminalVoice {
       { value: 'after-you-speak', label: 'Wait until I next speak' },
     ], { initialValue: current.updates ?? 'immediate' });
     if ((updates !== 'immediate' && updates !== 'after-you-speak') || this.closed) return false;
-    const modelChanged = current.model !== selected || current.voice !== (voice || undefined);
+    const languageId = VOICE_LANGUAGES.find(candidate => candidate.id === language)?.id;
+    const modelChanged = current.model !== selected || current.voice !== (voice || undefined) || current.language !== languageId;
     const engine = modelChanged ? await this.connectExisting() : undefined;
     const nextCall = engine?.status().mode === 'call';
     if (nextCall && !await dialogs.confirm('Save voice settings?', 'Changes apply to the next call.')) return false;
     if (this.closed) return false;
-    const config: VoiceConfig = { model: selected, ...(voice ? { voice } : {}), key, updates };
+    const config: VoiceConfig = { model: selected, ...(voice ? { voice } : {}), ...(languageId ? { language: languageId } : {}), key, updates };
     if ((await this.controller.perform('config.set', { scope: 'global', values: { voice: config } })).outcome !== 'accepted') return false;
     this.controller.setNotice(nextCall ? 'Voice settings saved for the next call.' : 'Voice settings saved.');
     return true;

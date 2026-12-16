@@ -216,3 +216,11 @@ it('fits escaped router context below 32 KiB', () => {
   const conversation: ConversationEntry[] = Array.from({ length: 12 }, () => ({ kind: 'user', text: '\u0000'.repeat(300) }));
   expect(Buffer.byteLength(routerInstructions(sessions[0]?.session, sessions, conversation))).toBeLessThan(32 * 1_024);
 });
+
+it('pins the call and the router reply to a chosen language only when one is set', () => {
+  const sessions: VoiceSessionSummary[] = [{ session: 'one', title: 'Work', state: 'idle' }];
+  expect(callInstructions({ focus: 'one', sessions, conversation: [], language: 'Bulgarian' })).toContain('Always speak Bulgarian,');
+  expect(routerInstructions('one', sessions, [], 'Bulgarian')).toContain('Write your final reply in Bulgarian.');
+  expect(callInstructions({ focus: 'one', sessions, conversation: [] })).not.toContain('Always speak');
+  expect(routerInstructions('one', sessions, [])).not.toContain('final reply in');
+});

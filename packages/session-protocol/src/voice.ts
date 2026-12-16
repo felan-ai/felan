@@ -41,10 +41,22 @@ export const HostVoiceRouteParamsSchema = Type.Object({
 export const HostVoiceRouteResultSchema = Type.Object({
   output: Type.Array(Type.Union([Type.Object(routerMessage, { additionalProperties: false }), routerCall]), { maxItems: 16 }),
 }, { additionalProperties: false });
+/** Languages a voice call can be pinned to. Without one, the voice model answers in the language the user speaks. */
+export const VOICE_LANGUAGES = [
+  { id: 'ar', label: 'Arabic' }, { id: 'bg', label: 'Bulgarian' }, { id: 'zh', label: 'Chinese (Mandarin)' },
+  { id: 'nl', label: 'Dutch' }, { id: 'en', label: 'English' }, { id: 'fr', label: 'French' }, { id: 'de', label: 'German' },
+  { id: 'hi', label: 'Hindi' }, { id: 'it', label: 'Italian' }, { id: 'ja', label: 'Japanese' }, { id: 'ko', label: 'Korean' },
+  { id: 'pl', label: 'Polish' }, { id: 'pt', label: 'Portuguese' }, { id: 'ru', label: 'Russian' }, { id: 'es', label: 'Spanish' },
+  { id: 'tr', label: 'Turkish' }, { id: 'uk', label: 'Ukrainian' },
+] as const;
+export type VoiceLanguage = typeof VOICE_LANGUAGES[number]['id'];
+const languageIds = VOICE_LANGUAGES.map(language => language.id) as [VoiceLanguage, ...VoiceLanguage[]];
+
 export const VoiceConfigSchema = Type.Object({
   model: Type.Optional(Type.String({ ...text(LIMITS.idBytes * 2 + 1, 3), pattern: `^${modelPart}/${modelPart}(?:/${modelPart})*$` })),
   voice: Type.Optional(IdSchema), key: Type.Optional(text(32)),
   updates: Type.Optional(enumOf(['immediate', 'after-you-speak'] as const)),
+  language: Type.Optional(enumOf(languageIds)),
 }, { additionalProperties: false });
 
 export type VoiceModel = Static<typeof VoiceModelSchema>;

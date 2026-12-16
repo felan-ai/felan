@@ -1,3 +1,6 @@
+import type { VoiceLanguage } from '@felan-ai/session-protocol';
+
+
 /**
  * Shared contracts between the Felan Voice modules: session tools (`sessions/`), the call engine
  * (`engine/`), the control channel (`control/`), the terminal client and the TUI.
@@ -150,9 +153,34 @@ export interface VoiceSettings {
   readonly provider: string;
   readonly model: string;
   readonly voice?: string;
+  /** Unset means the model answers in the language the user speaks. */
+  readonly language?: VoiceLanguage;
   /** `right-option` or a pi-tui terminal key name such as `f8`. */
   readonly key: string;
   readonly updates: VoiceUpdateDelivery;
+}
+
+/** A partial change sent by a voice client. `null` clears `voice` to the provider default and `language` to automatic. */
+export interface VoiceSettingsUpdate {
+  /** `<provider>/<id>`. */
+  readonly model?: string;
+  readonly voice?: string | null;
+  readonly language?: VoiceLanguage | null;
+  readonly updates?: VoiceUpdateDelivery;
+}
+
+/** What a voice client can offer when it lets the user change settings. */
+export interface VoiceChoices {
+  readonly models: readonly {
+    /** `<provider>/<id>`. */
+    readonly model: string;
+    readonly label: string;
+    readonly available: boolean;
+    readonly reason?: string;
+    readonly voices: readonly string[];
+    readonly defaultVoice?: string;
+  }[];
+  readonly languages: readonly { readonly id: VoiceLanguage; readonly label: string }[];
 }
 
 export const PENDING_UPDATES_NOTICE = 'Session updates waiting. Start voice to hear them.';
@@ -175,6 +203,7 @@ export interface VoiceConfigValue {
   readonly voice?: string;
   readonly key?: string;
   readonly updates?: VoiceUpdateDelivery;
+  readonly language?: VoiceLanguage;
 }
 
 /** Undefined until a voice model is chosen in `/voice setup`. */
@@ -185,6 +214,7 @@ export function voiceSettingsFromConfig(config: VoiceConfigValue | undefined): V
     provider: config.model.slice(0, separator),
     model: config.model.slice(separator + 1),
     ...(config.voice ? { voice: config.voice } : {}),
+    ...(config.language ? { language: config.language } : {}),
     key: configuredVoiceKey(config.key),
     updates: config.updates ?? 'immediate',
   };
@@ -208,6 +238,8 @@ export interface VoiceStatus {
   /** True when the microphone is closed. */
   readonly micMuted: boolean;
   readonly settings?: VoiceSettings;
+  /** Absent until the engine has read the available models. */
+  readonly choices?: VoiceChoices;
   readonly focus?: string;
   readonly sessions: readonly VoiceSessionSummary[];
   /** Most recent captions, oldest first, bounded. */
@@ -229,6 +261,7 @@ export type VoiceCommand =
   | { readonly type: 'call.end' }
   | { readonly type: 'focus'; readonly session?: string }
   | { readonly type: 'window'; readonly focused: boolean }
+  | { readonly type: 'settings'; readonly settings: VoiceSettingsUpdate }
   | { readonly type: 'shutdown' };
 
 /** The running voice engine, local or reached through the control channel. */

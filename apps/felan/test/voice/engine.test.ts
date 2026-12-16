@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
-  AudioPeer, VoiceAnnouncement, VoiceBroker, VoiceEngineHandle, VoiceProgress, VoiceSessions, VoiceSessionSummary, VoiceSettings,
+  AudioPeer, VoiceAnnouncement, VoiceBroker, VoiceEngineHandle, VoiceProgress, VoiceSessions, VoiceSessionSummary, VoiceSettings, VoiceSettingsUpdate,
 } from '../../src/voice/contracts.js';
 import { createVoiceEngine, type VoiceEngineOptions } from '../../src/voice/engine/index.js';
 import { DECLINED_DELEGATION_TEXT } from '../../src/voice/engine/instructions.js';
@@ -286,6 +286,34 @@ describe('call lifecycle', () => {
     h.event(delegation());
     await tick();
     expect(h.broker.route).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ provider: updated.provider }), expect.any(AbortSignal));
+  });
+
+  it('saves a client settings change, publishes choices and applies the language to the next call', async () => {
+    let current: VoiceSettings = settings;
+    const saveSettings = vi.fn(async (update: VoiceSettingsUpdate) => {
+      if (update.language === null) throw new Error('Could not save.');
+      current = { ...current, ...update.language ? { language: update.language } : {} };
+    });
+    const voiceModels = vi.fn(async () => [{ provider: 'openai-codex', id: 'gpt-live-1.1-codex', label: 'GPT-Live', login: 'Codex',
+      billing: 'plan' as const, available: true, voices: ['marin'] }]);
+    const h = setup({ loadSettings: async () => current, saveSettings, voiceModels });
+    await tick();
+    expect(h.engine.status().choices?.models).toEqual([{ model: 'openai-codex/gpt-live-1.1-codex', label: 'GPT-Live', available: true, voices: ['marin'] }]);
+    await h.call();
+    h.engine.dispatch({ type: 'settings', settings: { language: 'bg' } });
+    await tick();
+    expect(saveSettings).toHaveBeenCalledExactlyOnceWith({ language: 'bg' });
+    expect(h.engine.status()).toMatchObject({ settings: { language: 'bg' }, notice: 'Voice settings saved for the next call.' });
+    expect(h.broker.connect.mock.calls[0]![0].instructions).not.toContain('Always speak');
+
+    h.engine.dispatch({ type: 'settings', settings: { language: null } });
+    await tick();
+    expect(h.engine.status()).toMatchObject({ settings: { language: 'bg' }, error: 'Could not save.' });
+    h.engine.dispatch({ type: 'call.end' });
+    await tick();
+    expect(h.engine.status().notice).toBeUndefined();
+    await h.call();
+    expect(h.broker.connect.mock.calls[1]![0].instructions).toContain('Always speak Bulgarian,');
   });
 
   it('fails with the setup hint and does not create a peer when no model is configured', async () => {

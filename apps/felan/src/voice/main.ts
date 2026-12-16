@@ -5,8 +5,8 @@ import type { SessionClient } from '../client/client.js';
 import { uiText } from '../client/ui.js';
 import { createAudioPeer } from './audio.js';
 import { createVoiceBroker } from './broker.js';
-import { voiceSettingsFromConfig, type VoiceEngineHandle } from './contracts.js';
-import { resolveVoiceSettings } from './settings.js';
+import { voiceSettingsFromConfig, type VoiceEngineHandle, type VoiceSettingsUpdate } from './contracts.js';
+import { applyVoiceSettingsUpdate, resolveVoiceSettings } from './settings.js';
 import { connectVoiceControl, serveVoiceControl, VoiceAlreadyRunningError, type RemoteVoiceEngine, type VoiceControlServer } from './control/index.js';
 import { createVoiceEngine } from './engine/index.js';
 import { createVoiceKeys } from './keys.js';
@@ -65,10 +65,15 @@ export async function runVoice(options: RunVoiceOptions): Promise<number> {
         log('This Felan daemon has no voice support. Update Felan.');
         return 1;
       }
+      const voiceModels = async () => accepted(await daemon.request('host.voice.models', {})).models;
       const loadSettings = async () => {
         const config = accepted(await daemon.request('config.get', { scope: 'global' })).values.voice;
-        return voiceSettingsFromConfig(config)
-          ?? resolveVoiceSettings(config, accepted(await daemon.request('host.voice.models', {})).models);
+        return voiceSettingsFromConfig(config) ?? resolveVoiceSettings(config, await voiceModels());
+      };
+      const saveSettings = async (update: VoiceSettingsUpdate) => {
+        const config = accepted(await daemon.request('config.get', { scope: 'global' })).values.voice;
+        const voice = applyVoiceSettingsUpdate(config, await voiceModels(), update);
+        accepted(await daemon.request('config.set', { scope: 'global', values: { voice } }));
       };
       let settings;
       try { settings = await loadSettings(); } catch (error) {
@@ -82,7 +87,7 @@ export async function runVoice(options: RunVoiceOptions): Promise<number> {
       signal.throwIfAborted();
       if (!engine) {
         const sessions = createVoiceSessions({ client: daemon });
-        const local = engine = createVoiceEngine({ settings, loadSettings, sessions, broker: createVoiceBroker(daemon),
+        const local = engine = createVoiceEngine({ settings, loadSettings, voiceModels, saveSettings, sessions, broker: createVoiceBroker(daemon),
           createPeer: createAudioPeer, keys: createVoiceKeys, ...(options.background ? { log } : {}) });
         try {
           control = await serveVoiceControl({ ...local, dispatch(command) {

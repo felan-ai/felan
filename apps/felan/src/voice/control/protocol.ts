@@ -2,6 +2,7 @@ import { statSync } from 'node:fs';
 import type { Socket } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { FELAN_VERSION } from '../../version.js';
+import { VOICE_LANGUAGES } from '@felan-ai/session-protocol';
 import type { VoiceCommand, VoiceSettings, VoiceStatus, VoiceUpdateDelivery } from '../contracts.js';
 
 const MAX_FRAME = 256 * 1024;
@@ -23,6 +24,26 @@ function optionalString(value: unknown): boolean {
   return value === undefined || typeof value === 'string';
 }
 
+const isLanguage = (value: unknown) => VOICE_LANGUAGES.some(language => language.id === value);
+const isUpdates = (value: unknown) => value === 'immediate' || value === 'after-you-speak';
+const strings = (value: unknown) => Array.isArray(value) && value.every(item => typeof item === 'string');
+
+function isSettingsUpdate(value: unknown): boolean {
+  return fields(value, 'model', 'voice', 'language', 'updates') && Object.keys(value).length > 0
+    && optionalString(value.model) && (value.voice === null || optionalString(value.voice))
+    && (value.language === undefined || value.language === null || isLanguage(value.language))
+    && (value.updates === undefined || isUpdates(value.updates));
+}
+
+function isChoices(value: unknown): boolean {
+  return fields(value, 'models', 'languages')
+    && Array.isArray(value.models) && value.models.every(model => fields(model, 'model', 'label', 'available', 'reason', 'voices', 'defaultVoice')
+      && typeof model.model === 'string' && typeof model.label === 'string' && typeof model.available === 'boolean'
+      && optionalString(model.reason) && strings(model.voices) && optionalString(model.defaultVoice))
+    && Array.isArray(value.languages) && value.languages.every(language => fields(language, 'id', 'label')
+      && isLanguage(language.id) && typeof language.label === 'string');
+}
+
 export function readHello(value: unknown): { build?: string } | undefined {
   if (!fields(value, 'type', 'protocol', 'build') || value.type !== 'hello' || value.protocol !== 1) return undefined;
   if (value.build === undefined) return {};
@@ -30,7 +51,7 @@ export function readHello(value: unknown): { build?: string } | undefined {
 }
 
 function isVoiceCommand(value: unknown): value is VoiceCommand {
-  if (!fields(value, 'type', 'action', 'session', 'focused')) return false;
+  if (!fields(value, 'type', 'action', 'session', 'focused', 'settings')) return false;
   switch (value.type) {
     case 'key':
       return fields(value, 'type', 'action')
@@ -39,6 +60,8 @@ function isVoiceCommand(value: unknown): value is VoiceCommand {
       return fields(value, 'type', 'session') && optionalString(value.session);
     case 'window':
       return fields(value, 'type', 'focused') && typeof value.focused === 'boolean';
+    case 'settings':
+      return fields(value, 'type', 'settings') && isSettingsUpdate(value.settings);
     case 'call.start':
     case 'call.end':
     case 'shutdown':
@@ -62,15 +85,17 @@ type WireVoiceStatus = Omit<VoiceStatus, 'settings'> & {
 };
 
 function isVoiceStatus(value: unknown): value is WireVoiceStatus {
-  return fields(value, 'phase', 'mode', 'micMuted', 'settings', 'focus', 'sessions', 'captions', 'notice', 'error')
+  return fields(value, 'phase', 'mode', 'micMuted', 'settings', 'choices', 'focus', 'sessions', 'captions', 'notice', 'error')
     && (value.phase === 'off' || value.phase === 'connecting' || value.phase === 'listening' || value.phase === 'speaking')
     && (value.mode === 'idle' || value.mode === 'push-to-talk' || value.mode === 'call')
     && typeof value.micMuted === 'boolean'
     && optionalString(value.focus) && optionalString(value.notice) && optionalString(value.error)
-    && (value.settings === undefined || (fields(value.settings, 'provider', 'model', 'key', 'voice', 'updates')
+    && (value.settings === undefined || (fields(value.settings, 'provider', 'model', 'key', 'voice', 'language', 'updates')
       && typeof value.settings.provider === 'string' && typeof value.settings.model === 'string'
       && typeof value.settings.key === 'string' && optionalString(value.settings.voice)
-      && (value.settings.updates === undefined || value.settings.updates === 'immediate' || value.settings.updates === 'after-you-speak')))
+      && (value.settings.language === undefined || isLanguage(value.settings.language))
+      && (value.settings.updates === undefined || isUpdates(value.settings.updates))))
+    && (value.choices === undefined || isChoices(value.choices))
     && Array.isArray(value.sessions) && value.sessions.every(session => fields(session, 'session', 'title', 'state', 'detail')
       && typeof session.session === 'string' && typeof session.title === 'string' && optionalString(session.detail)
       && (session.state === 'idle' || session.state === 'working' || session.state === 'waiting'))

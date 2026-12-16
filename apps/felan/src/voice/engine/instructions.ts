@@ -56,8 +56,13 @@ function quote(value: string, maxBytes: number): string {
   return JSON.stringify(prefix.slice(0, end));
 }
 
-export function callInstructions({ focus, sessions, conversation, focusContext }: {
+const callLanguageRule = (language: string) => `Always speak ${language}, even when the user or an update uses another language. Keep code identifiers and product names as they are.`;
+const routerLanguageRule = (language: string) => `Write your final reply in ${language}.`;
+
+export function callInstructions({ focus, sessions, conversation, focusContext, language }: {
   focus: string | undefined;
+  /** English name of the language the call must use; unset lets the model follow the user. */
+  language?: string;
   sessions: readonly VoiceSessionSummary[];
   conversation: readonly ConversationEntry[];
   focusContext?: VoiceFocusContext;
@@ -70,7 +75,7 @@ Focused session title: ${contextJson(title?.slice(0, 90) ?? null)}`;
     ? `\nLatest exchange in the focused session: ${contextJson({ ask: focusContext.ask, answer: focusContext.answer })}` : undefined;
   const history = conversation.filter(entry => entry.kind === 'action' || entry.kind === 'update').slice(-12).map(conversationLine);
   return fitInstructions(CALL_INSTRUCTIONS_BYTES, sessionSnapshot(sessions, false), history,
-    (snapshot, earlier, latest) => `${callRules}\n\n${background}${snapshot.length ? `\nSession overview: ${contextJson(snapshot)}` : ''}${latest ?? ''}${earlier}\n</felan_context>`,
+    (snapshot, earlier, latest) => `${callRules}${language ? `\n${callLanguageRule(language)}` : ''}\n\n${background}${snapshot.length ? `\nSession overview: ${contextJson(snapshot)}` : ''}${latest ?? ''}${earlier}\n</felan_context>`,
     exchange, 'Earlier Felan updates and actions:');
 }
 
@@ -82,10 +87,11 @@ export function initialItems(conversation: readonly ConversationEntry[]): VoiceI
   return items;
 }
 
-export function routerInstructions(focus: string | undefined, sessions: readonly VoiceSessionSummary[], conversation: readonly ConversationEntry[]): string {
+export function routerInstructions(focus: string | undefined, sessions: readonly VoiceSessionSummary[], conversation: readonly ConversationEntry[],
+  language?: string): string {
   const focused = contextJson(focus?.slice(0, 256) ?? null);
   return fitInstructions(32_767, sessionSnapshot(sessions, true), conversation.slice(-12).map(conversationLine),
-    (snapshot, earlier) => `${routerRules}\nFocused session ID: ${focused}\nSession snapshot: ${contextJson(snapshot)}${earlier}`);
+    (snapshot, earlier) => `${routerRules}${language ? `\n${routerLanguageRule(language)}` : ''}\nFocused session ID: ${focused}\nSession snapshot: ${contextJson(snapshot)}${earlier}`);
 }
 
 function sessionSnapshot(sessions: readonly VoiceSessionSummary[], ids: boolean) {

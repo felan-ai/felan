@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ConfigValuesSchema, LIMITS, OPERATION_CATALOG, ProtocolValidationError, parseClientEnvelope, parseOperationResult, parseSchema } from '../src/index.js';
+import { ConfigValuesSchema, LIMITS, OPERATION_CATALOG, ProtocolValidationError, parseClientEnvelope, parseOperationResult, parseSchema, VOICE_LANGUAGES } from '../src/index.js';
 import { commandParams, request, results } from './fixtures.js';
 
 const connect = commandParams['host.voice.connect'];
@@ -108,11 +108,14 @@ it('validates optional voice settings and restricts writes to global configurati
     expect(parseClientEnvelope(request('config.set', { scope: 'global', values: configured })).params).toEqual({ scope: 'global', values: configured });
     expect(parseOperationResult('config.get', { writable: true, values: configured })).toEqual({ writable: true, values: configured });
   }
+  for (const { id: language } of VOICE_LANGUAGES) {
+    expect(parseSchema(ConfigValuesSchema, { voice: { language } })).toEqual({ voice: { language } });
+  }
   for (const scope of ['session', 'project']) expect(() => parseClientEnvelope(request('config.set', { scope, values }))).toThrowError(/Voice uses global configuration/u);
   expect(() => parseClientEnvelope(request('sessions.create', { cwd: '/fixture', config: values }))).toThrowError(/Voice uses global configuration/u);
   for (const voice of [{ model: 'model' }, { model: '/model' }, { model: 'provider/' }, { model: 'provider//model' }, { model: ' provider/model' },
     { model: `provider/${'x'.repeat(LIMITS.idBytes * 2)}` }, { voice: '' }, { key: 'k'.repeat(33) },
-    { updates: 'later' }, { updates: null }, { updates: true }, { secret: 'synthetic' }]) {
+    { updates: 'later' }, { updates: null }, { updates: true }, { language: 'Bulgarian' }, { language: '' }, { language: null }, { secret: 'synthetic' }]) {
     expect(() => parseSchema(ConfigValuesSchema, { voice })).toThrowError(ProtocolValidationError);
   }
 });
