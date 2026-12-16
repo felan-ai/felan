@@ -183,39 +183,18 @@ async fn run_inner(
         }))
         .map_err(VoiceError)?;
     let themes = Rc::new(RefCell::new(themes));
-    let source: Rc<dyn Fn() -> Rc<Theme>> = Rc::new({
-        let themes = themes.clone();
-        move || themes.borrow().theme()
-    });
     let held = Rc::new(RefCell::new(VoiceInput::default()));
     let reporting = Rc::new(Cell::new(false));
-    let tui = Rc::new(RefCell::new(Tui::new_alternate(
-        FocusTerminal {
-            inner: crate::run::ThemedTerminal {
-                terminal: ProcessTerminal::new(),
-                theme: source,
-            },
-            engine: engine.clone(),
-            input: held.clone(),
-            reporting: reporting.clone(),
-        },
-        TuiOptions::default(),
-        AltScreenOptions {
-            mouse: false,
-            capabilities: Some(capabilities),
-            ..Default::default()
-        },
-    )));
     let quit = Arc::new(Notify::new());
-    let screen = component_handle(VoiceScreen {
-        engine: engine.clone(),
-        input: held.clone(),
-        theme: themes.clone(),
-        host: tui.borrow().host(),
-        quit: quit.clone(),
-    });
-    tui.borrow_mut().add_child(erase_component(&screen));
-    tui.borrow_mut().set_focus(Some(erase_component(&screen)));
+    let tui = Rc::new(RefCell::new(voice_tui(
+        ProcessTerminal::new(),
+        engine.clone(),
+        themes.clone(),
+        held.clone(),
+        reporting.clone(),
+        quit.clone(),
+        capabilities,
+    )));
     let changed = Arc::new(Notify::new());
     let subscription = engine.on_status(Arc::new({
         let changed = changed.clone();
@@ -223,13 +202,7 @@ async fn run_inner(
     }));
     let input = UnixInput::open().map_err(error)?;
     let result = async {
-        tui.borrow_mut().start().map_err(error)?;
-        reporting.set(true);
-        engine.dispatch(VoiceCommand::Window { focused: true });
-        tui.borrow_mut()
-            .terminal_mut()
-            .write(ENABLE_FOCUS_REPORTING)
-            .map_err(error)?;
+        start_terminal(&mut tui.borrow_mut(), engine.as_ref(), &reporting).map_err(error)?;
         let theme_host = tui.borrow().host();
         tui.borrow_mut().on_terminal_color_scheme_change({
             let themes = themes.clone();
@@ -260,59 +233,196 @@ async fn run_inner(
             engine.dispatch(command);
         }
         let mut break_colors = false;
-        drive_unix_with_prepare(tui.clone(), input, || (), async {
-            loop {
-                tokio::select! {
-                    _ = quit.notified() => break,
-                    _ = cancel.cancelled() => break,
-                    value = &mut colors, if !break_colors => {
-                        if let Ok(value) = value { apply_colors(value); }
-                        break_colors = true;
-                    },
-                    _ = changed.notified() => tui.borrow().request_render(),
+        drive_voice(
+            tui.clone(),
+            input,
+            engine.clone(),
+            held.clone(),
+            reporting.clone(),
+            cancel.clone(),
+            async {
+                loop {
+                    tokio::select! {
+                        _ = quit.notified() => break,
+                        _ = cancel.cancelled() => break,
+                        value = &mut colors, if !break_colors => {
+                            if let Ok(value) = value { apply_colors(value); }
+                            break_colors = true;
+                        },
+                        _ = changed.notified() => tui.borrow().request_render(),
+                    }
                 }
-            }
-        })
+            },
+        )
         .await
         .map_err(error)?;
         Ok(())
     }
     .await;
-    held.borrow_mut().quitting = true;
-    let cleanup = tui.borrow_mut().stop(false).map_err(error);
+    let cleanup =
+        stop_terminal(&mut tui.borrow_mut(), engine.as_ref(), &held, &reporting).map_err(error);
     drop(subscription);
     result?;
     cleanup
 }
 
-struct FocusTerminal {
-    inner: crate::run::ThemedTerminal,
+async fn drive_voice(
+    tui: Rc<RefCell<Tui>>,
+    input: impl tokio::io::AsyncRead + Unpin,
+    engine: Arc<dyn VoiceEngineHandle>,
+    held: Rc<RefCell<VoiceInput>>,
+    reporting: Rc<Cell<bool>>,
+    cancel: Cancellation,
+    application: impl std::future::Future<Output = ()>,
+) -> std::io::Result<()> {
+    let cleanup_error = RefCell::new(None);
+    let result = drive_unix_with_prepare(
+        tui.clone(),
+        input,
+        || {
+            if held.borrow().quitting || cancel.is_cancelled() {
+                // Quit resolves before a pending JavaScript draw timer can run.
+                if let Err(error) =
+                    stop_terminal(&mut tui.borrow_mut(), engine.as_ref(), &held, &reporting)
+                {
+                    *cleanup_error.borrow_mut() = Some(error);
+                }
+            }
+        },
+        application,
+    )
+    .await;
+    let cleanup = stop_terminal(&mut tui.borrow_mut(), engine.as_ref(), &held, &reporting);
+    result?;
+    if let Some(error) = cleanup_error.into_inner() {
+        return Err(error);
+    }
+    cleanup
+}
+
+fn voice_tui(
+    terminal: impl Terminal + 'static,
+    engine: Arc<dyn VoiceEngineHandle>,
+    themes: Rc<RefCell<ClientThemes>>,
+    input: Rc<RefCell<VoiceInput>>,
+    reporting: Rc<Cell<bool>>,
+    quit: Arc<Notify>,
+    capabilities: felan_tui_core::terminal_image::TerminalCapabilities,
+) -> Tui {
+    let mut tui = Tui::new_alternate(
+        FocusTerminal {
+            inner: terminal,
+            theme: Rc::new({
+                let themes = themes.clone();
+                move || themes.borrow().theme()
+            }),
+            engine: engine.clone(),
+            input: input.clone(),
+            reporting,
+        },
+        TuiOptions::default(),
+        AltScreenOptions {
+            mouse: false,
+            capabilities: Some(capabilities),
+            ..Default::default()
+        },
+    );
+    let screen = component_handle(VoiceScreen {
+        engine,
+        input,
+        theme: themes,
+        host: tui.host(),
+        quit,
+    });
+    tui.add_child(erase_component(&screen));
+    tui.set_focus(Some(erase_component(&screen)));
+    tui
+}
+
+fn start_terminal(
+    tui: &mut Tui,
+    engine: &dyn VoiceEngineHandle,
+    reporting: &Cell<bool>,
+) -> std::io::Result<()> {
+    tui.start()?;
+    reporting.set(true);
+    engine.dispatch(VoiceCommand::Window { focused: true });
+    tui.terminal_mut().write(ENABLE_FOCUS_REPORTING)
+}
+
+fn finish_focus(
+    engine: &dyn VoiceEngineHandle,
+    input: &RefCell<VoiceInput>,
+    reporting: &Cell<bool>,
+    disable: impl FnOnce() -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    input.borrow_mut().quitting = true;
+    if let Some(command) = input.borrow_mut().release() {
+        engine.dispatch(command);
+    }
+    if reporting.replace(false) {
+        let result = disable();
+        engine.dispatch(VoiceCommand::Window { focused: false });
+        result
+    } else {
+        Ok(())
+    }
+}
+
+fn stop_terminal(
+    tui: &mut Tui,
+    engine: &dyn VoiceEngineHandle,
+    input: &RefCell<VoiceInput>,
+    reporting: &Cell<bool>,
+) -> std::io::Result<()> {
+    let focus = finish_focus(engine, input, reporting, || {
+        tui.terminal_mut().write(DISABLE_FOCUS_REPORTING)
+    });
+    let stop = if tui.is_running() {
+        tui.stop(false)
+    } else {
+        Ok(())
+    };
+    focus.and(stop)
+}
+
+struct FocusTerminal<T> {
+    inner: T,
+    theme: Rc<dyn Fn() -> Rc<Theme>>,
     engine: Arc<dyn VoiceEngineHandle>,
     input: Rc<RefCell<VoiceInput>>,
     reporting: Rc<Cell<bool>>,
 }
-impl Terminal for FocusTerminal {
+impl<T: Terminal> Terminal for FocusTerminal<T> {
     fn start(&mut self) -> std::io::Result<()> {
         self.inner.start()
     }
     fn stop(&mut self) -> std::io::Result<()> {
-        self.input.borrow_mut().quitting = true;
-        if let Some(command) = self.input.borrow_mut().release() {
-            self.engine.dispatch(command);
-        }
-        let focus = if self.reporting.replace(false) {
-            let result = self.inner.write(DISABLE_FOCUS_REPORTING);
-            self.engine
-                .dispatch(VoiceCommand::Window { focused: false });
-            result
-        } else {
-            Ok(())
-        };
+        let focus = finish_focus(self.engine.as_ref(), &self.input, &self.reporting, || {
+            self.inner.write(DISABLE_FOCUS_REPORTING)
+        });
         let stop = self.inner.stop();
-        focus.and(stop)
+        let reset = self.inner.write("\x1b[0m");
+        focus.and(stop).and(reset)
     }
     fn write(&mut self, data: &str) -> std::io::Result<()> {
-        self.inner.write(data)
+        if data == "\x1b[?2031l" {
+            // The input driver can stop the screen before the application returns.
+            finish_focus(self.engine.as_ref(), &self.input, &self.reporting, || {
+                self.inner.write(DISABLE_FOCUS_REPORTING)
+            })?;
+        }
+        if data == ENABLE_FOCUS_REPORTING || data == DISABLE_FOCUS_REPORTING {
+            self.inner.write(data)
+        } else {
+            self.inner.write(&(self.theme)().terminal_write(data))
+        }
+    }
+    fn hide_cursor(&mut self) -> std::io::Result<()> {
+        self.inner.hide_cursor()
+    }
+    fn show_cursor(&mut self) -> std::io::Result<()> {
+        self.inner.show_cursor()
     }
     fn columns(&self) -> usize {
         self.inner.columns()
@@ -347,3 +457,7 @@ impl Terminal for FocusTerminal {
         self.inner.service_timeout(now)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/voice_terminal_writes/mod.rs"]
+mod tests;

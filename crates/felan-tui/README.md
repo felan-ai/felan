@@ -78,15 +78,26 @@ node crates/felan-tui/tests/voice-input-record.mjs
 node crates/felan-tui/tests/terminal-voice-record.mjs
 ```
 
-Rust replays the rendered lines, input commands and adapter cases without Node. The input recorder also retains terminal writes, but those full writes are not replayed. Ten recorded setup-dialog paths do not yet have adapter replay tests.
+Rust replays the rendered lines, input commands and all 83 recorded terminal-voice cases without Node. `original_complete_terminal_writes` also compares every write of all 28 standalone-terminal scripts, including theme escapes, focus reporting, redraws and exit. It forces draws at the same startup and status-update barriers as the original recorder. It runs through the production input driver and does not wait for a draw timer. Both recorder and replay use a synthetic raw terminal whose startup, shutdown and cursor methods are no-ops. These recordings do not check raw PTY negotiation.
+
+The ten setup replays use real dialogs with scripted keys and a mock request transport. They compare dialog titles, choice order, defaults, retry input, configuration requests, notices, status and cleanup. The setup recordings use Linux. On macOS, the shortcut replay retains the native Right Option choice and checks the recorded function-key choices without the Linux default label.
+
+Check that the original still reproduces both recordings without replacing them:
 
 ```sh
-export CARGO_TARGET_DIR=/tmp/felan-rust-target/vo8 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_NET_OFFLINE=true CARGO=/opt/homebrew/bin/cargo
+node crates/felan-tui/tests/voice-input-record.mjs --check
+node crates/felan-tui/tests/terminal-voice-record.mjs --check
+```
+
+```sh
+export CARGO_TARGET_DIR=/tmp/felan-rust-target/vo8b CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_NET_OFFLINE=true CARGO=/opt/homebrew/bin/cargo
 cargo-fmt fmt -p felan-tui -- --check
 cargo-clippy clippy --locked -p felan-tui --all-targets -- -D warnings
 /opt/homebrew/bin/cargo nextest run --locked -p felan-tui --no-fail-fast --test-threads 2
-export FELAN_COMPARE_SLOT=7 FELAN_TUI_RUST_CLIENT=/tmp/felan-rust-target/vo8/release/felan FELAN_TUI_RUST_DAEMON=self
+/opt/homebrew/bin/cargo build --locked --release -p felan-cli -p felan-daemon-bin
+export FELAN_COMPARE_SLOT=7 FELAN_TUI_RUST_CLIENT=/tmp/felan-rust-target/vo8b/release/felan FELAN_TUI_RUST_DAEMON=/tmp/felan-rust-target/vo8b/release/felan-daemon
 node migration/tools/tui-compare/run.mjs --clients ts,rust --pair ts,ts --scenario v21-voice-setup-without-login
+node migration/tools/tui-compare/run.mjs --clients ts,rust --pair ts,rust --scenario v21-voice-setup-without-login
 ```
 
 That scenario opens and cancels setup without a speech-service login. It never starts an owner. Check `/bin/ps` after each run before removing its fixture artifacts.

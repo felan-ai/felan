@@ -8,6 +8,7 @@ use felan_tui::{
     interactions::LocalDialogs,
     voice::{TerminalVoice, parse_voice_key, parse_voice_key_for, status_segment},
 };
+use felan_tui_core::{ComponentHandle, utils::strip_terminal_sequences};
 use felan_tui_dialogs::{dialogs::TuiDialogs, keybindings::create_client_keybindings};
 use felan_tui_screen::{Terminal, Tui};
 use felan_tui_view::theme::{ThemeOptions, default_client_theme};
@@ -21,7 +22,7 @@ use felan_voice_runtime::{
 };
 use serde_json::{Value, json};
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     fs::File,
     future::Future,
     io,
@@ -299,6 +300,7 @@ impl Fixture {
                 let result = match op {
                     "config.get" => json!({"writable":true,"values":{"voice":config}}),
                     "host.voice.models" => json!({"models":models}),
+                    "config.set" => json!({}),
                     "detach" => json!({}),
                     _ => panic!("unexpected request {request}"),
                 };
@@ -336,6 +338,250 @@ impl Fixture {
         let _ = self.daemon.await;
         self.controller.client.close().await;
     }
+}
+
+fn dialog_lines(component: &ComponentHandle) -> Vec<String> {
+    component
+        .borrow_mut()
+        .render(512)
+        .iter()
+        .map(|line| strip_terminal_sequences(line).trim().to_owned())
+        .collect()
+}
+
+fn selected_label(component: &ComponentHandle) -> String {
+    dialog_lines(component)
+        .iter()
+        .find_map(|line| line.strip_prefix("→ ").map(str::to_owned))
+        .unwrap_or_else(|| panic!("no selected item in {:?}", dialog_lines(component)))
+}
+
+fn dialog_input(dialogs: &LocalDialogs, data: &str) {
+    dialogs.tui.borrow_mut().handle_terminal_input(data);
+    dialogs
+        .dialogs
+        .borrow_mut()
+        .reconcile(&mut dialogs.tui.borrow_mut());
+}
+
+fn replay_selection(
+    dialogs: &LocalDialogs,
+    component: &ComponentHandle,
+    call: &Value,
+    value: &Value,
+) {
+    let title = call[1].as_str().unwrap();
+    let choices = call[2].as_array().unwrap();
+    let initial = choices
+        .iter()
+        .position(|choice| choice["value"] == call[3]["initialValue"])
+        .unwrap_or(0);
+    let native_option = cfg!(target_os = "macos") && title == "Voice key (felan voice)";
+    let count = choices.len() + usize::from(native_option);
+    let first = selected_label(component);
+    let mut index = initial;
+    if native_option {
+        // The recordings use Linux. Keep the native extra key and check the recorded keys after it.
+        assert_eq!(initial, 0);
+        dialog_input(dialogs, "\x1b[B");
+        index += 1;
+    }
+    for offset in 0..choices.len() {
+        let choice = &choices[(initial + offset) % choices.len()];
+        let label = choice["label"].as_str().unwrap();
+        let label = if native_option {
+            label.strip_suffix(" (default)").unwrap_or(label)
+        } else {
+            label
+        };
+        assert_eq!(selected_label(component), label, "{title} choice {offset}");
+        if let Some(description) = choice["description"].as_str() {
+            assert!(
+                dialog_lines(component)
+                    .iter()
+                    .any(|line| line == description)
+            );
+        }
+        dialog_input(dialogs, "\x1b[B");
+        index = (index + 1) % count;
+    }
+    assert_eq!(selected_label(component), first, "{title} default and wrap");
+    if value.is_null() {
+        dialog_input(dialogs, "\x1b");
+    } else {
+        let target = choices
+            .iter()
+            .position(|choice| choice["value"] == *value)
+            .unwrap()
+            + usize::from(native_option);
+        for _ in 0..(target + count - index) % count {
+            dialog_input(dialogs, "\x1b[B");
+        }
+        dialog_input(dialogs, "\r");
+    }
+}
+
+async fn replay_setup(name: &str) {
+    LocalSet::new()
+        .run_until(async {
+            tokio::time::timeout(Duration::from_secs(30), async {
+                let case = recordings()
+                    .into_iter()
+                    .find(|case| case["name"] == name)
+                    .unwrap();
+                let script = &case["input"];
+                let expected = case["expected"]["calls"].as_array().unwrap();
+                let fixture = Fixture::new(script).await;
+                let engine = Engine::new(&script["connected"]);
+                let server = if script["connected"].is_object() {
+                    Some(serve_control(engine.clone(), &fixture.target).await.unwrap())
+                } else {
+                    None
+                };
+                let (mounted, mut dialogs) = mpsc::unbounded_channel();
+                fixture.dialogs.dialogs.borrow_mut().set_inline(
+                    Box::new(move |tui, component| {
+                        tui.add_child(component.clone());
+                        tui.set_focus(Some(component.clone()));
+                        mounted.send(component.clone()).unwrap();
+                        Ok(Box::new(move |tui| {
+                            tui.remove_child(&component);
+                            tui.set_focus(None);
+                            Ok(())
+                        }))
+                    }),
+                    None,
+                );
+                let launcher = Arc::new(NoLaunch(AtomicUsize::new(0)));
+                let renders = Rc::new(Cell::new(0));
+                let rendered = renders.clone();
+                let voice = TerminalVoice::new(
+                    fixture.controller.clone(),
+                    fixture.target.clone(),
+                    launcher.clone(),
+                    Rc::new(move || rendered.set(rendered.get() + 1)),
+                );
+                assert!(fixture.calls.lock().unwrap().is_empty());
+                if let Some(server) = &server {
+                    assert_eq!(server.clients(), 0, "{name} eagerly connected");
+                }
+                let driver = async {
+                    let mut selections = script["selections"]
+                        .as_array()
+                        .unwrap()
+                        .iter();
+                    let mut inputs = script["inputs"].as_array().into_iter().flatten();
+                    let mut count = 0;
+                    for call in expected.iter().filter(|call| {
+                        matches!(call[0].as_str(), Some("select" | "input" | "confirm"))
+                    }) {
+                        let component = dialogs.recv().await.unwrap();
+                        let lines = dialog_lines(&component);
+                        assert!(
+                            lines.iter().any(|line| line == call[1].as_str().unwrap()),
+                            "{name} dialog title: {lines:?}"
+                        );
+                        match call[0].as_str().unwrap() {
+                            "select" => replay_selection(
+                                &fixture.dialogs,
+                                &component,
+                                call,
+                                selections.next().unwrap_or(&Value::Null),
+                            ),
+                            "input" => {
+                                let initial = call[2].as_str().unwrap();
+                                let text = if initial.is_empty() {
+                                    call[3]["placeholder"].as_str().unwrap()
+                                } else {
+                                    initial
+                                };
+                                assert!(
+                                    lines.iter().any(|line| line.contains(text)),
+                                    "{name} input default or placeholder: {lines:?}"
+                                );
+                                if let Some(value) = inputs.next() {
+                                    dialog_input(&fixture.dialogs, "\x15");
+                                    dialog_input(
+                                        &fixture.dialogs,
+                                        &format!("\x1b[200~{}\x1b[201~", value.as_str().unwrap()),
+                                    );
+                                    dialog_input(&fixture.dialogs, "\r");
+                                } else {
+                                    dialog_input(&fixture.dialogs, "\x1b");
+                                }
+                            }
+                            "confirm" => {
+                                assert!(lines.iter().any(|line| line == call[2].as_str().unwrap()));
+                                if script["confirm"] == true {
+                                    dialog_input(&fixture.dialogs, "\x1b[B");
+                                    dialog_input(&fixture.dialogs, "\r");
+                                } else {
+                                    dialog_input(&fixture.dialogs, "\x1b");
+                                }
+                            }
+                            _ => unreachable!(),
+                        }
+                        assert!(!fixture.dialogs.dialogs.borrow().open(), "{name} dialog cleanup");
+                        count += 1;
+                    }
+                    count
+                };
+                let (accepted, dialog_count) = tokio::join!(
+                    voice.submit(fixture.dialogs.clone(), "setup"),
+                    driver,
+                );
+                assert_eq!(json!(accepted), case["expected"]["accepted"], "{name} accepted");
+                assert_eq!(json!(voice.status_text()), case["expected"]["statusText"], "{name} status");
+                assert!(dialogs.try_recv().is_err(), "{name} unexpected dialog");
+                assert!(!fixture.dialogs.dialogs.borrow().open());
+                let requests: Vec<_> = expected.iter().filter(|call| call[0] == "perform").cloned().collect();
+                assert_eq!(*fixture.calls.lock().unwrap(), requests, "{name} requests");
+                let notices: Vec<_> = expected.iter().filter(|call| call[0] == "notice").map(|call| call[1].as_str().unwrap()).collect();
+                fixture.controller.with_transcript(|_, notes, _| {
+                    assert_eq!(notes.iter().map(|note| note.text.as_str()).collect::<Vec<_>>(), notices, "{name} notices");
+                });
+                assert_eq!(renders.get(), expected.iter().filter(|call| call[0] == "render").count(), "{name} renders");
+                voice.close().await;
+                assert_eq!(voice.status_text(), "", "{name} status cleanup");
+                if let Some(server) = server {
+                    assert_eq!(expected.iter().filter(|call| call[0] == "close").count(), 1);
+                    let mut clients = server.subscribe_clients();
+                    clients.wait_for(|count| *count == 0).await.unwrap();
+                    assert_eq!(engine.closes.load(Ordering::SeqCst), 0, "{name} ended the independent engine");
+                    server.close().await.unwrap();
+                }
+                let commands: Vec<_> = expected.iter().filter(|call| call[0] == "dispatch").map(|call| call[1].clone()).collect();
+                assert_eq!(*engine.commands.lock().unwrap(), commands, "{name} dispatch and cleanup");
+                assert_eq!(launcher.0.load(Ordering::SeqCst), 0, "{name} launched an owner");
+                fixture.close().await;
+                println!("{name} matched requests, notices, {dialog_count} dialogs, status, dispatch and cleanup");
+            })
+            .await
+            .unwrap_or_else(|_| panic!("{name} setup replay timed out"));
+        })
+        .await;
+}
+
+macro_rules! setup_replays {
+    ($($test:ident => $name:literal),+ $(,)?) => {
+        $(#[tokio::test]
+        async fn $test() {
+            replay_setup($name).await;
+        })+
+    };
+}
+
+setup_replays! {
+    original_terminal_voice_setup_defaults => "setup-defaults",
+    original_terminal_voice_setup_custom_invalid => "setup-custom-invalid",
+    original_terminal_voice_setup_next_call => "setup-next-call",
+    original_terminal_voice_setup_cancel_next_call => "setup-cancel-next-call",
+    original_terminal_voice_cancel_model => "cancel-0",
+    original_terminal_voice_cancel_voice => "cancel-1",
+    original_terminal_voice_cancel_language => "cancel-2",
+    original_terminal_voice_cancel_key => "cancel-3",
+    original_terminal_voice_cancel_custom => "cancel-4",
+    original_terminal_voice_cancel_updates => "cancel-5",
 }
 
 #[tokio::test]

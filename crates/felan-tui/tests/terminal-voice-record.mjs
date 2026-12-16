@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdtemp, rm } from 'node:fs/promises';
 import { registerHooks } from 'node:module';
 
@@ -86,8 +87,14 @@ try {
     await voice.close();
     cases.push({ kind: 'adapter', name: script.name, input: script, expected: { accepted, statusText, calls } });
   }
-  await writeFile(new URL('terminal-voice-cases.json', import.meta.url), JSON.stringify(cases, null, 2) + '\n');
-  console.log(`${cases.length} original terminal voice cases recorded`);
+  const output = new URL('terminal-voice-cases.json', import.meta.url);
+  if (process.argv.includes('--check')) {
+    assert.deepEqual(cases, JSON.parse(await readFile(output, 'utf8')));
+    console.log(`${cases.length} original terminal voice cases checked`);
+  } else {
+    await writeFile(output, JSON.stringify(cases, null, 2) + '\n');
+    console.log(`${cases.length} original terminal voice cases recorded`);
+  }
 } finally {
   hooks.deregister();
   Object.defineProperty(process, 'platform', { value: platform });

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
@@ -180,8 +180,13 @@ try {
     }
   }
   const output = resolve(root, 'crates/felan-tui/tests/voice-input-cases.json');
-  await writeFile(output, JSON.stringify(records) + '\n');
-  console.log(`Recorded ${records.length} original voice input cases in ${output}`);
+  if (process.argv.includes('--check')) {
+    assert.deepEqual(records, JSON.parse(await readFile(output, 'utf8')));
+    console.log(`Checked ${records.length} original voice input cases against ${output}`);
+  } else {
+    await writeFile(output, JSON.stringify(records) + '\n');
+    console.log(`Recorded ${records.length} original voice input cases in ${output}`);
+  }
   for (const group of [...new Set(records.map(record => record.group))]) {
     console.log(`${group}: ${records.filter(record => record.group === group).length}`);
   }
