@@ -151,7 +151,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/session-protocol
       '@felan-ai/voice':
-        specifier: workspace:0.1.0
+        specifier: workspace:0.1.1
         version: link:../../packages/voice
       '@modelcontextprotocol/client':
         specifier: 2.3.1

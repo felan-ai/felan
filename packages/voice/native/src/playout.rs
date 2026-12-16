@@ -4,11 +4,14 @@ use std::time::Duration;
 use bytes::Bytes;
 use tokio::time::Instant;
 
-const START_PACKETS: usize = 3;
+// On Linux, six intervals of 20 ms Opus cover the observed 110 ms delivery stalls.
+const START_PACKETS: usize = if cfg!(target_os = "linux") { 7 } else { 3 };
 // Retain the reorder warmup, but never strand a short utterance or resumed tail.
-const MAX_BUFFERING_WAIT: Duration = Duration::from_millis(60);
+const MAX_BUFFERING_WAIT: Duration =
+    Duration::from_millis(if cfg!(target_os = "linux") { 120 } else { 60 });
 const MAX_SEQUENCE_DISTANCE: usize = 6;
-const MAX_PENDING_PACKETS: usize = MAX_SEQUENCE_DISTANCE + 1;
+// Allow two batches plus the packet due on the next decode tick.
+const MAX_PENDING_PACKETS: usize = 2 * START_PACKETS + 1;
 
 #[derive(Debug, PartialEq)]
 pub enum PlayoutFrame {
@@ -77,7 +80,11 @@ impl PacketPlayout {
                 return;
             }
             self.expected = Some(extended);
-        } else if extended - expected > MAX_SEQUENCE_DISTANCE as i64 {
+        } else if delta >= MAX_PENDING_PACKETS as i64
+            || delta > (MAX_SEQUENCE_DISTANCE + self.pending.len()) as i64
+        {
+            // Buffered packets are not missing. Resync on a genuine gap or
+            // when the bounded queue cannot accommodate the incoming packet.
             self.pending.clear();
             self.expected = Some(extended);
             self.playing = false;
@@ -156,6 +163,62 @@ impl PacketPlayout {
 mod tests {
     use super::*;
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn plays_through_a_delivery_stall_and_the_following_burst() {
+        let mut playout = PacketPlayout::new();
+        let packet = |sequence: u8| Bytes::copy_from_slice(&[sequence]);
+        // One 20 ms packet per tick. Six ticks of speech must remain after
+        // the first decode, even if the network delivers nothing until then.
+        for sequence in 0..6 {
+            playout.push(sequence.into(), packet(sequence));
+            assert!(!playout.ready());
+        }
+        playout.push(6, packet(6));
+        assert!(playout.ready());
+        for sequence in 0..6 {
+            assert_eq!(playout.next(), PlayoutFrame::Packet(packet(sequence)));
+        }
+        // The receive loop can drain a whole burst before the next decode.
+        for sequence in 7..14 {
+            playout.push(sequence.into(), packet(sequence));
+        }
+        for sequence in 6..14 {
+            assert_eq!(playout.next(), PlayoutFrame::Packet(packet(sequence)));
+        }
+        assert_eq!(playout.next(), PlayoutFrame::Buffering);
+    }
+
+    #[test]
+    fn a_short_tail_plays_at_the_buffering_deadline() {
+        let mut playout = PacketPlayout::new();
+        playout.push(10, Bytes::from_static(b"tail"));
+        let since = playout.buffering_since.unwrap();
+        let wait = playout.buffering_deadline().unwrap() - since;
+        let limit_ms = if cfg!(target_os = "linux") { 120 } else { 60 };
+        assert_eq!(wait, Duration::from_millis(limit_ms));
+        playout.buffering_since = Some(Instant::now() - wait);
+        assert_eq!(
+            playout.next(),
+            PlayoutFrame::Packet(Bytes::from_static(b"tail"))
+        );
+    }
+
+    #[test]
+    fn resyncs_on_seven_missing_packets_or_a_full_window() {
+        let window = if cfg!(target_os = "linux") { 15 } else { 7 };
+        for (queued, next) in [(1, 8), (window, window)] {
+            let mut playout = PacketPlayout::new();
+            for sequence in 0..queued {
+                playout.push(sequence, Bytes::from_static(b"old"));
+            }
+            playout.push(next, Bytes::from_static(b"new"));
+            assert!(!playout.ready());
+            assert_eq!(playout.expected, Some(i64::from(next)));
+            assert_eq!(playout.pending.len(), 1);
+        }
+    }
+
     #[test]
     fn reorders_within_the_window_and_across_sequence_wrap() {
         let mut playout = PacketPlayout::new();
@@ -163,12 +226,18 @@ mod tests {
         assert!(playout.buffering_deadline().is_some());
         playout.push(1, Bytes::from_static(b"c"));
         playout.push(0, Bytes::from_static(b"b"));
+        for index in 3..START_PACKETS {
+            playout.push((index - 1) as u16, Bytes::new());
+        }
         assert!(playout.ready());
         for expected in [b"a", b"b", b"c"] {
             assert_eq!(
                 playout.next(),
                 PlayoutFrame::Packet(Bytes::from_static(expected))
             );
+        }
+        for _ in 3..START_PACKETS {
+            assert_eq!(playout.next(), PlayoutFrame::Packet(Bytes::new()));
         }
         assert_eq!(playout.next(), PlayoutFrame::Buffering);
     }
