@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 173 |
 | Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 71 |
+| Defects of comparison tools, fixtures and recordings | 73 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -56,9 +56,9 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-tui-view` | 2 | 0 | 0 |
 | `linux-check` | 0 | 0 | 3 |
 | `packaging` | 0 | 0 | 2 |
-| `perf-compare` | 0 | 0 | 6 |
+| `perf-compare` | 0 | 0 | 7 |
 | `session-compare` | 0 | 0 | 29 |
-| `store-copy` | 0 | 0 | 2 |
+| `store-copy` | 0 | 0 | 3 |
 | `tui-compare` | 0 | 0 | 11 |
 
 ## Defects of the Rust port
@@ -2866,6 +2866,28 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | Each 25 ms flush publishes completed messages before pending tool updates, and a tool result that arrives before the first flush replaces the running update. The stub tools answered at once, so the order depended on the speed of the machine. |
 | Fix | The stub tools wait 100 ms before they answer, and the replies of the turn boundaries wait 100 ms, as `migration/AGENTS.md` asks. Recorded again from the original. |
 | Held by | The session comparison of the host `k8` on macOS, and the Linux check of that host. |
+
+### C-063 The store check counted two declared differences and a generated identifier as differences
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-13, by the first run of the store check with both builds after the second sync: 4,538 of 38,916 views differed, 3,068 of them in one field of one tool. |
+| Where | `migration/tools/store-copy/canonical.mjs`, `compare.mjs` |
+| Symptom | Three texts that cannot be equal were compared as they are: the place of the codemode documentation in the tool's description (I-030; the session comparison holds `<codemode-docs>` there), the source of the llama.cpp command (ADR-037, declared as `llama-command-source`), and the run that a notice of the memory worker names, which each daemon generates. They hid every other difference of 2,309 views. |
+| Cause | The tool had no rule for a declared difference. The codemode pointer was not seen before because the earlier runs compared against a pass of the original from before the merge. |
+| Fix | `fff33c29`: a text that one of three rules brings to the same form on both sides is equal, and the report counts the views that differ only there. `--current-tool` applies a rule to the kept records of a finished run, `--show` prints one difference of each kind, and `--at` a whole value. |
+| Held by | The test `an explained difference is not one, and nothing else in those texts is excused`. |
+
+### C-064 The performance fixture charged a daemon for the first start of a new file
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-13, by the unit PF8, after the whole verification reported that creating a session on the packaged host had gone from 39 to 179 ms in the Rust daemon and from 93 to 259 ms in the original. |
+| Where | `migration/tools/perf-compare/isolation.mjs` |
+| Symptom | `packaged/sessions.create.wall` held about 130 ms that no daemon spends on a user's machine. |
+| Cause | Since the second sync every fixture gets new stand-ins for `claude` and `agy`, and both builds start `claude --version` when a session starts. macOS examines an executable the first time it runs: the stand-in's first start took 127 ms in a trace and 3 ms after that, and its body under 0.2 ms. |
+| Fix | `fc80a2f6`: the fixture runs each stand-in once before a daemon starts. With that the first session of a daemon takes 96 ms in the original and 40 ms in the Rust daemon, as before the merge, and a second one 50 and 23 to 27 ms. |
+| Held by | `migration/tools/perf-compare/session-create.mjs`, which measures a first and a second session and reports a program that is started again. |
 
 ### C-065 The scoped file menu scenario waited for text that the previous menu also showed
 
