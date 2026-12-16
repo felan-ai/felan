@@ -91,6 +91,7 @@ mod voice {
         mode: std::sync::atomic::AtomicUsize,
         calls: Mutex<Vec<felan_models::CancellationToken>>,
         entered: tokio::sync::Notify,
+        release: CancellationToken,
     }
     impl VoicePort {
         async fn enter(&self, signal: &felan_models::CancellationToken) -> Result<()> {
@@ -104,6 +105,12 @@ mod voice {
                 3 => {
                     signal.cancelled().await;
                     Err(reject("unavailable"))
+                }
+                4 => {
+                    tokio::select! {
+                        _ = signal.cancelled() => Err(reject("unavailable")),
+                        _ = self.release.cancelled() => Ok(()),
+                    }
                 }
                 _ => Ok(()),
             }
@@ -221,6 +228,51 @@ mod voice {
             _ => json!({}),
         };
         json!({"v":1,"id":"019b0000-0000-7000-8000-000000000001","op":op,"params":params})
+    }
+    #[tokio::test]
+    async fn flooded_voice_requests_reject_capacity_without_closing_connection() {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
+        let Some(fixture) = isolated(
+            "server::local::tests::voice::flooded_voice_requests_reject_capacity_without_closing_connection",
+        ) else { return; };
+        let (daemon, original) = start(&fixture).await;
+        let voice = Arc::new(VoicePort::default());
+        voice.mode.store(4, Ordering::Release);
+        let server = mirror(&original, Some(voice.clone())).await;
+        let (mut client, task) = connect(server.clone(), &daemon).await;
+        assert_eq!(request(&mut client, &hello(&server)).await["outcome"], "accepted");
+        let count = limits::INFLIGHT_REQUESTS + 2;
+        let mut frames = Vec::new();
+        for id in 0..count {
+            let mut input = voice_request("host.voice.connect");
+            input["id"] = format!("019b0000-0000-7000-8000-{id:012}").into();
+            frames.extend(felan_protocol::encode_frame(&input).unwrap());
+        }
+        client.write_all(&frames).await.unwrap();
+        for id in limits::INFLIGHT_REQUESTS - 1..count {
+            let mut line = String::new();
+            timeout(Duration::from_secs(10), client.read_line(&mut line)).await.unwrap().unwrap();
+            let response = felan_json::parse(&line).unwrap();
+            assert_eq!(response["re"], format!("019b0000-0000-7000-8000-{id:012}"));
+            assert_eq!(response, crate::admission::failure(
+                &format!("019b0000-0000-7000-8000-{id:012}"), &reject("request_capacity"),
+            ));
+        }
+        assert_eq!(voice.calls.lock().unwrap().len(), limits::INFLIGHT_REQUESTS - 1);
+        voice.release.cancel();
+        let mut answered = std::collections::HashSet::new();
+        for _ in 0..limits::INFLIGHT_REQUESTS - 1 {
+            let mut line = String::new();
+            timeout(Duration::from_secs(10), client.read_line(&mut line)).await.unwrap().unwrap();
+            let response = felan_json::parse(&line).unwrap();
+            assert_eq!(response["outcome"], "accepted", "{response}");
+            assert!(answered.insert(response["re"].as_str().unwrap().to_owned()));
+        }
+        assert_eq!(request(&mut client, &voice_request("host.voice.models")).await["outcome"], "accepted");
+        drop(client);
+        timeout(Duration::from_secs(10), task).await.unwrap().unwrap();
+        assert_eq!(daemon.request_stop().await.unwrap()["outcome"], "accepted");
+        timeout(Duration::from_secs(10), daemon.lifecycle.stopped()).await.unwrap();
     }
     #[tokio::test]
     async fn voice_dispatch_is_optional_fresh_validated_and_cancelled_on_disconnect() {

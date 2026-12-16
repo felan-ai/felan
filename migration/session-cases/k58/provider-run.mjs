@@ -4,17 +4,17 @@ import { join } from 'node:path';
 import { offlineEnvironment } from '../../tools/offline-environment.mjs';
 import { account, answer, fixtureModels, offer, route, token } from './fixture.mjs';
 
-assert.equal(process.env.FELAN_COMPARE_SLOT, '7', 'Export FELAN_COMPARE_SLOT=7');
+assert.equal(process.env.FELAN_COMPARE_SLOT, '8', 'Export FELAN_COMPARE_SLOT=8');
 assert.equal(process.versions.node.split('.')[0], '22', 'Use Node 22');
 const mode = process.argv[2];
 assert(['record', 'check-original'].includes(mode));
-const root = mkdtempSync(join(realpathSync('/tmp'), 'felan-k58-provider-slot7-'));
+const root = mkdtempSync(join(realpathSync('/tmp'), 'felan-k58-provider-slot8-'));
 const cases = [];
 try {
   const agentDir = join(root, 'agent');
   for (const dir of ['agent', 'home', 'tmp']) mkdirSync(join(root, dir), { mode: 0o700 });
   for (const key of Object.keys(process.env)) delete process.env[key];
-  Object.assign(process.env, offlineEnvironment(root), { HOME: join(root, 'home'), FELAN_AGENT_DIR: agentDir, PI_CODING_AGENT_DIR: agentDir, TMPDIR: join(root, 'tmp'), FELAN_COMPARE_SLOT: '7', FELAN_DAEMON_FIXTURE_HOST_IO: '1' });
+  Object.assign(process.env, offlineEnvironment(root), { HOME: join(root, 'home'), FELAN_AGENT_DIR: agentDir, PI_CODING_AGENT_DIR: agentDir, TMPDIR: join(root, 'tmp'), FELAN_COMPARE_SLOT: '8', FELAN_DAEMON_FIXTURE_HOST_IO: '1' });
   const { createHostVoice } = await import('../../../original/apps/felan/dist/providers/host-voice.js');
   const { DaemonConfiguration } = await import('../../../original/apps/felan/dist/providers/configuration.js');
   async function sample(name, call) {

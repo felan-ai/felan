@@ -21,7 +21,8 @@ mod local {
     };
     use async_trait::async_trait;
     use felan_models::CancellationToken;
-    use felan_protocol::{JsonLineDecoder, wire};
+    use felan_protocol::{JsonLineDecoder, limits, wire};
+    use futures::{StreamExt, stream::FuturesUnordered};
     use serde_json::{Value, json};
     use std::{
         collections::HashMap,
@@ -832,15 +833,22 @@ mod local {
                 out,
             };
             let mut decoder = JsonLineDecoder::new();
-            let mut queued = std::collections::VecDeque::new();
+            let mut voices = FuturesUnordered::new();
+            let mut voice_bytes = 0;
             let mut buf = [0; 16384];
             let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
             'read: loop {
-                let inputs = if let Some(raw) = queued.pop_front() {
-                    vec![raw]
-                } else {
+                let inputs = {
                     let read = async {
-                        tokio::select! {n=reader.read(&mut buf)=>n,_=client.out.closed.cancelled()=>Ok(0)}
+                        loop {
+                            tokio::select! {
+                                n = reader.read(&mut buf) => break n,
+                                _ = client.out.closed.cancelled() => break Ok(0),
+                                Some(size) = voices.next(), if !voices.is_empty() => {
+                                    voice_bytes -= size;
+                                }
+                            }
+                        }
                     };
                     let n = if client.kind.is_none() {
                         match tokio::time::timeout_at(deadline, read).await {
@@ -870,11 +878,65 @@ mod local {
                         && !(raw.get("control").is_some() && raw["op"] == "host.status")
                     {
                         Err(reject("busy"))
+                    } else if client.kind.is_some()
+                        && wire::parse_client_envelope(&raw).is_ok()
+                        && {
+                            let safety = matches!(
+                                raw["op"].as_str(),
+                                Some(
+                                    "cancel"
+                                        | "executions.cancel"
+                                        | "close"
+                                        | "interaction.answer"
+                                        | "processes.stop"
+                                        | "host.stop"
+                                        | "host.restart"
+                                        | "host.setup.cancel"
+                                )
+                            );
+                            voices.len() >= limits::INFLIGHT_REQUESTS - usize::from(!safety)
+                                || voice_bytes + felan_json::to_string(&raw).len()
+                                    > limits::UNSENT_BYTES
+                                        - if safety {
+                                            0
+                                        } else {
+                                            crate::admission::SAFETY_BYTES
+                                        }
+                        }
+                    {
+                        Err(reject("request_capacity"))
                     } else if raw["op"]
                         .as_str()
                         .is_some_and(|op| op.starts_with("host.voice."))
                     {
-                        let closed = client.out.closed.clone();
+                        let size = felan_json::to_string(&raw).len();
+                        voice_bytes += size;
+                        let mut voice_client = Client {
+                            id: client.id.clone(),
+                            kind: client.kind.clone(),
+                            native: client.native,
+                            ui_actions: client.ui_actions,
+                            header: None,
+                            response_queued: false,
+                            kinds: vec![],
+                            attachments: HashMap::new(),
+                            out: client.out.clone(),
+                        };
+                        let lc = &lc;
+                        let admission = &admission;
+                        voices.push(async move {
+                            let result = self
+                                .reg()
+                                .receive(&raw, &mut voice_client, lc, admission, gate, &mut done)
+                                .await;
+                            let response = result.unwrap_or_else(|error| {
+                                crate::admission::failure(raw["id"].as_str().unwrap(), &error)
+                            });
+                            let _ = voice_client.out.send(&response);
+                            size
+                        });
+                        continue;
+                    } else {
                         let receive =
                             self.reg()
                                 .receive(&raw, &mut client, &lc, &admission, gate, &mut done);
@@ -882,27 +944,11 @@ mod local {
                         loop {
                             tokio::select! {
                                 result = &mut receive => break result,
-                                read = reader.read(&mut buf) => {
-                                    let frames = match read {
-                                        Ok(0) | Err(_) => None,
-                                        Ok(n) => decoder.push(&buf[..n]).ok(),
-                                    };
-                                    let Some(frames) = frames else {
-                                        closed.cancel();
-                                        break Err(reject("unavailable"));
-                                    };
-                                    if queued.len() + frames.len() > 128 {
-                                        closed.cancel();
-                                        break Err(reject("unavailable"));
-                                    }
-                                    queued.extend(frames);
+                                Some(size) = voices.next(), if !voices.is_empty() => {
+                                    voice_bytes -= size;
                                 }
                             }
                         }
-                    } else {
-                        self.reg()
-                            .receive(&raw, &mut client, &lc, &admission, gate, &mut done)
-                            .await
                     };
                     let v = response.unwrap_or_else(|e| {
                         crate::admission::failure(raw["id"].as_str().unwrap(), &e)
@@ -948,6 +994,8 @@ mod local {
                     }
                 }
             }
+            client.out.closed.cancel();
+            drop(voices);
             if let Some(setup) = self.reg().setup() {
                 setup.disconnected(&client.id);
             }

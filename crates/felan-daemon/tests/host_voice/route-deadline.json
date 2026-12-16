@@ -1,0 +1,176 @@
+{
+  "cases": [
+    {
+      "name": "catalog",
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Answer briefly.",
+        "tools": [],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Hello"
+          }
+        ]
+      },
+      "reply": {
+        "role": "assistant",
+        "provider": "openai-codex",
+        "id": "gpt-6.1-sol",
+        "api": "openai-codex-responses",
+        "model": "gpt-6.1-sol",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hello"
+          }
+        ],
+        "stopReason": "stop",
+        "timestamp": 0,
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "deadlineMs": 45000,
+      "before": {
+        "atMs": 44999,
+        "pending": true,
+        "aborted": false
+      },
+      "atMs": 45000,
+      "operationAborted": true,
+      "expected": {
+        "error": "The voice router could not answer."
+      }
+    },
+    {
+      "name": "completion",
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Answer briefly.",
+        "tools": [],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Hello"
+          }
+        ]
+      },
+      "reply": {
+        "role": "assistant",
+        "provider": "openai-codex",
+        "id": "gpt-6.1-sol",
+        "api": "openai-codex-responses",
+        "model": "gpt-6.1-sol",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hello"
+          }
+        ],
+        "stopReason": "stop",
+        "timestamp": 0,
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "deadlineMs": 45000,
+      "before": {
+        "atMs": 44999,
+        "pending": true,
+        "aborted": false
+      },
+      "atMs": 45000,
+      "operationAborted": true,
+      "expected": {
+        "error": "The voice router could not answer."
+      }
+    },
+    {
+      "name": "completion-before-deadline",
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Answer briefly.",
+        "tools": [],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Hello"
+          }
+        ]
+      },
+      "reply": {
+        "role": "assistant",
+        "provider": "openai-codex",
+        "id": "gpt-6.1-sol",
+        "api": "openai-codex-responses",
+        "model": "gpt-6.1-sol",
+        "content": [
+          {
+            "type": "text",
+            "text": "Hello"
+          }
+        ],
+        "stopReason": "stop",
+        "timestamp": 0,
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "deadlineMs": 45000,
+      "before": {
+        "atMs": 44999,
+        "pending": true,
+        "aborted": false
+      },
+      "atMs": 44999,
+      "operationAborted": false,
+      "expected": {
+        "result": {
+          "output": [
+            {
+              "type": "message",
+              "text": "Hello"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

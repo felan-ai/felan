@@ -1,0 +1,68 @@
+{
+  "originalCommit": "4706dedd2f5086db0018c1ef280a00ad8569d722",
+  "cases": [
+    {
+      "name": "hello-present",
+      "operations": [
+        "host.voice.models",
+        "host.voice.connect",
+        "host.voice.route"
+      ]
+    },
+    {
+      "name": "flood-read-during-held-connect",
+      "outcome": "accepted",
+      "result": {
+        "cacheWarming": "off"
+      }
+    },
+    {
+      "name": "flood-overflow-held-connect",
+      "heldCalls": 63,
+      "requests": 130,
+      "outcome": "rejected",
+      "error": {
+        "code": "request_capacity",
+        "message": "Operation unavailable or rejected.",
+        "retryable": false
+      }
+    },
+    {
+      "name": "flood-overflow-held-read",
+      "outcome": "rejected",
+      "error": {
+        "code": "request_capacity",
+        "message": "Operation unavailable or rejected.",
+        "retryable": false
+      }
+    },
+    {
+      "name": "flood-released-connects",
+      "responses": 63,
+      "response": {
+        "outcome": "accepted",
+        "result": {
+          "answer": "v=0\r\ns=synthetic answer\r\n"
+        }
+      }
+    },
+    {
+      "name": "flood-connection-still-usable-read",
+      "outcome": "accepted",
+      "result": {
+        "cacheWarming": "off"
+      }
+    },
+    {
+      "name": "flood-connection-still-usable-connect",
+      "outcome": "accepted",
+      "result": {
+        "answer": "v=0\r\ns=synthetic answer\r\n"
+      }
+    },
+    {
+      "name": "flood-http-count",
+      "requests": 64
+    }
+  ]
+}

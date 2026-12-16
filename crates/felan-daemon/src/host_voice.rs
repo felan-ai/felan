@@ -77,6 +77,28 @@ impl LocalHostVoice {
         }
     }
 
+    async fn route_with_deadline<F, D>(
+        &self,
+        params: &HostVoiceRouteParams,
+        signal: &CancellationToken,
+        deadline: D,
+    ) -> Result<HostVoiceRouteResult>
+    where
+        F: std::future::Future<Output = ()>,
+        D: FnOnce(Duration) -> F,
+    {
+        if params.provider != PROVIDER {
+            return Err(failure("Unknown voice provider"));
+        }
+        let stop = signal.child_token();
+        let _cancel = stop.clone().drop_guard();
+        tokio::select! { biased;
+            _ = signal.cancelled() => Err(failure(ROUTER_FAILED)),
+            _ = deadline(Duration::from_secs(45)) => Err(failure(ROUTER_FAILED)),
+            result = self.route_inner(params, &stop) => result,
+        }
+    }
+
     async fn connect_inner(
         &self,
         params: &HostVoiceConnectParams,
@@ -280,16 +302,8 @@ impl HostVoice for LocalHostVoice {
         params: &HostVoiceRouteParams,
         signal: &CancellationToken,
     ) -> Result<HostVoiceRouteResult> {
-        if params.provider != PROVIDER {
-            return Err(failure("Unknown voice provider"));
-        }
-        let stop = signal.child_token();
-        let _cancel = stop.clone().drop_guard();
-        tokio::select! { biased;
-            _ = signal.cancelled() => Err(failure(ROUTER_FAILED)),
-            _ = tokio::time::sleep(Duration::from_secs(45)) => Err(failure(ROUTER_FAILED)),
-            result = self.route_inner(params, &stop) => result,
-        }
+        self.route_with_deadline(params, signal, tokio::time::sleep)
+            .await
     }
 }
 
@@ -505,3 +519,7 @@ fn router_result(answer: AssistantMessage) -> Result<HostVoiceRouteResult> {
     .map_err(|_| failure(ROUTER_FAILED))?;
     Ok(result)
 }
+
+#[cfg(test)]
+#[path = "../tests/host_voice/deadline.rs"]
+mod deadline_tests;

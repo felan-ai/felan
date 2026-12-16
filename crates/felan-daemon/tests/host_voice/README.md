@@ -7,3 +7,23 @@ Record again from the repository root with `FELAN_COMPARE_SLOT=7 node crates/fel
 The Rust test uses the committed recording, an in-memory model runtime, and an ephemeral loopback HTTP server. It checks catalog results, safe errors, request headers and bodies, SDP byte limits and UTF-8 validation, model selection, replay IDs, paired tool results, completion options, and bounded output.
 
 The coordinating session runs the integration test with `cargo nextest run --locked -p felan-daemon --test host_voice`, after setting the target directory and other Cargo environment variables required by `crates/AGENTS.md`. No Rust test starts Node or reads the original.
+
+## Controlled route deadline
+
+`route-deadline.json` records three route cases from the original with an
+injected `AbortSignal.timeout` clock. Catalog discovery and model completion
+remain pending at 44,999 ms. Both fail at 45,000 ms with the original's safe
+router error. A completion at 44,999 ms succeeds.
+
+```sh
+export FELAN_COMPARE_SLOT=8
+node crates/felan-daemon/tests/host_voice/record-route-deadline.mjs record
+node crates/felan-daemon/tests/host_voice/record-route-deadline.mjs check
+```
+
+`route_deadline_matches_original_under_controlled_clock` replays these cases
+through the provider's private deadline function. Production supplies Tokio's
+sleep function. The test supplies a notification-driven clock because this
+crate does not enable Tokio's test clock. It also checks that a timed-out
+completion receives cancellation without cancelling the caller's token.
+`models.rs` shares the synthetic model runtime with the provider replay.

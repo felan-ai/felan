@@ -11,12 +11,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { offlineEnvironment } from '../../tools/offline-environment.mjs';
 import { account, answer, offer, route, token } from './fixture.mjs';
 
-assert.equal(process.env.FELAN_COMPARE_SLOT, '7', 'Export FELAN_COMPARE_SLOT=7');
+assert.equal(process.env.FELAN_COMPARE_SLOT, '8', 'Export FELAN_COMPARE_SLOT=8');
 assert.equal(process.versions.node.split('.')[0], '22', 'Use Node 22');
 const [mode, binary] = process.argv.slice(2);
-assert(['record', 'check-original', 'check-rust', 'check-rust-config'].includes(mode), 'Usage: run.mjs record|check-original|check-rust|check-rust-config [daemon binary]');
+assert(['record', 'check-original', 'check-rust', 'check-rust-config', 'record-flood', 'check-original-flood', 'check-rust-flood'].includes(mode), 'Usage: run.mjs record|check-original|check-rust|check-rust-config|record-flood|check-original-flood|check-rust-flood [daemon binary]');
 if (mode.startsWith('check-rust')) assert(binary && existsSync(binary), 'Provide a built Rust daemon or compatible fixture executable');
-const expectedPath = new URL('./expected.json', import.meta.url);
+const flood = mode.endsWith('-flood');
+const recording = mode === 'record' || mode === 'record-flood';
+const expectedPath = new URL(flood ? './flood-expected.json' : './expected.json', import.meta.url);
 const captures = [];
 let nextId = 0;
 function requestId() {
@@ -52,10 +54,15 @@ function neutral(value) {
   return value;
 }
 async function capture(voice) {
-  const root = mkdtempSync(join(realpathSync('/tmp'), 'felan-k58-slot7-'));
+  const root = mkdtempSync(join(realpathSync('/tmp'), 'felan-k58-slot8-'));
   const directory = join(root, 'rt'), agent = join(directory, 'agent');
   for (const dir of [agent, 'home', 'tmp', 'work', 'config', 'cache', 'data', 'run'].map(p => p.startsWith('/') ? p : join(root, p))) mkdirSync(dir, { recursive: true, mode: 0o700 });
   const http = [];
+  const held = [];
+  const allHeld = Promise.withResolvers();
+  const firstHeld = Promise.withResolvers();
+  const holdTimer = flood ? setTimeout(() => allHeld.reject(Error(`Only ${held.length} of 63 calls reached loopback`)), 20000) : undefined;
+  allHeld.promise.catch(() => {});
   const server = createServer(async (req, res) => {
     try {
       let body = ''; for await (const chunk of req) body += chunk;
@@ -64,7 +71,12 @@ async function capture(voice) {
         assert.equal(req.headers['chatgpt-account-id'], account);
         const headers = Object.fromEntries(['content-type', 'originator', 'openai-alpha', 'x-provider'].map(key => [key, req.headers[key]]));
         http.push({ path: req.url, method: req.method, headers, body: JSON.parse(body) });
-        res.writeHead(201, { 'content-type': 'application/sdp' }).end('v=0\r\ns=synthetic answer\r\n');
+        const release = () => res.writeHead(201, { 'content-type': 'application/sdp' }).end('v=0\r\ns=synthetic answer\r\n');
+        if (flood && held.length < 63) {
+          held.push(release);
+          firstHeld.resolve();
+          if (held.length === 63) { clearTimeout(holdTimer); allHeld.resolve(); }
+        } else release();
       } else {
         assert.equal(req.url, '/router');
         http.push({ path: req.url, method: req.method, body: neutral(JSON.parse(body)) });
@@ -80,7 +92,7 @@ async function capture(voice) {
     writeFileSync(host, JSON.stringify({ version: 1, services: [{ id: 'felan.runtime', major: 1, use: '@felan-ai/felan/providers/runtime' }, { id: 'felan.session-runtime', major: 1, use: '@felan-ai/felan/providers/session-runtime' }], extensions: [], policy: { dependencyInstalls: 'deny' } }));
     writeFileSync(join(agent, 'settings.json'), JSON.stringify({ cacheWarming: 'off', syntheticUnrelated: { keep: true } }));
     const target = { kind: 'isolated', directory, namespaceId: 'cli-' + createHash('sha256').update(directory).digest('hex').slice(0, 32), storeRoots: [directory] };
-    const env = { ...offlineEnvironment(root), HOME: join(root, 'home'), FELAN_AGENT_DIR: agent, PI_CODING_AGENT_DIR: agent, TMPDIR: join(root, 'tmp'), XDG_CONFIG_HOME: join(root, 'config'), XDG_CACHE_HOME: join(root, 'cache'), XDG_DATA_HOME: join(root, 'data'), XDG_RUNTIME_DIR: join(root, 'run'), TZ: 'UTC', LANG: 'en_US.UTF-8', CI: '1', PI_OFFLINE: '1', FELAN_SKIP_VERSION_CHECK: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_DAEMON_FIXTURE_HOST_IO: '1', FELAN_COMPARE_SLOT: '7', FELAN_K58_ROOT: root, FELAN_K58_ORIGIN: origin, FELAN_K58_VOICE: voice };
+    const env = { ...offlineEnvironment(root), HOME: join(root, 'home'), FELAN_AGENT_DIR: agent, PI_CODING_AGENT_DIR: agent, TMPDIR: join(root, 'tmp'), XDG_CONFIG_HOME: join(root, 'config'), XDG_CACHE_HOME: join(root, 'cache'), XDG_DATA_HOME: join(root, 'data'), XDG_RUNTIME_DIR: join(root, 'run'), TZ: 'UTC', LANG: 'en_US.UTF-8', CI: '1', PI_OFFLINE: '1', FELAN_SKIP_VERSION_CHECK: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_DAEMON_FIXTURE_HOST_IO: '1', FELAN_COMPARE_SLOT: '8', FELAN_K58_ROOT: root, FELAN_K58_ORIGIN: origin, FELAN_K58_VOICE: voice };
     const original = !mode.startsWith('check-rust');
     child = spawn(original ? process.execPath : resolve(binary), [...(original ? ['--import', fileURLToPath(new URL('./original-hooks.mjs', import.meta.url)), fileURLToPath(new URL('../../../original/apps/felan/dist/daemon-host.js', import.meta.url))] : []), JSON.stringify(target), '--host-config', host], { cwd: join(root, 'work'), env, stdio: ['ignore', 'ignore', 'pipe', 'pipe'] });
     child.stderr.on('data', data => { stderr += data; });
@@ -105,7 +117,30 @@ async function capture(voice) {
       if (response.result) result.result = op === 'config.get' ? { ...(response.result.values?.voice === undefined ? {} : { voice: response.result.values.voice }), cacheWarming: response.result.values?.cacheWarming } : response.result;
       cases.push(result); return response;
     }
-    if (voice === 'present') {
+    if (flood) {
+      const pending = [request('host.voice.connect', offer)];
+      pending[0].catch(() => {});
+      await Promise.race([firstHeld.promise, allHeld.promise]);
+      await sample('flood-read-during-held-connect', 'config.get', { scope: 'global' });
+      pending.push(...Array.from({ length: 62 }, () => request('host.voice.connect', offer)));
+      const completedPromise = Promise.all(pending);
+      completedPromise.catch(() => {});
+      await allHeld.promise;
+      const overflow = await Promise.all(Array.from({ length: 130 }, () => request('host.voice.connect', offer)));
+      const response = overflow[0];
+      for (const row of overflow) assert.deepEqual({ outcome: row.outcome, error: row.error }, { outcome: response.outcome, error: response.error });
+      cases.push({ name: 'flood-overflow-held-connect', heldCalls: held.length, requests: overflow.length, outcome: response.outcome, error: response.error });
+      const read = await request('config.get', { scope: 'global' });
+      cases.push({ name: 'flood-overflow-held-read', outcome: read.outcome, error: read.error });
+      for (const release of held) release();
+      const completed = await completedPromise;
+      const result = row => ({ outcome: row.outcome, ...(row.error ? { error: row.error } : {}), ...(row.result ? { result: row.result } : {}) });
+      for (const row of completed) assert.deepEqual(result(row), result(completed[0]));
+      cases.push({ name: 'flood-released-connects', responses: completed.length, response: result(completed[0]) });
+      await sample('flood-connection-still-usable-read', 'config.get', { scope: 'global' });
+      await sample('flood-connection-still-usable-connect', 'host.voice.connect', offer);
+      cases.push({ name: 'flood-http-count', requests: http.length });
+    } else if (voice === 'present') {
       await sample('scoped-project-voice-refused', 'config.set', { scope: 'project', values: { voice: { voice: 'cove' } } });
       await sample('saved-voice', 'config.set', { scope: 'global', values: { voice: { model: 'openai-codex/gpt-live-1.1-codex', key: 'ControlRight', voice: 'cove', language: 'bg', updates: 'after-you-speak' } } });
       await sample('read-saved-voice', 'config.get', { scope: 'global' });
@@ -155,21 +190,22 @@ async function capture(voice) {
     throw error;
   }
   finally {
+    clearTimeout(holdTimer);
     socket?.destroy();
     if (child && child.exitCode === null && child.signalCode === null) { child.kill('SIGKILL'); await once(child, 'close'); }
     server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
     rmSync(root, { recursive: true, force: true });
   }
 }
-for (const voice of mode === 'check-rust-config' ? ['present'] : ['absent', 'present']) captures.push(...await capture(voice));
+for (const voice of mode === 'check-rust-config' || flood ? ['present'] : ['absent', 'present']) captures.push(...await capture(voice));
 const selected = mode === 'check-rust-config' ? captures.filter(row => row.name !== 'hello-present') : captures;
 const result = { originalCommit: readFileSync(new URL('../../ORIGINAL', import.meta.url), 'utf8').trim(), cases: selected };
 const json = JSON.stringify(result, null, 2) + '\n';
 assert(!json.includes(token) && !json.includes(account), 'Credential escaped capture');
-if (mode === 'record') writeFileSync(expectedPath, json);
+if (recording) writeFileSync(expectedPath, json);
 else {
   const expected = JSON.parse(readFileSync(expectedPath, 'utf8'));
   if (mode === 'check-rust-config') expected.cases = expected.cases.filter(row => selected.some(item => item.name === row.name));
   assert.deepEqual(result, expected);
 }
-console.log(`${mode}: ${selected.length} cases ${mode === 'record' ? 'recorded' : 'matched'}`);
+console.log(`${mode}: ${selected.length} cases ${recording ? 'recorded' : 'matched'}`);
