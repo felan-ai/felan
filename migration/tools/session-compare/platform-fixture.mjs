@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { once, EventEmitter } from 'node:events';
 import { createServer } from 'node:http';
 import { proxyFixture } from './proxy-fixture.mjs';
+import { wsModuleUrl } from '../original/packages.mjs';
 
 const origin = 'http://127.0.0.1:39179';
 const host = {
@@ -20,7 +21,7 @@ const tokenPath = '/api/v1/hosts/token';
 const rpc = '/rest/v1/rpc/';
 
 export async function platformFixture(options) {
-  const { WebSocketServer } = await import('../../../original/node_modules/.pnpm/ws@8.21.1/node_modules/ws/wrapper.mjs');
+  const { WebSocketServer } = await import(wsModuleUrl());
   const requests = [], frames = [], events = new EventEmitter();
   let failure, nextSocket = 0, hostSocket, command, expectedOutcome = 'accepted';
   const cursors = new Map();

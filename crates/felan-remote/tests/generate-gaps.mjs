@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { join } from 'node:path';
 import { setImmediate as tick } from 'node:timers/promises';
 import http from 'node:http';
+import { wsModuleUrl } from "../../../migration/tools/original/packages.mjs";
 
 const file = (path) => new URL(`../../../original/${path}`, import.meta.url);
 const remote = (name) => import(file(`apps/daemon/dist/remote/${name}.js`));
@@ -59,7 +60,7 @@ try {
   const { publishableChange } = await remote('content');
   const { deferredResponse } = await import(file('apps/daemon/dist/daemon/admission.js'));
   const { ControlDatabase } = await import(file('apps/daemon/dist/daemon/persistence.js'));
-  const { WebSocketServer } = await import(file('node_modules/.pnpm/ws@8.23.2/node_modules/ws/wrapper.mjs'));
+  const { WebSocketServer } = await import(wsModuleUrl());
   const owner = {
     assertCurrent() {},
     assertOwnsPath(path) { assert(path === root || path.startsWith(root + '/')); return path; },

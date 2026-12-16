@@ -20,6 +20,13 @@ case "$target" in
         /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation|\
         /System/Library/Frameworks/Security.framework/Versions/A/Security|\
         /System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration) ;;
+        # The voice helper inside the executable: the audio devices, the event tap of the voice key, and their runtime.
+        /usr/lib/libobjc.A.dylib|\
+        /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation|\
+        /System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio|\
+        /System/Library/Frameworks/AudioToolbox.framework/Versions/A/AudioToolbox|\
+        /System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics|\
+        /System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices) ;;
         *) echo "Unexpected dynamic library: $lib" >&2; exit 1 ;;
       esac
     done <<<"$dylibs"

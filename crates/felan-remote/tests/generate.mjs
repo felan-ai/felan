@@ -5,6 +5,7 @@ import { mkdtempSync, realpathSync, mkdirSync, rmSync, existsSync, writeFileSync
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
+import { wsModuleUrl } from "../../../migration/tools/original/packages.mjs";
 const repo = fileURLToPath(new URL("../../../original/", import.meta.url));
 const module = (path) => new URL(`../../../original/${path}`, import.meta.url);
 if (!existsSync(join(repo, "apps/daemon/dist/remote/connector.js"))) {
@@ -22,7 +23,7 @@ try {
   const { RemoteOutbox } = await import(module("apps/daemon/dist/remote/outbox.js"));
   const { PlatformClient } = await import(module("apps/daemon/dist/remote/platform.js"));
   const { ControlDatabase } = await import(module("apps/daemon/dist/daemon/persistence.js"));
-  const { WebSocketServer } = await import(module("node_modules/.pnpm/ws@8.23.2/node_modules/ws/wrapper.mjs"));
+  const { WebSocketServer } = await import(wsModuleUrl());
   const clock = { time: 1796210000000, now() {
     return this.time;
   }, setTimeout: (fn, delay) => setTimeout(fn, delay), clearTimeout: (handle) => clearTimeout(handle) };

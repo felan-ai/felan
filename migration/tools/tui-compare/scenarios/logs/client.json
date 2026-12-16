@@ -6,7 +6,7 @@
       "time": "<time>",
       "pid": "<pid>",
       "event": "connection.ready",
-      "daemonVersion": "0.9.1",
+      "daemonVersion": "0.10.3",
       "instanceId": "<instance>"
     },
     {
