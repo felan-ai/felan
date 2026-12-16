@@ -10,7 +10,7 @@ import { join } from "node:path";
 for (const name of Object.keys(process.env)) {
   if (/^(GOOGLE|GEMINI|GCLOUD|GCE|CLOUDSDK|GCP|PI_CACHE|.*PROXY)/i.test(name)) delete process.env[name];
 }
-const pi = new URL("../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/", import.meta.url);
+const pi = new URL("../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/", import.meta.url);
 const apis = ["google-generative-ai", "google-vertex"];
 const modules = await Promise.all([
   ...apis.map((api) => `api/${api}.js`), "utils/transcript.js", "utils/event-stream.js", "utils/version.js",

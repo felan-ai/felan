@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { registerClaudeCodeCommand } from '../../../packages/ext-claude-code/dist/command.js';
-import { inspectHostClaudeCodeCli } from '../../../packages/ext-claude-code/dist/cli/detect.js';
+import { registerClaudeCodeCommand } from '../../../original/packages/ext-claude-code/dist/command.js';
+import { inspectHostClaudeCodeCli } from '../../../original/packages/ext-claude-code/dist/cli/detect.js';
 
 const dir = await mkdtemp('/tmp/cc-detect-');
 try {

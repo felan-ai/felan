@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const output = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const moduleUrl = new URL(
-  '../../../apps/daemon/node_modules/@earendil-works/pi-coding-agent/dist/core/session-manager.js',
+  '../../../original/apps/daemon/node_modules/@earendil-works/pi-coding-agent/dist/core/session-manager.js',
   import.meta.url,
 );
 if (!existsSync(moduleUrl)) {
@@ -235,7 +235,7 @@ try {
   }
   const { uuidv7 } = await import(
     new URL(
-      '../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/uuid.js?fixture',
+      '../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/uuid.js?fixture',
       import.meta.url,
     )
   );

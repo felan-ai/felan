@@ -12,7 +12,7 @@ import { fixtureSecretStorageSource, mcpConfig } from '../session-compare/mcp-fi
 import { tuiFixtureNames } from '../compare-slot.mjs';
 
 export const tool = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(tool, '../../..');
+const original = resolve(tool, '../../../original');
 export const tmp = realpathSync('/tmp');
 
 // Both daemons switch a new store to WAL with no busy timeout. A reader that opens the file with SQLite
@@ -35,7 +35,7 @@ export function hostConfig(path = resolve(tool, '../../session-cases/host.m1.jso
   assert(!inside(join(home, '.felan'), file), 'Refusing account agent directory');
   const config = JSON.parse(readFileSync(file, 'utf8'));
   assert(config && typeof config === 'object' && !Array.isArray(config), 'Invalid host config');
-  const packaged = join(repo, 'apps/felan/src/host.json');
+  const packaged = join(original, 'apps/felan/src/host.json');
   return { file, kind: file === packaged ? 'packaged' : basename(file) === 'host.k4.json' ? 'k4' : 'm1' };
 }
 export function safe(value) {
@@ -69,7 +69,7 @@ function copy(src, dest) {
     filter(path) {
       if (lstatSync(path).isSymbolicLink()) {
         const link = readlinkSync(path);
-        assert(!isAbsolute(link) && inside(repo, resolve(dirname(path), link)), 'Build contains an external link');
+        assert(!isAbsolute(link) && inside(original, resolve(dirname(path), link)), 'Build contains an external link');
       }
       return true;
     } });
@@ -125,11 +125,11 @@ export function stage(rustClient) {
 (allow network-outbound (remote ip "localhost:*"))
 `);
     placeExecutable(process.execPath, join(base, 'node'));
-    copy(join(repo, 'node_modules'), join(base, 'node_modules'));
-    for (const group of ['apps', 'packages']) for (const pkg of readdirSync(join(repo, group))) {
+    copy(join(original, 'node_modules'), join(base, 'node_modules'));
+    for (const group of ['apps', 'packages']) for (const pkg of readdirSync(join(original, group))) {
       const p = join(group, pkg);
       for (const name of ['package.json', 'dist', 'node_modules']) {
-        const src = join(repo, p, name);
+        const src = join(original, p, name);
         if (existsSync(src)) copy(src, join(base, p, name));
       }
     }

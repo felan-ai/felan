@@ -535,7 +535,7 @@ fn fixture(root: &Path) {
 async fn compare(settings: Value, steps: Value) {
     let manifest = path(env!("CARGO_MANIFEST_DIR"));
     if !manifest
-        .join("../../packages/agent-core/dist/host-agent-runtime.js")
+        .join("../../original/packages/agent-core/dist/host-agent-runtime.js")
         .is_file()
     {
         eprintln!("skipping runtime comparison: agent-core dist is missing");

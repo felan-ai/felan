@@ -9,9 +9,9 @@ import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
-import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
-import { connectLocalIpc } from '../../../apps/daemon/dist/daemon/ipc.js';
-import { protocolTarget } from '../../../apps/daemon/dist/daemon/target.js';
+import { FELAN_VERSION } from '../../../original/apps/felan/dist/version.js';
+import { connectLocalIpc } from '../../../original/apps/daemon/dist/daemon/ipc.js';
+import { protocolTarget } from '../../../original/apps/daemon/dist/daemon/target.js';
 import { cleanup, daemon, isolate } from '../../tools/session-compare/isolation.mjs';
 import { provider } from '../../tools/session-compare/provider.mjs';
 

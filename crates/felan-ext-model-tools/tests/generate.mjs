@@ -32,7 +32,7 @@ try {
     await mkdir(process.env[key]);
   }
   const root = new URL(
-    "../../../packages/ext-model-tools/dist/",
+    "../../../original/packages/ext-model-tools/dist/",
     import.meta.url,
   );
   const dist = new URL("extension.js", root);

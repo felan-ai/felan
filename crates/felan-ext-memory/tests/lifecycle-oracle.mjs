@@ -1,7 +1,7 @@
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const pkg = new URL('../../../packages/ext-memory/dist/', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-memory/dist/', import.meta.url);
 const fixture = new URL('./lifecycle.json', import.meta.url);
 try { await access(new URL('index.js', pkg)); }
 catch (error) {

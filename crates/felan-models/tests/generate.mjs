@@ -5,15 +5,15 @@ import { once } from "node:events";
 import {
   stream as streamFull,
   streamSimple,
-} from "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js";
-import { normalizeContext } from "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/transcript.js";
-import { EventStream } from "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/event-stream.js";
-import { PI_AI_VERSION } from "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/version.js";
+} from "../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js";
+import { normalizeContext } from "../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/transcript.js";
+import { EventStream } from "../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/event-stream.js";
+import { PI_AI_VERSION } from "../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/version.js";
 
 import {
   parsePiUsage,
   postJsonRequest,
-} from "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/api/json-request.js";
+} from "../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/api/json-request.js";
 assert.equal(PI_AI_VERSION, "1.10.0");
 for (
   const key of [

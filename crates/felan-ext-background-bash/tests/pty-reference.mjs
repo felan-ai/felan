@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { BackgroundBashCoordinator } from '../../../packages/ext-background-bash/dist/coordinator.js';
+import { BackgroundBashCoordinator } from '../../../original/packages/ext-background-bash/dist/coordinator.js';
 const cases = [
   [[0xef], [0xbb,0xbf,0xf0], [0x9f], [0x8c,0x8d]],
   [[0xff,0xe2], [0x98], [0x83,0xc0]],

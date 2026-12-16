@@ -6,8 +6,8 @@ import { connect } from 'node:net';
 import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
-import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
-import { JsonLineDecoder } from '../../../packages/session-protocol/dist/index.js';
+import { FELAN_VERSION } from '../../../original/apps/felan/dist/version.js';
+import { JsonLineDecoder } from '../../../original/packages/session-protocol/dist/index.js';
 import { bounded } from '../perf-compare/isolation.mjs';
 import { fixture, hostConfig, roots, safe, stage, tmp, walMode } from '../tui-compare/fixture.mjs';
 
@@ -149,7 +149,7 @@ export async function waitFor(fn, signal, label, timeout = 12000) {
   throw Error(`${label} timed out`);
 }
 
-export async function prestart(side, build, daemon, signal) {
+export async function prestart(side, build, daemon, signal, timeout = 12000) {
   const entry = join(build.directory, daemon === 'rust' ? 'rust-daemon/host.mjs' : 'apps/felan/dist/daemon-host.js');
   const [file, ...args] = side.command([build.node, entry, JSON.stringify(side.target), '--foreground']);
   const child = spawn(file, args, { cwd: side.workspace, env: side.env, stdio: ['ignore', 'ignore', 'pipe', 'pipe'] });
@@ -165,7 +165,7 @@ export async function prestart(side, build, daemon, signal) {
     let conn;
     try { conn = await control(side); } catch (error) { if (error.code === 'ECONNREFUSED') return; throw error; }
     try { return (await conn.status()).state === 'ready'; } finally { conn.close(); }
-  }, signal, 'Warm daemon readiness');
+  }, signal, 'Warm daemon readiness', timeout);
 }
 
 function processes(side) {

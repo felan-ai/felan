@@ -206,7 +206,7 @@ async fn launches_typescript_daemon_creates_session_and_stops() {
     };
     let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     if !crate_dir
-        .join("../../apps/felan/dist/daemon-host.js")
+        .join("../../original/apps/felan/dist/daemon-host.js")
         .is_file()
     {
         eprintln!(

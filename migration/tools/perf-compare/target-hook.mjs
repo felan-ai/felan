@@ -8,7 +8,7 @@ import { validateTarget } from './isolation.mjs';
 const root = process.env.FELAN_PERF_ROOT;
 validateTarget(root, process.env, JSON.parse(process.argv[2]));
 assert.equal(process.env.FELAN_DAEMON_FIXTURE_HOST_IO, '1');
-const url = (path) => new URL(`../../../apps/${path}`, import.meta.url).href;
+const url = (path) => new URL(`../../../original/apps/${path}`, import.meta.url).href;
 const target = url('daemon/dist/daemon/target.js');
 const chrome = url('felan/dist/providers/browser/chrome-devtools.js');
 const credentials = url('felan/dist/providers/credential-storage.js');

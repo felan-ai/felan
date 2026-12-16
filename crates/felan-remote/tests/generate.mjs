@@ -5,8 +5,8 @@ import { mkdtempSync, realpathSync, mkdirSync, rmSync, existsSync, writeFileSync
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
-const repo = fileURLToPath(new URL("../../../", import.meta.url));
-const module = (path) => new URL(`../../../${path}`, import.meta.url);
+const repo = fileURLToPath(new URL("../../../original/", import.meta.url));
+const module = (path) => new URL(`../../../original/${path}`, import.meta.url);
 if (!existsSync(join(repo, "apps/daemon/dist/remote/connector.js"))) {
   console.warn("SKIP: build the TypeScript daemon before recording");
   process.exit(0);

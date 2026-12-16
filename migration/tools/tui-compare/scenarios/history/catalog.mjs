@@ -1,4 +1,4 @@
-import { keys, screen } from '../../../../../scripts/tui-parity/scenarios/helpers.mjs';
+import { keys, screen } from '../../../../../original/scripts/tui-parity/scenarios/helpers.mjs';
 
 const wait = text => ({ wait: { text, timeoutMs: 20000 } });
 const childModel = 'history-child';

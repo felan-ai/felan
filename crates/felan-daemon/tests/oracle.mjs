@@ -9,7 +9,7 @@ const root = realpathSync(process.argv[2]);
 if (!basename(root).startsWith('c3-oracle-') || realpathSync(join(root, '..')) !== realpathSync('/tmp') || process.env.HOME !== join(root, 'home') || process.env.FELAN_AGENT_DIR !== join(root, 'rt/agent'))
     throw Error('Expected disposable oracle fixture');
 const coordinator = join(root, 'coordinator');
-const source = pathToFileURL(realpathSync(fileURLToPath(new URL('../../../apps/daemon/dist/daemon/target.js', import.meta.url)))).href;
+const source = pathToFileURL(realpathSync(fileURLToPath(new URL('../../../original/apps/daemon/dist/daemon/target.js', import.meta.url)))).href;
 registerHooks({ load(url, context, next) {
         const result = next(url, context);
         if (url !== source)

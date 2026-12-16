@@ -7,7 +7,7 @@ import { groups, header } from './inputs.mjs';
 if (process.versions.node.split('.')[0] !== '22') throw new Error('Use Node 22 to record');
 const here = new URL('./', import.meta.url);
 const root = process.argv[3] ? pathToFileURL(`${resolve(process.argv[3])}/`) : new URL('../../../', here);
-const app = new URL('apps/felan/', root);
+const app = new URL('original/apps/felan/', root);
 const pi = pathToFileURL(realpathSync(new URL('node_modules/@earendil-works/pi-coding-agent/dist/index.js', app)));
 const requirePi = createRequire(pi);
 const chalk = (await import(pathToFileURL(requirePi.resolve('chalk')))).default;

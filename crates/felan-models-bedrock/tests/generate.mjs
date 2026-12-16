@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 
-const pi = new URL("../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/", import.meta.url);
+const pi = new URL("../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/", import.meta.url);
 const root = await mkdtemp("/tmp/felan-bedrock-record-");
 const port = 39597;
 const epoch = 1735787045000;

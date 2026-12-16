@@ -1,7 +1,7 @@
 import { closeSync, openSync, readFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
+import { FELAN_VERSION } from '../../../original/apps/felan/dist/version.js';
 import { capture } from './capture.mjs';
 import { connect } from './client.mjs';
 import { digest, sessionLabel } from './canonical.mjs';

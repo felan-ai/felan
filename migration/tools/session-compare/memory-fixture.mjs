@@ -19,7 +19,7 @@ export function seedMemory(agent, cwd) {
 }
 
 export async function makeMemoryDue(agent, cwd, name) {
-  const { createSessionCheckpoint } = await import('../../../packages/ext-memory/dist/checkpoint.js');
+  const { createSessionCheckpoint } = await import('../../../original/packages/ext-memory/dist/checkpoint.js');
   const directory = memoryDirectory(agent, cwd), path = join(directory, 'state.json');
   const state = JSON.parse(readFileSync(path, 'utf8'));
   const sessionFile = join(agent, 'sessions', `--${cwd.slice(1).replaceAll('/', '-')}--`, `${name}.jsonl`);

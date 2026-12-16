@@ -6,8 +6,8 @@ try {
   for(const key of ['HOME','CLAUDE_CONFIG_DIR','FELAN_AGENT_DIR','PI_CODING_AGENT_DIR']) {
     process.env[key]=join(dir,key); await mkdir(process.env[key]);
   }
-  const {__test:{toBridgeContext,promptCaptures}} = await import('../../../packages/ext-claude-code/dist/bridge/index.js');
-  const {extractAllToolResults} = await import('../../../packages/ext-claude-code/dist/bridge/extract-tool-results.js');
+  const {__test:{toBridgeContext,promptCaptures}} = await import('../../../original/packages/ext-claude-code/dist/bridge/index.js');
+  const {extractAllToolResults} = await import('../../../original/packages/ext-claude-code/dist/bridge/extract-tool-results.js');
   const user = (content='go') => ({role:'user',content,timestamp:0});
   const system = fields => ({role:'system',content:'',timestamp:0,...fields});
   const read={name:'read',description:'Read',parameters:{}}, grep={name:'grep',description:'Search',parameters:{}};

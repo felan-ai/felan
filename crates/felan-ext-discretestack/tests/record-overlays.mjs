@@ -14,7 +14,7 @@ try {
   }
   process.env.PI_OFFLINE = '1';
   globalThis.fetch = async () => { throw Error('Unexpected network request'); };
-  const packages = new URL('../../../packages/', import.meta.url);
+  const packages = new URL('../../../original/packages/', import.meta.url);
   const [{ default: activate }, { ModelRuntime }, { ModelRegistry }] = await Promise.all([
     import(new URL('ext-discretestack/dist/index.js', packages)),
     import(new URL('agent-core/dist/index.js', packages)),

@@ -58,9 +58,9 @@ process.env.FELAN_AGENT_DIR = join(scratch, 'agent');
 try {
   await mkdir(process.env.HOME);
   await mkdir(process.env.FELAN_AGENT_DIR);
-  const { HostAgentRuntime } = await import('../../../../packages/agent-core/dist/index.js');
-  const { SavingsService, SavingsUsageCache, compactSavings } = await import('../../../../apps/felan/dist/providers/savings.js');
-  const { createSavingsExtension } = await import('../../../../apps/felan/dist/savings-command.js');
+  const { HostAgentRuntime } = await import('../../../../original/packages/agent-core/dist/index.js');
+  const { SavingsService, SavingsUsageCache, compactSavings } = await import('../../../../original/apps/felan/dist/providers/savings.js');
+  const { createSavingsExtension } = await import('../../../../original/apps/felan/dist/savings-command.js');
   let captures = 0;
   async function capture() {
     const dir = join(scratch, String(captures++));

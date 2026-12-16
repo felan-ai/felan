@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { joinOlderHistory } from '../../../../apps/felan/dist/client/history-join.js';
+import { joinOlderHistory } from '../../../../original/apps/felan/dist/client/history-join.js';
 
 const entry = (entryId, id = entryId) => ({ id, entryId });
 const cases = [

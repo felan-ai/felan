@@ -24,7 +24,7 @@ git -C "$repo" archive "$commit" | tar -xf - -C "$work/source"
 artifact="$out/$target/$profile"
 mkdir -p "$out/$target"
 mkdir "$artifact"
-export CARGO_TARGET_DIR=/tmp/felan-rust-target/e1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-/tmp/felan-rust-target/e1} CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
 export MACOSX_DEPLOYMENT_TARGET=11.0
 build() {
   cd "$1"
@@ -78,10 +78,10 @@ case "$target" in
       flags+=(-v "$FELAN_LINUX_CACHE_SEED:/seed:ro")
     fi
     docker run --rm --platform linux/arm64 ${flags[@]+"${flags[@]}"} \
-      -u "$(id -u):$(id -g)" -e HOME=/tmp -e CARGO_TARGET_DIR=/tmp/felan-rust-target/e1 \
-      -e CARGO_HOME=/tmp/felan-rust-target/e1/cargo-home -e FELAN_BUILD_JOBS=2 \
+      -u "$(id -u):$(id -g)" -e HOME=/tmp -e CARGO_TARGET_DIR="$CARGO_TARGET_DIR" \
+      -e CARGO_HOME="$CARGO_TARGET_DIR/cargo-home" -e FELAN_BUILD_JOBS=2 \
       -e FELAN_LOCKED \
-      -v "$work/source:/work" -v "$linux_cache:/tmp/felan-rust-target/e1" \
+      -v "$work/source:/work" -v "$linux_cache:$CARGO_TARGET_DIR" \
       -v "$artifact:/artifact" -v "$here:/packaging:ro" "$image" bash -o pipefail -ec "$(declare -f build)
         if [[ -d /seed/cargo-home/registry && ! -d \$CARGO_HOME/registry ]]; then
           mkdir -p \"\$CARGO_HOME\"; cp -R /seed/cargo-home/registry \"\$CARGO_HOME/\";

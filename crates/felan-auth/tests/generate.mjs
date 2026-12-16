@@ -80,7 +80,7 @@ async function record() {
       return nodeDispatcher.dispatch({ ...options, origin, headers: { ...options.headers, host: target.host } }, handler);
     } },
   });
-  const dist = '../../../packages/agent-core/node_modules/@earendil-works/';
+  const dist = '../../../original/packages/agent-core/node_modules/@earendil-works/';
   let AuthStorage, modules, piAi, piCodingAgent;
   try {
     ({ AuthStorage } = await import(`${dist}pi-coding-agent/dist/core/auth-storage.js`));

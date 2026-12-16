@@ -6,6 +6,6 @@ fn default_host_matches_the_typescript_host() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     assert_eq!(
         std::fs::read(root.join("src/host.json")).unwrap(),
-        std::fs::read(root.join("../../apps/felan/src/host.json")).unwrap()
+        std::fs::read(root.join("../../original/apps/felan/src/host.json")).unwrap()
     );
 }

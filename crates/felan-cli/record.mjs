@@ -15,8 +15,8 @@ try {
   for (const dir of [runtime, home, agent, join(root, 'tmp')]) mkdirSync(dir, { mode: 0o700 });
   Object.assign(process.env, { HOME: home, FELAN_AGENT_DIR: agent, PI_CODING_AGENT_DIR: agent,
     TMPDIR: join(root, 'tmp'), PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1' });
-  const { runCli } = await import('../../apps/felan/dist/cli-main.js');
-  const { cliConfigOptions } = await import('../../apps/felan/dist/cli-config.js');
+  const { runCli } = await import('../../original/apps/felan/dist/cli-main.js');
+  const { cliConfigOptions } = await import('../../original/apps/felan/dist/cli-config.js');
   const config = await cliConfigOptions();
   record('config.json', config.map(({ name, extensionId, field, configField: { type, values, description }, presentation = false }) =>
     ({ name, extensionId, field, type, values, description, presentation })));
@@ -75,7 +75,7 @@ try {
   }
   record('launches.json', launches);
 
-  const { resolveHeadlessModel } = await import('../../apps/felan/dist/headless.js');
+  const { resolveHeadlessModel } = await import('../../original/apps/felan/dist/headless.js');
   const models = [
     { provider: 'm1', id: 'script', label: 'Script' },
     { provider: 'm1', id: 'alternate-20251101', label: 'Alternate old' },
@@ -95,14 +95,14 @@ try {
     catch (error) { return { options, empty, error: error.message }; }
   }) });
 
-  const { sanitizeAcpErrorMessage } = await import('../../apps/felan/dist/acp/session-updates.js');
+  const { sanitizeAcpErrorMessage } = await import('../../original/apps/felan/dist/acp/session-updates.js');
   record('errors.json', [ '   ', 'Request \n interrupted', 'Error: password=fixture-only-value',
     'provider URL: https://fixture-user:fixture-pass@example.invalid/run?token=test#hash',
     'response: 400: {"message":"Model refused the request.","code":"context_length_exceeded"}',
     'cookie: fixture-only-value\nheader: harmless', 'a'.repeat(4080) + '🎨'.repeat(10) ]
     .map(input => ({ input, expected: sanitizeAcpErrorMessage(input) })));
 
-  const { runLocalSavingsCli } = await import('../../apps/felan/dist/savings-command.js');
+  const { runLocalSavingsCli } = await import('../../original/apps/felan/dist/savings-command.js');
   const writer = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
   const second = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
   const broken = 'cccccccc-cccc-cccc-cccc-cccccccccccc';

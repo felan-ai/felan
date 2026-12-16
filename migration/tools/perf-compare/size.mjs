@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const repo = fileURLToPath(new URL('../../../', import.meta.url));
+const repo = fileURLToPath(new URL('../../../original/', import.meta.url));
 const files = (path, seen) => {
   const stat = lstatSync(path);
   if (stat.isSymbolicLink()) return 0;

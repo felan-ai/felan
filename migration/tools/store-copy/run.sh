@@ -16,7 +16,7 @@ usage() {
 
 image=felan-linux-check:rust1.100.0-node22.23.4
 cache=felan-linux-check-cargo
-cache_path=/tmp/felan-rust-target/l0
+cache_path=${CARGO_TARGET_DIR:-/tmp/felan-rust-target/l0}
 program=/work/migration/tools/store-copy/container.mjs
 input= output= synthetic=0 timeout=300 keep_cache=0 keep_volumes=0 reuse= remove= pristine_from= limit= only=
 taken=()
@@ -111,7 +111,7 @@ trap 'exit 2' INT TERM
 wait_for_checks() {
     local active
     while :; do
-        active=$(ps -Ao comm,args | awk '$1 ~ /(^|\/)(node|bash|sh)$/ && $0 ~ "(session-compare/run[.]mjs|cli-compare/run[.]mjs|acp-compare/run[.]mjs|tui-compare/run[.]mjs|verify/run[.]sh|linux-check/run[.]sh)"')
+        active=$(/bin/ps -Ao comm,args | awk '$1 ~ /(^|\/)(node|bash|sh)$/ && $0 ~ "(session-compare/run[.]mjs|cli-compare/run[.]mjs|acp-compare/run[.]mjs|tui-compare/run[.]mjs|verify/run[.]sh|linux-check/run[.]sh)"')
         if [[ -z $active && -z $(docker ps --filter name=felan-linux-check- --format '{{.Names}}') ]]; then break; fi
         sleep 5
     done
@@ -122,7 +122,8 @@ new_volume() {
     volumes+=("$prefix-$1")
 }
 
-base_run=(--rm --init --name "$container" --platform linux/arm64)
+base_run=(--rm --init --name "$container" --platform linux/arm64 -e FELAN_COMPARE_SLOT \
+    -e CARGO_TARGET_DIR="$cache_path" -e CARGO_HOME="$cache_path/cargo-home")
 mount_work="type=volume,source=$prefix-work,target=/work"
 mount_cache="type=volume,source=$cache,target=$cache_path"
 networkless=("${base_run[@]}" --network none --user 0:0 --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add KILL --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges)
@@ -154,13 +155,15 @@ if [[ -n $reuse ]]; then
             "$image" bash -ec 'cp /tool/*.mjs /work/migration/tools/store-copy/' >&2
     fi
 else
+node migration/tools/original/setup.mjs check
 wait_for_checks
-if ! docker image inspect "$image" >/dev/null 2>&1; then
-    docker build --platform linux/arm64 --tag "$image" migration/tools/linux-check >&2
-fi
+docker build --platform linux/arm64 --tag "$image" migration/tools/linux-check >&2
 docker volume create "$cache" >/dev/null
 new_volume work
-git ls-files --deduplicate -z --cached --others --exclude-standard |
+{
+    git ls-files --deduplicate -z --cached --others --exclude-standard
+    git -C original ls-files -z | while IFS= read -r -d '' path; do printf 'original/%s\0' "$path"; done
+} |
     docker run "${base_run[@]}" --network none -i --mount "type=bind,source=$PWD,target=/source,readonly" \
         --mount "$mount_work" --mount "$mount_cache" "$image" bash /usr/local/bin/linux-check _snapshot >&2
 wait_for_checks
@@ -170,7 +173,7 @@ docker run "${base_run[@]}" --network bridge --mount "$mount_work" --mount "$mou
 ' >&2
 wait_for_checks
 docker run "${base_run[@]}" --network none --mount "$mount_work" --mount "$mount_cache" "$image" bash -ec '
-    pnpm build
+    (cd /work/original && pnpm build)
     cargo build --offline --locked --release --jobs 2 -p felan-daemon-bin --features production-target
     install -m 755 "$CARGO_TARGET_DIR/release/felan-daemon" /work/felan-daemon
 ' >&2

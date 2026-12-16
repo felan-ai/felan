@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, readlinkSync } from "node:fs";
-import { HostAgentRuntime } from "../../../packages/agent-core/dist/host-agent-runtime.js";
+import { HostAgentRuntime } from "../../../original/packages/agent-core/dist/host-agent-runtime.js";
 const r = new HostAgentRuntime(process.cwd(), {
   sessionStorageRoot: process.cwd(),
   agentStorageRoot: process.cwd(),

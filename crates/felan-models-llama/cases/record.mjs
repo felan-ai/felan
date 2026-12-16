@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cases } from './inputs.mjs';
 
 assert.equal(process.versions.node.split('.')[0], '22', 'Use Node 22 to record.');
-const packageRoot = fileURLToPath(new URL('../../../node_modules/.pnpm/', import.meta.url));
+const packageRoot = fileURLToPath(new URL('../../../original/node_modules/.pnpm/', import.meta.url));
 const pi = (await readdir(packageRoot)).find(name => name.startsWith('@earendil-works+pi-coding-agent@1.10.0_'));
 assert.ok(pi, 'Install the existing workspace before recording.');
 const piModules = join(packageRoot, pi, 'node_modules/@earendil-works');

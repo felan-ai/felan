@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-const pi = new URL('../../../packages/agent-core/node_modules/@earendil-works/',import.meta.url);
+const pi = new URL('../../../original/packages/agent-core/node_modules/@earendil-works/',import.meta.url);
 const modules=['pi-coding-agent/dist/core/nested-tool-calls.js','pi-agent-core/dist/agent-loop.js'].map(path=>new URL(path,pi));
 if(!modules.every(url=>existsSync(url))){console.log('SKIP: Pi dist missing');process.exit(0);}
 const [{NestedToolCallRunner},{runToolCall}]=await Promise.all(modules.map(url=>import(url)));

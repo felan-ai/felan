@@ -154,7 +154,7 @@ fn s01_tool_definition_bytes() {
 #[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
 fn package_and_data_entry() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let pkg = root.join("../../packages/ext-ask-user");
+    let pkg = root.join("../../original/packages/ext-ask-user");
     let manifest = parse(&std::fs::read_to_string(pkg.join("package.json")).unwrap());
     assert_eq!(manifest["license"], env!("CARGO_PKG_LICENSE"));
     for f in ["LICENSE", "NOTICE"] {
@@ -269,7 +269,9 @@ mod extension {
         assert!(ext.config_definition().is_none());
         assert!(ext.service_requirements().required.is_empty());
         assert!(ext.service_requirements().optional.is_empty());
-        let pkg = parse(repository_text("packages/ext-ask-user/package.json"));
+        let pkg = parse(repository_text(
+            "original/packages/ext-ask-user/package.json",
+        ));
         assert_eq!(pkg["name"], ext.name());
         let r = load(ext, Arc::new(UnavailableUi)).await;
         let def = parse(include_str!("../src/definition.json"));

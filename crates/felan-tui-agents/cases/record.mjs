@@ -8,7 +8,7 @@ if (!process.env.HOME?.startsWith('/tmp/') || !process.env.FELAN_AGENT_DIR?.star
 }
 
 const here = new URL('./', import.meta.url);
-const dist = new URL('../../../apps/felan/dist/', here);
+const dist = new URL('../../../original/apps/felan/dist/', here);
 const pi = new URL('../node_modules/@earendil-works/pi-coding-agent/dist/index.js', dist);
 const requirePi = createRequire(pathToFileURL(realpathSync(pi)));
 (await import(pathToFileURL(requirePi.resolve('chalk')))).default.level = 1;
@@ -22,7 +22,7 @@ const { bundledClientThemes, clientSelectListTheme } = await load('tui/theme');
 const { terminalToolPresentation } = await load('tui/tool-presentation');
 const { createSessionState, reduceSession } = await load('client/reducer');
 const { projectTuiTranscript } = await load('tui/transcript');
-const protocol = await import(new URL('../../../packages/session-protocol/dist/index.js', here));
+const protocol = await import(new URL('../../../original/packages/session-protocol/dist/index.js', here));
 
 const epoch = Date.parse('2026-12-02T23:46:50.250Z');
 const originalNow = Date.now;

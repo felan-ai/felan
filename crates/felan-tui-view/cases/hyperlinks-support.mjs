@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 if (process.versions.node !== '22.23.4') throw new Error('Use Node.js 22.23.4');
 
-const app = new URL('../../../apps/felan/', import.meta.url);
+const app = new URL('../../../original/apps/felan/', import.meta.url);
 const pi = new URL('node_modules/@earendil-works/pi-coding-agent/dist/index.js', app);
 const requirePi = createRequire(realpathSync(fileURLToPath(pi)));
 (await import(pathToFileURL(requirePi.resolve('chalk')))).default.level = 1;

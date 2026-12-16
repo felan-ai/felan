@@ -11,7 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 export const rustCodemodeDocs = 'https://cdn.jsdelivr.net/npm/@earendil-works/pi-coding-agent@1.10.0/docs/codemode.md';
 
 export function tsCodemodeDocs() {
-  const pi = new URL('../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/', import.meta.url);
+  const pi = new URL('../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent/', import.meta.url);
   return join(realpathSync(pi), 'docs', 'codemode.md');
 }
 
@@ -63,7 +63,7 @@ export async function captureOffline(scenario, binary, includeFixture = false) {
   const root = mkdtempSync('/tmp/felan-k15-launch.');
   const launcher = join(root, 'daemon');
   const policy = '(version 1) (allow default) (deny network-outbound (remote ip)) (allow network-outbound (remote ip "localhost:*"))';
-  const tsHost = fileURLToPath(new URL('../../../apps/felan/dist/daemon-host.js', import.meta.url));
+  const tsHost = fileURLToPath(new URL('../../../original/apps/felan/dist/daemon-host.js', import.meta.url));
   const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
   const prefix = `/usr/bin/sandbox-exec -p ${quote(policy)}`;
   // The comparison supplies digests to a command override. The original computes them itself.

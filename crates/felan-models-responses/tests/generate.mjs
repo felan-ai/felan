@@ -4,7 +4,7 @@ import { access, readFile, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
 const pi = new URL(
-  "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/",
+  "../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/",
   import.meta.url,
 );
 try {

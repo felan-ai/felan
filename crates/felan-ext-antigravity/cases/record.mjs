@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const dir = await mkdtemp('/tmp/felan-agy-record-');
 const node = process.execPath;
-const dist = new URL('../../../packages/ext-antigravity/dist/', import.meta.url);
+const dist = new URL('../../../original/packages/ext-antigravity/dist/', import.meta.url);
 const fixture = fileURLToPath(new URL('./agy.sh', import.meta.url));
 const load = name => import(new URL(`${name}.js`, dist));
 const record = async (group, run) => {

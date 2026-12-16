@@ -7,7 +7,7 @@ if (process.versions.node !== '22.23.4') throw new Error('Use Node.js 22.23.4');
 if (!process.env.FELAN_AGENT_DIR?.startsWith('/tmp/') || !process.env.HOME?.startsWith('/tmp/')) {
   throw new Error('Run with a temporary home and agent directory');
 }
-const dist = new URL('../../../apps/felan/dist/', import.meta.url);
+const dist = new URL('../../../original/apps/felan/dist/', import.meta.url);
 const pi = new URL('../node_modules/@earendil-works/pi-tui/dist/index.js', dist);
 if (JSON.parse(readFileSync(new URL('../package.json', pi), 'utf8')).version !== '1.10.0') {
   throw new Error('Use the Felan build linked to pi-tui 1.10.0');

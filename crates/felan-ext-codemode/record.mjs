@@ -7,7 +7,7 @@ if (process.version !== 'v22.23.4' || !temp?.startsWith('/tmp/') || process.env.
   throw Error('Run record.sh with Node 22.23.4.');
 }
 
-const pi = new URL('../../packages/agent-core/node_modules/@earendil-works/', import.meta.url);
+const pi = new URL('../../original/packages/agent-core/node_modules/@earendil-works/', import.meta.url);
 const agent = new URL('pi-coding-agent/dist/', pi);
 const codemode = new URL('pi-codemode/dist/', pi);
 const pinned = '1.10.0';

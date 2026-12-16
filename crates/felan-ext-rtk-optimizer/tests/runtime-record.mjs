@@ -1,6 +1,6 @@
 import { access } from 'node:fs/promises';
 
-const dist = new URL('../../../packages/ext-rtk-optimizer/dist/', import.meta.url);
+const dist = new URL('../../../original/packages/ext-rtk-optimizer/dist/', import.meta.url);
 try {
   await access(new URL('rtk-gain.js', dist));
 } catch (error) {

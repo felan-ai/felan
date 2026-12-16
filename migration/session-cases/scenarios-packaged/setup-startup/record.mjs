@@ -13,9 +13,9 @@ const [mode, rustDaemon] = process.argv.slice(2);
 assert(['record', 'check'].includes(mode));
 assert(!rustDaemon || mode === 'check');
 const bin = rustDaemon ? await realpath(rustDaemon) : process.execPath;
-const ts = new URL('../../../../apps/felan/dist/daemon-host.js', import.meta.url);
+const ts = new URL('../../../../original/apps/felan/dist/daemon-host.js', import.meta.url);
 const expected = new URL('reference.json', import.meta.url);
-const host = await readFile(new URL('../../../../apps/felan/src/host.json', import.meta.url));
+const host = await readFile(new URL('../../../../original/apps/felan/src/host.json', import.meta.url));
 
 async function run(policy) {
   const root = await realpath(await mkdtemp('/tmp/k50-start-'));

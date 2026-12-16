@@ -3,7 +3,7 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promise
 import { setImmediate as tick } from 'node:timers/promises';
 import { behavior, defaultAvailable, defaultModel, defaultPrompt, defaultResponse, terminal } from './cases.mjs';
 
-const packageRoot = new URL('../../../packages/ext-session-title/', import.meta.url);
+const packageRoot = new URL('../../../original/packages/ext-session-title/', import.meta.url);
 const extensionEntry = new URL('dist/index.js', packageRoot);
 const coreEntry = new URL('../agent-core/dist/index.js', packageRoot);
 const temp = await mkdtemp('/tmp/felan-session-title-oracle-');

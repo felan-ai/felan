@@ -2,7 +2,7 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promise
 import { fileURLToPath } from 'node:url';
 import { collect } from './cases.mjs';
 
-const pkg = new URL('../../../packages/ext-ask-user/', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-ask-user/', import.meta.url);
 const temp = await mkdtemp('/tmp/felan-ask-user-oracle-');
 async function record(path, value) {
   const file = new URL(path, import.meta.url);

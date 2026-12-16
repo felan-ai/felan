@@ -21,6 +21,7 @@ cache_path=/tmp/felan-rust-target/w0
 target=x86_64-pc-windows-gnu
 tool=$(cd -- "$(dirname -- "$0")" && pwd -P)
 cd -- "$tool/../../.."
+node migration/tools/original/setup.mjs check
 
 export WINDOWS_CHECK_WIP=${FELAN_WINDOWS_CHECK_WIP:-felan-tui felan-models-mistral felan-cli}
 docker build --platform linux/arm64 --tag "$image" - <"$tool/Dockerfile"
@@ -36,11 +37,10 @@ git rev-parse HEAD
 printf 'Worktree status before copy:\n'
 git status --short --untracked-files=normal
 
-git ls-files --deduplicate -z --cached --others --exclude-standard -- \
-    rust apps/daemon/package.json apps/felan/package.json apps/felan/src/host.json \
-    ':(glob)packages/ext-*/package.json' ':(glob)packages/ext-*/LICENSE' ':(glob)packages/ext-*/NOTICE' \
-    packages/ext-claude-code/test/upstream/fixtures/pi-history-310.jsonl \
-    packages/ext-claude-code/src/managed/agent-sdk-package-lock.json |
+{
+    git ls-files --deduplicate -z --cached --others --exclude-standard
+    git -C original ls-files -z | while IFS= read -r -d '' path; do printf 'original/%s\0' "$path"; done
+} |
     docker run --rm --init --name "$container" --platform linux/arm64 --network none -i \
         --mount "type=bind,source=$PWD,target=/source,readonly" \
         --mount "type=volume,source=$copy,target=/work" \
@@ -72,7 +72,7 @@ if [[ -n $WINDOWS_CHECK_WIP ]]; then fetch+=(--target aarch64-unknown-linux-gnu)
 run_container bridge "${fetch[@]}"
 
 status=0
-run_container none python3 tools/windows-check/check.py "$wine" || status=$?
+run_container none python3 migration/tools/windows-check/check.py "$wine" || status=$?
 if ((wine)); then
     if docker build --platform linux/amd64 --tag "$wine_image" - <"$tool/Wine.Dockerfile"; then
         docker run --rm --init --name "$container" --platform linux/amd64 --network none \

@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { once } from 'node:events';
 
-const pkg = new URL('../../../packages/ext-mcp/dist/', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-mcp/dist/', import.meta.url);
 const temp = await mkdtemp('/tmp/felan-mcp-oracle-');
 async function record(path, value) {
   const file = new URL(path, import.meta.url);

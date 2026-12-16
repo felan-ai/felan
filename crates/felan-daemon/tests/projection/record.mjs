@@ -2,7 +2,7 @@ import { readFile, writeFile, access } from 'node:fs/promises';
 import {pureCases} from './pure-cases.mjs';
 import { createHash } from 'node:crypto';
 const root = new URL('../../../../', import.meta.url);
-const dist = new URL('apps/daemon/dist/daemon/', root);
+const dist = new URL('original/apps/daemon/dist/daemon/', root);
 try { await access(new URL('projection.js', dist)); } catch {
   console.error('Skipping projection comparison: the TypeScript daemon dist is missing.'); process.exit(77);
 }
@@ -77,5 +77,5 @@ const sample=cases[0].products.at(-2);const bounds=[];for(const budget of [1,200
 const messages=[];for(const input of [null,17,{},[],'','界'.repeat(60),'normal'])messages.push({input,id:toolId(input),name:toolName(input)});
 const raw=[];for(const [mimeType,data]of [['image/png','YQ=='],['image/jpg','data:image/jpeg;base64, YQ=='],['image/png','bogus'],['text/plain','YQ==']]){const e={type:'message',id:'img',parentId:null,timestamp:'2026-08-24T10:00:00.000Z',message:{role:'toolResult',toolCallId:'tool',toolName:'image',content:[{type:'text',text:'out'},{type:'image',mimeType,data}],timestamp:0,details:{x:1},isError:false}};raw.push({e,expected:projectPiMessage(e)})}
 const boundedEntry={type:'message',id:'big',parentId:null,timestamp:'2026-01-01T00:00:00Z',message:{role:'assistant',content:[{type:'toolCall',id:'call',name:'tool',arguments:{data:'x'.repeat(4e6)}},{type:'image',mimeType:'image/png',data:'YQ=='}]}};
-const pure=await pureCases(root,(text='done')=>({...message,content:[{type:'text',text}]}));
+const pure=await pureCases(new URL('original/', root),(text='done')=>({...message,content:[{type:'text',text}]}));
 await writeFile(process.argv[2],JSON.stringify({cases,bounds,messages,raw,pure,big:hash(projectPiMessage(boundedEntry))}));

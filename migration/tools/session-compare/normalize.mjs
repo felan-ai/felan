@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { zstdCompressSync } from 'node:zlib';
-import { boundedText } from '../../../apps/daemon/dist/daemon/projection.js';
-import { canonicalRequestPayload } from '../../../packages/session-protocol/dist/requests.js';
-import { requestRetainUntil, requestTimestamp, UUID_V7_PATTERN } from '../../../packages/session-protocol/dist/request-id.js';
+import { boundedText } from '../../../original/apps/daemon/dist/daemon/projection.js';
+import { canonicalRequestPayload } from '../../../original/packages/session-protocol/dist/requests.js';
+import { requestRetainUntil, requestTimestamp, UUID_V7_PATTERN } from '../../../original/packages/session-protocol/dist/request-id.js';
 import { compactionEstimates, fallbackRequestSizes, normalizePowerlineContext } from './derived-fixture-values.mjs';
 
 const rules = JSON.parse(readFileSync(new URL('../../session-cases/normalization.json', import.meta.url)));
@@ -14,7 +14,9 @@ const llamaModulePath = 'apps/felan/dist/providers/llama/extension.js';
 const inlineLlamaSource = '<inline:@felan-ai/felan/providers/llama>';
 const captureMetadata = files => files['fixture.json'] === undefined
   ? rules.legacyFixture : JSON.parse(files['fixture.json']);
+// A reference without a checkout was recorded when the original was the legacy checkout itself (before ADR-050).
 const captureCheckout = ({ checkout = rules.legacyCheckout }) => {
+  if (checkout === 'original') return join(rules.legacyCheckout, 'original');
   assert(isAbsolute(checkout) && resolve(checkout) === checkout, 'Invalid fixture checkout');
   return checkout;
 };

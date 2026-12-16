@@ -15,8 +15,8 @@ export async function collectPatches(pkg, record, root){
 }
 
 async function collectConcurrentAdd(record, root) {
-  const { HostAgentRuntime } = await import('../../../packages/agent-core/dist/index.js');
-  const { applyPatch } = await import('../../../packages/ext-codex/dist/patch.js');
+  const { HostAgentRuntime } = await import('../../../original/packages/agent-core/dist/index.js');
+  const { applyPatch } = await import('../../../original/packages/ext-codex/dist/patch.js');
   const cwd = join(root, 'workspace');
   const sessionStorageRoot = join(root, 'session');
   const agentStorageRoot = join(root, 'agent-storage');

@@ -25,10 +25,10 @@ try {
   await mkdir(process.env.FELAN_AGENT_DIR);
   await mkdir(join(tmp, 'session'));
   const { HostAgentRuntime } = await import(
-    '../../../packages/agent-core/dist/host-agent-runtime.js'
+    '../../../original/packages/agent-core/dist/host-agent-runtime.js'
   );
   const { createRuntimeCodingTools } = await import(
-    '../../../packages/agent-core/dist/tools.js'
+    '../../../original/packages/agent-core/dist/tools.js'
   );
   const runtime = new HostAgentRuntime(cwd, {
     sessionStorageRoot: join(tmp, 'session'),
@@ -126,7 +126,7 @@ try {
     ]);
   }
   const { loadPhoton } = await import(
-    '../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/utils/photon.js'
+    '../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/utils/photon.js'
   );
   const photon = await loadPhoton();
   const pixels = photon.PhotonImage.new_from_byteslice(png(12, 6, true));
@@ -444,10 +444,10 @@ try {
     true,
   );
   const { withFileMutationQueue } = await import(
-    '../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/tools/file-mutation-queue.js'
+    '../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/tools/file-mutation-queue.js'
   );
   const { getPathComparisonKey } = await import(
-    '../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/utils/paths.js'
+    '../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/utils/paths.js'
   );
   const events = [];
   const start = Promise.withResolvers(), resume = Promise.withResolvers();

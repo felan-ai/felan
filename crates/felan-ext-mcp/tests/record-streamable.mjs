@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 
 assert.equal(process.versions.node.split('.')[0], '22');
-const module = new URL('../../../packages/ext-mcp/dist/manager.js', import.meta.url);
+const module = new URL('../../../original/packages/ext-mcp/dist/manager.js', import.meta.url);
 const { McpManager } = await import(module).catch((error) => {
   if (error.code !== 'ERR_MODULE_NOT_FOUND' || !error.message.includes('/dist/')) throw error;
   console.log('SKIP: the built ext-mcp package or an SDK dependency is missing.');

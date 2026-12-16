@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { access, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
-const projectModule = new URL('../../../packages/ext-memory/dist/local/project.js', import.meta.url);
-const coreModule = new URL('../../../packages/agent-core/dist/index.js', import.meta.url);
+const projectModule = new URL('../../../original/packages/ext-memory/dist/local/project.js', import.meta.url);
+const coreModule = new URL('../../../original/packages/agent-core/dist/index.js', import.meta.url);
 const output = new URL('project.json', import.meta.url);
 try { await Promise.all([access(projectModule), access(coreModule)]); }
 catch (error) {

@@ -1,7 +1,7 @@
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { collect } from './cases.mjs';
 
-const pkg = new URL('../../../packages/ext-codex/dist/index.js', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-codex/dist/index.js', import.meta.url);
 const root = await mkdtemp('/tmp/felan-codex-oracle-');
 async function record(path, value) {
   const file = new URL(path, import.meta.url);

@@ -9,8 +9,8 @@ assert.match(root.split('/').at(-1), /^k49-case\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f
 const tools = [new URL('../../tools/session-compare/isolation.mjs', import.meta.url).href,
   new URL('../../tools/session-compare/isolated-target.mjs', import.meta.url).href];
 const gate = process.env.FELAN_POWERLINE_BUSY_GATE === '1';
-const runtime = new URL('../../../packages/ext-powerline/dist/runtime.js', import.meta.url).href;
-const generic = new URL('../../../packages/ext-powerline/dist/generic.js', import.meta.url).href;
+const runtime = new URL('../../../original/packages/ext-powerline/dist/runtime.js', import.meta.url).href;
+const generic = new URL('../../../original/packages/ext-powerline/dist/generic.js', import.meta.url).href;
 const settled = Symbol.for('fixture.powerline.subscription');
 if (gate) globalThis[settled] = Promise.withResolvers();
 

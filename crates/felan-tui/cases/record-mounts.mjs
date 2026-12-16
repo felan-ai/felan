@@ -2,15 +2,15 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { crc32, deflateSync } from 'node:zlib';
-import { TerminalPreferences } from '../../../apps/felan/dist/tui/preferences.js';
-import { ClientThemes } from '../../../apps/felan/dist/tui/theme-config.js';
-import { ClientPreferencesStore } from '../../../apps/felan/dist/tui/preferences-store.js';
-import { createClientKeybindings } from '../../../apps/felan/dist/tui/keybindings.js';
-import { bundledClientThemes } from '../../../apps/felan/dist/tui/theme.js';
-import { submitRemoteInput } from '../../../apps/felan/dist/tui/remote.js';
-import { presentPrewalkForm } from '../../../apps/felan/dist/tui/renderers/prewalk.js';
-import { AgentTranscript } from '../../../apps/felan/dist/subagents/agent-transcript.js';
-import { setCapabilities, setCellDimensions, setKeybindings } from '../../../apps/felan/node_modules/@earendil-works/pi-tui/dist/index.js';
+import { TerminalPreferences } from '../../../original/apps/felan/dist/tui/preferences.js';
+import { ClientThemes } from '../../../original/apps/felan/dist/tui/theme-config.js';
+import { ClientPreferencesStore } from '../../../original/apps/felan/dist/tui/preferences-store.js';
+import { createClientKeybindings } from '../../../original/apps/felan/dist/tui/keybindings.js';
+import { bundledClientThemes } from '../../../original/apps/felan/dist/tui/theme.js';
+import { submitRemoteInput } from '../../../original/apps/felan/dist/tui/remote.js';
+import { presentPrewalkForm } from '../../../original/apps/felan/dist/tui/renderers/prewalk.js';
+import { AgentTranscript } from '../../../original/apps/felan/dist/subagents/agent-transcript.js';
+import { setCapabilities, setCellDimensions, setKeybindings } from '../../../original/apps/felan/node_modules/@earendil-works/pi-tui/dist/index.js';
 
 if (process.versions.node !== '22.23.4') throw new Error('Use Node 22.23.4.');
 if (!process.env.HOME?.startsWith('/tmp/') || !process.env.FELAN_AGENT_DIR?.startsWith('/tmp/')) {

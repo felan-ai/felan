@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { openSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { assertFixture, root as comparisonRoot, tsDaemon } from './isolation.mjs';
-import { resolveClientHostComposition } from '../../../apps/felan/dist/daemon-entrypoint.js';
+import { resolveClientHostComposition } from '../../../original/apps/felan/dist/daemon-entrypoint.js';
 
 const args = process.argv.slice(2);
 const target = JSON.parse(args[0]);

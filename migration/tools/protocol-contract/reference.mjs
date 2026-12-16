@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import * as protocol from '../../../packages/session-protocol/dist/index.js';
+import * as protocol from '../../../original/packages/session-protocol/dist/index.js';
 import { decode, encode, tag } from './values.mjs';
 
 export { protocol };

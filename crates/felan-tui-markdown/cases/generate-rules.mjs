@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const dependencies = new URL('../../../node_modules/.pnpm/', import.meta.url);
+const dependencies = new URL('../../../original/node_modules/.pnpm/', import.meta.url);
 const { Lexer } = await import(new URL('marked@18.0.11/node_modules/marked/lib/marked.esm.js', dependencies));
 const cjkSource = readFileSync(new URL('marked-cjk-friendly@0.1.2_marked@18.0.11/node_modules/marked-cjk-friendly/dist/index.js', dependencies), 'utf8');
 const cjk = JSON.parse(/^const CJK = (".*");$/m.exec(cjkSource)[1]);

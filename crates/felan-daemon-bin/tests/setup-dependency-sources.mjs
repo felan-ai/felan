@@ -8,7 +8,7 @@ try {
   const dirs = { HOME: join(root, 'home'), FELAN_AGENT_DIR: join(root, 'agent'), TMPDIR: join(root, 'tmp') };
   await Promise.all(Object.values(dirs).map(path => mkdir(path)));
   Object.assign(process.env, dirs, offlineEnvironment(root));
-  const { setupDependencies } = await import('../../../apps/felan/dist/providers/dependencies.js');
+  const { setupDependencies } = await import('../../../original/apps/felan/dist/providers/dependencies.js');
   const cli = join(root, 'claude');
   await writeFile(cli, '#!/bin/sh\n[ "$1" = --version ] || exit 1\nprintf "2.1.322 (Claude Code)\\n"\n', { mode: 0o700 });
   const checks = setupDependencies(async () => ({ extensionConfig: { 'claude-code': { pathToClaudeCodeExecutable: cli } } }));

@@ -6,7 +6,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
+import { FELAN_VERSION } from '../../../original/apps/felan/dist/version.js';
 import { connect } from '../../tools/store-copy/client.mjs';
 
 const [mode, selected, ...only] = process.argv.slice(2);
@@ -18,7 +18,7 @@ const bin = selected === 'ts' ? undefined : realpathSync(selected);
 process.env.FELAN_POWERLINE_FIXTURE_ROOT = join(realpathSync('/tmp'), `k49-case.${randomUUID().slice(0, 15)}`);
 await import('./isolation-root.mjs');
 const { cleanup, daemon, isolate, stop } = await import('../../tools/session-compare/isolation.mjs');
-const { protocolTarget } = await import('../../../apps/daemon/dist/daemon/target.js');
+const { protocolTarget } = await import('../../../original/apps/daemon/dist/daemon/target.js');
 
 const session = 'ea447b12-56da-409c-889e-5fff6d841008';
 const model = { provider: 'openai-codex', id: 'gpt-5.6-sol' };

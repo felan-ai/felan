@@ -6,13 +6,13 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
 import { offlineEnvironment } from '../../tools/offline-environment.mjs';
-import { loadHostConfig } from '../../../apps/daemon/dist/daemon/host-config.js';
+import { loadHostConfig } from '../../../original/apps/daemon/dist/daemon/host-config.js';
 
 const [mode, rustDaemon] = process.argv.slice(2);
 assert(['record', 'check'].includes(mode));
 assert(!rustDaemon || mode === 'check');
 const bin = rustDaemon ? await realpath(rustDaemon) : process.execPath;
-const ts = new URL('../../../apps/felan/dist/daemon-host.js', import.meta.url);
+const ts = new URL('../../../original/apps/felan/dist/daemon-host.js', import.meta.url);
 const expected = new URL('reference.json', import.meta.url);
 
 async function run(id, seed) {
@@ -57,7 +57,7 @@ async function run(id, seed) {
   } finally { await rm(root, { force: true, recursive: true }); }
 }
 
-const host = await readFile(new URL('../../../apps/felan/src/host.json', import.meta.url));
+const host = await readFile(new URL('../../../original/apps/felan/src/host.json', import.meta.url));
 const writable = async path => { await writeFile(path, host); await chmod(path, 0o666); };
 const cases = {
   'missing-file': async () => {},

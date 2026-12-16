@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {stripTypeScriptTypes} from 'node:module';
 import {createHash} from 'node:crypto';
-import {expect,vi} from 'vitest';
+import {expect,vi} from '../../../../original/node_modules/vitest/dist/index.js';
 
 export async function pureCases(root,assistant){
   const protocol=await import(new URL('packages/session-protocol/dist/index.js',root));

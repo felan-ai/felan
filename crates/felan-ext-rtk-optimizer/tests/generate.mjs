@@ -4,7 +4,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { offlineEnvironment } from '../../../migration/tools/offline-environment.mjs';
 import { cases } from './cases.mjs';
 
-const original = new URL('../../../packages/ext-rtk-optimizer/dist/', import.meta.url);
+const original = new URL('../../../original/packages/ext-rtk-optimizer/dist/', import.meta.url);
 const core = new URL('../../agent-core/dist/index.js', original);
 const file = new URL('./oracle.jsonl', import.meta.url);
 const temp = await mkdtemp('/tmp/felan-rtk-oracle-');

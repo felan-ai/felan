@@ -7,10 +7,10 @@ import { connect } from 'node:net';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { newRequestId } from '../../apps/felan/dist/client/client.js';
-import { FELAN_VERSION } from '../../apps/felan/dist/version.js';
+import { newRequestId } from '../../original/apps/felan/dist/client/client.js';
+import { FELAN_VERSION } from '../../original/apps/felan/dist/version.js';
 
-export const packagedHost = new URL('../../apps/felan/src/host.json', import.meta.url);
+export const packagedHost = new URL('../../original/apps/felan/src/host.json', import.meta.url);
 export const logText = path => existsSync(path) ? readFileSync(path, 'utf8') : '';
 
 export async function offlineProbe(t) {

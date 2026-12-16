@@ -7,7 +7,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { collect } from "./cases.mjs";
-const base = new URL("../../../packages/ext-prewalk/dist/", import.meta.url);
+const base = new URL("../../../original/packages/ext-prewalk/dist/", import.meta.url);
 const dir = await mkdtemp("/tmp/felan-prewalk-oracle-");
 async function record(name, value) {
   const file = new URL(name, import.meta.url),

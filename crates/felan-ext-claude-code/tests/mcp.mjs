@@ -3,8 +3,8 @@ import { readFile, writeFile, stat } from 'node:fs/promises';
 import { once } from 'node:events';
 import { createConnection } from 'node:net';
 import { createInterface } from 'node:readline';
-import { startToolBridge } from '../../../packages/ext-claude-code/dist/cli/tool-bridge.js';
-import { createToolServer } from '../../../packages/ext-claude-code/dist/bridge/mcp-server.js';
+import { startToolBridge } from '../../../original/packages/ext-claude-code/dist/cli/tool-bridge.js';
+import { createToolServer } from '../../../original/packages/ext-claude-code/dist/bridge/mcp-server.js';
 
 const tools = [{ name: 'lookup', description: 'Lookup', parameters: {
   type: 'object', properties: { query: { type: 'string' } },

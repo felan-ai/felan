@@ -8,13 +8,13 @@ import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { assertTargetIdentity, resolveDaemonTarget } from '../../../apps/daemon/dist/daemon/target.js';
-import { probeDaemon, readControlFrame } from '../../../apps/daemon/dist/daemon/ipc.js';
+import { assertTargetIdentity, resolveDaemonTarget } from '../../../original/apps/daemon/dist/daemon/target.js';
+import { probeDaemon, readControlFrame } from '../../../original/apps/daemon/dist/daemon/ipc.js';
 import { fixtureScripts, fixtureTools } from './fixture-tools.mjs';
 
 export const cases = fileURLToPath(new URL('../../session-cases/', import.meta.url));
 const fixtureRoot = () => join(realpathSync('/tmp'), sessionFixtureName());
-const dist = fileURLToPath(new URL('../../../apps/felan/dist/', import.meta.url));
+const dist = fileURLToPath(new URL('../../../original/apps/felan/dist/', import.meta.url));
 const active = new Set();
 function groupMembers(group) {
   const rows = execFileSync('/bin/ps', ['-axww', '-o', 'pgid=,pid=,ppid=,uid=,stat=,command='], { encoding: 'utf8', maxBuffer: 64 << 20 });
@@ -110,7 +110,7 @@ export function isolate(exportFormat = 'jsonl', host = 'm1', tools) {
   i.host = join(agent, 'host.json');
   scenarioDirectories(host);
   const config = host === 'packaged'
-    ? new URL('../../../apps/felan/src/host.json', import.meta.url)
+    ? new URL('../../../original/apps/felan/src/host.json', import.meta.url)
     : join(cases, `host.${['k7','k7b','k9','k16'].includes(host) ? 'm1' : host}.json`);
   copyFileSync(config, i.host);
   chmodSync(i.host, 0o600);

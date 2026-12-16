@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto';
 import { access, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, symlink, truncate, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const pkg = new URL('../../../packages/ext-memory/dist/', import.meta.url);
-const core = new URL('../../../packages/agent-core/dist/index.js', import.meta.url);
-const pi = new URL('../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-memory/dist/', import.meta.url);
+const core = new URL('../../../original/packages/agent-core/dist/index.js', import.meta.url);
+const pi = new URL('../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js', import.meta.url);
 const fixture = new URL('./processing.json', import.meta.url);
 try { await Promise.all([access(new URL('index.js', pkg)), access(core), access(pi)]); }
 catch (error) {

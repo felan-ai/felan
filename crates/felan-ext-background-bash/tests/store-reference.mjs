@@ -3,8 +3,8 @@ import { join } from 'node:path';
 const root = await mkdtemp('/tmp/felan-bash-store-oracle-');
 Object.assign(process.env,{HOME:root,FELAN_AGENT_DIR:join(root,'agent'),TMPDIR:root});
 try {
-  const { HostAgentRuntime } = await import('../../../packages/agent-core/dist/host-agent-runtime.js');
-  const { BackgroundBashJobStore } = await import('../../../packages/ext-background-bash/dist/job-store.js');
+  const { HostAgentRuntime } = await import('../../../original/packages/agent-core/dist/host-agent-runtime.js');
+  const { BackgroundBashJobStore } = await import('../../../original/packages/ext-background-bash/dist/job-store.js');
   const cwd=join(root,'workspace');await mkdir(cwd);const session=join(root,'session');await mkdir(session);
   const rt=new HostAgentRuntime(cwd,{sessionStorageRoot:session,agentStorageRoot:join(root,'agent')});
   const a=new BackgroundBashJobStore(rt,rt.storage('session')),b=new BackgroundBashJobStore(rt,rt.storage('session'));

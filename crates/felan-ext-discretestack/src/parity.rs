@@ -280,11 +280,11 @@ fn model_data_and_package_attribution() {
     assert!(manifest.contains("license.workspace = true"));
     assert_eq!(
         include_str!("../LICENSE"),
-        repository_text("packages/ext-discretestack/LICENSE")
+        repository_text("original/packages/ext-discretestack/LICENSE")
     );
     assert_eq!(
         include_str!("../NOTICE"),
-        repository_text("packages/ext-discretestack/NOTICE")
+        repository_text("original/packages/ext-discretestack/NOTICE")
     );
 }
 

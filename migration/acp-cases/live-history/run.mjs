@@ -10,7 +10,7 @@ import { append, historyGate, oldest, reader, seed, session, writer } from './fi
 process.title = 'node migration/session-cases/k24-live-history';
 
 const reference = new URL('./exchange.json', import.meta.url);
-const cli = fileURLToPath(new URL('../../../apps/felan/dist/cli.js', import.meta.url));
+const cli = fileURLToPath(new URL('../../../original/apps/felan/dist/cli.js', import.meta.url));
 
 async function capture(client, binary) {
   const i = isolate(undefined, 'm1');

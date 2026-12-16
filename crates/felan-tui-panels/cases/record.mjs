@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 if (process.versions.node !== '22.23.4') throw new Error('Use Node.js 22.23.4');
 process.env.TZ = 'UTC';
 const here = new URL('./', import.meta.url);
-const dist = new URL('../../../apps/felan/dist/', here);
+const dist = new URL('../../../original/apps/felan/dist/', here);
 const references = new URL('../../../migration/session-cases/', here);
 const load = path => import(new URL(`${path}.js`, dist));
 const ext = (name, path = 'data') => load(`../node_modules/@felan-ai/ext-${name}/dist/${path}`);

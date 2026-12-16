@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripTypeScriptTypes } from 'node:module';
-import { expect, vi } from 'vitest';
-const root=new URL('../../../../',import.meta.url), output=process.argv[2];
+import { expect, vi } from '../../../../original/node_modules/vitest/dist/index.js';
+const root=new URL('../../../../original/',import.meta.url), output=process.argv[2];
 const backend=new URL('apps/daemon/dist/session-history.js',root);
 if(!existsSync(backend)){console.error('Skipping history comparison: the TypeScript daemon dist is missing.');process.exit(77)}
 const {createSessionHistoryBackend:original}=await import(backend);

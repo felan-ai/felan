@@ -10,8 +10,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cases, registration, suite } from './cases.mjs';
 
-const dist = new URL('../../../packages/ext-web-access/dist/', import.meta.url);
-const source = new URL('../../../packages/ext-web-access/test/extension.test.ts', import.meta.url);
+const dist = new URL('../../../original/packages/ext-web-access/dist/', import.meta.url);
+const source = new URL('../../../original/packages/ext-web-access/test/extension.test.ts', import.meta.url);
 const recorded = new URL('tool_cases/recorded.json', import.meta.url);
 const logicalOrigin = 'http://127.0.0.1:00000';
 const host = '127.0.0.1';

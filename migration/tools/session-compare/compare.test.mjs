@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { constants, zstdCompressSync, zstdDecompressSync } from 'node:zlib';
-const built = ['../../../packages/session-protocol/dist/requests.js', '../../../apps/daemon/dist/daemon/ipc.js'].every(
+const built = ['../../../original/packages/session-protocol/dist/requests.js', '../../../original/apps/daemon/dist/daemon/ipc.js'].every(
   (path) => existsSync(new URL(path, import.meta.url)),
 );
 const { differences, applyDeclared, normalized, portablePiMessagesStacks } = built ? await import('./normalize.mjs') : {};
@@ -394,7 +394,7 @@ test('Pi Messages reference stacks replace only the captured checkout URL in fra
 });
 
 test('fixture-dependent request sizes are checked against the exact canonical request', options, async () => {
-  const { canonicalRequestPayload } = await import('../../../packages/session-protocol/dist/requests.js');
+  const { canonicalRequestPayload } = await import('../../../original/packages/session-protocol/dist/requests.js');
   const request = root => ({ v: 1, id: '01a23827-7c85-74dd-9890-a9562a76e247', op: 'sessions.create', params: { cwd: `${root}/work` } });
   function artifacts(root, uid, corrupt = false) {
     const frame = request(root), payload = canonicalRequestPayload(frame);
@@ -480,8 +480,8 @@ test('Linux foreground shell launch times allow a same-millisecond pending and s
 });
 
 test('Powerline path-dependent context requires the exact startup transcript and all five raw values', options, async () => {
-  const { buildSessionProjection } = await import('../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/session-manager.js');
-  const { estimateProjectedContextTokens } = await import('../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/compaction/compaction.js');
+  const { buildSessionProjection } = await import('../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/session-manager.js');
+  const { estimateProjectedContextTokens } = await import('../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/compaction/compaction.js');
   const refs = new URL('../../session-cases/reference-packaged/', import.meta.url);
   for (const name of ['packaged-catalog', 'user-host-disabled-extension']) {
     const full = read(name, refs), key = 'server-frames.jsonl', client = 'client-frames.jsonl', transcript = 'transcripts/1.jsonl';
@@ -588,7 +588,7 @@ test('K7 compares exact provider bytes and headers, including Codex compression 
 test('K4 fixtures keep the packaged service and extension order', () => {
   const readJson = p => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
   const k4 = readJson('../../session-cases/tui/host.k4.json');
-  const installed = readJson('../../../apps/felan/src/host.json');
+  const installed = readJson('../../../original/apps/felan/src/host.json');
   assert.equal(installed.extensions.length, 26);
   assert.equal(k4.extensions.length, 25);
   assert.deepEqual(readJson('../../../crates/felan-daemon-bin/src/host.json'), installed);
@@ -919,7 +919,7 @@ test('declared differences hide only the declared values', options, () => {
   assert.equal(applyDeclared(ref, undefined), ref);
 });
 test('the llama rule compares only the built-in command source in snapshot and update catalogs', options, async () => {
-  const { boundedText } = await import('../../../apps/daemon/dist/daemon/projection.js');
+  const { boundedText } = await import('../../../original/apps/daemon/dist/daemon/projection.js');
   const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
   const ref = read('llama-discovered-models', new URL('../../session-cases/reference-k16/', import.meta.url));
   const key = 'server-frames.jsonl', inline = '<inline:@felan-ai/felan/providers/llama>';

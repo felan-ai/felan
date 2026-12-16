@@ -251,6 +251,9 @@ function skipReason(name, scenario, client, daemon) {
   if (daemon && scenario.extension) {
     return 'It starts a session with a JavaScript extension, which a native daemon does not load (I-002).';
   }
+  if (client && name === 'update-linked-install') {
+    return 'A native binary is not a package linked from a checkout, so it names none (I-044).';
+  }
   if (client && name === 'config-resumed-session') {
     return 'It records a defect of the TypeScript client, which exits with code 13 before it sends the prompt (I-027).';
   }

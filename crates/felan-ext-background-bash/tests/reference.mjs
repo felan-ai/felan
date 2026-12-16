@@ -6,11 +6,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
 const root = await realpath(await mkdtemp('/tmp/felan-bash-oracle-'));
 Object.assign(process.env, { HOME: root, TMPDIR: root, FELAN_AGENT_DIR: join(root, 'agent') });
 try {
-  const { default: extension, BackgroundBashManager, supportsBackgroundBashModel, inspectBackgroundBashRuntime } = await import('../../../packages/ext-background-bash/dist/index.js');
-  const { HostAgentRuntime } = await import('../../../packages/agent-core/dist/host-agent-runtime.js');
-  const { getBackgroundBashRoot, isBackgroundBashJobId } = await import('../../../packages/ext-background-bash/dist/job-store.js');
-  const { normalizeBackgroundCommand } = await import('../../../packages/ext-background-bash/dist/command-normalizer.js');
-  const data = await import('../../../packages/ext-background-bash/dist/data.js');
+  const { default: extension, BackgroundBashManager, supportsBackgroundBashModel, inspectBackgroundBashRuntime } = await import('../../../original/packages/ext-background-bash/dist/index.js');
+  const { HostAgentRuntime } = await import('../../../original/packages/agent-core/dist/host-agent-runtime.js');
+  const { getBackgroundBashRoot, isBackgroundBashJobId } = await import('../../../original/packages/ext-background-bash/dist/job-store.js');
+  const { normalizeBackgroundCommand } = await import('../../../original/packages/ext-background-bash/dist/command-normalizer.js');
+  const data = await import('../../../original/packages/ext-background-bash/dist/data.js');
   const cwd = join(root, 'workspace');
   const session = join(root, 'session');
   await Promise.all([cwd, session, join(root, 'agent')].map(p => mkdir(p)));

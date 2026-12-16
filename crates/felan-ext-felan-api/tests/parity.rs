@@ -411,15 +411,18 @@ fn repository_text(path: &str) -> &'static str {
 #[test]
 #[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
 fn package_and_notice() {
-    let pkg = felan_json::parse(repository_text("packages/ext-felan-api/package.json")).unwrap();
+    let pkg = felan_json::parse(repository_text(
+        "original/packages/ext-felan-api/package.json",
+    ))
+    .unwrap();
     assert_eq!(FelanApiExtension::default().name(), pkg["name"]);
     assert_eq!(env!("CARGO_PKG_LICENSE"), pkg["license"]);
     assert_eq!(
         include_str!("../LICENSE"),
-        repository_text("packages/ext-felan-api/LICENSE")
+        repository_text("original/packages/ext-felan-api/LICENSE")
     );
     assert_eq!(
         include_str!("../NOTICE"),
-        repository_text("packages/ext-felan-api/NOTICE")
+        repository_text("original/packages/ext-felan-api/NOTICE")
     );
 }

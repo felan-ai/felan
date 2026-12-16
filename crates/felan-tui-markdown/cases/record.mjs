@@ -10,7 +10,7 @@ const { data, pi } = await import('./latex-data.mjs');
 const { Markdown } = await import(new URL('components/markdown.js', pi));
 const { setCapabilities } = await import(new URL('terminal-image.js', pi));
 const { renderLatex } = await import(new URL('latex.js', pi));
-const { StreamingMarkdown } = await import(new URL('../../../apps/felan/dist/tui/streaming-markdown.js', import.meta.url));
+const { StreamingMarkdown } = await import(new URL('../../../original/apps/felan/dist/tui/streaming-markdown.js', import.meta.url));
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
 const sgr = (open, close) => text => `\x1b[${open}m${text}\x1b[${close}m`;
 const fg = n => sgr(`38;5;${n}`, 39);

@@ -11,7 +11,7 @@ import { hostConfig } from '../tui-compare/fixture.mjs';
 
 const tmp = realpathSync('/tmp');
 const active = new Set();
-const hosts = { m1: '../../session-cases/host.m1.json', packaged: '../../../apps/felan/src/host.json' };
+const hosts = { m1: '../../session-cases/host.m1.json', packaged: '../../../original/apps/felan/src/host.json' };
 const kill = (pid, signal) => {
   try {
     process.kill(pid, signal);

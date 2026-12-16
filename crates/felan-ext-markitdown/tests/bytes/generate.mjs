@@ -8,7 +8,7 @@ try {
     process.env[k] = `${dir}/${v}`;
     await mkdir(process.env[k]);
   }
-  const entry = new URL('../../../../packages/ext-markitdown/dist/index.js', import.meta.url);
+  const entry = new URL('../../../../original/packages/ext-markitdown/dist/index.js', import.meta.url);
   if (!await access(entry).then(()=>true,()=>false)) {
     console.error('Skipping live MarkItDown bytes oracle: the built TypeScript package is missing.');
   } else {

@@ -2,7 +2,7 @@ import { copyFileSync, readFileSync, realpathSync, writeFileSync } from 'node:fs
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
-const dist = new URL('../../../apps/felan/dist/', import.meta.url);
+const dist = new URL('../../../original/apps/felan/dist/', import.meta.url);
 const pi = new URL('../node_modules/@earendil-works/pi-coding-agent/dist/index.js', dist);
 const piTui = new URL('../node_modules/@earendil-works/pi-tui/dist/index.js', dist);
 const piTheme = new URL('modes/interactive/theme/', pi);

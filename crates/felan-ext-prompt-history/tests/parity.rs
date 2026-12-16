@@ -34,11 +34,11 @@ fn package_metadata_and_attribution() {
     );
     assert_eq!(
         include_str!("../LICENSE"),
-        repository_text("packages/ext-prompt-history/LICENSE")
+        repository_text("original/packages/ext-prompt-history/LICENSE")
     );
     assert_eq!(
         include_str!("../NOTICE"),
-        repository_text("packages/ext-prompt-history/NOTICE")
+        repository_text("original/packages/ext-prompt-history/NOTICE")
     );
 }
 

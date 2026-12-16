@@ -1,4 +1,4 @@
-import { keys, screen, settle } from '../../../../scripts/tui-parity/scenarios/helpers.mjs';
+import { keys, screen, settle } from '../../../../original/scripts/tui-parity/scenarios/helpers.mjs';
 
 const until = text => ({ wait: { text, timeoutMs: 6500 } });
 const idle = () => ({ wait: { idle: true, timeoutMs: 8500 } });

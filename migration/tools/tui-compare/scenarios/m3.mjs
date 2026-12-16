@@ -1,4 +1,4 @@
-import { keys, screen } from '../../../../scripts/tui-parity/scenarios/helpers.mjs';
+import { keys, screen } from '../../../../original/scripts/tui-parity/scenarios/helpers.mjs';
 import { webOrigin } from '../../session-compare/web-fixture.mjs';
 
 const until = text => ({ wait: { text, timeoutMs: 6500 } });

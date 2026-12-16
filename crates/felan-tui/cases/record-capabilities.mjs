@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 if (process.versions.node !== '22.23.4') throw new Error('Use Node.js 22.23.4');
 if (process.platform === 'win32') throw new Error('Record the Unix terminal cases on Unix');
 
-const pi = new URL('../../../apps/felan/node_modules/@earendil-works/pi-tui/dist/terminal-image.js', import.meta.url);
+const pi = new URL('../../../original/apps/felan/node_modules/@earendil-works/pi-tui/dist/terminal-image.js', import.meta.url);
 const { detectCapabilities, getTerminalColorMode } = await import(pi);
 const specs = [
   { name: 'unknown', env: { TERM: 'xterm-256color' } },

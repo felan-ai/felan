@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 
-const dist = new URL('../../../../packages/ext-web-access/dist/', import.meta.url);
+const dist = new URL('../../../../original/packages/ext-web-access/dist/', import.meta.url);
 let extractContent, fetchWithConcurrency, findContentMatches, mergeContentMatches, MARKITDOWN_PDF_EVENT;
 try {
   ({ extractContent, fetchWithConcurrency } = await import(new URL('extract.js', dist)));

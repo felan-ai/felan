@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-const oauth = '../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/auth/oauth/';
+const oauth = '../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/auth/oauth/';
 const [
   { openRouterOAuth },
   { createRadiusOAuth },

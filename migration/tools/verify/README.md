@@ -1,6 +1,6 @@
 # Verification tiers
 
-Run this tool from the port checkout with Node 22.23.4. It uses only Node's standard library. The comparisons need macOS, the built TypeScript workspace, tmux and Docker. Every comparison uses an isolated runtime under `/tmp`. None may reach the production or trial daemon.
+Run this tool from the port checkout with Node 22.23.4. It uses only Node's standard library. Every tier needs `original/`, the built checkout of the original at the commit in `migration/ORIGINAL`, and refuses to start without it (`node migration/tools/original/setup.mjs`). The comparisons also need macOS, tmux and Docker. Every comparison uses an isolated runtime under `/tmp`. None may reach the production or trial daemon.
 
 ```sh
 node migration/tools/verify/run.mjs fast
@@ -102,7 +102,7 @@ The separate `tls-probe-build` job runs `/opt/homebrew/bin/cargo build --locked 
 | --- | --- |
 | A dependency of `felan-daemon-bin` | Rust-daemon session, extra, CLI, ACP, and own-daemon tmux jobs |
 | A client crate or a crate a client crate reaches | CLI and ACP on both daemons, tmux on both daemon modes, restart-cli, restart-tui, ACP live history, TUI history and TUI logs |
-| `apps/` or `packages/` | Full correctness verification |
+| `migration/ORIGINAL` or `migration/tools/original/` | Full correctness verification, with every crate in the fast checks |
 | Root Cargo configuration, `.config/nextest.toml` or `contract/` | Full correctness verification, with every crate in the fast checks |
 | A session host config, reference directory or scenario directory | That host on both daemons. A TUI host config selects every session host and tmux |
 | A standalone session case directory | Its runners on both daemons |

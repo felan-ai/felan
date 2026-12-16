@@ -1,12 +1,12 @@
 import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { basename, join, relative, resolve, sep } from 'node:path';
-import { DaemonControlStore } from '../../../apps/daemon/dist/daemon/control-store.js';
-import { accountPrincipal } from '../../../apps/daemon/dist/daemon/native-ownership.js';
+import { DaemonControlStore } from '../../../original/apps/daemon/dist/daemon/control-store.js';
+import { accountPrincipal } from '../../../original/apps/daemon/dist/daemon/native-ownership.js';
 import {
   assertPathIdentity,
   canonicalProspectivePath,
   pathIdentity,
-} from '../../../apps/daemon/dist/daemon/target.js';
+} from '../../../original/apps/daemon/dist/daemon/target.js';
 
 export const now = 1800000000000;
 export const root = realpathSync(process.argv[2]);

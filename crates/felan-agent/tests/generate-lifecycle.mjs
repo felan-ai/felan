@@ -1,11 +1,11 @@
 import { writeFile } from "node:fs/promises";
-import { Agent } from "../../../packages/agent-core/node_modules/@earendil-works/pi-agent-core/dist/agent.js";
+import { Agent } from "../../../original/packages/agent-core/node_modules/@earendil-works/pi-agent-core/dist/agent.js";
 import {
   agentLoop,
   agentLoopContinue,
-} from "../../../packages/agent-core/node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js";
-import { setDefaultStreamFn } from "../../../packages/agent-core/node_modules/@earendil-works/pi-agent-core/dist/stream-fn.js";
-import { EventStream } from "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/event-stream.js";
+} from "../../../original/packages/agent-core/node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js";
+import { setDefaultStreamFn } from "../../../original/packages/agent-core/node_modules/@earendil-works/pi-agent-core/dist/stream-fn.js";
+import { EventStream } from "../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/event-stream.js";
 const prompt = { role: "user", content: "x", timestamp: 4 };
 const response = {
   role: "assistant",

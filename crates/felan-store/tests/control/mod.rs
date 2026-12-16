@@ -184,8 +184,8 @@ impl Fixture {
     fn new() -> Option<Self> {
         if Command::new("node").arg("--version").output().is_err()
             || ![
-                "apps/daemon/dist/daemon/control-store.js",
-                "packages/session-protocol/dist/index.js",
+                "original/apps/daemon/dist/daemon/control-store.js",
+                "original/packages/session-protocol/dist/index.js",
             ]
             .iter()
             .all(|p| {

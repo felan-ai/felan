@@ -1,5 +1,5 @@
-import { createExtensionRuntime, loadExtensionFromFactory } from '../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/extensions/loader.js';
-import { createEventBus } from '../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/event-bus.js';
+import { createExtensionRuntime, loadExtensionFromFactory } from '../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/extensions/loader.js';
+import { createEventBus } from '../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/event-bus.js';
 
 export async function namespaces(cwd) {
   const runtime = createExtensionRuntime(), bus = createEventBus();

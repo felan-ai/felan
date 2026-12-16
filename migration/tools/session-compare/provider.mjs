@@ -98,7 +98,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
   let stalls = 0, tunnel;
   let ws;
   if (Object.values(configs).some(config => config.api === 'openai-codex-responses')) {
-    const pi = new URL('../../../packages/agent-core/node_modules/@earendil-works/pi-ai/package.json', import.meta.url);
+    const pi = new URL('../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/package.json', import.meta.url);
     const { WebSocketServer } = createRequire(realpathSync(pi))('ws');
     ws = new WebSocketServer({ noServer: true });
     http.on('upgrade', (req, socket, head) => {

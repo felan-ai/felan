@@ -27,6 +27,7 @@ The runner prints the allowed normalization rules on every run. It replaces only
 The runner prints every case it skips and the reason, and counts matches against the cases it ran.
 
 - With a native daemon it skips the four cases that need an injected daemon state (`daemon-build-mismatch-text`, `daemon-build-mismatch-json`, `daemon-blocked-status`, `daemon-blocked-stop`). The fixture injects those states into the TypeScript daemon through its module loader.
+- With a client executable it skips `update-linked-install`. A native binary is not an npm package linked from a checkout, so it names none. `migration/INCOMPATIBILITIES.md` lists it as I-044.
 - With a client executable it skips `config-resumed-session`. The recording shows a defect of the TypeScript client: it exits with code 13 and an unsettled-await warning after `config.set` and never sends the prompt. `migration/INCOMPATIBILITIES.md` lists it as I-027.
 - With a native daemon it applies the declared difference `streaming-usage` to JSON mode output on both sides, as the session comparison does (ADR-022, I-001), and prints that it did.
 

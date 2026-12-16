@@ -223,15 +223,17 @@ fn repository_text(path: &str) -> &'static str {
 #[test]
 #[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
 fn package_license_and_attribution() {
-    let manifest = parse(repository_text("packages/ext-session-title/package.json"));
+    let manifest = parse(repository_text(
+        "original/packages/ext-session-title/package.json",
+    ));
     assert_eq!(manifest["license"], env!("CARGO_PKG_LICENSE"));
     assert_eq!(
         include_bytes!("../LICENSE"),
-        repository_bytes("packages/ext-session-title/LICENSE")
+        repository_bytes("original/packages/ext-session-title/LICENSE")
     );
     assert_eq!(
         include_bytes!("../NOTICE"),
-        repository_bytes("packages/ext-session-title/NOTICE")
+        repository_bytes("original/packages/ext-session-title/NOTICE")
     );
 }
 

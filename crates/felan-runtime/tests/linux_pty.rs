@@ -71,7 +71,7 @@ async fn retains_complete_output_and_closes_close_on_exec_slave_descriptors() {
     let dir = tempfile::tempdir_in("/tmp").unwrap();
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     if !manifest
-        .join("../../packages/agent-core/dist/host-agent-runtime.js")
+        .join("../../original/packages/agent-core/dist/host-agent-runtime.js")
         .is_file()
     {
         eprintln!("skipping PTY comparison: agent-core dist is missing");

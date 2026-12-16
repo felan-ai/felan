@@ -6,7 +6,7 @@ const root = realpathSync(mkdtempSync('/tmp/felan-session-directories-'));
 try {
   const agent = join(root, 'agent');
   Object.assign(process.env, { HOME: join(root, 'home'), FELAN_AGENT_DIR: agent, PI_CODING_AGENT_DIR: agent });
-  const { SessionManager } = await import('../../../apps/daemon/node_modules/@earendil-works/pi-coding-agent/dist/core/session-manager.js');
+  const { SessionManager } = await import('../../../original/apps/daemon/node_modules/@earendil-works/pi-coding-agent/dist/core/session-manager.js');
   const relativePath = path => relative(root, path).split(sep).join('/');
   const encodedRoot = root.replace(/^[/\\]/, '').replace(/[/\\:]/g, '-');
   const rebaseDir = path => path.replace(`--${encodedRoot}-`, '--');

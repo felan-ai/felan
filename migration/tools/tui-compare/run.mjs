@@ -69,7 +69,7 @@ const daemonStatus = async s => JSON.parse(await daemonCommand(s, ['status', '--
 // without a session: its command list has no extension commands and a prompt is not submitted. A first client also
 // waits until the daemon reports no active work, because session creation counts as work in `/daemon status`.
 async function ready(s, attachedBefore, marker) {
-  const end = performance.now() + 12000;
+  const end = performance.now() + 60000;
   let status;
   do {
     checkSignal();

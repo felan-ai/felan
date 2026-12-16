@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { InteractionBroker } from '../../../../apps/daemon/dist/daemon/broker.js';
-import { prepareHostInteraction } from '../../../../apps/daemon/dist/setup/open.js';
-import { prepareLocalInteractionOpen } from '../../../../apps/felan/dist/providers/setup-open.js';
+import { InteractionBroker } from '../../../../original/apps/daemon/dist/daemon/broker.js';
+import { prepareHostInteraction } from '../../../../original/apps/daemon/dist/setup/open.js';
+import { prepareLocalInteractionOpen } from '../../../../original/apps/felan/dist/providers/setup-open.js';
 
 const store = {
   owner: { assertCurrent() {} }, snapshot: () => ({ clock: 0 }), interactions: () => [],

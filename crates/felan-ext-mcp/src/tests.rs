@@ -656,11 +656,11 @@ fn package_metadata_and_attribution() {
     assert_eq!(env!("CARGO_PKG_LICENSE"), "MIT");
     assert_eq!(
         include_bytes!("../LICENSE"),
-        repository_bytes("packages/ext-mcp/LICENSE")
+        repository_bytes("original/packages/ext-mcp/LICENSE")
     );
     assert_eq!(
         include_bytes!("../NOTICE"),
-        repository_bytes("packages/ext-mcp/NOTICE")
+        repository_bytes("original/packages/ext-mcp/NOTICE")
     );
 }
 

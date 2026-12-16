@@ -1,5 +1,5 @@
 import { existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
-const root = new URL('../../../packages/agent-core/', import.meta.url);
+const root = new URL('../../../original/packages/agent-core/', import.meta.url);
 const pi = new URL('node_modules/@earendil-works/pi-coding-agent/dist/core/', root);
 const modules = [new URL('dist/extensions.js', root), ...['extensions/loader.js', 'extensions/runner.js', 'event-bus.js'].map(name => new URL(name, pi))];
 if (!modules.every(url => existsSync(url))) {

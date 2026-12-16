@@ -3,7 +3,7 @@ import { realpathSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const here = new URL('./', import.meta.url);
-const dist = new URL('../../../apps/felan/dist/', here);
+const dist = new URL('../../../original/apps/felan/dist/', here);
 const pi = new URL('../node_modules/@earendil-works/pi-coding-agent/dist/index.js', dist);
 const requirePi = createRequire(pathToFileURL(realpathSync(pi)));
 const chalk = (await import(pathToFileURL(requirePi.resolve('chalk')))).default;

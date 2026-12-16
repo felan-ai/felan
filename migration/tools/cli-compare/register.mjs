@@ -33,7 +33,7 @@ globalThis[tapSymbol] = socket => {
   });
 };
 
-const file = path => new URL(`../../../apps/${path}`, import.meta.url).href;
+const file = path => new URL(`../../../original/apps/${path}`, import.meta.url).href;
 const target = file('daemon/dist/daemon/target.js');
 const ipc = file('daemon/dist/daemon/ipc.js');
 const service = file('daemon/dist/daemon/service.js');

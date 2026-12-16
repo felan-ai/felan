@@ -8,7 +8,7 @@ import {
 } from "node:fs/promises";
 import { cases } from "./cases.mjs";
 const root = new URL(
-  "../../../packages/ext-context-view/dist/",
+  "../../../original/packages/ext-context-view/dist/",
   import.meta.url,
 );
 const temp = await mkdtemp("/tmp/felan-context-view-oracle-");

@@ -1,5 +1,5 @@
-import { createLocalBrowserAuthorizationHost } from '../../../../apps/felan/dist/providers/browser/authorization-host.js';
-import { createBrowserAuthorizationPresentation } from '../../../../apps/felan/dist/providers/ui/extension-ui.js';
+import { createLocalBrowserAuthorizationHost } from '../../../../original/apps/felan/dist/providers/browser/authorization-host.js';
+import { createBrowserAuthorizationPresentation } from '../../../../original/apps/felan/dist/providers/ui/extension-ui.js';
 
 const origin = 'https://example.com';
 const reason = 'Read the account report.';

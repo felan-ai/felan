@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
+# The TypeScript original, at the commit in migration/ORIGINAL.
+original=$root/original
 scratch=$(mktemp -d /tmp/felan-unit-tests.XXXXXX)
 trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/node_modules" "$scratch/migration/units"
-cp "$root/package.json" "$scratch/"
-ln -s "$root/node_modules/vitest" "$scratch/node_modules/vitest"
+cp "$original/package.json" "$scratch/"
+ln -s "$original/node_modules/vitest" "$scratch/node_modules/vitest"
 cat > "$scratch/config.mjs" <<'JS'
 import { fileURLToPath } from 'node:url';
 const file = path => fileURLToPath(new URL(path, import.meta.url));
@@ -31,14 +33,14 @@ for name in model-tiers data cli-command-suggestions; do
   copy="$scratch/migration/units/$name"
   test_file="$pkg/test/$spec.test.ts"
   mkdir -p "$scratch/$pkg/test" "$copy"
-  cp -R "$root/$pkg/src" "$root/$pkg/package.json" "$scratch/$pkg/"
-  cp "$root/$test_file" "$scratch/$test_file"
-  ln -s "$root/$pkg/node_modules" "$scratch/$pkg/node_modules"
+  cp -R "$original/$pkg/src" "$original/$pkg/package.json" "$scratch/$pkg/"
+  cp "$original/$test_file" "$scratch/$test_file"
+  ln -s "$original/$pkg/node_modules" "$scratch/$pkg/node_modules"
   cp "$unit/rust-anything.json" "$copy/"
-  /usr/bin/time -p "$root/scripts/test-isolated.sh" env "CARGO_TARGET_DIR=${CARGO_TARGET_DIR:?}" \
+  /usr/bin/time -p "$original/scripts/test-isolated.sh" env "CARGO_TARGET_DIR=${CARGO_TARGET_DIR:?}" \
     rust-anything record "$copy" --inputs "$unit/inputs.jsonl" --from-tests -- \
-    "$root/node_modules/.bin/vitest" run --root "$scratch" --config "$scratch/config.mjs" \
+    "$original/node_modules/.bin/vitest" run --root "$scratch" --config "$scratch/config.mjs" \
     --maxWorkers=2 "$test_file" "${filter[@]}"
-  diff -qr "$root/$pkg/src" "$scratch/$pkg/src"
+  diff -qr "$original/$pkg/src" "$scratch/$pkg/src"
   cp "$copy/cases.jsonl" "$copy/recorded-from.json" "$unit/"
 done

@@ -7,10 +7,10 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { check } from '../../tools/session-compare/isolation.mjs';
-import { connectLocalIpc } from '../../../apps/daemon/dist/daemon/ipc.js';
-import { protocolTarget } from '../../../apps/daemon/dist/daemon/target.js';
-import { newRequestId } from '../../../apps/felan/dist/client/client.js';
-import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
+import { connectLocalIpc } from '../../../original/apps/daemon/dist/daemon/ipc.js';
+import { protocolTarget } from '../../../original/apps/daemon/dist/daemon/target.js';
+import { newRequestId } from '../../../original/apps/felan/dist/client/client.js';
+import { FELAN_VERSION } from '../../../original/apps/felan/dist/version.js';
 
 export const session = 'live-history-load';
 export const append = 'Append while the client reads old history.';

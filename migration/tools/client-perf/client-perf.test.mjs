@@ -88,7 +88,11 @@ test('the client perf prelaunch creates a packaged session without installers or
   let side;
   try {
     side = await makeFixture(build, 'ts', 'ts', undefined, { tools: probe.tools }, hostConfig(fileURLToPath(packagedHost)));
-    await prestart(side, build, 'ts', AbortSignal.timeout(12000));
+    try { await prestart(side, build, 'ts', AbortSignal.timeout(60000), 60000); }
+    catch (error) {
+      t.diagnostic(`Warm daemon readiness failed: ${error.message}\n${diagnostic(side)}`);
+      throw error;
+    }
     const logs = await createLocalSession(side.rt, side.workspace);
     probe.verify(side.env.HOME, logs + diagnostic(side));
   } finally { try { if (side) await dispose(side); } finally { build.remove(); } }

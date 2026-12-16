@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { queryClaudeCode } from '../../../packages/ext-claude-code/dist/cli/query.js';
+import { queryClaudeCode } from '../../../original/packages/ext-claude-code/dist/cli/query.js';
 
 const tmp = await mkdtemp('/tmp/cc-query-');
 const binary = join(tmp, 'claude');

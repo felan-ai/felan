@@ -11,7 +11,7 @@ assert.equal(env.C7_ENDPOINT, join(env.FELAN_CLI_COMPARE_RUNTIME, 'runtime/ipc.s
 assert.equal(env.C7_GATE, join(root, 'gate.sock'));
 
 if (process.argv[1] === cli) {
-  const ipc = new URL('../../../apps/daemon/dist/daemon/ipc.js', import.meta.url).href;
+  const ipc = new URL('../../../original/apps/daemon/dist/daemon/ipc.js', import.meta.url).href;
   registerHooks({ load(url, context, next) {
     const result = next(url, context);
     if (url !== ipc) return result;

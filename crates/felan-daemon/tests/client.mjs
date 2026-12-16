@@ -1,8 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { connectLocalIpc } from '../../../apps/daemon/dist/client.js';
-import { JsonLineDecoder, encodeFrame, parseServerEnvelope } from '../../../packages/session-protocol/dist/index.js';
+import { connectLocalIpc } from '../../../original/apps/daemon/dist/client.js';
+import { JsonLineDecoder, encodeFrame, parseServerEnvelope } from '../../../original/packages/session-protocol/dist/index.js';
 const runtimeDirectory = realpathSync(process.argv[2]);
 const root = dirname(dirname(runtimeDirectory));
 assert.equal(dirname(root), realpathSync('/tmp'));

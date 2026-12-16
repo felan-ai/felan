@@ -3,14 +3,14 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { derive, examples } from './derive.mjs';
-import { contract, checkCoverage, inventory, root } from './inventory.mjs';
+import { contract, checkCoverage, inventory, original } from './inventory.mjs';
 import { functions, hash, operations, protocol, replay, schemas } from './reference.mjs';
 
 function capture() {
   const dir = mkdtempSync('/tmp/felan-protocol-contract-');
   try {
-    const child = spawnSync(process.execPath, [join(root, 'node_modules/vitest/vitest.mjs'), 'run', '--config', join(import.meta.dirname, 'capture.config.mjs'), '--configLoader', 'native', '--reporter', 'dot'], {
-      cwd: root, env: { ...process.env, FELAN_PROTOCOL_CAPTURE: dir }, stdio: 'inherit',
+    const child = spawnSync(process.execPath, [join(original, 'node_modules/vitest/vitest.mjs'), 'run', '--config', join(import.meta.dirname, 'capture.config.mjs'), '--configLoader', 'native', '--reporter', 'dot'], {
+      cwd: original, env: { ...process.env, FELAN_PROTOCOL_CAPTURE: dir }, stdio: 'inherit',
     });
     if (child.error) throw child.error;
     if (child.status !== 0) throw new Error(`Capture failed: ${child.status ?? child.signal}`);

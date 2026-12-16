@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { Worker } from 'node:worker_threads';
 
 assert.equal(process.version, 'v22.23.4');
-const pi = new URL('../../../packages/agent-core/node_modules/@earendil-works/', import.meta.url);
+const pi = new URL('../../../original/packages/agent-core/node_modules/@earendil-works/', import.meta.url);
 const [{ CodemodeSandbox }, { NestedToolCallRunner }] = await Promise.all([
   import(new URL('pi-codemode/dist/runtime/host.js', pi)),
   import(new URL('pi-coding-agent/dist/core/nested-tool-calls.js', pi)),

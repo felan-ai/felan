@@ -117,11 +117,11 @@ fn package_metadata_and_attribution() {
     );
     assert_eq!(
         include_str!("../LICENSE"),
-        repository_text("packages/ext-rtk-optimizer/LICENSE")
+        repository_text("original/packages/ext-rtk-optimizer/LICENSE")
     );
     assert_eq!(
         include_str!("../NOTICE"),
-        repository_text("packages/ext-rtk-optimizer/NOTICE")
+        repository_text("original/packages/ext-rtk-optimizer/NOTICE")
     );
 }
 

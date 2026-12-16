@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 
-const utils = new URL('../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/', import.meta.url);
+const utils = new URL('../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/', import.meta.url);
 const { isContextOverflow } = await import(new URL('overflow.js', utils));
 const { isRetryableAssistantError } = await import(new URL('retry.js', utils));
 const errors = [

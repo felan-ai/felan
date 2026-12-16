@@ -73,7 +73,7 @@ async function launch(fixture, engine, port) {
   const executable = engine === 'rust' ? [values.rust] : [
     process.execPath, '--import', importPath('../target-hook.mjs'),
     ...(values.probe ? ['--expose-gc', '--import', importPath('./v8-probe.mjs')] : []),
-    importPath('../../../../apps/felan/dist/daemon-host.js'),
+    importPath('../../../../original/apps/felan/dist/daemon-host.js'),
   ];
   const env = [];
   if (values.profile) env.push(`MallocStackLogging=${values['high-water'] ? 'malloc' : 'lite'}`,

@@ -15,7 +15,7 @@ import {
   toolCases,
 } from "./cases.mjs";
 const pkg = new URL(
-  "../../../packages/ext-subagents/dist/",
+  "../../../original/packages/ext-subagents/dist/",
   import.meta.url,
 );
 const temp = await mkdtemp("/tmp/felan-subagents-oracle-");

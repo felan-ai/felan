@@ -1,6 +1,6 @@
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-const dist = new URL('../../../packages/ext-claude-code/dist/', import.meta.url);
+const dist = new URL('../../../original/packages/ext-claude-code/dist/', import.meta.url);
 const dir = await mkdtemp('/tmp/felan-claude-oracle-');
 async function record(path, value) {
   const file = new URL(path, import.meta.url);

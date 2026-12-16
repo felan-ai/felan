@@ -1,6 +1,6 @@
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 
-const pkg = new URL('../../../packages/ext-web-access/dist/', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-web-access/dist/', import.meta.url);
 const temp = await mkdtemp('/tmp/felan-web-access-oracle-');
 async function record(path, value) {
   const file = new URL(path, import.meta.url);

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const here = new URL('./', import.meta.url);
-const dist = new URL('../../../apps/felan/dist/', here);
+const dist = new URL('../../../original/apps/felan/dist/', here);
 const references = new URL('../../../migration/session-cases/', here);
 const load = path => import(new URL(`${path}.js`, dist));
 const { createTerminalPresenters } = await load('tui/presenters');

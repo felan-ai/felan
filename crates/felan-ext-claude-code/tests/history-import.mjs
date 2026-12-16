@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {mkdtemp, readFile, realpath, rm, writeFile} from 'node:fs/promises';
 import {createInterface} from 'node:readline';
 
-export const pkg = new URL('../../../packages/ext-claude-code/', import.meta.url);
+export const pkg = new URL('../../../original/packages/ext-claude-code/', import.meta.url);
 export const originalSessionIo = () => import(new URL('node_modules/cc-session-io/dist/index.js', pkg));
 const oracle = new URL('history-import.json', import.meta.url);
 const model = 'claude-sonnet-4-6';

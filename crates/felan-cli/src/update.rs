@@ -39,15 +39,5 @@ pub(crate) fn run(options: Options) -> Result<u8, String> {
         }
         return Err(message.into());
     }
-    let source = crate::cli::absolute(std::path::Path::new(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../apps/felan"
-    )))?;
-    if source.join("package.json").is_file() {
-        return Err(format!(
-            "Felan Code is running from a linked installation at {}. Update and rebuild that checkout, or unlink it before reinstalling with your package manager.",
-            source.display()
-        ));
-    }
     Err("Update this Felan binary with the package manager that installed it.".into())
 }

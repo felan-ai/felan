@@ -8,6 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { compareSlot, slotRoots } from '../compare-slot.mjs';
+import { assertOriginal, pin } from '../original/setup.mjs';
 
 export const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 export const nextestCommand = ['/opt/homebrew/bin/cargo', 'nextest', 'run'];
@@ -54,7 +55,7 @@ export function closure(graph, seeds, reverse = false) {
 }
 
 export function changedCrates(paths, graph) {
-  if (paths.some(p => ['Cargo.toml', 'Cargo.lock', 'clippy.toml', '.config/nextest.toml'].includes(p) || p.startsWith('contract/'))) return new Set(graph.keys());
+  if (paths.some(p => ['Cargo.toml', 'Cargo.lock', 'clippy.toml', '.config/nextest.toml', 'migration/ORIGINAL'].includes(p) || p.startsWith('contract/'))) return new Set(graph.keys());
   return closure(graph, [...graph].filter(([, p]) => paths.some(path => path === p.directory || path.startsWith(p.directory + '/'))).map(([name]) => name), true);
 }
 
@@ -69,7 +70,8 @@ export function selectAffected(paths, graph) {
   const clients = closure(clientGraph, [...clientGraph.keys()].filter(n => n.startsWith('felan-tui') || ['felan-client', 'felan-acp', 'felan-cli'].includes(n)));
   for (const path of paths) {
     if ((/\.(md|html)$/.test(path) || path.startsWith('docs/')) && !/(?:^|\/)(?:reference(?:-[^/]+)?|artifacts|fixtures)(?:\/|$)/.test(path) && !path.startsWith('contract/')) continue;
-    if (/^(apps|packages)\//.test(path)) { selection.full = true; continue; }
+    // The original moves with the commit in migration/ORIGINAL. A diff that reaches back before ADR-050 still names its files.
+    if (path === 'migration/ORIGINAL' || path.startsWith('migration/tools/original/') || /^(apps|packages)\//.test(path)) { selection.full = true; continue; }
     if (['Cargo.toml', 'Cargo.lock', 'clippy.toml', '.config/nextest.toml'].includes(path) || path.startsWith('contract/')) { selection.full = true; continue; }
     if (path.startsWith('crates/felan-daemon/cases/')) {
       const runner = /record-(session-directory|execution-pages)/.exec(path)?.[1];
@@ -256,7 +258,7 @@ export async function createJobs({ out, identity, tests = discoverTests(), graph
   add('extra-tls-probe', 'extra', command(['packaging/tls.sh', join(cargoEnv.CARGO_TARGET_DIR, 'debug/examples/tls-probe'), 'native']), { deps: ['tls-probe-build'], slot: true, runner: 'tls-probe', parse: 'last' });
   for (const stage of ['cli', 'acp']) for (const side of ['ts', 'rust']) add(`${stage}-${side}`, stage, [`migration/tools/${stage}-compare/run.mjs`, 'compare', '--client-cmd', C, ...(side === 'ts' ? ['--daemon', 'ts'] : ['--daemon-cmd', D])], { deps: ['build'], needsBinaries: true, locks: [stage], comparison: true, daemon: side, parse: 'last', estimate: 45 });
   if (tmux) for (const catalog of ['m1', 'k4', 'packaged']) {
-    const hostArgs = catalog === 'm1' ? [] : ['--host-config', catalog === 'k4' ? 'migration/session-cases/tui/host.k4.json' : 'apps/felan/src/host.json'];
+    const hostArgs = catalog === 'm1' ? [] : ['--host-config', catalog === 'k4' ? 'migration/session-cases/tui/host.k4.json' : 'original/apps/felan/src/host.json'];
     const ids = await listScenarios(hostArgs);
     if (!ids.length || new Set(ids).size !== ids.length || ids.some(id => !/^[\w.-]+$/.test(id))) throw Error(`Invalid --list output for ${catalog}`);
     for (const mode of ['ts', 'own']) for (let i = 0; i < ids.length; i += shardSize) {
@@ -270,7 +272,7 @@ export async function createJobs({ out, identity, tests = discoverTests(), graph
   // The package build is a second full release build. It holds the cargo lock so that it never overlaps the others.
   const packageJob = add('package', 'package', '', { locks: ['cargo'], estimate: 180, parse: 'last' });
   const target = 'aarch64-apple-darwin';
-  packageJob.steps = [{ command: `out=$(mktemp -d /tmp/felan-artifacts.XXXXXXXX)\ntrap 'rm -rf -- "$out"' EXIT\n${command(['packaging/build.sh', identity.head, target, 'baseline'])} "$out" > ${q(join(out, 'package-build.log'))} 2>&1; e=$?; echo "build exit $e"; failed=$e\n${command(['packaging/links.sh', target])} "$out/${target}/baseline/felan" > ${q(join(out, 'package-links.log'))} 2>&1; e=$?; echo "links exit $e :: $(tail -1 ${q(join(out, 'package-links.log'))} | cut -c1-160)"; [ "$e" = 0 ] || failed=1\nV=$(node -p "require('./apps/felan/package.json').version")\nmain=$(packaging/pack.mjs "$V" "$out" main 2>${q(join(out, 'package-pack.log'))}); e=$?; [ "$e" = 0 ] || failed=1\nplatform=$(packaging/pack.mjs "$V" "$out" ${target} "$out/${target}/baseline/felan" 2>>${q(join(out, 'package-pack.log'))}); e=$?; [ "$e" = 0 ] || failed=1\necho "packed: $(basename "$main") $(stat -f %z "$main" 2>/dev/null) bytes, $(basename "$platform") $(stat -f %z "$platform" 2>/dev/null) bytes"\n${command(['packaging/install.sh', target])} "$main" "$platform" > ${q(join(out, 'package-install.log'))} 2>&1; e=$?; echo "install exit $e :: $(tail -1 ${q(join(out, 'package-install.log'))} | cut -c1-160)"; [ "$e" = 0 ] || failed=1\npackaging/check.sh local > ${q(join(out, 'package-check.log'))} 2>&1; e=$?; echo "check exit $e"; [ "$e" = 0 ] || failed=1\nexit "$failed"`, log: 'package.log' }];
+  packageJob.steps = [{ command: `out=$(mktemp -d /tmp/felan-artifacts.XXXXXXXX)\ntrap 'rm -rf -- "$out"' EXIT\n${command(['packaging/build.sh', identity.head, target, 'baseline'])} "$out" > ${q(join(out, 'package-build.log'))} 2>&1; e=$?; echo "build exit $e"; failed=$e\n${command(['packaging/links.sh', target])} "$out/${target}/baseline/felan" > ${q(join(out, 'package-links.log'))} 2>&1; e=$?; echo "links exit $e :: $(tail -1 ${q(join(out, 'package-links.log'))} | cut -c1-160)"; [ "$e" = 0 ] || failed=1\nV=$(node -p "require('./original/apps/felan/package.json').version")\nmain=$(packaging/pack.mjs "$V" "$out" main 2>${q(join(out, 'package-pack.log'))}); e=$?; [ "$e" = 0 ] || failed=1\nplatform=$(packaging/pack.mjs "$V" "$out" ${target} "$out/${target}/baseline/felan" 2>>${q(join(out, 'package-pack.log'))}); e=$?; [ "$e" = 0 ] || failed=1\necho "packed: $(basename "$main") $(stat -f %z "$main" 2>/dev/null) bytes, $(basename "$platform") $(stat -f %z "$platform" 2>/dev/null) bytes"\n${command(['packaging/install.sh', target])} "$main" "$platform" > ${q(join(out, 'package-install.log'))} 2>&1; e=$?; echo "install exit $e :: $(tail -1 ${q(join(out, 'package-install.log'))} | cut -c1-160)"; [ "$e" = 0 ] || failed=1\npackaging/check.sh local > ${q(join(out, 'package-check.log'))} 2>&1; e=$?; echo "check exit $e"; [ "$e" = 0 ] || failed=1\nexit "$failed"`, log: 'package.log' }];
   packageJob.env = { FELAN_MACOS_CACHE_SEED: join(homedir(), '.cargo') };
   packageJob.steps[0].command = 'nice -n 10 /bin/bash -o pipefail -c ' + q(packageJob.steps[0].command);
   add('linux', 'linux', command(['migration/tools/linux-check/run.sh', 'all']), { locks: ['docker'], estimate: 1470, parse: 'linux', priority: 1 });
@@ -537,6 +539,8 @@ export async function main(argv = process.argv.slice(2)) {
   if (!/^\d{1,3}$/.test(values['start-gap'])) throw Error('--start-gap must be a whole number of seconds below 1000');
   const requested = values.stages?.split(',');
   if (requested?.some(s => !(tier === 'perf' ? ['perf'] : stages).includes(s))) throw Error(`Invalid stages for ${tier}: ${values.stages}`);
+  // Every tier reads the original: the tests with the feature `migration`, the scenario lists and each comparison.
+  assertOriginal();
   const paths = [...new Set([...git(['diff', '--name-only', '-z', values.since, '--']).toString().split('\0'), ...git(['ls-files', '--others', '--exclude-standard', '-z']).toString().split('\0')].filter(Boolean))];
   const metadata = JSON.parse(execFileSync('/opt/homebrew/bin/cargo', ['metadata', '--offline', '--locked', '--format-version', '1', '--no-deps'], { cwd: repo, env: { ...process.env, ...cargoEnv }, maxBuffer: 32 << 20 }));
   const graph = workspaceGraph(metadata), packages = changedCrates(paths, graph), selection = selectAffected(paths, graph), identity = treeIdentity();
@@ -547,7 +551,7 @@ export async function main(argv = process.argv.slice(2)) {
   const inventory = await createJobs({ out, identity, tests, graph, packages: all ? new Set(graph.keys()) : packages, fullStatic: all, tmux, shardSize: Number(values['shard-size']), listScenarios: async args => execFileSync('node', ['migration/tools/tui-compare/run.mjs', '--list', ...args], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, FELAN_COMPARE_SLOT: '' }, maxBuffer: 1 << 20 }).trim().split('\n').filter(Boolean) });
   const jobs = selectJobs(inventory, { tier, selection, changedTools, requested });
   const ids = new Set(jobs.map(j => j.id));
-  console.log(`== head ${identity.head} Rust digest ${identity.digest} tier ${tier} changed files ${paths.length}`);
+  console.log(`== head ${identity.head} Rust digest ${identity.digest} original ${pin().slice(0, 8)} tier ${tier} changed files ${paths.length}`);
   console.log(`== selected crates ${[...packages].sort().join(', ') || 'none'}; ${jobs.length} jobs; slots ${slots.join(',')}; comparisons at once ${values.jobs}, ${values['start-gap']} s apart`);
   if (values['dry-run']) console.log(`== cargo environment ${Object.entries(cargoEnv).map(([key, value]) => `${key}=${q(value)}`).join(' ')}`);
   if (tier === 'affected') console.log(`== affected selection ${selection.full ? 'full, an unmatched path changed' : `daemon=${selection.daemon} client=${selection.client} stages=${[...selection.stages]} hosts=${[...selection.hosts]} runners=${[...selection.runners]}`}`);
@@ -580,7 +584,7 @@ export async function main(argv = process.argv.slice(2)) {
     const failed = results.filter(r => r.code);
     for (const r of results) if (!r.code) durations[r.id] = r.duration;
     json(join(out, 'durations.json'), durations);
-    json(join(out, 'summary.json'), { identity, tier, paths, wallSeconds: (Date.now() - started) / 1000, results });
+    json(join(out, 'summary.json'), { identity, original: pin(), tier, paths, wallSeconds: (Date.now() - started) / 1000, results });
     console.log(`== ${failed.length ? `failed: ${failed.map(r => `[${r.id}]`).join(' ')}` : 'all checks passed'}; wall time ${((Date.now() - started) / 1000).toFixed(2)}s`);
     return failed.length ? 1 : 0;
   } finally { release(); }

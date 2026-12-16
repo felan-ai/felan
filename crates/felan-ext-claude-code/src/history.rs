@@ -190,26 +190,27 @@ mod tests {
             "input":0,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":0,
             "cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}
         });
-        let corpus: Vec<Value> =
-            repository_text("packages/ext-claude-code/test/upstream/fixtures/pi-history-310.jsonl")
-                .lines()
-                .map(|line| {
-                    let mut message = felan_json::parse(line).unwrap();
-                    message["timestamp"] = json!(0);
-                    match message["role"].as_str().unwrap() {
-                        "assistant" => {
-                            message["api"] = json!("mock");
-                            message["model"] = json!("fixture");
-                            message["usage"] = usage.clone();
-                            message["stopReason"] = json!("stop");
-                        }
-                        "toolResult" => message["toolName"] = json!("fixture"),
-                        "user" => (),
-                        role => panic!("Unexpected fixture role {role}"),
-                    }
-                    message
-                })
-                .collect();
+        let corpus: Vec<Value> = repository_text(
+            "original/packages/ext-claude-code/test/upstream/fixtures/pi-history-310.jsonl",
+        )
+        .lines()
+        .map(|line| {
+            let mut message = felan_json::parse(line).unwrap();
+            message["timestamp"] = json!(0);
+            match message["role"].as_str().unwrap() {
+                "assistant" => {
+                    message["api"] = json!("mock");
+                    message["model"] = json!("fixture");
+                    message["usage"] = usage.clone();
+                    message["stopReason"] = json!("stop");
+                }
+                "toolResult" => message["toolName"] = json!("fixture"),
+                "user" => (),
+                role => panic!("Unexpected fixture role {role}"),
+            }
+            message
+        })
+        .collect();
         assert_eq!(corpus.len(), 310);
         let cases = felan_json::parse(include_str!("../tests/history.json")).unwrap();
         let exotic = &cases

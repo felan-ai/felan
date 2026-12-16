@@ -3,7 +3,7 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promise
 import { setImmediate } from 'node:timers/promises';
 import * as matrix from './matrix.mjs';
 
-const pkg = new URL('../../../packages/ext-prompt-history/', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-prompt-history/', import.meta.url);
 const temp = await mkdtemp('/tmp/felan-prompt-history-oracle-');
 try {
   for (const [key, name] of Object.entries({ HOME: 'home', FELAN_AGENT_DIR: 'agent', PI_CODING_AGENT_DIR: 'pi', TMPDIR: 'tmp' })) {

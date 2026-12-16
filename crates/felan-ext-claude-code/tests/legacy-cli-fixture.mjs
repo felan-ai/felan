@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-export const pkg = new URL('../../../packages/ext-claude-code/', import.meta.url);
+export const pkg = new URL('../../../original/packages/ext-claude-code/', import.meta.url);
 export const cliVersion = '2.1.332';
 export const user = content => ({ role: 'user', timestamp: 0, content });
 export const clean = ({ timestamp, durationMs, ...result }) => result;

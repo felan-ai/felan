@@ -7,11 +7,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = new URL('./', import.meta.url);
-const felan = new URL('../../apps/felan/dist/client/', here);
-const daemon = new URL('../../apps/daemon/dist/daemon/target.js', here).href;
+const felan = new URL('../../original/apps/felan/dist/client/', here);
+const daemon = new URL('../../original/apps/daemon/dist/daemon/target.js', here).href;
 const cases = new URL('../../migration/session-cases/', here);
 const output = new URL('recordings/', here);
-const protocolPath = new URL('../../packages/session-protocol/dist/index.js', here);
+const protocolPath = new URL('../../original/packages/session-protocol/dist/index.js', here);
 if (process.versions.node.split('.')[0] !== '22' || !existsSync(new URL('client.js', felan)) || !existsSync(protocolPath)) {
   console.error('Skipping client recording. Node 22 and built Felan TypeScript packages are required.');
   process.exit(77);

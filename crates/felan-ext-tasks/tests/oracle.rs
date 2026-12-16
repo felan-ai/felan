@@ -103,11 +103,11 @@ fn package_metadata_and_attribution() {
     );
     assert_eq!(
         include_str!("../LICENSE"),
-        repository_text("packages/ext-tasks/LICENSE")
+        repository_text("original/packages/ext-tasks/LICENSE")
     );
     assert_eq!(
         include_str!("../NOTICE"),
-        repository_text("packages/ext-tasks/NOTICE")
+        repository_text("original/packages/ext-tasks/NOTICE")
     );
 }
 #[test]

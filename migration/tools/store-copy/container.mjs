@@ -112,7 +112,7 @@ async function run(kind, timeout, preserve, limit) {
     stats.storage = overlay ? 'overlay, changes checked by digest' : 'copy with file digests, overlay mount unavailable';
     stats.phase = 'launch';
     const target = JSON.stringify({ kind: 'production', agentDir: agent, storeRoots: [] });
-    const args = [target, '--foreground', '--host-config', `${work}/apps/felan/src/host.json`];
+    const args = [target, '--foreground', '--host-config', `${work}/original/apps/felan/src/host.json`];
     scratch = mkdtempSync('/tmp/felan-offline-');
     const env = {
       LANG: 'en_US.UTF-8', TZ: 'UTC', HOME: home, TMPDIR: '/tmp',
@@ -130,7 +130,7 @@ async function run(kind, timeout, preserve, limit) {
     const log = openSync(join(output, 'daemon.log'), 'w', 0o600);
     let daemon;
     try {
-      daemon = kind === 'ts' ? spawn('node', [`${work}/apps/felan/dist/daemon-host.js`, ...args], { cwd: home, env, uid, gid, stdio: ['ignore', log, log] })
+      daemon = kind === 'ts' ? spawn('node', [`${work}/original/apps/felan/dist/daemon-host.js`, ...args], { cwd: home, env, uid, gid, stdio: ['ignore', log, log] })
         : spawn(`${work}/felan-daemon`, args, { cwd: home, env, uid, gid, stdio: ['ignore', log, log] });
     } finally { closeSync(log); }
     let stopped;

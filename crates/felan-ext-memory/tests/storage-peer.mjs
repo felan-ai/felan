@@ -1,8 +1,8 @@
 import { access, mkdir, readFile, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const pkg = new URL('../../../packages/ext-memory/dist/', import.meta.url);
-const core = new URL('../../../packages/agent-core/dist/', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-memory/dist/', import.meta.url);
+const core = new URL('../../../original/packages/agent-core/dist/', import.meta.url);
 try { await access(new URL('index.js', pkg)); }
 catch (error) {
   if (error.code !== 'ENOENT') throw error;

@@ -3,10 +3,10 @@ import { once } from 'node:events';
 import { access, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 
-const pi = new URL('../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/', import.meta.url);
+const pi = new URL('../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/', import.meta.url);
 assert.equal(JSON.parse(await readFile(new URL('../package.json', pi), 'utf8')).version, '1.10.0');
-const selection = new URL('../../../apps/felan/dist/providers/classifier.js', import.meta.url);
-const runtime = new URL('../../../packages/agent-core/dist/classifier/pi-classifier.js', import.meta.url);
+const selection = new URL('../../../original/apps/felan/dist/providers/classifier.js', import.meta.url);
+const runtime = new URL('../../../original/packages/agent-core/dist/classifier/pi-classifier.js', import.meta.url);
 const load = (path) => import(new URL(path, pi));
 try {
   for (const url of [new URL('api/typesafe-system-one.js', pi), new URL('api/llama-cpp-classify.js', pi), selection, runtime]) await access(url);

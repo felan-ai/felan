@@ -2,8 +2,8 @@ import { access, mkdir, mkdtemp, readFile, realpath, rm, symlink, utimes, writeF
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const pkg = new URL('../../../packages/ext-memory/dist/', import.meta.url);
-const core = new URL('../../../packages/agent-core/dist/index.js', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-memory/dist/', import.meta.url);
+const core = new URL('../../../original/packages/agent-core/dist/index.js', import.meta.url);
 try { await Promise.all([access(new URL('index.js', pkg)), access(core)]); }
 catch (error) {
   if (error.code !== 'ENOENT') throw error;

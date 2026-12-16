@@ -1,4 +1,4 @@
-import { idle, keys, screen, settle } from '../../../../scripts/tui-parity/scenarios/helpers.mjs';
+import { idle, keys, screen, settle } from '../../../../original/scripts/tui-parity/scenarios/helpers.mjs';
 
 const until = text => ({ wait: { text, timeoutMs: 20000 } });
 const origin = 'http://127.0.0.1:41081';

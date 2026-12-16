@@ -2,8 +2,8 @@ import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:f
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { cases } from './cases.mjs';
 
-const entry = new URL('../../../packages/ext-context/dist/index.js', import.meta.url);
-const core = new URL('../../../packages/agent-core/dist/index.js', import.meta.url);
+const entry = new URL('../../../original/packages/ext-context/dist/index.js', import.meta.url);
+const core = new URL('../../../original/packages/agent-core/dist/index.js', import.meta.url);
 const temp = await mkdtemp('/tmp/felan-context-oracle-');
 
 async function record(path, value) {

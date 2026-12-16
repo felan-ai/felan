@@ -12,7 +12,7 @@ import { provider } from '../../../session-compare/provider.mjs';
 process.title = 'node migration/session-cases/k24-live-history';
 
 const exec = promisify(execFile), tmux = '/opt/homebrew/bin/tmux';
-const cli = fileURLToPath(new URL('../../../../../apps/felan/dist/cli.js', import.meta.url));
+const cli = fileURLToPath(new URL('../../../../../original/apps/felan/dist/cli.js', import.meta.url));
 const rootReply = 'The live root appended this reply.';
 async function capture(client, binary) {
   const i = isolate(undefined, 'm1', {});

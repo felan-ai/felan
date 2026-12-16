@@ -19,9 +19,9 @@ assert.equal(process.env.FELAN_AGENT_DIR, join(directory, 'agent'));
 assert.equal(process.env.TMPDIR, join(root, 't'));
 assert.equal(process.env.FELAN_DAEMON_FIXTURE_HOST_IO, '1');
 
-const felan = new URL('../../../apps/felan/dist/', import.meta.url);
+const felan = new URL('../../../original/apps/felan/dist/', import.meta.url);
 const host = new URL('daemon-host.js', felan).href;
-const targetModule = new URL('../../../apps/daemon/dist/daemon/target.js', import.meta.url).href;
+const targetModule = new URL('../../../original/apps/daemon/dist/daemon/target.js', import.meta.url).href;
 const secretStorage = new URL('providers/credential-storage.js', felan).href;
 const setupOpen = new URL('providers/setup-open.js', felan).href;
 const chromeDiscovery = new URL('providers/browser/chrome-devtools.js', felan).href;

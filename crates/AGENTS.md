@@ -6,7 +6,7 @@ The Cargo workspace is at the repository root: `Cargo.toml`, `Cargo.lock`, the c
 
 - A crate holds its source, its tests and the recorded data those tests replay.
 - Nothing under `crates/` or `contract/` may need the TypeScript build to compile.
-- A test that runs the TypeScript original, starts Node, or reads a file under `apps/`, `packages/` or `migration/` carries `#[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]`, and its crate declares the feature `migration`. A plain `cargo test` skips it. `cargo test --workspace --features migration` runs it and needs Node 22.23.4 and the built TypeScript workspace.
+- A test that runs the TypeScript original, starts Node, or reads a file under `original/` or `migration/` carries `#[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]`, and its crate declares the feature `migration`. A plain `cargo test` skips it. `cargo test --workspace --features migration` runs it and needs Node 22.23.4 and `original/`, the built checkout of the original that `node migration/tools/original/setup.mjs` makes (ADR-050). A path into the original starts at the repository root with `original/`.
 - A script that records or generates test data from the TypeScript original is migration material even when it sits beside the data it writes. Do not add a product dependency on it.
 
 ## Rules for Rust code

@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 import { offlineEnvironment } from '../../../migration/tools/offline-environment.mjs';
 
 const crate = dirname(dirname(fileURLToPath(import.meta.url)));
-const dist = resolve(crate, '../../apps/daemon/node_modules/@earendil-works/pi-coding-agent/dist');
+const dist = resolve(crate, '../../original/apps/daemon/node_modules/@earendil-works/pi-coding-agent/dist');
 const assets = join(crate, 'src/session_files/html');
 const oracle = join(crate, 'tests/export-usage.json');
 const mode = process.argv[2];

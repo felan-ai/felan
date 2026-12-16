@@ -3,7 +3,7 @@
 Run this from the repository root to check the saved TypeScript frame bytes and print the release benchmarks:
 
 ```sh
-CARGO_TARGET_DIR=/tmp/felan-rust-target/b2 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 /opt/homebrew/bin/cargo run --locked --release --manifest-path tools/perf-audit/Cargo.toml -p felan-perf-audit
+CARGO_TARGET_DIR=/tmp/felan-rust-target/b2 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 /opt/homebrew/bin/cargo run --locked --release --manifest-path migration/tools/perf-audit/Cargo.toml -p felan-perf-audit
 ```
 
 On systems without Homebrew Rust, use `cargo` from the installed Rust toolchain. Use `--offline` if the locked dependencies are already cached. This tool has its own Cargo workspace and lockfile. It uses the parent workspace's package values and `unsafe_code` lint directly because the standalone workspace has no settings to inherit.
@@ -11,7 +11,7 @@ On systems without Homebrew Rust, use `cargo` from the installed Rust toolchain.
 Record again from the repository root with Node.js 22.23.4 and the existing TypeScript build:
 
 ```sh
-node tools/perf-audit/record.mjs
+node migration/tools/perf-audit/record.mjs
 ```
 
 The script imports the original built session protocol encoder. It saves the byte length and SHA-256 digest of each encoded frame, including the final newline. The frames are synthetic inputs to the encoder, not recorded daemon conversations. No command starts a daemon or client, reads credentials or uses a service. Compare the regenerated `cases.json` with the saved file before accepting an oracle change. Never change expected digests by hand.

@@ -5,7 +5,7 @@ import { helpers } from './helpers.mjs';
 import { policies } from './policies.mjs';
 import { offlineEnvironment } from '../../../migration/tools/offline-environment.mjs';
 import { cases, collect } from './cases.mjs';
-const root = new URL('../../../packages/ext-browser/dist/', import.meta.url);
+const root = new URL('../../../original/packages/ext-browser/dist/', import.meta.url);
 const temp = await mkdtemp('/tmp/felan-browser-oracle-');
 const record = async (path, data) => {
   const file = new URL(path, import.meta.url), text = data + '\n';

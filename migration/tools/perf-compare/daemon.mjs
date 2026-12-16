@@ -6,13 +6,13 @@ import { readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readControlFrame } from '../../../apps/daemon/dist/daemon/ipc.js';
-import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
-import { JsonLineDecoder } from '../../../packages/session-protocol/dist/index.js';
+import { readControlFrame } from '../../../original/apps/daemon/dist/daemon/ipc.js';
+import { FELAN_VERSION } from '../../../original/apps/felan/dist/version.js';
+import { JsonLineDecoder } from '../../../original/packages/session-protocol/dist/index.js';
 import { bounded, check, daemonPid, sandboxProfile, startChild } from './isolation.mjs';
 import { nowMs } from './provider.mjs';
 
-const entry = fileURLToPath(new URL('../../../apps/felan/dist/daemon-host.js', import.meta.url));
+const entry = fileURLToPath(new URL('../../../original/apps/felan/dist/daemon-host.js', import.meta.url));
 const hook = fileURLToPath(new URL('./target-hook.mjs', import.meta.url));
 const requestTimeout = 30_000;
 
@@ -25,14 +25,14 @@ function uuid7() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-// Every fixture gets a new Git stub. On macOS the first run of a new script under the sandbox takes about
-// 130 ms, and the first session of a daemon pays it when the memory extension looks up the project.
+// Every fixture gets a new Git stub. macOS can delay its first sandboxed run for seconds,
+// and the first session of a daemon pays it when the memory extension looks up the project.
 // An installation with git installed does not pay that, so the stub is run once before the daemon starts.
 function warmFixtureTools(fixture, profile) {
   const warmup = spawnSync('/usr/bin/sandbox-exec', ['-p', profile, join(fixture.root, 'bin/git'), 'rev-parse', '--show-toplevel'], {
-    cwd: fixture.work, env: fixture.env, timeout: 5000,
+    cwd: fixture.work, env: fixture.env, timeout: 60000,
   });
-  if (warmup.error) throw warmup.error;
+  if (warmup.error) throw new Error(`Fixture Git warmup failed: ${warmup.error.message}; status ${warmup.status}; stderr ${warmup.stderr}`, { cause: warmup.error });
   assert.equal(warmup.status, 128);
   assert.equal(warmup.stderr.length, 0);
 }

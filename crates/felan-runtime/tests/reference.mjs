@@ -3,14 +3,14 @@ import { readFileSync } from "node:fs";
 import { chmod, lstat, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { HostAgentRuntime } from "../../../packages/agent-core/dist/host-agent-runtime.js";
+import { HostAgentRuntime } from "../../../original/packages/agent-core/dist/host-agent-runtime.js";
 import {
   createLogger,
   createSilentLogger,
   isLoggerLevel,
   isLogLevel,
   LOG_LEVELS,
-} from "../../../packages/agent-core/dist/logger.js";
+} from "../../../original/packages/agent-core/dist/logger.js";
 
 const [root, settings, steps] = JSON.parse(readFileSync(0, "utf8"));
 const cwd = join(root, "workspace");
@@ -228,7 +228,7 @@ async function run([action, path = "", opt = {}]) {
     }
     case "piShell": {
       const { getShellConfig } = await import(
-        "../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/utils/shell.js"
+        "../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/utils/shell.js"
       );
       const { shell, args } = getShellConfig(path || undefined);
       return [shell, args];

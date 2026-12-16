@@ -6,7 +6,7 @@ import { register } from 'node:module';
 register(new URL('loader.mjs', import.meta.url));
 let searchProviders;
 try {
-  ({ searchProviders } = await import('../../../../packages/ext-web-access/dist/providers.js'));
+  ({ searchProviders } = await import('../../../../original/packages/ext-web-access/dist/providers.js'));
 } catch (error) {
   if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
   console.error('Skipping live provider oracle: built TypeScript or its dependencies are missing.');

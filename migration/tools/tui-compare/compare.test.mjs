@@ -17,6 +17,22 @@ const a = { root: '/tmp/fixture-a', port: '55555', sessionId: '01234567-aaaa-700
 const b = { root: '/tmp/fixture-b', port: '55556', sessionId: '89abcdef-bbbb-7000-8000-0123456789ab' };
 const match = (left, right) => compare(left, right, a, b).match;
 
+test('clipboard helper resolves the installed original without rewriting recordings', () => {
+  const root = mkdtempSync(join(tmp, 'felan-clipboard-check-'));
+  try {
+    const text = 'café 🐈\nnext line';
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL('./scenarios/v12a.mjs', import.meta.url)),
+      '--record-one', 'linux', 'Linux version fixture'], {
+      env: { HOME: root, TMPDIR: root, PATH: root, FELAN_COMPARE_SLOT: process.env.FELAN_COMPARE_SLOT ?? '' },
+      input: text, encoding: 'utf8', timeout: 8000,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, '');
+    assert.equal(result.stdout, `\x1b]52;c;${Buffer.from(text).toString('base64')}\x07`);
+  } finally { rmSync(root, { recursive: true }); }
+});
+
 test('fixture roots and process seeds use only the selected comparison slot', () => {
   assert.deepEqual(roots, tuiFixtureNames().map(name => join(tmp, name)));
   for (const [slot, names] of [['', ['a', 'b']], ['4', ['i', 'j']], ['9', ['s', 't']]]) {
@@ -61,7 +77,7 @@ test('--list selects each host catalog without writes, fixture roots or child pr
       encoding: 'utf8', timeout: 8000,
     });
   };
-  for (const [kind, host] of [['m1'], ['k4', '../../session-cases/tui/host.k4.json'], ['packaged', '../../../apps/felan/src/host.json']]) {
+  for (const [kind, host] of [['m1'], ['k4', '../../session-cases/tui/host.k4.json'], ['packaged', '../../../original/apps/felan/src/host.json']]) {
     const args = host ? ['--host-config', fileURLToPath(new URL(host, import.meta.url))] : [];
     const expected = scenariosForHost(kind).map(scenario => scenario.id);
     const all = list(args);
@@ -172,7 +188,7 @@ test('the catalog validates, including bounded waits, resize and second-client r
 });
 test('host selection adds M3 only on the packaged host', () => {
   assert.equal(hostConfig().kind, 'm1');
-  assert.equal(hostConfig(new URL('../../../apps/felan/src/host.json', import.meta.url).pathname).kind, 'packaged');
+  assert.equal(hostConfig(new URL('../../../original/apps/felan/src/host.json', import.meta.url).pathname).kind, 'packaged');
   const dir = mkdtempSync(join(tmp, 'felan-tui-host-test-'));
   try {
     const file = join(dir, 'host.k4.json');

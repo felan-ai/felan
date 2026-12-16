@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
-const dir = new URL("../../../apps/daemon/dist/remote/", import.meta.url);
+const dir = new URL("../../../original/apps/daemon/dist/remote/", import.meta.url);
 if (!existsSync(new URL("text.js", dir))) {
   console.warn("SKIP: build the TypeScript daemon before recording");
   process.exit(0);

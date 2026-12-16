@@ -1,7 +1,7 @@
 import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {setImmediate as tick} from 'node:timers/promises';
 const dir = await mkdtemp('/tmp/felan-claude-prompts-'), cwd=process.cwd();
-const pkg = new URL('../../../packages/ext-claude-code/', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-claude-code/', import.meta.url);
 try {
  for(const k of ['HOME','CLAUDE_CONFIG_DIR','FELAN_AGENT_DIR','PI_CODING_AGENT_DIR']){process.env[k]=`${dir}/${k}`;await mkdir(process.env[k]);}
  for(const k of ['CLAUDE_BRIDGE_DEBUG','CLAUDE_BRIDGE_RECORD_STREAM','CLAUDE_BRIDGE_DEBUG_PATH'])delete process.env[k];

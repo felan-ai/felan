@@ -3,8 +3,8 @@ import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { connect } from 'node:net';
 import { join } from 'node:path';
-import { FELAN_VERSION } from '../../../../apps/felan/dist/version.js';
-import { JsonLineDecoder, parseControlResponse } from '../../../../packages/session-protocol/dist/index.js';
+import { FELAN_VERSION } from '../../../../original/apps/felan/dist/version.js';
+import { JsonLineDecoder, parseControlResponse } from '../../../../original/packages/session-protocol/dist/index.js';
 import { bounded, check } from '../isolation.mjs';
 
 export async function readiness(channel) {

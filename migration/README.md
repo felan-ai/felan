@@ -1,6 +1,6 @@
 # Migration from TypeScript to Rust
 
-Everything in this directory exists only because Felan is being ported from TypeScript to Rust. Each part runs or reads the TypeScript original in `apps/` and `packages/`. The directory is deleted when the TypeScript build is retired.
+Everything in this directory exists only because Felan is being ported from TypeScript to Rust. Each part runs or reads the TypeScript original, which is not part of this branch: `ORIGINAL` holds the commit of `main` that the port follows, and `node migration/tools/original/setup.mjs` makes `original/` at the repository root, a built checkout of that commit which git ignores (ADR-050). The directory is deleted when the TypeScript build is retired.
 
 The Rust product is outside it: the Cargo workspace at the repository root (`Cargo.toml`, `crates/`), the protocol contract in `contract/`, and the architecture decisions in `docs/rust/`. `cargo build` and `cargo test` at the repository root need only Rust.
 
@@ -22,6 +22,7 @@ The Rust product is outside it: the Cargo workspace at the repository root (`Car
 | `tools/tui-compare` | Runs the TypeScript and the Rust terminal client side by side in tmux and compares the screens. |
 | `tools/protocol-contract` | Derives `contract/protocol-v1` from the TypeScript session protocol. |
 | `tools/perf-compare`, `tools/client-perf`, `tools/perf-audit` | Performance of the Rust build against the TypeScript build. |
+| `ORIGINAL`, `tools/original` | The commit of `main` that the port follows, and the script that makes `original/` from it. |
 | `tools/verify` | Selects checks through the `fast`, `affected`, `full` and `perf` tiers. |
 | `tools/linux-check`, `tools/windows-check` | Build, tests and comparisons in a Linux container, and a type check for Windows. |
 | `tools/cli-cases` | Inputs and the isolation check for the first-stage unit recordings. |
@@ -33,7 +34,7 @@ Migration material also sits inside the crates, beside the data it produces:
 
 ## Running the migration checks
 
-All of them need Node.js 22.23.4, installed TypeScript dependencies and a built TypeScript workspace at the commit the recordings were made from. Do not rebuild it while units run. Rust tests use cargo-nextest and the checked-in `.config/nextest.toml`.
+All of them need Node.js 22.23.4 and `original/`, built at the commit in `ORIGINAL`. `node migration/tools/original/setup.mjs check` says whether it is, and the verification refuses to run when it is not. Do not rebuild it while units run. Rust tests use cargo-nextest and the checked-in `.config/nextest.toml`.
 
 ```sh
 export CARGO_TARGET_DIR=/tmp/felan-rust-target/parent CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_NET_OFFLINE=true CARGO=/opt/homebrew/bin/cargo

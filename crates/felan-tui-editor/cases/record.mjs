@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 if (process.versions.node.split('.')[0] !== '22') throw new Error('Use Node 22 to record pi-tui.');
-const dist = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.10.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
+const dist = new URL('../../../original/node_modules/.pnpm/@earendil-works+pi-tui@1.10.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
 const load = (file) => import(new URL(file, dist));
 const { Editor, wordWrapLine } = await load('components/editor.js');
 const { Input } = await load('components/input.js');

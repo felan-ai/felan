@@ -7,7 +7,7 @@ if (process.versions.node !== '22.23.4') throw new Error('Use Node.js 22.23.4');
 
 const here = new URL('./', import.meta.url);
 const root = new URL('../../../', here);
-const dist = new URL('apps/felan/dist/', root);
+const dist = new URL('original/apps/felan/dist/', root);
 const pi = new URL('../node_modules/@earendil-works/pi-coding-agent/dist/index.js', dist);
 const requirePi = createRequire(pathToFileURL(realpathSync(pi)));
 const chalk = (await import(pathToFileURL(requirePi.resolve('chalk')))).default;
@@ -24,7 +24,7 @@ const { renderSingleSelectRows } = await load('tui/renderers/ask-user/single-sel
 const { normalizeAskUserShortcut } = await load('tui/ask-user-preferences');
 const { createGenericTuiDriver } = await load('tui/generic-ui');
 const { FELAN_VERSION } = await load('version');
-const { ASK_USER_FORM_HINT, askUserActions, askUserFields } = await import(new URL('packages/ext-ask-user/dist/form.js', root));
+const { ASK_USER_FORM_HINT, askUserActions, askUserFields } = await import(new URL('original/packages/ext-ask-user/dist/form.js', root));
 
 setCapabilities({ trueColor: false, hyperlinks: false, images: null });
 const keys = createClientKeybindings();

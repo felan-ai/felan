@@ -3,8 +3,8 @@ import { dirname, join, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
-const pkg = new URL('../../../packages/ext-memory/dist/', import.meta.url);
-const core = new URL('../../../packages/agent-core/dist/', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-memory/dist/', import.meta.url);
+const core = new URL('../../../original/packages/agent-core/dist/', import.meta.url);
 try { await access(new URL('index.js', core)); await access(new URL('local/store.js', pkg)); }
 catch (error) {
   if (error.code !== 'ENOENT') throw error;

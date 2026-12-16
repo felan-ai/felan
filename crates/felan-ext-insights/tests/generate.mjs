@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { setImmediate } from 'node:timers/promises';
 
-const pkg = new URL('../../../packages/ext-insights/', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-insights/', import.meta.url);
 const file = new URL('./fixtures/extension.json', import.meta.url);
 const temp = await mkdtemp('/tmp/felan-insights-oracle-');
 const now = '2026-01-08T12:00:00.000Z';

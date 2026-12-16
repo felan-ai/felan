@@ -9,7 +9,7 @@ import {
 import crypto, { createHash } from "node:crypto";
 import { syncBuiltinESMExports } from "node:module";
 import { setImmediate as tick } from "node:timers/promises";
-const root = new URL("../../../packages/ext-tasks/dist/", import.meta.url);
+const root = new URL("../../../original/packages/ext-tasks/dist/", import.meta.url);
 const temp = await mkdtemp("/tmp/felan-tasks-oracle-");
 async function record(path, value) {
   const file = new URL(path, import.meta.url),

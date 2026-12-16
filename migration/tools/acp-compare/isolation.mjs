@@ -11,8 +11,8 @@ import { hostConfig } from '../tui-compare/fixture.mjs';
 const tmp = realpathSync('/tmp');
 export const root = join(tmp, 'felan-acp-compare');
 export const repo = fileURLToPath(new URL('../../../', import.meta.url));
-export const cli = join(repo, 'apps/felan/dist/cli.js');
-export const daemonHost = join(repo, 'apps/felan/dist/daemon-host.js');
+export const cli = join(repo, 'original/apps/felan/dist/cli.js');
+export const daemonHost = join(repo, 'original/apps/felan/dist/daemon-host.js');
 export const paths = Object.freeze({
   home: join(root, 'home'), work: join(root, 'work'), tmp: join(root, 'tmp'), rt: join(root, 'rt'),
   agent: join(root, 'rt/agent'), supervisor: join(root, 'supervisor.sock'),

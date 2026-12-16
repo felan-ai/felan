@@ -3,7 +3,7 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promise
 import { fileURLToPath } from 'node:url';
 import { forwarded, registrations, requests } from './cases.mjs';
 
-const pkg = new URL('../../../packages/ext-felan-api/dist/', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-felan-api/dist/', import.meta.url);
 const temp = await mkdtemp('/tmp/felan-api-oracle-');
 async function record(path, value) {
   const file = new URL(path, import.meta.url);

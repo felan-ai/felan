@@ -13,8 +13,8 @@ registerHooks({
     return exports.length ? { ...result, source: `${result.source}\nexport {${exports.join(',')}};` } : result;
   },
 });
-const { ROW_SCHEMAS } = await import('../../../apps/daemon/dist/daemon/control-state.js');
-const { ContinueRecordSchema } = await import('../../../apps/daemon/dist/daemon/run-hold.js');
+const { ROW_SCHEMAS } = await import('../../../original/apps/daemon/dist/daemon/control-state.js');
+const { ContinueRecordSchema } = await import('../../../original/apps/daemon/dist/daemon/run-hold.js');
 const { interactions, ...rows } = ROW_SCHEMAS;
 writeFileSync(
   new URL('../src/schema/rows.json', import.meta.url),

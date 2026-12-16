@@ -9,6 +9,29 @@ const entry = script.indexOf('\nif [[ ${1:-} == _*');
 assert.ok(entry > 0, 'Linux check command dispatcher not found');
 const helpers = script.slice(0, entry);
 
+test('a missing original fails before Docker starts instead of skipping comparisons', () => {
+  const root = mkdtempSync('/tmp/felan-linux-check-preflight.');
+  try {
+    const tool = join(root, 'migration/tools/linux-check');
+    const originalTool = join(root, 'migration/tools/original');
+    mkdirSync(tool, { recursive: true });
+    mkdirSync(originalTool);
+    writeFileSync(join(tool, 'run.sh'), script);
+    writeFileSync(join(originalTool, 'setup.mjs'), readFileSync(new URL('../original/setup.mjs', import.meta.url)));
+    writeFileSync(join(root, 'migration/ORIGINAL'), `${'0'.repeat(40)}\n`);
+    const result = spawnSync('bash', ['-c', 'docker() { echo "Docker must not start"; exit 99; }; export -f docker; bash "$1" compare', 'bash', join(tool, 'run.sh')], {
+      cwd: root, encoding: 'utf8', timeout: 20_000,
+      env: { ...process.env, FELAN_COMPARE_SLOT: '9' },
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /original\/ is missing/);
+    assert.doesNotMatch(result.stdout + result.stderr, /Docker must not start|SKIP/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 function run(body, env = {}) {
   const root = mkdtempSync('/tmp/felan-linux-check-test.');
   try {
@@ -20,14 +43,14 @@ function run(body, env = {}) {
       cwd: root,
       encoding: 'utf8',
       timeout: 20_000,
-      env: { ...process.env, LINUX_CHECK_JOBS: '2', LINUX_CHECK_WIP: '', CARGO_TARGET_DIR: '/tmp/unused', run_dir: root, ...env },
+      env: { ...process.env, FELAN_COMPARE_SLOT: '9', LINUX_CHECK_JOBS: '2', LINUX_CHECK_WIP: '', CARGO_TARGET_DIR: '/tmp/unused', run_dir: root, ...env },
     });
     assert.ifError(result.error);
     const read = name => {
       try { return readFileSync(join(root, name), 'utf8'); }
       catch (error) { if (error.code === 'ENOENT') return ''; throw error; }
     };
-    return { ...result, calls: read('calls'), sleeps: read('sleeps'), events: read('events') };
+    return { ...result, calls: read('calls'), sleeps: read('sleeps'), events: read('events'), paths: read('paths').split('\0').filter(Boolean) };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -59,6 +82,26 @@ cargo() {
 sleep() { printf '%s\n' "$*" >>"$run_dir/sleeps"; }
 test_crates
 `;
+
+test('the snapshot includes tracked original files but not its untracked builds or dependencies', () => {
+  const result = run(`
+git init -q
+printf 'original/\\n' >.gitignore
+printf 'port' >Cargo.toml
+git add .gitignore Cargo.toml
+mkdir original
+git -C original init -q
+mkdir -p original/apps/felan original/node_modules original/apps/felan/dist
+printf 'manifest' >original/apps/felan/package.json
+git -C original add apps/felan/package.json
+printf 'built' >original/apps/felan/dist/cli.js
+printf 'installed' >original/node_modules/dependency.js
+snapshot_paths >paths
+`);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.paths.filter(path => path.startsWith('original/')).join('\n'), 'original/apps/felan/package.json');
+  assert.ok(result.paths.includes('Cargo.toml'));
+});
 
 test('workspace tests use one locked, offline invocation with no fail-fast and two test threads', () => {
   const result = run(`${cargoStub}\nprintf 'threads=%s\n' "$RUST_TEST_THREADS"`);
@@ -112,21 +155,12 @@ test('unknown work-in-progress names fail before tests start', () => {
 
 const compareStub = `
 node() {
-    local host=$FELAN_COMPARE_HOST kind=ts other=rust i
-    if [[ $FELAN_COMPARE_SLOT == 1 ]]; then kind=rust; other=ts; fi
+    local host=$FELAN_COMPARE_HOST kind=ts other=rust
+    if [[ $* == *--daemon-cmd* ]]; then kind=rust; other=ts; fi
     printf 'start %s %s %s\n' "$kind" "$host" "$FELAN_COMPARE_SLOT" >>"$run_dir/events"
     printf '%s %s %s\n' "$kind" "$host" "$*" >>"$run_dir/calls"
     touch "$run_dir/active-$kind" "$run_dir/started-$host-$kind"
-    case "$host" in
-        k9 | k16 | k18) test ! -e "$run_dir/active-$other" || return 7 ;;
-        *)
-            for ((i = 0; i < 500; i++)); do
-                if [[ -e $run_dir/started-$host-$other ]]; then break; fi
-                sleep 0.01
-            done
-            test -e "$run_dir/started-$host-$other" || return 8
-            ;;
-    esac
+    test ! -e "$run_dir/active-$other" || return 7
     sleep 0.05
     rm "$run_dir/active-$kind"
     printf 'end %s %s %s\n' "$kind" "$host" "$FELAN_COMPARE_SLOT" >>"$run_dir/events"
@@ -138,19 +172,13 @@ hosts=(m1 k9 k16 k18 k19 k20)
 compare_sessions 1 "$run_dir/pass"
 `;
 
-test('daemon sides overlap on separate slots and serialize every fixed-port host', () => {
+test('an explicit comparison slot serializes both daemon sides for every host', () => {
   const result = run(compareStub);
   assert.equal(result.status, 0, result.stdout + result.stderr);
   const events = result.events.trim().split('\n');
-  for (const host of ['m1', 'k19', 'k20']) {
-    const starts = events.map((line, index) => line.startsWith('start ') && line.split(' ')[2] === host ? index : -1).filter(index => index >= 0);
-    const ends = events.map((line, index) => line.startsWith('end ') && line.split(' ')[2] === host ? index : -1).filter(index => index >= 0);
-    assert.equal(starts.length, 2);
-    assert.ok(Math.max(...starts) < Math.min(...ends), `${host} did not overlap`);
-  }
-  for (const host of ['k9', 'k16', 'k18']) {
+  for (const host of ['m1', 'k9', 'k16', 'k18', 'k19', 'k20']) {
     assert.deepEqual(events.filter(line => line.split(' ')[2] === host), [
-      `start rust ${host} 1`, `end rust ${host} 1`, `start ts ${host} 2`, `end ts ${host} 2`,
+      `start rust ${host} 9`, `end rust ${host} 9`, `start ts ${host} 9`, `end ts ${host} 9`,
     ]);
   }
   assert.equal(events.at(-1), 'pair');
@@ -159,11 +187,11 @@ test('daemon sides overlap on separate slots and serialize every fixed-port host
   assert.match(result.stdout, /Linux check time rust session m1: \d+s, exit 0/);
 });
 
-test('a failed parallel comparison still runs both sides, later hosts and capture pairs', () => {
+test('a failed comparison still runs both sides, later hosts and capture pairs', () => {
   const result = run(compareStub, { STUB_FAIL_HOST: 'm1' });
   assert.equal(result.status, 1);
   assert.match(result.stdout, /case: selected failure/);
-  assert.match(result.events, /end rust m1 1/);
-  assert.match(result.events, /end ts k20 2/);
+  assert.match(result.events, /end rust m1 9/);
+  assert.match(result.events, /end ts k20 9/);
   assert.equal(result.events.trim().split('\n').at(-1), 'pair');
 });

@@ -21,9 +21,13 @@ FELAN_LINUX_CHECK_WIP='felan-tui' \
 
 The script prints the commit, worktree status and a checksum of the copied regular files. It copies tracked files and non-ignored untracked files from a read-only mount. It excludes `node_modules`, `dist`, `target`, Git metadata, npm configuration and `.env` files. Every subsequent command runs without the worktree mount. Only image builds and package downloads need network access. The Linux tests and both daemons run without external network access or real account data.
 
+Before Docker starts, the script checks that `original/` is clean and built at the commit in `migration/ORIGINAL`. The snapshot includes that checkout's tracked files under `/work/original`, and its checksum covers those files. Linux installs and builds run there instead of copying the host's dependencies or build outputs.
+
 Each check prints its elapsed seconds and exit status. The final `Linux check time total` line includes image preparation, the snapshot, downloads, all selected checks and container cleanup. The test summary counts passed, failed and skipped Cargo invocations as test groups, then reports passed, failed and ignored Rust tests across their logs. Without named work-in-progress crates there is one test group.
 
 Run one invocation at a time. The script keeps the build image `felan-linux-check:rust1.100.0-node22.23.4`, the `felan-linux-check:amd64-smoke` image and the `felan-linux-check-cargo` volume. The volume holds Cargo's registry under `cargo-home` and build outputs under `/tmp/felan-rust-target/l0`. The script removes its containers and the source snapshot volume when it exits. Save stdout and stderr together if you need to keep the diagnostics.
+
+`CARGO_TARGET_DIR` overrides the build path inside the container. `FELAN_COMPARE_SLOT` pins both daemon sides to one slot and runs them in sequence, including hosts that otherwise overlap.
 
 Cargo decides by file times whether a cached build is current, and the copy keeps the file times of the checkout. A cache that another checkout filled later would look newer than a file changed before that, and Cargo would reuse the old build. The snapshot step therefore keeps a digest of every copied file in `.source-times.json` on the cache volume and gives each file the time at which the cache first saw its content. It prints how many files are new to the cache. Before 2026-12-05 the tool did not do this: a run from a second checkout left the cache newer than files edited in the first, and two later runs compared a daemon built from old engine and daemon sources.
 

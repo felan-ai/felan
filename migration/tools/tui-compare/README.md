@@ -27,7 +27,7 @@ for pair in ts,ts ts,rust; do
 done
 ```
 
-`--host-config <path>` selects the host configuration copied into both fixtures. Paths are relative to the working directory. Without it, the runner uses `migration/session-cases/host.m1.json` and the original catalog. Both `migration/session-cases/tui/host.k4.json` and `apps/felan/src/host.json` enable the K4 and K6 scenarios and scripted session titles. Only `apps/felan/src/host.json` adds the M3 scenarios. The runner refuses a host config in the account's `.felan` directory.
+`--host-config <path>` selects the host configuration copied into both fixtures. Paths are relative to the working directory. Without it, the runner uses `migration/session-cases/host.m1.json` and the original catalog. Both `migration/session-cases/tui/host.k4.json` and `original/apps/felan/src/host.json` enable the K4 and K6 scenarios and scripted session titles. Only `original/apps/felan/src/host.json` adds the M3 scenarios. The runner refuses a host config in the account's `.felan` directory.
 
 `--list` prints the selected scenario IDs, one per line in catalog order. It reads the selected host config and validates any `--scenario` filters, but creates no directory or process and needs no client or daemon executable. Use the same `--host-config` and repeated `--scenario` options for a listing and its run.
 

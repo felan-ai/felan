@@ -6,8 +6,8 @@ import { access, mkdir, readFile, readdir, utimes, writeFile } from 'node:fs/pro
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const pkg = new URL('../../../packages/ext-memory/dist/', import.meta.url);
-const core = new URL('../../../packages/agent-core/dist/index.js', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-memory/dist/', import.meta.url);
+const core = new URL('../../../original/packages/agent-core/dist/index.js', import.meta.url);
 const firstTurn = 'First fixture turn.';
 const secondTurn = 'Second fixture turn.';
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'));

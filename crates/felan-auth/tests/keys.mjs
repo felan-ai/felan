@@ -1,6 +1,6 @@
-import { envApiKeyAuth } from '../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/auth/helpers.js';
-import { resolveProviderAuth } from '../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/auth/resolve.js';
-import { AuthStorage } from '../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/auth-storage.js';
+import { envApiKeyAuth } from '../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/auth/helpers.js';
+import { resolveProviderAuth } from '../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/auth/resolve.js';
+import { AuthStorage } from '../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/auth-storage.js';
 
 export async function recordKeys() {
   const cases = [

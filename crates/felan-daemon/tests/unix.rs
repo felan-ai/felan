@@ -487,7 +487,9 @@ async fn typescript_client() -> Result<()> {
         return Ok(());
     };
     let base = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    if !base.join("../../apps/daemon/dist/client.js").exists()
+    if !base
+        .join("../../original/apps/daemon/dist/client.js")
+        .exists()
         || Command::new("node")
             .arg("--version")
             .output()

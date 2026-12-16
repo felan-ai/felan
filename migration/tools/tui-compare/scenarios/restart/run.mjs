@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs, promisify } from 'node:util';
 import { holdMessage, reply, setup } from '../../../../cli-cases/restart/fixture.mjs';
 
-import { tryLockExistingFile } from '../../../../../apps/daemon/dist/daemon/native-ownership.js';
+import { tryLockExistingFile } from '../../../../../original/apps/daemon/dist/daemon/native-ownership.js';
 
 process.title = 'node migration/tools/tui-compare/run.mjs restart fixtures';
 const exec = promisify(execFile);

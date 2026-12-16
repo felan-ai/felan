@@ -2,8 +2,8 @@ import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { activeModel, branch, cases, defaultResponse, expiryMessages, prepared } from './hook-cases.mjs';
 
-const pkg = new URL('../../../packages/ext-session-compaction/dist/index.js', import.meta.url);
-const core = new URL('../../../packages/agent-core/dist/index.js', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-session-compaction/dist/index.js', import.meta.url);
+const core = new URL('../../../original/packages/agent-core/dist/index.js', import.meta.url);
 const scratch = await mkdtemp('/tmp/felan-compaction-hook-');
 try {
   for (const [key, name] of Object.entries({ HOME: 'home', FELAN_AGENT_DIR: 'agent', PI_CODING_AGENT_DIR: 'pi', TMPDIR: 'tmp' })) {

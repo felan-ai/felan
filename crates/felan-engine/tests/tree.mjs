@@ -5,7 +5,7 @@ import { join } from 'node:path';
 const root = await mkdtemp('/tmp/felan-engine-tree-');
 try {
   Object.assign(process.env, { HOME: root, FELAN_AGENT_DIR: root, PI_CODING_AGENT_DIR: root });
-  const pi = new URL('../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/', import.meta.url);
+  const pi = new URL('../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/', import.meta.url);
   const { AgentSession } = await import(new URL('agent-session.js', pi));
   const { SessionManager } = await import(new URL('session-manager.js', pi));
   const timestamp = '2022-01-03T03:04:05.000Z';

@@ -42,7 +42,7 @@ try {
 }
 
 async function record(origin) {
-  const pi = new URL('../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/', import.meta.url);
+  const pi = new URL('../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/', import.meta.url);
   const load = path => import(new URL(path, pi));
   const [{ streamSimple }, { EventStream }, { PI_AI_VERSION }, { anthropicProvider }] = await Promise.all([
     load('api/anthropic-messages.js'), load('utils/event-stream.js'), load('utils/version.js'), load('providers/anthropic.js'),

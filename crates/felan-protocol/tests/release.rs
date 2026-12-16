@@ -18,14 +18,15 @@ fn package_version(path: &str) -> String {
 fn versions_match_the_typescript_packages() {
     assert_eq!(
         felan_protocol::release::MANAGER_VERSION,
-        package_version("apps/felan/package.json")
+        package_version("original/apps/felan/package.json")
     );
     assert_eq!(
         felan_protocol::release::DAEMON_VERSION,
-        package_version("apps/daemon/package.json")
+        package_version("original/apps/daemon/package.json")
     );
     let manifest = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/felan/package.json"),
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../original/apps/felan/package.json"),
     )
     .unwrap();
     assert_eq!(

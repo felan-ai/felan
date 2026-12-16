@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
-import { syncOwnedDirectory } from '../../../apps/daemon/dist/daemon/persistence.js';
+import { syncOwnedDirectory } from '../../../original/apps/daemon/dist/daemon/persistence.js';
 import { agent, json, revoke, root, session, store } from './fixture.mjs';
 const result = {};
 const observed = (fn) => {

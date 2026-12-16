@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { transcript } from '../../../perf/fixtures.mjs';
+import { transcript } from '../../../original/perf/fixtures.mjs';
 import { resources } from '../perf-compare/daemon.mjs';
 import { statistics } from '../perf-compare/report.mjs';
 import { normalize } from '../tui-compare/normalize.mjs';

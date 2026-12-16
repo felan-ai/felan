@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 
-const pkg = new URL('../../../packages/ext-insights/', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-insights/', import.meta.url);
 const file = new URL('./fixtures/pure.json', import.meta.url);
 const temp = await mkdtemp('/tmp/felan-insights-pure-oracle-');
 const modules = ['analytics', 'dashboard', 'data', 'markdown', 'parser', 'rage', 'slicing'];
@@ -20,8 +20,8 @@ try {
   process.env.TZ = 'UTC';
   const dist = name => new URL(`dist/${name}.js`,pkg);
   await access(dist('extension'));
-  const { default: ts } = await import('typescript');
-  const { expect } = await import('vitest');
+  const { default: ts } = await import('../../../original/node_modules/typescript/lib/typescript.js');
+  const { expect } = await import('../../../original/node_modules/vitest/dist/index.js');
   const check = value => new Proxy(expect(value), {get(target,key) {
     if (key !== 'toMatchRecordedInlineSnapshot') return Reflect.get(target,key);
     return snapshot => {

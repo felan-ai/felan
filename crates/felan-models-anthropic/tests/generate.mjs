@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 assert.equal(process.version, "v22.23.4");
 assert.equal(process.env.FELAN_DEPENDENCY_INSTALLS, "deny", "Run regenerate.sh to isolate the recorder.");
 const pi = new URL(
-  "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/",
+  "../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/",
   import.meta.url,
 );
 const load = (path) => import(new URL(path, pi));

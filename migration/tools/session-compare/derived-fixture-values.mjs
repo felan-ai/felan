@@ -1,5 +1,5 @@
-import { estimateProjectedContextTokens } from '../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/compaction/compaction.js';
-import { buildSessionProjection } from '../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/session-manager.js';
+import { estimateProjectedContextTokens } from '../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/compaction/compaction.js';
+import { buildSessionProjection } from '../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/session-manager.js';
 
 const estimateTokens = branch => estimateProjectedContextTokens(buildSessionProjection(branch), branch).tokens;
 

@@ -1,7 +1,7 @@
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 
-const pkg = new URL('../../../packages/ext-output-style/dist/', import.meta.url);
-const core = new URL('../../../packages/agent-core/dist/index.js', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-output-style/dist/', import.meta.url);
+const core = new URL('../../../original/packages/agent-core/dist/index.js', import.meta.url);
 const entries = [new URL('extension.js', pkg), new URL('index.js', pkg), core];
 
 if (process.platform === 'win32') {

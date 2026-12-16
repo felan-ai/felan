@@ -504,7 +504,7 @@ fn root() -> PathBuf {
 }
 fn oracle(mode: &str, input: &Value) -> Option<Value> {
     if !root()
-        .join("packages/ext-background-bash/dist/index.js")
+        .join("original/packages/ext-background-bash/dist/index.js")
         .is_file()
         || Command::new("node").arg("--version").output().is_err()
     {
@@ -786,10 +786,11 @@ async fn model_policy_and_command_normalizer() {
 #[test]
 #[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
 fn package_attribution_and_name() {
-    let ts = std::fs::read(root().join("packages/ext-background-bash/NOTICE")).unwrap();
+    let ts = std::fs::read(root().join("original/packages/ext-background-bash/NOTICE")).unwrap();
     assert_eq!(include_bytes!("../NOTICE").as_slice(), ts);
     let manifest = felan_json::parse(
-        &std::fs::read_to_string(root().join("packages/ext-background-bash/package.json")).unwrap(),
+        &std::fs::read_to_string(root().join("original/packages/ext-background-bash/package.json"))
+            .unwrap(),
     )
     .unwrap();
     assert_eq!(BackgroundBashExtension.name(), manifest["name"]);

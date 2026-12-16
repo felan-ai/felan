@@ -2,7 +2,7 @@ import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const packages = new URL('../../../packages/agent-core/node_modules/@earendil-works/', import.meta.url);
+const packages = new URL('../../../original/packages/agent-core/node_modules/@earendil-works/', import.meta.url);
 export const ai = new URL('pi-ai/dist/', packages);
 export const core = new URL('pi-coding-agent/dist/core/', packages);
 

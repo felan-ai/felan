@@ -1,5 +1,5 @@
 import {readFile,writeFile} from 'node:fs/promises';
-import {convertPiMessages} from '../../../packages/ext-claude-code/dist/bridge/convert.js';
+import {convertPiMessages} from '../../../original/packages/ext-claude-code/dist/bridge/convert.js';
 import {recordImportCases, readCorpus} from './history-import.mjs';
 const user=content=>({role:'user',timestamp:0,content});
 const assistant=(content,provider='other')=>({role:'assistant',content,provider,model:'fixture',api:'mock',timestamp:0,stopReason:'stop',usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}});

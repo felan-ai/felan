@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { closeSync, openSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { assertLaunch, daemonHost, paths, trustedExecutable } from './isolation.mjs';
-import { resolveClientHostComposition } from '../../../apps/felan/dist/daemon-entrypoint.js';
+import { resolveClientHostComposition } from '../../../original/apps/felan/dist/daemon-entrypoint.js';
 
 const args = process.argv.slice(2);
 const target = assertLaunch(args, process.env);

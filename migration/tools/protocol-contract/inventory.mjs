@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { functions, operations, protocol, schemas } from './reference.mjs';
 
 export const contract = fileURLToPath(new URL('../../../contract/protocol-v1', import.meta.url));
-export const root = fileURLToPath(new URL('../../../', import.meta.url));
+export const original = fileURLToPath(new URL('../../../original/', import.meta.url));
 export const inventory = Object.fromEntries([
   ...schemas.map(name => [`schema/${name}.json`, protocol[name]]),
   ['schema/operations.json', Object.fromEntries(operations.map(op => [op, {

@@ -1,5 +1,5 @@
 import {writeFileSync,existsSync} from 'node:fs';
-const dist=new URL('../../../../apps/daemon/dist/daemon/ui-vocabulary.js',import.meta.url);
+const dist=new URL('../../../../original/apps/daemon/dist/daemon/ui-vocabulary.js',import.meta.url);
 if(!existsSync(dist)){console.error('Skipping UI comparison: the TypeScript daemon dist is missing.');process.exit(77)}
 const {createUiVocabulary}=await import(dist);
 const doc={id:'shared',revision:1,fallback:'Review this plan.',kind:'document',title:'Plan',markdown:'Review this plan.',actions:[{id:'approve',label:'Approve',target:'element',outcome:'submit'}]};

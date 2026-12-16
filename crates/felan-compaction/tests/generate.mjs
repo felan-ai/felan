@@ -72,7 +72,7 @@ function main() {
 }
 
 async function loadPi() {
-  const coding = realpathSync(new URL("../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent", import.meta.url));
+  const coding = realpathSync(new URL("../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent", import.meta.url));
   const installed = dirname(coding);
   const core = (name) => import(pathToFileURL(join(coding, "dist/core", name)));
   const piModule = (pkg, name) => import(pathToFileURL(join(installed, pkg, "dist", name)));

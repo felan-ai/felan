@@ -152,7 +152,7 @@ async fn original_provider_matrix() {
     let tmp = tempfile::tempdir().unwrap();
     let scratch = tmp.path();
     if root
-        .join("../../packages/ext-web-access/dist/providers.js")
+        .join("../../original/packages/ext-web-access/dist/providers.js")
         .exists()
     {
         let cmd = Command::new("node")

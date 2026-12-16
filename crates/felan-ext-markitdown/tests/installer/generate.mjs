@@ -9,7 +9,7 @@ async function record(where,bytes) {
 try {
   Object.assign(process.env, offlineEnvironment(dir));
   for(const [k,v] of Object.entries({ HOME:'home', FELAN_AGENT_DIR:'agent', PI_CODING_AGENT_DIR:'pi', TMPDIR:'tmp' })) { process.env[k]=`${dir}/${v}`; await mkdir(process.env[k]); }
-  const entry=new URL('../../../../packages/ext-markitdown/dist/installer.js',import.meta.url);
+  const entry=new URL('../../../../original/packages/ext-markitdown/dist/installer.js',import.meta.url);
   if(!await access(entry).then(()=>true,()=>false)) console.error('Skipping live installer oracle: built TypeScript package is missing.');
   else {
     const { detectMarkitdown, installManagedMarkitdown }=await import(entry);

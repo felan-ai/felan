@@ -1,8 +1,8 @@
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { ClientPreferencesStore } from '../../../apps/felan/dist/tui/preferences-store.js';
-import { remoteHistoryInput, remoteCompletions } from '../../../apps/felan/dist/tui/remote.js';
+import { ClientPreferencesStore } from '../../../original/apps/felan/dist/tui/preferences-store.js';
+import { remoteHistoryInput, remoteCompletions } from '../../../original/apps/felan/dist/tui/remote.js';
 
 if (process.versions.node !== '22.23.4') throw new Error('Use Node 22.23.4.');
 if (!process.env.HOME?.startsWith('/tmp/') || !process.env.FELAN_AGENT_DIR?.startsWith('/tmp/')) {

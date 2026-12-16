@@ -51,7 +51,7 @@ docker run --rm --platform linux/amd64 --network none \
 Re-record the three acceptance cases if the TypeScript CLI changes. Run this from macOS with the existing built TypeScript workspace. The recorder sets a private runtime, disables version checks, and blocks outbound network access. Its Node hook redirects the production path used for overlap checks into the fixture. The command records the original stdout, stderr and exit code. The only normalized value is the generated runtime path.
 
 ```sh
-packaging/smoke.mjs record "$PWD/apps/felan/dist/cli.js"
+packaging/smoke.mjs record "$PWD/original/apps/felan/dist/cli.js"
 packaging/check.sh local
 ```
 

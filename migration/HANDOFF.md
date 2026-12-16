@@ -6,6 +6,12 @@ Since 2026-12-05 the tree has a new layout (ADR-038): the Cargo workspace is at 
 
 ## What the user said last
 
+- 2026-12-16:
+  - Take the TypeScript out of the branch and compare against main, so that the branch has the structure of the Rust repository (ADR-050). Chosen from two readings that were put to the user: the other was to keep an exact copy of main in the branch.
+  - Follow main, which has 13 commits since `92bcfcc8`, among them Felan Voice. Port all of Voice now. The user is about to refactor Voice in another session and says it will fundamentally work the same way, so expect a further sync for it.
+  - Verification: the user rewrote the suite (`migration/tools/verify/run.mjs`, commits `01d662ff` to `c934acbe`). Check a feature or a fix with what it changed (`fast`, `affected`), and run `full` only at the end of a round.
+  - Pushing the branch is allowed after the `full` verification of the round passes.
+  - Use the ultracode skill. Its model file `~/.agents/ultracode/subagent-model` names `openai-codex/gpt-6.1-sol` since 2026-12-16, which replaces the 6.2 of the earlier entries.
 - 2026-12-09, later the same day:
   - The browser consent does look the same in the TypeScript client, and should not: it should look like the other dialogs (the user showed the confirmation of `/daemon restart`: title, text, a list of actions). The user fixed the original, and also fixed Chrome discovery in the browser extension, both uncommitted in the main checkout at the time. Both were copied into this worktree (`d6ab6f46`) and are ported by units K29 and V10b. When main has them, merge main and take main's version of those files.
   - Pushing is allowed ("You can push the commits to the branch"). Pushed on 2026-12-09 after the home path and host name were taken out of the tree again (`b5b02a11`). Before every push run the count the `tools` stage prints (`migration/tools/verify/README.md`): ten files are known.
@@ -31,7 +37,7 @@ Since 2026-12-05 the tree has a new layout (ADR-038): the Cargo workspace is at 
 - Do not touch felan-platform yet. The cloud units D0, D1 and M6 are on hold. Nothing was read or written there. felan-platform holds uncommitted work of the user under `apps/web`.
 - The user wants performance comparisons and maximum performance, accepts less than full compatibility where it pays, and left the choices to the coordinating session ("use your best judgement"). ADR-034 has the plan.
 - The user asked at which point to measure whether the port is worth continuing. The answer given: the daemon alone, and the whole product once the Rust TUI passes the tmux catalogs. Both measurements now exist (see "State"). The user has not said yet whether to continue.
-- Subagents run on `openai-codex/gpt-6.2-sol`, at most four at a time.
+- Subagents run on the model in `~/.agents/ultracode/subagent-model` (`openai-codex/gpt-6.1-sol` on 2026-12-16), at most four at a time.
 - The user asked on 2026-12-05 for the branch `feat/rust-port` to be pushed to `origin` with its history. The repository is public. Ask before publishing anything else, and before opening a pull request.
 
 ## Where the port stands
@@ -39,6 +45,12 @@ Since 2026-12-05 the tree has a new layout (ADR-038): the Cargo workspace is at 
 - The Rust `felan` binary holds the command line, the headless client, the TUI, ACP and the daemon. It matches the original in every comparison on macOS, on both daemons and when it starts its own daemon. `MAP.md`, "State after M7", has the numbers.
 - The last stage has 77 units. 69 are done, the last on 2026-12-05 at 10:30: K19, X11, P12, K20, K21, L1f and V9. No unit is running or queued. The other eight are on hold or with the user: PF3, W1, D0, D1, M6, F1, L1d and K15.
 - One worktree holds the port, on `feat/rust-port`. The second worktree and its branch `perf/rust-daemon` were merged and removed on 2026-12-05.
+
+## The original and a sync with main
+
+- The branch holds no TypeScript workspace (ADR-050). `migration/ORIGINAL` holds the commit of main that the port follows, and `original/` is the built checkout of it, made by `node migration/tools/original/setup.mjs`. After a restart of the machine `original/` is still there, because it is not under `/tmp`.
+- A sync with main: survey the commits between the old and the new commit (`migration/research/main-sync3-felan.md` is the last such note), write the new commit into `migration/ORIGINAL` while no unit runs, run the setup, copy the original's documentation (`/usr/bin/git rm -r -q docs ':(exclude)docs/rust'`, then `/usr/bin/git checkout <commit> -- docs`), move the version constants in `crates/felan-protocol/src/release.rs`, export the protocol contract, run the verification once to see which references the original no longer matches, record those again, and port until the Rust build matches. Never merge main.
+- The session's task graph is full at 200 tasks since 2026-12-16. Units are rows of `MAP.md` with a prompt in `prompts/`, and a unit's report is its final message.
 
 ## How the session runs subagents
 

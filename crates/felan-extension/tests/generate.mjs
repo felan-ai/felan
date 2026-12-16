@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { offlineEnvironment } from "../../../migration/tools/offline-environment.mjs";
-const root = new URL("../../../packages/agent-core/", import.meta.url);
+const root = new URL("../../../original/packages/agent-core/", import.meta.url);
 const pi = new URL(
   "node_modules/@earendil-works/pi-coding-agent/dist/core/",
   root,

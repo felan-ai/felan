@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 if (process.versions.node !== '22.23.4') throw new Error('Use Node.js 22.23.4');
-const app = new URL('../../../../apps/felan/', import.meta.url);
+const app = new URL('../../../../original/apps/felan/', import.meta.url);
 const load = path => import(new URL(`dist/${path}.js`, app));
 const { bundledClientThemes } = await load('tui/theme');
 const { TasksOverlay } = await load('tui/renderers/tasks/tasks-overlay');

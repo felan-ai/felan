@@ -2,8 +2,8 @@ import { pathToFileURL } from 'node:url';
 import { resolve, join } from 'node:path';
 import { readFile,writeFile } from 'node:fs/promises';
 const [repo,dir]=process.argv.slice(2);
-const {createConfiguredProviders}=await import(pathToFileURL(resolve(repo,'apps/daemon/dist/daemon/provider-loader.js')));
-const {BoundedDaemonLogs}=await import(pathToFileURL(resolve(repo,'apps/daemon/dist/daemon/supervisor.js')));
+const {createConfiguredProviders}=await import(pathToFileURL(resolve(repo,'original/apps/daemon/dist/daemon/provider-loader.js')));
+const {BoundedDaemonLogs}=await import(pathToFileURL(resolve(repo,'original/apps/daemon/dist/daemon/supervisor.js')));
 const contract=key=>({id:key.split('@')[0],major:1,key});
 const make=(id,extra={})=>({id,provides:[`${id}@1`],scope:'daemon',requires:[],optional:[],...extra});
 const cases=[

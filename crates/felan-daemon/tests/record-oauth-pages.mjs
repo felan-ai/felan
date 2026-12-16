@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 
-const dist = new URL('../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/', import.meta.url);
+const dist = new URL('../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/', import.meta.url);
 const { oauthSuccessHtml } = await import(new URL('utils/oauth-page.js', dist));
 const { startOAuthCallbackServer } = await import(new URL('auth/oauth/callback-server.js', dist));
 const output = new URL('fixtures/oauth-callback-pages.json', import.meta.url);

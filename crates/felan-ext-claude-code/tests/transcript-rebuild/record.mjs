@@ -21,7 +21,7 @@ for (const name of Object.keys(dns).filter(name => /^(lookup|resolve|reverse)/.t
 globalThis.fetch = denied;
 syncBuiltinESMExports();
 
-const pkg = new URL('../../../../packages/ext-claude-code/', import.meta.url);
+const pkg = new URL('../../../../original/packages/ext-claude-code/', import.meta.url);
 const bridge = name => import(new URL(`dist/bridge/${name}.js`, pkg));
 const {
   createSession, deleteSession, getProjectDir, getSessionPath, openSession, repairToolPairing,

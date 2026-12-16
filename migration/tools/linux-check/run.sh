@@ -3,11 +3,16 @@ set -euo pipefail
 
 image=felan-linux-check:rust1.100.0-node22.23.4
 cache=felan-linux-check-cargo
-cache_path=/tmp/felan-rust-target/l0
+cache_path=${CARGO_TARGET_DIR:-/tmp/felan-rust-target/l0}
 smoke_image=felan-linux-check:amd64-smoke
 cross_target=x86_64-unknown-linux-gnu
 hosts=(m1 k4 k4-title k7 k7b k8 k9 packaged k12 k16 k18 k19 k20)
 k20_cases=queued-image-switch,discretestack-overlay,cloudflare-workers-ai,cloudflare-ai-gateway
+
+snapshot_paths() {
+    git ls-files --deduplicate -z --cached --others --exclude-standard
+    git -C original ls-files -z | while IFS= read -r -d '' path; do printf 'original/%s\0' "$path"; done
+}
 
 snapshot() {
     while IFS= read -r -d '' path; do
@@ -195,11 +200,11 @@ JS
 }
 
 compare_host() {
-    local kind=$1 host=$2 pass_dir=$3 ref recorded runner status=0 slot=2
+    local kind=$1 host=$2 pass_dir=$3 ref recorded runner status=0 slot=${FELAN_COMPARE_SLOT:-2}
     local -a args=(--daemon ts) selected=()
     if [[ $kind == rust ]]; then
         args=(--daemon-cmd "$CARGO_TARGET_DIR/release/felan-daemon")
-        slot=1
+        slot=${FELAN_COMPARE_SLOT:-1}
     fi
     printf '\n== %s session comparison: %s ==\n' "$kind" "$host"
     ref=migration/session-cases/reference
@@ -233,7 +238,7 @@ compare_sessions() {
         status=1
     fi
     for host in "${hosts[@]}"; do
-        if [[ $rust_ready == 1 && $host != k9 && $host != k16 && $host != k18 ]]; then
+        if [[ $rust_ready == 1 && -z ${FELAN_COMPARE_SLOT:-} && $host != k9 && $host != k16 && $host != k18 ]]; then
             timed "rust session $host" compare_host rust "$host" "$pass_dir" >"$pass_dir/rust-$host.output" 2>&1 &
             rust_pid=$!
             timed "ts session $host" compare_host ts "$host" "$pass_dir" >"$pass_dir/ts-$host.output" 2>&1 &
@@ -255,7 +260,7 @@ checks() {
     isolated_home
     if [[ $ts_installed == 1 ]]; then
         printf '\n== Build the TypeScript copy ==\n'
-        if timed 'TypeScript build' pnpm build; then ts_ready=1; else status=1; fi
+        if timed 'TypeScript build' bash -ec 'cd /work/original; exec pnpm build'; then ts_ready=1; else status=1; fi
     fi
     if [[ $mode == all || $mode == tests ]]; then timed 'Rust workspace tests' test_crates || status=1; fi
     if [[ $mode == all || $mode == compare || $mode == release ]]; then
@@ -302,7 +307,8 @@ run_container() {
     docker run --rm --init --name "$container" --platform linux/arm64 --network "$network" \
         --mount "type=volume,source=$copy,target=/work" \
         --mount "type=volume,source=$cache,target=$cache_path" \
-        -e LINUX_CHECK_JOBS -e LINUX_CHECK_WIP -e LINUX_CHECK_REPEATS "$image" bash /usr/local/bin/linux-check "$@"
+        -e LINUX_CHECK_JOBS -e LINUX_CHECK_WIP -e LINUX_CHECK_REPEATS -e FELAN_COMPARE_SLOT \
+        -e CARGO_TARGET_DIR="$cache_path" -e CARGO_HOME="$cache_path/cargo-home" "$image" bash /usr/local/bin/linux-check "$@"
 }
 
 usage() {
@@ -325,6 +331,7 @@ case ${1:-all} in
         ;;
     _install)
         isolated_home
+        cd /work/original
         exec pnpm install --frozen-lockfile --config.auto-install-peers=false --config.engine-strict=true \
             --registry=https://registry.npmjs.org/ --reporter=append-only
         ;;
@@ -365,6 +372,7 @@ if [[ ! $LINUX_CHECK_REPEATS =~ ^[1-9][0-9]*$ ]]; then
 fi
 tool=$(cd -- "$(dirname -- "$0")" && pwd -P)
 cd -- "$tool/../../.."
+node migration/tools/original/setup.mjs check
 if [[ $mode == all || $mode == compare ]]; then
     if [[ -n $(git status --porcelain --untracked-files=all -- ':(glob)migration/session-cases/reference*/**' 'migration/session-cases/k20/reference') ]]; then
         if [[ ${FELAN_LINUX_CHECK_DIRTY_REFERENCES:-} != 1 ]]; then
@@ -395,7 +403,7 @@ printf '\nWorktree commit: '
 git rev-parse HEAD
 printf 'Worktree status before copy:\n'
 git status --short --untracked-files=normal
-git ls-files --deduplicate -z --cached --others --exclude-standard |
+snapshot_paths |
     timed 'source snapshot' docker run --rm --init --name "$container" --platform linux/arm64 --network none -i \
         --mount "type=bind,source=$PWD,target=/source,readonly" \
         --mount "type=volume,source=$copy,target=/work" \

@@ -48,6 +48,8 @@ prevent the shared cache from reusing a build from a different checkout. Only th
 image and dependency download steps need the network. Neither build sees the
 store. Do not run this at the same time as another store comparison.
 
+The source must have a clean, built `original/` at the commit in `migration/ORIGINAL`. The snapshot copies its tracked files into `/work/original`, then installs and builds them in Linux. It never copies the host's `node_modules` or `dist` directories. `CARGO_TARGET_DIR` overrides the build path inside the container.
+
 The host sends the input archive over standard input. The tool does not mount a
 host directory in any runtime container. Copies of the main SQLite file and
 WAL give the metadata reader an isolated place to build SQLite's shared-memory

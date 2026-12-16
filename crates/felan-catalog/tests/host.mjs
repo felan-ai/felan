@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const [mode, agentDir] = process.argv.slice(2);
-const app = new URL('../../../apps/felan/', import.meta.url);
+const app = new URL('../../../original/apps/felan/', import.meta.url);
 const dist = new URL('dist/providers/', app);
 const pi = new URL('node_modules/@earendil-works/pi-coding-agent/dist/core/', app);
 

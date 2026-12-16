@@ -39,7 +39,7 @@ if (!root) {
 }
 
 async function run() {
-  const moduleUrl = path => new URL(`../../../${path}`, import.meta.url);
+  const moduleUrl = path => new URL(`../../../original/${path}`, import.meta.url);
   const { acquireDaemonOwnership } = await import(moduleUrl('apps/daemon/dist/daemon/ownership.js'));
   const { DaemonControlStore } = await import(moduleUrl('apps/daemon/dist/daemon/control-store.js'));
   const { resolveDaemonTarget, protocolTarget, assertTargetIdentity } = await import(moduleUrl('apps/daemon/dist/daemon/target.js'));

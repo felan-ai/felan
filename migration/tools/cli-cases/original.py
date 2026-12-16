@@ -17,7 +17,8 @@ if (not args or args[0] in ('daemon', 'update')
         or args[args.index(marker) - 1] != '--daemon-runtime'):
     sys.exit('Refusing unreviewed CLI arguments or missing isolated runtime.')
 node = shutil.which('node')
-if not node or not (repo / 'apps/felan/dist/cli.js').is_file():
+original = repo / 'original'
+if not node or not (original / 'apps/felan/dist/cli.js').is_file():
     sys.exit('Record and replay require Node and the built TypeScript CLI.')
 
 launch = '''set -eu
@@ -29,7 +30,7 @@ for arg do
 done
 exec "$node" "$cli" "${args[@]}"
 '''
-os.chdir(repo)
+os.chdir(original)
 real_state = Path(pwd.getpwuid(os.getuid()).pw_dir) / '.felan'
 sandbox = '/usr/bin/sandbox-exec'
 os.execve(sandbox, [sandbox, '-D', f'REAL_STATE={real_state}', '-f', str(here / 'offline.sb'),

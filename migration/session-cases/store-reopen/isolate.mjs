@@ -28,7 +28,7 @@ const fixtures = new Map([
       if (target.kind !== 'isolated' && process.argv[1] !== ${JSON.stringify(fileURLToPath(new URL('./run.mjs', import.meta.url)))}) throw Error('Only the store probe may resolve a production target');`);
     return source;
   }],
-].map(([path, patch]) => [new URL(`../../../${path}`, import.meta.url).href, patch]));
+].map(([path, patch]) => [new URL(`../../../original/${path}`, import.meta.url).href, patch]));
 
 registerHooks({ load(url, context, next) {
   const result = next(url, context);

@@ -1,21 +1,10 @@
-.artifacts/
-coverage/
-dist/
 node_modules/
+dist/
 *.tgz
-packages/ext-insights/src/generated/
-packages/*/.packed-test-*/
-apps/felan/npm-shrinkwrap.json
-
-# Daemon tests create owner-only stores in the package dir (host.json trust rejects world-writable /tmp parents).
-apps/daemon/.s14-*/
-apps/daemon/.host-config-test-*/
-apps/felan/.pc-*/
 .parity/
-
 tmp/
 # Cargo build output
 target/
-# Local performance artifacts
-perf/results/
 .env
+# The TypeScript original at the commit in migration/ORIGINAL, made by migration/tools/original/setup.mjs
+/original/

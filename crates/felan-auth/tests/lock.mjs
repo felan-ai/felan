@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 const root = process.argv[2];
-const pi = new URL('../../../apps/felan/node_modules/@earendil-works/pi-coding-agent/dist/core/auth-storage.js', import.meta.url);
-const guard = new URL('../../../apps/felan/dist/providers/pi-lock.js', import.meta.url);
+const pi = new URL('../../../original/apps/felan/node_modules/@earendil-works/pi-coding-agent/dist/core/auth-storage.js', import.meta.url);
+const guard = new URL('../../../original/apps/felan/dist/providers/pi-lock.js', import.meta.url);
 const skip = 'Skipping auth lock comparison: built Pi or Felan guard is missing.';
 if (!existsSync(pi) || !existsSync(guard)) {
   console.log(skip);

@@ -1,4 +1,4 @@
-import { keys, screen, settle } from '../../../../scripts/tui-parity/scenarios/helpers.mjs';
+import { keys, screen, settle } from '../../../../original/scripts/tui-parity/scenarios/helpers.mjs';
 import { webOrigin } from '../../session-compare/web-fixture.mjs';
 import prewalkReview from './prewalk-review.mjs';
 import browserConsent from './v10.mjs';

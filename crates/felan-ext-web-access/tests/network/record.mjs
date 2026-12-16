@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { isIP } from 'node:net';
 import { gzipSync } from 'node:zlib';
 
-const dist = new URL('../../../../packages/ext-web-access/dist/', import.meta.url);
+const dist = new URL('../../../../original/packages/ext-web-access/dist/', import.meta.url);
 if (!['ssrf.js', 'http.js', 'url.js'].every((name) => existsSync(new URL(name, dist)))) {
   console.error('Skipping network recording: the built ext-web-access dist is missing.');
   process.exit(0);

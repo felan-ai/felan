@@ -16,7 +16,7 @@ const args = process.argv.slice(2);
 assert.deepEqual(args[0] === 'daemon' ? args : args.slice(0, 2), args[0] === 'daemon'
   ? ['daemon', 'status', '--json', '--daemon-runtime', runtime]
   : ['--daemon-runtime', runtime]);
-const target = pathToFileURL(realpathSync(new URL('../apps/daemon/dist/daemon/target.js', import.meta.url))).href;
+const target = pathToFileURL(realpathSync(new URL('../original/apps/daemon/dist/daemon/target.js', import.meta.url))).href;
 registerHooks({
   load(file, context, next) {
     const result = next(file, context);

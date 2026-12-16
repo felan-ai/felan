@@ -11,8 +11,9 @@ import { fixtureTools } from '../session-compare/fixture-tools.mjs';
 export const tmp = realpathSync('/tmp');
 export const root = join(tmp, 'felan-cli-compare');
 export const repo = realpathSync(fileURLToPath(new URL('../../..', import.meta.url)));
-export const cli = join(repo, 'apps/felan/dist/cli.js');
-export const tsDaemon = join(repo, 'apps/felan/dist/daemon-host.js');
+export const original = join(repo, 'original');
+export const cli = join(original, 'apps/felan/dist/cli.js');
+export const tsDaemon = join(original, 'apps/felan/dist/daemon-host.js');
 export const wrapper = fileURLToPath(new URL('./daemon-wrapper.mjs', import.meta.url));
 const register = fileURLToPath(new URL('./register.mjs', import.meta.url));
 

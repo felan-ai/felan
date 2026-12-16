@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const here = new URL('./', import.meta.url);
-const dist = new URL('../../../apps/felan/dist/', here);
+const dist = new URL('../../../original/apps/felan/dist/', here);
 const references = new URL('../../../migration/session-cases/', here);
 const pi = new URL('../node_modules/@earendil-works/pi-tui/dist/index.js', dist);
 const { setCapabilities } = await import(pi);
@@ -11,7 +11,7 @@ const { createToolActivityDisplayDefinition, toolCallLabel, toolGroupSummary } =
 const { bundledClientThemes } = await import(new URL('tui/theme.js', dist));
 const { createSessionState, reduceSession } = await import(new URL('client/reducer.js', dist));
 const { projectedNativeMessage, projectedStreamingMessage } = await import(new URL('client/message-display.js', dist));
-const protocol = await import(new URL('../../../packages/session-protocol/dist/index.js', here));
+const protocol = await import(new URL('../../../original/packages/session-protocol/dist/index.js', here));
 
 const keys = ['id', 'name', 'args', 'status', 'isPartial', 'isError', 'startedAt', 'completedAt', 'result', 'relatedCommand'];
 function probe(state) {

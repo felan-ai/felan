@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } fr
 import { pathToFileURL } from 'node:url';
 
 const here = new URL('./', import.meta.url);
-const dist = new URL('../../../apps/felan/dist/', here);
+const dist = new URL('../../../original/apps/felan/dist/', here);
 const references = new URL('../../../migration/session-cases/', here);
 const pi = new URL('../node_modules/@earendil-works/pi-coding-agent/dist/index.js', dist);
 const requirePi = createRequire(pathToFileURL(realpathSync(pi)));
@@ -33,7 +33,7 @@ const { bundledClientThemes, clientMarkdownTheme } = await load('tui/theme');
 const { createSessionState, reduceSession } = await load('client/reducer');
 const { presentationCliOptions } = await load('tui/presentation-preferences');
 const { processStatus, powerlineViewData } = await load('client/powerline-presenter');
-const protocol = await import(new URL('../../../packages/session-protocol/dist/index.js', here));
+const protocol = await import(new URL('../../../original/packages/session-protocol/dist/index.js', here));
 
 const keys = createClientKeybindings();
 const bindings = Object.fromEntries(['app.interrupt', 'app.clear', 'app.exit', 'app.tools.expand', 'app.tools.inspect', 'app.thinking.toggle'].map(key => [key, keys.getKeys(key)]));

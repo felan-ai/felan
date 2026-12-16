@@ -4,7 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 
 const pi = new URL(
-  "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/",
+  "../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/",
   import.meta.url,
 );
 const { PI_AI_VERSION } = await import(new URL("utils/version.js", pi));

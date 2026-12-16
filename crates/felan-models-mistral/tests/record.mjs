@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { access, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 
-const pi = new URL("../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/", import.meta.url);
+const pi = new URL("../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/", import.meta.url);
 const load = (path) => import(new URL(path, pi));
 try {
   await access(new URL("api/mistral-conversations.js", pi));

@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 
 const pi = new URL(
-  "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/",
+  "../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/",
   import.meta.url,
 );
 try {
@@ -23,7 +23,7 @@ const worker = process.argv.includes("--worker");
 let workerTransport;
 if (worker) {
   const { SettingsManager } = await import(new URL(
-    "../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/settings-manager.js",
+    "../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/settings-manager.js",
     import.meta.url,
   ));
   workerTransport = SettingsManager.inMemory().getTransport();

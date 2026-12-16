@@ -4,7 +4,7 @@ import {
   parseInteraction,
   parseServerEnvelope,
   validateInteractionAnswer,
-} from '../../../packages/session-protocol/dist/index.js';
+} from '../../../original/packages/session-protocol/dist/index.js';
 const parsers = {
   client: parseClientEnvelope,
   response: parseServerEnvelope,

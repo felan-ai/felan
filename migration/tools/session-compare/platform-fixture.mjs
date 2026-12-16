@@ -20,7 +20,7 @@ const tokenPath = '/api/v1/hosts/token';
 const rpc = '/rest/v1/rpc/';
 
 export async function platformFixture(options) {
-  const { WebSocketServer } = await import('../../../node_modules/.pnpm/ws@8.21.1/node_modules/ws/wrapper.mjs');
+  const { WebSocketServer } = await import('../../../original/node_modules/.pnpm/ws@8.21.1/node_modules/ws/wrapper.mjs');
   const requests = [], frames = [], events = new EventEmitter();
   let failure, nextSocket = 0, hostSocket, command, expectedOutcome = 'accepted';
   const cursors = new Map();

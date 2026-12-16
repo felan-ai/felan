@@ -2,7 +2,7 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promise
 import { pruneCases } from './prune_oracle.mjs';
 import { expiryCases } from './expiry_oracle.mjs';
 
-const dist = new URL('../../../packages/ext-session-compaction/dist/', import.meta.url);
+const dist = new URL('../../../original/packages/ext-session-compaction/dist/', import.meta.url);
 const at = Date.parse('2026-01-01T00:00:00.000Z');
 
 function model(promptCache) {

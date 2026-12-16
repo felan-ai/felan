@@ -47,7 +47,7 @@ test('metadata graph includes dev-dependencies in both closures', () => {
   assert(closure(graph, ['felan-daemon-bin']).has('dev-helper'));
   assert.deepEqual([...changedCrates(['crates/dev-helper/test.rs'], graph)].sort(), ['daemon-core', 'dev-helper', 'felan-cli', 'felan-daemon-bin']);
   assert.deepEqual([...changedCrates(['crates/client-only/src/lib.rs'], graph)].sort(), ['client-only', 'felan-acp', 'felan-cli', 'felan-client', 'felan-tui']);
-  for (const path of ['Cargo.toml', 'Cargo.lock', 'clippy.toml', '.config/nextest.toml', 'contract/schema.json']) assert.equal(changedCrates([path], graph).size, graph.size);
+  for (const path of ['Cargo.toml', 'Cargo.lock', 'clippy.toml', '.config/nextest.toml', 'contract/schema.json', 'migration/ORIGINAL']) assert.equal(changedCrates([path], graph).size, graph.size);
   assert.equal(changedCrates(['README.md'], graph).size, 0);
 });
 
@@ -89,8 +89,8 @@ test('the client closure includes felan-daemon but not the crates behind it', ()
   assert.deepEqual(side('felan-client'), [false, true]);
 });
 
-test('TypeScript changes and unmatched paths select full', () => {
-  for (const path of ['apps/felan/src/main.ts', 'packages/agent-core/src/index.ts', 'unknown.file', 'migration/session-cases/unknown/record.mjs', 'Cargo.toml', 'Cargo.lock', 'clippy.toml', '.config/nextest.toml', 'contract/schema.json']) assert.equal(selectAffected([path], graph).full, true, path);
+test('A change of the original and unmatched paths select full', () => {
+  for (const path of ['migration/ORIGINAL', 'migration/tools/original/setup.mjs', 'apps/felan/src/main.ts', 'packages/agent-core/src/index.ts', 'unknown.file', 'migration/session-cases/unknown/record.mjs', 'Cargo.toml', 'Cargo.lock', 'clippy.toml', '.config/nextest.toml', 'contract/schema.json']) assert.equal(selectAffected([path], graph).full, true, path);
 });
 
 test('documentation-only changes select fast checks without comparisons', async () => {

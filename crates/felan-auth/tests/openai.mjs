@@ -1,4 +1,4 @@
-const oauth = '../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/auth/oauth/';
+const oauth = '../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/auth/oauth/';
 const [{ anthropicOAuth }, { openaiCodexOAuth }, { openaiChatGPTOAuth }] = await Promise.all([
   import(`${oauth}anthropic.js`),
   import(`${oauth}openai-codex.js`),

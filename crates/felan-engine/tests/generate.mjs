@@ -7,7 +7,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import assert from 'node:assert/strict';
 import { offlineEnvironment } from '../../../migration/tools/offline-environment.mjs';
 
-const dist = new URL('../../../packages/agent-core/dist/', import.meta.url);
+const dist = new URL('../../../original/packages/agent-core/dist/', import.meta.url);
 try { await access(new URL('index.js', dist)); } catch {
   console.error('Skipping Felan engine oracle: agent-core dist is missing.'); process.exit(0);
 }

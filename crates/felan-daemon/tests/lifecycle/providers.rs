@@ -97,7 +97,7 @@ async fn graph_scope_hooks_and_log_bytes() {
         return;
     };
     if !repo()
-        .join("apps/daemon/dist/daemon/provider-loader.js")
+        .join("original/apps/daemon/dist/daemon/provider-loader.js")
         .exists()
     {
         eprintln!("Skipping reference comparison: built TypeScript daemon is absent.");
@@ -213,7 +213,7 @@ async fn m1_session_scope_matches_local_providers() {
         return;
     };
     if !repo()
-        .join("apps/felan/dist/providers/session-runtime.js")
+        .join("original/apps/felan/dist/providers/session-runtime.js")
         .exists()
     {
         eprintln!("Skipping reference comparison: built TypeScript session runtime is absent.");

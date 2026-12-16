@@ -5,7 +5,7 @@ import { fixtureSecretStorageSource } from '../session-compare/mcp-fixture.mjs';
 import { assertTarget, paths, root } from './isolation.mjs';
 
 assertTarget({ kind: 'isolated', directory: paths.rt }, process.env);
-const at = path => new URL(`../../../apps/${path}`, import.meta.url).href;
+const at = path => new URL(`../../../original/apps/${path}`, import.meta.url).href;
 const target = at('daemon/dist/daemon/target.js');
 const ipc = at('daemon/dist/daemon/ipc.js');
 const secretStorage = at('felan/dist/providers/credential-storage.js');

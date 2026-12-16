@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { transcript } from '../../../perf/fixtures.mjs';
+import { transcript } from '../../../original/perf/fixtures.mjs';
 import { provider } from '../session-compare/provider.mjs';
 import { openClient, resources } from './daemon.mjs';
 import { bounded } from './isolation.mjs';

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { setImmediate as tick } from 'node:timers/promises';
 import http from 'node:http';
 
-const file = (path) => new URL(`../../../${path}`, import.meta.url);
+const file = (path) => new URL(`../../../original/${path}`, import.meta.url);
 const remote = (name) => import(file(`apps/daemon/dist/remote/${name}.js`));
 if (!existsSync(file('apps/daemon/dist/remote/connector.js'))) {
   console.warn('SKIP: build the TypeScript daemon before recording');

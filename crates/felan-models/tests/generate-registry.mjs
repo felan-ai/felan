@@ -14,9 +14,9 @@ try {
     FELAN_TEST_HEADER: "env-header",
   });
   const core =
-    "../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/";
+    "../../../original/packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/";
   const { PI_AI_VERSION } = await import(
-    "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/version.js"
+    "../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/version.js"
   );
   assert.equal(PI_AI_VERSION, "1.10.0");
   const { ModelRuntime } = await import(core + "model-runtime.js");
@@ -112,7 +112,7 @@ try {
   missing.timestamp = 0;
   missing.durationMs = 0;
   const streamFn = await import(
-    "../../../packages/agent-core/node_modules/@earendil-works/pi-agent-core/dist/stream-fn.js"
+    "../../../original/packages/agent-core/node_modules/@earendil-works/pi-agent-core/dist/stream-fn.js"
   );
   streamFn.setDefaultStreamFn(undefined);
   let missingDefault;

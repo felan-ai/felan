@@ -2,7 +2,7 @@ import {pathToFileURL} from 'node:url';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 const [repo,dir]=process.argv.slice(2), cwd=join(dir,'work'),agentDir=join(dir,'agent');
-const mod=p=>import(pathToFileURL(join(repo,'apps/felan/dist/providers',p+'.js')));
+const mod=p=>import(pathToFileURL(join(repo,'original/apps/felan/dist/providers',p+'.js')));
 const {createLocalSessionRuntime}=await mod('session-runtime');const {DaemonConfiguration}=await mod('configuration');const {createLocalSecretsService}=await mod('secrets');
 const config=JSON.parse(await readFile(join(repo,'migration/session-cases/host.m1.json')));
 const packages=config.extensions.map(e=>e.package), exempt=config.services[1].options.approvalExemptTools;

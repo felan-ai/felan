@@ -1,6 +1,6 @@
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 
-const source = new URL('../../../packages/ext-subagents/dist/explore-savings.js', import.meta.url);
+const source = new URL('../../../original/packages/ext-subagents/dist/explore-savings.js', import.meta.url);
 try {
   await access(source);
 } catch (error) {

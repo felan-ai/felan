@@ -2,8 +2,8 @@ import { access, mkdir, mkdtemp, readFile, readdir, rm, stat, utimes, writeFile 
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const leaseModule = new URL('../../../packages/ext-memory/dist/local/lease.js', import.meta.url);
-const coreModule = new URL('../../../packages/agent-core/dist/index.js', import.meta.url);
+const leaseModule = new URL('../../../original/packages/ext-memory/dist/local/lease.js', import.meta.url);
+const coreModule = new URL('../../../original/packages/agent-core/dist/index.js', import.meta.url);
 const output = new URL('lease.json', import.meta.url);
 try { await Promise.all([access(leaseModule), access(coreModule)]); }
 catch (error) {

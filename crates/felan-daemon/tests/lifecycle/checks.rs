@@ -82,7 +82,7 @@ async fn config_and_resolution_match_installed_manager() {
         return;
     };
     if !repo()
-        .join("apps/daemon/dist/daemon/provider-loader.js")
+        .join("original/apps/daemon/dist/daemon/provider-loader.js")
         .exists()
     {
         eprintln!("Skipping reference comparison: built TypeScript daemon is absent.");
@@ -183,7 +183,7 @@ async fn config_and_resolution_match_installed_manager() {
                         .filter(|s| s.starts_with("@felan-ai/felan/providers/"))
                     {
                         let url = format!(
-                            "file://{}/apps/felan/dist/providers/{}.js",
+                            "file://{}/original/apps/felan/dist/providers/{}.js",
                             repo().display(),
                             spec.rsplit('/').next().unwrap()
                         );

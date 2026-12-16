@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import extension from '../../../packages/ext-claude-code/dist/index.js';
+import extension from '../../../original/packages/ext-claude-code/dist/index.js';
 
 const dir = await mkdtemp('/tmp/cc-activation-');
 try {

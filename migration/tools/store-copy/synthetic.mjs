@@ -10,13 +10,13 @@ import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { connectLocalIpc, probeDaemon, readControlFrame } from '../../../apps/daemon/dist/daemon/ipc.js';
-import { assertTargetIdentity, canonicalProspectivePath, pathsOverlap, resolveDaemonTarget } from '../../../apps/daemon/dist/daemon/target.js';
-import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
+import { connectLocalIpc, probeDaemon, readControlFrame } from '../../../original/apps/daemon/dist/daemon/ipc.js';
+import { assertTargetIdentity, canonicalProspectivePath, pathsOverlap, resolveDaemonTarget } from '../../../original/apps/daemon/dist/daemon/target.js';
+import { FELAN_VERSION } from '../../../original/apps/felan/dist/version.js';
 import { provider } from '../session-compare/provider.mjs';
 
-const daemonEntry = fileURLToPath(new URL('../../../apps/felan/dist/daemon-host.js', import.meta.url));
-const host = fileURLToPath(new URL('../../../apps/felan/src/host.json', import.meta.url));
+const daemonEntry = fileURLToPath(new URL('../../../original/apps/felan/dist/daemon-host.js', import.meta.url));
+const host = fileURLToPath(new URL('../../../original/apps/felan/src/host.json', import.meta.url));
 const deadlineMs = 60_000;
 const historyLength = 4096;
 const legacyId = 'legacy-violet';
@@ -173,8 +173,8 @@ function seedLongImport(path, cwd) {
 function fixturePreload() {
   // These hooks replace host I/O, not daemon target or store behavior.
   const helpers = [
-    ['fixtureSecretStorageSource', '../session-compare/mcp-fixture.mjs', '../../../apps/felan/dist/providers/credential-storage.js'],
-    ['fixtureChromeDiscoverySource', '../session-compare/chrome-fixture.mjs', '../../../apps/felan/dist/providers/browser/chrome-devtools.js'],
+    ['fixtureSecretStorageSource', '../session-compare/mcp-fixture.mjs', '../../../original/apps/felan/dist/providers/credential-storage.js'],
+    ['fixtureChromeDiscoverySource', '../session-compare/chrome-fixture.mjs', '../../../original/apps/felan/dist/providers/browser/chrome-devtools.js'],
   ];
   const imports = helpers.map(([name, path]) => `import { ${name} } from ${JSON.stringify(new URL(path, import.meta.url).href)};`);
   const entries = helpers.map(([name, , path]) => `[${JSON.stringify(new URL(path, import.meta.url).href)}, ${name}]`);

@@ -1,6 +1,6 @@
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 
-const packages = new URL('../../../packages/', import.meta.url);
+const packages = new URL('../../../original/packages/', import.meta.url);
 const extensionEntry = new URL('ext-discretestack/dist/index.js', packages);
 const providerEntry = new URL('ext-discretestack/dist/provider.js', packages);
 const coreEntry = new URL('agent-core/dist/index.js', packages);

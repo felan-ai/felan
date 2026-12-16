@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const [mode, flag, client, ...rest] = process.argv.slice(2);
 assert(['record', 'compare'].includes(mode) && rest.length === 0 && (!flag || mode === 'compare' && flag === '--client-cmd' && client));
-const original = fileURLToPath(new URL('../../../apps/felan/dist/cli.js', import.meta.url));
+const original = fileURLToPath(new URL('../../../original/apps/felan/dist/cli.js', import.meta.url));
 const { files, day } = JSON.parse(readFileSync(new URL('../../../crates/felan-daemon/cases/savings/reference.json', import.meta.url), 'utf8'));
 const output = new URL('./reference.json', import.meta.url);
 const tests = [

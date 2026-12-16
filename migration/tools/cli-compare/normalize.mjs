@@ -26,7 +26,8 @@ export function normalize(text, artifact, context) {
   }
   if (directory) text = text.replaceAll(directory, '<fixture>/rt');
   if (path) text = text.replaceAll(path, '<fixture>').replaceAll(path.slice(1).replaceAll('/', '-'), '<fixture-slug>');
-  if (repo) text = text.replaceAll(repo, '<checkout>');
+  // The original's files are in `original/`. A recording names them as it did when they were at the root of the checkout.
+  if (repo) text = text.replaceAll(`${repo}/original`, '<checkout>').replaceAll(repo, '<checkout>');
   if (port) text = text.replace(new RegExp(`127\\.0\\.0\\.1:${port}(?!\\d)`, 'g'), '127.0.0.1:<port>');
   if (namespaceId) text = text.replaceAll(namespaceId, '<namespace>');
   text = text.replace(generatedUuid, (id, version) => {

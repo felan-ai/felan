@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const mode = process.env.K53_PROMPT_ORDER;
 if (mode) {
-  const { AgentSession } = await import('../../../packages/agent-core/dist/index.js');
+  const { AgentSession } = await import('../../../original/packages/agent-core/dist/index.js');
   const prompt = AgentSession.prototype.prompt;
   AgentSession.prototype.prompt = function (...args) {
     const runner = this._extensionRunner;
@@ -35,7 +35,7 @@ if (mode) {
   assert.equal(process.version, 'v22.23.4');
   const root = await mkdtemp('/tmp/felan-prompt-order.');
   const path = join(root, 'daemon');
-  const host = fileURLToPath(new URL('../../../apps/felan/dist/daemon-host.js', import.meta.url));
+  const host = fileURLToPath(new URL('../../../original/apps/felan/dist/daemon-host.js', import.meta.url));
   const policy = '(version 1) (allow default) (deny network-outbound (remote ip)) (allow network-outbound (remote ip "localhost:*"))';
   const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
   try {

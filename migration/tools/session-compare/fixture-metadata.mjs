@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync, realpathSync } from 'node:fs';
 import { findPackageJSON } from 'node:module';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
-import { loadHostConfig, resolveHostComposition } from '../../../apps/daemon/dist/daemon/host-config.js';
+import { FELAN_VERSION } from '../../../original/apps/felan/dist/version.js';
+import { loadHostConfig, resolveHostComposition } from '../../../original/apps/daemon/dist/daemon/host-config.js';
 import rules from '../../session-cases/normalization.json' with { type: 'json' };
 
-const checkout = new URL('../../../', import.meta.url).href;
-const anchor = new URL('../../../apps/felan/dist/daemon-host.js', import.meta.url);
+// The checkout of the original, whose module paths a recording holds. The port's own files are one directory up.
+const checkout = new URL('../../../original/', import.meta.url).href;
+const anchor = new URL('../../../original/apps/felan/dist/daemon-host.js', import.meta.url);
 const legacyCheckout = pathToFileURL(`${rules.legacyCheckout}/`).href;
 const modules = new Map();
 function providerUrl(specifier) {
@@ -27,8 +28,9 @@ function providerUrl(specifier) {
 
 export async function fixtureMetadata(i, startupFailure) {
   const path = resolve(fileURLToPath(checkout));
-  // The comparator assumes the legacy checkout, so a reference recorded there does not repeat the recorder's home directory.
-  const fixture = { root: i.root, uid: process.getuid(), platform: process.platform, ...(path !== rules.legacyCheckout && { checkout: path }) };
+  // The usual place of the original is `original` in the legacy checkout. A reference recorded there names it by that
+  // one word, so it does not repeat the recorder's home directory.
+  const fixture = { root: i.root, uid: process.getuid(), platform: process.platform, checkout: path === join(rules.legacyCheckout, 'original') ? 'original' : path };
   if (i.providerPort !== undefined) fixture.providerPort = i.providerPort;
   if (startupFailure) return fixture;
   const config = await loadHostConfig({ agentDir: i.agent, explicitPath: i.host });

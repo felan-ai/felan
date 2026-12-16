@@ -3,8 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { access, mkdir, mkdtemp, readFile, realpath, rm, symlink, unlink, utimes, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
-const pkg = new URL('../../../packages/ext-memory/dist/local/', import.meta.url);
-const core = new URL('../../../packages/agent-core/dist/index.js', import.meta.url);
+const pkg = new URL('../../../original/packages/ext-memory/dist/local/', import.meta.url);
+const core = new URL('../../../original/packages/agent-core/dist/index.js', import.meta.url);
 const target = new URL('history.json', import.meta.url);
 try { await Promise.all([access(new URL('history.js', pkg)), access(core)]); }
 catch (error) {

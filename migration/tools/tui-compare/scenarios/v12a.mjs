@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = new URL('../../../../', import.meta.url);
+const originalRoot = new URL('original/', root);
 const wait = text => ({ wait: { text, timeoutMs: 12000 } });
 const settle = { wait: { settle: true, timeoutMs: 12000 } };
 const legacy = { transcript: 'insights-blue' };
@@ -20,7 +21,7 @@ const copyFixture = process.env.FELAN_TUI_V12A_COPY_FIXTURE === '1';
 if (copyFixture) {
   // Pi tries its native pasteboard before pbcopy. The runner must stage a dependency tree without that binary.
   assert.equal(globSync('node_modules/.pnpm/@earendil-works+pi-tui@*/node_modules/@earendil-works/pi-tui/native/darwin/**/*.node', {
-    cwd: fileURLToPath(root),
+    cwd: fileURLToPath(originalRoot),
   }).length, 0, 'Refusing clipboard scenario with a native Pi pasteboard helper');
 }
 
@@ -66,8 +67,8 @@ export const full = [];
 const programs = ['pbcopy', 'clip', 'termux-clipboard-set', 'wl-copy', 'xclip', 'xsel', 'wslpath', 'powershell.exe'];
 
 async function recordOneClipboardCase(platform, kernel) {
-  const helper = globSync('node_modules/.pnpm/@earendil-works+pi-coding-agent@1.8.0*/node_modules/@earendil-works/pi-coding-agent/dist/utils/clipboard.js', {
-    cwd: fileURLToPath(root),
+  const helper = globSync('node_modules/.pnpm/@earendil-works+pi-coding-agent@*/node_modules/@earendil-works/pi-coding-agent/dist/utils/clipboard.js', {
+    cwd: fileURLToPath(originalRoot),
   });
   assert.equal(helper.length, 1);
   const module = source => ({ url: `data:text/javascript,${encodeURIComponent(source)}`, shortCircuit: true });
@@ -81,7 +82,7 @@ async function recordOneClipboardCase(platform, kernel) {
     }
     return next(specifier, context);
   } });
-  const { copyToClipboard } = await import(new URL(helper[0], root));
+  const { copyToClipboard } = await import(new URL(helper[0], originalRoot));
   try { await copyToClipboard(readFileSync(0, 'utf8')); }
   catch (error) { process.stderr.write(error.message); }
 }

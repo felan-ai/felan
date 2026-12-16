@@ -1,5 +1,5 @@
 import { writeFile } from "node:fs/promises";
-import { runToolCall } from "../../../packages/agent-core/node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js";
+import { runToolCall } from "../../../original/packages/agent-core/node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js";
 Object.defineProperty(performance, "now", { value: () => 8 });
 const object = (properties, required = [], extra = {}) => ({
   type: "object",

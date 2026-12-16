@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, utimesSync, writeFil
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { protocolTarget } from '../../../apps/daemon/dist/daemon/target.js';
-import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
+import { protocolTarget } from '../../../original/apps/daemon/dist/daemon/target.js';
+import { FELAN_VERSION } from '../../../original/apps/felan/dist/version.js';
 import { cleanup, daemon, isolate, stop } from '../../tools/session-compare/isolation.mjs';
 import { provider } from '../../tools/session-compare/provider.mjs';
 import { connect } from '../../tools/store-copy/client.mjs';

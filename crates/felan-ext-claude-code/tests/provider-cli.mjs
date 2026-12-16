@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { activateClaudeCodeBridge, __test } from '../../../packages/ext-claude-code/dist/bridge/index.js';
+import { activateClaudeCodeBridge, __test } from '../../../original/packages/ext-claude-code/dist/bridge/index.js';
 
 const dir = await mkdtemp('/tmp/cc-provider-');
 const binary = join(dir, 'claude');

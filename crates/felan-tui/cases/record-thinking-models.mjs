@@ -22,7 +22,7 @@ globalThis.fetch = async (input, init) => {
   return Response.json(props);
 };
 
-const pi = new URL('../../../apps/felan/node_modules/@earendil-works/pi-coding-agent/dist/extensions/llama/provider.js', import.meta.url);
+const pi = new URL('../../../original/apps/felan/node_modules/@earendil-works/pi-coding-agent/dist/extensions/llama/provider.js', import.meta.url);
 const { createLlamaProvider } = await import(pi);
 const { provider } = createLlamaProvider();
 await provider.refreshModels({

@@ -5,7 +5,7 @@ await inReferenceEnvironment(async () => {
   const { ModelRuntime } = await import(new URL('model-runtime.js', core));
   const { AuthStorage } = await import(new URL('auth-storage.js', core));
   const { builtinProviders } = await import(new URL('providers/all.js', ai));
-  const { createLocalModelsService } = await import('../../../../../../apps/felan/dist/providers/models.js');
+  const { createLocalModelsService } = await import('../../../../../../original/apps/felan/dist/providers/models.js');
   const providers = builtinProviders();
   const original = providers.find(p => p.id === 'openrouter').getAllModels().find(m => m.type === 'image');
   const seed = [original, { ...original, provider: 'unrelated', id: 'other-image' }];

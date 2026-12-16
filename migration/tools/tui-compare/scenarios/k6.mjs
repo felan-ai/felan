@@ -1,4 +1,4 @@
-import { keys, screen } from '../../../../scripts/tui-parity/scenarios/helpers.mjs';
+import { keys, screen } from '../../../../original/scripts/tui-parity/scenarios/helpers.mjs';
 import { child as liveChildHistory } from './history/catalog.mjs';
 
 const until = text => ({ wait: { text, timeoutMs: 12000 } });

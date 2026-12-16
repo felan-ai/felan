@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises';
-import { createDaemonSecretStorage } from '../../../../apps/felan/dist/providers/credential-storage.js';
+import { createDaemonSecretStorage } from '../../../../original/apps/felan/dist/providers/credential-storage.js';
 
 const entries = [];
 const storage = createDaemonSecretStorage(async (service, account) => {

@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { functions, protocol } from './reference.mjs';
 
 const here = import.meta.dirname;
-const root = fileURLToPath(new URL('../../../packages/session-protocol/', import.meta.url));
+const root = fileURLToPath(new URL('../../../original/packages/session-protocol/', import.meta.url));
 if (!process.env.FELAN_PROTOCOL_CAPTURE) throw new Error('Run export.mjs to set up capture');
 export default {
   root,

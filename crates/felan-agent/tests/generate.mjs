@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
-import { Agent } from "../../../packages/agent-core/node_modules/@earendil-works/pi-agent-core/dist/agent.js";
-import { EventStream } from "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/event-stream.js";
+import { Agent } from "../../../original/packages/agent-core/node_modules/@earendil-works/pi-agent-core/dist/agent.js";
+import { EventStream } from "../../../original/packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/event-stream.js";
 
 const stamp = 1735551234567;
 Date.now = () => stamp;

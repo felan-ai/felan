@@ -47,7 +47,7 @@ if (!modes.includes(childMode)) {
       CLAUDE_BRIDGE_RECORD_STREAM: streamPath,
     });
     if (childMode === 'override') process.env.CLAUDE_BRIDGE_DEBUG_PATH = override;
-    const { activateClaudeCodeBridge, claudeCodeSupportedModels, __test } = await import('../../../packages/ext-claude-code/dist/bridge/index.js');
+    const { activateClaudeCodeBridge, claudeCodeSupportedModels, __test } = await import('../../../original/packages/ext-claude-code/dist/bridge/index.js');
     const settings = { pathToClaudeCodeExecutable: binary };
     const cli = { available: true, path: binary, version: '2.1.332' };
     let provider;

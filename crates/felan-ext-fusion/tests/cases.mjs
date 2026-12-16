@@ -343,7 +343,7 @@ async function session(pkg, spec, record) {
   };
 }
 export async function collect(pkg, record) {
-  const { fusionReviewPages } = await import('../../../packages/ext-fusion/dist/generic-ui.js');
+  const { fusionReviewPages } = await import('../../../original/packages/ext-fusion/dist/generic-ui.js');
   const base = await session(pkg, { ...original, commands: ['', '/fusion-models', 'Question?'] }, record);
   await record('session.json', base);
   const runs = [];
@@ -370,7 +370,7 @@ export async function collect(pkg, record) {
       custom: pkg.buildFusionPrompt(review, 'Use evidence.'),
     })),
   );
-  const { fusionReviewBytes } = await import('../../../packages/ext-fusion/dist/review-data.js');
+  const { fusionReviewBytes } = await import('../../../original/packages/ext-fusion/dist/review-data.js');
   const bounds = [];
   for (
     const name of [

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createSessionExecutions } from '../../../apps/daemon/dist/daemon/session-executions.js';
+import { createSessionExecutions } from '../../../original/apps/daemon/dist/daemon/session-executions.js';
 
 const row = (id, minute) => ({ executionId: id, sessionId: id, parentSessionId: 'root', status: 'running', createdAt: `2026-08-24T00:0${minute}:00.000Z` });
 const original = [row('a', 1), row('b', 2), row('c', 3), row('d', 4)];

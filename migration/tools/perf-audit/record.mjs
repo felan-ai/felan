@@ -5,7 +5,7 @@ if (process.versions.node.split('.')[0] !== '22') {
   throw new Error('Record with Node.js 22.');
 }
 
-const { encodeFrame } = await import('../../../packages/session-protocol/dist/framing.js');
+const { encodeFrame } = await import('../../../original/packages/session-protocol/dist/framing.js');
 const text = (tokens) => ' word'.repeat(tokens - 2) + ' "é🙂"\n';
 const assistant = (tokens) => ({
   role: 'assistant',
