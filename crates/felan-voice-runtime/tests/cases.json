@@ -1,0 +1,6858 @@
+{
+  "original": "4706dedd2f5086db0018c1ef280a00ad8569d722",
+  "node": "22.23.4",
+  "cases": [
+    {
+      "kind": "settings.update",
+      "name": "partial-language",
+      "input": {
+        "config": {
+          "model": "openai-codex/gpt-live",
+          "voice": "cove",
+          "key": "f9",
+          "updates": "immediate"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "language": "bg"
+        }
+      },
+      "expected": {
+        "value": {
+          "model": "openai-codex/gpt-live",
+          "key": "f9",
+          "updates": "immediate",
+          "voice": "cove",
+          "language": "bg"
+        }
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "clear-language-voice",
+      "input": {
+        "config": {
+          "model": "openai-codex/gpt-live",
+          "voice": "cove",
+          "key": "f9",
+          "updates": "immediate",
+          "language": "bg"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "language": null,
+          "voice": null,
+          "updates": "after-you-speak"
+        }
+      },
+      "expected": {
+        "value": {
+          "model": "openai-codex/gpt-live",
+          "key": "f9",
+          "updates": "after-you-speak"
+        }
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "model-drops-voice",
+      "input": {
+        "config": {
+          "model": "openai-codex/gpt-live",
+          "voice": "cove",
+          "key": "f9",
+          "updates": "immediate"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "model": "openai/other"
+        }
+      },
+      "expected": {
+        "value": {
+          "model": "openai/other",
+          "key": "f9",
+          "updates": "immediate"
+        }
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "model-keeps-compatible-voice",
+      "input": {
+        "config": {
+          "model": "openai-codex/gpt-live",
+          "voice": "cove",
+          "key": "f9",
+          "updates": "immediate"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "model": "openai-codex/gpt-live"
+        }
+      },
+      "expected": {
+        "value": {
+          "model": "openai-codex/gpt-live",
+          "key": "f9",
+          "updates": "immediate",
+          "voice": "cove"
+        }
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "unpinned-language-and-voice",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "language": "de",
+          "voice": "cove"
+        }
+      },
+      "expected": {
+        "value": {
+          "voice": "cove",
+          "language": "de"
+        }
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "unknown-model",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "model": "openai/missing"
+        }
+      },
+      "expected": {
+        "error": "Unknown voice model."
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "signed-out-model",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "model": "openai/signed-out"
+        }
+      },
+      "expected": {
+        "error": "Sign in first."
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "saved-signed-out-model",
+      "input": {
+        "config": {
+          "model": "openai/signed-out",
+          "voice": "marin"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "updates": "after-you-speak"
+        }
+      },
+      "expected": {
+        "value": {
+          "model": "openai/signed-out",
+          "voice": "marin",
+          "updates": "after-you-speak"
+        }
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "reselect-saved-signed-out-model",
+      "input": {
+        "config": {
+          "model": "openai/signed-out"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "model": "openai/signed-out"
+        }
+      },
+      "expected": {
+        "value": {
+          "model": "openai/signed-out"
+        }
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "unknown-voice",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "voice": "marin"
+        }
+      },
+      "expected": {
+        "error": "Unknown voice for this model."
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "unknown-language",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "language": "xx"
+        }
+      },
+      "expected": {
+        "error": "Unknown voice language."
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "drop-stale-voice",
+      "input": {
+        "config": {
+          "model": "openai/missing",
+          "voice": "cove"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "language": "en"
+        }
+      },
+      "expected": {
+        "value": {
+          "model": "openai/missing",
+          "language": "en"
+        }
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "empty-update",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {}
+      },
+      "expected": {
+        "value": {}
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "unavailable-without-reason",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          },
+          {
+            "provider": "openai",
+            "id": "offline",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ]
+          }
+        ],
+        "update": {
+          "model": "openai/offline"
+        }
+      },
+      "expected": {
+        "error": "This voice model is unavailable. Check /login."
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "empty-voice",
+      "input": {
+        "config": {
+          "model": "openai-codex/gpt-live",
+          "voice": "cove",
+          "key": "f9",
+          "updates": "immediate"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "voice": ""
+        }
+      },
+      "expected": {
+        "value": {
+          "model": "openai-codex/gpt-live",
+          "key": "f9",
+          "updates": "immediate"
+        }
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "clear-unpinned",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "voice": null,
+          "language": null
+        }
+      },
+      "expected": {
+        "value": {}
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "darwin-first-available",
+      "input": {
+        "platform": "darwin",
+        "models": [
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          },
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "provider": "openai-codex",
+          "model": "gpt-live",
+          "key": "right-option",
+          "updates": "immediate"
+        }
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "darwin-saved-unavailable",
+      "input": {
+        "platform": "darwin",
+        "config": {
+          "model": "openai/signed-out",
+          "voice": "marin",
+          "key": "right-option",
+          "language": "bg",
+          "updates": "after-you-speak"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "provider": "openai",
+          "model": "signed-out",
+          "voice": "marin",
+          "language": "bg",
+          "key": "right-option",
+          "updates": "after-you-speak"
+        }
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "darwin-saved-unknown",
+      "input": {
+        "platform": "darwin",
+        "config": {
+          "model": "missing/model"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "provider": "missing",
+          "model": "model",
+          "key": "right-option",
+          "updates": "immediate"
+        }
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "darwin-fallback-with-options",
+      "input": {
+        "platform": "darwin",
+        "config": {
+          "key": "f10",
+          "voice": "marin",
+          "language": "de",
+          "updates": "after-you-speak"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "provider": "openai-codex",
+          "model": "gpt-live",
+          "language": "de",
+          "key": "f10",
+          "updates": "after-you-speak"
+        }
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "darwin-invalid-model-falls-back",
+      "input": {
+        "platform": "darwin",
+        "config": {
+          "model": "invalid"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "provider": "openai-codex",
+          "model": "gpt-live",
+          "key": "right-option",
+          "updates": "immediate"
+        }
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "darwin-no-models",
+      "input": {
+        "platform": "darwin",
+        "models": []
+      },
+      "expected": {
+        "error": "No voice model is available. Run /login and sign in to OpenAI Codex."
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "darwin-no-available-models",
+      "input": {
+        "platform": "darwin",
+        "models": [
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "error": "Sign in first."
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "darwin-no-available-or-reason",
+      "input": {
+        "platform": "darwin",
+        "models": [
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "error": "No voice model is available. Run /login and sign in to OpenAI Codex."
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "linux-first-available",
+      "input": {
+        "platform": "linux",
+        "models": [
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          },
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "provider": "openai-codex",
+          "model": "gpt-live",
+          "key": "f8",
+          "updates": "immediate"
+        }
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "linux-saved-unavailable",
+      "input": {
+        "platform": "linux",
+        "config": {
+          "model": "openai/signed-out",
+          "voice": "marin",
+          "key": "right-option",
+          "language": "bg",
+          "updates": "after-you-speak"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "provider": "openai",
+          "model": "signed-out",
+          "voice": "marin",
+          "language": "bg",
+          "key": "f8",
+          "updates": "after-you-speak"
+        }
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "linux-saved-unknown",
+      "input": {
+        "platform": "linux",
+        "config": {
+          "model": "missing/model"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "provider": "missing",
+          "model": "model",
+          "key": "f8",
+          "updates": "immediate"
+        }
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "linux-fallback-with-options",
+      "input": {
+        "platform": "linux",
+        "config": {
+          "key": "f10",
+          "voice": "marin",
+          "language": "de",
+          "updates": "after-you-speak"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "provider": "openai-codex",
+          "model": "gpt-live",
+          "language": "de",
+          "key": "f10",
+          "updates": "after-you-speak"
+        }
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "linux-invalid-model-falls-back",
+      "input": {
+        "platform": "linux",
+        "config": {
+          "model": "invalid"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "provider": "openai-codex",
+          "model": "gpt-live",
+          "key": "f8",
+          "updates": "immediate"
+        }
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "linux-no-models",
+      "input": {
+        "platform": "linux",
+        "models": []
+      },
+      "expected": {
+        "error": "No voice model is available. Run /login and sign in to OpenAI Codex."
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "linux-no-available-models",
+      "input": {
+        "platform": "linux",
+        "models": [
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "error": "Sign in first."
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "linux-no-available-or-reason",
+      "input": {
+        "platform": "linux",
+        "models": [
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "error": "No voice model is available. Run /login and sign in to OpenAI Codex."
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "win32-first-available",
+      "input": {
+        "platform": "win32",
+        "models": [
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          },
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "provider": "openai-codex",
+          "model": "gpt-live",
+          "key": "f8",
+          "updates": "immediate"
+        }
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "win32-saved-unavailable",
+      "input": {
+        "platform": "win32",
+        "config": {
+          "model": "openai/signed-out",
+          "voice": "marin",
+          "key": "right-option",
+          "language": "bg",
+          "updates": "after-you-speak"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "provider": "openai",
+          "model": "signed-out",
+          "voice": "marin",
+          "language": "bg",
+          "key": "f8",
+          "updates": "after-you-speak"
+        }
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "win32-saved-unknown",
+      "input": {
+        "platform": "win32",
+        "config": {
+          "model": "missing/model"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "provider": "missing",
+          "model": "model",
+          "key": "f8",
+          "updates": "immediate"
+        }
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "win32-fallback-with-options",
+      "input": {
+        "platform": "win32",
+        "config": {
+          "key": "f10",
+          "voice": "marin",
+          "language": "de",
+          "updates": "after-you-speak"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "provider": "openai-codex",
+          "model": "gpt-live",
+          "language": "de",
+          "key": "f10",
+          "updates": "after-you-speak"
+        }
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "win32-invalid-model-falls-back",
+      "input": {
+        "platform": "win32",
+        "config": {
+          "model": "invalid"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "provider": "openai-codex",
+          "model": "gpt-live",
+          "key": "f8",
+          "updates": "immediate"
+        }
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "win32-no-models",
+      "input": {
+        "platform": "win32",
+        "models": []
+      },
+      "expected": {
+        "error": "No voice model is available. Run /login and sign in to OpenAI Codex."
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "win32-no-available-models",
+      "input": {
+        "platform": "win32",
+        "models": [
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "error": "Sign in first."
+      }
+    },
+    {
+      "kind": "settings.resolve",
+      "name": "win32-no-available-or-reason",
+      "input": {
+        "platform": "win32",
+        "models": [
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "error": "No voice model is available. Run /login and sign in to OpenAI Codex."
+      }
+    },
+    {
+      "kind": "settings.choices",
+      "name": "catalog-with-signed-out",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ]
+      },
+      "expected": {
+        "value": {
+          "models": [
+            {
+              "model": "openai-codex/gpt-live",
+              "label": "GPT-Live",
+              "available": true,
+              "voices": [
+                "alloy",
+                "cove"
+              ],
+              "defaultVoice": "alloy"
+            },
+            {
+              "model": "openai/signed-out",
+              "label": "Other",
+              "available": false,
+              "reason": "Sign in first.",
+              "voices": [
+                "marin"
+              ]
+            }
+          ],
+          "languages": [
+            {
+              "id": "ar",
+              "label": "Arabic"
+            },
+            {
+              "id": "bg",
+              "label": "Bulgarian"
+            },
+            {
+              "id": "zh",
+              "label": "Chinese (Mandarin)"
+            },
+            {
+              "id": "nl",
+              "label": "Dutch"
+            },
+            {
+              "id": "en",
+              "label": "English"
+            },
+            {
+              "id": "fr",
+              "label": "French"
+            },
+            {
+              "id": "de",
+              "label": "German"
+            },
+            {
+              "id": "hi",
+              "label": "Hindi"
+            },
+            {
+              "id": "it",
+              "label": "Italian"
+            },
+            {
+              "id": "ja",
+              "label": "Japanese"
+            },
+            {
+              "id": "ko",
+              "label": "Korean"
+            },
+            {
+              "id": "pl",
+              "label": "Polish"
+            },
+            {
+              "id": "pt",
+              "label": "Portuguese"
+            },
+            {
+              "id": "ru",
+              "label": "Russian"
+            },
+            {
+              "id": "es",
+              "label": "Spanish"
+            },
+            {
+              "id": "tr",
+              "label": "Turkish"
+            },
+            {
+              "id": "uk",
+              "label": "Ukrainian"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "settings.language",
+      "name": "unset",
+      "input": {},
+      "expected": {
+        "undefined": true
+      }
+    },
+    {
+      "kind": "settings.language",
+      "name": "bg",
+      "input": {
+        "id": "bg"
+      },
+      "expected": {
+        "value": "Bulgarian"
+      }
+    },
+    {
+      "kind": "settings.language",
+      "name": "en",
+      "input": {
+        "id": "en"
+      },
+      "expected": {
+        "value": "English"
+      }
+    },
+    {
+      "kind": "settings.language",
+      "name": "zh",
+      "input": {
+        "id": "zh"
+      },
+      "expected": {
+        "value": "Chinese (Mandarin)"
+      }
+    },
+    {
+      "kind": "settings.language",
+      "name": "xx",
+      "input": {
+        "id": "xx"
+      },
+      "expected": {
+        "undefined": true
+      }
+    },
+    {
+      "kind": "settings.language",
+      "name": "Bulgarian",
+      "input": {
+        "id": "Bulgarian"
+      },
+      "expected": {
+        "undefined": true
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "darwin-short",
+      "input": {
+        "platform": "darwin",
+        "agentDir": "/tmp/voice-runtime-agent",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "/tmp/voice-runtime-agent/voice/control.sock",
+          "directory": "/tmp/voice-runtime-agent/voice"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "darwin-relative",
+      "input": {
+        "platform": "darwin",
+        "agentDir": "../voice-runtime-agent",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "/private/voice-runtime-agent/voice/control.sock",
+          "directory": "/private/voice-runtime-agent/voice"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "darwin-nul",
+      "input": {
+        "platform": "darwin",
+        "agentDir": "/tmp/a\u0000b",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "error": "Voice agent directory must not contain NUL."
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "darwin-long",
+      "input": {
+        "platform": "darwin",
+        "agentDir": "/tmp/long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "$ROOT/fv-912dfb95a019fc22/c.sock",
+          "directory": "$ROOT/fv-912dfb95a019fc22"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "darwin-at-limit",
+      "input": {
+        "platform": "darwin",
+        "agentDir": "/tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "/tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/voice/control.sock",
+          "directory": "/tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/voice"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "darwin-over-limit",
+      "input": {
+        "platform": "darwin",
+        "agentDir": "/tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "$ROOT/fv-59275049cba76963/c.sock",
+          "directory": "$ROOT/fv-59275049cba76963"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "darwin-unicode-byte-limit",
+      "input": {
+        "platform": "darwin",
+        "agentDir": "/tmp/éééééééééééééééééééééééééééééééééééééééééééééé",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "$ROOT/fv-e4be10c02ce21d15/c.sock",
+          "directory": "$ROOT/fv-e4be10c02ce21d15"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "linux-short",
+      "input": {
+        "platform": "linux",
+        "agentDir": "/tmp/voice-runtime-agent",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "/tmp/voice-runtime-agent/voice/control.sock",
+          "directory": "/tmp/voice-runtime-agent/voice"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "linux-relative",
+      "input": {
+        "platform": "linux",
+        "agentDir": "../voice-runtime-agent",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "/private/voice-runtime-agent/voice/control.sock",
+          "directory": "/private/voice-runtime-agent/voice"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "linux-nul",
+      "input": {
+        "platform": "linux",
+        "agentDir": "/tmp/a\u0000b",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "error": "Voice agent directory must not contain NUL."
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "linux-long",
+      "input": {
+        "platform": "linux",
+        "agentDir": "/tmp/long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "$ROOT/fv-912dfb95a019fc22/c.sock",
+          "directory": "$ROOT/fv-912dfb95a019fc22"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "linux-at-limit",
+      "input": {
+        "platform": "linux",
+        "agentDir": "/tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "/tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/voice/control.sock",
+          "directory": "/tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/voice"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "linux-over-limit",
+      "input": {
+        "platform": "linux",
+        "agentDir": "/tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "$ROOT/fv-bb5032b95b2cf175/c.sock",
+          "directory": "$ROOT/fv-bb5032b95b2cf175"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "linux-unicode-byte-limit",
+      "input": {
+        "platform": "linux",
+        "agentDir": "/tmp/éééééééééééééééééééééééééééééééééééééééééééééé",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "$ROOT/fv-e4be10c02ce21d15/c.sock",
+          "directory": "$ROOT/fv-e4be10c02ce21d15"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "win32-short",
+      "input": {
+        "platform": "win32",
+        "agentDir": "/tmp/voice-runtime-agent",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "\\\\.\\pipe\\felan-voice-bdf31e004cac2e5c"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "win32-relative",
+      "input": {
+        "platform": "win32",
+        "agentDir": "../voice-runtime-agent",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "\\\\.\\pipe\\felan-voice-ffbb993991f42e63"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "win32-nul",
+      "input": {
+        "platform": "win32",
+        "agentDir": "/tmp/a\u0000b",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "error": "Voice agent directory must not contain NUL."
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "win32-long",
+      "input": {
+        "platform": "win32",
+        "agentDir": "/tmp/long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "\\\\.\\pipe\\felan-voice-912dfb95a019fc22"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "win32-at-limit",
+      "input": {
+        "platform": "win32",
+        "agentDir": "/tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "\\\\.\\pipe\\felan-voice-1c85e6f198a686a3"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "win32-over-limit",
+      "input": {
+        "platform": "win32",
+        "agentDir": "/tmp/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "\\\\.\\pipe\\felan-voice-bb5032b95b2cf175"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "win32-unicode-byte-limit",
+      "input": {
+        "platform": "win32",
+        "agentDir": "/tmp/éééééééééééééééééééééééééééééééééééééééééééééé",
+        "cwd": "/private/tmp",
+        "tmpdir": "$ROOT"
+      },
+      "expected": {
+        "value": {
+          "path": "\\\\.\\pipe\\felan-voice-e4be10c02ce21d15"
+        }
+      }
+    },
+    {
+      "kind": "focus.parse",
+      "name": "\"\\u001b[I\"",
+      "input": {
+        "data": "\u001b[I"
+      },
+      "expected": {
+        "value": true
+      }
+    },
+    {
+      "kind": "focus.parse",
+      "name": "\"\\u001b[O\"",
+      "input": {
+        "data": "\u001b[O"
+      },
+      "expected": {
+        "value": false
+      }
+    },
+    {
+      "kind": "focus.parse",
+      "name": "\"\"",
+      "input": {
+        "data": ""
+      },
+      "expected": {
+        "undefined": true
+      }
+    },
+    {
+      "kind": "focus.parse",
+      "name": "\"x\"",
+      "input": {
+        "data": "x"
+      },
+      "expected": {
+        "undefined": true
+      }
+    },
+    {
+      "kind": "focus.parse",
+      "name": "\"\\u001b[I\\u001b[O\"",
+      "input": {
+        "data": "\u001b[I\u001b[O"
+      },
+      "expected": {
+        "undefined": true
+      }
+    },
+    {
+      "kind": "focus.parse",
+      "name": "\"\\u001b[Ix\"",
+      "input": {
+        "data": "\u001b[Ix"
+      },
+      "expected": {
+        "undefined": true
+      }
+    },
+    {
+      "kind": "focus.parse",
+      "name": "\"\\u001b[?1004h\"",
+      "input": {
+        "data": "\u001b[?1004h"
+      },
+      "expected": {
+        "undefined": true
+      }
+    },
+    {
+      "kind": "focus.parse",
+      "name": "\"\\u001b[?1004l\"",
+      "input": {
+        "data": "\u001b[?1004l"
+      },
+      "expected": {
+        "undefined": true
+      }
+    },
+    {
+      "kind": "focus.observe",
+      "name": "intercepts-before-input-and-binds-methods",
+      "input": {
+        "input": [
+          "x",
+          "\u001b[I",
+          "\u001b[O",
+          "\u001b[I\u001b[O"
+        ]
+      },
+      "expected": {
+        "effects": [
+          [
+            "start",
+            true
+          ],
+          [
+            "resize"
+          ],
+          [
+            "input",
+            "x"
+          ],
+          [
+            "focus",
+            true
+          ],
+          [
+            "input",
+            "\u001b[I"
+          ],
+          [
+            "focus",
+            false
+          ],
+          [
+            "input",
+            "\u001b[O"
+          ],
+          [
+            "input",
+            "\u001b[I\u001b[O"
+          ],
+          [
+            "write",
+            "\u001b[?1004h",
+            true
+          ],
+          [
+            "write",
+            "\u001b[?1004l",
+            true
+          ],
+          [
+            "stop",
+            true
+          ],
+          [
+            "columns",
+            80
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "broker",
+      "name": "connect-distinct-ids",
+      "input": {
+        "name": "connect-distinct-ids",
+        "method": "connect",
+        "params": {
+          "provider": "openai-codex",
+          "model": "gpt-live-1.1-codex",
+          "offer": "test offer",
+          "instructions": "Speak plainly"
+        },
+        "repeat": 2,
+        "reply": {
+          "outcome": "accepted",
+          "result": {
+            "answer": "test answer"
+          }
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "request",
+            "host.voice.connect",
+            {
+              "provider": "openai-codex",
+              "model": "gpt-live-1.1-codex",
+              "offer": "test offer",
+              "instructions": "Speak plainly"
+            },
+            {
+              "idIsUuidV7": true,
+              "idIsNew": true
+            }
+          ],
+          [
+            "result",
+            {
+              "value": {
+                "answer": "test answer"
+              }
+            }
+          ],
+          [
+            "request",
+            "host.voice.connect",
+            {
+              "provider": "openai-codex",
+              "model": "gpt-live-1.1-codex",
+              "offer": "test offer",
+              "instructions": "Speak plainly"
+            },
+            {
+              "idIsUuidV7": true,
+              "idIsNew": true
+            }
+          ],
+          [
+            "result",
+            {
+              "value": {
+                "answer": "test answer"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "broker",
+      "name": "route-success",
+      "input": {
+        "name": "route-success",
+        "method": "route",
+        "params": {
+          "provider": "openai-codex",
+          "instructions": "Route requests",
+          "tools": [
+            {
+              "type": "function",
+              "name": "list_sessions",
+              "description": "List sessions",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          ],
+          "input": [
+            {
+              "type": "message",
+              "role": "user",
+              "text": "What are my agents doing?"
+            }
+          ]
+        },
+        "reply": {
+          "outcome": "accepted",
+          "result": {
+            "output": [
+              {
+                "type": "function_call",
+                "callId": "call-1",
+                "name": "list_sessions",
+                "arguments": "{}"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "request",
+            "host.voice.route",
+            {
+              "provider": "openai-codex",
+              "instructions": "Route requests",
+              "tools": [
+                {
+                  "type": "function",
+                  "name": "list_sessions",
+                  "description": "List sessions",
+                  "parameters": {
+                    "type": "object"
+                  }
+                }
+              ],
+              "input": [
+                {
+                  "type": "message",
+                  "role": "user",
+                  "text": "What are my agents doing?"
+                }
+              ]
+            }
+          ],
+          [
+            "result",
+            {
+              "value": {
+                "output": [
+                  {
+                    "type": "function_call",
+                    "callId": "call-1",
+                    "name": "list_sessions",
+                    "arguments": "{}"
+                  }
+                ]
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "broker",
+      "name": "connect-rejected",
+      "input": {
+        "name": "connect-rejected",
+        "method": "connect",
+        "params": {
+          "provider": "openai-codex",
+          "model": "gpt-live-1.1-codex",
+          "offer": "test offer",
+          "instructions": "Speak plainly"
+        },
+        "reply": {
+          "outcome": "rejected",
+          "error": {
+            "code": "unavailable",
+            "message": "Daemon message",
+            "retryable": false
+          }
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "request",
+            "host.voice.connect",
+            {
+              "provider": "openai-codex",
+              "model": "gpt-live-1.1-codex",
+              "offer": "test offer",
+              "instructions": "Speak plainly"
+            },
+            {
+              "idIsUuidV7": true,
+              "idIsNew": true
+            }
+          ],
+          [
+            "result",
+            {
+              "error": "Daemon message"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "broker",
+      "name": "connect-indeterminate",
+      "input": {
+        "name": "connect-indeterminate",
+        "method": "connect",
+        "params": {
+          "provider": "openai-codex",
+          "model": "gpt-live-1.1-codex",
+          "offer": "test offer",
+          "instructions": "Speak plainly"
+        },
+        "reply": {
+          "outcome": "indeterminate",
+          "error": {
+            "code": "unavailable",
+            "message": "Daemon message",
+            "retryable": false
+          }
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "request",
+            "host.voice.connect",
+            {
+              "provider": "openai-codex",
+              "model": "gpt-live-1.1-codex",
+              "offer": "test offer",
+              "instructions": "Speak plainly"
+            },
+            {
+              "idIsUuidV7": true,
+              "idIsNew": true
+            }
+          ],
+          [
+            "result",
+            {
+              "error": "Daemon message"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "broker",
+      "name": "invalid-empty-offer",
+      "input": {
+        "name": "invalid-empty-offer",
+        "method": "connect",
+        "params": {
+          "provider": "openai-codex",
+          "model": "gpt-live-1.1-codex",
+          "offer": "",
+          "instructions": "Speak plainly"
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "result",
+            {
+              "error": "Schema validation failed"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "broker",
+      "name": "invalid-empty-route",
+      "input": {
+        "name": "invalid-empty-route",
+        "method": "route",
+        "params": {
+          "provider": "openai-codex",
+          "instructions": "Route requests",
+          "tools": [
+            {
+              "type": "function",
+              "name": "list_sessions",
+              "description": "List sessions",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          ],
+          "input": []
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "result",
+            {
+              "error": "Schema validation failed"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "broker",
+      "name": "connect-already-aborted",
+      "input": {
+        "name": "connect-already-aborted",
+        "method": "connect",
+        "params": {
+          "provider": "openai-codex",
+          "model": "gpt-live-1.1-codex",
+          "offer": "test offer",
+          "instructions": "Speak plainly"
+        },
+        "abort": "before"
+      },
+      "expected": {
+        "effects": [
+          [
+            "result",
+            {
+              "error": "Call ended"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "broker",
+      "name": "route-already-aborted",
+      "input": {
+        "name": "route-already-aborted",
+        "method": "route",
+        "params": {
+          "provider": "openai-codex",
+          "instructions": "Route requests",
+          "tools": [
+            {
+              "type": "function",
+              "name": "list_sessions",
+              "description": "List sessions",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          ],
+          "input": [
+            {
+              "type": "message",
+              "role": "user",
+              "text": "What are my agents doing?"
+            }
+          ]
+        },
+        "abort": "before"
+      },
+      "expected": {
+        "effects": [
+          [
+            "result",
+            {
+              "error": "Call ended"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "broker",
+      "name": "connect-aborted-pending",
+      "input": {
+        "name": "connect-aborted-pending",
+        "method": "connect",
+        "params": {
+          "provider": "openai-codex",
+          "model": "gpt-live-1.1-codex",
+          "offer": "test offer",
+          "instructions": "Speak plainly"
+        },
+        "abort": "pending"
+      },
+      "expected": {
+        "effects": [
+          [
+            "request",
+            "host.voice.connect",
+            {
+              "provider": "openai-codex",
+              "model": "gpt-live-1.1-codex",
+              "offer": "test offer",
+              "instructions": "Speak plainly"
+            },
+            {
+              "idIsUuidV7": true,
+              "idIsNew": true
+            }
+          ],
+          [
+            "result",
+            {
+              "error": "Call ended"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "broker",
+      "name": "route-aborted-pending",
+      "input": {
+        "name": "route-aborted-pending",
+        "method": "route",
+        "params": {
+          "provider": "openai-codex",
+          "instructions": "Route requests",
+          "tools": [
+            {
+              "type": "function",
+              "name": "list_sessions",
+              "description": "List sessions",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          ],
+          "input": [
+            {
+              "type": "message",
+              "role": "user",
+              "text": "What are my agents doing?"
+            }
+          ]
+        },
+        "abort": "pending"
+      },
+      "expected": {
+        "effects": [
+          [
+            "request",
+            "host.voice.route",
+            {
+              "provider": "openai-codex",
+              "instructions": "Route requests",
+              "tools": [
+                {
+                  "type": "function",
+                  "name": "list_sessions",
+                  "description": "List sessions",
+                  "parameters": {
+                    "type": "object"
+                  }
+                }
+              ],
+              "input": [
+                {
+                  "type": "message",
+                  "role": "user",
+                  "text": "What are my agents doing?"
+                }
+              ]
+            }
+          ],
+          [
+            "result",
+            {
+              "error": "Call ended"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "all-commands-and-status",
+      "input": {
+        "commands": [
+          {
+            "type": "key",
+            "action": "down"
+          },
+          {
+            "type": "key",
+            "action": "up"
+          },
+          {
+            "type": "key",
+            "action": "tap"
+          },
+          {
+            "type": "key",
+            "action": "cancel"
+          },
+          {
+            "type": "window",
+            "focused": true
+          },
+          {
+            "type": "window",
+            "focused": false
+          },
+          {
+            "type": "call.start"
+          },
+          {
+            "type": "call.end"
+          },
+          {
+            "type": "focus",
+            "session": "one"
+          },
+          {
+            "type": "focus"
+          },
+          {
+            "type": "settings",
+            "settings": {
+              "model": "openai-codex/gpt-live",
+              "voice": null,
+              "language": "bg",
+              "updates": "immediate"
+            }
+          },
+          {
+            "type": "settings",
+            "settings": {
+              "language": null
+            }
+          },
+          {
+            "type": "shutdown"
+          }
+        ],
+        "status": {
+          "phase": "speaking",
+          "mode": "call",
+          "micMuted": false,
+          "focus": "one",
+          "notice": "ready",
+          "settings": {
+            "provider": "openai-codex",
+            "model": "gpt-live",
+            "key": "f8",
+            "voice": "alloy",
+            "updates": "after-you-speak"
+          },
+          "sessions": [
+            {
+              "session": "one",
+              "title": "Session",
+              "state": "working",
+              "detail": "Details"
+            }
+          ],
+          "captions": [
+            {
+              "id": "one",
+              "text": "Hi 👋\nHello",
+              "speaker": "felan",
+              "final": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "absent",
+            true
+          ],
+          [
+            "clients",
+            1
+          ],
+          [
+            "initial",
+            {
+              "phase": "off",
+              "mode": "idle",
+              "micMuted": true,
+              "sessions": [],
+              "captions": []
+            }
+          ],
+          [
+            "updated",
+            {
+              "phase": "speaking",
+              "mode": "call",
+              "micMuted": false,
+              "focus": "one",
+              "notice": "ready",
+              "sessions": [
+                {
+                  "session": "one",
+                  "title": "Session",
+                  "state": "working",
+                  "detail": "Details"
+                }
+              ],
+              "captions": [
+                {
+                  "id": "one",
+                  "text": "Hi 👋\nHello",
+                  "speaker": "felan",
+                  "final": true
+                }
+              ],
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live",
+                "key": "f8",
+                "voice": "alloy",
+                "updates": "after-you-speak"
+              }
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "key",
+              "action": "down"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "key",
+              "action": "up"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "key",
+              "action": "tap"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "key",
+              "action": "cancel"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "window",
+              "focused": true
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "window",
+              "focused": false
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "call.start"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "call.end"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "focus",
+              "session": "one"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "focus"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "settings",
+              "settings": {
+                "model": "openai-codex/gpt-live",
+                "voice": null,
+                "language": "bg",
+                "updates": "immediate"
+              }
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "settings",
+              "settings": {
+                "language": null
+              }
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "shutdown"
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "aggregate-focus-and-held-key-disconnect",
+      "input": {
+        "reports": [
+          [
+            "a",
+            false,
+            true,
+            true
+          ],
+          [
+            "b",
+            true
+          ],
+          [
+            "a",
+            false
+          ],
+          [
+            "b",
+            false
+          ],
+          [
+            "a",
+            true
+          ],
+          [
+            "b",
+            true
+          ]
+        ],
+        "disconnect": [
+          "a",
+          "b"
+        ]
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "clients",
+            2
+          ],
+          [
+            "dispatch",
+            {
+              "type": "window",
+              "focused": true
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "focus",
+              "session": "barrier-0"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "focus",
+              "session": "barrier-1"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "focus",
+              "session": "barrier-2"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "window",
+              "focused": false
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "focus",
+              "session": "barrier-3"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "window",
+              "focused": true
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "focus",
+              "session": "barrier-4"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "focus",
+              "session": "barrier-5"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "key",
+              "action": "down"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "key",
+              "action": "up"
+            }
+          ],
+          [
+            "clients",
+            1
+          ],
+          [
+            "dispatch",
+            {
+              "type": "window",
+              "focused": false
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "key-disconnect-down-up",
+      "input": {
+        "actions": [
+          "down",
+          "up"
+        ]
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "dispatch",
+            {
+              "type": "key",
+              "action": "down"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "key",
+              "action": "up"
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "key-disconnect-down-cancel",
+      "input": {
+        "actions": [
+          "down",
+          "cancel"
+        ]
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "dispatch",
+            {
+              "type": "key",
+              "action": "down"
+            }
+          ],
+          [
+            "dispatch",
+            {
+              "type": "key",
+              "action": "cancel"
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "key-disconnect-tap",
+      "input": {
+        "actions": [
+          "tap"
+        ]
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "dispatch",
+            {
+              "type": "key",
+              "action": "tap"
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "missing-hello",
+      "input": {
+        "hello": false,
+        "frame": "{\"type\":\"command\",\"command\":{\"type\":\"shutdown\"}}\n"
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "raw.destroyed",
+            true
+          ],
+          [
+            "survivor.status",
+            {
+              "phase": "speaking",
+              "mode": "call",
+              "micMuted": false,
+              "focus": "one",
+              "notice": "ready",
+              "sessions": [
+                {
+                  "session": "one",
+                  "title": "Session",
+                  "state": "working",
+                  "detail": "Details"
+                }
+              ],
+              "captions": [
+                {
+                  "id": "one",
+                  "text": "Hi 👋\nHello",
+                  "speaker": "felan",
+                  "final": true
+                }
+              ],
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live",
+                "key": "f8",
+                "voice": "alloy",
+                "updates": "after-you-speak"
+              }
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "wrong-protocol",
+      "input": {
+        "hello": false,
+        "frame": "{\"type\":\"hello\",\"protocol\":2}\n"
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "raw.destroyed",
+            true
+          ],
+          [
+            "survivor.status",
+            {
+              "phase": "speaking",
+              "mode": "call",
+              "micMuted": false,
+              "focus": "one",
+              "notice": "ready",
+              "sessions": [
+                {
+                  "session": "one",
+                  "title": "Session",
+                  "state": "working",
+                  "detail": "Details"
+                }
+              ],
+              "captions": [
+                {
+                  "id": "one",
+                  "text": "Hi 👋\nHello",
+                  "speaker": "felan",
+                  "final": true
+                }
+              ],
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live",
+                "key": "f8",
+                "voice": "alloy",
+                "updates": "after-you-speak"
+              }
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "invalid-json",
+      "input": {
+        "hello": true,
+        "frame": "{\n"
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "clients",
+            2
+          ],
+          [
+            "clients",
+            1
+          ],
+          [
+            "raw.destroyed",
+            true
+          ],
+          [
+            "survivor.status",
+            {
+              "phase": "speaking",
+              "mode": "call",
+              "micMuted": false,
+              "focus": "one",
+              "notice": "ready",
+              "sessions": [
+                {
+                  "session": "one",
+                  "title": "Session",
+                  "state": "working",
+                  "detail": "Details"
+                }
+              ],
+              "captions": [
+                {
+                  "id": "one",
+                  "text": "Hi 👋\nHello",
+                  "speaker": "felan",
+                  "final": true
+                }
+              ],
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live",
+                "key": "f8",
+                "voice": "alloy",
+                "updates": "after-you-speak"
+              }
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "invalid-utf8",
+      "input": {
+        "hello": true,
+        "frame": [
+          255,
+          10
+        ]
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "clients",
+            2
+          ],
+          [
+            "clients",
+            1
+          ],
+          [
+            "raw.destroyed",
+            true
+          ],
+          [
+            "survivor.status",
+            {
+              "phase": "speaking",
+              "mode": "call",
+              "micMuted": false,
+              "focus": "one",
+              "notice": "ready",
+              "sessions": [
+                {
+                  "session": "one",
+                  "title": "Session",
+                  "state": "working",
+                  "detail": "Details"
+                }
+              ],
+              "captions": [
+                {
+                  "id": "one",
+                  "text": "Hi 👋\nHello",
+                  "speaker": "felan",
+                  "final": true
+                }
+              ],
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live",
+                "key": "f8",
+                "voice": "alloy",
+                "updates": "after-you-speak"
+              }
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "unknown-command",
+      "input": {
+        "hello": true,
+        "frame": "{\"type\":\"command\",\"command\":{\"type\":\"other\"}}\n"
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "clients",
+            2
+          ],
+          [
+            "clients",
+            1
+          ],
+          [
+            "raw.destroyed",
+            true
+          ],
+          [
+            "survivor.status",
+            {
+              "phase": "speaking",
+              "mode": "call",
+              "micMuted": false,
+              "focus": "one",
+              "notice": "ready",
+              "sessions": [
+                {
+                  "session": "one",
+                  "title": "Session",
+                  "state": "working",
+                  "detail": "Details"
+                }
+              ],
+              "captions": [
+                {
+                  "id": "one",
+                  "text": "Hi 👋\nHello",
+                  "speaker": "felan",
+                  "final": true
+                }
+              ],
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live",
+                "key": "f8",
+                "voice": "alloy",
+                "updates": "after-you-speak"
+              }
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "extra-command-field",
+      "input": {
+        "hello": true,
+        "frame": "{\"type\":\"command\",\"command\":{\"type\":\"call.end\",\"session\":\"one\"}}\n"
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "clients",
+            2
+          ],
+          [
+            "clients",
+            1
+          ],
+          [
+            "raw.destroyed",
+            true
+          ],
+          [
+            "survivor.status",
+            {
+              "phase": "speaking",
+              "mode": "call",
+              "micMuted": false,
+              "focus": "one",
+              "notice": "ready",
+              "sessions": [
+                {
+                  "session": "one",
+                  "title": "Session",
+                  "state": "working",
+                  "detail": "Details"
+                }
+              ],
+              "captions": [
+                {
+                  "id": "one",
+                  "text": "Hi 👋\nHello",
+                  "speaker": "felan",
+                  "final": true
+                }
+              ],
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live",
+                "key": "f8",
+                "voice": "alloy",
+                "updates": "after-you-speak"
+              }
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "invalid-key-action",
+      "input": {
+        "hello": true,
+        "frame": "{\"type\":\"command\",\"command\":{\"type\":\"key\",\"action\":false}}\n"
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "clients",
+            2
+          ],
+          [
+            "clients",
+            1
+          ],
+          [
+            "raw.destroyed",
+            true
+          ],
+          [
+            "survivor.status",
+            {
+              "phase": "speaking",
+              "mode": "call",
+              "micMuted": false,
+              "focus": "one",
+              "notice": "ready",
+              "sessions": [
+                {
+                  "session": "one",
+                  "title": "Session",
+                  "state": "working",
+                  "detail": "Details"
+                }
+              ],
+              "captions": [
+                {
+                  "id": "one",
+                  "text": "Hi 👋\nHello",
+                  "speaker": "felan",
+                  "final": true
+                }
+              ],
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live",
+                "key": "f8",
+                "voice": "alloy",
+                "updates": "after-you-speak"
+              }
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "missing-window-focus",
+      "input": {
+        "hello": true,
+        "frame": "{\"type\":\"command\",\"command\":{\"type\":\"window\"}}\n"
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "clients",
+            2
+          ],
+          [
+            "clients",
+            1
+          ],
+          [
+            "raw.destroyed",
+            true
+          ],
+          [
+            "survivor.status",
+            {
+              "phase": "speaking",
+              "mode": "call",
+              "micMuted": false,
+              "focus": "one",
+              "notice": "ready",
+              "sessions": [
+                {
+                  "session": "one",
+                  "title": "Session",
+                  "state": "working",
+                  "detail": "Details"
+                }
+              ],
+              "captions": [
+                {
+                  "id": "one",
+                  "text": "Hi 👋\nHello",
+                  "speaker": "felan",
+                  "final": true
+                }
+              ],
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live",
+                "key": "f8",
+                "voice": "alloy",
+                "updates": "after-you-speak"
+              }
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "invalid-window-focus",
+      "input": {
+        "hello": true,
+        "frame": "{\"type\":\"command\",\"command\":{\"type\":\"window\",\"focused\":\"true\"}}\n"
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "clients",
+            2
+          ],
+          [
+            "clients",
+            1
+          ],
+          [
+            "raw.destroyed",
+            true
+          ],
+          [
+            "survivor.status",
+            {
+              "phase": "speaking",
+              "mode": "call",
+              "micMuted": false,
+              "focus": "one",
+              "notice": "ready",
+              "sessions": [
+                {
+                  "session": "one",
+                  "title": "Session",
+                  "state": "working",
+                  "detail": "Details"
+                }
+              ],
+              "captions": [
+                {
+                  "id": "one",
+                  "text": "Hi 👋\nHello",
+                  "speaker": "felan",
+                  "final": true
+                }
+              ],
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live",
+                "key": "f8",
+                "voice": "alloy",
+                "updates": "after-you-speak"
+              }
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "extra-window-field",
+      "input": {
+        "hello": true,
+        "frame": "{\"type\":\"command\",\"command\":{\"type\":\"window\",\"focused\":true,\"session\":\"one\"}}\n"
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "clients",
+            2
+          ],
+          [
+            "clients",
+            1
+          ],
+          [
+            "raw.destroyed",
+            true
+          ],
+          [
+            "survivor.status",
+            {
+              "phase": "speaking",
+              "mode": "call",
+              "micMuted": false,
+              "focus": "one",
+              "notice": "ready",
+              "sessions": [
+                {
+                  "session": "one",
+                  "title": "Session",
+                  "state": "working",
+                  "detail": "Details"
+                }
+              ],
+              "captions": [
+                {
+                  "id": "one",
+                  "text": "Hi 👋\nHello",
+                  "speaker": "felan",
+                  "final": true
+                }
+              ],
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live",
+                "key": "f8",
+                "voice": "alloy",
+                "updates": "after-you-speak"
+              }
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "oversized-unterminated",
+      "input": {
+        "hello": true,
+        "frame": {
+          "repeat": "x",
+          "bytes": 262144
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "clients",
+            2
+          ],
+          [
+            "clients",
+            1
+          ],
+          [
+            "raw.destroyed",
+            true
+          ],
+          [
+            "survivor.status",
+            {
+              "phase": "speaking",
+              "mode": "call",
+              "micMuted": false,
+              "focus": "one",
+              "notice": "ready",
+              "sessions": [
+                {
+                  "session": "one",
+                  "title": "Session",
+                  "state": "working",
+                  "detail": "Details"
+                }
+              ],
+              "captions": [
+                {
+                  "id": "one",
+                  "text": "Hi 👋\nHello",
+                  "speaker": "felan",
+                  "final": true
+                }
+              ],
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live",
+                "key": "f8",
+                "voice": "alloy",
+                "updates": "after-you-speak"
+              }
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "concurrent-owners-and-restart",
+      "input": {},
+      "expected": {
+        "effects": [
+          [
+            "race",
+            {
+              "owners": 1,
+              "errors": [
+                "A voice engine is already running for this agent directory."
+              ]
+            }
+          ],
+          [
+            "clients",
+            1
+          ],
+          [
+            "winner.status",
+            {
+              "phase": "off",
+              "mode": "idle",
+              "micMuted": true,
+              "sessions": [],
+              "captions": []
+            }
+          ],
+          [
+            "later-owner",
+            {
+              "error": "A voice engine is already running for this agent directory."
+            }
+          ],
+          [
+            "clients",
+            0
+          ],
+          [
+            "clients",
+            1
+          ],
+          [
+            "restarted.status",
+            {
+              "phase": "off",
+              "mode": "idle",
+              "micMuted": true,
+              "sessions": [],
+              "captions": []
+            }
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "lost-engine-final-status",
+      "input": {
+        "status": {
+          "phase": "speaking",
+          "mode": "call",
+          "micMuted": false,
+          "focus": "one",
+          "notice": "ready",
+          "settings": {
+            "provider": "openai-codex",
+            "model": "gpt-live",
+            "key": "f8",
+            "voice": "alloy",
+            "updates": "after-you-speak"
+          },
+          "sessions": [
+            {
+              "session": "one",
+              "title": "Session",
+              "state": "working",
+              "detail": "Details"
+            }
+          ],
+          "captions": [
+            {
+              "id": "one",
+              "text": "Hi 👋\nHello",
+              "speaker": "felan",
+              "final": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "clients",
+            2
+          ],
+          [
+            "clients",
+            1
+          ],
+          [
+            "lost.statuses",
+            [
+              {
+                "phase": "off",
+                "mode": "idle",
+                "micMuted": true,
+                "focus": "one",
+                "notice": "ready",
+                "sessions": [
+                  {
+                    "session": "one",
+                    "title": "Session",
+                    "state": "working",
+                    "detail": "Details"
+                  }
+                ],
+                "captions": [
+                  {
+                    "id": "one",
+                    "text": "Hi 👋\nHello",
+                    "speaker": "felan",
+                    "final": true
+                  }
+                ],
+                "settings": {
+                  "provider": "openai-codex",
+                  "model": "gpt-live",
+                  "key": "f8",
+                  "voice": "alloy",
+                  "updates": "after-you-speak"
+                },
+                "error": "The voice engine stopped."
+              }
+            ]
+          ],
+          [
+            "lost.current",
+            {
+              "phase": "off",
+              "mode": "idle",
+              "micMuted": true,
+              "focus": "one",
+              "notice": "ready",
+              "sessions": [
+                {
+                  "session": "one",
+                  "title": "Session",
+                  "state": "working",
+                  "detail": "Details"
+                }
+              ],
+              "captions": [
+                {
+                  "id": "one",
+                  "text": "Hi 👋\nHello",
+                  "speaker": "felan",
+                  "final": true
+                }
+              ],
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live",
+                "key": "f8",
+                "voice": "alloy",
+                "updates": "after-you-speak"
+              },
+              "error": "The voice engine stopped."
+            }
+          ],
+          [
+            "self-close-lost",
+            false
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "ordinary-file-is-preserved",
+      "input": {
+        "content": "keep"
+      },
+      "expected": {
+        "effects": [
+          [
+            "serve",
+            {
+              "error": "Voice control endpoint must be an owned Unix socket: $AGENT/voice/control.sock"
+            }
+          ],
+          [
+            "connect",
+            {
+              "error": "Voice control endpoint must be an owned Unix socket: $AGENT/voice/control.sock"
+            }
+          ],
+          [
+            "content",
+            "keep"
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "malformed-status",
+      "input": {
+        "hello": {
+          "type": "hello",
+          "protocol": 1
+        },
+        "status": {
+          "type": "status",
+          "status": {
+            "phase": "listening"
+          }
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "connect",
+            {
+              "error": "Invalid voice control frame."
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "wrong-server-hello",
+      "input": {
+        "hello": {
+          "type": "hello",
+          "protocol": 2
+        },
+        "status": {
+          "type": "status",
+          "status": {
+            "phase": "off",
+            "mode": "idle",
+            "micMuted": true,
+            "sessions": [],
+            "captions": []
+          }
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "connect",
+            {
+              "error": "Invalid voice control frame."
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "control",
+      "name": "fragmented-utf8-frame-at-byte-limit",
+      "input": {
+        "leading": "é",
+        "frameBytes": 262144,
+        "fragmentAtUtf8Byte": 1
+      },
+      "expected": {
+        "effects": [
+          [
+            "clients",
+            1
+          ],
+          [
+            "dispatch",
+            {
+              "type": "focus",
+              "sessionBytes": 262085,
+              "sessionUtf16": 262084,
+              "sessionSha256": "1007df6319587602f6a3a9bbfbaf3256327efe1d97bdc36e2002b774c8aab4af"
+            }
+          ],
+          [
+            "frame.bytes",
+            262144
+          ],
+          [
+            "clients",
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "directory",
+      "name": "missing",
+      "input": {
+        "path": "$ROOT/directory-missing/voice",
+        "create": false,
+        "mode": "missing"
+      },
+      "expected": {
+        "value": false
+      }
+    },
+    {
+      "kind": "directory",
+      "name": "create",
+      "input": {
+        "path": "$ROOT/directory-create/voice",
+        "create": true,
+        "mode": "create"
+      },
+      "expected": {
+        "value": true
+      }
+    },
+    {
+      "kind": "directory",
+      "name": "private",
+      "input": {
+        "path": "$ROOT/directory-private/voice",
+        "create": false,
+        "mode": "private"
+      },
+      "expected": {
+        "value": true
+      }
+    },
+    {
+      "kind": "directory",
+      "name": "readable",
+      "input": {
+        "path": "$ROOT/directory-readable/voice",
+        "create": false,
+        "mode": "readable"
+      },
+      "expected": {
+        "error": "Voice control directory must be owner-only and not a symlink: $ROOT/directory-readable/voice"
+      }
+    },
+    {
+      "kind": "directory",
+      "name": "writable",
+      "input": {
+        "path": "$ROOT/directory-writable/voice",
+        "create": false,
+        "mode": "writable"
+      },
+      "expected": {
+        "error": "Voice control directory must be owner-only and not a symlink: $ROOT/directory-writable/voice"
+      }
+    },
+    {
+      "kind": "directory",
+      "name": "symlink",
+      "input": {
+        "path": "$ROOT/directory-symlink/voice",
+        "create": false,
+        "mode": "symlink"
+      },
+      "expected": {
+        "error": "Voice control directory must be owner-only and not a symlink: $ROOT/directory-symlink/voice"
+      }
+    },
+    {
+      "kind": "directory",
+      "name": "file",
+      "input": {
+        "path": "$ROOT/directory-file/voice",
+        "create": false,
+        "mode": "file"
+      },
+      "expected": {
+        "error": "Voice control directory must be owner-only and not a symlink: $ROOT/directory-file/voice"
+      }
+    },
+    {
+      "kind": "directory",
+      "name": "writable-ancestor",
+      "input": {
+        "path": "$ROOT/directory-writable-ancestor/voice",
+        "create": false,
+        "mode": "writable-ancestor"
+      },
+      "expected": {
+        "error": "Untrusted voice control directory ancestor: /private$ROOT/directory-writable-ancestor"
+      }
+    },
+    {
+      "kind": "directory",
+      "name": "sticky-ancestor",
+      "input": {
+        "path": "$ROOT/directory-sticky-ancestor/voice",
+        "create": false,
+        "mode": "sticky-ancestor"
+      },
+      "expected": {
+        "value": true
+      }
+    },
+    {
+      "kind": "ownership",
+      "name": "fresh",
+      "input": {
+        "directory": "$ROOT/ownership-fresh",
+        "mode": "fresh"
+      },
+      "expected": {
+        "value": {
+          "claimed": true,
+          "directoryMode": 448,
+          "tokenCount": 1,
+          "tokenMode": 384,
+          "tokenNamesCurrentPid": true,
+          "released": true
+        }
+      }
+    },
+    {
+      "kind": "ownership",
+      "name": "live",
+      "input": {
+        "directory": "$ROOT/ownership-live",
+        "mode": "live"
+      },
+      "expected": {
+        "error": "A voice engine is already running for this agent directory."
+      }
+    },
+    {
+      "kind": "ownership",
+      "name": "dead",
+      "input": {
+        "directory": "$ROOT/ownership-dead",
+        "mode": "dead"
+      },
+      "expected": {
+        "value": {
+          "claimed": true,
+          "directoryMode": 448,
+          "tokenCount": 1,
+          "tokenMode": 384,
+          "tokenNamesCurrentPid": true,
+          "released": true
+        }
+      }
+    },
+    {
+      "kind": "ownership",
+      "name": "invalid-token",
+      "input": {
+        "directory": "$ROOT/ownership-invalid-token",
+        "mode": "invalid-token"
+      },
+      "expected": {
+        "error": "Invalid voice control lock: $ROOT/ownership-invalid-token/control.lock"
+      }
+    },
+    {
+      "kind": "ownership",
+      "name": "multiple-tokens",
+      "input": {
+        "directory": "$ROOT/ownership-multiple-tokens",
+        "mode": "multiple-tokens"
+      },
+      "expected": {
+        "error": "Invalid voice control lock: $ROOT/ownership-multiple-tokens/control.lock"
+      }
+    },
+    {
+      "kind": "ownership",
+      "name": "empty",
+      "input": {
+        "directory": "$ROOT/ownership-empty",
+        "mode": "empty"
+      },
+      "expected": {
+        "value": {
+          "claimed": true,
+          "directoryMode": 448,
+          "tokenCount": 1,
+          "tokenMode": 384,
+          "tokenNamesCurrentPid": true,
+          "released": true
+        }
+      }
+    },
+    {
+      "kind": "ownership",
+      "name": "nonprivate",
+      "input": {
+        "directory": "$ROOT/ownership-nonprivate",
+        "mode": "nonprivate"
+      },
+      "expected": {
+        "value": {
+          "claimed": true,
+          "directoryMode": 448,
+          "tokenCount": 1,
+          "tokenMode": 384,
+          "tokenNamesCurrentPid": true,
+          "released": true
+        }
+      }
+    },
+    {
+      "kind": "ownership",
+      "name": "file",
+      "input": {
+        "directory": "$ROOT/ownership-file",
+        "mode": "file"
+      },
+      "expected": {
+        "error": "ENOTDIR: not a directory, rename '$ROOT/ownership-file/.launch-$TOKEN' -> '$ROOT/ownership-file/control.lock'"
+      }
+    },
+    {
+      "kind": "ownership",
+      "name": "symlink",
+      "input": {
+        "directory": "$ROOT/ownership-symlink",
+        "mode": "symlink"
+      },
+      "expected": {
+        "error": "ENOTDIR: not a directory, rename '$ROOT/ownership-symlink/.launch-$TOKEN' -> '$ROOT/ownership-symlink/control.lock'"
+      }
+    },
+    {
+      "kind": "main",
+      "name": "unsupported-operation",
+      "input": {
+        "name": "unsupported-operation",
+        "operations": [
+          "config.get"
+        ]
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "error",
+            "This Felan daemon has no voice support. Update Felan."
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            1
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "no-available-model-foreground",
+      "input": {
+        "name": "no-available-model-foreground",
+        "config": {},
+        "available": false
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "daemon.request",
+            "host.voice.models",
+            {}
+          ],
+          [
+            "error",
+            "Sign in to OpenAI Codex with /login to use GPT-Live."
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            1
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "no-available-model-background",
+      "input": {
+        "name": "no-available-model-background",
+        "config": {},
+        "available": false,
+        "options": {
+          "background": true
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "daemon.request",
+            "host.voice.models",
+            {}
+          ],
+          [
+            "error",
+            "Sign in to OpenAI Codex with /login to use GPT-Live."
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            1
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "first-available-darwin",
+      "input": {
+        "name": "first-available-darwin",
+        "platform": "darwin",
+        "config": {}
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "daemon.request",
+            "host.voice.models",
+            {}
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "right-option",
+                "updates": "immediate"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": false
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "terminal.start",
+            "loopback",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            {
+              "aborted": false
+            }
+          ],
+          [
+            "terminal.end"
+          ],
+          [
+            "loopback.close"
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "first-available-linux",
+      "input": {
+        "name": "first-available-linux",
+        "platform": "linux",
+        "config": {}
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "daemon.request",
+            "host.voice.models",
+            {}
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "f8",
+                "updates": "immediate"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": false
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "terminal.start",
+            "loopback",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            {
+              "aborted": false
+            }
+          ],
+          [
+            "terminal.end"
+          ],
+          [
+            "loopback.close"
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "first-available-win32",
+      "input": {
+        "name": "first-available-win32",
+        "platform": "win32",
+        "config": {}
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "daemon.request",
+            "host.voice.models",
+            {}
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "f8",
+                "updates": "immediate"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": false
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "terminal.start",
+            "loopback",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            {
+              "aborted": false
+            }
+          ],
+          [
+            "terminal.end"
+          ],
+          [
+            "loopback.close"
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "fallback-keeps-update-timing",
+      "input": {
+        "name": "fallback-keeps-update-timing",
+        "config": {
+          "updates": "after-you-speak"
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "daemon.request",
+            "host.voice.models",
+            {}
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "right-option",
+                "updates": "after-you-speak"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": false
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "terminal.start",
+            "loopback",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            {
+              "aborted": false
+            }
+          ],
+          [
+            "terminal.end"
+          ],
+          [
+            "loopback.close"
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "isolated-control-target",
+      "input": {
+        "name": "isolated-control-target",
+        "options": {
+          "daemonRuntime": "$ROOT/runtime"
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent",
+              "daemonRuntime": "$ROOT/runtime"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/runtime/client"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "right-option",
+                "updates": "immediate"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": false
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/runtime/client"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/runtime/client"
+            }
+          ],
+          [
+            "terminal.start",
+            "loopback",
+            {
+              "agentDir": "$ROOT/runtime/client"
+            },
+            {
+              "aborted": false
+            }
+          ],
+          [
+            "terminal.end"
+          ],
+          [
+            "loopback.close"
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "owner-focus-before-call",
+      "input": {
+        "name": "owner-focus-before-call",
+        "options": {
+          "focus": "work",
+          "call": true
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "right-option",
+                "updates": "immediate"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": false
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "terminal.start",
+            "loopback",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            {
+              "aborted": false
+            }
+          ],
+          [
+            "loopback.dispatch",
+            {
+              "type": "focus",
+              "session": "work"
+            }
+          ],
+          [
+            "loopback.dispatch",
+            {
+              "type": "call.start"
+            }
+          ],
+          [
+            "terminal.end"
+          ],
+          [
+            "loopback.close"
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "settings-callbacks",
+      "input": {
+        "name": "settings-callbacks",
+        "callbacks": true
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "right-option",
+                "updates": "immediate"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": false
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "terminal.start",
+            "loopback",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            {
+              "aborted": false
+            }
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "settings.loaded",
+            {
+              "provider": "openai",
+              "model": "new-model",
+              "key": "f9",
+              "updates": "after-you-speak"
+            }
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "daemon.request",
+            "host.voice.models",
+            {}
+          ],
+          [
+            "daemon.request",
+            "config.set",
+            {
+              "scope": "global",
+              "values": {
+                "voice": {
+                  "model": "openai-codex/gpt-live-1.1-codex",
+                  "key": "f9",
+                  "voice": "cove",
+                  "language": "bg",
+                  "updates": "after-you-speak"
+                }
+              }
+            }
+          ],
+          [
+            "daemon.request",
+            "host.voice.models",
+            {}
+          ],
+          [
+            "models.loaded",
+            [
+              {
+                "provider": "openai-codex",
+                "id": "gpt-live-1.1-codex",
+                "label": "GPT-Live",
+                "login": "Codex",
+                "billing": "plan",
+                "available": true,
+                "voices": [
+                  "cove"
+                ],
+                "defaultVoice": "cove"
+              }
+            ]
+          ],
+          [
+            "terminal.end"
+          ],
+          [
+            "loopback.close"
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "remote-focus-before-call",
+      "input": {
+        "name": "remote-focus-before-call",
+        "remote": true,
+        "options": {
+          "focus": "remote",
+          "call": true
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "terminal.start",
+            "remote",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            {
+              "aborted": false
+            }
+          ],
+          [
+            "remote.dispatch",
+            {
+              "type": "focus",
+              "session": "remote"
+            }
+          ],
+          [
+            "remote.dispatch",
+            {
+              "type": "call.start"
+            }
+          ],
+          [
+            "terminal.end"
+          ],
+          [
+            "remote.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "remote-loss",
+      "input": {
+        "name": "remote-loss",
+        "remote": true,
+        "lose": true
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "terminal.start",
+            "remote",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            {
+              "aborted": false
+            }
+          ],
+          [
+            "error",
+            "The voice engine stopped."
+          ],
+          [
+            "terminal.aborted",
+            true
+          ],
+          [
+            "terminal.end"
+          ],
+          [
+            "remote.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "remote-background-does-not-dispatch",
+      "input": {
+        "name": "remote-background-does-not-dispatch",
+        "remote": true,
+        "options": {
+          "background": true,
+          "focus": "remote",
+          "call": true
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "remote.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "startup-race",
+      "input": {
+        "name": "startup-race",
+        "race": true,
+        "options": {
+          "call": true
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "right-option",
+                "updates": "immediate"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": false
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent",
+              "timeoutMs": {
+                "positive": true,
+                "atMostStartupTimeout": true
+              }
+            }
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "terminal.start",
+            "winner",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            {
+              "aborted": false
+            }
+          ],
+          [
+            "winner.dispatch",
+            {
+              "type": "call.start"
+            }
+          ],
+          [
+            "terminal.end"
+          ],
+          [
+            "winner.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "cleanup-error",
+      "input": {
+        "name": "cleanup-error",
+        "closeError": true
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "right-option",
+                "updates": "immediate"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": false
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "terminal.start",
+            "loopback",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            {
+              "aborted": false
+            }
+          ],
+          [
+            "terminal.end"
+          ],
+          [
+            "loopback.close"
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "error",
+            "Closing failed"
+          ],
+          [
+            "exit",
+            1
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "signal-before-connect",
+      "input": {
+        "name": "signal-before-connect",
+        "connectSignal": true,
+        "options": {
+          "background": true
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "background-SIGINT",
+      "input": {
+        "name": "background-SIGINT",
+        "signal": "SIGINT",
+        "options": {
+          "background": true
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "right-option",
+                "updates": "immediate"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": true
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "background-SIGTERM",
+      "input": {
+        "name": "background-SIGTERM",
+        "signal": "SIGTERM",
+        "options": {
+          "background": true
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "right-option",
+                "updates": "immediate"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": true
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "background-shutdown",
+      "input": {
+        "name": "background-shutdown",
+        "signal": "shutdown",
+        "options": {
+          "background": true
+        }
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "right-option",
+                "updates": "immediate"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": true
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "uninterrupted-idle",
+      "input": {
+        "name": "uninterrupted-idle",
+        "idle": true,
+        "options": {
+          "background": true,
+          "focus": "work",
+          "call": true
+        },
+        "steps": [
+          [
+            "advance",
+            299999
+          ],
+          [
+            "status",
+            {
+              "phase": "connecting",
+              "mode": "call"
+            }
+          ],
+          [
+            "advance",
+            300000
+          ],
+          [
+            "checkpoint",
+            "active"
+          ],
+          [
+            "status",
+            {
+              "phase": "off",
+              "mode": "idle",
+              "error": "Call failed"
+            }
+          ],
+          [
+            "status",
+            {}
+          ],
+          [
+            "advance",
+            299999
+          ],
+          [
+            "clients",
+            1
+          ],
+          [
+            "advance",
+            300000
+          ],
+          [
+            "checkpoint",
+            "attached"
+          ],
+          [
+            "clients",
+            0
+          ],
+          [
+            "advance",
+            299999
+          ],
+          [
+            "checkpoint",
+            "before-idle-expiry"
+          ],
+          [
+            "advance",
+            1
+          ]
+        ]
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "right-option",
+                "updates": "immediate"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": true
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "local.dispatch",
+            {
+              "type": "focus",
+              "session": "work"
+            }
+          ],
+          [
+            "local.dispatch",
+            {
+              "type": "call.start"
+            }
+          ],
+          [
+            "checkpoint",
+            "active",
+            {
+              "engineClosed": false,
+              "timers": 0
+            }
+          ],
+          [
+            "error",
+            "Call failed"
+          ],
+          [
+            "checkpoint",
+            "attached",
+            {
+              "engineClosed": false,
+              "timers": 0
+            }
+          ],
+          [
+            "checkpoint",
+            "before-idle-expiry",
+            {
+              "engineClosed": false,
+              "timers": 1
+            }
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    }
+  ]
+}
