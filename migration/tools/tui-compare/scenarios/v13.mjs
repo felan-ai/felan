@@ -26,9 +26,10 @@ const fileCompletion = {
   files,
   tools: { fd: { script: `exec node --input-type=module - "$@" <<'JS'\n${fd}JS` } },
   steps: [
-    { prompt: `!!mv field/cobalt-seed.md 'field/cobalt draft.md' && printf '%s\\n' 'Workspace ready.'` },
-    until('\n Workspace ready.'), idle(),
-    { text: '@' }, ...pane('at-menu', '.field-hidden.md'),
+    { prompt: `!!mv field/cobalt-seed.md 'field/cobalt draft.md' && fd --base-directory . --max-depth 1 -- '' >/dev/null && printf '%s\\n' 'Workspace ready.'` },
+    // Warm the shell stub and Node before the completion provider's bounded lookup.
+    { wait: { text: '\n Workspace ready.', timeoutMs: 30000 } }, idle(),
+    { text: '@' }, until(`\n @ \n${'─'.repeat(120)}\n`), ...pane('at-menu', '.field-hidden.md'),
     { text: 'co' }, ...pane('two-letter-filter', '→ comet.md'),
     clearLine(), { text: '@field/' }, ...pane('scoped-menu', '→ deep/'),
     { text: 'co' }, ...pane('scoped-filter', '→ coral.md'),

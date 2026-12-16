@@ -4,5 +4,5 @@
 {"connection":"cli2","frame":{"v":1,"id":"<id:5>","op":"attach","params":{"expected":{"namespaceId":"cli-3b914681e60c6f6eafb1697af1cf8034","instanceId":"<id:2>","agentDir":"<root>/rt/agent","rootSet":["<root>/rt"]},"requirePolicy":"acp-strict"},"session":"<id:6>"}}
 {"connection":"cli2","frame":{"v":1,"id":"<id:7>","op":"prompt","params":{"text":"Create a task."},"session":"<id:6>"}}
 {"connection":"cli2","frame":{"v":1,"id":"<id:8>","op":"interaction.answer","params":{"interactionId":"<id:9>","answer":{"kind":"tool_approval","optionId":"allow-once"}},"session":"<id:6>"}}
-{"connection":"cli2","frame":{"v":1,"id":"<id:10>","op":"session.history","params":{"revision":21,"branch":"<id:13>","limit":256},"session":"<id:6>"}}
+{"connection":"cli2","frame":{"v":1,"id":"<id:10>","op":"session.history","params":{"revision":23,"branch":"<id:13>","limit":256},"session":"<id:6>"}}
 {"connection":"cli2","frame":{"v":1,"id":"<id:11>","op":"detach","params":{"attachmentId":"<id:12>"},"session":"<id:6>"}}

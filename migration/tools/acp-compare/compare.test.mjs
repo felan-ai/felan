@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { existsSync, lstatSync, readFileSync, renameSync, symlinkSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
+import { drive } from './driver.mjs';
 import { assertLaunch, assertTarget, paths, reserve, root, trustedExecutable } from './isolation.mjs';
 import { differences, normalized } from './normalize.mjs';
 
@@ -11,6 +14,44 @@ const iso = '2026-12-01T04:05:06.789Z';
 const startedAt = Date.parse(iso);
 const target = { kind: 'isolated', directory: paths.rt, storeRoots: [paths.rt] };
 const posixMac = { skip: process.platform !== 'darwin' && 'Requires the macOS sandbox' };
+
+const scriptedChild = () => Object.assign(new EventEmitter(), {
+  stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
+});
+
+test('scripted editor reply waits without delaying incoming agent messages', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const child = scriptedChild(), artifacts = {}, writes = [];
+  child.stdin.on('data', chunk => writes.push(chunk.toString()));
+  const io = drive({ steps: [{ reply: { id: 7, result: {} }, replyDelayMs: 100 }] },
+    child, {}, artifacts, new AbortController().signal);
+  const run = io.run();
+  child.stdout.write('{"jsonrpc":"2.0","method":"session/update"}\n');
+  t.mock.timers.tick(99);
+  await Promise.resolve();
+  assert.deepEqual(writes, []);
+  t.mock.timers.tick(1);
+  await run;
+  io.save();
+  assert.deepEqual(writes, ['{"jsonrpc":"2.0","id":7,"result":{}}\n']);
+  assert.deepEqual(artifacts['exchange.jsonl'].trim().split('\n').map(line => JSON.parse(line).side), ['agent', 'editor']);
+});
+
+test('scripted editor delay rejects invalid steps and cancels without writing', async () => {
+  for (const step of [
+    { send: { id: 1 }, replyDelayMs: 100 },
+    ...[-1, 0.5, Infinity, 2147483648].map(replyDelayMs => ({ reply: { id: 1, result: {} }, replyDelayMs })),
+  ]) {
+    const child = scriptedChild();
+    await assert.rejects(drive({ steps: [step] }, child, {}, {}, new AbortController().signal).run(), /replyDelayMs/);
+    assert.equal(child.stdin.readableLength, 0);
+  }
+  const child = scriptedChild(), controller = new AbortController();
+  const run = drive({ steps: [{ reply: { id: 1, result: {} }, replyDelayMs: 10000 }] }, child, {}, {}, controller.signal).run();
+  controller.abort();
+  await assert.rejects(run, { name: 'AbortError' });
+  assert.equal(child.stdin.readableLength, 0);
+});
 
 function fixture(fn) {
   const instance = reserve({}, 'ts');

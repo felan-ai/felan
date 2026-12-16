@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { cli, paths, reserve } from './isolation.mjs';
 import { thoughtProxy } from './thoughts.mjs';
@@ -61,7 +62,7 @@ function start(scenario, env, client) {
   return { child, done };
 }
 
-function drive(scenario, child, model, artifacts, abort) {
+export function drive(scenario, child, model, artifacts, abort) {
   const vars = new Map(Object.entries(paths));
   const events = new EventEmitter(), messages = [], exchange = [], input = [];
   const decoder = new StringDecoder('utf8');
@@ -101,6 +102,11 @@ function drive(scenario, child, model, artifacts, abort) {
       for (const raw of scenario.steps) {
         abort.throwIfAborted();
         const step = expand(raw, vars);
+        if (step.replyDelayMs !== undefined) {
+          assert(step.reply && !step.send && Number.isSafeInteger(step.replyDelayMs) &&
+            step.replyDelayMs >= 0 && step.replyDelayMs <= 2147483647, 'replyDelayMs requires a reply and a nonnegative timer-safe integer.');
+          await sleep(step.replyDelayMs, undefined, { signal: abort });
+        }
         if (step.send || step.reply) {
           const message = { jsonrpc: '2.0', ...(step.send ?? step.reply) };
           const wire = JSON.stringify(message);

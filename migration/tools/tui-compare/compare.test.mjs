@@ -9,6 +9,21 @@ import { clientLaunch, hostConfig, roots, rustClientPath, tmp } from './fixture.
 import { tuiFixtureNames } from '../compare-slot.mjs';
 import { initialArguments, launchReady, validate } from './validate.mjs';
 import catalog, { scenariosForHost } from './scenarios/catalog.mjs';
+
+test('loaded tmux scenarios use fixed history dates and completed-menu markers', () => {
+  const scenarios = scenariosForHost('packaged');
+  const history = scenarios.find(({ id }) => id === 'k4-prompt-history');
+  assert.equal(history.legacy.transcript, 'session-tree-leaves');
+  assert.equal(history.provider, undefined);
+  const menu = scenarios.find(({ id }) => id === 'v13-at-files');
+  const checkpoint = menu.steps.findIndex(step => step.checkpoint === 'at-menu');
+  const marker = menu.steps.findIndex(step => step.wait?.text === `\n @ \n${'─'.repeat(120)}\n`);
+  assert(marker > 0);
+  assert(checkpoint > marker);
+  const rtk = scenarios.find(({ id }) => id === 'm3-rtk-show');
+  assert.equal(rtk.steps.find(step => step.wait?.text === '\n rtk 0.40.0').wait.timeoutMs, 30000);
+  assert(rtk.steps.findIndex(step => step.prompt === '/rtk verify') < rtk.steps.findIndex(step => step.prompt === '/rtk show'));
+});
 import k4 from './scenarios/k4.mjs';
 import k6 from './scenarios/k6.mjs';
 import m3 from './scenarios/m3.mjs';

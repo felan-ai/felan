@@ -119,8 +119,9 @@ export default [
   },
   {
     id: 'k4-prompt-history',
-    provider: [reply('First history reply.'), reply('Second history reply.')],
-    steps: [...turn('First history prompt.', 'First history reply.'), ...turn('Second history prompt.', 'Second history reply.'),
+    legacy: { transcript: 'session-tree-leaves' },
+    steps: [{ prompt: '/resume' }, until('The first prompt starts a new conversation.'), keys('Enter'),
+      until('The abandoned user prompt mentions a violet bicycle.'), stable(),
       keys('C-r'), until('Prompt history'), until('2 results'), stable(), screen('history')],
   },
   {

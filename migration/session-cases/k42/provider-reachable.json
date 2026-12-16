@@ -292,12 +292,6 @@
     },
     {
       "session": "$root",
-      "change": "presentation.updated",
-      "presentation": "memory",
-      "text": "Memory: processing · 5 pending"
-    },
-    {
-      "session": "$root",
       "change": "presentation.removed"
     }
   ]

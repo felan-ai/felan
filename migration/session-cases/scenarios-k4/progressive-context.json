@@ -19,8 +19,8 @@
     {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}}
   ],
   "provider": [
-    {"startAfter": "seed", "parts": [{"tool": "bash", "args": {"command": "mkdir -p nested && printf 'Use violet for this fixture.\\n' > nested/AGENTS.md && printf 'Nested fixture.\\n' > nested/example.txt && until [ -f seed-release ]; do /bin/sleep 0.01; done"}, "id": "call_seed"}], "finish": "tool_calls"},
-    {"startAfter": "read", "parts": [{"tool": "read", "args": {"path": "nested/example.txt"}, "id": "call_nested_read"}], "finish": "tool_calls"},
-    {"startAfter": "answer", "parts": [{"text": "The nested fixture was read."}]}
+    {"startAfter": "seed", "startDelay": 100, "parts": [{"tool": "bash", "args": {"command": "mkdir -p nested && printf 'Use violet for this fixture.\\n' > nested/AGENTS.md && printf 'Nested fixture.\\n' > nested/example.txt && until [ -f seed-release ]; do /bin/sleep 0.01; done; /bin/sleep 0.1"}, "id": "call_seed"}], "finish": "tool_calls"},
+    {"startAfter": "read", "startDelay": 100, "parts": [{"tool": "read", "args": {"path": "nested/example.txt"}, "id": "call_nested_read"}], "finish": "tool_calls"},
+    {"startAfter": "answer", "startDelay": 100, "parts": [{"text": "The nested fixture was read."}]}
   ]
 }

@@ -12,8 +12,11 @@ import { cleanup, daemon, isolate, stop } from '../../tools/session-compare/isol
 import { memoryDirectory, retainedMemoryManifest } from '../../tools/session-compare/memory-fixture.mjs';
 import { provider } from '../../tools/session-compare/provider.mjs';
 import { connect } from '../../tools/store-copy/client.mjs';
+import { reachableProviderStatus, reachableProviderStatusRule } from './provider-status.mjs';
 
-const [mode, selected] = process.argv.slice(2);
+const [mode, selected, ...flags] = process.argv.slice(2);
+const refresh = flags.length === 1 && flags[0] === '--refresh' && mode === 'record';
+assert(flags.length === 0 || refresh, 'Only record accepts --refresh.');
 assert((mode === 'record' || mode === 'inspect') && selected === 'ts' || ['compare', 'inspect'].includes(mode) && selected,
   'Use record ts, compare ts|<binary>, or inspect ts|<binary>.');
 assert.equal(process.versions.node, '22.23.4');
@@ -23,6 +26,7 @@ const evidenceCount = 5;
 const cases = ['provider-reachable', 'provider-unreachable', 'host-startup', 'journal-identity', 'journal-identity-websocket'].filter(name =>
   !process.env.FELAN_COMPARE_ONLY || process.env.FELAN_COMPARE_ONLY.split(',').includes(name));
 assert(cases.length, 'Unknown case.');
+if (cases.includes('provider-reachable')) console.log(reachableProviderStatusRule);
 
 async function until(label, read, timeout = 10000, interval = 30) {
   const deadline = performance.now() + timeout;
@@ -264,15 +268,16 @@ async function capture(name) {
     if (mode !== 'inspect') fixture.verify();
     const sessionRef = ({ session, parent, root, title, state, run }) => ({ session: idName(session),
       parent: idName(parent), root: idName(root), title, state, run: run.state });
+    const notificationRows = runNotifications.map(frame => ({ session: idName(frame.session), change: frame.change?.type,
+      presentation: frame.change?.presentation?.key, text: frame.change?.presentation?.fallback,
+      child: idName(frame.change?.session ?? frame.change?.entry?.session) }));
     return {
       views: { list: listing.entries.map(sessionRef), children: snapshot.children.map(sessionRef),
         executions: executions.items.map(item => ({ session: idName(item.session?.id), state: item.state })) }, rows: [...allRows.filter(row => ids.includes(row.id)).map(summarizeRow), ...(child ? [summarizeRow(child)] : [])],
       retainedRun: { status: manifest.status, phase: manifest.phase, model: manifest.model, error: manifest.error?.replace(/127\.0\.0\.1:\d+/g, '127.0.0.1:$port'),
         checkpoints: manifest.checkpoints.map(checkpoint => idName(checkpoint.sessionId)) },
       entries, requests: captureRequests(requests.slice(setup.length), join(project, 'runs', manifest.sessionId, 'workspace')),
-      notifications: runNotifications.map(frame => ({ session: idName(frame.session), change: frame.change?.type,
-        presentation: frame.change?.presentation?.key, text: frame.change?.presentation?.fallback,
-        child: idName(frame.change?.session ?? frame.change?.entry?.session) })) };
+      notifications: name === 'provider-reachable' ? reachableProviderStatus(notificationRows) : notificationRows };
   } finally {
     client?.close();
     observer?.close();
@@ -291,7 +296,7 @@ for (const name of cases) {
     if (mode === 'inspect') console.log(serialized);
     else if (mode === 'record') {
       assert.deepEqual(await capture(name), actual, 'The original did not reproduce its first result.');
-      writeFileSync(path, serialized, { flag: 'wx' });
+      writeFileSync(path, serialized, { flag: refresh ? 'w' : 'wx' });
       console.log(`${name}: recorded twice.`);
     } else {
       assert.deepEqual(JSON.parse(serialized), JSON.parse(readFileSync(path, 'utf8')), name);

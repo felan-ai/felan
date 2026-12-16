@@ -134,7 +134,12 @@ export default [
   {
     id: 'm3-rtk-show',
     tools: { rtk: '0.40.0' },
-    steps: [...open('/rtk show', 'rtk=available (rtk 0.40.0)'), screen('status')],
+    model: { settings: { extensionConfig: { rtkOptimizer: { guardWhenRtkMissing: false } } } },
+    // A first-start scan can exceed the five-second runtime probe and cache a missing result.
+    // Warm the stub without that limit, then verify it before inspecting the cached status.
+    steps: [{ prompt: '!!rtk --version' }, { wait: { text: '\n rtk 0.40.0', timeoutMs: 30000 } }, idle,
+      ...open('/rtk verify', 'RTK is available (rtk 0.40.0).'),
+      ...open('/rtk show', 'rtk=available (rtk 0.40.0)'), screen('status')],
   },
   {
     id: 'm3-sessions',

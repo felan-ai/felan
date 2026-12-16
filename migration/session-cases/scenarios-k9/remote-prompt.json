@@ -2,7 +2,7 @@
   "name": "Accept a prompt claimed through the loopback platform",
   "platformFixture": true,
   "legacyTranscript": "remote-session",
-  "provider": [{"startDelay": 100, "parts": []}],
+  "provider": [{"startAfter": "prompt-published", "startDelay": 100, "parts": []}],
   "steps": [
     {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":"$target"}}},
     {"send":{"op":"remote.configure","params":{"action":"login","apiUrl":"$platform.origin"}},"expect":{"result.state":"connecting","result.configured":false,"result.pairing.userCode":"BCDF-GHJK"}},
@@ -14,6 +14,8 @@
     {"remotePrompt":{"session":"c0de0000-c0de-4c0d-8000-000000000009","text":"Check this shared session."}},
     {"waitForPlatform":{"path":"/rest/v1/rpc/complete_session_command"}},
     {"wait":{"change.type":"run.updated","change.run.state":"running"},"save":{"run":"change.run.id"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"user","change.message.content.0.text":"Check this shared session."}},
+    {"release":"prompt-published"},
     {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}},
     {"waitForPlatform":{"path":"/rest/v1/rpc/publish_session_events","seq":13}}
   ]
