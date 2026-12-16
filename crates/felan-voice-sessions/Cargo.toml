@@ -1,0 +1,31 @@
+[package]
+name = "felan-voice-sessions"
+autotests = false
+description = "Session tools and observation for Felan Voice."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+migration = []
+
+[dependencies]
+felan-voice-protocol = { path = "../felan-voice-protocol" }
+felan-client = { path = "../felan-client" }
+felan-ext-ask-user.workspace = true
+felan-json.workspace = true
+felan-protocol.workspace = true
+async-trait.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+indexmap.workspace = true
+regex.workspace = true
+icu_normalizer = "2"
+icu_collator.workspace = true
+tokio = { workspace = true, features = ["sync", "time", "macros", "rt", "test-util"] }

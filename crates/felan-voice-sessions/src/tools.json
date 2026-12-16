@@ -1,0 +1,232 @@
+[
+  {
+    "type": "function",
+    "name": "list_sessions",
+    "description": "List recent sessions and their current state.",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Optional search by title, ID or working directory."
+        }
+      },
+      "required": []
+    }
+  },
+  {
+    "type": "function",
+    "name": "read_session",
+    "description": "Read recent user and assistant excerpts, not tools or code.",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "Exact session ID. Omit to use the focused session."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        }
+      },
+      "required": []
+    }
+  },
+  {
+    "type": "function",
+    "name": "create_session",
+    "description": "Start a new session and make it the focus.",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The message to send to the session."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Absolute working directory. Defaults to the focused session’s directory, then this process’s directory."
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ]
+    }
+  },
+  {
+    "type": "function",
+    "name": "send_message",
+    "description": "Send the user’s message to a session. Steers active work by default.",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "Exact session ID. Omit to use the focused session."
+        },
+        "text": {
+          "type": "string",
+          "description": "The message to send to the session."
+        },
+        "delivery": {
+          "type": "string",
+          "enum": [
+            "steer",
+            "follow_up"
+          ]
+        }
+      },
+      "required": [
+        "text"
+      ]
+    }
+  },
+  {
+    "type": "function",
+    "name": "read_question",
+    "description": "Read the waiting question in a session with every option numbered. Call it before answer_question.",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "Exact session ID. Omit to use the focused session."
+        }
+      },
+      "required": []
+    }
+  },
+  {
+    "type": "function",
+    "name": "answer_question",
+    "description": "Answer the waiting question with the user's explicit choice. Use option numbers from read_question; use text only for a written answer. For several questions, answer the ones the user answered; the others are skipped. Read back the choice first. Leave destructive confirmations to Felan.",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "Exact session ID. Omit to use the focused session."
+        },
+        "answers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "question": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "choices": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "uniqueItems": true,
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 16384,
+                "description": "Written answer, at most 16384 UTF-8 bytes."
+              }
+            },
+            "required": [
+              "question"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "choices"
+                ]
+              },
+              {
+                "required": [
+                  "text"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "answers"
+      ]
+    }
+  },
+  {
+    "type": "function",
+    "name": "cancel_run",
+    "description": "Cancel the run in an explicitly identified session.",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "Exact session ID; do not guess."
+        }
+      },
+      "required": [
+        "session_id"
+      ]
+    }
+  },
+  {
+    "type": "function",
+    "name": "switch_model",
+    "description": "Change the model for one session, not the global default.",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "Exact session ID. Omit to use the focused session."
+        },
+        "model": {
+          "type": "string",
+          "description": "Model name or provider/model ID."
+        }
+      },
+      "required": [
+        "model"
+      ]
+    }
+  },
+  {
+    "type": "function",
+    "name": "focus_session",
+    "description": "Focus a session for subsequent commands without sending it anything.",
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "Exact session ID; do not guess."
+        }
+      },
+      "required": [
+        "session_id"
+      ]
+    }
+  }
+]

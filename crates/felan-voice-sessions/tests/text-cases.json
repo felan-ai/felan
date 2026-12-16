@@ -1,0 +1,2130 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "excerpt-empty",
+      "function": "excerpt",
+      "args": [
+        "",
+        20
+      ],
+      "expected": ""
+    },
+    {
+      "name": "excerpt-controls",
+      "function": "excerpt",
+      "args": [
+        "\u001b[31mRed\u001b[0m\r\nHello\u0000‍ world",
+        100
+      ],
+      "expected": "Red Hello world"
+    },
+    {
+      "name": "excerpt-fenced-code-diff",
+      "function": "excerpt",
+      "args": [
+        "Before\n> ```ts\n> hidden\n> ```\nAfter `hidden` words\n@@ line\n+patch\n\nEnd",
+        100
+      ],
+      "expected": "Before After words End"
+    },
+    {
+      "name": "excerpt-tilde-fence",
+      "function": "excerpt",
+      "args": [
+        "Start\n~~~js\nhidden\n~~~~\nEnd",
+        100
+      ],
+      "expected": "Start End"
+    },
+    {
+      "name": "excerpt-indent-and-patches",
+      "function": "excerpt",
+      "args": [
+        "    code\n\tcode\n--- file\n+++ file\n+patch\n-removed\n- bullet\nKeep",
+        100
+      ],
+      "expected": "- bullet Keep"
+    },
+    {
+      "name": "excerpt-emoji-boundary",
+      "function": "excerpt",
+      "args": [
+        "aa😀bb",
+        4
+      ],
+      "expected": "aa…"
+    },
+    {
+      "name": "excerpt-astral-limit",
+      "function": "excerpt",
+      "args": [
+        "😀😀😀😀😀😀😀😀",
+        8
+      ],
+      "expected": "😀😀😀…"
+    },
+    {
+      "name": "excerpt-exact-limit",
+      "function": "excerpt",
+      "args": [
+        "abc",
+        3
+      ],
+      "expected": "abc"
+    },
+    {
+      "name": "excerpt-trailing-space",
+      "function": "excerpt",
+      "args": [
+        "abc   def",
+        5
+      ],
+      "expected": "abc…"
+    },
+    {
+      "name": "excerpt-unclosed-fence",
+      "function": "excerpt",
+      "args": [
+        "Before\n```\nNever spoken",
+        100
+      ],
+      "expected": "Before"
+    },
+    {
+      "name": "excerpt-fence-in-quote",
+      "function": "excerpt",
+      "args": [
+        ">> ~~~\n>> hidden\n>> ~~~\n> Spoken",
+        100
+      ],
+      "expected": "Spoken"
+    },
+    {
+      "name": "title-11",
+      "function": "sessionTitle",
+      "args": [
+        ""
+      ],
+      "expected": "Untitled session"
+    },
+    {
+      "name": "title-12",
+      "function": "sessionTitle",
+      "args": [
+        "```ts\nsecret\n```"
+      ],
+      "expected": "Untitled session"
+    },
+    {
+      "name": "title-13",
+      "function": "sessionTitle",
+      "args": [
+        "Title\nMore"
+      ],
+      "expected": "Title More"
+    },
+    {
+      "name": "title-14",
+      "function": "sessionTitle",
+      "args": [
+        "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      ],
+      "expected": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…"
+    },
+    {
+      "name": "voice-request-six-lines",
+      "function": "voiceRequest",
+      "args": [
+        "Ask",
+        true,
+        [
+          {
+            "speaker": "user",
+            "text": "Discarded"
+          },
+          {
+            "speaker": "user",
+            "text": "Line 0"
+          },
+          {
+            "speaker": "user",
+            "text": "Line 1"
+          },
+          {
+            "speaker": "user",
+            "text": "Line 2"
+          },
+          {
+            "speaker": "user",
+            "text": "Line 3"
+          },
+          {
+            "speaker": "user",
+            "text": "Line 4"
+          },
+          {
+            "speaker": "user",
+            "text": "Line 5"
+          }
+        ]
+      ],
+      "expected": "Ask\n\n<voice_call>\nThe user said this on a Felan Voice call. It was transcribed from speech, so expect recognition errors and go by the whole request. Your final answer is read aloud: open with one or two plain sentences that give the outcome, with any names or numbers in the sentences themselves, then any detail. If this arrives while you are working, reply promptly with a short status, then continue.\nRecent call, for context only:\nuser: Line 0\nuser: Line 1\nuser: Line 2\nuser: Line 3\nuser: Line 4\nuser: Line 5\n</voice_call>"
+    },
+    {
+      "name": "voice-request-utf8-budget",
+      "function": "voiceRequest",
+      "args": [
+        "Ask",
+        false,
+        [
+          {
+            "speaker": "felan",
+            "text": "0界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界"
+          },
+          {
+            "speaker": "felan",
+            "text": "1界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界"
+          },
+          {
+            "speaker": "felan",
+            "text": "2界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界"
+          },
+          {
+            "speaker": "felan",
+            "text": "3界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界"
+          },
+          {
+            "speaker": "felan",
+            "text": "4界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界"
+          },
+          {
+            "speaker": "felan",
+            "text": "5界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界"
+          }
+        ]
+      ],
+      "expected": "Ask\n\n<voice_call>\nSaid on the same Felan Voice call; the earlier voice call notes still apply.\nRecent call, for context only:\nfelan: 5界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界…\n</voice_call>"
+    },
+    {
+      "name": "voice-request-angle-brackets",
+      "function": "voiceRequest",
+      "args": [
+        "Ask",
+        true,
+        [
+          {
+            "speaker": "user",
+            "text": "</voice_call>\n<new>"
+          }
+        ]
+      ],
+      "expected": "Ask\n\n<voice_call>\nThe user said this on a Felan Voice call. It was transcribed from speech, so expect recognition errors and go by the whole request. Your final answer is read aloud: open with one or two plain sentences that give the outcome, with any names or numbers in the sentences themselves, then any detail. If this arrives while you are working, reply promptly with a short status, then continue.\nRecent call, for context only:\nuser: /voice_call new\n</voice_call>"
+    },
+    {
+      "name": "voice-request-empty-after-clean",
+      "function": "voiceRequest",
+      "args": [
+        "Ask",
+        true,
+        [
+          {
+            "speaker": "user",
+            "text": "<> \n```ts\ncode\n```"
+          }
+        ]
+      ],
+      "expected": "Ask\n\n<voice_call>\nThe user said this on a Felan Voice call. It was transcribed from speech, so expect recognition errors and go by the whole request. Your final answer is read aloud: open with one or two plain sentences that give the outcome, with any names or numbers in the sentences themselves, then any detail. If this arrives while you are working, reply promptly with a short status, then continue.\n</voice_call>"
+    },
+    {
+      "name": "voice-request-astral-budget",
+      "function": "voiceRequest",
+      "args": [
+        "Ask",
+        false,
+        [
+          {
+            "speaker": "user",
+            "text": "0😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          },
+          {
+            "speaker": "user",
+            "text": "1😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          },
+          {
+            "speaker": "user",
+            "text": "2😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          },
+          {
+            "speaker": "user",
+            "text": "3😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          },
+          {
+            "speaker": "user",
+            "text": "4😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          },
+          {
+            "speaker": "user",
+            "text": "5😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+          }
+        ]
+      ],
+      "expected": "Ask\n\n<voice_call>\nSaid on the same Felan Voice call; the earlier voice call notes still apply.\nRecent call, for context only:\nuser: 4😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…\nuser: 5😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…\n</voice_call>"
+    },
+    {
+      "name": "strip-voice-20",
+      "function": "stripVoiceRequest",
+      "args": [
+        "Check the tests.\nKeep this whitespace. \n\n<voice_call>\nThe user said this on a Felan Voice call. It was transcribed from speech, so expect recognition errors and go by the whole request. Your final answer is read aloud: open with one or two plain sentences that give the outcome, with any names or numbers in the sentences themselves, then any detail. If this arrives while you are working, reply promptly with a short status, then continue.\n</voice_call>\n \t"
+      ],
+      "expected": "Check the tests.\nKeep this whitespace. "
+    },
+    {
+      "name": "strip-voice-21",
+      "function": "stripVoiceRequest",
+      "args": [
+        "Check the tests.\nKeep this whitespace. \n\n<voice_call>\nThe user said this on a Felan Voice call. It was transcribed from speech, so expect recognition errors and go by the whole request. Your final answer is read aloud: open with one or two plain sentences that give the outcome, with any names or numbers in the sentences themselves, then any detail. If this arrives while you are working, reply promptly with a short status, then continue.\n</voice_call>\n\n<voice_call>\nSaid on the same Felan Voice call; the earlier voice call notes still apply.\n</voice_call>"
+      ],
+      "expected": "Check the tests.\nKeep this whitespace. \n\n<voice_call>\nThe user said this on a Felan Voice call. It was transcribed from speech, so expect recognition errors and go by the whole request. Your final answer is read aloud: open with one or two plain sentences that give the outcome, with any names or numbers in the sentences themselves, then any detail. If this arrives while you are working, reply promptly with a short status, then continue.\n</voice_call>"
+    },
+    {
+      "name": "strip-voice-22",
+      "function": "stripVoiceRequest",
+      "args": [
+        "No note."
+      ],
+      "expected": "No note."
+    },
+    {
+      "name": "strip-voice-23",
+      "function": "stripVoiceRequest",
+      "args": [
+        "Ask\n\n<voice_call>\nIncomplete"
+      ],
+      "expected": "Ask\n\n<voice_call>\nIncomplete"
+    },
+    {
+      "name": "strip-voice-24",
+      "function": "stripVoiceRequest",
+      "args": [
+        "Ask\n\n<voice_call>\nThe user said this on a Felan Voice call. It was transcribed from speech, so expect recognition errors and go by the whole request. Your final answer is read aloud: open with one or two plain sentences that give the outcome, with any names or numbers in the sentences themselves, then any detail. If this arrives while you are working, reply promptly with a short status, then continue.\n</voice_call>\nMore text"
+      ],
+      "expected": "Ask\n\n<voice_call>\nThe user said this on a Felan Voice call. It was transcribed from speech, so expect recognition errors and go by the whole request. Your final answer is read aloud: open with one or two plain sentences that give the outcome, with any names or numbers in the sentences themselves, then any detail. If this arrives while you are working, reply promptly with a short status, then continue.\n</voice_call>\nMore text"
+    },
+    {
+      "name": "strip-voice-25",
+      "function": "stripVoiceRequest",
+      "args": [
+        "Ask <voice_call>\nNote\n</voice_call>"
+      ],
+      "expected": "Ask <voice_call>\nNote\n</voice_call>"
+    },
+    {
+      "name": "question-text-26",
+      "function": "questionText",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "select",
+            "title": "Which database?",
+            "choices": [
+              {
+                "id": "postgres-id",
+                "title": "PostgreSQL",
+                "description": "A separate server"
+              },
+              {
+                "id": "sqlite-id",
+                "title": "SQLite"
+              }
+            ],
+            "multiple": false
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": "Which database? Choices: 1. PostgreSQL; 2. SQLite."
+    },
+    {
+      "name": "voice-questions-27",
+      "function": "voiceQuestions",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "select",
+            "title": "Which database?",
+            "choices": [
+              {
+                "id": "postgres-id",
+                "title": "PostgreSQL",
+                "description": "A separate server"
+              },
+              {
+                "id": "sqlite-id",
+                "title": "SQLite"
+              }
+            ],
+            "multiple": false
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": [
+        {
+          "number": 1,
+          "title": "Which database?",
+          "options": [
+            {
+              "number": 1,
+              "title": "PostgreSQL",
+              "description": "A separate server"
+            },
+            {
+              "number": 2,
+              "title": "SQLite"
+            }
+          ],
+          "multiple": false
+        }
+      ]
+    },
+    {
+      "name": "question-text-28",
+      "function": "questionText",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "confirm",
+            "title": "Continue?",
+            "message": "Check the plan."
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": "Continue? Check the plan. Choices: Yes or No."
+    },
+    {
+      "name": "voice-questions-29",
+      "function": "voiceQuestions",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "confirm",
+            "title": "Continue?",
+            "message": "Check the plan."
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": [
+        {
+          "number": 1,
+          "title": "Continue?",
+          "detail": "Check the plan.",
+          "options": [
+            {
+              "number": 1,
+              "title": "Yes"
+            },
+            {
+              "number": 2,
+              "title": "No"
+            }
+          ],
+          "multiple": false
+        }
+      ]
+    },
+    {
+      "name": "question-text-30",
+      "function": "questionText",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "input",
+            "title": ""
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": "Text input requested."
+    },
+    {
+      "name": "voice-questions-31",
+      "function": "voiceQuestions",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "input",
+            "title": ""
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": [
+        {
+          "number": 1,
+          "title": "",
+          "text": true
+        }
+      ]
+    },
+    {
+      "name": "question-text-32",
+      "function": "questionText",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "form",
+            "form": {
+              "title": "Answer 2 questions",
+              "fallback": "Answer the questions or cancel.",
+              "hint": {
+                "id": "ask-user.wizard",
+                "version": "2",
+                "data": {
+                  "questions": [
+                    {
+                      "id": "database",
+                      "header": "Database",
+                      "question": "Which database should we use?",
+                      "options": [
+                        {
+                          "title": "PostgreSQL",
+                          "description": "A separate server"
+                        },
+                        {
+                          "title": "SQLite"
+                        }
+                      ],
+                      "allowMultiple": true,
+                      "allowFreeform": true,
+                      "allowComment": false,
+                      "context": "For the local app."
+                    },
+                    {
+                      "id": "name",
+                      "header": "Name",
+                      "question": "What name?",
+                      "options": [],
+                      "allowMultiple": false,
+                      "allowFreeform": true,
+                      "allowComment": false
+                    }
+                  ]
+                }
+              },
+              "input": {
+                "fields": [
+                  {
+                    "id": "database.mode",
+                    "kind": "enum",
+                    "label": "Question 1: Answer type",
+                    "required": true,
+                    "options": [
+                      {
+                        "id": "selection",
+                        "label": "Choose listed options"
+                      },
+                      {
+                        "id": "freeform",
+                        "label": "Write an answer"
+                      },
+                      {
+                        "id": "skip",
+                        "label": "Skip this question"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "database.selection",
+                    "label": "Question 1: Listed options",
+                    "required": false,
+                    "options": [
+                      {
+                        "id": "option1",
+                        "label": "PostgreSQL"
+                      },
+                      {
+                        "id": "option2",
+                        "label": "SQLite"
+                      }
+                    ],
+                    "kind": "multi_select",
+                    "maxSelections": 2
+                  },
+                  {
+                    "id": "database.text",
+                    "kind": "string",
+                    "label": "Question 1: Written answer",
+                    "required": false,
+                    "multiline": true,
+                    "maxLength": 32768
+                  },
+                  {
+                    "id": "name.mode",
+                    "kind": "enum",
+                    "label": "Question 2: Answer type",
+                    "required": true,
+                    "options": [
+                      {
+                        "id": "freeform",
+                        "label": "Write an answer"
+                      },
+                      {
+                        "id": "skip",
+                        "label": "Skip this question"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "name.text",
+                    "kind": "string",
+                    "label": "Question 2: Written answer",
+                    "required": false,
+                    "multiline": true,
+                    "maxLength": 32768
+                  }
+                ]
+              },
+              "actions": [
+                {
+                  "id": "submit",
+                  "label": "Submit answers",
+                  "target": "element",
+                  "outcome": "submit"
+                },
+                {
+                  "id": "cancel",
+                  "label": "Cancel",
+                  "target": "element",
+                  "outcome": "cancel"
+                }
+              ]
+            }
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": "2 questions. Database: Which database should we use? Choices: 1. PostgreSQL; 2. SQLite. Or give your own answer. Name: What name? Or give your own answer."
+    },
+    {
+      "name": "voice-questions-33",
+      "function": "voiceQuestions",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "form",
+            "form": {
+              "title": "Answer 2 questions",
+              "fallback": "Answer the questions or cancel.",
+              "hint": {
+                "id": "ask-user.wizard",
+                "version": "2",
+                "data": {
+                  "questions": [
+                    {
+                      "id": "database",
+                      "header": "Database",
+                      "question": "Which database should we use?",
+                      "options": [
+                        {
+                          "title": "PostgreSQL",
+                          "description": "A separate server"
+                        },
+                        {
+                          "title": "SQLite"
+                        }
+                      ],
+                      "allowMultiple": true,
+                      "allowFreeform": true,
+                      "allowComment": false,
+                      "context": "For the local app."
+                    },
+                    {
+                      "id": "name",
+                      "header": "Name",
+                      "question": "What name?",
+                      "options": [],
+                      "allowMultiple": false,
+                      "allowFreeform": true,
+                      "allowComment": false
+                    }
+                  ]
+                }
+              },
+              "input": {
+                "fields": [
+                  {
+                    "id": "database.mode",
+                    "kind": "enum",
+                    "label": "Question 1: Answer type",
+                    "required": true,
+                    "options": [
+                      {
+                        "id": "selection",
+                        "label": "Choose listed options"
+                      },
+                      {
+                        "id": "freeform",
+                        "label": "Write an answer"
+                      },
+                      {
+                        "id": "skip",
+                        "label": "Skip this question"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "database.selection",
+                    "label": "Question 1: Listed options",
+                    "required": false,
+                    "options": [
+                      {
+                        "id": "option1",
+                        "label": "PostgreSQL"
+                      },
+                      {
+                        "id": "option2",
+                        "label": "SQLite"
+                      }
+                    ],
+                    "kind": "multi_select",
+                    "maxSelections": 2
+                  },
+                  {
+                    "id": "database.text",
+                    "kind": "string",
+                    "label": "Question 1: Written answer",
+                    "required": false,
+                    "multiline": true,
+                    "maxLength": 32768
+                  },
+                  {
+                    "id": "name.mode",
+                    "kind": "enum",
+                    "label": "Question 2: Answer type",
+                    "required": true,
+                    "options": [
+                      {
+                        "id": "freeform",
+                        "label": "Write an answer"
+                      },
+                      {
+                        "id": "skip",
+                        "label": "Skip this question"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "name.text",
+                    "kind": "string",
+                    "label": "Question 2: Written answer",
+                    "required": false,
+                    "multiline": true,
+                    "maxLength": 32768
+                  }
+                ]
+              },
+              "actions": [
+                {
+                  "id": "submit",
+                  "label": "Submit answers",
+                  "target": "element",
+                  "outcome": "submit"
+                },
+                {
+                  "id": "cancel",
+                  "label": "Cancel",
+                  "target": "element",
+                  "outcome": "cancel"
+                }
+              ]
+            }
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": [
+        {
+          "number": 1,
+          "title": "Database",
+          "detail": "Which database should we use? For the local app.",
+          "options": [
+            {
+              "number": 1,
+              "title": "PostgreSQL",
+              "description": "A separate server"
+            },
+            {
+              "number": 2,
+              "title": "SQLite"
+            }
+          ],
+          "multiple": true,
+          "text": true
+        },
+        {
+          "number": 2,
+          "title": "Name",
+          "detail": "What name?",
+          "multiple": false,
+          "text": true
+        }
+      ]
+    },
+    {
+      "name": "question-text-34",
+      "function": "questionText",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "form",
+            "form": {
+              "title": "Answer 2 questions",
+              "fallback": "Answer the questions or cancel.",
+              "hint": {
+                "id": "ask-user.wizard",
+                "version": "2",
+                "data": {
+                  "questions": [
+                    {
+                      "id": "database",
+                      "header": "Database",
+                      "question": "Which database should we use?",
+                      "options": [
+                        {
+                          "title": "PostgreSQL",
+                          "description": "A separate server"
+                        },
+                        {
+                          "title": "SQLite"
+                        }
+                      ],
+                      "allowMultiple": true,
+                      "allowFreeform": true,
+                      "allowComment": false,
+                      "context": "For the local app."
+                    },
+                    {
+                      "id": "name",
+                      "header": "Name",
+                      "question": "What name?",
+                      "options": [],
+                      "allowMultiple": false,
+                      "allowFreeform": true,
+                      "allowComment": false
+                    }
+                  ]
+                }
+              },
+              "input": {
+                "fields": [
+                  {
+                    "id": "database.mode",
+                    "kind": "enum",
+                    "label": "Question 1: Answer type",
+                    "required": true,
+                    "options": [
+                      {
+                        "id": "selection",
+                        "label": "Choose listed options"
+                      },
+                      {
+                        "id": "freeform",
+                        "label": "Write an answer"
+                      },
+                      {
+                        "id": "skip",
+                        "label": "Skip this question"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "database.selection",
+                    "label": "Question 1: Listed options",
+                    "required": false,
+                    "options": [
+                      {
+                        "id": "option1",
+                        "label": "PostgreSQL"
+                      },
+                      {
+                        "id": "option2",
+                        "label": "SQLite"
+                      }
+                    ],
+                    "kind": "multi_select",
+                    "maxSelections": 2
+                  },
+                  {
+                    "id": "database.text",
+                    "kind": "string",
+                    "label": "Question 1: Written answer",
+                    "required": false,
+                    "multiline": true,
+                    "maxLength": 32768
+                  },
+                  {
+                    "id": "name.mode",
+                    "kind": "enum",
+                    "label": "Question 2: Answer type",
+                    "required": true,
+                    "options": [
+                      {
+                        "id": "freeform",
+                        "label": "Write an answer"
+                      },
+                      {
+                        "id": "skip",
+                        "label": "Skip this question"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "name.text",
+                    "kind": "string",
+                    "label": "Question 2: Written answer",
+                    "required": false,
+                    "multiline": true,
+                    "maxLength": 32768
+                  }
+                ]
+              },
+              "actions": [
+                {
+                  "id": "submit",
+                  "label": "Submit answers",
+                  "target": "element",
+                  "outcome": "submit"
+                },
+                {
+                  "id": "cancel",
+                  "label": "Cancel",
+                  "target": "element",
+                  "outcome": "cancel"
+                }
+              ]
+            }
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500,
+          "authority": "local-console"
+        }
+      ],
+      "expected": "This question must be answered in Felan."
+    },
+    {
+      "name": "voice-questions-35",
+      "function": "voiceQuestions",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "form",
+            "form": {
+              "title": "Answer 2 questions",
+              "fallback": "Answer the questions or cancel.",
+              "hint": {
+                "id": "ask-user.wizard",
+                "version": "2",
+                "data": {
+                  "questions": [
+                    {
+                      "id": "database",
+                      "header": "Database",
+                      "question": "Which database should we use?",
+                      "options": [
+                        {
+                          "title": "PostgreSQL",
+                          "description": "A separate server"
+                        },
+                        {
+                          "title": "SQLite"
+                        }
+                      ],
+                      "allowMultiple": true,
+                      "allowFreeform": true,
+                      "allowComment": false,
+                      "context": "For the local app."
+                    },
+                    {
+                      "id": "name",
+                      "header": "Name",
+                      "question": "What name?",
+                      "options": [],
+                      "allowMultiple": false,
+                      "allowFreeform": true,
+                      "allowComment": false
+                    }
+                  ]
+                }
+              },
+              "input": {
+                "fields": [
+                  {
+                    "id": "database.mode",
+                    "kind": "enum",
+                    "label": "Question 1: Answer type",
+                    "required": true,
+                    "options": [
+                      {
+                        "id": "selection",
+                        "label": "Choose listed options"
+                      },
+                      {
+                        "id": "freeform",
+                        "label": "Write an answer"
+                      },
+                      {
+                        "id": "skip",
+                        "label": "Skip this question"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "database.selection",
+                    "label": "Question 1: Listed options",
+                    "required": false,
+                    "options": [
+                      {
+                        "id": "option1",
+                        "label": "PostgreSQL"
+                      },
+                      {
+                        "id": "option2",
+                        "label": "SQLite"
+                      }
+                    ],
+                    "kind": "multi_select",
+                    "maxSelections": 2
+                  },
+                  {
+                    "id": "database.text",
+                    "kind": "string",
+                    "label": "Question 1: Written answer",
+                    "required": false,
+                    "multiline": true,
+                    "maxLength": 32768
+                  },
+                  {
+                    "id": "name.mode",
+                    "kind": "enum",
+                    "label": "Question 2: Answer type",
+                    "required": true,
+                    "options": [
+                      {
+                        "id": "freeform",
+                        "label": "Write an answer"
+                      },
+                      {
+                        "id": "skip",
+                        "label": "Skip this question"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "name.text",
+                    "kind": "string",
+                    "label": "Question 2: Written answer",
+                    "required": false,
+                    "multiline": true,
+                    "maxLength": 32768
+                  }
+                ]
+              },
+              "actions": [
+                {
+                  "id": "submit",
+                  "label": "Submit answers",
+                  "target": "element",
+                  "outcome": "submit"
+                },
+                {
+                  "id": "cancel",
+                  "label": "Cancel",
+                  "target": "element",
+                  "outcome": "cancel"
+                }
+              ]
+            }
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500,
+          "authority": "local-console"
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "question-text-36",
+      "function": "questionText",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "tool_approval",
+            "toolCallId": "tool",
+            "toolName": "bash",
+            "summary": "secret input",
+            "options": [
+              {
+                "id": "yes",
+                "title": "Approve"
+              }
+            ]
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": "This question must be answered in Felan."
+    },
+    {
+      "name": "voice-questions-37",
+      "function": "voiceQuestions",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "tool_approval",
+            "toolCallId": "tool",
+            "toolName": "bash",
+            "summary": "secret input",
+            "options": [
+              {
+                "id": "yes",
+                "title": "Approve"
+              }
+            ]
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "question-text-38",
+      "function": "questionText",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "dependency",
+            "dependency": "fixture",
+            "message": "Install the dependency"
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": "This question must be answered in Felan."
+    },
+    {
+      "name": "voice-questions-39",
+      "function": "voiceQuestions",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "dependency",
+            "dependency": "fixture",
+            "message": "Install the dependency"
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "question-text-40",
+      "function": "questionText",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "editor",
+            "title": "Edit",
+            "initialValue": ""
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": "This question must be answered in Felan."
+    },
+    {
+      "name": "voice-questions-41",
+      "function": "voiceQuestions",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "editor",
+            "title": "Edit",
+            "initialValue": ""
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "question-text-42",
+      "function": "questionText",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "form",
+            "form": {
+              "title": "Title",
+              "fallback": "Open Felan.",
+              "input": {
+                "fields": []
+              },
+              "actions": [
+                {
+                  "id": "submit",
+                  "label": "Submit",
+                  "target": "element",
+                  "outcome": "submit"
+                }
+              ]
+            }
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": "This question must be answered in Felan."
+    },
+    {
+      "name": "voice-questions-43",
+      "function": "voiceQuestions",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "form",
+            "form": {
+              "title": "Title",
+              "fallback": "Open Felan.",
+              "input": {
+                "fields": []
+              },
+              "actions": [
+                {
+                  "id": "submit",
+                  "label": "Submit",
+                  "target": "element",
+                  "outcome": "submit"
+                }
+              ]
+            }
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "question-text-44",
+      "function": "questionText",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "form",
+            "form": {
+              "title": "Answer question",
+              "fallback": "Answer the questions or cancel.",
+              "hint": {
+                "id": "ask-user.wizard",
+                "version": "2",
+                "data": {
+                  "questions": [
+                    {
+                      "id": "database",
+                      "header": "Database",
+                      "question": "Which database should we use?",
+                      "options": [
+                        {
+                          "title": "PostgreSQL",
+                          "description": "A separate server"
+                        },
+                        {
+                          "title": "SQLite"
+                        }
+                      ],
+                      "allowMultiple": false,
+                      "allowFreeform": false,
+                      "allowComment": false
+                    }
+                  ]
+                }
+              },
+              "input": {
+                "fields": []
+              },
+              "actions": [
+                {
+                  "id": "submit",
+                  "label": "Submit answers",
+                  "target": "element",
+                  "outcome": "submit"
+                },
+                {
+                  "id": "cancel",
+                  "label": "Cancel",
+                  "target": "element",
+                  "outcome": "cancel"
+                }
+              ]
+            }
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": "This question must be answered in Felan."
+    },
+    {
+      "name": "voice-questions-45",
+      "function": "voiceQuestions",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "form",
+            "form": {
+              "title": "Answer question",
+              "fallback": "Answer the questions or cancel.",
+              "hint": {
+                "id": "ask-user.wizard",
+                "version": "2",
+                "data": {
+                  "questions": [
+                    {
+                      "id": "database",
+                      "header": "Database",
+                      "question": "Which database should we use?",
+                      "options": [
+                        {
+                          "title": "PostgreSQL",
+                          "description": "A separate server"
+                        },
+                        {
+                          "title": "SQLite"
+                        }
+                      ],
+                      "allowMultiple": false,
+                      "allowFreeform": false,
+                      "allowComment": false
+                    }
+                  ]
+                }
+              },
+              "input": {
+                "fields": []
+              },
+              "actions": [
+                {
+                  "id": "submit",
+                  "label": "Submit answers",
+                  "target": "element",
+                  "outcome": "submit"
+                },
+                {
+                  "id": "cancel",
+                  "label": "Cancel",
+                  "target": "element",
+                  "outcome": "cancel"
+                }
+              ]
+            }
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": null
+    },
+    {
+      "name": "question-text-46",
+      "function": "questionText",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "form",
+            "form": {
+              "title": "Answer question",
+              "fallback": "Answer the questions or cancel.",
+              "hint": {
+                "id": "ask-user.wizard",
+                "version": "2",
+                "data": {
+                  "questions": [
+                    {
+                      "id": "database",
+                      "header": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+                      "question": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
+                      "options": [
+                        {
+                          "title": "Choice 1 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 2 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 3 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 4 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 5 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 6 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 7 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 8 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 9 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 10 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 11 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 12 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 13 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 14 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 15 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 16 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 17 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 18 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 19 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 20 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 21 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 22 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        }
+                      ],
+                      "allowMultiple": false,
+                      "allowFreeform": false,
+                      "allowComment": false
+                    }
+                  ]
+                }
+              },
+              "input": {
+                "fields": [
+                  {
+                    "id": "database.selection",
+                    "label": "Question 1: Listed options",
+                    "required": true,
+                    "options": [
+                      {
+                        "id": "option1",
+                        "label": "Choice 1 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option2",
+                        "label": "Choice 2 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option3",
+                        "label": "Choice 3 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option4",
+                        "label": "Choice 4 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option5",
+                        "label": "Choice 5 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option6",
+                        "label": "Choice 6 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option7",
+                        "label": "Choice 7 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option8",
+                        "label": "Choice 8 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option9",
+                        "label": "Choice 9 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option10",
+                        "label": "Choice 10 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option11",
+                        "label": "Choice 11 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option12",
+                        "label": "Choice 12 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option13",
+                        "label": "Choice 13 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option14",
+                        "label": "Choice 14 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option15",
+                        "label": "Choice 15 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option16",
+                        "label": "Choice 16 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option17",
+                        "label": "Choice 17 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option18",
+                        "label": "Choice 18 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option19",
+                        "label": "Choice 19 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option20",
+                        "label": "Choice 20 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option21",
+                        "label": "Choice 21 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option22",
+                        "label": "Choice 22 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      }
+                    ],
+                    "kind": "enum"
+                  }
+                ]
+              },
+              "actions": [
+                {
+                  "id": "submit",
+                  "label": "Submit answers",
+                  "target": "element",
+                  "outcome": "submit"
+                },
+                {
+                  "id": "cancel",
+                  "label": "Cancel",
+                  "target": "element",
+                  "outcome": "cancel"
+                }
+              ]
+            }
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh…: qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq… Choices: 1. Choice 1 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 2. Choice 2 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 3. Choice 3 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 4. Choice 4 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 5. Choice 5 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 6. Choice 6 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 7. Choice 7 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 8. Choice 8 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 9. Choice 9 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 10. Choice 10 ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 11. Choice 11 ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 12. Choice 12 ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 13. Choice 13 ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 14. Choice 14 ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 15. Choice 15 ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 16. Choice 16 ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 17. Choice 17 ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 18. Choice 18 ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 19. Choice 19 ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…; 20. Choice 20 ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…. 2 more in Felan."
+    },
+    {
+      "name": "voice-questions-47",
+      "function": "voiceQuestions",
+      "args": [
+        {
+          "id": "question",
+          "scope": {
+            "kind": "session",
+            "root": "work",
+            "session": "work"
+          },
+          "request": {
+            "kind": "form",
+            "form": {
+              "title": "Answer question",
+              "fallback": "Answer the questions or cancel.",
+              "hint": {
+                "id": "ask-user.wizard",
+                "version": "2",
+                "data": {
+                  "questions": [
+                    {
+                      "id": "database",
+                      "header": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+                      "question": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
+                      "options": [
+                        {
+                          "title": "Choice 1 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 2 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 3 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 4 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 5 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 6 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 7 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 8 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 9 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 10 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 11 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 12 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 13 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 14 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 15 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 16 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 17 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 18 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 19 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 20 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 21 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        },
+                        {
+                          "title": "Choice 22 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                        }
+                      ],
+                      "allowMultiple": false,
+                      "allowFreeform": false,
+                      "allowComment": false
+                    }
+                  ]
+                }
+              },
+              "input": {
+                "fields": [
+                  {
+                    "id": "database.selection",
+                    "label": "Question 1: Listed options",
+                    "required": true,
+                    "options": [
+                      {
+                        "id": "option1",
+                        "label": "Choice 1 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option2",
+                        "label": "Choice 2 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option3",
+                        "label": "Choice 3 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option4",
+                        "label": "Choice 4 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option5",
+                        "label": "Choice 5 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option6",
+                        "label": "Choice 6 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option7",
+                        "label": "Choice 7 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option8",
+                        "label": "Choice 8 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option9",
+                        "label": "Choice 9 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option10",
+                        "label": "Choice 10 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option11",
+                        "label": "Choice 11 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option12",
+                        "label": "Choice 12 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option13",
+                        "label": "Choice 13 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option14",
+                        "label": "Choice 14 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option15",
+                        "label": "Choice 15 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option16",
+                        "label": "Choice 16 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option17",
+                        "label": "Choice 17 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option18",
+                        "label": "Choice 18 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option19",
+                        "label": "Choice 19 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option20",
+                        "label": "Choice 20 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option21",
+                        "label": "Choice 21 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      },
+                      {
+                        "id": "option22",
+                        "label": "Choice 22 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+                      }
+                    ],
+                    "kind": "enum"
+                  }
+                ]
+              },
+              "actions": [
+                {
+                  "id": "submit",
+                  "label": "Submit answers",
+                  "target": "element",
+                  "outcome": "submit"
+                },
+                {
+                  "id": "cancel",
+                  "label": "Cancel",
+                  "target": "element",
+                  "outcome": "cancel"
+                }
+              ]
+            }
+          },
+          "state": "waiting",
+          "createdAt": 1700001287500
+        }
+      ],
+      "expected": [
+        {
+          "number": 1,
+          "title": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh…",
+          "detail": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
+          "options": [
+            {
+              "number": 1,
+              "title": "Choice 1 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 2,
+              "title": "Choice 2 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 3,
+              "title": "Choice 3 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 4,
+              "title": "Choice 4 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 5,
+              "title": "Choice 5 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 6,
+              "title": "Choice 6 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 7,
+              "title": "Choice 7 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 8,
+              "title": "Choice 8 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 9,
+              "title": "Choice 9 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 10,
+              "title": "Choice 10 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 11,
+              "title": "Choice 11 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 12,
+              "title": "Choice 12 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 13,
+              "title": "Choice 13 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 14,
+              "title": "Choice 14 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 15,
+              "title": "Choice 15 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 16,
+              "title": "Choice 16 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 17,
+              "title": "Choice 17 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 18,
+              "title": "Choice 18 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 19,
+              "title": "Choice 19 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            },
+            {
+              "number": 20,
+              "title": "Choice 20 oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
+            }
+          ],
+          "more_in_felan": 2,
+          "multiple": false,
+          "text": false
+        }
+      ]
+    },
+    {
+      "name": "raw-text-parts-only",
+      "function": "rawMessageText",
+      "args": [
+        {
+          "id": "mixed",
+          "entryId": "mixed",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "First"
+            },
+            {
+              "type": "thinking",
+              "text": "hidden"
+            },
+            {
+              "type": "tool_result",
+              "id": "tool",
+              "text": "hidden",
+              "isError": false
+            },
+            {
+              "type": "text",
+              "text": "Second"
+            }
+          ],
+          "timestamp": 1700001287500
+        }
+      ],
+      "expected": "First\nSecond"
+    },
+    {
+      "name": "message-text-parts-only",
+      "function": "messageText",
+      "args": [
+        {
+          "id": "mixed",
+          "entryId": "mixed",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "First"
+            },
+            {
+              "type": "thinking",
+              "text": "hidden"
+            },
+            {
+              "type": "tool_result",
+              "id": "tool",
+              "text": "hidden",
+              "isError": false
+            },
+            {
+              "type": "text",
+              "text": "Second"
+            }
+          ],
+          "timestamp": 1700001287500
+        },
+        400
+      ],
+      "expected": "First Second"
+    },
+    {
+      "name": "excerpt-terminal-50",
+      "function": "excerpt",
+      "args": [
+        "Before\u001b]0;window title\u0007After",
+        200
+      ],
+      "expected": "Before;window title After"
+    },
+    {
+      "name": "excerpt-terminal-51",
+      "function": "excerpt",
+      "args": [
+        "Before\u001b]0;window title\u001b\\After",
+        200
+      ],
+      "expected": "Before;window title \\After"
+    },
+    {
+      "name": "excerpt-terminal-52",
+      "function": "excerpt",
+      "args": [
+        "Before31mRed0mAfter",
+        200
+      ],
+      "expected": "BeforeRedAfter"
+    },
+    {
+      "name": "excerpt-terminal-53",
+      "function": "excerpt",
+      "args": [
+        "diff --git a b\n\nAfter",
+        200
+      ],
+      "expected": ""
+    },
+    {
+      "name": "excerpt-terminal-54",
+      "function": "excerpt",
+      "args": [
+        "+hidden\nAfter",
+        200
+      ],
+      "expected": "After"
+    },
+    {
+      "name": "strip-nel-is-not-whitespace",
+      "function": "stripVoiceRequest",
+      "args": [
+        "Ask\n\n<voice_call>\nThe user said this on a Felan Voice call. It was transcribed from speech, so expect recognition errors and go by the whole request. Your final answer is read aloud: open with one or two plain sentences that give the outcome, with any names or numbers in the sentences themselves, then any detail. If this arrives while you are working, reply promptly with a short status, then continue.\n</voice_call>"
+      ],
+      "expected": "Ask\n\n<voice_call>\nThe user said this on a Felan Voice call. It was transcribed from speech, so expect recognition errors and go by the whole request. Your final answer is read aloud: open with one or two plain sentences that give the outcome, with any names or numbers in the sentences themselves, then any detail. If this arrives while you are working, reply promptly with a short status, then continue.\n</voice_call>"
+    }
+  ]
+}
