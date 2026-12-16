@@ -1,0 +1,43 @@
+[package]
+name = "felan-voice-media"
+description = "Native voice audio, key monitoring and helper process drivers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+migration = []
+
+[dependencies]
+felan-voice-protocol = { path = "../felan-voice-protocol" }
+felan-json.workspace = true
+felan-protocol.workspace = true
+anyhow = "1.0.104"
+async-trait.workspace = true
+bytes = "1.12.2"
+cpal = "=0.18.2"
+crossbeam-queue = "=0.3.14"
+opus = "=0.4.0"
+rand.workspace = true
+rtc = { version = "=0.21.1", default-features = false }
+rubato = { version = "=5.1.0", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+sonora = { version = "=0.2.0", default-features = false }
+tokio = { workspace = true, features = ["io-std", "io-util", "macros", "rt-multi-thread", "sync", "time", "process"] }
+webrtc = "=0.21.1"
+futures.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["CFDate", "CFDictionary", "CFMachPort", "CFNumber", "CFRunLoop", "CFString"] }
+objc2-core-graphics = { version = "=0.3.2", default-features = false, features = ["CGEvent", "CGEventTypes"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
