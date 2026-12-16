@@ -820,6 +820,62 @@ fn label_date(timestamp: u64) -> Option<LabelDate> {
 }
 
 #[test]
+fn open_tracks_ordinary_and_secret_dialogs_until_disposal() {
+    let themes = Rc::new(
+        bundled_client_themes(ThemeOptions {
+            mode: TerminalColorMode::Ansi256,
+            attributes: true,
+        })
+        .unwrap(),
+    );
+    let mut fixture = Fixture::new(100, "felan-dark", themes, 40);
+    assert!(!fixture.dialogs.open());
+    let ordinary = fixture
+        .dialogs
+        .input(
+            &mut fixture.tui,
+            "Ordinary",
+            "",
+            DialogOptions::default(),
+            Box::new(|_| {}),
+        )
+        .unwrap();
+    assert!(fixture.dialogs.open());
+    assert!(!fixture.dialogs.secret_input_active());
+    let secret = fixture
+        .dialogs
+        .input(
+            &mut fixture.tui,
+            "Secret",
+            "",
+            DialogOptions {
+                secret: true,
+                ..Default::default()
+            },
+            Box::new(|_| {}),
+        )
+        .unwrap();
+    assert!(fixture.dialogs.open());
+    assert!(fixture.dialogs.secret_input_active());
+    fixture.dialogs.cancel(&mut fixture.tui, ordinary);
+    assert!(fixture.dialogs.open());
+    fixture.dialogs.cancel(&mut fixture.tui, secret);
+    assert!(!fixture.dialogs.open());
+    fixture
+        .dialogs
+        .input(
+            &mut fixture.tui,
+            "Pending",
+            "",
+            DialogOptions::default(),
+            Box::new(|_| {}),
+        )
+        .unwrap();
+    fixture.dialogs.dispose(&mut fixture.tui);
+    assert!(!fixture.dialogs.open());
+}
+
+#[test]
 fn recorded_ui() {
     let inputs = felan_json::parse(INPUTS).unwrap();
     let themes = Rc::new(

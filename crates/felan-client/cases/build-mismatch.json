@@ -1,0 +1,204 @@
+[
+  {
+    "name": "exact installed build",
+    "mismatch": {
+      "daemonVersion": "0.10.1",
+      "expectedDaemonVersion": "0.10.0",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "installed": {
+      "daemonVersion": "0.10.1",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": true
+  },
+  {
+    "name": "different daemon version",
+    "mismatch": {
+      "daemonVersion": "0.10.0",
+      "expectedDaemonVersion": "0.10.0",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "installed": {
+      "daemonVersion": "0.10.1",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": false
+  },
+  {
+    "name": "different managerPackage",
+    "mismatch": {
+      "daemonVersion": "0.10.1",
+      "expectedDaemonVersion": "0.10.0",
+      "composition": {
+        "managerPackage": "@other/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "installed": {
+      "daemonVersion": "0.10.1",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": false
+  },
+  {
+    "name": "different managerVersion",
+    "mismatch": {
+      "daemonVersion": "0.10.1",
+      "expectedDaemonVersion": "0.10.0",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.4.9",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "installed": {
+      "daemonVersion": "0.10.1",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": false
+  },
+  {
+    "name": "different providerDigest",
+    "mismatch": {
+      "daemonVersion": "0.10.1",
+      "expectedDaemonVersion": "0.10.0",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "installed": {
+      "daemonVersion": "0.10.1",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": false
+  },
+  {
+    "name": "different configDigest",
+    "mismatch": {
+      "daemonVersion": "0.10.1",
+      "expectedDaemonVersion": "0.10.0",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      }
+    },
+    "installed": {
+      "daemonVersion": "0.10.1",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": true
+  },
+  {
+    "name": "missing running composition",
+    "mismatch": {
+      "daemonVersion": "0.10.1",
+      "expectedDaemonVersion": "0.10.0"
+    },
+    "installed": {
+      "daemonVersion": "0.10.1",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": false
+  },
+  {
+    "name": "active daemon work is allowed",
+    "mismatch": {
+      "daemonVersion": "0.10.1",
+      "expectedDaemonVersion": "0.10.0",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "activeWork": 12
+    },
+    "installed": {
+      "daemonVersion": "0.10.1",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": true
+  },
+  {
+    "name": "loaded expectation does not affect the decision",
+    "mismatch": {
+      "daemonVersion": "0.10.1",
+      "expectedDaemonVersion": "unrelated",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "installed": {
+      "daemonVersion": "0.10.1",
+      "composition": {
+        "managerPackage": "@felan-ai/felan",
+        "managerVersion": "0.5.0",
+        "providerDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "configDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    "expected": true
+  }
+]

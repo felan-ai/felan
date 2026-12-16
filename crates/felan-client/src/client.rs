@@ -88,6 +88,25 @@ pub struct DaemonBuildMismatch {
     pub active_work: Option<u64>,
 }
 
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledClientBuild {
+    pub daemon_version: String,
+    pub composition: HostComposition,
+}
+
+pub fn daemon_matches_installed_build(
+    mismatch: &DaemonBuildMismatch,
+    installed: &InstalledClientBuild,
+) -> bool {
+    mismatch.daemon_version == installed.daemon_version
+        && mismatch.composition.as_ref().is_some_and(|running| {
+            running.manager_package == installed.composition.manager_package
+                && running.manager_version == installed.composition.manager_version
+                && running.provider_digest == installed.composition.provider_digest
+        })
+}
+
 pub struct SessionClientOptions {
     pub target: DaemonTarget,
     pub client_version: String,

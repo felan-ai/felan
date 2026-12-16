@@ -1,9 +1,10 @@
 use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,
-    future::{pending, poll_fn},
+    future::{Future, pending, poll_fn},
     io,
     path::PathBuf,
+    pin::Pin,
     rc::Rc,
     sync::{Arc, RwLock},
     task::Poll,
@@ -12,8 +13,8 @@ use std::{
 
 use felan_client::{
     ConnectionStatus, ControlOperation, DaemonRecovery, Error, SessionClient,
-    diagnostics::ClientDiagnosticsLog, format_host_blocked, host_blocked_rejection,
-    wait_for_daemon_stop, watch_daemon_build_mismatch,
+    daemon_matches_installed_build, diagnostics::ClientDiagnosticsLog, format_host_blocked,
+    host_blocked_rejection, wait_for_daemon_stop, watch_daemon_build_mismatch,
 };
 use felan_protocol::{ControlResponseOutcome, DaemonIdentity, HostMode, Operation};
 use felan_tui_core::{terminal_colors::TerminalColors, terminal_image::get_terminal_color_mode};
@@ -43,6 +44,15 @@ mod terminal_updates;
 use terminal_updates::{TitleSync, watch_colors};
 
 const BUILD_RECOVERY: &str = "Run /restart to apply the new build.";
+const RELAUNCH_WAIT: &str = "The daemon now runs the installed build. Felan Code restarts to load it once the editor is empty and no dialog is open.";
+
+pub type InstalledBuildProbe =
+    Rc<dyn Fn() -> Pin<Box<dyn Future<Output = Option<felan_client::InstalledClientBuild>>>>>;
+
+pub enum TerminalRelaunch {
+    ClientOnly,
+    ReplaceDaemon(DaemonIdentity),
+}
 
 use crate::{
     commands::{CommandContext, DaemonAction, Outcome},
@@ -66,6 +76,7 @@ pub struct TerminalOptions {
     pub config_root: Option<PathBuf>,
     pub presentation: Value,
     pub verbose: bool,
+    pub installed_build: Option<InstalledBuildProbe>,
 }
 
 #[derive(Default)]
@@ -73,7 +84,7 @@ pub struct TerminalExit {
     pub session: Option<String>,
     pub draft: String,
     pub cwd: String,
-    pub relaunch: Option<DaemonIdentity>,
+    pub relaunch: Option<TerminalRelaunch>,
 }
 
 pub async fn run_daemon_terminal(
@@ -237,6 +248,7 @@ async fn run(
                 forms,
                 options.initial_message,
                 options.verbose,
+                options.installed_build,
                 &view_dirty,
             )
             .await;
@@ -253,7 +265,7 @@ async fn run(
 
 async fn finish(
     context: &CommandContext,
-    relaunch: std::result::Result<Option<DaemonIdentity>, String>,
+    relaunch: std::result::Result<Option<TerminalRelaunch>, String>,
 ) -> std::result::Result<TerminalExit, String> {
     let screen = &context.screen;
     let controller = &screen.controller;
@@ -303,6 +315,7 @@ enum Event {
     Submitted(String, Submission, Result<Outcome>),
     QueueRestored(Result<Arc<Value>>),
     Lifecycle(Result<Option<DaemonIdentity>>, bool),
+    BuildMismatch(String, bool),
     Colors(Box<TerminalColors>),
     Appearance(Appearance),
     AgentsClosed,
@@ -331,8 +344,9 @@ async fn event_loop(
     mut forms: mpsc::UnboundedReceiver<crate::interactions::FormRequest>,
     initial_message: Option<String>,
     verbose: bool,
+    installed_build: Option<InstalledBuildProbe>,
     view_dirty: &Cell<bool>,
-) -> std::result::Result<Option<DaemonIdentity>, String> {
+) -> std::result::Result<Option<TerminalRelaunch>, String> {
     let mut int = signal(SignalKind::interrupt()).map_err(|err| err.to_string())?;
     let mut term = signal(SignalKind::terminate()).map_err(|err| err.to_string())?;
     let mut hup = signal(SignalKind::hangup()).map_err(|err| err.to_string())?;
@@ -367,6 +381,7 @@ async fn event_loop(
     let mut restore = QueueRestore::Idle;
     let mut interrupts = 0;
     let mut startup_running = true;
+    let mut relaunch_deadline = None;
     let mut open_element = None::<Rc<crate::panels::ActiveElement>>;
     let mut seen_elements = BTreeMap::<(String, String), Option<u64>>::new();
     let executions = crate::agents::ExecutionRecords::default();
@@ -381,12 +396,28 @@ async fn event_loop(
     let mut herdr_reports = crate::herdr::ExecutionReports::default();
     tokio::task::spawn_local({
         let context = context.clone();
+        let events = events.clone();
         async move {
             let controller = &context.screen.controller;
             tokio::select! {
                 () = context.signal.cancelled() => (),
                 () = watch_daemon_build_mismatch(&controller.client, BUILD_RECOVERY, |message| {
-                    controller.announce(message, NoteLevel::Warning);
+                    let mismatch = controller.client.build_mismatch();
+                    let probe = installed_build.clone();
+                    let events = events.clone();
+                    let stopped = context.signal.clone();
+                    let message = message.to_owned();
+                    tokio::task::spawn_local(async move {
+                        let stale = async {
+                            if let (Some(probe), Some(mismatch)) = (probe, mismatch) {
+                                probe().await.is_some_and(|build| daemon_matches_installed_build(&mismatch, &build))
+                            } else { false }
+                        };
+                        tokio::select! {
+                            () = stopped.cancelled() => (),
+                            stale = stale => { let _ = events.send(Event::BuildMismatch(message, stale)); }
+                        }
+                    });
                 }) => (),
             }
         }
@@ -435,6 +466,13 @@ async fn event_loop(
             _=term.recv()=>break,
             _=hup.recv()=>break,
             _=context.signal.cancelled()=>break,
+            ()=wait_for(relaunch_deadline)=>{
+                if relaunch_idle(screen, context.setup.busy(), interactions.busy()) {
+                    controller.set_notice("Restarting Felan Code to load the new build…");
+                    return Ok(Some(TerminalRelaunch::ClientOnly));
+                }
+                relaunch_deadline=Some(Instant::now()+Duration::from_secs(1));
+            }
             ()=wait_for(dialogue_deadline)=>{
                 let due:Vec<DialogId>=timers.iter().filter(|(_,when)|**when<=Instant::now()).map(|(id,_)|*id).collect();
                 for id in due {timers.remove(&id);local.dialogs.borrow_mut().timeout(&mut local.tui.borrow_mut(),id);}
@@ -446,6 +484,18 @@ async fn event_loop(
             Some(form)=forms.recv()=>handle_form_request(local.clone(),controller.clone(),form),
             Some(event)=incoming.recv()=>{
                 match event {
+                    Event::BuildMismatch(message,stale)=>{
+                        if relaunch_deadline.is_none() {
+                            if !stale { controller.announce(message,NoteLevel::Warning); }
+                            else if relaunch_idle(screen,context.setup.busy(),interactions.busy()) {
+                                controller.set_notice("Restarting Felan Code to load the new build…");
+                                return Ok(Some(TerminalRelaunch::ClientOnly));
+                            } else {
+                                controller.announce(RELAUNCH_WAIT,NoteLevel::Warning);
+                                relaunch_deadline=Some(Instant::now()+Duration::from_secs(1));
+                            }
+                        }
+                    }
                     Event::Startup(result)=>{
                         redraw=true;
                         startup_running=false;
@@ -510,7 +560,7 @@ async fn event_loop(
                             Err(error)=>controller.set_notice(error.message),
                         }
                     }
-                    Event::Lifecycle(result,stop)=>{submission=false;match result{Ok(Some(identity))=>return Ok(Some(identity)),Ok(None) if stop=>break,Ok(None)=>(),Err(error)=>controller.set_notice(error.message)}},
+                    Event::Lifecycle(result,stop)=>{submission=false;match result{Ok(Some(identity))=>return Ok(Some(TerminalRelaunch::ReplaceDaemon(identity))),Ok(None) if stop=>break,Ok(None)=>(),Err(error)=>controller.set_notice(error.message)}},
                     Event::Colors(colors)=>{redraw=true;context.themes.borrow_mut().set_terminal_colors(*colors);let _=screen.apply_preferences(context.preferences.borrow().values());}
                     Event::Appearance(appearance)=>{redraw=true;context.appearance.set(appearance);context.themes.borrow_mut().set_appearance(appearance);let _=screen.apply_preferences(context.preferences.borrow().values());}
                 }
@@ -748,6 +798,24 @@ async fn event_loop(
         }
     }
     Ok(None)
+}
+
+fn relaunch_idle(screen: &DaemonTuiScreen, setup_busy: bool, interaction_busy: bool) -> bool {
+    client_relaunch_idle(
+        &screen.draft(),
+        screen.dialogs.dialogs.borrow().open(),
+        setup_busy,
+        interaction_busy,
+    )
+}
+
+fn client_relaunch_idle(
+    draft: &str,
+    dialogs_open: bool,
+    setup_busy: bool,
+    interaction_busy: bool,
+) -> bool {
+    draft.is_empty() && !dialogs_open && !setup_busy && !interaction_busy
 }
 
 fn submit_task(
@@ -1080,7 +1148,23 @@ impl Terminal for ThemedTerminal {
 mod tests {
     use felan_client::{DaemonBuildMismatch, format_daemon_build_mismatch};
 
-    use super::{BUILD_RECOVERY, incompatible_restart_message};
+    use super::{BUILD_RECOVERY, client_relaunch_idle, incompatible_restart_message};
+
+    #[test]
+    fn client_relaunch_waits_for_drafts_dialogs_setup_and_interactions() {
+        for draft in ["", "draft", " ", "[paste #1]"] {
+            for dialogs in [false, true] {
+                for setup in [false, true] {
+                    for interaction in [false, true] {
+                        assert_eq!(
+                            client_relaunch_idle(draft, dialogs, setup, interaction),
+                            draft.is_empty() && !dialogs && !setup && !interaction
+                        );
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn build_mismatch_suggests_restart() {

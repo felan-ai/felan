@@ -1,5 +1,6 @@
 mod acp;
 mod application;
+mod build_identity;
 mod cli;
 mod config;
 mod daemon;
@@ -14,18 +15,25 @@ pub use cli::{AcpOptions, HeadlessOptions, Mode, TuiOptions};
 pub const DAEMON_ENTRY_ARG: &str = "--internal-daemon";
 
 pub async fn run_cli(args: &[String]) -> u8 {
-    let result = match cli::parse(args) {
-        Ok(cli::Invocation::Print(line)) => {
-            println!("{line}");
-            Ok(0)
+    let result = if args
+        .first()
+        .is_some_and(|arg| arg == build_identity::ENTRY_ARG)
+    {
+        build_identity::print(args)
+    } else {
+        match cli::parse(args) {
+            Ok(cli::Invocation::Print(line)) => {
+                println!("{line}");
+                Ok(0)
+            }
+            Ok(cli::Invocation::Headless(options)) => headless::run(options).await,
+            Ok(cli::Invocation::Tui(options)) => run_tui(options).await,
+            Ok(cli::Invocation::Acp(options)) => run_acp(options).await,
+            Ok(cli::Invocation::Daemon(options)) => daemon::run(options).await,
+            Ok(cli::Invocation::Savings(options)) => savings::run(options).await,
+            Ok(cli::Invocation::Update(options)) => update::run(options),
+            Err(error) => Err(error),
         }
-        Ok(cli::Invocation::Headless(options)) => headless::run(options).await,
-        Ok(cli::Invocation::Tui(options)) => run_tui(options).await,
-        Ok(cli::Invocation::Acp(options)) => run_acp(options).await,
-        Ok(cli::Invocation::Daemon(options)) => daemon::run(options).await,
-        Ok(cli::Invocation::Savings(options)) => savings::run(options).await,
-        Ok(cli::Invocation::Update(options)) => update::run(options),
-        Err(error) => Err(error),
     };
     match result {
         Ok(code) => code,

@@ -6,6 +6,24 @@ For daemon and client tests, use a fresh, owner-only directory below `/tmp`. Put
 
 The TUI, ACP serving and ACP login entry points return errors until their crates are wired in. The development build refuses to reinstall the linked checkout. Update checks and installation are offline stubs. The release packaging task must choose how to identify the installed distribution, check releases, and upgrade the executable through the manager that installed it.
 
+## Installed build identity
+
+The TUI captures its executable path before an upgrade can replace that file. On a build mismatch it runs that path with `--internal-client-build` and the serialized isolated or trial target. The child prints `InstalledClientBuild` as JSON without starting a daemon or loading credentials. A five-second deadline, a 16 KiB output limit and protocol validation bound the probe. A missing executable, failed read or invalid response keeps the daemon restart warning.
+
+The probe takes the packaged host configuration and the identities of the providers that the build serves itself from `felan-daemon-bin` (`default_host`, `provider_identities`), so there is one copy of each. An unknown provider fails the probe rather than causing a relaunch.
+
+The daemon version, manager package/version and provider digest decide whether only the client is stale. Configuration digest differences do not. Client-only relaunch resumes the session and cwd and removes `FELAN_RESTART_DAEMON`. Explicit `/restart` still passes the daemon identity to replace.
+
+Check the terminal scenarios with two client builds that implement the internal probe and differ in a build identity field:
+
+```sh
+export FELAN_COMPARE_SLOT=7
+node migration/tools/tui-compare/scenarios/v19.mjs --client-old /tmp/old/felan --client-new /tmp/new/felan
+node migration/tools/tui-compare/scenarios/v19.mjs --original-only
+```
+
+The runner stages isolated installations and keeps the original's references in memory. Its automatic scratch-binary patch is only usable when the reported identity changes. Optimized builds can embed version strings as machine-code immediates, so the runner rejects a patch that does not change the probe's output. Supply two separately compiled builds in that case.
+
 ## Record
 
 Run this from the checkout root with Node 22.23.4 and the existing TypeScript build. Do not install dependencies or rebuild TypeScript. The recorder calls the original parser with launch callbacks that never start a client or daemon. It reads a savings fixture it creates under `/tmp` and removes the fixture on exit.

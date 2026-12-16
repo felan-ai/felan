@@ -154,6 +154,10 @@ impl TuiDialogs {
         self.secret_count != 0
     }
 
+    pub fn open(&self) -> bool {
+        !self.active.is_empty()
+    }
+
     pub fn subscribe(&mut self, listener: Box<dyn Fn(bool)>) -> u64 {
         let id = self.id().0;
         self.listeners.insert(id, listener);

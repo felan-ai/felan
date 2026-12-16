@@ -4,6 +4,10 @@
 
 ## Connect and attach
 
+`daemon_matches_installed_build` compares a reported mismatch with `InstalledClientBuild`. It requires running composition metadata and compares daemon version, manager package/version and provider digest. It ignores configuration digest and active work. A terminal may relaunch only after its installed-build probe succeeds and its local editor, dialogs, setup and interactions permit it.
+
+The separate decision recorder writes `cases/build-mismatch.json`, not the shared recordings directory. To regenerate it, remove that one generated case file and run `FELAN_COMPARE_SLOT=7 node crates/felan-client/record-build-mismatch.mjs` with Node 22 and the built original. Check it with `/opt/homebrew/bin/cargo nextest run --locked -p felan-client -E 'test(installed_build_decisions_match_original)'`. Never hand-edit its expected values.
+
 Build a `DaemonTarget::isolated` or use `application::client_daemon_target` to derive the namespace and store roots from `--daemon-runtime`. The target must be inside an owner-only fixture under `/tmp`. The client does not resolve production targets or open the production daemon's socket.
 
 Construct `SessionClientOptions` with the target, client version and protocol `ClientKind`. Create the client inside a Tokio runtime, then call `connect`. Pass `options.expected` to pin a daemon identity or `options.launch` to start an absent daemon. Automatic reconnect never starts a daemon. `attach` takes a session ID and `AttachOptions`, then binds the client to the daemon snapshot and subsequent updates. Use `detach` to release one binding or `close` to release the connection.

@@ -52,6 +52,22 @@ impl<C: felan_extension::Extension, A: felan_extension::Extension> felan_extensi
 type Factory = fn(&Builtins) -> Box<dyn felan_extension::Extension>;
 #[cfg(unix)]
 const DEFAULT_HOST: &str = include_str!("host.json");
+
+/// The host configuration this build starts with when the user has none.
+pub fn default_host() -> &'static str {
+    DEFAULT_HOST
+}
+
+/// The providers this build serves itself, each with the identity it reports for it. A client that asks which
+/// build is installed computes the daemon's provider digest from these and the host configuration.
+pub fn provider_identities() -> [(&'static str, &'static str); 4] {
+    [
+        (platform::SPEC, platform::IDENTITY),
+        (browser_authorization::SPEC, browser_authorization::IDENTITY),
+        (mcp_callback::SPEC, mcp_callback::IDENTITY),
+        (memory::SPEC, memory::IDENTITY),
+    ]
+}
 #[cfg(unix)]
 const EXTENSIONS: &[(&str, Factory)] = &[
     ("@felan-ai/ext-ask-user", |_| {

@@ -413,6 +413,10 @@ pub struct TerminalInteractions {
 }
 
 impl TerminalInteractions {
+    pub fn busy(&self) -> bool {
+        self.active.is_some()
+    }
+
     pub fn reconcile(
         &mut self,
         pending: &[Value],
