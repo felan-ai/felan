@@ -39,6 +39,333 @@ fn kind(t: &str) -> Schema {
 }
 
 def!(
+    VOICE_DISPLAY_TEXT,
+    kind("string"),
+    min_length = Some(1),
+    max_length = Some(256),
+    max_bytes = Some(256),
+    pattern = DIAGNOSTIC_TEXT.pattern.clone()
+);
+def!(
+    VOICE_MODEL,
+    object! {
+        required "provider": ID,
+        required "id": ID,
+        required "label": VOICE_DISPLAY_TEXT,
+        required "login": VOICE_DISPLAY_TEXT,
+        required "billing": VOICE_BILLING,
+        required "available": CONFIG_VALUES_IMAGE_AUTO_RESIZE,
+        optional "reason": DIAGNOSTIC_TEXT,
+        required "voices": VOICE_IDS,
+        optional "defaultVoice": ID,
+    },
+    additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    VOICE_BILLING,
+    Schema::default(),
+    choices = Some(vec![json!("plan"), json!("api")])
+);
+def!(
+    VOICE_IDS,
+    kind("array"),
+    items = Some(Arc::clone(&ID)),
+    max_items = Some(32)
+);
+def!(
+    HOST_VOICE_MODELS,
+    object! { required "models": VOICE_MODELS },
+    additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    VOICE_MODELS,
+    kind("array"),
+    items = Some(Arc::clone(&VOICE_MODEL)),
+    max_items = Some(32)
+);
+def!(
+    VOICE_TOOL,
+    object! {
+        required "type": VOICE_TOOL_TYPE,
+        required "name": VOICE_TOOL_NAME,
+        required "description": VOICE_DESCRIPTION,
+        required "parameters": VOICE_TOOL_PARAMETERS,
+    },
+    additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    VOICE_TOOL_TYPE,
+    kind("string"),
+    literal = Some(json!("function"))
+);
+def!(
+    VOICE_TOOL_NAME,
+    kind("string"),
+    pattern = Some("^[A-Za-z0-9_-]{1,64}$".into())
+);
+def!(
+    VOICE_DESCRIPTION,
+    kind("string"),
+    min_length = Some(0),
+    max_length = Some(4096),
+    max_bytes = Some(4096)
+);
+def!(
+    VOICE_TOOL_PARAMETERS,
+    kind("object"),
+    additional_properties = Some(Extra::Schema(Arc::clone(&JSON_VALUE))),
+    max_encoded_bytes = Some(limits::STRUCTURED_BYTES)
+);
+def!(
+    VOICE_INITIAL_ITEM,
+    object! {
+        required "role": VOICE_ROLE,
+        required "text": VOICE_INITIAL_TEXT,
+    },
+    additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    VOICE_ROLE,
+    Schema::default(),
+    choices = Some(vec![json!("user"), json!("assistant")])
+);
+def!(
+    VOICE_INITIAL_TEXT,
+    kind("string"),
+    min_length = Some(1),
+    max_length = Some(2048),
+    max_bytes = Some(2048)
+);
+def!(
+    VOICE_INITIAL_ITEMS,
+    kind("array"),
+    items = Some(Arc::clone(&VOICE_INITIAL_ITEM)),
+    max_items = Some(48)
+);
+def!(
+    HOST_VOICE_CONNECT_PARAMS,
+    object! {
+        required "provider": ID,
+        required "model": ID,
+        required "offer": VOICE_SDP,
+        required "instructions": VOICE_ROUTER_TEXT,
+        optional "voice": ID,
+        optional "initialItems": VOICE_INITIAL_ITEMS,
+    },
+    additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    VOICE_SDP,
+    kind("string"),
+    min_length = Some(1),
+    max_length = Some(65536),
+    max_bytes = Some(65536)
+);
+def!(
+    HOST_VOICE_CONNECT_RESULT,
+    object! { required "answer": VOICE_SDP },
+    additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    VOICE_ROUTER_TEXT,
+    kind("string"),
+    min_length = Some(0),
+    max_length = Some(16384),
+    max_bytes = Some(16384)
+);
+def!(
+    VOICE_CALL_ID,
+    kind("string"),
+    min_length = Some(1),
+    max_length = Some(256),
+    max_bytes = Some(256),
+    pattern = Some("^[^\\s\u{0000}-\u{001f}\u{007f}-\u{009f}]+$".into())
+);
+def!(
+    VOICE_MESSAGE_TYPE,
+    kind("string"),
+    literal = Some(json!("message"))
+);
+def!(
+    VOICE_CALL_TYPE,
+    kind("string"),
+    literal = Some(json!("function_call"))
+);
+def!(
+    VOICE_OUTPUT_TYPE,
+    kind("string"),
+    literal = Some(json!("function_call_output"))
+);
+def!(
+    VOICE_ROUTER_MESSAGE,
+    object! {
+        required "type": VOICE_MESSAGE_TYPE,
+        required "text": VOICE_ROUTER_TEXT,
+        required "role": VOICE_ROLE,
+    },
+    additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    VOICE_ROUTER_CALL,
+    object! {
+        required "type": VOICE_CALL_TYPE,
+        required "callId": VOICE_CALL_ID,
+        required "name": VOICE_TOOL_NAME,
+        required "arguments": VOICE_ROUTER_TEXT,
+    },
+    additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    VOICE_ROUTER_OUTPUT,
+    object! {
+        required "type": VOICE_OUTPUT_TYPE,
+        required "callId": VOICE_CALL_ID,
+        required "output": VOICE_ROUTER_TEXT,
+    },
+    additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    VOICE_ROUTER_ITEM,
+    union![VOICE_ROUTER_MESSAGE, VOICE_ROUTER_CALL, VOICE_ROUTER_OUTPUT]
+);
+def!(
+    HOST_VOICE_ROUTE_PARAMS,
+    object! {
+        required "provider": ID,
+        required "instructions": VOICE_ROUTE_INSTRUCTIONS,
+        required "tools": VOICE_TOOLS,
+        required "input": VOICE_ROUTER_INPUT,
+    },
+    additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    VOICE_ROUTE_INSTRUCTIONS,
+    kind("string"),
+    min_length = Some(0),
+    max_length = Some(32768),
+    max_bytes = Some(32768)
+);
+def!(
+    VOICE_TOOLS,
+    kind("array"),
+    items = Some(Arc::clone(&VOICE_TOOL)),
+    max_items = Some(32)
+);
+def!(
+    VOICE_ROUTER_INPUT,
+    kind("array"),
+    items = Some(Arc::clone(&VOICE_ROUTER_ITEM)),
+    min_items = Some(1),
+    max_items = Some(64)
+);
+def!(
+    VOICE_ROUTER_RESULT_MESSAGE,
+    object! {
+        required "type": VOICE_MESSAGE_TYPE,
+        required "text": VOICE_ROUTER_TEXT,
+    },
+    additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    VOICE_ROUTER_RESULT_ITEM,
+    union![VOICE_ROUTER_RESULT_MESSAGE, VOICE_ROUTER_CALL]
+);
+def!(
+    VOICE_ROUTER_RESULT_ITEMS,
+    kind("array"),
+    items = Some(Arc::clone(&VOICE_ROUTER_RESULT_ITEM)),
+    max_items = Some(16)
+);
+def!(
+    HOST_VOICE_ROUTE_RESULT,
+    object! { required "output": VOICE_ROUTER_RESULT_ITEMS },
+    additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    VOICE_CONFIG,
+    object! {
+        optional "model": VOICE_MODEL_REFERENCE,
+        optional "voice": ID,
+        optional "key": VOICE_KEY,
+        optional "updates": VOICE_UPDATES,
+        optional "language": VOICE_LANGUAGE,
+    },
+    additional_properties = Some(Extra::Flag(false))
+);
+def!(
+    VOICE_MODEL_REFERENCE,
+    kind("string"),
+    min_length = Some(3),
+    max_length = Some(257),
+    max_bytes = Some(257),
+    pattern = Some("^[^/\\s\u{0000}-\u{001f}\u{007f}-\u{009f}]+/[^/\\s\u{0000}-\u{001f}\u{007f}-\u{009f}]+(?:/[^/\\s\u{0000}-\u{001f}\u{007f}-\u{009f}]+)*$".into())
+);
+def!(
+    VOICE_KEY,
+    kind("string"),
+    min_length = Some(0),
+    max_length = Some(32),
+    max_bytes = Some(32)
+);
+def!(
+    VOICE_UPDATES,
+    Schema::default(),
+    choices = Some(vec![json!("immediate"), json!("after-you-speak")])
+);
+def!(
+    VOICE_LANGUAGE,
+    Schema::default(),
+    choices = Some(
+        crate::VoiceLanguage::ALL
+            .iter()
+            .map(|language| json!(language.as_str()))
+            .collect()
+    )
+);
+def!(
+    CLIENT_ENVELOPE_HOST_VOICE_MODELS,
+    object! {
+        required "v": CONTROL_RESPONSE_CONTROL,
+        required "id": ID,
+        required "op": CLIENT_ENVELOPE_HOST_VOICE_MODELS_OP,
+        required "params": PARAMS_HOST_STATUS,
+    }
+);
+def!(
+    CLIENT_ENVELOPE_HOST_VOICE_CONNECT,
+    object! {
+        required "v": CONTROL_RESPONSE_CONTROL,
+        required "id": REMOTE_COMMAND_ROW_ID,
+        required "op": CLIENT_ENVELOPE_HOST_VOICE_CONNECT_OP,
+        required "params": HOST_VOICE_CONNECT_PARAMS,
+    }
+);
+def!(
+    CLIENT_ENVELOPE_HOST_VOICE_ROUTE,
+    object! {
+        required "v": CONTROL_RESPONSE_CONTROL,
+        required "id": ID,
+        required "op": CLIENT_ENVELOPE_HOST_VOICE_ROUTE_OP,
+        required "params": HOST_VOICE_ROUTE_PARAMS,
+    }
+);
+def!(
+    CLIENT_ENVELOPE_HOST_VOICE_MODELS_OP,
+    kind("string"),
+    literal = Some(json!("host.voice.models"))
+);
+def!(
+    CLIENT_ENVELOPE_HOST_VOICE_CONNECT_OP,
+    kind("string"),
+    literal = Some(json!("host.voice.connect"))
+);
+def!(
+    CLIENT_ENVELOPE_HOST_VOICE_ROUTE_OP,
+    kind("string"),
+    literal = Some(json!("host.voice.route"))
+);
+
+def!(
     ID,
     kind("string"),
     min_length = Some(1),
@@ -240,6 +567,9 @@ def!(
         CLIENT_ENVELOPE_HOST_SETUP_OPEN_LINK,
         CLIENT_ENVELOPE_HOST_OPEN_INTERACTION,
         CLIENT_ENVELOPE_HOST_SUBSCRIPTIONS,
+        CLIENT_ENVELOPE_HOST_VOICE_MODELS,
+        CLIENT_ENVELOPE_HOST_VOICE_CONNECT,
+        CLIENT_ENVELOPE_HOST_VOICE_ROUTE,
         CLIENT_ENVELOPE_SESSION_RELOAD,
         CLIENT_ENVELOPE_PROCESSES_LIST,
         CLIENT_ENVELOPE_PROCESSES_READ,
@@ -302,6 +632,7 @@ def!(
         optional "defaultModel": ID,
         optional "defaultThinking": THINKING,
         optional "classifierModel": ID,
+        optional "voice": VOICE_CONFIG,
         optional "builtinExtensions": CONFIG_VALUES_BUILTIN_EXTENSIONS,
     },
     additional_properties = Some(Extra::Flag(false))
@@ -5197,6 +5528,9 @@ def!(
         PARAMS_HOST_STATUS,
         PARAMS_HOST_STATUS,
         HOST_SUBSCRIPTIONS,
+        HOST_VOICE_MODELS,
+        HOST_VOICE_CONNECT_RESULT,
+        HOST_VOICE_ROUTE_RESULT,
         RESULT_PROCESSES_READ,
         RESULT_PROCESSES_WRITE,
         PARAMS_HOST_STATUS,
@@ -5934,6 +6268,22 @@ pub fn schema_by_name(name: &str) -> Option<&'static Schema> {
         "ResultSchemas.host.setup.open_link" => &PARAMS_HOST_STATUS,
         "OperationSchemas.host.subscriptions" => &PARAMS_HOST_STATUS,
         "ResultSchemas.host.subscriptions" => &HOST_SUBSCRIPTIONS,
+        "VoiceModelSchema" => &VOICE_MODEL,
+        "HostVoiceModelsSchema" => &HOST_VOICE_MODELS,
+        "VoiceToolSchema" => &VOICE_TOOL,
+        "VoiceInitialItemSchema" => &VOICE_INITIAL_ITEM,
+        "HostVoiceConnectParamsSchema" => &HOST_VOICE_CONNECT_PARAMS,
+        "HostVoiceConnectResultSchema" => &HOST_VOICE_CONNECT_RESULT,
+        "VoiceRouterItemSchema" => &VOICE_ROUTER_ITEM,
+        "HostVoiceRouteParamsSchema" => &HOST_VOICE_ROUTE_PARAMS,
+        "HostVoiceRouteResultSchema" => &HOST_VOICE_ROUTE_RESULT,
+        "VoiceConfigSchema" => &VOICE_CONFIG,
+        "OperationSchemas.host.voice.models" => &PARAMS_HOST_STATUS,
+        "ResultSchemas.host.voice.models" => &HOST_VOICE_MODELS,
+        "OperationSchemas.host.voice.connect" => &HOST_VOICE_CONNECT_PARAMS,
+        "ResultSchemas.host.voice.connect" => &HOST_VOICE_CONNECT_RESULT,
+        "OperationSchemas.host.voice.route" => &HOST_VOICE_ROUTE_PARAMS,
+        "ResultSchemas.host.voice.route" => &HOST_VOICE_ROUTE_RESULT,
         "OperationSchemas.processes.list" => &PARAMS_PROCESSES_LIST,
         "ResultSchemas.processes.list" => &PROCESS_PAGE,
         "OperationSchemas.processes.read" => &PARAMS_PROCESSES_READ,

@@ -287,5 +287,26 @@ fn protocol_v1() {
     }
     println!("{total} cases, {passed_total} passed, {failed_total} failed, skips {skips:?}");
     assert_eq!(failed_total, 0);
-    assert!(total >= 21510);
+    assert!(total >= 22099);
+}
+
+#[test]
+fn catalog_and_voice_languages_match_contract() {
+    let contract = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contract/protocol-v1");
+    let constants =
+        felan_json::parse(&fs::read_to_string(contract.join("constants.json")).unwrap()).unwrap();
+    let catalog = constants["OPERATION_CATALOG"].as_object().unwrap();
+    assert_eq!(felan_protocol::Operation::ALL.len(), catalog.len());
+    for (operation, expected) in catalog {
+        let typed = felan_protocol::Operation::from_wire(operation).unwrap();
+        assert_eq!(typed.as_str(), operation);
+        let definition = felan_protocol::operation_definition(operation).unwrap();
+        assert_eq!(definition.scope, expected["scope"], "{operation}");
+        assert_eq!(definition.mutation, expected["mutation"], "{operation}");
+        assert_eq!(definition.storage, expected["storage"], "{operation}");
+    }
+    assert_eq!(
+        json!(felan_protocol::VOICE_LANGUAGES),
+        constants["VOICE_LANGUAGES"]
+    );
 }

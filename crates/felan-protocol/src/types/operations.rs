@@ -230,6 +230,12 @@ pub struct ConfigValues {
         deserialize_with = "present",
         skip_serializing_if = "Option::is_none"
     )]
+    pub voice: Option<VoiceConfig>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub builtin_extensions: Option<ConfigValuesBuiltinExtensions>,
 }
 
@@ -472,7 +478,7 @@ pub struct SubscriptionUsageWindow {
     pub reset_at: Option<String>,
 }
 
-strings!(Operation { Hello="hello",HostStatus="host.status",RemoteStatus="remote.status",RemoteConfigure="remote.configure",SessionsList="sessions.list",SessionsCreate="sessions.create",Attach="attach",Detach="detach",Close="close",Prompt="prompt",Steer="steer",FollowUp="follow_up",Cancel="cancel",SetModel="set_model",SetThinking="set_thinking",Compact="compact",Fork="fork",CommandInvoke="command.invoke",InteractionAnswer="interaction.answer",SessionRename="session.rename",UiAction="ui.action",SessionRemote="session.remote",SessionTree="session.tree",SessionBranchSelect="session.branch.select",SessionEntryLabel="session.entry.label",SessionClone="session.clone",SessionImport="session.import",SessionExport="session.export",SessionDelete="session.delete",SessionHistory="session.history",QueueUpdate="queue.update",QueueClear="queue.clear",ShellExecute="shell.execute",ConfigGet="config.get",ConfigSet="config.set",SessionReload="session.reload",HostSetupCatalog="host.setup.catalog",HostSetupStatus="host.setup.status",HostSetupStart="host.setup.start",HostSetupRead="host.setup.read",HostSetupAnswer="host.setup.answer",HostSetupCancel="host.setup.cancel",HostOpenInteraction="host.open_interaction",HostSetupOpenLink="host.setup.open_link",HostSubscriptions="host.subscriptions",ProcessesList="processes.list",ProcessesRead="processes.read",ProcessesWrite="processes.write",ProcessesStop="processes.stop",HostStop="host.stop",ExecutionsList="executions.list",ExecutionsRead="executions.read",ExecutionsSteer="executions.steer",ExecutionsCancel="executions.cancel",HostRestart="host.restart",HostLogs="host.logs" });
+strings!(Operation { Hello="hello",HostStatus="host.status",RemoteStatus="remote.status",RemoteConfigure="remote.configure",SessionsList="sessions.list",SessionsCreate="sessions.create",Attach="attach",Detach="detach",Close="close",Prompt="prompt",Steer="steer",FollowUp="follow_up",Cancel="cancel",SetModel="set_model",SetThinking="set_thinking",Compact="compact",Fork="fork",CommandInvoke="command.invoke",InteractionAnswer="interaction.answer",SessionRename="session.rename",UiAction="ui.action",SessionRemote="session.remote",SessionTree="session.tree",SessionBranchSelect="session.branch.select",SessionEntryLabel="session.entry.label",SessionClone="session.clone",SessionImport="session.import",SessionExport="session.export",SessionDelete="session.delete",SessionHistory="session.history",QueueUpdate="queue.update",QueueClear="queue.clear",ShellExecute="shell.execute",ConfigGet="config.get",ConfigSet="config.set",SessionReload="session.reload",HostSetupCatalog="host.setup.catalog",HostSetupStatus="host.setup.status",HostSetupStart="host.setup.start",HostSetupRead="host.setup.read",HostSetupAnswer="host.setup.answer",HostSetupCancel="host.setup.cancel",HostOpenInteraction="host.open_interaction",HostSetupOpenLink="host.setup.open_link",HostSubscriptions="host.subscriptions",HostVoiceModels="host.voice.models",HostVoiceConnect="host.voice.connect",HostVoiceRoute="host.voice.route",ProcessesList="processes.list",ProcessesRead="processes.read",ProcessesWrite="processes.write",ProcessesStop="processes.stop",HostStop="host.stop",ExecutionsList="executions.list",ExecutionsRead="executions.read",ExecutionsSteer="executions.steer",ExecutionsCancel="executions.cancel",HostRestart="host.restart",HostLogs="host.logs" });
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1735,6 +1741,17 @@ operation!(
 );
 operation!(HostRestart, HostRestartParams, HostRestartResult);
 operation!(HostLogs, HostLogsParams, HostLogsResult);
+operation!(
+    HostVoiceModels,
+    HostVoiceModelsParams,
+    HostVoiceModelsResult
+);
+operation!(
+    HostVoiceConnect,
+    HostVoiceConnectParams,
+    HostVoiceConnectResult
+);
+operation!(HostVoiceRoute, HostVoiceRouteParams, HostVoiceRouteResult);
 pub type RejectedResponse = ResponseRejected;
 
 pub type HostStatusParams = EmptyObject;

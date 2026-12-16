@@ -168,6 +168,11 @@ pub fn parse_client_envelope(value: &Value) -> Result<Value> {
         }
         _ => {}
     }
+    if (v["op"] == "config.set" && p["scope"] != "global" && p["values"].get("voice").is_some())
+        || (v["op"] == "sessions.create" && p["config"].get("voice").is_some())
+    {
+        return Err(invalid("Voice uses global configuration"));
+    }
     Ok(v)
 }
 pub fn parse_operation_result(op: &str, value: &Value) -> Result<Value> {

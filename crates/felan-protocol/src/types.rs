@@ -31,3 +31,5 @@ mod transport;
 pub use transport::*;
 mod ui;
 pub use ui::*;
+mod voice;
+pub use voice::*;

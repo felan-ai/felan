@@ -58,6 +58,9 @@ pub enum ClientEnvelope {
     HostSetupOpenLink(Box<ClientEnvelopeHostSetupOpenLink>),
     HostOpenInteraction(Box<ClientEnvelopeHostOpenInteraction>),
     HostSubscriptions(Box<ClientEnvelopeHostSubscriptions>),
+    HostVoiceModels(Box<ClientEnvelopeHostVoiceModels>),
+    HostVoiceConnect(Box<ClientEnvelopeHostVoiceConnect>),
+    HostVoiceRoute(Box<ClientEnvelopeHostVoiceRoute>),
     SessionReload(Box<ClientEnvelopeSessionReload>),
     ProcessesList(Box<ClientEnvelopeProcessesList>),
     ProcessesRead(Box<ClientEnvelopeProcessesRead>),
@@ -276,6 +279,12 @@ pub type ClientEnvelopeHostOpenInteraction =
 
 pub type ClientEnvelopeHostSubscriptions =
     HostRequest<literal::HostSubscriptions, HostStatusParams>;
+
+pub type ClientEnvelopeHostVoiceModels =
+    HostRequest<literal::HostVoiceModels, HostVoiceModelsParams>;
+pub type ClientEnvelopeHostVoiceConnect =
+    HostRequest<literal::HostVoiceConnect, HostVoiceConnectParams>;
+pub type ClientEnvelopeHostVoiceRoute = HostRequest<literal::HostVoiceRoute, HostVoiceRouteParams>;
 
 pub type ClientEnvelopeSessionReload = ScopedRequest<literal::SessionReload, HostStatusParams>;
 

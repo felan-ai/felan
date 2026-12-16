@@ -184,6 +184,8 @@ pub fn operation_definition(op: &str) -> Option<OperationDefinition> {
         "host.open_interaction" => ("host", true, "durable"),
         "host.setup.open_link" => ("host", true, "durable"),
         "host.subscriptions" => ("host", false, "none"),
+        "host.voice.models" | "host.voice.route" => ("host", false, "none"),
+        "host.voice.connect" => ("host", true, "none"),
         "processes.list" => ("session", false, "none"),
         "processes.read" => ("session", false, "none"),
         "processes.write" => ("session", true, "durable"),
