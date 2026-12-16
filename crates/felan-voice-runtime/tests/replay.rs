@@ -23,6 +23,19 @@ fn outcome<T: serde::Serialize>(result: Result<T, felan_voice_runtime::VoiceErro
         Err(error) => json!({"error":error.0}),
     }
 }
+/// The cases are recorded on macOS, where `/tmp` is a link into `/private`. Elsewhere the original
+/// resolves the same paths without that prefix.
+fn recorded(value: &Value) -> Value {
+    if cfg!(target_os = "macos") {
+        return value.clone();
+    }
+    felan_json::parse(
+        &felan_json::to_string(value)
+            .replace("/private/tmp/", "/tmp/")
+            .replace("/private$ROOT", "$ROOT"),
+    )
+    .unwrap()
+}
 fn normalize(value: Value, root: &Path) -> Value {
     felan_json::parse(
         &felan_json::to_string(&value)
@@ -90,7 +103,7 @@ fn recorded_endpoint_and_focus() {
             }
             _ => continue,
         };
-        assert_eq!(actual, case["expected"], "{}", case["name"]);
+        assert_eq!(actual, recorded(&case["expected"]), "{}", case["name"]);
         matched += 1;
     }
     assert_eq!(matched, 32);
@@ -141,7 +154,7 @@ fn recorded_directory_security() {
             )),
             root.path(),
         );
-        assert_eq!(actual, case["expected"], "{mode}");
+        assert_eq!(actual, recorded(&case["expected"]), "{mode}");
         matched += 1;
     }
     assert_eq!(matched, 9);
@@ -200,7 +213,7 @@ fn recorded_ownership() {
         } else {
             actual
         };
-        assert_eq!(actual, case["expected"], "{mode}");
+        assert_eq!(actual, recorded(&case["expected"]), "{mode}");
         matched += 1;
     }
     assert_eq!(matched, 9);
