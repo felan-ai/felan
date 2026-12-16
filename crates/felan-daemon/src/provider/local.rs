@@ -308,11 +308,23 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
                 Default::default(),
             )))
         });
+        let auth = Arc::new(
+            self.models
+                .get()
+                .cloned()
+                .map(Ok)
+                .unwrap_or_else(|| self.load_models(&request.agent_dir, true, false))?,
+        );
+        let voice = Some(Arc::new(crate::host_voice::LocalHostVoice::new(
+            request.models.clone(),
+            auth,
+        )) as Arc<dyn crate::host_voice::HostVoice>);
         Ok(HostServices {
             request,
             configuration,
             setup,
             subscriptions,
+            voice,
             prepare_root: self.host_ports.get("prepareRoot").cloned(),
         })
     }

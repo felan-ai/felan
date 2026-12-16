@@ -1,0 +1,214 @@
+[
+  {
+    "method": "set",
+    "scope": "global",
+    "values": {
+      "voice": {
+        "model": "openai-codex/gpt-live-1.1-codex",
+        "voice": "cove",
+        "key": "f8",
+        "updates": "immediate",
+        "language": "en"
+      }
+    },
+    "result": {},
+    "settings": {
+      "voice": {
+        "model": "openai-codex/gpt-live-1.1-codex",
+        "voice": "cove",
+        "key": "f8",
+        "updates": "immediate",
+        "language": "en"
+      }
+    }
+  },
+  {
+    "method": "set",
+    "scope": "global",
+    "values": {
+      "skillCommands": false
+    },
+    "result": {},
+    "settings": {
+      "voice": {
+        "model": "openai-codex/gpt-live-1.1-codex",
+        "voice": "cove",
+        "key": "f8",
+        "updates": "immediate",
+        "language": "en"
+      },
+      "enableSkillCommands": false
+    }
+  },
+  {
+    "method": "get",
+    "scope": "global",
+    "result": {
+      "writable": true,
+      "voice": {
+        "model": "openai-codex/gpt-live-1.1-codex",
+        "voice": "cove",
+        "key": "f8",
+        "updates": "immediate",
+        "language": "en"
+      }
+    },
+    "settings": {
+      "voice": {
+        "model": "openai-codex/gpt-live-1.1-codex",
+        "voice": "cove",
+        "key": "f8",
+        "updates": "immediate",
+        "language": "en"
+      },
+      "enableSkillCommands": false
+    }
+  },
+  {
+    "method": "get",
+    "scope": "project",
+    "result": {
+      "writable": false,
+      "voice": {
+        "model": "openai-codex/gpt-live-1.1-codex",
+        "voice": "cove",
+        "key": "f8",
+        "updates": "immediate",
+        "language": "en"
+      }
+    },
+    "settings": {
+      "voice": {
+        "model": "openai-codex/gpt-live-1.1-codex",
+        "voice": "cove",
+        "key": "f8",
+        "updates": "immediate",
+        "language": "en"
+      },
+      "enableSkillCommands": false
+    }
+  },
+  {
+    "method": "get",
+    "scope": "session",
+    "result": {
+      "writable": false,
+      "voice": {
+        "model": "openai-codex/gpt-live-1.1-codex",
+        "voice": "cove",
+        "key": "f8",
+        "updates": "immediate",
+        "language": "en"
+      }
+    },
+    "settings": {
+      "voice": {
+        "model": "openai-codex/gpt-live-1.1-codex",
+        "voice": "cove",
+        "key": "f8",
+        "updates": "immediate",
+        "language": "en"
+      },
+      "enableSkillCommands": false
+    }
+  },
+  {
+    "method": "set",
+    "scope": "global",
+    "values": {
+      "voice": {
+        "voice": "marin",
+        "updates": "after-you-speak",
+        "language": "fr"
+      }
+    },
+    "result": {},
+    "settings": {
+      "voice": {
+        "voice": "marin",
+        "updates": "after-you-speak",
+        "language": "fr"
+      },
+      "enableSkillCommands": false
+    }
+  },
+  {
+    "method": "get",
+    "scope": "global",
+    "result": {
+      "writable": true,
+      "voice": {
+        "voice": "marin",
+        "updates": "after-you-speak",
+        "language": "fr"
+      }
+    },
+    "settings": {
+      "voice": {
+        "voice": "marin",
+        "updates": "after-you-speak",
+        "language": "fr"
+      },
+      "enableSkillCommands": false
+    }
+  },
+  {
+    "method": "prepare",
+    "scope": "session",
+    "values": {
+      "voice": {
+        "key": "f8"
+      }
+    },
+    "result": {
+      "error": "Voice uses global configuration."
+    },
+    "settings": {
+      "voice": {
+        "voice": "marin",
+        "updates": "after-you-speak",
+        "language": "fr"
+      },
+      "enableSkillCommands": false
+    }
+  },
+  {
+    "method": "set",
+    "scope": "project",
+    "values": {
+      "voice": {}
+    },
+    "result": {
+      "error": "Voice uses global configuration."
+    },
+    "settings": {
+      "voice": {
+        "voice": "marin",
+        "updates": "after-you-speak",
+        "language": "fr"
+      },
+      "enableSkillCommands": false
+    }
+  },
+  {
+    "method": "set",
+    "scope": "global",
+    "values": {
+      "voice": {}
+    },
+    "result": {},
+    "settings": {
+      "enableSkillCommands": false
+    }
+  },
+  {
+    "method": "get",
+    "scope": "global",
+    "result": {
+      "writable": true
+    },
+    "settings": {
+      "enableSkillCommands": false
+    }
+  }
+]

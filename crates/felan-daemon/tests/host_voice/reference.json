@@ -1,0 +1,4445 @@
+{
+  "token": "header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+  "cases": [
+    {
+      "name": "signed-in",
+      "op": "models",
+      "params": null,
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "models": [
+            {
+              "provider": "openai-codex",
+              "id": "gpt-live-1.1-codex",
+              "label": "GPT-Live",
+              "login": "Codex · ChatGPT login",
+              "billing": "plan",
+              "available": true,
+              "voices": [
+                "juniper",
+                "maple",
+                "spruce",
+                "ember",
+                "vale",
+                "breeze",
+                "arbor",
+                "sol",
+                "cove",
+                "marin",
+                "aube",
+                "bubbie",
+                "haetsal",
+                "hanul",
+                "himari",
+                "leher",
+                "miko",
+                "neer",
+                "porto",
+                "rindo",
+                "rio",
+                "rivage",
+                "selva",
+                "sonna",
+                "tinta",
+                "viola"
+              ],
+              "defaultVoice": "cove"
+            }
+          ]
+        }
+      },
+      "observed": {}
+    },
+    {
+      "name": "signed-out",
+      "op": "models",
+      "subscription": false,
+      "params": null,
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "models": [
+            {
+              "provider": "openai-codex",
+              "id": "gpt-live-1.1-codex",
+              "label": "GPT-Live",
+              "login": "Codex · ChatGPT login",
+              "billing": "plan",
+              "available": false,
+              "reason": "Sign in to OpenAI Codex with /login to use GPT-Live.",
+              "voices": [
+                "juniper",
+                "maple",
+                "spruce",
+                "ember",
+                "vale",
+                "breeze",
+                "arbor",
+                "sol",
+                "cove",
+                "marin",
+                "aube",
+                "bubbie",
+                "haetsal",
+                "hanul",
+                "himari",
+                "leher",
+                "miko",
+                "neer",
+                "porto",
+                "rindo",
+                "rio",
+                "rivage",
+                "selva",
+                "sonna",
+                "tinta",
+                "viola"
+              ],
+              "defaultVoice": "cove"
+            }
+          ]
+        }
+      },
+      "observed": {}
+    },
+    {
+      "name": "availability-cancelled",
+      "op": "models",
+      "cancel": true,
+      "params": null,
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live availability check was cancelled."
+      },
+      "observed": {}
+    },
+    {
+      "name": "connect-default",
+      "op": "connect",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "answer": "v=0\r\ns=answer\r\n"
+        }
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "connect-voice-history",
+      "op": "connect",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly.",
+        "voice": "cove",
+        "initialItems": [
+          {
+            "role": "user",
+            "text": "First"
+          },
+          {
+            "role": "assistant",
+            "text": "Second"
+          }
+        ]
+      },
+      "headers": {
+        "x-provider": "forwarded",
+        "Authorization": "stale",
+        "originator": "stale",
+        "OpenAI-Alpha": "stale",
+        "ChatGPT-Account-Id": "stale",
+        "content-type": "text/plain"
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "answer": "v=0\r\ns=answer\r\n"
+        }
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan",
+            "x-provider": "forwarded"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "audio": {
+                "output": {
+                  "voice": "cove"
+                }
+              },
+              "initial_items": [
+                {
+                  "type": "message",
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "input_text",
+                      "text": "First"
+                    }
+                  ]
+                },
+                {
+                  "type": "message",
+                  "role": "assistant",
+                  "content": [
+                    {
+                      "type": "output_text",
+                      "text": "Second"
+                    }
+                  ]
+                }
+              ],
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "connect-empty-history",
+      "op": "connect",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly.",
+        "initialItems": []
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "answer": "v=0\r\ns=answer\r\n"
+        }
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "unknown-provider",
+      "op": "connect",
+      "params": {
+        "provider": "openai",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "Unknown voice model"
+      },
+      "observed": {}
+    },
+    {
+      "name": "unknown-model",
+      "op": "connect",
+      "params": {
+        "provider": "openai-codex",
+        "model": "other",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "Unknown voice model"
+      },
+      "observed": {}
+    },
+    {
+      "name": "unknown-voice",
+      "op": "connect",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly.",
+        "voice": "alloy"
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "Unknown GPT-Live voice."
+      },
+      "observed": {}
+    },
+    {
+      "name": "auth-missing",
+      "op": "connect",
+      "auth": "missing",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "Sign in to OpenAI Codex with /login to use GPT-Live."
+      },
+      "observed": {}
+    },
+    {
+      "name": "auth-invalid",
+      "op": "connect",
+      "auth": "invalid",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "Sign in to OpenAI Codex with /login to use GPT-Live."
+      },
+      "observed": {}
+    },
+    {
+      "name": "auth-error",
+      "op": "connect",
+      "auth": "error",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "Sign in to OpenAI Codex with /login to use GPT-Live."
+      },
+      "observed": {}
+    },
+    {
+      "name": "auth-blank-account",
+      "op": "connect",
+      "auth": "blank-account",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "Sign in to OpenAI Codex with /login to use GPT-Live."
+      },
+      "observed": {}
+    },
+    {
+      "name": "auth-extra-parts",
+      "op": "connect",
+      "auth": "extra-parts",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "Sign in to OpenAI Codex with /login to use GPT-Live."
+      },
+      "observed": {}
+    },
+    {
+      "name": "connect-cancelled",
+      "op": "connect",
+      "cancel": true,
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live call was cancelled."
+      },
+      "observed": {}
+    },
+    {
+      "name": "connect-transport-error",
+      "op": "connect",
+      "transportError": true,
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live call failed."
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "connect-body-cancelled",
+      "op": "connect",
+      "cancelDuringBody": true,
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live call was cancelled."
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "connect-auth-timeout",
+      "op": "connect",
+      "authTimeout": true,
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live call timed out."
+      },
+      "observed": {}
+    },
+    {
+      "name": "http-200",
+      "op": "connect",
+      "status": 200,
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live call failed (HTTP 200)."
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "http-307",
+      "op": "connect",
+      "status": 307,
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live call failed (HTTP 307)."
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "http-401",
+      "op": "connect",
+      "status": 401,
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "Your Codex login expired. Run /login."
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "http-403",
+      "op": "connect",
+      "status": 403,
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live access was denied (HTTP 403)."
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "http-429",
+      "op": "connect",
+      "status": 429,
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live is rate limited. Try again shortly."
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "http-500",
+      "op": "connect",
+      "status": 500,
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live call failed (HTTP 500)."
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "answer-bad",
+      "op": "connect",
+      "body": "bad",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live returned an invalid answer"
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "answer-token",
+      "op": "connect",
+      "body": "token",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live returned an invalid answer"
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "answer-invalid-utf8",
+      "op": "connect",
+      "body": "invalid-utf8",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live returned an invalid answer"
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "answer-bom",
+      "op": "connect",
+      "body": "bom",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live returned an invalid answer"
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "answer-exact",
+      "op": "connect",
+      "body": "exact",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "answer": "v=0\néééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+        }
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "answer-oversized",
+      "op": "connect",
+      "body": "oversized",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live returned an invalid answer"
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "answer-declared-oversized",
+      "op": "connect",
+      "body": "declared-oversized",
+      "params": {
+        "provider": "openai-codex",
+        "model": "gpt-live-1.1-codex",
+        "offer": "v=0\r\ns=offer\r\n",
+        "instructions": "Speak clearly."
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "GPT-Live returned an invalid answer"
+      },
+      "observed": {
+        "request": {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "authorization": "Bearer header.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoic3ludGhldGljLWFjY291bnQifX0.signature",
+            "chatgpt-account-id": "synthetic-account",
+            "content-type": "application/json",
+            "openai-alpha": "quicksilver=v2",
+            "originator": "felan"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak clearly.",
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "route-message",
+      "op": "route",
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "output": [
+            {
+              "type": "message",
+              "text": "A project is active."
+            }
+          ]
+        }
+      },
+      "observed": {
+        "completion": {
+          "model": {
+            "id": "gpt-6.1-sol",
+            "provider": "openai-codex",
+            "api": "openai-codex-responses"
+          },
+          "context": {
+            "systemPrompt": "Find the session.",
+            "tools": [
+              {
+                "name": "list_sessions",
+                "description": "List sessions.",
+                "parameters": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "Which session?",
+                "timestamp": 0
+              }
+            ]
+          },
+          "options": {
+            "reasoning": "low",
+            "maxTokens": 1024
+          }
+        }
+      }
+    },
+    {
+      "name": "route-provider",
+      "op": "route",
+      "params": {
+        "provider": "openai",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "Unknown voice provider"
+      },
+      "observed": {}
+    },
+    {
+      "name": "route-cancelled",
+      "op": "route",
+      "cancel": true,
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "The voice router could not answer."
+      },
+      "observed": {}
+    },
+    {
+      "name": "route-completion-cancelled",
+      "op": "route",
+      "cancelDuringCompletion": true,
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "The voice router could not answer."
+      },
+      "observed": {
+        "completion": {
+          "model": {
+            "id": "gpt-6.1-sol",
+            "provider": "openai-codex",
+            "api": "openai-codex-responses"
+          },
+          "context": {
+            "systemPrompt": "Find the session.",
+            "tools": [
+              {
+                "name": "list_sessions",
+                "description": "List sessions.",
+                "parameters": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "Which session?",
+                "timestamp": 0
+              }
+            ]
+          },
+          "options": {
+            "reasoning": "low",
+            "maxTokens": 1024
+          }
+        }
+      }
+    },
+    {
+      "name": "route-catalog-error",
+      "op": "route",
+      "catalogError": true,
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "Could not check the Codex models for the voice router."
+      },
+      "observed": {}
+    },
+    {
+      "name": "route-no-model",
+      "op": "route",
+      "catalog": [
+        {
+          "id": "gpt-5-mini",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        },
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "No Codex model is available for the voice router"
+      },
+      "observed": {}
+    },
+    {
+      "name": "route-choice-0",
+      "op": "route",
+      "catalog": [
+        {
+          "id": "gpt-6-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        },
+        {
+          "id": "gpt-6.2-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        },
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "output": [
+            {
+              "type": "message",
+              "text": "A project is active."
+            }
+          ]
+        }
+      },
+      "observed": {
+        "completion": {
+          "model": {
+            "id": "gpt-6.1-sol",
+            "provider": "openai-codex",
+            "api": "openai-codex-responses"
+          },
+          "context": {
+            "systemPrompt": "Find the session.",
+            "tools": [
+              {
+                "name": "list_sessions",
+                "description": "List sessions.",
+                "parameters": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "Which session?",
+                "timestamp": 0
+              }
+            ]
+          },
+          "options": {
+            "reasoning": "low",
+            "maxTokens": 1024
+          }
+        }
+      }
+    },
+    {
+      "name": "route-choice-1",
+      "op": "route",
+      "catalog": [
+        {
+          "id": "gpt-6-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        },
+        {
+          "id": "gpt-6.2-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "output": [
+            {
+              "type": "message",
+              "text": "A project is active."
+            }
+          ]
+        }
+      },
+      "observed": {
+        "completion": {
+          "model": {
+            "id": "gpt-6.2-sol",
+            "provider": "openai-codex",
+            "api": "openai-codex-responses"
+          },
+          "context": {
+            "systemPrompt": "Find the session.",
+            "tools": [
+              {
+                "name": "list_sessions",
+                "description": "List sessions.",
+                "parameters": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "Which session?",
+                "timestamp": 0
+              }
+            ]
+          },
+          "options": {
+            "reasoning": "low",
+            "maxTokens": 1024
+          }
+        }
+      }
+    },
+    {
+      "name": "route-choice-2",
+      "op": "route",
+      "catalog": [
+        {
+          "id": "gpt-5.6-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        },
+        {
+          "id": "gpt-6-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "output": [
+            {
+              "type": "message",
+              "text": "A project is active."
+            }
+          ]
+        }
+      },
+      "observed": {
+        "completion": {
+          "model": {
+            "id": "gpt-6-sol",
+            "provider": "openai-codex",
+            "api": "openai-codex-responses"
+          },
+          "context": {
+            "systemPrompt": "Find the session.",
+            "tools": [
+              {
+                "name": "list_sessions",
+                "description": "List sessions.",
+                "parameters": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "Which session?",
+                "timestamp": 0
+              }
+            ]
+          },
+          "options": {
+            "reasoning": "low",
+            "maxTokens": 1024
+          }
+        }
+      }
+    },
+    {
+      "name": "route-choice-3",
+      "op": "route",
+      "catalog": [
+        {
+          "id": "gpt-5-mini",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        },
+        {
+          "id": "gpt-5-nano",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        },
+        {
+          "id": "gpt-5-codex",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        },
+        {
+          "id": "other",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        },
+        {
+          "id": "gpt-5.6-luna",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        },
+        {
+          "id": "gpt-6.3-astra",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "output": [
+            {
+              "type": "message",
+              "text": "A project is active."
+            }
+          ]
+        }
+      },
+      "observed": {
+        "completion": {
+          "model": {
+            "id": "gpt-5.6-luna",
+            "provider": "openai-codex",
+            "api": "openai-codex-responses"
+          },
+          "context": {
+            "systemPrompt": "Find the session.",
+            "tools": [
+              {
+                "name": "list_sessions",
+                "description": "List sessions.",
+                "parameters": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "Which session?",
+                "timestamp": 0
+              }
+            ]
+          },
+          "options": {
+            "reasoning": "low",
+            "maxTokens": 1024
+          }
+        }
+      }
+    },
+    {
+      "name": "route-replay",
+      "op": "route",
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          },
+          {
+            "type": "message",
+            "role": "assistant",
+            "text": "Checking."
+          },
+          {
+            "type": "function_call",
+            "callId": "call_list|fc_list",
+            "name": "list_sessions",
+            "arguments": "{\"limit\":2}"
+          },
+          {
+            "type": "function_call",
+            "callId": "call_other",
+            "name": "list_sessions",
+            "arguments": "bad"
+          },
+          {
+            "type": "function_call_output",
+            "callId": "call_list|fc_list",
+            "output": "Done"
+          },
+          {
+            "type": "function_call_output",
+            "callId": "call_other",
+            "output": "Done"
+          }
+        ]
+      },
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "toolUse",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "hidden"
+          },
+          {
+            "type": "text",
+            "text": "Found "
+          },
+          {
+            "type": "text",
+            "text": "it."
+          },
+          {
+            "type": "toolCall",
+            "id": "call_focus|fc_focus",
+            "name": "focus_session",
+            "arguments": {
+              "id": "work"
+            }
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "expected": {
+        "result": {
+          "output": [
+            {
+              "type": "message",
+              "text": "Found it."
+            },
+            {
+              "type": "function_call",
+              "callId": "call_focus|fc_focus",
+              "name": "focus_session",
+              "arguments": "{\"id\":\"work\"}"
+            }
+          ]
+        }
+      },
+      "observed": {
+        "completion": {
+          "model": {
+            "id": "gpt-6.1-sol",
+            "provider": "openai-codex",
+            "api": "openai-codex-responses"
+          },
+          "context": {
+            "systemPrompt": "Find the session.",
+            "tools": [
+              {
+                "name": "list_sessions",
+                "description": "List sessions.",
+                "parameters": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "Which session?",
+                "timestamp": 0
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Checking."
+                  },
+                  {
+                    "type": "toolCall",
+                    "id": "call_list",
+                    "name": "list_sessions",
+                    "arguments": {
+                      "limit": 2
+                    }
+                  },
+                  {
+                    "type": "toolCall",
+                    "id": "call_other",
+                    "name": "list_sessions",
+                    "arguments": {}
+                  }
+                ],
+                "api": "openai-codex-responses",
+                "provider": "openai-codex",
+                "model": "gpt-6.1-sol",
+                "stopReason": "toolUse",
+                "timestamp": 0,
+                "usage": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "totalTokens": 0,
+                  "cost": {
+                    "input": 0,
+                    "output": 0,
+                    "cacheRead": 0,
+                    "cacheWrite": 0,
+                    "total": 0
+                  }
+                }
+              },
+              {
+                "role": "toolResult",
+                "toolCallId": "call_list",
+                "toolName": "list_sessions",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Done"
+                  }
+                ],
+                "isError": false,
+                "timestamp": 0
+              },
+              {
+                "role": "toolResult",
+                "toolCallId": "call_other",
+                "toolName": "list_sessions",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Done"
+                  }
+                ],
+                "isError": false,
+                "timestamp": 0
+              }
+            ]
+          },
+          "options": {
+            "reasoning": "low",
+            "maxTokens": 1024
+          }
+        }
+      }
+    },
+    {
+      "name": "route-replay-ids",
+      "op": "route",
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "function_call",
+            "callId": "extérieurextérieurextérieurextérieurextérieurextérieurextérieurextérieurextérieurextérieurextérieurextérieur",
+            "name": "list_sessions",
+            "arguments": "[]"
+          },
+          {
+            "type": "function_call_output",
+            "callId": "extérieurextérieurextérieurextérieurextérieurextérieurextérieurextérieurextérieurextérieurextérieurextérieur",
+            "output": "Done"
+          },
+          {
+            "type": "function_call",
+            "callId": "same|one",
+            "name": "list_sessions",
+            "arguments": "{}"
+          },
+          {
+            "type": "function_call_output",
+            "callId": "same|one",
+            "output": "Done"
+          },
+          {
+            "type": "function_call",
+            "callId": "same|two",
+            "name": "list_sessions",
+            "arguments": "{}"
+          },
+          {
+            "type": "function_call_output",
+            "callId": "same|two",
+            "output": "Done"
+          }
+        ]
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "result": {
+          "output": [
+            {
+              "type": "message",
+              "text": "A project is active."
+            }
+          ]
+        }
+      },
+      "observed": {
+        "completion": {
+          "model": {
+            "id": "gpt-6.1-sol",
+            "provider": "openai-codex",
+            "api": "openai-codex-responses"
+          },
+          "context": {
+            "systemPrompt": "Find the session.",
+            "tools": [
+              {
+                "name": "list_sessions",
+                "description": "List sessions.",
+                "parameters": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "toolCall",
+                    "id": "call_c074c99fd2b34c3bcf152e66e393c7592006e77fcd508730",
+                    "name": "list_sessions",
+                    "arguments": {}
+                  }
+                ],
+                "api": "openai-codex-responses",
+                "provider": "openai-codex",
+                "model": "gpt-6.1-sol",
+                "stopReason": "toolUse",
+                "timestamp": 0,
+                "usage": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "totalTokens": 0,
+                  "cost": {
+                    "input": 0,
+                    "output": 0,
+                    "cacheRead": 0,
+                    "cacheWrite": 0,
+                    "total": 0
+                  }
+                }
+              },
+              {
+                "role": "toolResult",
+                "toolCallId": "call_c074c99fd2b34c3bcf152e66e393c7592006e77fcd508730",
+                "toolName": "list_sessions",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Done"
+                  }
+                ],
+                "isError": false,
+                "timestamp": 0
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "toolCall",
+                    "id": "same",
+                    "name": "list_sessions",
+                    "arguments": {}
+                  }
+                ],
+                "api": "openai-codex-responses",
+                "provider": "openai-codex",
+                "model": "gpt-6.1-sol",
+                "stopReason": "toolUse",
+                "timestamp": 0,
+                "usage": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "totalTokens": 0,
+                  "cost": {
+                    "input": 0,
+                    "output": 0,
+                    "cacheRead": 0,
+                    "cacheWrite": 0,
+                    "total": 0
+                  }
+                }
+              },
+              {
+                "role": "toolResult",
+                "toolCallId": "same",
+                "toolName": "list_sessions",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Done"
+                  }
+                ],
+                "isError": false,
+                "timestamp": 0
+              },
+              {
+                "role": "assistant",
+                "content": [
+                  {
+                    "type": "toolCall",
+                    "id": "call_41a6395f3c7375fa60dcdb65556374ec7a9726cb5f2c670c",
+                    "name": "list_sessions",
+                    "arguments": {}
+                  }
+                ],
+                "api": "openai-codex-responses",
+                "provider": "openai-codex",
+                "model": "gpt-6.1-sol",
+                "stopReason": "toolUse",
+                "timestamp": 0,
+                "usage": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "totalTokens": 0,
+                  "cost": {
+                    "input": 0,
+                    "output": 0,
+                    "cacheRead": 0,
+                    "cacheWrite": 0,
+                    "total": 0
+                  }
+                }
+              },
+              {
+                "role": "toolResult",
+                "toolCallId": "call_41a6395f3c7375fa60dcdb65556374ec7a9726cb5f2c670c",
+                "toolName": "list_sessions",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Done"
+                  }
+                ],
+                "isError": false,
+                "timestamp": 0
+              }
+            ]
+          },
+          "options": {
+            "reasoning": "low",
+            "maxTokens": 1024
+          }
+        }
+      }
+    },
+    {
+      "name": "route-orphan",
+      "op": "route",
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "function_call_output",
+            "callId": "missing",
+            "output": "Done"
+          }
+        ]
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "The voice router could not answer."
+      },
+      "observed": {}
+    },
+    {
+      "name": "route-duplicate",
+      "op": "route",
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "function_call",
+            "callId": "duplicate",
+            "name": "list_sessions",
+            "arguments": "{}"
+          },
+          {
+            "type": "function_call",
+            "callId": "duplicate",
+            "name": "list_sessions",
+            "arguments": "{}"
+          }
+        ]
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "The voice router could not answer."
+      },
+      "observed": {}
+    },
+    {
+      "name": "route-error",
+      "op": "route",
+      "completionError": true,
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "expected": {
+        "error": "The voice router could not answer."
+      },
+      "observed": {
+        "completion": {
+          "model": {
+            "id": "gpt-6.1-sol",
+            "provider": "openai-codex",
+            "api": "openai-codex-responses"
+          },
+          "context": {
+            "systemPrompt": "Find the session.",
+            "tools": [
+              {
+                "name": "list_sessions",
+                "description": "List sessions.",
+                "parameters": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "Which session?",
+                "timestamp": 0
+              }
+            ]
+          },
+          "options": {
+            "reasoning": "low",
+            "maxTokens": 1024
+          }
+        }
+      }
+    },
+    {
+      "name": "route-error-answer",
+      "op": "route",
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "error",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "expected": {
+        "error": "The voice router could not answer."
+      },
+      "observed": {
+        "completion": {
+          "model": {
+            "id": "gpt-6.1-sol",
+            "provider": "openai-codex",
+            "api": "openai-codex-responses"
+          },
+          "context": {
+            "systemPrompt": "Find the session.",
+            "tools": [
+              {
+                "name": "list_sessions",
+                "description": "List sessions.",
+                "parameters": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "Which session?",
+                "timestamp": 0
+              }
+            ]
+          },
+          "options": {
+            "reasoning": "low",
+            "maxTokens": 1024
+          }
+        }
+      }
+    },
+    {
+      "name": "route-aborted-answer",
+      "op": "route",
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "aborted",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "text",
+            "text": "A project is active."
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "expected": {
+        "error": "The voice router could not answer."
+      },
+      "observed": {
+        "completion": {
+          "model": {
+            "id": "gpt-6.1-sol",
+            "provider": "openai-codex",
+            "api": "openai-codex-responses"
+          },
+          "context": {
+            "systemPrompt": "Find the session.",
+            "tools": [
+              {
+                "name": "list_sessions",
+                "description": "List sessions.",
+                "parameters": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "Which session?",
+                "timestamp": 0
+              }
+            ]
+          },
+          "options": {
+            "reasoning": "low",
+            "maxTokens": 1024
+          }
+        }
+      }
+    },
+    {
+      "name": "route-empty",
+      "op": "route",
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "hidden"
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "expected": {
+        "error": "The voice router could not answer."
+      },
+      "observed": {
+        "completion": {
+          "model": {
+            "id": "gpt-6.1-sol",
+            "provider": "openai-codex",
+            "api": "openai-codex-responses"
+          },
+          "context": {
+            "systemPrompt": "Find the session.",
+            "tools": [
+              {
+                "name": "list_sessions",
+                "description": "List sessions.",
+                "parameters": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "Which session?",
+                "timestamp": 0
+              }
+            ]
+          },
+          "options": {
+            "reasoning": "low",
+            "maxTokens": 1024
+          }
+        }
+      }
+    },
+    {
+      "name": "route-cap",
+      "op": "route",
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "call_0",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 0
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_1",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 1
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_2",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 2
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_3",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 3
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_4",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 4
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_5",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 5
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_6",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 6
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_7",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 7
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_8",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 8
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_9",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 9
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_10",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 10
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_11",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 11
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_12",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 12
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_13",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 13
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_14",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 14
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_15",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 15
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "call_16",
+            "name": "list_sessions",
+            "arguments": {
+              "index": 16
+            }
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "expected": {
+        "result": {
+          "output": [
+            {
+              "type": "function_call",
+              "callId": "call_0",
+              "name": "list_sessions",
+              "arguments": "{\"index\":0}"
+            },
+            {
+              "type": "function_call",
+              "callId": "call_1",
+              "name": "list_sessions",
+              "arguments": "{\"index\":1}"
+            },
+            {
+              "type": "function_call",
+              "callId": "call_2",
+              "name": "list_sessions",
+              "arguments": "{\"index\":2}"
+            },
+            {
+              "type": "function_call",
+              "callId": "call_3",
+              "name": "list_sessions",
+              "arguments": "{\"index\":3}"
+            },
+            {
+              "type": "function_call",
+              "callId": "call_4",
+              "name": "list_sessions",
+              "arguments": "{\"index\":4}"
+            },
+            {
+              "type": "function_call",
+              "callId": "call_5",
+              "name": "list_sessions",
+              "arguments": "{\"index\":5}"
+            },
+            {
+              "type": "function_call",
+              "callId": "call_6",
+              "name": "list_sessions",
+              "arguments": "{\"index\":6}"
+            },
+            {
+              "type": "function_call",
+              "callId": "call_7",
+              "name": "list_sessions",
+              "arguments": "{\"index\":7}"
+            },
+            {
+              "type": "function_call",
+              "callId": "call_8",
+              "name": "list_sessions",
+              "arguments": "{\"index\":8}"
+            },
+            {
+              "type": "function_call",
+              "callId": "call_9",
+              "name": "list_sessions",
+              "arguments": "{\"index\":9}"
+            },
+            {
+              "type": "function_call",
+              "callId": "call_10",
+              "name": "list_sessions",
+              "arguments": "{\"index\":10}"
+            },
+            {
+              "type": "function_call",
+              "callId": "call_11",
+              "name": "list_sessions",
+              "arguments": "{\"index\":11}"
+            },
+            {
+              "type": "function_call",
+              "callId": "call_12",
+              "name": "list_sessions",
+              "arguments": "{\"index\":12}"
+            },
+            {
+              "type": "function_call",
+              "callId": "call_13",
+              "name": "list_sessions",
+              "arguments": "{\"index\":13}"
+            },
+            {
+              "type": "function_call",
+              "callId": "call_14",
+              "name": "list_sessions",
+              "arguments": "{\"index\":14}"
+            },
+            {
+              "type": "function_call",
+              "callId": "call_15",
+              "name": "list_sessions",
+              "arguments": "{\"index\":15}"
+            }
+          ]
+        }
+      },
+      "observed": {
+        "completion": {
+          "model": {
+            "id": "gpt-6.1-sol",
+            "provider": "openai-codex",
+            "api": "openai-codex-responses"
+          },
+          "context": {
+            "systemPrompt": "Find the session.",
+            "tools": [
+              {
+                "name": "list_sessions",
+                "description": "List sessions.",
+                "parameters": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "Which session?",
+                "timestamp": 0
+              }
+            ]
+          },
+          "options": {
+            "reasoning": "low",
+            "maxTokens": 1024
+          }
+        }
+      }
+    },
+    {
+      "name": "route-invalid-output",
+      "op": "route",
+      "reply": {
+        "role": "assistant",
+        "api": "openai-codex-responses",
+        "provider": "openai-codex",
+        "model": "gpt-6.1-sol",
+        "stopReason": "stop",
+        "timestamp": 0,
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "",
+            "name": "bad name",
+            "arguments": {}
+          }
+        ],
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        }
+      },
+      "params": {
+        "provider": "openai-codex",
+        "instructions": "Find the session.",
+        "tools": [
+          {
+            "type": "function",
+            "name": "list_sessions",
+            "description": "List sessions.",
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ],
+        "input": [
+          {
+            "type": "message",
+            "role": "user",
+            "text": "Which session?"
+          }
+        ]
+      },
+      "catalog": [
+        {
+          "id": "gpt-6.1-sol",
+          "provider": "openai-codex",
+          "api": "openai-codex-responses"
+        }
+      ],
+      "expected": {
+        "error": "The voice router could not answer."
+      },
+      "observed": {
+        "completion": {
+          "model": {
+            "id": "gpt-6.1-sol",
+            "provider": "openai-codex",
+            "api": "openai-codex-responses"
+          },
+          "context": {
+            "systemPrompt": "Find the session.",
+            "tools": [
+              {
+                "name": "list_sessions",
+                "description": "List sessions.",
+                "parameters": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            ],
+            "messages": [
+              {
+                "role": "user",
+                "content": "Which session?",
+                "timestamp": 0
+              }
+            ]
+          },
+          "options": {
+            "reasoning": "low",
+            "maxTokens": 1024
+          }
+        }
+      }
+    }
+  ]
+}

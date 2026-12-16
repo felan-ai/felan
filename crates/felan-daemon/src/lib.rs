@@ -26,6 +26,7 @@ mod execution_policy;
 #[cfg(unix)]
 mod executions;
 pub mod host_config;
+pub mod host_voice;
 #[cfg(unix)]
 pub mod ipc;
 #[cfg(unix)]

@@ -408,12 +408,17 @@ impl ServicePort for HostConfiguration {
         }
         if matches!(op, "prepare" | "set") {
             self.input.owner.assert_current()?;
+            if params["scope"] != "global" {
+                if params["values"].get("voice").is_some() {
+                    return Err(fail("Voice uses global configuration."));
+                }
+                return Err(fail(
+                    "This configuration scope is read-only; session model and thinking use their dedicated operations.",
+                ));
+            }
             validate_update(&self.input.definitions, &self.configs, &params["values"])?;
             if op == "prepare" {
                 return Ok(json!({}));
-            }
-            if params["scope"] != "global" {
-                return Err(fail("This configuration scope is read-only."));
             }
         } else if op != "get" {
             return Err(fail("Operation unavailable or rejected."));
@@ -495,6 +500,7 @@ impl ServicePort for HostConfiguration {
             ("imageAutoResize", "/images/autoResize"),
             ("blockImages", "/images/blockImages"),
             ("scopedModels", "/enabledModels"),
+            ("voice", "/voice"),
         ] {
             if let Some(v) = settings.pointer(path) {
                 values[key] = v.clone();
@@ -639,6 +645,13 @@ fn merge(settings: &mut Value, values: &Value) -> Result<()> {
     {
         settings["defaultProvider"] = model.provider.into();
         settings["defaultModel"] = model.id.into();
+    }
+    if let Some(voice) = values.get("voice") {
+        if voice.as_object().is_some_and(|v| v.is_empty()) {
+            settings.as_object_mut().unwrap().shift_remove("voice");
+        } else {
+            settings["voice"] = voice.clone();
+        }
     }
     for group in ["extensionConfig", "builtinExtensions"] {
         if let Some(entries) = values[group].as_object() {

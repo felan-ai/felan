@@ -1,0 +1,395 @@
+{
+  "originalCommit": "4706dedd2f5086db0018c1ef280a00ad8569d722",
+  "cases": [
+    {
+      "name": "hello-absent",
+      "operations": []
+    },
+    {
+      "name": "hello-present",
+      "operations": [
+        "host.voice.models",
+        "host.voice.connect",
+        "host.voice.route"
+      ]
+    },
+    {
+      "name": "scoped-project-voice-refused",
+      "outcome": "rejected",
+      "error": {
+        "code": "invalid_request",
+        "message": "Voice uses global configuration",
+        "retryable": false
+      }
+    },
+    {
+      "name": "saved-voice",
+      "outcome": "accepted",
+      "result": {}
+    },
+    {
+      "name": "read-saved-voice",
+      "outcome": "accepted",
+      "result": {
+        "voice": {
+          "model": "openai-codex/gpt-live-1.1-codex",
+          "key": "ControlRight",
+          "voice": "cove",
+          "language": "bg",
+          "updates": "after-you-speak"
+        },
+        "cacheWarming": "off"
+      }
+    },
+    {
+      "name": "read-saved-project-voice",
+      "outcome": "accepted",
+      "result": {
+        "voice": {
+          "model": "openai-codex/gpt-live-1.1-codex",
+          "key": "ControlRight",
+          "voice": "cove",
+          "language": "bg",
+          "updates": "after-you-speak"
+        },
+        "cacheWarming": "off"
+      }
+    },
+    {
+      "name": "persisted-settings-after-save",
+      "settings": {
+        "cacheWarming": "off",
+        "syntheticUnrelated": {
+          "keep": true
+        },
+        "voice": {
+          "model": "openai-codex/gpt-live-1.1-codex",
+          "key": "ControlRight",
+          "voice": "cove",
+          "language": "bg",
+          "updates": "after-you-speak"
+        }
+      }
+    },
+    {
+      "name": "replaced-voice",
+      "outcome": "accepted",
+      "result": {}
+    },
+    {
+      "name": "read-replaced-voice",
+      "outcome": "accepted",
+      "result": {
+        "voice": {
+          "voice": "marin",
+          "updates": "immediate"
+        },
+        "cacheWarming": "off"
+      }
+    },
+    {
+      "name": "persisted-settings-after-replace",
+      "settings": {
+        "cacheWarming": "off",
+        "syntheticUnrelated": {
+          "keep": true
+        },
+        "voice": {
+          "voice": "marin",
+          "updates": "immediate"
+        }
+      }
+    },
+    {
+      "name": "cleared-voice",
+      "outcome": "accepted",
+      "result": {}
+    },
+    {
+      "name": "read-cleared-voice",
+      "outcome": "accepted",
+      "result": {
+        "cacheWarming": "off"
+      }
+    },
+    {
+      "name": "persisted-settings-after-clear",
+      "settings": {
+        "cacheWarming": "off",
+        "syntheticUnrelated": {
+          "keep": true
+        }
+      }
+    },
+    {
+      "name": "voice-models",
+      "outcome": "accepted",
+      "result": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live-1.1-codex",
+            "label": "GPT-Live",
+            "login": "Codex · ChatGPT login",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "juniper",
+              "maple",
+              "spruce",
+              "ember",
+              "vale",
+              "breeze",
+              "arbor",
+              "sol",
+              "cove",
+              "marin",
+              "aube",
+              "bubbie",
+              "haetsal",
+              "hanul",
+              "himari",
+              "leher",
+              "miko",
+              "neer",
+              "porto",
+              "rindo",
+              "rio",
+              "rivage",
+              "selva",
+              "sonna",
+              "tinta",
+              "viola"
+            ],
+            "defaultVoice": "cove"
+          }
+        ]
+      }
+    },
+    {
+      "name": "connect",
+      "outcome": "accepted",
+      "result": {
+        "answer": "v=0\r\ns=synthetic answer\r\n"
+      }
+    },
+    {
+      "name": "connect-repeated-id",
+      "outcome": "accepted",
+      "result": {
+        "answer": "v=0\r\ns=synthetic answer\r\n"
+      }
+    },
+    {
+      "name": "route",
+      "outcome": "accepted",
+      "result": {
+        "output": [
+          {
+            "type": "message",
+            "text": "A project is active."
+          },
+          {
+            "type": "function_call",
+            "callId": "list_1",
+            "name": "list_sessions",
+            "arguments": "{}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "route-repeated-id",
+      "outcome": "accepted",
+      "result": {
+        "output": [
+          {
+            "type": "message",
+            "text": "A project is active."
+          },
+          {
+            "type": "function_call",
+            "callId": "list_1",
+            "name": "list_sessions",
+            "arguments": "{}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "synthetic-http",
+      "requests": [
+        {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "originator": "felan",
+            "openai-alpha": "quicksilver=v2",
+            "x-provider": "synthetic"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=synthetic offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak Bulgarian. Speak clearly.",
+              "audio": {
+                "output": {
+                  "voice": "cove"
+                }
+              },
+              "initial_items": [
+                {
+                  "type": "message",
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "input_text",
+                      "text": "Hello."
+                    }
+                  ]
+                },
+                {
+                  "type": "message",
+                  "role": "assistant",
+                  "content": [
+                    {
+                      "type": "output_text",
+                      "text": "Welcome."
+                    }
+                  ]
+                }
+              ],
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        },
+        {
+          "path": "/backend/realtime/calls?intent=quicksilver&architecture=avas",
+          "method": "POST",
+          "headers": {
+            "content-type": "application/json",
+            "originator": "felan",
+            "openai-alpha": "quicksilver=v2",
+            "x-provider": "synthetic"
+          },
+          "body": {
+            "sdp": "v=0\r\ns=synthetic offer\r\n",
+            "session": {
+              "model": "gpt-live-1.1-codex",
+              "instructions": "Speak Bulgarian. Speak clearly.",
+              "audio": {
+                "output": {
+                  "voice": "cove"
+                }
+              },
+              "initial_items": [
+                {
+                  "type": "message",
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "input_text",
+                      "text": "Hello."
+                    }
+                  ]
+                },
+                {
+                  "type": "message",
+                  "role": "assistant",
+                  "content": [
+                    {
+                      "type": "output_text",
+                      "text": "Welcome."
+                    }
+                  ]
+                }
+              ],
+              "delegation": {
+                "type": "client",
+                "ack_filler": true
+              }
+            }
+          }
+        },
+        {
+          "path": "/router",
+          "method": "POST",
+          "body": {
+            "model": {
+              "id": "gpt-6.1-sol",
+              "provider": "openai-codex",
+              "api": "openai-codex-responses"
+            },
+            "context": {
+              "systemPrompt": "Find the right session.",
+              "tools": [
+                {
+                  "name": "list_sessions",
+                  "description": "List sessions.",
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false
+                  }
+                }
+              ],
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Which sessions are active?",
+                  "timestamp": "<clock>"
+                }
+              ]
+            },
+            "options": {
+              "reasoning": "low",
+              "maxTokens": 1024
+            }
+          }
+        },
+        {
+          "path": "/router",
+          "method": "POST",
+          "body": {
+            "model": {
+              "id": "gpt-6.1-sol",
+              "provider": "openai-codex",
+              "api": "openai-codex-responses"
+            },
+            "context": {
+              "systemPrompt": "Find the right session.",
+              "tools": [
+                {
+                  "name": "list_sessions",
+                  "description": "List sessions.",
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false
+                  }
+                }
+              ],
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Which sessions are active?",
+                  "timestamp": "<clock>"
+                }
+              ]
+            },
+            "options": {
+              "reasoning": "low",
+              "maxTokens": 1024
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "voice-not-durable",
+      "stored": []
+    }
+  ]
+}

@@ -125,6 +125,7 @@ pub struct HostServices {
     pub configuration: Arc<dyn ServicePort>,
     pub setup: Option<Arc<dyn ServicePort>>,
     pub subscriptions: Option<Arc<dyn ServicePort>>,
+    pub voice: Option<Arc<dyn crate::host_voice::HostVoice>>,
     pub prepare_root: Option<Arc<dyn ServicePort>>,
 }
 #[async_trait]

@@ -61,6 +61,12 @@ impl Registry {
         values: &Value,
         mut overrides: Vec<Value>,
     ) -> Result<Vec<Value>> {
+        if values.get("voice").is_some() {
+            return Err(Error::new(
+                "unavailable",
+                "Voice uses global configuration.",
+            ));
+        }
         self.config_call("prepare", json!({"scope":"global","values":values}))
             .await?;
         if let Some(groups) = values["extensionConfig"].as_object() {

@@ -394,6 +394,9 @@ mod local {
                             self.remote.get().is_some()
                         }
                         "host.subscriptions" => self.subscriptions().is_some(),
+                        op if op.starts_with("host.voice.") => {
+                            self.host.get().is_some_and(|h| h.voice.is_some())
+                        }
                         op if op.starts_with("host.setup.") => self.setup().is_some(),
                         _ => true,
                     })
@@ -506,6 +509,40 @@ mod local {
                         .call(method, params, client.out.closed.clone())
                         .await?;
                     Ok(accepted(&req, result))
+                }
+                "host.voice.models" | "host.voice.connect" | "host.voice.route" => {
+                    let voice = self
+                        .host
+                        .get()
+                        .and_then(|host| host.voice.as_ref())
+                        .ok_or_else(|| reject("unavailable"))?;
+                    let signal = client.out.closed.clone();
+                    let result: Result<Value> = async {
+                        let result = match op {
+                            "host.voice.models" => {
+                                serde_json::to_value(voice.models(&signal).await?)?
+                            }
+                            "host.voice.connect" => serde_json::to_value(
+                                voice
+                                    .connect(&serde_json::from_value(params.clone())?, &signal)
+                                    .await?,
+                            )?,
+                            _ => serde_json::to_value(
+                                voice
+                                    .route(&serde_json::from_value(params.clone())?, &signal)
+                                    .await?,
+                            )?,
+                        };
+                        Ok(wire::parse_operation_result(op, &result)?)
+                    }
+                    .await;
+                    Ok(match result {
+                        Ok(value) => accepted(&req, value),
+                        Err(error) => crate::admission::failure(
+                            req["id"].as_str().unwrap(),
+                            &crate::Error::new("unavailable", error.message),
+                        ),
+                    })
                 }
                 "host.subscriptions" => {
                     let port = self.subscriptions().ok_or_else(|| reject("unavailable"))?;
@@ -795,26 +832,32 @@ mod local {
                 out,
             };
             let mut decoder = JsonLineDecoder::new();
+            let mut queued = std::collections::VecDeque::new();
             let mut buf = [0; 16384];
             let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
             'read: loop {
-                let read = async {
-                    tokio::select! {n=reader.read(&mut buf)=>n,_=client.out.closed.cancelled()=>Ok(0)}
-                };
-                let n = if client.kind.is_none() {
-                    match tokio::time::timeout_at(deadline, read).await {
-                        Ok(v) => v,
-                        Err(_) => break,
-                    }
+                let inputs = if let Some(raw) = queued.pop_front() {
+                    vec![raw]
                 } else {
-                    read.await
-                };
-                let Ok(n) = n else { break };
-                if n == 0 {
-                    break;
-                }
-                let Ok(inputs) = decoder.push(&buf[..n]) else {
-                    break;
+                    let read = async {
+                        tokio::select! {n=reader.read(&mut buf)=>n,_=client.out.closed.cancelled()=>Ok(0)}
+                    };
+                    let n = if client.kind.is_none() {
+                        match tokio::time::timeout_at(deadline, read).await {
+                            Ok(v) => v,
+                            Err(_) => break,
+                        }
+                    } else {
+                        read.await
+                    };
+                    let Ok(n) = n else { break };
+                    if n == 0 {
+                        break;
+                    }
+                    let Ok(inputs) = decoder.push(&buf[..n]) else {
+                        break;
+                    };
+                    inputs
                 };
                 for raw in inputs {
                     if felan_protocol::parse_named("IdSchema", &raw["id"]).is_err() {
@@ -827,6 +870,35 @@ mod local {
                         && !(raw.get("control").is_some() && raw["op"] == "host.status")
                     {
                         Err(reject("busy"))
+                    } else if raw["op"]
+                        .as_str()
+                        .is_some_and(|op| op.starts_with("host.voice."))
+                    {
+                        let closed = client.out.closed.clone();
+                        let receive =
+                            self.reg()
+                                .receive(&raw, &mut client, &lc, &admission, gate, &mut done);
+                        tokio::pin!(receive);
+                        loop {
+                            tokio::select! {
+                                result = &mut receive => break result,
+                                read = reader.read(&mut buf) => {
+                                    let frames = match read {
+                                        Ok(0) | Err(_) => None,
+                                        Ok(n) => decoder.push(&buf[..n]).ok(),
+                                    };
+                                    let Some(frames) = frames else {
+                                        closed.cancel();
+                                        break Err(reject("unavailable"));
+                                    };
+                                    if queued.len() + frames.len() > 128 {
+                                        closed.cancel();
+                                        break Err(reject("unavailable"));
+                                    }
+                                    queued.extend(frames);
+                                }
+                            }
+                        }
                     } else {
                         self.reg()
                             .receive(&raw, &mut client, &lc, &admission, gate, &mut done)
@@ -1168,6 +1240,7 @@ mod local {
     #[cfg(test)]
     mod tests {
         use super::*;
+        include!("../tests/voice/server.rs");
         use crate::{
             lifecycle::{ServiceOptions, start_service},
             provider::local::local_installation,
