@@ -1,0 +1,27 @@
+{
+  "before": {
+    "resource": "running",
+    "job": "running"
+  },
+  "process": {
+    "id": "bash-20260101000000-abcdef",
+    "kind": "detached",
+    "state": "missing",
+    "command": "printf detached-fixture",
+    "startedAt": 1767225600000,
+    "controllable": false,
+    "outputOffset": 0
+  },
+  "read": {
+    "resourceId": "bash-20260101000000-abcdef",
+    "data": "ZGV0YWNoZWQgZml4dHVyZSBvdXRwdXQK",
+    "offset": 0,
+    "nextOffset": 24,
+    "state": "missing"
+  },
+  "after": {
+    "resource": "missing",
+    "job": "unknown"
+  },
+  "error": "Process is no longer alive and no terminal status was written."
+}

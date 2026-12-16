@@ -4,7 +4,48 @@ use crate::{
 };
 use reqwest::header::HeaderMap;
 use serde_json::Value;
-use std::{fmt, time::Duration};
+use std::{error::Error as _, fmt, io, time::Duration};
+
+fn dns_lookup_error(error: &reqwest::Error) -> Option<&io::Error> {
+    if !error.is_connect() {
+        return None;
+    }
+    let mut dns = false;
+    let mut lookup = None;
+    for cause in std::iter::successors(error.source(), |&cause| cause.source()) {
+        dns |= cause.to_string() == "dns error";
+        if let Some(error) = cause.downcast_ref::<io::Error>() {
+            lookup = Some(error);
+        }
+    }
+    lookup.filter(|_| dns)
+}
+
+pub fn dns_error_detail(error: &reqwest::Error) -> Option<String> {
+    let lookup = dns_lookup_error(error)?;
+    let message = lookup.to_string();
+    let code = match message.strip_prefix("failed to lookup address information: ") {
+        Some(
+            "nodename nor servname provided, or not known"
+            | "Name or service not known"
+            | "Name does not resolve",
+        ) => "ENOTFOUND",
+        Some("Temporary failure in name resolution") => "EAI_AGAIN",
+        _ => {
+            #[cfg(windows)]
+            match lookup.raw_os_error() {
+                Some(11001) => "ENOTFOUND",
+                Some(11002) => "EAI_AGAIN",
+                _ => return None,
+            }
+            #[cfg(not(windows))]
+            return None;
+        }
+    };
+    let hostname = error.url()?.host_str()?;
+    hostname.parse::<std::net::IpAddr>().err()?;
+    Some(format!("getaddrinfo {code} {hostname}"))
+}
 
 pub struct JsonRequestError {
     pub message: String,
@@ -80,7 +121,14 @@ pub async fn post_json_request(
                         true,
                     )
                 } else {
-                    (JsonRequestError::message("fetch failed"), false)
+                    let message = if dns_lookup_error(&e).is_some() {
+                        let detail =
+                            dns_error_detail(&e).unwrap_or_else(|| e.without_url().to_string());
+                        format!("fetch failed: {detail}")
+                    } else {
+                        "fetch failed".into()
+                    };
+                    (JsonRequestError::message(message), false)
                 }
             };
             let r = req.send().await.map_err(network_error)?;

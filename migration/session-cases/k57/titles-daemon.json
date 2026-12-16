@@ -1,0 +1,834 @@
+[
+  {
+    "id": "read-path-absent-absent",
+    "title": "read: ~/README.md"
+  },
+  {
+    "id": "read-path-absent-null",
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-path-absent-zero",
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-path-absent-positive",
+    "title": "read: ~/README.md:1-126"
+  },
+  {
+    "id": "read-path-absent-negative",
+    "title": "read: ~/README.md:1--3"
+  },
+  {
+    "id": "read-path-absent-fraction",
+    "title": "read: ~/README.md:1-1.5"
+  },
+  {
+    "id": "read-path-absent-digits",
+    "title": "read: ~/README.md:1-111"
+  },
+  {
+    "id": "read-path-absent-empty",
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-path-null-absent",
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-path-null-null",
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-path-null-zero",
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-path-null-positive",
+    "title": "read: ~/README.md:1-126"
+  },
+  {
+    "id": "read-path-null-negative",
+    "title": "read: ~/README.md:1--3"
+  },
+  {
+    "id": "read-path-null-fraction",
+    "title": "read: ~/README.md:1-1.5"
+  },
+  {
+    "id": "read-path-null-digits",
+    "title": "read: ~/README.md:1-111"
+  },
+  {
+    "id": "read-path-null-empty",
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-path-zero-absent",
+    "title": "read: ~/README.md:0"
+  },
+  {
+    "id": "read-path-zero-null",
+    "title": "read: ~/README.md:0--1"
+  },
+  {
+    "id": "read-path-zero-zero",
+    "title": "read: ~/README.md:0--1"
+  },
+  {
+    "id": "read-path-zero-positive",
+    "title": "read: ~/README.md:0-125"
+  },
+  {
+    "id": "read-path-zero-negative",
+    "title": "read: ~/README.md:0--4"
+  },
+  {
+    "id": "read-path-zero-fraction",
+    "title": "read: ~/README.md:0-0.5"
+  },
+  {
+    "id": "read-path-zero-digits",
+    "title": "read: ~/README.md:0-11"
+  },
+  {
+    "id": "read-path-zero-empty",
+    "title": "read: ~/README.md:0--1"
+  },
+  {
+    "id": "read-path-positive-absent",
+    "title": "read: ~/README.md:126"
+  },
+  {
+    "id": "read-path-positive-null",
+    "title": "read: ~/README.md:126-125"
+  },
+  {
+    "id": "read-path-positive-zero",
+    "title": "read: ~/README.md:126-125"
+  },
+  {
+    "id": "read-path-positive-positive",
+    "title": "read: ~/README.md:126-251"
+  },
+  {
+    "id": "read-path-positive-negative",
+    "title": "read: ~/README.md:126-122"
+  },
+  {
+    "id": "read-path-positive-fraction",
+    "title": "read: ~/README.md:126-126.5"
+  },
+  {
+    "id": "read-path-positive-digits",
+    "title": "read: ~/README.md:126-12611"
+  },
+  {
+    "id": "read-path-positive-empty",
+    "title": "read: ~/README.md:126-125"
+  },
+  {
+    "id": "read-path-negative-absent",
+    "title": "read: ~/README.md:-3"
+  },
+  {
+    "id": "read-path-negative-null",
+    "title": "read: ~/README.md:-3--4"
+  },
+  {
+    "id": "read-path-negative-zero",
+    "title": "read: ~/README.md:-3--4"
+  },
+  {
+    "id": "read-path-negative-positive",
+    "title": "read: ~/README.md:-3-122"
+  },
+  {
+    "id": "read-path-negative-negative",
+    "title": "read: ~/README.md:-3--7"
+  },
+  {
+    "id": "read-path-negative-fraction",
+    "title": "read: ~/README.md:-3--2.5"
+  },
+  {
+    "id": "read-path-negative-digits",
+    "title": "read: ~/README.md:-3--313"
+  },
+  {
+    "id": "read-path-negative-empty",
+    "title": "read: ~/README.md:-3--4"
+  },
+  {
+    "id": "read-path-fraction-absent",
+    "title": "read: ~/README.md:1.5"
+  },
+  {
+    "id": "read-path-fraction-null",
+    "title": "read: ~/README.md:1.5-0.5"
+  },
+  {
+    "id": "read-path-fraction-zero",
+    "title": "read: ~/README.md:1.5-0.5"
+  },
+  {
+    "id": "read-path-fraction-positive",
+    "title": "read: ~/README.md:1.5-126.5"
+  },
+  {
+    "id": "read-path-fraction-negative",
+    "title": "read: ~/README.md:1.5--2.5"
+  },
+  {
+    "id": "read-path-fraction-fraction",
+    "title": "read: ~/README.md:1.5-2"
+  },
+  {
+    "id": "read-path-fraction-digits",
+    "title": "read: ~/README.md:1.5-0.512"
+  },
+  {
+    "id": "read-path-fraction-empty",
+    "title": "read: ~/README.md:1.5-0.5"
+  },
+  {
+    "id": "read-path-digits-absent",
+    "title": "read: ~/README.md:12"
+  },
+  {
+    "id": "read-path-digits-null",
+    "title": "read: ~/README.md:12"
+  },
+  {
+    "id": "read-path-digits-zero",
+    "title": "read: ~/README.md:12-119"
+  },
+  {
+    "id": "read-path-digits-positive",
+    "title": "read: ~/README.md:12-12125"
+  },
+  {
+    "id": "read-path-digits-negative",
+    "title": "read: ~/README.md:12"
+  },
+  {
+    "id": "read-path-digits-fraction",
+    "title": "read: ~/README.md:12-120.5"
+  },
+  {
+    "id": "read-path-digits-digits",
+    "title": "read: ~/README.md:12-1211"
+  },
+  {
+    "id": "read-path-digits-empty",
+    "title": "read: ~/README.md:12-11"
+  },
+  {
+    "id": "read-path-empty-absent",
+    "title": "read: ~/README.md:"
+  },
+  {
+    "id": "read-path-empty-null",
+    "title": "read: ~/README.md:"
+  },
+  {
+    "id": "read-path-empty-zero",
+    "title": "read: ~/README.md:--1"
+  },
+  {
+    "id": "read-path-empty-positive",
+    "title": "read: ~/README.md:-125"
+  },
+  {
+    "id": "read-path-empty-negative",
+    "title": "read: ~/README.md:--4"
+  },
+  {
+    "id": "read-path-empty-fraction",
+    "title": "read: ~/README.md:-0.5"
+  },
+  {
+    "id": "read-path-empty-digits",
+    "title": "read: ~/README.md:-11"
+  },
+  {
+    "id": "read-path-empty-empty",
+    "title": "read: ~/README.md:--1"
+  },
+  {
+    "id": "read-file_path-absent-absent",
+    "title": "read: ~/README.md"
+  },
+  {
+    "id": "read-file_path-absent-null",
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-file_path-absent-zero",
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-file_path-absent-positive",
+    "title": "read: ~/README.md:1-126"
+  },
+  {
+    "id": "read-file_path-absent-negative",
+    "title": "read: ~/README.md:1--3"
+  },
+  {
+    "id": "read-file_path-absent-fraction",
+    "title": "read: ~/README.md:1-1.5"
+  },
+  {
+    "id": "read-file_path-absent-digits",
+    "title": "read: ~/README.md:1-111"
+  },
+  {
+    "id": "read-file_path-absent-empty",
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-file_path-null-absent",
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-file_path-null-null",
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-file_path-null-zero",
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-file_path-null-positive",
+    "title": "read: ~/README.md:1-126"
+  },
+  {
+    "id": "read-file_path-null-negative",
+    "title": "read: ~/README.md:1--3"
+  },
+  {
+    "id": "read-file_path-null-fraction",
+    "title": "read: ~/README.md:1-1.5"
+  },
+  {
+    "id": "read-file_path-null-digits",
+    "title": "read: ~/README.md:1-111"
+  },
+  {
+    "id": "read-file_path-null-empty",
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-file_path-zero-absent",
+    "title": "read: ~/README.md:0"
+  },
+  {
+    "id": "read-file_path-zero-null",
+    "title": "read: ~/README.md:0--1"
+  },
+  {
+    "id": "read-file_path-zero-zero",
+    "title": "read: ~/README.md:0--1"
+  },
+  {
+    "id": "read-file_path-zero-positive",
+    "title": "read: ~/README.md:0-125"
+  },
+  {
+    "id": "read-file_path-zero-negative",
+    "title": "read: ~/README.md:0--4"
+  },
+  {
+    "id": "read-file_path-zero-fraction",
+    "title": "read: ~/README.md:0-0.5"
+  },
+  {
+    "id": "read-file_path-zero-digits",
+    "title": "read: ~/README.md:0-11"
+  },
+  {
+    "id": "read-file_path-zero-empty",
+    "title": "read: ~/README.md:0--1"
+  },
+  {
+    "id": "read-file_path-positive-absent",
+    "title": "read: ~/README.md:126"
+  },
+  {
+    "id": "read-file_path-positive-null",
+    "title": "read: ~/README.md:126-125"
+  },
+  {
+    "id": "read-file_path-positive-zero",
+    "title": "read: ~/README.md:126-125"
+  },
+  {
+    "id": "read-file_path-positive-positive",
+    "title": "read: ~/README.md:126-251"
+  },
+  {
+    "id": "read-file_path-positive-negative",
+    "title": "read: ~/README.md:126-122"
+  },
+  {
+    "id": "read-file_path-positive-fraction",
+    "title": "read: ~/README.md:126-126.5"
+  },
+  {
+    "id": "read-file_path-positive-digits",
+    "title": "read: ~/README.md:126-12611"
+  },
+  {
+    "id": "read-file_path-positive-empty",
+    "title": "read: ~/README.md:126-125"
+  },
+  {
+    "id": "read-file_path-negative-absent",
+    "title": "read: ~/README.md:-3"
+  },
+  {
+    "id": "read-file_path-negative-null",
+    "title": "read: ~/README.md:-3--4"
+  },
+  {
+    "id": "read-file_path-negative-zero",
+    "title": "read: ~/README.md:-3--4"
+  },
+  {
+    "id": "read-file_path-negative-positive",
+    "title": "read: ~/README.md:-3-122"
+  },
+  {
+    "id": "read-file_path-negative-negative",
+    "title": "read: ~/README.md:-3--7"
+  },
+  {
+    "id": "read-file_path-negative-fraction",
+    "title": "read: ~/README.md:-3--2.5"
+  },
+  {
+    "id": "read-file_path-negative-digits",
+    "title": "read: ~/README.md:-3--313"
+  },
+  {
+    "id": "read-file_path-negative-empty",
+    "title": "read: ~/README.md:-3--4"
+  },
+  {
+    "id": "read-file_path-fraction-absent",
+    "title": "read: ~/README.md:1.5"
+  },
+  {
+    "id": "read-file_path-fraction-null",
+    "title": "read: ~/README.md:1.5-0.5"
+  },
+  {
+    "id": "read-file_path-fraction-zero",
+    "title": "read: ~/README.md:1.5-0.5"
+  },
+  {
+    "id": "read-file_path-fraction-positive",
+    "title": "read: ~/README.md:1.5-126.5"
+  },
+  {
+    "id": "read-file_path-fraction-negative",
+    "title": "read: ~/README.md:1.5--2.5"
+  },
+  {
+    "id": "read-file_path-fraction-fraction",
+    "title": "read: ~/README.md:1.5-2"
+  },
+  {
+    "id": "read-file_path-fraction-digits",
+    "title": "read: ~/README.md:1.5-0.512"
+  },
+  {
+    "id": "read-file_path-fraction-empty",
+    "title": "read: ~/README.md:1.5-0.5"
+  },
+  {
+    "id": "read-file_path-digits-absent",
+    "title": "read: ~/README.md:12"
+  },
+  {
+    "id": "read-file_path-digits-null",
+    "title": "read: ~/README.md:12"
+  },
+  {
+    "id": "read-file_path-digits-zero",
+    "title": "read: ~/README.md:12-119"
+  },
+  {
+    "id": "read-file_path-digits-positive",
+    "title": "read: ~/README.md:12-12125"
+  },
+  {
+    "id": "read-file_path-digits-negative",
+    "title": "read: ~/README.md:12"
+  },
+  {
+    "id": "read-file_path-digits-fraction",
+    "title": "read: ~/README.md:12-120.5"
+  },
+  {
+    "id": "read-file_path-digits-digits",
+    "title": "read: ~/README.md:12-1211"
+  },
+  {
+    "id": "read-file_path-digits-empty",
+    "title": "read: ~/README.md:12-11"
+  },
+  {
+    "id": "read-file_path-empty-absent",
+    "title": "read: ~/README.md:"
+  },
+  {
+    "id": "read-file_path-empty-null",
+    "title": "read: ~/README.md:"
+  },
+  {
+    "id": "read-file_path-empty-zero",
+    "title": "read: ~/README.md:--1"
+  },
+  {
+    "id": "read-file_path-empty-positive",
+    "title": "read: ~/README.md:-125"
+  },
+  {
+    "id": "read-file_path-empty-negative",
+    "title": "read: ~/README.md:--4"
+  },
+  {
+    "id": "read-file_path-empty-fraction",
+    "title": "read: ~/README.md:-0.5"
+  },
+  {
+    "id": "read-file_path-empty-digits",
+    "title": "read: ~/README.md:-11"
+  },
+  {
+    "id": "read-file_path-empty-empty",
+    "title": "read: ~/README.md:--1"
+  },
+  {
+    "id": "read-absent",
+    "title": "read: "
+  },
+  {
+    "id": "read-null",
+    "title": "read: "
+  },
+  {
+    "id": "read-number",
+    "title": "read: "
+  },
+  {
+    "id": "read-string",
+    "title": "read: "
+  },
+  {
+    "id": "read-paths",
+    "title": "read: ~/file"
+  },
+  {
+    "id": "read-fallback",
+    "title": "read: fallback"
+  },
+  {
+    "id": "read-values",
+    "title": "read: 12"
+  },
+  {
+    "id": "read-long",
+    "title": "read: "
+  },
+  {
+    "id": "read-unicode",
+    "title": "read: ~/日本語.md"
+  },
+  {
+    "id": "read-prefix",
+    "title": "read: ~-extra/file"
+  },
+  {
+    "id": "write-absent",
+    "title": "write: "
+  },
+  {
+    "id": "write-null",
+    "title": "write: "
+  },
+  {
+    "id": "write-number",
+    "title": "write: "
+  },
+  {
+    "id": "write-string",
+    "title": "write: "
+  },
+  {
+    "id": "write-paths",
+    "title": "write: ~/file"
+  },
+  {
+    "id": "write-fallback",
+    "title": "write: fallback"
+  },
+  {
+    "id": "write-values",
+    "title": "write: 12"
+  },
+  {
+    "id": "write-long",
+    "title": "write: "
+  },
+  {
+    "id": "write-unicode",
+    "title": "write: ~/日本語.md"
+  },
+  {
+    "id": "write-prefix",
+    "title": "write: ~-extra/file"
+  },
+  {
+    "id": "edit-absent",
+    "title": "edit: "
+  },
+  {
+    "id": "edit-null",
+    "title": "edit: "
+  },
+  {
+    "id": "edit-number",
+    "title": "edit: "
+  },
+  {
+    "id": "edit-string",
+    "title": "edit: "
+  },
+  {
+    "id": "edit-paths",
+    "title": "edit: ~/file"
+  },
+  {
+    "id": "edit-fallback",
+    "title": "edit: fallback"
+  },
+  {
+    "id": "edit-values",
+    "title": "edit: 12"
+  },
+  {
+    "id": "edit-long",
+    "title": "edit: "
+  },
+  {
+    "id": "edit-unicode",
+    "title": "edit: ~/日本語.md"
+  },
+  {
+    "id": "edit-prefix",
+    "title": "edit: ~-extra/file"
+  },
+  {
+    "id": "bash-absent",
+    "title": "bash: "
+  },
+  {
+    "id": "bash-null",
+    "title": "bash: "
+  },
+  {
+    "id": "bash-number",
+    "title": "bash: "
+  },
+  {
+    "id": "bash-string",
+    "title": "bash: "
+  },
+  {
+    "id": "bash-paths",
+    "title": "bash: printf hello"
+  },
+  {
+    "id": "bash-fallback",
+    "title": "bash: "
+  },
+  {
+    "id": "bash-values",
+    "title": "bash: 42"
+  },
+  {
+    "id": "bash-long",
+    "title": "bash: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."
+  },
+  {
+    "id": "bash-unicode",
+    "title": "bash: café 😀  value"
+  },
+  {
+    "id": "bash-prefix",
+    "title": "bash: "
+  },
+  {
+    "id": "grep-absent",
+    "title": "grep: // in ."
+  },
+  {
+    "id": "grep-null",
+    "title": "grep: // in ."
+  },
+  {
+    "id": "grep-number",
+    "title": "grep: // in ."
+  },
+  {
+    "id": "grep-string",
+    "title": "grep: // in ."
+  },
+  {
+    "id": "grep-paths",
+    "title": "grep: /*.rs/ in ~/file"
+  },
+  {
+    "id": "grep-fallback",
+    "title": "grep: // in ."
+  },
+  {
+    "id": "grep-values",
+    "title": "grep: /a,,b/ in 12"
+  },
+  {
+    "id": "grep-long",
+    "title": "grep: /aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ in ."
+  },
+  {
+    "id": "grep-unicode",
+    "title": "grep: // in ~/日本語.md"
+  },
+  {
+    "id": "grep-prefix",
+    "title": "grep: // in ~-extra/file"
+  },
+  {
+    "id": "find-absent",
+    "title": "find:  in ."
+  },
+  {
+    "id": "find-null",
+    "title": "find:  in ."
+  },
+  {
+    "id": "find-number",
+    "title": "find:  in ."
+  },
+  {
+    "id": "find-string",
+    "title": "find:  in ."
+  },
+  {
+    "id": "find-paths",
+    "title": "find: *.rs in ~/file"
+  },
+  {
+    "id": "find-fallback",
+    "title": "find:  in ."
+  },
+  {
+    "id": "find-values",
+    "title": "find: a,,b in 12"
+  },
+  {
+    "id": "find-long",
+    "title": "find: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa in ."
+  },
+  {
+    "id": "find-unicode",
+    "title": "find:  in ~/日本語.md"
+  },
+  {
+    "id": "find-prefix",
+    "title": "find:  in ~-extra/file"
+  },
+  {
+    "id": "ls-absent",
+    "title": "ls: ."
+  },
+  {
+    "id": "ls-null",
+    "title": "ls: ."
+  },
+  {
+    "id": "ls-number",
+    "title": "ls: ."
+  },
+  {
+    "id": "ls-string",
+    "title": "ls: ."
+  },
+  {
+    "id": "ls-paths",
+    "title": "ls: ~/file"
+  },
+  {
+    "id": "ls-fallback",
+    "title": "ls: ."
+  },
+  {
+    "id": "ls-values",
+    "title": "ls: 12"
+  },
+  {
+    "id": "ls-long",
+    "title": "ls: ."
+  },
+  {
+    "id": "ls-unicode",
+    "title": "ls: ~/日本語.md"
+  },
+  {
+    "id": "ls-prefix",
+    "title": "ls: ~-extra/file"
+  },
+  {
+    "id": "custom-absent",
+    "title": "custom: {}"
+  },
+  {
+    "id": "custom-null",
+    "title": "custom: null"
+  },
+  {
+    "id": "custom-number",
+    "title": "custom: 42"
+  },
+  {
+    "id": "custom-string",
+    "title": "custom: \"value\""
+  },
+  {
+    "id": "custom-paths",
+    "title": "custom: {\"path\":\"/private/tmp/felan-session-comp..."
+  },
+  {
+    "id": "custom-fallback",
+    "title": "custom: {\"path\":\"\",\"file_path\":\"fallback\",\"patte..."
+  },
+  {
+    "id": "custom-values",
+    "title": "custom: {\"path\":12,\"command\":42,\"pattern\":[\"a\",n..."
+  },
+  {
+    "id": "custom-long",
+    "title": "custom: {\"command\":\" \\txxxxxxxxxxxxxxxxxxxxxxxxx..."
+  },
+  {
+    "id": "custom-unicode",
+    "title": "custom: {\"command\":\"café 😀\\n\\tvalue\",\"path\":\"/p..."
+  },
+  {
+    "id": "custom-prefix",
+    "title": "custom: {\"path\":\"/private/tmp/felan-session-comp..."
+  }
+]

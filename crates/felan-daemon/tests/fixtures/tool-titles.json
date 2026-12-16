@@ -1,0 +1,2346 @@
+[
+  {
+    "id": "read-path-absent-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md"
+      }
+    },
+    "title": "read: ~/README.md"
+  },
+  {
+    "id": "read-path-absent-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-path-absent-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-path-absent-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:1-126"
+  },
+  {
+    "id": "read-path-absent-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:1--3"
+  },
+  {
+    "id": "read-path-absent-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:1-1.5"
+  },
+  {
+    "id": "read-path-absent-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:1-111"
+  },
+  {
+    "id": "read-path-absent-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-path-null-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": null
+      }
+    },
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-path-null-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": null,
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-path-null-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": null,
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-path-null-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": null,
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:1-126"
+  },
+  {
+    "id": "read-path-null-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": null,
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:1--3"
+  },
+  {
+    "id": "read-path-null-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": null,
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:1-1.5"
+  },
+  {
+    "id": "read-path-null-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": null,
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:1-111"
+  },
+  {
+    "id": "read-path-null-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": null,
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-path-zero-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 0
+      }
+    },
+    "title": "read: ~/README.md:0"
+  },
+  {
+    "id": "read-path-zero-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 0,
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:0--1"
+  },
+  {
+    "id": "read-path-zero-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 0,
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:0--1"
+  },
+  {
+    "id": "read-path-zero-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 0,
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:0-125"
+  },
+  {
+    "id": "read-path-zero-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 0,
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:0--4"
+  },
+  {
+    "id": "read-path-zero-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 0,
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:0-0.5"
+  },
+  {
+    "id": "read-path-zero-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 0,
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:0-11"
+  },
+  {
+    "id": "read-path-zero-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 0,
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:0--1"
+  },
+  {
+    "id": "read-path-positive-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 126
+      }
+    },
+    "title": "read: ~/README.md:126"
+  },
+  {
+    "id": "read-path-positive-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 126,
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:126-125"
+  },
+  {
+    "id": "read-path-positive-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 126,
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:126-125"
+  },
+  {
+    "id": "read-path-positive-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 126,
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:126-251"
+  },
+  {
+    "id": "read-path-positive-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 126,
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:126-122"
+  },
+  {
+    "id": "read-path-positive-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 126,
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:126-126.5"
+  },
+  {
+    "id": "read-path-positive-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 126,
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:126-12611"
+  },
+  {
+    "id": "read-path-positive-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 126,
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:126-125"
+  },
+  {
+    "id": "read-path-negative-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": -3
+      }
+    },
+    "title": "read: ~/README.md:-3"
+  },
+  {
+    "id": "read-path-negative-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": -3,
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:-3--4"
+  },
+  {
+    "id": "read-path-negative-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": -3,
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:-3--4"
+  },
+  {
+    "id": "read-path-negative-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": -3,
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:-3-122"
+  },
+  {
+    "id": "read-path-negative-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": -3,
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:-3--7"
+  },
+  {
+    "id": "read-path-negative-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": -3,
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:-3--2.5"
+  },
+  {
+    "id": "read-path-negative-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": -3,
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:-3--313"
+  },
+  {
+    "id": "read-path-negative-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": -3,
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:-3--4"
+  },
+  {
+    "id": "read-path-fraction-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 1.5
+      }
+    },
+    "title": "read: ~/README.md:1.5"
+  },
+  {
+    "id": "read-path-fraction-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 1.5,
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:1.5-0.5"
+  },
+  {
+    "id": "read-path-fraction-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 1.5,
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:1.5-0.5"
+  },
+  {
+    "id": "read-path-fraction-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 1.5,
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:1.5-126.5"
+  },
+  {
+    "id": "read-path-fraction-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 1.5,
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:1.5--2.5"
+  },
+  {
+    "id": "read-path-fraction-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 1.5,
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:1.5-2"
+  },
+  {
+    "id": "read-path-fraction-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 1.5,
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:1.5-0.512"
+  },
+  {
+    "id": "read-path-fraction-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": 1.5,
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:1.5-0.5"
+  },
+  {
+    "id": "read-path-digits-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": "12"
+      }
+    },
+    "title": "read: ~/README.md:12"
+  },
+  {
+    "id": "read-path-digits-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": "12",
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:12"
+  },
+  {
+    "id": "read-path-digits-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": "12",
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:12-119"
+  },
+  {
+    "id": "read-path-digits-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": "12",
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:12-12125"
+  },
+  {
+    "id": "read-path-digits-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": "12",
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:12"
+  },
+  {
+    "id": "read-path-digits-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": "12",
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:12-120.5"
+  },
+  {
+    "id": "read-path-digits-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": "12",
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:12-1211"
+  },
+  {
+    "id": "read-path-digits-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": "12",
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:12-11"
+  },
+  {
+    "id": "read-path-empty-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": ""
+      }
+    },
+    "title": "read: ~/README.md:"
+  },
+  {
+    "id": "read-path-empty-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": "",
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:"
+  },
+  {
+    "id": "read-path-empty-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": "",
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:--1"
+  },
+  {
+    "id": "read-path-empty-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": "",
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:-125"
+  },
+  {
+    "id": "read-path-empty-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": "",
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:--4"
+  },
+  {
+    "id": "read-path-empty-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": "",
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:-0.5"
+  },
+  {
+    "id": "read-path-empty-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": "",
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:-11"
+  },
+  {
+    "id": "read-path-empty-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/README.md",
+        "offset": "",
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:--1"
+  },
+  {
+    "id": "read-file_path-absent-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md"
+      }
+    },
+    "title": "read: ~/README.md"
+  },
+  {
+    "id": "read-file_path-absent-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-file_path-absent-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-file_path-absent-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:1-126"
+  },
+  {
+    "id": "read-file_path-absent-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:1--3"
+  },
+  {
+    "id": "read-file_path-absent-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:1-1.5"
+  },
+  {
+    "id": "read-file_path-absent-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:1-111"
+  },
+  {
+    "id": "read-file_path-absent-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-file_path-null-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": null
+      }
+    },
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-file_path-null-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": null,
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-file_path-null-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": null,
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-file_path-null-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": null,
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:1-126"
+  },
+  {
+    "id": "read-file_path-null-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": null,
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:1--3"
+  },
+  {
+    "id": "read-file_path-null-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": null,
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:1-1.5"
+  },
+  {
+    "id": "read-file_path-null-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": null,
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:1-111"
+  },
+  {
+    "id": "read-file_path-null-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": null,
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:1"
+  },
+  {
+    "id": "read-file_path-zero-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 0
+      }
+    },
+    "title": "read: ~/README.md:0"
+  },
+  {
+    "id": "read-file_path-zero-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 0,
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:0--1"
+  },
+  {
+    "id": "read-file_path-zero-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 0,
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:0--1"
+  },
+  {
+    "id": "read-file_path-zero-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 0,
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:0-125"
+  },
+  {
+    "id": "read-file_path-zero-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 0,
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:0--4"
+  },
+  {
+    "id": "read-file_path-zero-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 0,
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:0-0.5"
+  },
+  {
+    "id": "read-file_path-zero-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 0,
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:0-11"
+  },
+  {
+    "id": "read-file_path-zero-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 0,
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:0--1"
+  },
+  {
+    "id": "read-file_path-positive-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 126
+      }
+    },
+    "title": "read: ~/README.md:126"
+  },
+  {
+    "id": "read-file_path-positive-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 126,
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:126-125"
+  },
+  {
+    "id": "read-file_path-positive-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 126,
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:126-125"
+  },
+  {
+    "id": "read-file_path-positive-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 126,
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:126-251"
+  },
+  {
+    "id": "read-file_path-positive-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 126,
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:126-122"
+  },
+  {
+    "id": "read-file_path-positive-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 126,
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:126-126.5"
+  },
+  {
+    "id": "read-file_path-positive-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 126,
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:126-12611"
+  },
+  {
+    "id": "read-file_path-positive-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 126,
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:126-125"
+  },
+  {
+    "id": "read-file_path-negative-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": -3
+      }
+    },
+    "title": "read: ~/README.md:-3"
+  },
+  {
+    "id": "read-file_path-negative-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": -3,
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:-3--4"
+  },
+  {
+    "id": "read-file_path-negative-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": -3,
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:-3--4"
+  },
+  {
+    "id": "read-file_path-negative-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": -3,
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:-3-122"
+  },
+  {
+    "id": "read-file_path-negative-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": -3,
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:-3--7"
+  },
+  {
+    "id": "read-file_path-negative-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": -3,
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:-3--2.5"
+  },
+  {
+    "id": "read-file_path-negative-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": -3,
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:-3--313"
+  },
+  {
+    "id": "read-file_path-negative-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": -3,
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:-3--4"
+  },
+  {
+    "id": "read-file_path-fraction-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 1.5
+      }
+    },
+    "title": "read: ~/README.md:1.5"
+  },
+  {
+    "id": "read-file_path-fraction-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 1.5,
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:1.5-0.5"
+  },
+  {
+    "id": "read-file_path-fraction-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 1.5,
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:1.5-0.5"
+  },
+  {
+    "id": "read-file_path-fraction-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 1.5,
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:1.5-126.5"
+  },
+  {
+    "id": "read-file_path-fraction-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 1.5,
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:1.5--2.5"
+  },
+  {
+    "id": "read-file_path-fraction-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 1.5,
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:1.5-2"
+  },
+  {
+    "id": "read-file_path-fraction-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 1.5,
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:1.5-0.512"
+  },
+  {
+    "id": "read-file_path-fraction-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": 1.5,
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:1.5-0.5"
+  },
+  {
+    "id": "read-file_path-digits-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": "12"
+      }
+    },
+    "title": "read: ~/README.md:12"
+  },
+  {
+    "id": "read-file_path-digits-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": "12",
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:12"
+  },
+  {
+    "id": "read-file_path-digits-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": "12",
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:12-119"
+  },
+  {
+    "id": "read-file_path-digits-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": "12",
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:12-12125"
+  },
+  {
+    "id": "read-file_path-digits-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": "12",
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:12"
+  },
+  {
+    "id": "read-file_path-digits-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": "12",
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:12-120.5"
+  },
+  {
+    "id": "read-file_path-digits-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": "12",
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:12-1211"
+  },
+  {
+    "id": "read-file_path-digits-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": "12",
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:12-11"
+  },
+  {
+    "id": "read-file_path-empty-absent",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": ""
+      }
+    },
+    "title": "read: ~/README.md:"
+  },
+  {
+    "id": "read-file_path-empty-null",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": "",
+        "limit": null
+      }
+    },
+    "title": "read: ~/README.md:"
+  },
+  {
+    "id": "read-file_path-empty-zero",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": "",
+        "limit": 0
+      }
+    },
+    "title": "read: ~/README.md:--1"
+  },
+  {
+    "id": "read-file_path-empty-positive",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": "",
+        "limit": 126
+      }
+    },
+    "title": "read: ~/README.md:-125"
+  },
+  {
+    "id": "read-file_path-empty-negative",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": "",
+        "limit": -3
+      }
+    },
+    "title": "read: ~/README.md:--4"
+  },
+  {
+    "id": "read-file_path-empty-fraction",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": "",
+        "limit": 1.5
+      }
+    },
+    "title": "read: ~/README.md:-0.5"
+  },
+  {
+    "id": "read-file_path-empty-digits",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": "",
+        "limit": "12"
+      }
+    },
+    "title": "read: ~/README.md:-11"
+  },
+  {
+    "id": "read-file_path-empty-empty",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "file_path": "/home/fixture/README.md",
+        "offset": "",
+        "limit": ""
+      }
+    },
+    "title": "read: ~/README.md:--1"
+  },
+  {
+    "id": "read-absent",
+    "call": {
+      "name": "read",
+      "arguments": {}
+    },
+    "title": "read: "
+  },
+  {
+    "id": "read-null",
+    "call": {
+      "name": "read",
+      "arguments": null
+    },
+    "title": "read: "
+  },
+  {
+    "id": "read-number",
+    "call": {
+      "name": "read",
+      "arguments": 42
+    },
+    "title": "read: "
+  },
+  {
+    "id": "read-string",
+    "call": {
+      "name": "read",
+      "arguments": "value"
+    },
+    "title": "read: "
+  },
+  {
+    "id": "read-paths",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture/file",
+        "file_path": "fallback",
+        "command": " \tprintf hello\n ",
+        "pattern": "*.rs"
+      }
+    },
+    "title": "read: ~/file"
+  },
+  {
+    "id": "read-fallback",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "",
+        "file_path": "fallback",
+        "pattern": ""
+      }
+    },
+    "title": "read: fallback"
+  },
+  {
+    "id": "read-values",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": 12,
+        "command": 42,
+        "pattern": [
+          "a",
+          null,
+          "b"
+        ]
+      }
+    },
+    "title": "read: 12"
+  },
+  {
+    "id": "read-long",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "command": " \txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+        "pattern": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "title": "read: "
+  },
+  {
+    "id": "read-unicode",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "command": "café 😀\n\tvalue",
+        "path": "/home/fixture/日本語.md"
+      }
+    },
+    "title": "read: ~/日本語.md"
+  },
+  {
+    "id": "read-prefix",
+    "call": {
+      "name": "read",
+      "arguments": {
+        "path": "/home/fixture-extra/file"
+      }
+    },
+    "title": "read: ~-extra/file"
+  },
+  {
+    "id": "write-absent",
+    "call": {
+      "name": "write",
+      "arguments": {}
+    },
+    "title": "write: "
+  },
+  {
+    "id": "write-null",
+    "call": {
+      "name": "write",
+      "arguments": null
+    },
+    "title": "write: "
+  },
+  {
+    "id": "write-number",
+    "call": {
+      "name": "write",
+      "arguments": 42
+    },
+    "title": "write: "
+  },
+  {
+    "id": "write-string",
+    "call": {
+      "name": "write",
+      "arguments": "value"
+    },
+    "title": "write: "
+  },
+  {
+    "id": "write-paths",
+    "call": {
+      "name": "write",
+      "arguments": {
+        "path": "/home/fixture/file",
+        "file_path": "fallback",
+        "command": " \tprintf hello\n ",
+        "pattern": "*.rs"
+      }
+    },
+    "title": "write: ~/file"
+  },
+  {
+    "id": "write-fallback",
+    "call": {
+      "name": "write",
+      "arguments": {
+        "path": "",
+        "file_path": "fallback",
+        "pattern": ""
+      }
+    },
+    "title": "write: fallback"
+  },
+  {
+    "id": "write-values",
+    "call": {
+      "name": "write",
+      "arguments": {
+        "path": 12,
+        "command": 42,
+        "pattern": [
+          "a",
+          null,
+          "b"
+        ]
+      }
+    },
+    "title": "write: 12"
+  },
+  {
+    "id": "write-long",
+    "call": {
+      "name": "write",
+      "arguments": {
+        "command": " \txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+        "pattern": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "title": "write: "
+  },
+  {
+    "id": "write-unicode",
+    "call": {
+      "name": "write",
+      "arguments": {
+        "command": "café 😀\n\tvalue",
+        "path": "/home/fixture/日本語.md"
+      }
+    },
+    "title": "write: ~/日本語.md"
+  },
+  {
+    "id": "write-prefix",
+    "call": {
+      "name": "write",
+      "arguments": {
+        "path": "/home/fixture-extra/file"
+      }
+    },
+    "title": "write: ~-extra/file"
+  },
+  {
+    "id": "edit-absent",
+    "call": {
+      "name": "edit",
+      "arguments": {}
+    },
+    "title": "edit: "
+  },
+  {
+    "id": "edit-null",
+    "call": {
+      "name": "edit",
+      "arguments": null
+    },
+    "title": "edit: "
+  },
+  {
+    "id": "edit-number",
+    "call": {
+      "name": "edit",
+      "arguments": 42
+    },
+    "title": "edit: "
+  },
+  {
+    "id": "edit-string",
+    "call": {
+      "name": "edit",
+      "arguments": "value"
+    },
+    "title": "edit: "
+  },
+  {
+    "id": "edit-paths",
+    "call": {
+      "name": "edit",
+      "arguments": {
+        "path": "/home/fixture/file",
+        "file_path": "fallback",
+        "command": " \tprintf hello\n ",
+        "pattern": "*.rs"
+      }
+    },
+    "title": "edit: ~/file"
+  },
+  {
+    "id": "edit-fallback",
+    "call": {
+      "name": "edit",
+      "arguments": {
+        "path": "",
+        "file_path": "fallback",
+        "pattern": ""
+      }
+    },
+    "title": "edit: fallback"
+  },
+  {
+    "id": "edit-values",
+    "call": {
+      "name": "edit",
+      "arguments": {
+        "path": 12,
+        "command": 42,
+        "pattern": [
+          "a",
+          null,
+          "b"
+        ]
+      }
+    },
+    "title": "edit: 12"
+  },
+  {
+    "id": "edit-long",
+    "call": {
+      "name": "edit",
+      "arguments": {
+        "command": " \txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+        "pattern": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "title": "edit: "
+  },
+  {
+    "id": "edit-unicode",
+    "call": {
+      "name": "edit",
+      "arguments": {
+        "command": "café 😀\n\tvalue",
+        "path": "/home/fixture/日本語.md"
+      }
+    },
+    "title": "edit: ~/日本語.md"
+  },
+  {
+    "id": "edit-prefix",
+    "call": {
+      "name": "edit",
+      "arguments": {
+        "path": "/home/fixture-extra/file"
+      }
+    },
+    "title": "edit: ~-extra/file"
+  },
+  {
+    "id": "bash-absent",
+    "call": {
+      "name": "bash",
+      "arguments": {}
+    },
+    "title": "bash: "
+  },
+  {
+    "id": "bash-null",
+    "call": {
+      "name": "bash",
+      "arguments": null
+    },
+    "title": "bash: "
+  },
+  {
+    "id": "bash-number",
+    "call": {
+      "name": "bash",
+      "arguments": 42
+    },
+    "title": "bash: "
+  },
+  {
+    "id": "bash-string",
+    "call": {
+      "name": "bash",
+      "arguments": "value"
+    },
+    "title": "bash: "
+  },
+  {
+    "id": "bash-paths",
+    "call": {
+      "name": "bash",
+      "arguments": {
+        "path": "/home/fixture/file",
+        "file_path": "fallback",
+        "command": " \tprintf hello\n ",
+        "pattern": "*.rs"
+      }
+    },
+    "title": "bash: printf hello"
+  },
+  {
+    "id": "bash-fallback",
+    "call": {
+      "name": "bash",
+      "arguments": {
+        "path": "",
+        "file_path": "fallback",
+        "pattern": ""
+      }
+    },
+    "title": "bash: "
+  },
+  {
+    "id": "bash-values",
+    "call": {
+      "name": "bash",
+      "arguments": {
+        "path": 12,
+        "command": 42,
+        "pattern": [
+          "a",
+          null,
+          "b"
+        ]
+      }
+    },
+    "title": "bash: 42"
+  },
+  {
+    "id": "bash-long",
+    "call": {
+      "name": "bash",
+      "arguments": {
+        "command": " \txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+        "pattern": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "title": "bash: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..."
+  },
+  {
+    "id": "bash-unicode",
+    "call": {
+      "name": "bash",
+      "arguments": {
+        "command": "café 😀\n\tvalue",
+        "path": "/home/fixture/日本語.md"
+      }
+    },
+    "title": "bash: café 😀  value"
+  },
+  {
+    "id": "bash-prefix",
+    "call": {
+      "name": "bash",
+      "arguments": {
+        "path": "/home/fixture-extra/file"
+      }
+    },
+    "title": "bash: "
+  },
+  {
+    "id": "grep-absent",
+    "call": {
+      "name": "grep",
+      "arguments": {}
+    },
+    "title": "grep: // in ."
+  },
+  {
+    "id": "grep-null",
+    "call": {
+      "name": "grep",
+      "arguments": null
+    },
+    "title": "grep: // in ."
+  },
+  {
+    "id": "grep-number",
+    "call": {
+      "name": "grep",
+      "arguments": 42
+    },
+    "title": "grep: // in ."
+  },
+  {
+    "id": "grep-string",
+    "call": {
+      "name": "grep",
+      "arguments": "value"
+    },
+    "title": "grep: // in ."
+  },
+  {
+    "id": "grep-paths",
+    "call": {
+      "name": "grep",
+      "arguments": {
+        "path": "/home/fixture/file",
+        "file_path": "fallback",
+        "command": " \tprintf hello\n ",
+        "pattern": "*.rs"
+      }
+    },
+    "title": "grep: /*.rs/ in ~/file"
+  },
+  {
+    "id": "grep-fallback",
+    "call": {
+      "name": "grep",
+      "arguments": {
+        "path": "",
+        "file_path": "fallback",
+        "pattern": ""
+      }
+    },
+    "title": "grep: // in ."
+  },
+  {
+    "id": "grep-values",
+    "call": {
+      "name": "grep",
+      "arguments": {
+        "path": 12,
+        "command": 42,
+        "pattern": [
+          "a",
+          null,
+          "b"
+        ]
+      }
+    },
+    "title": "grep: /a,,b/ in 12"
+  },
+  {
+    "id": "grep-long",
+    "call": {
+      "name": "grep",
+      "arguments": {
+        "command": " \txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+        "pattern": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "title": "grep: /aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ in ."
+  },
+  {
+    "id": "grep-unicode",
+    "call": {
+      "name": "grep",
+      "arguments": {
+        "command": "café 😀\n\tvalue",
+        "path": "/home/fixture/日本語.md"
+      }
+    },
+    "title": "grep: // in ~/日本語.md"
+  },
+  {
+    "id": "grep-prefix",
+    "call": {
+      "name": "grep",
+      "arguments": {
+        "path": "/home/fixture-extra/file"
+      }
+    },
+    "title": "grep: // in ~-extra/file"
+  },
+  {
+    "id": "find-absent",
+    "call": {
+      "name": "find",
+      "arguments": {}
+    },
+    "title": "find:  in ."
+  },
+  {
+    "id": "find-null",
+    "call": {
+      "name": "find",
+      "arguments": null
+    },
+    "title": "find:  in ."
+  },
+  {
+    "id": "find-number",
+    "call": {
+      "name": "find",
+      "arguments": 42
+    },
+    "title": "find:  in ."
+  },
+  {
+    "id": "find-string",
+    "call": {
+      "name": "find",
+      "arguments": "value"
+    },
+    "title": "find:  in ."
+  },
+  {
+    "id": "find-paths",
+    "call": {
+      "name": "find",
+      "arguments": {
+        "path": "/home/fixture/file",
+        "file_path": "fallback",
+        "command": " \tprintf hello\n ",
+        "pattern": "*.rs"
+      }
+    },
+    "title": "find: *.rs in ~/file"
+  },
+  {
+    "id": "find-fallback",
+    "call": {
+      "name": "find",
+      "arguments": {
+        "path": "",
+        "file_path": "fallback",
+        "pattern": ""
+      }
+    },
+    "title": "find:  in ."
+  },
+  {
+    "id": "find-values",
+    "call": {
+      "name": "find",
+      "arguments": {
+        "path": 12,
+        "command": 42,
+        "pattern": [
+          "a",
+          null,
+          "b"
+        ]
+      }
+    },
+    "title": "find: a,,b in 12"
+  },
+  {
+    "id": "find-long",
+    "call": {
+      "name": "find",
+      "arguments": {
+        "command": " \txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+        "pattern": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "title": "find: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa in ."
+  },
+  {
+    "id": "find-unicode",
+    "call": {
+      "name": "find",
+      "arguments": {
+        "command": "café 😀\n\tvalue",
+        "path": "/home/fixture/日本語.md"
+      }
+    },
+    "title": "find:  in ~/日本語.md"
+  },
+  {
+    "id": "find-prefix",
+    "call": {
+      "name": "find",
+      "arguments": {
+        "path": "/home/fixture-extra/file"
+      }
+    },
+    "title": "find:  in ~-extra/file"
+  },
+  {
+    "id": "ls-absent",
+    "call": {
+      "name": "ls",
+      "arguments": {}
+    },
+    "title": "ls: ."
+  },
+  {
+    "id": "ls-null",
+    "call": {
+      "name": "ls",
+      "arguments": null
+    },
+    "title": "ls: ."
+  },
+  {
+    "id": "ls-number",
+    "call": {
+      "name": "ls",
+      "arguments": 42
+    },
+    "title": "ls: ."
+  },
+  {
+    "id": "ls-string",
+    "call": {
+      "name": "ls",
+      "arguments": "value"
+    },
+    "title": "ls: ."
+  },
+  {
+    "id": "ls-paths",
+    "call": {
+      "name": "ls",
+      "arguments": {
+        "path": "/home/fixture/file",
+        "file_path": "fallback",
+        "command": " \tprintf hello\n ",
+        "pattern": "*.rs"
+      }
+    },
+    "title": "ls: ~/file"
+  },
+  {
+    "id": "ls-fallback",
+    "call": {
+      "name": "ls",
+      "arguments": {
+        "path": "",
+        "file_path": "fallback",
+        "pattern": ""
+      }
+    },
+    "title": "ls: ."
+  },
+  {
+    "id": "ls-values",
+    "call": {
+      "name": "ls",
+      "arguments": {
+        "path": 12,
+        "command": 42,
+        "pattern": [
+          "a",
+          null,
+          "b"
+        ]
+      }
+    },
+    "title": "ls: 12"
+  },
+  {
+    "id": "ls-long",
+    "call": {
+      "name": "ls",
+      "arguments": {
+        "command": " \txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+        "pattern": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "title": "ls: ."
+  },
+  {
+    "id": "ls-unicode",
+    "call": {
+      "name": "ls",
+      "arguments": {
+        "command": "café 😀\n\tvalue",
+        "path": "/home/fixture/日本語.md"
+      }
+    },
+    "title": "ls: ~/日本語.md"
+  },
+  {
+    "id": "ls-prefix",
+    "call": {
+      "name": "ls",
+      "arguments": {
+        "path": "/home/fixture-extra/file"
+      }
+    },
+    "title": "ls: ~-extra/file"
+  },
+  {
+    "id": "custom-absent",
+    "call": {
+      "name": "custom",
+      "arguments": {}
+    },
+    "title": "custom: {}"
+  },
+  {
+    "id": "custom-null",
+    "call": {
+      "name": "custom",
+      "arguments": null
+    },
+    "title": "custom: null"
+  },
+  {
+    "id": "custom-number",
+    "call": {
+      "name": "custom",
+      "arguments": 42
+    },
+    "title": "custom: 42"
+  },
+  {
+    "id": "custom-string",
+    "call": {
+      "name": "custom",
+      "arguments": "value"
+    },
+    "title": "custom: \"value\""
+  },
+  {
+    "id": "custom-paths",
+    "call": {
+      "name": "custom",
+      "arguments": {
+        "path": "/home/fixture/file",
+        "file_path": "fallback",
+        "command": " \tprintf hello\n ",
+        "pattern": "*.rs"
+      }
+    },
+    "title": "custom: {\"path\":\"/home/fixture/file\",\"file_path\"..."
+  },
+  {
+    "id": "custom-fallback",
+    "call": {
+      "name": "custom",
+      "arguments": {
+        "path": "",
+        "file_path": "fallback",
+        "pattern": ""
+      }
+    },
+    "title": "custom: {\"path\":\"\",\"file_path\":\"fallback\",\"patte..."
+  },
+  {
+    "id": "custom-values",
+    "call": {
+      "name": "custom",
+      "arguments": {
+        "path": 12,
+        "command": 42,
+        "pattern": [
+          "a",
+          null,
+          "b"
+        ]
+      }
+    },
+    "title": "custom: {\"path\":12,\"command\":42,\"pattern\":[\"a\",n..."
+  },
+  {
+    "id": "custom-long",
+    "call": {
+      "name": "custom",
+      "arguments": {
+        "command": " \txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+        "pattern": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    "title": "custom: {\"command\":\" \\txxxxxxxxxxxxxxxxxxxxxxxxx..."
+  },
+  {
+    "id": "custom-unicode",
+    "call": {
+      "name": "custom",
+      "arguments": {
+        "command": "café 😀\n\tvalue",
+        "path": "/home/fixture/日本語.md"
+      }
+    },
+    "title": "custom: {\"command\":\"café 😀\\n\\tvalue\",\"path\":\"/h..."
+  },
+  {
+    "id": "custom-prefix",
+    "call": {
+      "name": "custom",
+      "arguments": {
+        "path": "/home/fixture-extra/file"
+      }
+    },
+    "title": "custom: {\"path\":\"/home/fixture-extra/file\"}"
+  }
+]

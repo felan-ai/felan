@@ -1,0 +1,74 @@
+[
+  {
+    "name": "openai-responses",
+    "code": "ENOTFOUND",
+    "hostname": "offline.invalid",
+    "errorMessage": "Connection error.: getaddrinfo ENOTFOUND offline.invalid"
+  },
+  {
+    "name": "azure-openai-responses",
+    "code": "ENOTFOUND",
+    "hostname": "offline.invalid",
+    "errorMessage": "Connection error.: getaddrinfo ENOTFOUND offline.invalid"
+  },
+  {
+    "name": "openai-codex-responses",
+    "code": "ENOTFOUND",
+    "hostname": "offline.invalid",
+    "errorMessage": "fetch failed: getaddrinfo ENOTFOUND offline.invalid"
+  },
+  {
+    "name": "openai-responses",
+    "code": "ENOTFOUND",
+    "hostname": "retry.invalid",
+    "errorMessage": "Connection error.: getaddrinfo ENOTFOUND retry.invalid"
+  },
+  {
+    "name": "azure-openai-responses",
+    "code": "ENOTFOUND",
+    "hostname": "retry.invalid",
+    "errorMessage": "Connection error.: getaddrinfo ENOTFOUND retry.invalid"
+  },
+  {
+    "name": "openai-codex-responses",
+    "code": "ENOTFOUND",
+    "hostname": "retry.invalid",
+    "errorMessage": "fetch failed: getaddrinfo ENOTFOUND retry.invalid"
+  },
+  {
+    "name": "openai-responses",
+    "code": "EAI_AGAIN",
+    "hostname": "offline.invalid",
+    "errorMessage": "Connection error.: getaddrinfo EAI_AGAIN offline.invalid"
+  },
+  {
+    "name": "azure-openai-responses",
+    "code": "EAI_AGAIN",
+    "hostname": "offline.invalid",
+    "errorMessage": "Connection error.: getaddrinfo EAI_AGAIN offline.invalid"
+  },
+  {
+    "name": "openai-codex-responses",
+    "code": "EAI_AGAIN",
+    "hostname": "offline.invalid",
+    "errorMessage": "fetch failed: getaddrinfo EAI_AGAIN offline.invalid"
+  },
+  {
+    "name": "openai-responses",
+    "code": "EAI_AGAIN",
+    "hostname": "retry.invalid",
+    "errorMessage": "Connection error.: getaddrinfo EAI_AGAIN retry.invalid"
+  },
+  {
+    "name": "azure-openai-responses",
+    "code": "EAI_AGAIN",
+    "hostname": "retry.invalid",
+    "errorMessage": "Connection error.: getaddrinfo EAI_AGAIN retry.invalid"
+  },
+  {
+    "name": "openai-codex-responses",
+    "code": "EAI_AGAIN",
+    "hostname": "retry.invalid",
+    "errorMessage": "fetch failed: getaddrinfo EAI_AGAIN retry.invalid"
+  }
+]

@@ -30,39 +30,119 @@ fn abbreviated(text: &str, max: usize, ellipsis: bool) -> String {
     }
     text.into()
 }
+fn truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(v) => *v,
+        Value::Number(v) => v.as_f64() != Some(0.0),
+        Value::String(v) => !v.is_empty(),
+        _ => true,
+    }
+}
+fn argument_text(value: &Value) -> String {
+    match value {
+        Value::String(v) => v.clone(),
+        Value::Array(values) => values
+            .iter()
+            .map(|v| {
+                if v.is_null() {
+                    String::new()
+                } else {
+                    argument_text(v)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(","),
+        Value::Object(_) => "[object Object]".into(),
+        _ => felan_json::to_string(value),
+    }
+}
+fn argument_number(value: &Value) -> f64 {
+    match value {
+        Value::Null => 0.0,
+        Value::Bool(v) => u8::from(*v).into(),
+        Value::Number(v) => v.as_f64().unwrap_or(f64::NAN),
+        _ => {
+            let text = argument_text(value);
+            let text = text.trim();
+            if text.is_empty() {
+                0.0
+            } else {
+                text.parse().unwrap_or(f64::NAN)
+            }
+        }
+    }
+}
 fn tool_title(call: &Value, home: &str) -> String {
     let a = &call["arguments"];
     let name = call["name"].as_str().unwrap_or("tool");
     let path = |fallback| {
-        let p = a["path"]
-            .as_str()
-            .filter(|p| !p.is_empty())
-            .unwrap_or(fallback);
-        if home.is_empty() {
-            p.to_string()
+        let p = if truthy(&a["path"]) {
+            argument_text(&a["path"])
         } else {
-            p.strip_prefix(home)
-                .map_or_else(|| p.into(), |s| format!("~{s}"))
+            fallback
+        };
+        if home.is_empty() {
+            p
+        } else if let Some(s) = p.strip_prefix(home) {
+            format!("~{s}")
+        } else {
+            p
         }
     };
     match name {
         "read" | "write" | "edit" => {
-            let mut p = path(a["file_path"].as_str().unwrap_or_default());
+            let mut p = path(if truthy(&a["file_path"]) {
+                argument_text(&a["file_path"])
+            } else {
+                String::new()
+            });
             if name == "read" && (a.get("offset").is_some() || a.get("limit").is_some()) {
-                let start = a["offset"].as_i64().unwrap_or(1);
-                p.push_str(&format!(":{start}"));
-                if let Some(end) = a["limit"]
-                    .as_i64()
-                    .and_then(|n| start.checked_add(n)?.checked_sub(1))
-                    .filter(|n| *n != 0)
-                {
-                    p.push_str(&format!("-{end}"));
+                let default_start = Value::from(1);
+                let start = a
+                    .get("offset")
+                    .filter(|v| !v.is_null())
+                    .unwrap_or(&default_start);
+                p.push_str(&format!(":{}", argument_text(start)));
+                if let Some(limit) = a.get("limit") {
+                    let sum = if start.is_string()
+                        || limit.is_string()
+                        || start.is_array()
+                        || limit.is_array()
+                        || start.is_object()
+                        || limit.is_object()
+                    {
+                        argument_number(&Value::String(format!(
+                            "{}{}",
+                            argument_text(start),
+                            argument_text(limit)
+                        )))
+                    } else {
+                        argument_number(start) + argument_number(limit)
+                    };
+                    let end = sum - 1.0;
+                    if end != 0.0 && !end.is_nan() {
+                        let end = if end.is_infinite() {
+                            if end.is_sign_negative() {
+                                "-Infinity".into()
+                            } else {
+                                "Infinity".into()
+                            }
+                        } else {
+                            felan_json::number_to_string(end)
+                        };
+                        p.push_str(&format!("-{end}"));
+                    }
                 }
             }
             format!("{name}: {p}")
         }
         "bash" => {
-            let cmd = a["command"].as_str().unwrap_or_default();
+            let cmd = if truthy(&a["command"]) {
+                argument_text(&a["command"])
+            } else {
+                String::new()
+            };
             let flat = cmd.replace(['\n', '\t'], " ");
             format!(
                 "bash: {}{}",
@@ -77,19 +157,31 @@ fn tool_title(call: &Value, home: &str) -> String {
         "grep" | "find" => format!(
             "{name}: {} in {}",
             if name == "grep" {
-                format!("/{}/", a["pattern"].as_str().unwrap_or_default())
+                format!(
+                    "/{}/",
+                    if truthy(&a["pattern"]) {
+                        argument_text(&a["pattern"])
+                    } else {
+                        String::new()
+                    }
+                )
             } else {
-                a["pattern"].as_str().unwrap_or_default().into()
+                if truthy(&a["pattern"]) {
+                    argument_text(&a["pattern"])
+                } else {
+                    String::new()
+                }
             },
-            path(".")
+            path(".".into())
         ),
-        "ls" => format!("ls: {}", path(".")),
+        "ls" => format!("ls: {}", path(".".into())),
         _ => format!(
             "{name}: {}",
             abbreviated(&felan_json::to_string(a), 40, true)
         ),
     }
 }
+
 fn entry(
     t: &Transcript,
     node: &SessionTreeNode,
@@ -256,5 +348,23 @@ impl Registry {
             }
             Ok(result)
         })
+    }
+}
+
+#[cfg(test)]
+mod title_tests {
+    use super::*;
+
+    #[test]
+    fn recorded_tool_titles() {
+        let cases = felan_json::parse(include_str!("../tests/fixtures/tool-titles.json")).unwrap();
+        for case in cases.as_array().unwrap() {
+            assert_eq!(
+                tool_title(&case["call"], "/home/fixture"),
+                case["title"],
+                "{}",
+                case["id"]
+            );
+        }
     }
 }

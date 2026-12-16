@@ -280,7 +280,11 @@ fn connection_error(error: reqwest::Error, codex: bool) -> String {
         Some(ErrorKind::ConnectionReset) if !error.is_connect() => {
             format!("{prefix}: read ECONNRESET")
         }
-        _ => format!("{prefix}: {}", error.without_url()),
+        _ => {
+            let detail = felan_models::dns_error_detail(&error)
+                .unwrap_or_else(|| error.without_url().to_string());
+            format!("{prefix}: {detail}")
+        }
     }
 }
 

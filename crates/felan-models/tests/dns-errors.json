@@ -1,0 +1,26 @@
+[
+  {
+    "code": "ENOTFOUND",
+    "hostname": "offline.invalid",
+    "rawMessage": "fetch failed",
+    "errorMessage": "fetch failed: getaddrinfo ENOTFOUND offline.invalid"
+  },
+  {
+    "code": "ENOTFOUND",
+    "hostname": "retry.invalid",
+    "rawMessage": "fetch failed",
+    "errorMessage": "fetch failed: getaddrinfo ENOTFOUND retry.invalid"
+  },
+  {
+    "code": "EAI_AGAIN",
+    "hostname": "offline.invalid",
+    "rawMessage": "fetch failed",
+    "errorMessage": "fetch failed: getaddrinfo EAI_AGAIN offline.invalid"
+  },
+  {
+    "code": "EAI_AGAIN",
+    "hostname": "retry.invalid",
+    "rawMessage": "fetch failed",
+    "errorMessage": "fetch failed: getaddrinfo EAI_AGAIN retry.invalid"
+  }
+]
