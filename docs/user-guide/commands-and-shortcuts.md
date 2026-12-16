@@ -70,14 +70,33 @@ update timing, or to set the key for `felan voice`. Setup does not ask for API k
   If Voice is already running, omit `--background` to apply `--call` or `--focus`.
 
 Calls and push-to-talk share one conversation while the voice engine runs.
-At the start of a new connection, GPT-Live gets a session overview and recent
-conversation. The engine keeps the conversation only in memory and loses it
-when it exits.
+At the start of a new connection, GPT-Live gets a session overview, the latest
+request and answer in the focused session, and the earlier conversation as
+history. The engine keeps the conversation only in memory and loses it when it
+exits.
+
+Work you start by voice stays tied to the request that started it. While the
+session works, GPT-Live gets its progress as silent context, and it speaks the
+result when the run finishes. If the connection closed in the meantime, the
+result plays when you next start voice.
+
+Messages that Voice sends to a session end with a `<voice_call>` note, which
+shows in the session transcript. It tells the session's agent that the request
+was spoken, so it should expect transcription errors and open its answer with
+one or two sentences that can be read aloud. The note also carries the last few
+lines of the call.
+
+You can answer a waiting question by voice, including `ask_user` questions with
+several parts: pick an option or give your own answer when the question allows
+it. Tool approvals, dependency installs and logins still need Felan.
 
 Felan labels session updates so GPT-Live can tell them apart from your speech.
-Voice speaks updates as soon as the call is idle by default. In `/voice setup`,
-choose **Session updates** and **Wait until I next speak** to hold each update
-until you finish your next turn and the call is idle again.
+Voice speaks the results of work you started on the call and any question that
+blocks a session. Runs you started in Felan reach GPT-Live as silent context, and
+it mentions them the next time it speaks if they matter. Spoken updates play as
+soon as the call is idle by default. In `/voice setup`, choose **Session
+updates** and **Wait until I next speak** to hold each update until you finish
+your next turn and the call is idle again.
 
 Audio goes directly to OpenAI. Your Codex token stays in the daemon and is not
 passed to the voice client. See the [Felan Voice design](../research/felan-voice-v2.html).

@@ -479,9 +479,14 @@ access in System Settings → Privacy & Security → Accessibility. In tmux, add
 
 Calls and push-to-talk share one conversation for as long as the voice engine
 runs. It keeps the conversation in memory only. A new connection gets a session
-overview and recent conversation. Felan labels session updates separately from
-your speech. They play when the call is idle by default. Use **Session updates**
-in `/voice setup` to wait until you next finish speaking instead.
+overview, the focused session's latest request and answer, and the earlier
+conversation. Voice speaks the result of work you started by voice when the run
+finishes, and questions that block a session. Runs started in Felan reach the
+call as silent context. Felan labels session updates separately from your
+speech. Spoken updates play when the call is idle by default. Use **Session
+updates** in `/voice setup` to wait until you next finish speaking instead.
+Messages that Voice sends to a session end with a `<voice_call>` note that asks
+the agent for an answer that can be read aloud.
 
 See [Felan Voice](commands-and-shortcuts.md#felan-voice-experimental) for setup,
 terminal keyboard requirements, and options. To send a prompt that starts with

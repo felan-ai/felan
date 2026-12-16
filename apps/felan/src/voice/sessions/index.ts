@@ -1,24 +1,27 @@
 import type { OperationParams } from '@felan-ai/session-protocol';
-import type { VoiceAnnouncement, VoiceSessions, VoiceSessionSummary } from '../contracts.js';
+import type { VoiceAnnouncement, VoiceProgress, VoiceSessions, VoiceSessionSummary } from '../contracts.js';
 import { Attachments, ToolError, type VoiceSessionClient } from './client.js';
-import { executeTool, tools } from './tools.js';
+import { executeTool, readFocusContext, tools } from './tools.js';
 import { SessionWatcher } from './watcher.js';
 
 // Daemon eligibility is additive across attachments. Do not opt voice into setup or approval kinds.
-export const VOICE_INTERACTION_KINDS = ['select', 'confirm', 'input'] as const satisfies readonly OperationParams<'hello'>['interactionKinds'][number][];
+export const VOICE_INTERACTION_KINDS = ['select', 'confirm', 'input', 'form'] as const satisfies readonly OperationParams<'hello'>['interactionKinds'][number][];
 
 export interface VoiceSessionsOptions {
   readonly client: VoiceSessionClient;
   readonly cwd?: string;
   readonly focus?: string;
+  readonly now?: () => number;
 }
 
 const POLL_INTERVAL = 2_500;
 
 export function createVoiceSessions(options: VoiceSessionsOptions): VoiceSessions {
-  const { client, cwd = process.cwd() } = options;
+  const { client, cwd = process.cwd(), now = Date.now } = options;
   const attachments = new Attachments(client);
   const watcher = new SessionWatcher(client, attachments);
+  const fullFraming = new Map<string, number>();
+  const questionReads = new Map<string, string>();
   let focus = options.focus;
   let summaries: readonly VoiceSessionSummary[] = [];
   let lifetime: AbortController | undefined;
@@ -27,6 +30,7 @@ export function createVoiceSessions(options: VoiceSessionsOptions): VoiceSession
   let lane: Promise<unknown> = Promise.resolve();
   const changes = new Set<() => void>();
   const announcements = new Set<(announcement: VoiceAnnouncement) => void>();
+  const progress = new Set<(progress: VoiceProgress) => void>();
 
   function serialize<T>(work: () => Promise<T>): Promise<T> {
     const result = lane.then(work);
@@ -54,6 +58,10 @@ export function createVoiceSessions(options: VoiceSessionsOptions): VoiceSession
         summaries = update.sessions;
         changed();
       }
+      for (const item of update.progress) for (const listener of progress) {
+        if (signal.aborted) return;
+        try { listener(item); } catch { /* Other observers still need the progress. */ }
+      }
       for (const announcement of update.announcements) for (const listener of announcements) {
         if (signal.aborted) return;
         try { listener(announcement); } catch { /* Other observers still need the announcement. */ }
@@ -70,15 +78,29 @@ export function createVoiceSessions(options: VoiceSessionsOptions): VoiceSession
   return {
     tools,
     focus: () => focus,
+    focusContext(signal) {
+      return serialize(async () => {
+        try {
+          signal.throwIfAborted();
+          if (!focus) return undefined;
+          const snapshot = await attachments.attach(focus);
+          signal.throwIfAborted();
+          return await readFocusContext(client, snapshot, signal);
+        } finally {
+          for (const id of attachments.ids()) if (!lifetime || !watcher.keep(id)) await attachments.detach(id);
+        }
+      }).then(context => signal.aborted ? undefined : context, () => undefined);
+    },
     setFocus,
     snapshot: () => summaries,
     onChange(listener) { changes.add(listener); return () => { changes.delete(listener); }; },
     onAnnouncement(listener) { announcements.add(listener); return () => { announcements.delete(listener); }; },
+    onProgress(listener) { progress.add(listener); return () => { progress.delete(listener); }; },
     delivered: id => watcher.delivered(id),
-    execute(call, signal) {
+    execute(call, signal, transcript) {
       return serialize(async () => {
         try {
-          const result = await executeTool({ client, cwd, attachments, focus: () => focus, setFocus,
+          const result = await executeTool({ client, cwd, attachments, fullFraming, questionReads, now, transcript, focus: () => focus, setFocus,
             runStarted: (snapshot, runId) => { if (lifetime) watcher.runStarted(snapshot, runId); } }, call, signal);
           return JSON.stringify(result);
         } catch (error) {

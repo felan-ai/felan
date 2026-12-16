@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { VoiceAnnouncement, VoiceSessions } from '../../src/voice/contracts.js';
+import type { VoiceAnnouncement, VoiceProgress, VoiceSessions } from '../../src/voice/contracts.js';
+import { Attachments } from '../../src/voice/sessions/client.js';
 import { createVoiceSessions } from '../../src/voice/sessions/index.js';
-import { call, FakeSessionClient, interaction, message } from './fixtures/sessions-client.js';
+import { questionText } from '../../src/voice/sessions/text.js';
+import { SessionWatcher } from '../../src/voice/sessions/watcher.js';
+import { askUserForm, askUserQuestion, call, FakeSessionClient, interaction, message } from './fixtures/sessions-client.js';
 
 const cleanups: VoiceSessions[] = [];
 beforeEach(() => vi.useFakeTimers());
@@ -150,6 +153,32 @@ it('does not expose approval or tool input in a waiting announcement', async () 
   expect(events[0]).toMatchObject({ kind: 'question', text: 'This question must be answered in Felan.' });
 });
 
+it('announces ask_user wizard questions with numbered options and freeform instructions', async () => {
+  const client = new FakeSessionClient();
+  client.add('task', { run: { state: 'running', id: 'run' } });
+  const { voice, events } = watch(client);
+  await voice.start();
+  const form = askUserForm([askUserQuestion({ allowMultiple: true, allowFreeform: true }),
+    askUserQuestion({ id: 'name', header: 'Name', question: 'What name?', options: [], allowFreeform: true })]);
+  client.update('task', { interactions: [interaction('task', 'wizard', { kind: 'form', form }, Date.now() + 1)] });
+  await tick();
+  expect(events).toEqual([{ id: 'task:question:wizard', session: 'task', title: 'fixture', kind: 'question',
+    text: '2 questions. Database: Which database should we use? Choices: 1. PostgreSQL; 2. SQLite. Or give your own answer. Name: What name? Or give your own answer.' }]);
+  await tick();
+  expect(events).toHaveLength(1);
+});
+
+it('bounds spoken ask_user questions and refuses unknown forms or local-console authority', () => {
+  const form = askUserForm([askUserQuestion({ header: 'h'.repeat(220), question: 'q'.repeat(300),
+    options: Array.from({ length: 22 }, (_, index) => ({ title: `Choice ${index + 1} ${'o'.repeat(100)}` })) })]);
+  const question = interaction('task', 'bounded', { kind: 'form', form });
+  const options = Array.from({ length: 20 }, (_, index) => `${index + 1}. Choice ${index + 1} ${'o'.repeat(79 - `Choice ${index + 1} `.length)}…`);
+  expect(questionText(question)).toBe(`${'h'.repeat(179)}…: ${'q'.repeat(239)}… Choices: ${options.join('; ')}. 2 more in Felan.`);
+  expect(questionText({ ...question, authority: 'local-console' })).toBe('This question must be answered in Felan.');
+  expect(questionText({ ...question, request: { kind: 'form', form: { ...form, hint: { id: 'other', version: '2' } } } }))
+    .toBe('This question must be answered in Felan.');
+});
+
 it('ignores subagent sessions in the overview, announcements and attachments', async () => {
   const client = new FakeSessionClient();
   client.add('parent', { title: 'Main work', run: { id: 'main-run', state: 'running' } });
@@ -161,4 +190,99 @@ it('ignores subagent sessions in the overview, announcements and attachments', a
   await tick();
   expect(events).toEqual([]);
   expect(client.requests.some(request => request.op === 'attach' && request.session === 'child')).toBe(false);
+});
+
+it('relays only the newest eligible pre-tool text and never goes back to older progress', async () => {
+  const client = new FakeSessionClient();
+  const task = client.add('task', { run: { id: 'run', state: 'running' } });
+  client.update('task', { history: { ...task.history, entries: [
+    message('old', 'assistant', 'Old turn', 'toolUse'), message('user', 'user', 'Check tests'),
+    message('first', 'assistant', 'First step', 'toolUse'), message('latest', 'assistant', 'x'.repeat(500), 'toolUse'),
+    message('empty', 'assistant', '```ts\ncode\n```', 'toolUse'), message('final', 'assistant', 'Not pre-tool', 'stop'),
+    message('tool', 'tool', 'Tool output'),
+  ] } });
+  const { voice } = watch(client);
+  const progress: VoiceProgress[] = [];
+  voice.onProgress(item => progress.push(item));
+  await voice.start();
+  expect(progress).toEqual([{ id: 'task:progress:latest', session: 'task', text: `${'x'.repeat(399)}…` }]);
+  await tick();
+  expect(progress).toHaveLength(1);
+  client.update('task', { history: { ...task.history, entries: [
+    message('old', 'assistant', 'Do not relay before the user', 'toolUse'), message('user', 'user', 'Next request'),
+  ] } });
+  await tick();
+  expect(progress).toHaveLength(1);
+});
+
+it('relays progress only from live active runs and sends it before announcements with isolated listeners', async () => {
+  const client = new FakeSessionClient();
+  const task = client.add('task', { run: { id: 'run', state: 'running' } });
+  const idle = client.add('idle');
+  client.update('idle', { history: { ...idle.history, entries: [message('idle', 'assistant', 'Idle progress', 'toolUse')] } });
+  const { voice } = watch(client);
+  const order: string[] = [];
+  voice.onProgress(() => { throw new Error('Observer failed'); });
+  const unsubscribe = voice.onProgress(item => order.push(item.id));
+  voice.onAnnouncement(item => order.push(item.id));
+  await voice.start();
+  client.update('task', { history: { ...task.history, entries: [message('progress', 'assistant', 'Checking tests', 'toolUse')] },
+    interactions: [interaction('task', 'question', { kind: 'input', title: 'What next?' }, Date.now() + 1)] });
+  await tick();
+  expect(order).toEqual(['task:progress:progress', 'task:question:question']);
+  unsubscribe();
+  client.update('task', { run: { id: 'run', state: 'idle' }, interactions: [],
+    history: { ...task.history, entries: [message('settled', 'assistant', 'Settled progress', 'toolUse')] } });
+  await tick();
+  expect(order).toEqual(['task:progress:progress', 'task:question:question', 'task:run:run']);
+  expect(client.attached).not.toContain('idle');
+});
+
+it('skips the assistant entry excluded by runStarted even if the snapshot has not received the new user message', async () => {
+  const client = new FakeSessionClient();
+  const task = client.add('task');
+  client.update('task', { history: { ...task.history, entries: [message('old', 'assistant', 'Old pre-tool text', 'toolUse')] } });
+  const { voice } = watch(client);
+  const progress = vi.fn();
+  voice.onProgress(progress);
+  await voice.start();
+  await call(voice, 'send_message', { session_id: 'task', text: 'Try again' });
+  client.update('task', { history: { ...task.history, entries: [message('old', 'assistant', 'Old pre-tool text', 'toolUse')] } });
+  await tick();
+  expect(progress).not.toHaveBeenCalled();
+  client.update('task', { history: { ...task.history, entries: [
+    message('old', 'assistant', 'Old pre-tool text', 'toolUse'), message('new', 'assistant', 'New pre-tool text', 'toolUse'),
+  ] } });
+  await tick();
+  expect(progress).toHaveBeenCalledExactlyOnceWith({ id: 'task:progress:new', session: 'task', text: 'New pre-tool text' });
+});
+
+it('bounds relayed progress IDs to a FIFO of 512 entries', async () => {
+  const client = new FakeSessionClient();
+  const task = client.add('task', { run: { id: 'run', state: 'running' } });
+  const attachments = new Attachments(client);
+  const watcher = new SessionWatcher(client, attachments);
+  const signal = new AbortController().signal;
+  for (let index = 0; index <= 512; index++) {
+    client.update('task', { history: { ...task.history, entries: [message(`p${index}`, 'assistant', 'Progress', 'toolUse')] } });
+    expect((await watcher.poll(undefined, signal)).progress).toHaveLength(1);
+  }
+  expect((await watcher.poll(undefined, signal)).progress).toEqual([]);
+  client.update('task', { history: { ...task.history, entries: [message('p0', 'assistant', 'Progress', 'toolUse')] } });
+  expect((await watcher.poll(undefined, signal)).progress).toEqual([{ id: 'task:progress:p0', session: 'task', text: 'Progress' }]);
+  await attachments.detach('task');
+});
+
+it('retains focused active attachments but releases idle focus reads while watching', async () => {
+  const client = new FakeSessionClient();
+  client.add('active', { run: { id: 'run', state: 'running' } });
+  client.add('idle');
+  const { voice } = watch(client);
+  await voice.start();
+  voice.setFocus('active');
+  await expect(voice.focusContext(new AbortController().signal)).resolves.toMatchObject({ session: 'active' });
+  expect(client.bindings.has('active')).toBe(true);
+  voice.setFocus('idle');
+  await expect(voice.focusContext(new AbortController().signal)).resolves.toMatchObject({ session: 'idle' });
+  expect(client.bindings.has('idle')).toBe(false);
 });

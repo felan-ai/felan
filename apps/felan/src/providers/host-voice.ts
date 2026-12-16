@@ -67,6 +67,10 @@ export function createHostVoice(options: {
           body: JSON.stringify({ sdp: params.offer, session: {
             model: MODEL, instructions: params.instructions,
             ...(params.voice ? { audio: { output: { voice: params.voice } } } : {}),
+            ...(params.initialItems?.length ? { initial_items: params.initialItems.map(item => ({
+              type: 'message', role: item.role,
+              content: [{ type: item.role === 'user' ? 'input_text' : 'output_text', text: item.text }],
+            })) } : {}),
             delegation: { type: 'client', ack_filler: true },
           } }),
         });

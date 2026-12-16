@@ -99,6 +99,33 @@ it('uses the default Codex endpoint and omits the audio override without a voice
   expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)).session).not.toHaveProperty('audio');
 });
 
+it('posts initial conversation items in order with role-specific Codex content types', async () => {
+  const { host, fetch } = fixture();
+  await host.connect({ ...params, initialItems: [
+    { role: 'user', text: 'Which session is active?' },
+    { role: 'assistant', text: 'The project session is active.' },
+    { role: 'user', text: 'Open it.' },
+  ] });
+  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({ sdp: params.offer, session: {
+    model: MODEL, instructions: params.instructions,
+    initial_items: [
+      { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Which session is active?' }] },
+      { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'The project session is active.' }] },
+      { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Open it.' }] },
+    ],
+    delegation: { type: 'client', ack_filler: true },
+  } });
+});
+
+it.each([
+  { label: 'missing', connectParams: params },
+  { label: 'empty', connectParams: { ...params, initialItems: [] } },
+])('omits initial_items when initialItems is $label', async ({ connectParams }) => {
+  const { host, fetch } = fixture();
+  await host.connect(connectParams);
+  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)).session).not.toHaveProperty('initial_items');
+});
+
 it('completes one router step with grouped history, paired tool results, and JSON tools', async () => {
   const { host, models, fetch } = fixture();
   const preferred = model('gpt-6.1-sol');

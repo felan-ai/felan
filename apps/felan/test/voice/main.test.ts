@@ -97,7 +97,7 @@ afterEach(() => { vi.useRealTimers(); Object.defineProperty(process, 'platform',
 it('requires the voice operation and closes the dedicated headless client', async () => {
   const f = fixture(['config.get']);
   expect(await runVoice(f.options)).toBe(1);
-  expect(createClient).toHaveBeenCalledExactlyOnceWith({ agentDir }, 'headless', ['select', 'confirm', 'input']);
+  expect(createClient).toHaveBeenCalledExactlyOnceWith({ agentDir }, 'headless', ['select', 'confirm', 'input', 'form']);
   expect(f.writeError).toHaveBeenCalledExactlyOnceWith('This Felan daemon has no voice support. Update Felan.');
   expect(f.client.request).not.toHaveBeenCalled();
   expect(connectControl).not.toHaveBeenCalled();
@@ -136,7 +136,7 @@ describe('engine ownership', () => {
     const f = fixture();
     const daemonRuntime = resolve('voice-fixture');
     expect(await runVoice({ ...f.options, daemonRuntime })).toBe(0);
-    expect(createClient).toHaveBeenCalledWith({ agentDir, daemonRuntime }, 'headless', ['select', 'confirm', 'input']);
+    expect(createClient).toHaveBeenCalledWith({ agentDir, daemonRuntime }, 'headless', ['select', 'confirm', 'input', 'form']);
     const controlTarget = { agentDir: join(daemonRuntime, 'client') };
     expect(connectControl.mock.calls).toEqual([[controlTarget], [controlTarget]]);
     expect(serveControl).toHaveBeenCalledExactlyOnceWith(expect.anything(), controlTarget);

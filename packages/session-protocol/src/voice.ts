@@ -19,8 +19,12 @@ export const VoiceToolSchema = Type.Object({
   type: Type.Literal('function'), name: toolName, description: text(4096),
   parameters: Type.Unsafe<Record<string, JsonValue>>(Type.Object({}, { additionalProperties: JsonValueSchema, 'x-maxEncodedBytes': LIMITS.structuredBytes })),
 }, { additionalProperties: false });
+export const VoiceInitialItemSchema = Type.Object({
+  role: enumOf(['user', 'assistant'] as const), text: text(2048, 1),
+}, { additionalProperties: false });
 export const HostVoiceConnectParamsSchema = Type.Object({
   provider: IdSchema, model: IdSchema, offer: sdp, instructions: text(LIMITS.instructionsBytes), voice: Type.Optional(IdSchema),
+  initialItems: Type.Optional(Type.Array(VoiceInitialItemSchema, { maxItems: 48 })),
 }, { additionalProperties: false });
 export const HostVoiceConnectResultSchema = Type.Object({ answer: sdp }, { additionalProperties: false });
 const routerMessage = { type: Type.Literal('message'), text: routerText };
@@ -46,6 +50,7 @@ export const VoiceConfigSchema = Type.Object({
 export type VoiceModel = Static<typeof VoiceModelSchema>;
 export type HostVoiceModelsResult = Static<typeof HostVoiceModelsSchema>;
 export type VoiceTool = Static<typeof VoiceToolSchema>;
+export type VoiceInitialItem = Static<typeof VoiceInitialItemSchema>;
 export type HostVoiceConnectParams = Static<typeof HostVoiceConnectParamsSchema>;
 export type HostVoiceConnectResult = Static<typeof HostVoiceConnectResultSchema>;
 export type VoiceRouterItem = Static<typeof VoiceRouterItemSchema>;

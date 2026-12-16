@@ -1,4 +1,5 @@
 import { stripVTControlCharacters } from 'node:util';
+import { readAskUserForm } from '@felan-ai/ext-ask-user/data';
 import type { Interaction, Message } from '@felan-ai/session-protocol';
 
 export function excerpt(value: string | undefined, limit: number): string {
@@ -27,8 +28,12 @@ export function excerpt(value: string | undefined, limit: number): string {
   return output;
 }
 
+export function rawMessageText(message: Message): string {
+  return message.content.flatMap(part => part.type === 'text' ? [part.text] : []).join('\n');
+}
+
 export function messageText(message: Message, limit: number): string {
-  return excerpt(message.content.flatMap(part => part.type === 'text' ? [part.text] : []).join('\n'), limit);
+  return excerpt(rawMessageText(message), limit);
 }
 
 export function sessionTitle(value: string): string {
@@ -46,6 +51,16 @@ export function questionText(item: Interaction): string {
     }
     case 'confirm': return [excerpt(request.title, 180), excerpt(request.message, 240), 'Choices: Yes or No.'].filter(Boolean).join(' ');
     case 'input': return excerpt(request.title, 240) || 'Text input requested.';
+    case 'form': {
+      const questions = readAskUserForm(request.form);
+      if (!questions) return 'This question must be answered in Felan.';
+      const text = questions.map(question => {
+        const choices = question.options.slice(0, 20).map((option, index) => `${index + 1}. ${excerpt(option.title, 80) || 'Unnamed choice'}`);
+        const rest = question.options.length - choices.length;
+        return `${excerpt(question.header, 180)}: ${excerpt(question.question, 240)}${choices.length ? ` Choices: ${choices.join('; ')}.` : ''}${rest ? ` ${rest} more in Felan.` : ''}${question.allowFreeform ? ' Or give your own answer.' : ''}`;
+      }).join(' ');
+      return `${questions.length > 1 ? `${questions.length} questions. ` : ''}${text}`;
+    }
     default: return 'This question must be answered in Felan.';
   }
 }

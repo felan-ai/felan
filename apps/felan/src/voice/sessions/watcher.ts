@@ -1,5 +1,5 @@
 import { readMessageDisplay, type Message, type SessionSnapshot } from '@felan-ai/session-protocol';
-import type { VoiceAnnouncement, VoiceSessionSummary } from '../contracts.js';
+import type { VoiceAnnouncement, VoiceProgress, VoiceSessionSummary } from '../contracts.js';
 import { listRecent, MAX_ATTACHMENTS, pendingQuestions, summarize, voiceState, type Attachments, type ListedSession, type VoiceSessionClient } from './client.js';
 import { messageText, questionText, sessionTitle } from './text.js';
 
@@ -35,6 +35,7 @@ function hasRunError(snapshot: SessionSnapshot | undefined): boolean | undefined
 export class SessionWatcher {
   private previous = new Map<string, ObservedRun>();
   private readonly announced = new Set<string>();
+  private readonly relayed = new Set<string>();
   private startedAt = 0;
   private sampled = false;
 
@@ -56,7 +57,7 @@ export class SessionWatcher {
     return (live !== undefined && (active(live.run) || pendingQuestions(live).length > 0)) || (prior !== undefined && active(prior.run));
   }
 
-  async poll(focus: string | undefined, signal: AbortSignal): Promise<{ sessions: VoiceSessionSummary[]; announcements: VoiceAnnouncement[] }> {
+  async poll(focus: string | undefined, signal: AbortSignal): Promise<{ sessions: VoiceSessionSummary[]; announcements: VoiceAnnouncement[]; progress: VoiceProgress[] }> {
     const rows = new Map((await listRecent(this.client, 2, signal)).map(row => [row.session, row]));
     const snapshots = new Map<string, SessionSnapshot>();
     for (const id of this.attachments.ids()) {
@@ -89,6 +90,7 @@ export class SessionWatcher {
     signal.throwIfAborted();
     const sessions: VoiceSessionSummary[] = [];
     const announcements: VoiceAnnouncement[] = [];
+    const progress: VoiceProgress[] = [];
     const emit = (announcement: VoiceAnnouncement) => {
       if (this.announced.has(announcement.id)) return;
       this.announced.add(announcement.id);
@@ -107,6 +109,21 @@ export class SessionWatcher {
       }
 
       const previous = this.previous.get(session);
+      if (live && active(live.run)) {
+        for (let i = live.history.entries.length - 1; i >= 0; i--) {
+          const message = live.history.entries[i]!;
+          if (message.role === 'user') break;
+          if (message.role !== 'assistant' || message.entryId === previous?.excludeAssistant || stopReason(message) !== 'toolUse') continue;
+          const id = `${session}:progress:${message.entryId}`;
+          if (this.relayed.has(id)) break;
+          const text = messageText(message, 400);
+          if (!text) continue;
+          this.relayed.add(id);
+          if (this.relayed.size > 512) this.relayed.delete(this.relayed.values().next().value!);
+          progress.push({ id, session, text });
+          break;
+        }
+      }
       const prior = previous && active(previous.run) ? previous : this.sampled && active(row.run) ? { run: row.run } : undefined;
       if (prior && !active(run) && (!prior.run.id || !run.id || run.id === prior.run.id)) {
         const assistant = latestAssistant(live);
@@ -126,6 +143,6 @@ export class SessionWatcher {
     this.sampled = true;
 
     for (const id of this.attachments.ids()) if (!this.keep(id)) await this.attachments.detach(id);
-    return { sessions, announcements };
+    return { sessions, announcements, progress };
   }
 }

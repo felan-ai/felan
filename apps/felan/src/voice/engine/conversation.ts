@@ -2,7 +2,7 @@ import type { VoiceAnnouncement } from '../contracts.js';
 
 export type ConversationEntry =
   | { readonly kind: 'user' | 'felan' | 'action'; readonly text: string }
-  | { readonly kind: 'update'; readonly update: VoiceAnnouncement['kind']; readonly title: string; readonly text: string };
+  | { readonly kind: 'update'; readonly update: VoiceAnnouncement['kind']; readonly origin: 'voice' | 'ambient'; readonly title: string; readonly text: string };
 
 const MAX_ENTRIES = 80;
 const MAX_TEXT = 1_000;

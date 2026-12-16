@@ -46,6 +46,20 @@ it('bounds SDP and instructions in UTF-8 and validates required connect fields',
   for (const answer of ['', `${sdp}é`]) expect(() => parseOperationResult('host.voice.connect', { answer })).toThrowError(ProtocolValidationError);
 });
 
+it('bounds initial voice history in UTF-8 and rejects invalid roles, empty text, and extra fields', () => {
+  const text = 'é'.repeat(1024);
+  const user = { role: 'user', text };
+  const assistant = { role: 'assistant', text: 'Ready.' };
+  for (const initialItems of [[], [user, assistant], Array(48).fill(assistant)]) {
+    const params = { ...connect, initialItems };
+    expect(parseConnect(params).params).toEqual(params);
+  }
+  for (const initialItems of [[{ ...user, role: 'system' }], [{ ...user, text: '' }], [{ ...user, text: `${text}x` }],
+    Array(49).fill(assistant), [{ ...assistant, secret: 'synthetic' }]]) {
+    expect(() => parseConnect({ ...connect, initialItems })).toThrowError(ProtocolValidationError);
+  }
+});
+
 it('accepts nested JSON tool parameters and rejects invalid names, shapes, and sizes', () => {
   const parameters = { type: 'object', properties: { count: { type: 'integer', enum: [0, 1, null] } }, additionalProperties: false };
   const withTool = (value: object) => ({ ...route, tools: [value] });

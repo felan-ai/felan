@@ -1,13 +1,13 @@
 import {
   PENDING_UPDATES_NOTICE, voiceKeyLabel, type AudioPeer, type VoiceAnnouncement, type VoiceBroker, type VoiceCommand, type VoiceEngineHandle,
-  type VoiceCaption, type VoiceKeyAction, type VoiceSessions, type VoiceSettings, type VoiceStatus,
+  type VoiceCaption, type VoiceKeyAction, type VoiceProgress, type VoiceSessions, type VoiceSettings, type VoiceStatus,
 } from '../contracts.js';
 import type { VoiceKeyMonitor, VoiceKeyMonitorStatus } from '../keys.js';
 import { Captions } from './captions.js';
 import { Conversation } from './conversation.js';
 import { Delegations, type Exchange } from './delegation.js';
 import { holding, initialGesture, keyGesture, resetGesture } from './gesture.js';
-import { callInstructions, DECLINED_DELEGATION_TEXT, routerInstructions, updateText } from './instructions.js';
+import { callInstructions, DECLINED_DELEGATION_TEXT, initialItems, progressText, routerInstructions, updateText } from './instructions.js';
 import { providerEvent, safeLine, utf8Prefix } from './protocol.js';
 import { SpeechActivity } from './speech.js';
 import { systemTimers, type VoiceEngineTimers } from './timers.js';
@@ -33,6 +33,7 @@ const KEY_PERMISSION = 'Right Option needs Accessibility access for your termina
 const MAX_ANNOUNCEMENTS = 32;
 const RECENT_DELIVERIES = 256;
 const RECENT_TURNS = 256;
+const MAX_VOICE_WORK = 64;
 const CONTEXT_CHUNK_BYTES = 500;
 type Timer = ReturnType<typeof setTimeout>;
 type Event = NonNullable<ReturnType<typeof providerEvent>>;
@@ -51,6 +52,7 @@ type Attempt = {
   inferredUserTurnEnd: boolean;
   completedTurns: Set<string>;
   delegations: Delegations | undefined;
+  bindings: Map<string, string>;
   earlyEvents: Event[];
 };
 
@@ -61,6 +63,9 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
   const memory: Exchange[] = [];
   const listeners = new Set<(status: VoiceStatus) => void>();
   const pendingAnnouncements = new Map<string, { announcement: VoiceAnnouncement; queuedAtTurn: number }>();
+  const pendingProgress = new Map<string, { progress: VoiceProgress; queuedAtTurn: number }>();
+  const recentProgress = new Set<string>();
+  const voiceWork = new Set<string>();
   const recentDeliveries = new Set<string>();
   let userTurns = 0;
   let settings: VoiceSettings | undefined = options.settings;
@@ -90,7 +95,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     summaries = sessions.snapshot();
     focus = sessions.focus();
     changed();
-  }), sessions.onAnnouncement(queueAnnouncement)];
+  }), sessions.onAnnouncement(queueAnnouncement), sessions.onProgress(queueProgress)];
 
   const sessionsStarted = Promise.resolve().then(() => disposed ? undefined : sessions.start()).catch((cause: unknown) => {
     if (disposed) return;
@@ -110,7 +115,8 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
   };
 
   function status(): VoiceStatus {
-    const statusNotice = keyNotice ?? (!active?.ready && pendingAnnouncements.size ? PENDING_UPDATES_NOTICE
+    const speakablePending = [...pendingAnnouncements.values()].some(({ announcement }) => announcement.kind === 'question' || voiceWork.has(announcement.session));
+    const statusNotice = keyNotice ?? (!active?.ready && speakablePending ? PENDING_UPDATES_NOTICE
       : showKeyHint && settings ? `Hold ${voiceKeyLabel(settings.key)} to talk · double-tap for a call` : undefined);
     const statusError = error ?? keyError;
     return {
@@ -126,6 +132,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     if (statusTimer !== undefined || disposed) return;
     statusTimer = timers.setTimeout(() => {
       flushAnnouncements();
+      flushProgress();
       statusTimer = undefined;
       const current = status();
       for (const listener of listeners) listener(current);
@@ -255,7 +262,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     const abort = new AbortController();
     const attempt: Attempt = {
       abort, created: undefined,
-      peer: undefined, dispose: [], ready: false, micMuted: undefined, delegations: undefined, earlyEvents: [],
+      peer: undefined, dispose: [], ready: false, micMuted: undefined, delegations: undefined, bindings: new Map(), earlyEvents: [],
       userSpoke: false, inferredUserTurnEnd: false, completedTurns: new Set(), replyTimer: undefined,
       connectTimer: timers.setTimeout(() => fail(attempt, 'Voice connection timed out'), CONNECT_MS),
       speech: new SpeechActivity(timers, suppressed => {
@@ -280,6 +287,9 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
         return;
       }
       changed();
+      let focusContext: Awaited<ReturnType<VoiceSessions['focusContext']>>;
+      const focused = Promise.resolve().then(() => sessions.focusContext(attempt.abort.signal))
+        .then(context => { focusContext = context; }, () => {});
       attempt.created = closing.then(() => attempt.abort.signal.aborted ? undefined : createPeer());
       const peer = await attempt.created;
       if (active !== attempt || !peer) return;
@@ -307,14 +317,17 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
       const offer = await peer.createOffer({ inputMuted: true });
       if (active !== attempt) return;
       const { provider, model, voice } = current;
-      // The call's only session overview is the one in its instructions, so wait briefly for the first sample.
+      // The startup context is only sent once, so wait briefly for its first sample.
       let waited: Timer | undefined;
-      await Promise.race([sessionsStarted, new Promise<void>(resolve => { waited = timers.setTimeout(resolve, SESSIONS_WAIT_MS); })]);
+      await Promise.race([Promise.all([sessionsStarted, focused]), new Promise<void>(resolve => { waited = timers.setTimeout(resolve, SESSIONS_WAIT_MS); })]);
       clear(waited);
       if (active !== attempt) return;
+      const items = initialItems(conversation.entries);
       const { answer } = await broker.connect({
         provider, model, offer, ...(voice ? { voice } : {}),
-        instructions: callInstructions({ focus: sessions.focus(), sessions: sessions.snapshot(), conversation: conversation.entries }),
+        instructions: callInstructions({ focus: sessions.focus(), sessions: sessions.snapshot(), conversation: conversation.entries,
+          ...(focusContext ? { focusContext } : {}) }),
+        ...(items.length ? { initialItems: items } : {}),
       }, attempt.abort.signal);
       if (active !== attempt) return;
       await peer.applyAnswer(answer);
@@ -322,11 +335,20 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
       attempt.delegations = new Delegations({
         broker, provider, sessions, timers, now, signal: attempt.abort.signal, memory,
         instructions: () => routerInstructions(sessions.focus(), sessions.snapshot(), conversation.entries),
-        speak: (id, text) => {
-          if (!speak(attempt, text, id) || active !== attempt) return false;
+        reply: (id, text, channel) => {
+          if (!reply(attempt, text, id, channel) || active !== attempt) return false;
           updateWarmTimer();
           return true;
         },
+        started: (id, session) => {
+          if (active !== attempt) return;
+          voiceWork.add(session);
+          const oldest = voiceWork.values().next().value;
+          if (voiceWork.size > MAX_VOICE_WORK && oldest !== undefined) voiceWork.delete(oldest);
+          attempt.bindings.set(session, id);
+        },
+        transcript: () => conversation.entries.filter(entry => entry.kind === 'user' || entry.kind === 'felan').slice(-6)
+          .map(entry => ({ speaker: entry.kind === 'user' ? 'user' : 'felan', text: entry.text })),
         action: text => {
           captions.action(text);
           conversation.add({ kind: 'action', text });
@@ -383,11 +405,11 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     }
   }
 
-  function speak(attempt: Attempt, text: string, delegationId: string): boolean {
+  function reply(attempt: Attempt, text: string, delegationId: string, channel: 'speakable' | 'commentary'): boolean {
     let sent = false;
     for (let remaining = text; remaining;) {
       const chunk = utf8Prefix(remaining, CONTEXT_CHUNK_BYTES);
-      if (!appendContext(attempt, chunk, 'speakable', delegationId)) break;
+      if (!appendContext(attempt, chunk, channel, delegationId)) break;
       sent = true;
       remaining = remaining.slice(chunk.length);
     }
@@ -524,18 +546,52 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
   function flushAnnouncements(): void {
     for (const [id, { announcement, queuedAtTurn }] of pendingAnnouncements) {
       const attempt = active;
-      if (!attempt?.ready || holding(gesture) || attempt.speech.userSpeaking || attempt.speech.speaking
-        || attempt.delegations?.pending || attempt.replyTimer !== undefined) return;
+      if (!canFlush(attempt)) return;
       if (settings?.updates === 'after-you-speak' && userTurns === queuedAtTurn) return;
+      const origin = voiceWork.has(announcement.session) ? 'voice' : 'ambient';
+      const channel = origin === 'voice' || announcement.kind === 'question' ? 'speakable' : 'commentary';
+      const binding = origin === 'voice' ? attempt.bindings.get(announcement.session) : undefined;
+      if (!appendContext(attempt, updateText(announcement, origin), channel, binding)) return;
+      if (origin === 'voice' && announcement.kind !== 'question') {
+        voiceWork.delete(announcement.session);
+        attempt.bindings.delete(announcement.session);
+      }
       attempt.userSpoke = false;
-      if (!appendContext(attempt, updateText(announcement), 'speakable')) return;
-      conversation.add({ kind: 'update', update: announcement.kind, title: announcement.title, text: announcement.text });
+      conversation.add({ kind: 'update', update: announcement.kind, origin, title: announcement.title, text: announcement.text });
       pendingAnnouncements.delete(id);
       const oldest = recentDeliveries.values().next().value;
       if (recentDeliveries.size >= RECENT_DELIVERIES && oldest !== undefined) recentDeliveries.delete(oldest);
       recentDeliveries.add(id);
       sessions.delivered(id);
     }
+  }
+
+  function queueProgress(progress: VoiceProgress): void {
+    if (disposed || recentProgress.has(progress.id)) return;
+    recentProgress.add(progress.id);
+    const oldest = recentProgress.values().next().value;
+    if (recentProgress.size > RECENT_DELIVERIES && oldest !== undefined) recentProgress.delete(oldest);
+    pendingProgress.set(progress.session, { progress, queuedAtTurn: userTurns });
+    changed();
+  }
+
+  function flushProgress(): void {
+    const attempt = active;
+    for (const [session, { progress, queuedAtTurn }] of pendingProgress) {
+      const binding = attempt?.bindings.get(session);
+      if (!binding) { pendingProgress.delete(session); continue; }
+      if (!canFlush(attempt)) return;
+      if (settings?.updates === 'after-you-speak' && userTurns === queuedAtTurn) return;
+      const title = summaries.find(summary => summary.session === session)?.title ?? 'the session';
+      if (!appendContext(attempt, progressText(title, progress.text), 'commentary', binding)) return;
+      attempt.userSpoke = false;
+      pendingProgress.delete(session);
+    }
+  }
+
+  function canFlush(attempt: Attempt | undefined): attempt is Attempt {
+    return !!attempt?.ready && !holding(gesture) && !attempt.speech.userSpeaking && !attempt.speech.speaking
+      && !attempt.delegations?.pending && attempt.replyTimer === undefined;
   }
 
   function fail(attempt: Attempt, message: string): void {
@@ -545,6 +601,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
   function end(failure?: string): void {
     const attempt = active;
     active = undefined;
+    pendingProgress.clear();
     inCall = false;
     gesture = resetGesture(gesture);
     clear(hintTimer);

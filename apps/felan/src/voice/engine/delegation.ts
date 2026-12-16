@@ -1,4 +1,4 @@
-import type { VoiceBroker, VoiceRouterItem, VoiceSessions, VoiceToolCall } from '../contracts.js';
+import type { VoiceBroker, VoiceRouterItem, VoiceSessions, VoiceToolCall, VoiceTranscriptLine } from '../contracts.js';
 import { DELEGATION_TEXT_BYTES, identifier, record, safeLine, utf8Prefix } from './protocol.js';
 import type { VoiceEngineTimers } from './timers.js';
 
@@ -16,7 +16,7 @@ const TIMED_OUT = '{"error":"timed out"}';
 const TOOL_FAILED = '{"error":"session tool failed; do not retry an uncertain action"}';
 const TOOL_TOO_LARGE = '{"error":"session tool output exceeded the limit; the action may have occurred"}';
 
-type Delegation = { id: string; text: string; deadline: number };
+type Delegation = { id: string; text: string; deadline: number; startedWork: boolean };
 export type Exchange = { user: string; assistant: string };
 
 interface DelegationOptions {
@@ -28,7 +28,9 @@ interface DelegationOptions {
   signal: AbortSignal;
   memory: Exchange[];
   instructions: () => string;
-  speak: (id: string, text: string) => boolean;
+  reply: (id: string, text: string, channel: 'speakable' | 'commentary') => boolean;
+  started: (id: string, session: string) => void;
+  transcript: () => readonly VoiceTranscriptLine[];
   action: (text: string) => void;
   settled: () => void;
   /** Receives the daemon's already-sanitized failure, which is logged but never spoken. */
@@ -54,20 +56,20 @@ export class Delegations {
       decline();
       return true;
     }
-    this.queue.push({ id, text, deadline: this.options.now() + DELEGATION_TIMEOUT });
+    this.queue.push({ id, text, deadline: this.options.now() + DELEGATION_TIMEOUT, startedWork: false });
     if (!this.running) void this.drain();
     return true;
   }
 
   private async drain(): Promise<void> {
-    const { signal, speak, memory, settled } = this.options;
+    const { signal, reply, memory, settled } = this.options;
     this.running = true;
     try {
       while (!signal.aborted) {
         const request = this.queue.shift();
         if (!request) return;
         const answer = await this.answer(request);
-        if (signal.aborted || !speak(request.id, answer)) return;
+        if (signal.aborted || !reply(request.id, answer, request.startedWork ? 'commentary' : 'speakable')) return;
         memory.push({ user: request.text, assistant: answer });
         if (memory.length > MEMORY_EXCHANGES) memory.shift();
       }
@@ -78,15 +80,15 @@ export class Delegations {
     }
   }
 
-  private async answer({ text, deadline }: Delegation): Promise<string> {
+  private async answer(request: Delegation): Promise<string> {
     const { now, timers, signal: lifetime } = this.options;
-    const remaining = deadline - now();
+    const remaining = request.deadline - now();
     if (remaining <= 0) return TOO_LONG;
     const timeout = new AbortController();
     const signal = AbortSignal.any([lifetime, timeout.signal]);
     const timer = timers.setTimeout(() => timeout.abort(), remaining);
     try {
-      return await this.route(text, signal);
+      return await this.route(request, signal);
     } catch (error) {
       if (timeout.signal.aborted) return TOO_LONG;
       if (!lifetime.aborted) this.options.failed?.(safeLine(error instanceof Error ? error.message : String(error), 400));
@@ -97,13 +99,13 @@ export class Delegations {
     }
   }
 
-  private async route(text: string, signal: AbortSignal): Promise<string> {
-    const { broker, provider, instructions, sessions, timers, action, memory } = this.options;
+  private async route(request: Delegation, signal: AbortSignal): Promise<string> {
+    const { broker, provider, instructions, sessions, timers, action, memory, started, transcript } = this.options;
     let input: VoiceRouterItem[] = [];
     for (const { user, assistant } of memory) {
       input.push({ type: 'message', role: 'user', text: user }, { type: 'message', role: 'assistant', text: assistant });
     }
-    input.push({ type: 'message', role: 'user', text });
+    input.push({ type: 'message', role: 'user', text: request.text });
     const seenCalls = new Set<string>();
     for (let step = 0; step < MAX_STEPS; step++) {
       const { output } = await abortable(signal, () => broker.route({ provider, instructions: instructions(), tools: sessions.tools, input }, signal));
@@ -121,8 +123,15 @@ export class Delegations {
         seenCalls.add(call.callId);
         const caption = toolCaption(call, sessions);
         const result = sessions.tools.some(tool => tool.name === call.name)
-          ? await executeTool(sessions, timers, call, signal) : '{"error":"unknown session tool"}';
+          ? await executeTool(sessions, timers, call, signal, transcript()) : '{"error":"unknown session tool"}';
         signal.throwIfAborted();
+        if (call.name === 'send_message' || call.name === 'create_session' || call.name === 'answer_question') {
+          const output = jsonRecord(result);
+          if (output && !('error' in output) && typeof output['session_id'] === 'string') {
+            request.startedWork = true;
+            started(request.id, output['session_id']);
+          }
+        }
         action(caption(result));
         next.push({ type, ...call }, { type: 'function_call_output', callId: call.callId, output: result });
       }
@@ -133,12 +142,13 @@ export class Delegations {
   }
 }
 
-async function executeTool(sessions: VoiceSessions, timers: VoiceEngineTimers, call: VoiceToolCall, delegation: AbortSignal): Promise<string> {
+async function executeTool(sessions: VoiceSessions, timers: VoiceEngineTimers, call: VoiceToolCall, delegation: AbortSignal,
+  transcript: readonly VoiceTranscriptLine[]): Promise<string> {
   const timeout = new AbortController();
   const signal = AbortSignal.any([delegation, timeout.signal]);
   const timer = timers.setTimeout(() => timeout.abort(), TOOL_TIMEOUT);
   try {
-    const output = await abortable(signal, () => sessions.execute(call, signal));
+    const output = await abortable(signal, () => sessions.execute(call, signal, transcript));
     return typeof output !== 'string' ? TOOL_FAILED : Buffer.byteLength(output) > 16_384 ? TOOL_TOO_LARGE : output;
   } catch {
     delegation.throwIfAborted();
@@ -180,6 +190,7 @@ function toolCaption(call: VoiceToolCall, sessions: VoiceSessions): (output: str
         return delivery === 'steer' ? (failed ? `Could not steer ${target}` : `Steered ${target}`)
           : (failed ? `Could not send a message to ${target}` : `Sent a message to ${target}`);
       }
+      case 'read_question': return failed ? `Could not read the question in ${target}` : `Read the question in ${target}`;
       case 'answer_question': return failed ? `Could not answer ${target}` : `Answered ${target}`;
       case 'cancel_run': return failed ? `Could not cancel the run in ${target}` : `Cancelled the run in ${target}`;
       case 'switch_model': return failed ? `Could not switch the model in ${target}` : `Switched the model in ${target}`;

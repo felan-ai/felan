@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
-  AudioPeer, VoiceAnnouncement, VoiceBroker, VoiceEngineHandle, VoiceSessions, VoiceSessionSummary, VoiceSettings,
+  AudioPeer, VoiceAnnouncement, VoiceBroker, VoiceEngineHandle, VoiceProgress, VoiceSessions, VoiceSessionSummary, VoiceSettings,
 } from '../../src/voice/contracts.js';
 import { createVoiceEngine, type VoiceEngineOptions } from '../../src/voice/engine/index.js';
 import { DECLINED_DELEGATION_TEXT } from '../../src/voice/engine/instructions.js';
@@ -62,10 +62,13 @@ function setup(options: Partial<VoiceEngineOptions> = {}) {
   const audio = fakePeer();
   const change = feed<void>();
   const announcements = feed<VoiceAnnouncement>();
+  const progress = feed<VoiceProgress>();
   let focus: string | undefined = 'sess-1';
   let current = summaries;
   const sessions = {
-    tools, focus: () => focus, snapshot: () => current, onChange: change.on, onAnnouncement: announcements.on,
+    tools: [...tools], focus: () => focus, snapshot: () => current, onChange: change.on, onAnnouncement: announcements.on,
+    onProgress: progress.on,
+    focusContext: vi.fn<VoiceSessions['focusContext']>().mockResolvedValue(undefined),
     setFocus: vi.fn<VoiceSessions['setFocus']>(session => { focus = session; change.emit(); }),
     execute: vi.fn<VoiceSessions['execute']>().mockResolvedValue('{}'), delivered: vi.fn<VoiceSessions['delivered']>(),
     start: vi.fn<VoiceSessions['start']>().mockResolvedValue(undefined), close: vi.fn<VoiceSessions['close']>().mockResolvedValue(undefined),
@@ -78,7 +81,7 @@ function setup(options: Partial<VoiceEngineOptions> = {}) {
   const engine = createVoiceEngine({ settings, sessions, broker, createPeer, now: Date.now, ...options });
   engines.push(engine);
   return {
-    ...audio, broker, sessions, createPeer, engine, announce: announcements.emit,
+    ...audio, broker, sessions, createPeer, engine, announce: announcements.emit, progress: progress.emit,
     snapshot(next: VoiceSessionSummary[]) { current = next; change.emit(); },
     async call() { engine.dispatch({ type: 'call.start' }); await tick(); },
     key(action: 'down' | 'up' | 'tap') { engine.dispatch({ type: 'key', action }); },
@@ -96,8 +99,9 @@ const toolOutput = (callId: string, output: string) => ({ type: 'function_call_o
 const spoke = (id: string, text: string) => ({
   type: 'delegation.context.append', delegation_item_id: id, channel: 'speakable', content: [{ type: 'input_text', text }],
 });
+const commentary = (id: string, text: string) => ({ ...spoke(id, text), channel: 'commentary' });
 const decline = (id: string) => ({ ...spoke(id, DECLINED_DELEGATION_TEXT), channel: 'commentary' });
-const update = (text: string) => ({ type: 'session.context.append', channel: 'speakable', content: [{ type: 'input_text', text }] });
+const update = (text: string, channel: 'speakable' | 'commentary' = 'commentary') => ({ type: 'session.context.append', channel, content: [{ type: 'input_text', text }] });
 const talk = (speaker: 'input' | 'output', text: string) => ({ type: `${speaker}_transcript.added`, item: { text } });
 const turnCreated = (role: 'user' | 'assistant') => ({ type: 'turn.created', turn: { role } });
 const turnDone = (role: 'user' | 'assistant', transcript?: string) => ({ type: 'turn.done', turn: { role, transcript } });
@@ -214,14 +218,14 @@ describe('call lifecycle', () => {
     expect(h.peer.createOffer).toHaveBeenCalledWith({ inputMuted: true });
     expect(h.broker.connect).toHaveBeenCalledWith({
       provider: settings.provider, model: settings.model, voice: settings.voice, offer: 'offer',
-      instructions: expect.stringContaining('This voice call is not a session'),
+      instructions: expect.stringContaining('This call is how the user talks to you; it is not a session'),
     }, expect.any(AbortSignal));
     const instructions = h.broker.connect.mock.calls[0]?.[0].instructions;
-    expect(instructions).toContain('A “session” is one Felan coding agent working on a project');
-    expect(instructions).toContain('“This call” and “our conversation” mean the voice call.');
-    expect(instructions).toContain('If “session” is ambiguous, assume a Felan session and delegate.');
-    expect(instructions).toContain('Use client delegation for every request about Felan, sessions');
-    expect(instructions).toContain('Never answer those requests from the call or your own knowledge.');
+    expect(instructions).toContain('each Felan session is one piece of your own work on a project');
+    expect(instructions).toContain('"This call" and "our conversation" mean the voice call.');
+    expect(instructions).toContain('If "session" is ambiguous, assume a Felan session and delegate.');
+    expect(instructions).toContain("Use client delegation for every request about the user's work");
+    expect(instructions).toContain('Never answer those from the call or your own knowledge; delegate, even for a status check.');
     expect(h.peer.applyAnswer).toHaveBeenCalledWith('answer');
     expect(h.engine.status()).toMatchObject({ phase: 'listening', micMuted: false, mode: 'push-to-talk' });
     h.key('up');
@@ -418,7 +422,7 @@ describe('client delegation', () => {
     h.event(delegation('after-update', 'Private text from the update'));
     await tick();
     expect(h.sent()).toEqual([
-      decline('before-speech'), update(`${UPDATE_TAG} The run in session "auth-flow" finished. The session is still open. Details: "Safari passes"`),
+      decline('before-speech'), update(`${UPDATE_TAG} Work started in Felan, not on this call: the run in session "auth-flow" finished. Details: "Safari passes"`),
       decline('after-update'),
     ]);
     expect(h.broker.route).not.toHaveBeenCalled();
@@ -474,12 +478,13 @@ describe('client delegation', () => {
     expect(h.broker.route.mock.calls[1]?.[0]).toMatchObject({ input: afterFirst });
     const instructions = h.broker.route.mock.calls[1]?.[0].instructions;
     expect(instructions).toContain('Focused session ID: "sess-2"');
-    expect(instructions).toContain('“This session,” “here,” and “current” mean the focused Felan session.');
+    expect(instructions).toContain('"This session," "here" and "current" mean the focused Felan session.');
     expect(instructions).toContain('Tests in progress');
     expect(instructions).toContain('Please check auth');
     expect(h.broker.route.mock.calls[2]?.[0].input).toEqual([...afterFirst, read, toolOutput('c3', '{"error":"missing"}')]);
     expect(h.sessions.execute.mock.calls.map(([call, signal]) => [call.callId, signal.aborted])).toEqual([['c1', false], ['c2', false], ['c3', false]]);
-    expect(h.sessions.execute).toHaveBeenNthCalledWith(1, { callId: 'c1', name: 'list_sessions', arguments: '{}' }, expect.any(AbortSignal));
+    expect(h.sessions.execute).toHaveBeenNthCalledWith(1, { callId: 'c1', name: 'list_sessions', arguments: '{}' }, expect.any(AbortSignal),
+      [{ speaker: 'user', text: 'Please check auth' }]);
     expect(h.sent()).toEqual([spoke('auth', 'The session is testing auth in Safari.')]);
     expect(h.engine.status().captions.filter(caption => caption.speaker === 'action').map(caption => caption.text))
       .toEqual(['Listed sessions', 'Steered auth-flow', 'Could not read auth-flow']);
@@ -742,7 +747,12 @@ describe('client delegation', () => {
     const second = h.broker.connect.mock.calls[1]?.[0].instructions;
     expect(second).toContain('Focused session title: "renamed"');
     expect(second).toContain('Session overview: [{"title":"renamed","state":"idle"}]');
-    expect(second).toContain(earlier);
+    expect(second).toContain('Earlier Felan updates and actions:\n{"speaker":"felan action","text":"Listed sessions"}');
+    expect(second).not.toContain('Earlier question');
+    expect(second).not.toContain('Earlier reply');
+    expect(h.broker.connect.mock.calls[1]?.[0].initialItems).toEqual([
+      { role: 'user', text: 'Earlier question' }, { role: 'assistant', text: 'Earlier reply' },
+    ]);
     h.event(turnDone('user', 'Current transcript'));
     h.event(delegation('current', 'Follow up'));
     await tick();
@@ -757,6 +767,47 @@ describe('client delegation', () => {
 });
 
 describe('conversation', () => {
+  it('reads the focused exchange while the offer is pending and includes it at connect', async () => {
+    const h = setup();
+    const offer = Promise.withResolvers<string>();
+    const context = { session: 'sess-1', title: 'auth-flow', ask: 'Fix Safari', answer: 'The test now passes.' };
+    h.peer.createOffer.mockReturnValueOnce(offer.promise);
+    h.sessions.focusContext.mockResolvedValueOnce(context);
+    await h.call();
+    expect(h.sessions.focusContext).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal));
+    expect(h.broker.connect).not.toHaveBeenCalled();
+    offer.resolve('offer');
+    await tick();
+    expect(h.broker.connect.mock.calls[0]?.[0].instructions)
+      .toContain('Latest exchange in the focused session: {"ask":"Fix Safari","answer":"The test now passes."}');
+    expect(h.broker.connect.mock.calls[0]?.[0]).not.toHaveProperty('initialItems');
+    h.engine.dispatch({ type: 'call.end' });
+    expect(h.sessions.focusContext.mock.calls[0]?.[0].aborted).toBe(true);
+  });
+
+  it.each(['rejects', 'never resolves'] as const)('connects without focused context when the read %s', async mode => {
+    const h = setup();
+    if (mode === 'rejects') h.sessions.focusContext.mockRejectedValueOnce(new Error('Unavailable'));
+    else h.sessions.focusContext.mockReturnValueOnce(new Promise(() => {}));
+    await h.call();
+    if (mode === 'never resolves') {
+      expect(h.broker.connect).not.toHaveBeenCalled();
+      await tick(5_000);
+    }
+    expect(h.engine.status().phase).toBe('listening');
+    expect(h.broker.connect).toHaveBeenCalledOnce();
+    expect(h.broker.connect.mock.calls[0]?.[0].instructions).not.toContain('Latest exchange in the focused session:');
+  });
+
+  it('keeps an available focused exchange when the session overview wait expires', async () => {
+    const h = setup();
+    h.sessions.start.mockReturnValueOnce(new Promise(() => {}));
+    h.sessions.focusContext.mockResolvedValueOnce({ session: 'sess-1', title: 'auth-flow', answer: 'Tests pass.' });
+    await h.call();
+    await tick(5_000);
+    expect(h.broker.connect.mock.calls[0]?.[0].instructions).toContain('Latest exchange in the focused session: {"answer":"Tests pass."}');
+  });
+
   it('waits for the first session sample before connecting, but not forever', async () => {
     for (const sampled of [true, false]) {
       const h = setup();
@@ -833,8 +884,7 @@ describe('conversation', () => {
     expect(h.engine.status().captions).toMatchObject([{ speaker: 'felan', text: 'It works now.', final: true }]);
     h.engine.dispatch({ type: 'call.end' });
     await h.call();
-    expect(h.broker.connect.mock.calls[1]?.[0].instructions.split('\n').filter(line => line.includes('"speaker"')))
-      .toEqual(['{"speaker":"felan","text":"It works now."}']);
+    expect(h.broker.connect.mock.calls[1]?.[0].initialItems).toEqual([{ role: 'assistant', text: 'It works now.' }]);
   });
 
   it('records a repeated final event with the same turn ID only once', async () => {
@@ -844,10 +894,12 @@ describe('conversation', () => {
     h.event(done);
     h.event(done);
     h.event({ ...done, turn: { ...done.turn, id: 'next-turn' } });
+    h.event(turnDone('assistant', 'Hi.'));
     h.engine.dispatch({ type: 'call.end' });
     await h.call();
-    expect(h.broker.connect.mock.calls[1]?.[0].instructions.split('\n').filter(line => line.includes('"speaker"')))
-      .toEqual(Array(2).fill('{"speaker":"user","text":"Hello."}'));
+    expect(h.broker.connect.mock.calls[1]?.[0].initialItems).toEqual([
+      { role: 'user', text: 'Hello.' }, { role: 'user', text: 'Hello.' }, { role: 'assistant', text: 'Hi.' },
+    ]);
   });
 
   it('folds a user caption when the transcript item and final turn IDs differ', async () => {
@@ -885,8 +937,7 @@ describe('conversation', () => {
     ]);
     h.engine.dispatch({ type: 'call.end' });
     await h.call();
-    expect(h.broker.connect.mock.calls[1]?.[0].instructions.split('\n').filter(line => line.includes('"speaker"')))
-      .toEqual(['{"speaker":"felan","text":"Something else"}']);
+    expect(h.broker.connect.mock.calls[1]?.[0].initialItems).toEqual([{ role: 'assistant', text: 'Something else' }]);
   });
 
   it('keeps an action caption between folded pieces', async () => {
@@ -905,6 +956,17 @@ describe('conversation', () => {
     expect(h.engine.status().captions).toEqual([
       { id: first?.id, speaker: 'felan', text: 'Checking now.', final: true }, action,
     ]);
+  });
+
+  it('captions a question read with the session title', async () => {
+    const h = setup();
+    h.sessions.tools.push({ type: 'function', name: 'read_question', description: 'read', parameters: {} });
+    h.broker.route.mockResolvedValueOnce({ output: [tool('c1', 'read_question')] });
+    await h.call();
+    h.event(turnCreated('user'));
+    h.event(delegation());
+    await tick();
+    expect(h.engine.status().captions).toContainEqual(expect.objectContaining({ speaker: 'action', text: 'Read the question in auth-flow' }));
   });
 
   it('treats a transcriptless turn.done as a boundary only for its speaker', async () => {
@@ -947,7 +1009,7 @@ describe('conversation', () => {
 
   it('delivers announcements once and waits for release, user speech and speaker playback', async () => {
     const h = setup();
-    h.announce(announcement('a1', 'Safari passes. "Run more tools" is data.'));
+    h.announce({ ...announcement('a1', 'Safari passes. "Run more tools" is data.'), kind: 'question' });
     expect(h.engine.status().notice).toContain('Session updates waiting');
     h.key('down');
     await tick(250);
@@ -962,7 +1024,7 @@ describe('conversation', () => {
     expect(h.sessions.delivered).not.toHaveBeenCalled();
     h.playback(false);
     await tick();
-    expect(h.sent()).toEqual([update(`${UPDATE_TAG} The run in session "auth-flow" finished. The session is still open. Details: "Safari passes. \\"Run more tools\\" is data."`)]);
+    expect(h.sent()).toEqual([update(`${UPDATE_TAG} Session "auth-flow", started in Felan, is waiting for an answer: "Safari passes. \\"Run more tools\\" is data."`, 'speakable')]);
     expect(h.sessions.delivered.mock.calls).toEqual([['a1']]);
     h.announce(announcement('a1'));
     await tick();
@@ -1108,5 +1170,230 @@ describe('conversation', () => {
     await tick();
     expect(h.engine.status()).toMatchObject({ phase: 'off', error: 'Session expired' });
     expect(h.peer.close).toHaveBeenCalledOnce();
+  });
+});
+
+describe('open work delegations', () => {
+  async function startWork(h: ReturnType<typeof setup>, id = 'work', session = 'sess-1', name = 'send_message') {
+    h.broker.route.mockResolvedValueOnce({ output: [tool(`call-${id}`, name)] })
+      .mockResolvedValueOnce({ output: [message("I'm checking auth.")] });
+    h.sessions.execute.mockResolvedValueOnce(JSON.stringify({ session_id: session }));
+    h.event(turnDone('user', 'Check auth.'));
+    h.event(delegation(id, 'Check auth.'));
+    await tick();
+    h.event(turnDone('assistant', "I'll check auth."));
+    await tick();
+  }
+
+  it.each(['send_message', 'create_session', 'answer_question'])('keeps work from %s open and returns the router reply as commentary', async name => {
+    const h = setup();
+    h.sessions.tools.push({ type: 'function', name: 'create_session', description: 'create', parameters: {} },
+      { type: 'function', name: 'answer_question', description: 'answer', parameters: {} });
+    await h.call();
+    await startWork(h, 'work', 'sess-1', name);
+    expect(h.sent()).toEqual([commentary('work', "I'm checking auth.")]);
+  });
+
+  it.each(['{}', '{"session_id":42}', '{"session_id":"sess-1","error":"failed"}', 'not JSON'])
+    ('does not bind an unsuccessful or missing session result %s', async output => {
+      const h = setup();
+      h.broker.route.mockResolvedValueOnce({ output: [tool('send', 'send_message')] });
+      h.sessions.execute.mockResolvedValueOnce(output);
+      await h.call();
+      h.event(turnCreated('user'));
+      h.event(delegation());
+      await tick();
+      expect(h.sent()).toEqual([spoke('del-1', 'Done.')]);
+    });
+
+  it.each(['finished', 'failed'] as const)('speaks a later %s result on the same delegation and clears voice ownership', async kind => {
+    const h = setup();
+    await h.call();
+    await startWork(h);
+    h.announce({ ...announcement('result'), kind });
+    await tick();
+    const wording = kind === 'finished' ? 'finished. Result:' : 'stopped without finishing. Details:';
+    expect(h.sent()).toEqual([
+      commentary('work', "I'm checking auth."), spoke('work', `${UPDATE_TAG} Your work in "auth-flow" ${wording} "Safari passes"`),
+    ]);
+    h.announce(announcement('later'));
+    h.progress({ id: 'late-progress', session: 'sess-1', text: 'Do not relay after the result' });
+    await tick();
+    expect(h.sent().slice(2)).toEqual([
+      update(`${UPDATE_TAG} Work started in Felan, not on this call: the run in session "auth-flow" finished. Details: "Safari passes"`),
+    ]);
+    expect(h.sessions.delivered.mock.calls).toEqual([['result'], ['later']]);
+    h.engine.dispatch({ type: 'call.end' });
+    await h.call();
+    const instructions = h.broker.connect.mock.calls[1]?.[0].instructions;
+    expect(instructions).toContain('Your work in \\"auth-flow\\"');
+    expect(instructions).toContain('Work started in Felan, not on this call:');
+  });
+
+  it('keeps the binding and voice ownership for a waiting question', async () => {
+    const h = setup();
+    await h.call();
+    await startWork(h);
+    h.announce({ ...announcement('question', 'Use the cache?'), kind: 'question' });
+    await tick();
+    h.progress({ id: 'after-question', session: 'sess-1', text: 'Waiting for the cache choice.' });
+    await tick();
+    h.announce(announcement('finished'));
+    await tick();
+    expect(h.sent().slice(1)).toEqual([
+      spoke('work', `${UPDATE_TAG} Your work in "auth-flow" is waiting for the user's answer: "Use the cache?"`),
+      commentary('work', `${UPDATE_TAG} Progress in "auth-flow": "Waiting for the cache choice."`),
+      spoke('work', `${UPDATE_TAG} Your work in "auth-flow" finished. Result: "Safari passes"`),
+    ]);
+  });
+
+  it('uses the newer delegation for the same session', async () => {
+    const h = setup();
+    await h.call();
+    await startWork(h, 'first');
+    await startWork(h, 'newer');
+    h.announce(announcement('result'));
+    await tick();
+    expect(h.sent().at(-1)).toEqual(spoke('newer', `${UPDATE_TAG} Your work in "auth-flow" finished. Result: "Safari passes"`));
+  });
+
+  it('remembers voice ownership across connections but sends the result without the old delegation binding', async () => {
+    const first = fakePeer();
+    const second = fakePeer();
+    const h = setup({ createPeer: vi.fn().mockReturnValueOnce(first.peer).mockReturnValueOnce(second.peer) });
+    await h.call();
+    h.broker.route.mockResolvedValueOnce({ output: [tool('send', 'send_message')] });
+    h.sessions.execute.mockResolvedValueOnce('{"session_id":"sess-1"}');
+    first.event(turnCreated('user'));
+    first.event(delegation('old-binding'));
+    await tick();
+    h.engine.dispatch({ type: 'call.end' });
+    h.announce(announcement('result'));
+    expect(h.engine.status().notice).toContain('Session updates waiting');
+    await h.call();
+    expect(second.sent()).toEqual([update(`${UPDATE_TAG} Your work in "auth-flow" finished. Result: "Safari passes"`, 'speakable')]);
+    h.progress({ id: 'old-progress', session: 'sess-1', text: 'No old binding' });
+    await tick();
+    expect(second.sent()).toHaveLength(1);
+    expect(first.sent()).toEqual([commentary('old-binding', 'Done.')]);
+  });
+
+  it.each(['finished', 'failed', 'question'] as const)('routes an ambient %s update through session context with its channel', async kind => {
+    const h = setup();
+    h.announce({ ...announcement('ambient'), kind });
+    expect(h.engine.status().notice).toBe(kind === 'question' ? 'Session updates waiting. Start voice to hear them.' : undefined);
+    await h.call();
+    const text = kind === 'question' ? `${UPDATE_TAG} Session "auth-flow", started in Felan, is waiting for an answer: "Safari passes"`
+      : `${UPDATE_TAG} Work started in Felan, not on this call: the run in session "auth-flow" ${kind === 'finished' ? 'finished' : 'stopped without finishing'}. Details: "Safari passes"`;
+    expect(h.sent()).toEqual([update(text, kind === 'question' ? 'speakable' : 'commentary')]);
+  });
+
+  it('forwards only the last six spoken transcript lines to session tools', async () => {
+    const h = setup();
+    await h.call();
+    for (let i = 0; i < 8; i++) h.event(turnDone(i % 2 ? 'assistant' : 'user', `Line ${i}`));
+    h.broker.route.mockResolvedValueOnce({ output: [tool('send', 'send_message')] });
+    h.event(delegation());
+    await tick();
+    expect(h.sessions.execute.mock.calls[0]?.[2]).toEqual(Array.from({ length: 6 }, (_, i) => ({
+      speaker: i % 2 ? 'felan' : 'user', text: `Line ${i + 2}`,
+    })));
+  });
+
+  it.each(['failure', 'timeout', 'step limit'] as const)('keeps a router %s silent after work has started', async outcome => {
+    const h = setup();
+    h.broker.route.mockResolvedValueOnce({ output: [tool('start', 'send_message')] });
+    h.sessions.execute.mockResolvedValueOnce('{"session_id":"sess-1"}');
+    if (outcome === 'failure') h.broker.route.mockRejectedValueOnce(new Error('Failed after start'));
+    else if (outcome === 'timeout') h.broker.route.mockReturnValueOnce(new Promise(() => {}));
+    else {
+      let step = 0;
+      h.broker.route.mockImplementation(async () => ({ output: [tool(`list-${++step}`, 'list_sessions')] }));
+    }
+    await h.call();
+    h.event(turnCreated('user'));
+    h.event(delegation());
+    await tick(outcome === 'timeout' ? 60_000 : 0);
+    const text = outcome === 'failure' ? "I couldn't do that: the session router failed." : outcome === 'timeout'
+      ? 'That took too long, so I stopped.' : "I couldn't do that: the request needed too many steps.";
+    expect(h.sent()).toEqual([commentary('del-1', text)]);
+  });
+
+  it('chunks long router commentary on UTF-8 boundaries', async () => {
+    const h = setup();
+    h.broker.route.mockResolvedValueOnce({ output: [tool('start', 'send_message')] })
+      .mockResolvedValueOnce({ output: [message('界'.repeat(500))] });
+    h.sessions.execute.mockResolvedValueOnce('{"session_id":"sess-1"}');
+    await h.call();
+    h.event(turnCreated('user'));
+    h.event(delegation());
+    await tick();
+    const texts = h.sent().map(event => (event['content'] as { text: string }[])[0]!.text);
+    expect(texts.join('')).toBe('界'.repeat(500));
+    expect(texts.every(text => Buffer.byteLength(text) <= 500)).toBe(true);
+    expect(h.sent()).toEqual(texts.map(text => commentary('del-1', text)));
+  });
+
+  it('coalesces, dedupes and gates bound progress while dropping unbound progress', async () => {
+    const h = setup();
+    await h.call();
+    await startWork(h);
+    h.playback(true);
+    h.progress({ id: 'unbound', session: 'other', text: 'Do not send' });
+    h.progress({ id: 'p1', session: 'sess-1', text: 'Old progress' });
+    h.progress({ id: 'p2', session: 'sess-1', text: 'Latest progress' });
+    await tick();
+    expect(h.sent()).toHaveLength(1);
+    h.playback(false);
+    await tick();
+    expect(h.sent().slice(1)).toEqual([commentary('work', `${UPDATE_TAG} Progress in "auth-flow": "Latest progress"`)]);
+    h.progress({ id: 'p2', session: 'sess-1', text: 'Duplicate text' });
+    h.progress({ id: 'p1', session: 'sess-1', text: 'Older duplicate' });
+    await tick();
+    expect(h.sent()).toHaveLength(2);
+    h.event(delegation('from-progress'));
+    await tick();
+    expect(h.sent().at(-1)).toEqual(decline('from-progress'));
+    h.engine.dispatch({ type: 'call.end' });
+    await h.call();
+    expect(h.broker.connect.mock.calls[1]?.[0].instructions).not.toContain('Latest progress');
+  });
+
+  it.each(['key held', 'user speaking', 'reply timer', 'delegation pending', 'after-you-speak'] as const)
+    ('holds progress while %s', async gate => {
+      const h = setup({ settings: gate === 'after-you-speak' ? { ...settings, updates: 'after-you-speak' } : settings });
+      await h.call();
+      await startWork(h);
+      const routing = Promise.withResolvers<Awaited<ReturnType<VoiceBroker['route']>>>();
+      if (gate === 'key held') h.key('down');
+      if (gate === 'user speaking') h.event(turnCreated('user'));
+      if (gate === 'reply timer') h.event(turnDone('user', 'Status?'));
+      if (gate === 'delegation pending') {
+        h.broker.route.mockReturnValueOnce(routing.promise);
+        h.event(turnCreated('user'));
+        h.event(delegation('status'));
+        h.event(turnDone('user'));
+        h.event(turnDone('assistant'));
+      }
+      h.progress({ id: 'gated', session: 'sess-1', text: 'Checking tests' });
+      await tick(gate === 'delegation pending' ? 5_100 : 0);
+      expect(h.sent()).toHaveLength(1);
+      if (gate === 'key held') h.key('up');
+      if (gate === 'user speaking') { h.event(turnDone('user')); h.event(turnDone('assistant')); }
+      if (gate === 'reply timer') await tick(5_001);
+      if (gate === 'delegation pending') routing.resolve({ output: [message('Still checking.')] });
+      if (gate === 'after-you-speak') { h.event(turnDone('user', 'Status?')); h.event(turnDone('assistant')); }
+      await tick();
+      expect(h.sent().at(-1)).toEqual(commentary('work', `${UPDATE_TAG} Progress in "auth-flow": "Checking tests"`));
+    });
+
+  it('uses a fallback progress title when the bound session is absent from the snapshot', async () => {
+    const h = setup();
+    await h.call();
+    await startWork(h);
+    h.snapshot([]);
+    h.progress({ id: 'progress', session: 'sess-1', text: 'Checking tests' });
+    await tick();
+    expect(h.sent().at(-1)).toEqual(commentary('work', `${UPDATE_TAG} Progress in "the session": "Checking tests"`));
   });
 });

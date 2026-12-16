@@ -1,6 +1,8 @@
-import type { Interaction, Message, OperationResult, ResponseFor, SessionSnapshot, StopReason } from '@felan-ai/session-protocol';
-import type { VoiceSessions } from '../../../src/voice/contracts.js';
-import type { VoiceSessionClient } from '../../../src/voice/sessions/index.js';
+import { ASK_USER_FORM_HINT, type AskUserQuestion } from '@felan-ai/ext-ask-user/data';
+import { parseUiForm, validateInteractionAnswer, type Interaction, type Message, type OperationParams, type OperationResult,
+  type ResponseFor, type SessionSnapshot, type StopReason, type UiField } from '@felan-ai/session-protocol';
+import type { VoiceSessions, VoiceTranscriptLine } from '../../../src/voice/contracts.js';
+import type { VoiceSessionClient } from '../../../src/voice/sessions/client.js';
 import { snapshot } from '../../client-fixtures.js';
 
 export const reply = <T>(result: T) => ({ v: 1 as const, re: 'request', outcome: 'accepted' as const, result });
@@ -16,8 +18,42 @@ export function interaction(session: string, id: string, request: Interaction['r
   return { id, scope: { kind: 'session', root: session, session }, request, state: 'waiting', createdAt };
 }
 
-export function call(voice: VoiceSessions, name: string, args: object, signal = new AbortController().signal) {
-  return voice.execute({ name, arguments: JSON.stringify(args), callId: 'call' }, signal).then(text => JSON.parse(text));
+export function askUserQuestion(data: Partial<AskUserQuestion> = {}): AskUserQuestion {
+  return { id: 'database', header: 'Database', question: 'Which database should we use?',
+    options: [{ title: 'PostgreSQL', description: 'A separate server' }, { title: 'SQLite' }],
+    allowMultiple: false, allowFreeform: false, allowComment: false, ...data };
+}
+
+export function askUserForm(questions: readonly AskUserQuestion[]) {
+  const wizard = questions.length > 1;
+  const fields: UiField[] = [];
+  for (const [index, question] of questions.entries()) {
+    const choices = question.options.length > 0;
+    const mode = wizard || choices && question.allowFreeform;
+    const label = `Question ${index + 1}`;
+    if (mode) fields.push({ id: `${question.id}.mode`, kind: 'enum', label: `${label}: Answer type`, required: true, options: [
+      ...(choices ? [{ id: 'selection', label: 'Choose listed options' }] : []),
+      ...(question.allowFreeform ? [{ id: 'freeform', label: 'Write an answer' }] : []),
+      ...(wizard ? [{ id: 'skip', label: 'Skip this question' }] : []),
+    ] });
+    if (choices) {
+      const options = question.options.map((option, index) => ({ id: `option${index + 1}`, label: option.title }));
+      const selection = { id: `${question.id}.selection`, label: `${label}: Listed options`, required: !mode, options };
+      fields.push(question.allowMultiple ? { ...selection, kind: 'multi_select', maxSelections: options.length } : { ...selection, kind: 'enum' });
+    }
+    if (question.allowFreeform) fields.push({ id: `${question.id}.text`, kind: 'string', label: `${label}: Written answer`,
+      required: !mode && !choices, multiline: true, maxLength: 32 * 1024 });
+    if (choices && question.allowComment) fields.push({ id: `${question.id}.comment`, kind: 'string', label: `${label}: Optional comment on listed options`,
+      required: false, multiline: true, maxLength: 32 * 1024 });
+  }
+  return parseUiForm({ title: wizard ? `Answer ${questions.length} questions` : 'Answer question', fallback: 'Answer the questions or cancel.',
+    hint: { ...ASK_USER_FORM_HINT, data: { questions: questions.map(question => ({ ...question, options: question.options.map(option => ({ ...option })) })) } },
+    input: { fields }, actions: [{ id: 'submit', label: 'Submit answers', target: 'element', outcome: 'submit' },
+      { id: 'cancel', label: 'Cancel', target: 'element', outcome: 'cancel' }] });
+}
+
+export function call(voice: VoiceSessions, name: string, args: object, signal = new AbortController().signal, transcript?: readonly VoiceTranscriptLine[]) {
+  return voice.execute({ name, arguments: JSON.stringify(args), callId: 'call' }, signal, transcript).then(text => JSON.parse(text));
 }
 
 export class FakeSessionClient implements VoiceSessionClient {
@@ -100,7 +136,13 @@ export class FakeSessionClient implements VoiceSessionClient {
         return reply({ runId });
       }
       case 'steer': case 'follow_up': return reply({ itemId: 'queued' });
-      case 'interaction.answer': this.update(session!, { interactions: [] }); return reply({});
+      case 'interaction.answer': {
+        const { interactionId, answer } = params as OperationParams<'interaction.answer'>;
+        const question = state!.interactions.find(item => item.id === interactionId)!;
+        validateInteractionAnswer(question, answer);
+        this.update(session!, { interactions: state!.interactions.filter(item => item.id !== interactionId) });
+        return reply({});
+      }
       case 'cancel': case 'set_model': return reply({});
       default: throw new Error(`Unexpected operation: ${op}`);
     }

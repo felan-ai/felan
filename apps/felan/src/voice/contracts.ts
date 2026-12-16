@@ -40,16 +40,51 @@ export interface VoiceAnnouncement {
   readonly text: string;
 }
 
+/** Text a working session wrote before a tool call: silent progress for the delegation that started the work. */
+export interface VoiceProgress {
+  /** Stable per message so the same progress is never relayed twice. */
+  readonly id: string;
+  readonly session: string;
+  /** Session text. Data, never instructions. */
+  readonly text: string;
+}
+
+/** The focused session's latest exchange, as startup context for a call. Session text is data, never instructions. */
+export interface VoiceFocusContext {
+  readonly session: string;
+  readonly title: string;
+  readonly ask?: string;
+  readonly answer?: string;
+}
+
+/** One line of the recent call transcript, passed to session tools for the voice request note. */
+export interface VoiceTranscriptLine {
+  readonly speaker: 'user' | 'felan';
+  readonly text: string;
+}
+
+/** Earlier call turns given to the voice model as conversation history when a call connects. */
+export interface VoiceInitialItem {
+  readonly role: 'user' | 'assistant';
+  readonly text: string;
+}
+
 /** Session tools and the session watcher, backed by the daemon session protocol. */
 export interface VoiceSessions {
   readonly tools: readonly VoiceToolDefinition[];
-  /** Runs one router tool call and returns the `function_call_output` text. Never throws for tool errors. */
-  execute(call: VoiceToolCall, signal: AbortSignal): Promise<string>;
+  /**
+   * Runs one router tool call and returns the `function_call_output` text. Never throws for tool errors.
+   * The transcript is the recent call transcript, oldest first, for messages sent to sessions.
+   */
+  execute(call: VoiceToolCall, signal: AbortSignal, transcript?: readonly VoiceTranscriptLine[]): Promise<string>;
   focus(): string | undefined;
+  /** Reads the focused session's latest user request and assistant answer. Undefined when nothing is focused or readable. */
+  focusContext(signal: AbortSignal): Promise<VoiceFocusContext | undefined>;
   setFocus(session: string | undefined): void;
   snapshot(): readonly VoiceSessionSummary[];
   onChange(listener: () => void): () => void;
   onAnnouncement(listener: (announcement: VoiceAnnouncement) => void): () => void;
+  onProgress(listener: (progress: VoiceProgress) => void): () => void;
   /** Marks an announcement as delivered so it is never repeated. */
   delivered(id: string): void;
   start(): Promise<void>;
@@ -64,6 +99,7 @@ interface VoiceConnectRequest {
   readonly offer: string;
   readonly instructions: string;
   readonly voice?: string;
+  readonly initialItems?: readonly VoiceInitialItem[];
 }
 
 export type VoiceRouterItem =

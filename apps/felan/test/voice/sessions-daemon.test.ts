@@ -28,7 +28,7 @@ it('uses the real daemon without taking ownership of questions away from the TUI
       expect(tui.getInteractions({ includeSessions: true })).toHaveLength(1);
       expect(client.getInteractions({ includeSessions: true })).toHaveLength(1);
     }, { timeout: 10_000 });
-    expect(await call(voice, 'answer_question', { answer: 'yes' })).toEqual({ session_id: session, answered: true });
+    expect(await call(voice, 'answer_question', { answers: [{ question: 1, choices: [1] }] })).toEqual({ session_id: session, answered: true });
     await expect(ordinary).resolves.toEqual({ state: 'answered', answer: { kind: 'confirm', confirmed: true } });
 
     const protectedQuestion = fixture.broker.request({ kind: 'tool_approval', toolCallId: 'fixture', toolName: 'bash', summary: 'Test approval',
@@ -37,7 +37,7 @@ it('uses the real daemon without taking ownership of questions away from the TUI
       expect(tui.getInteractions({ includeSessions: true })[0]?.request.kind).toBe('tool_approval');
       expect(client.getInteractions({ includeSessions: true })[0]?.request.kind).toBe('tool_approval');
     }, { timeout: 10_000 });
-    expect(await call(voice, 'answer_question', { answer: 'reject' })).toEqual({ error: 'This question must be answered in Felan.' });
+    expect(await call(voice, 'answer_question', { answers: [{ question: 1, choices: [1] }] })).toEqual({ error: 'This question must be answered in Felan.' });
     await voice.close();
     expect(fixture.registry.attachmentCount(session)).toBe(1);
     const interaction = tui.getInteractions({ includeSessions: true })[0]!;
