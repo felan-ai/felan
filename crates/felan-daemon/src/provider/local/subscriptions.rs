@@ -79,10 +79,15 @@ impl HostSubscriptions {
         }
     }
 
-    async fn read(&self, now: impl Fn() -> u64) -> HostSubscriptionsResult {
+    async fn read(&self, now: impl Fn() -> u64) -> Result<HostSubscriptionsResult> {
         let mut plans = Vec::new();
         for plan in PLANS {
-            if self.models.current_subscription(plan.1).await {
+            if self
+                .models
+                .current_subscription(plan.1)
+                .await
+                .map_err(|e| fail(e.to_string()))?
+            {
                 plans.push(plan);
             }
         }
@@ -92,8 +97,9 @@ impl HostSubscriptions {
                 async move {
                     let cached = self
                         .cache
-                        .read(self.models.as_ref(), self.http.as_ref(), model_provider, "")
-                        .await;
+                        .try_read(self.models.as_ref(), self.http.as_ref(), model_provider, "")
+                        .await
+                        .map_err(|e| fail(e.to_string()))?;
                     let at = now();
                     let windows = cached.success.as_ref().map_or_else(Vec::new, |(data, _)| {
                         project_windows(usage_windows(provider, data, at).iter(), at)
@@ -116,18 +122,20 @@ impl HostSubscriptions {
                                 .map(u64::from),
                         }),
                     };
-                    SubscriptionUsage {
+                    Ok::<_, super::super::Error>(SubscriptionUsage {
                         provider,
                         model_provider: model_provider.into(),
                         label: label.into(),
                         windows,
                         updated_at: cached.success.map(|(_, at)| at),
                         error,
-                    }
+                    })
                 }
             },
         ))
-        .await;
+        .await
+        .into_iter()
+        .collect::<Result<Vec<_>>>()?;
         if let Some(snapshot) = &self.claude_code.state.lock().unwrap().snapshot {
             subscriptions.push(SubscriptionUsage {
                 provider: SubscriptionProvider::Anthropic,
@@ -138,7 +146,7 @@ impl HostSubscriptions {
                 error: None,
             });
         }
-        HostSubscriptionsResult { subscriptions }
+        Ok(HostSubscriptionsResult { subscriptions })
     }
 }
 
@@ -174,7 +182,7 @@ impl ServicePort for HostSubscriptions {
         if signal.is_cancelled() {
             return Err(fail("Operation cancelled."));
         }
-        Ok(serde_json::to_value(self.read(now_ms).await)?)
+        Ok(serde_json::to_value(self.read(now_ms).await?)?)
     }
 }
 
@@ -703,6 +711,45 @@ mod tests {
         }
     }
 
+    struct FailedSubscription;
+    #[async_trait]
+    impl ModelRuntime for FailedSubscription {
+        fn is_using_subscription(&self, _: &str) -> bool {
+            false
+        }
+        async fn current_subscription(&self, _: &str) -> felan_auth::Result<bool> {
+            Err(felan_auth::Error::msg("synthetic subscription failure"))
+        }
+        fn model_base_url(&self, _: &str, _: &str) -> Option<String> {
+            None
+        }
+        async fn auth(&self, _: &str, _: Option<&str>) -> felan_auth::Result<Option<Auth>> {
+            panic!("A failed subscription check must not resolve authentication");
+        }
+    }
+
+    #[tokio::test]
+    async fn host_subscriptions_propagates_check_failure() {
+        let host = HostSubscriptions::new(
+            Arc::new(FailedSubscription),
+            Arc::new(MockHttp(Arc::new(AtomicU64::new(NOW)))),
+            Arc::new(UsageCache::default()),
+            Arc::new(ClaudeCodeUsage::default()),
+        );
+        let error = host
+            .call("read", Value::Null, CancellationToken::new())
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.message,
+            FailedSubscription
+                .current_subscription("anthropic")
+                .await
+                .unwrap_err()
+                .to_string()
+        );
+    }
+
     struct MockHttp(Arc<AtomicU64>);
     #[async_trait]
     impl UsageHttp for MockHttp {
@@ -758,11 +805,11 @@ mod tests {
             recorder,
         );
         assert_eq!(
-            felan_json::to_string(&serde_json::to_value(host.read(&now).await).unwrap()),
+            felan_json::to_string(&serde_json::to_value(host.read(&now).await.unwrap()).unwrap()),
             HOST_RESULT
         );
         clock.store(NOW + 3_600_001, Relaxed);
-        let result = host.read(&now).await;
+        let result = host.read(&now).await.unwrap();
         let codex = &result.subscriptions[1];
         assert_eq!(codex.updated_at, Some(NOW));
         assert_eq!(codex.error.as_ref().and_then(|e| e.http_status), Some(503));

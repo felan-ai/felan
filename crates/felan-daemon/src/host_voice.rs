@@ -258,7 +258,8 @@ impl HostVoice for LocalHostVoice {
         }
         let available = tokio::select! { biased;
             _ = signal.cancelled() => return Err(failure("GPT-Live availability check was cancelled.")),
-            available = self.auth.current_subscription(PROVIDER) => available,
+            available = self.auth.current_subscription(PROVIDER) => available
+                .map_err(|_| failure("GPT-Live availability could not be checked."))?,
         };
         Ok(HostVoiceModelsResult {
             models: vec![VoiceModel {

@@ -1,0 +1,23 @@
+{
+  "originalCommit": "4706dedd2f5086db0018c1ef280a00ad8569d722",
+  "cases": [
+    {
+      "name": "models-subscription-check-throws-error",
+      "error": {
+        "message": "GPT-Live availability could not be checked."
+      },
+      "calls": [
+        "openai-codex"
+      ]
+    },
+    {
+      "name": "models-subscription-check-throws-value",
+      "error": {
+        "message": "GPT-Live availability could not be checked."
+      },
+      "calls": [
+        "openai-codex"
+      ]
+    }
+  ]
+}

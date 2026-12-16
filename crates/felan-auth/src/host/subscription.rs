@@ -26,8 +26,8 @@ pub struct Auth {
 #[async_trait]
 pub trait ModelRuntime: Send + Sync {
     fn is_using_subscription(&self, provider: &str) -> bool;
-    async fn current_subscription(&self, provider: &str) -> bool {
-        self.is_using_subscription(provider)
+    async fn current_subscription(&self, provider: &str) -> Result<bool> {
+        Ok(self.is_using_subscription(provider))
     }
     fn model_base_url(&self, provider: &str, model: &str) -> Option<String>;
     async fn auth(&self, provider: &str, model: Option<&str>) -> Result<Option<Auth>>;
@@ -217,26 +217,38 @@ pub async fn fetch_usage(
     model_provider: &str,
     model_id: Option<&str>,
 ) -> UsageResult {
+    try_fetch_usage(runtime, http, provider, model_provider, model_id)
+        .await
+        .unwrap_or_else(|_| failure("FETCH_FAILED"))
+}
+
+pub async fn try_fetch_usage(
+    runtime: &dyn ModelRuntime,
+    http: &dyn UsageHttp,
+    provider: &str,
+    model_provider: &str,
+    model_id: Option<&str>,
+) -> Result<UsageResult> {
     let expected = match provider {
         "codex" => "openai-codex",
         "openai" => "openai",
         "anthropic" => "anthropic",
         "xai" => "xai",
-        _ => return failure("NO_CREDENTIALS"),
+        _ => return Ok(failure("NO_CREDENTIALS")),
     };
-    if model_provider != expected || !runtime.current_subscription(expected).await {
-        return failure("NO_CREDENTIALS");
+    if model_provider != expected || !runtime.current_subscription(expected).await? {
+        return Ok(failure("NO_CREDENTIALS"));
     }
     if provider == "openai" {
         return fetch_openai(runtime, http, model_id).await;
     }
     let auth = match runtime.auth(expected, None).await {
         Ok(Some(auth)) => auth,
-        Ok(None) => return failure("NO_CREDENTIALS"),
-        Err(_) => return failure("FETCH_FAILED"),
+        Ok(None) => return Ok(failure("NO_CREDENTIALS")),
+        Err(_) => return Ok(failure("FETCH_FAILED")),
     };
     let Some(token) = token(&auth) else {
-        return failure("NO_CREDENTIALS");
+        return Ok(failure("NO_CREDENTIALS"));
     };
     let mut headers = headers(token);
     let url = match provider {
@@ -255,39 +267,41 @@ pub async fn fetch_usage(
             "https://api.anthropic.com/api/oauth/usage"
         }
     };
-    match http
-        .get(UsageRequest {
-            url,
-            headers,
-            reject_redirects: false,
-            max_body_bytes: None,
-        })
-        .await
-    {
-        Ok(response) if !(200..300).contains(&response.status) => {
-            response_failure("HTTP_ERROR", &response, now())
-        }
-        Ok(response) => {
-            json(&response, false).map_or_else(|| failure("FETCH_FAILED"), UsageResult::Success)
-        }
-        Err(_) => failure("FETCH_FAILED"),
-    }
+    Ok(
+        match http
+            .get(UsageRequest {
+                url,
+                headers,
+                reject_redirects: false,
+                max_body_bytes: None,
+            })
+            .await
+        {
+            Ok(response) if !(200..300).contains(&response.status) => {
+                response_failure("HTTP_ERROR", &response, now())
+            }
+            Ok(response) => {
+                json(&response, false).map_or_else(|| failure("FETCH_FAILED"), UsageResult::Success)
+            }
+            Err(_) => failure("FETCH_FAILED"),
+        },
+    )
 }
 async fn fetch_openai(
     runtime: &dyn ModelRuntime,
     http: &dyn UsageHttp,
     model_id: Option<&str>,
-) -> UsageResult {
+) -> Result<UsageResult> {
     let Some(model_id) = model_id.filter(|v| !v.is_empty()) else {
-        return failure("NO_CREDENTIALS");
+        return Ok(failure("NO_CREDENTIALS"));
     };
     if runtime.model_base_url("openai", model_id).as_deref() != Some("https://api.openai.com/v1") {
-        return failure("NO_CREDENTIALS");
+        return Ok(failure("NO_CREDENTIALS"));
     }
     let native = match runtime.auth("openai", Some(model_id)).await {
         Ok(Some(a)) => a,
-        Ok(None) => return failure("NO_CREDENTIALS"),
-        Err(_) => return failure("FETCH_FAILED"),
+        Ok(None) => return Ok(failure("NO_CREDENTIALS")),
+        Err(_) => return Ok(failure("FETCH_FAILED")),
     };
     if native.source != "OAuth"
         || native.base_url.is_some()
@@ -296,23 +310,23 @@ async fn fetch_openai(
             .keys()
             .any(|key| key.eq_ignore_ascii_case("authorization"))
     {
-        return failure("NO_CREDENTIALS");
+        return Ok(failure("NO_CREDENTIALS"));
     }
     let Some(native_token) = token(&native) else {
-        return failure("NO_CREDENTIALS");
+        return Ok(failure("NO_CREDENTIALS"));
     };
     let Some(id) = native_identity(native_token) else {
-        return failure("COMPANION_UNAVAILABLE");
+        return Ok(failure("COMPANION_UNAVAILABLE"));
     };
-    if !runtime.current_subscription("openai-codex").await {
-        return failure("COMPANION_UNAVAILABLE");
+    if !runtime.current_subscription("openai-codex").await? {
+        return Ok(failure("COMPANION_UNAVAILABLE"));
     }
     let companion = match runtime.auth("openai-codex", None).await {
         Ok(Some(a)) if a.source == "OAuth" => a,
-        _ => return failure("COMPANION_UNAVAILABLE"),
+        _ => return Ok(failure("COMPANION_UNAVAILABLE")),
     };
     let Some(companion_token) = token(&companion) else {
-        return failure("COMPANION_UNAVAILABLE");
+        return Ok(failure("COMPANION_UNAVAILABLE"));
     };
     let mut headers = headers(companion_token);
     if let Some(id) = account_id(companion_token) {
@@ -329,25 +343,25 @@ async fn fetch_openai(
             .await
         {
             Ok(r) => r,
-            Err(_) => return failure("COMPANION_UNAVAILABLE"),
+            Err(_) => return Ok(failure("COMPANION_UNAVAILABLE")),
         };
         if !(200..300).contains(&response.status) {
-            return response_failure("COMPANION_UNAVAILABLE", &response, now());
+            return Ok(response_failure("COMPANION_UNAVAILABLE", &response, now()));
         }
         let Some(data) = json(&response, true) else {
-            return failure("COMPANION_UNAVAILABLE");
+            return Ok(failure("COMPANION_UNAVAILABLE"));
         };
         if url == APPS_URL {
             if !unique_registration(&data, &id) {
-                return failure("COMPANION_UNAVAILABLE");
+                return Ok(failure("COMPANION_UNAVAILABLE"));
             }
         } else if shared_windows(&data) {
-            return UsageResult::Success(data);
+            return Ok(UsageResult::Success(data));
         } else {
-            return failure("COMPANION_UNAVAILABLE");
+            return Ok(failure("COMPANION_UNAVAILABLE"));
         }
     }
-    failure("COMPANION_UNAVAILABLE")
+    Ok(failure("COMPANION_UNAVAILABLE"))
 }
 
 #[derive(Clone, Debug)]
@@ -385,16 +399,31 @@ impl UsageCache {
         provider: &str,
         model: &str,
     ) -> CachedUsage {
+        self.try_read(runtime, http, provider, model)
+            .await
+            .unwrap_or_else(|_| CachedUsage {
+                result: failure("FETCH_FAILED"),
+                success: None,
+            })
+    }
+
+    pub async fn try_read(
+        &self,
+        runtime: &dyn ModelRuntime,
+        http: &dyn UsageHttp,
+        provider: &str,
+        model: &str,
+    ) -> Result<CachedUsage> {
         let provider_name = if provider == "openai-codex" {
             "codex"
         } else {
             provider
         };
         if !matches!(provider_name, "codex" | "openai" | "anthropic" | "xai") {
-            return CachedUsage {
+            return Ok(CachedUsage {
                 result: failure("NO_CREDENTIALS"),
                 success: None,
-            };
+            });
         }
         let key = if provider_name == "openai" {
             format!("{provider_name}/{model}")
@@ -404,20 +433,20 @@ impl UsageCache {
         let entry = match self.entries.lock() {
             Ok(mut entries) => entries.entry(key).or_default().clone(),
             Err(_) => {
-                return CachedUsage {
+                return Ok(CachedUsage {
                     result: failure("FETCH_FAILED"),
                     success: None,
-                };
+                });
             }
         };
         let mut entry = entry.lock().await;
         if entry.result.is_none() || (self.clock)() >= entry.refresh_at {
             let result = tokio::time::timeout(
                 Duration::from_secs(5),
-                fetch_usage(runtime, http, provider_name, provider, Some(model)),
+                try_fetch_usage(runtime, http, provider_name, provider, Some(model)),
             )
             .await
-            .unwrap_or_else(|_| failure("FETCH_FAILED"));
+            .unwrap_or_else(|_| Ok(failure("FETCH_FAILED")))?;
             let limited = matches!(
                 &result,
                 UsageResult::Failure {
@@ -452,12 +481,94 @@ impl UsageCache {
             }
             entry.result = Some(result);
         }
-        CachedUsage {
+        Ok(CachedUsage {
             result: entry
                 .result
                 .clone()
                 .unwrap_or_else(|| failure("FETCH_FAILED")),
             success: entry.success.clone(),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct Runtime {
+        fail_provider: &'static str,
+        calls: AtomicUsize,
+    }
+    #[async_trait]
+    impl ModelRuntime for Runtime {
+        fn is_using_subscription(&self, _: &str) -> bool {
+            true
         }
+        async fn current_subscription(&self, provider: &str) -> Result<bool> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            if provider == self.fail_provider {
+                Err(crate::Error::msg(provider))
+            } else {
+                Ok(true)
+            }
+        }
+        fn model_base_url(&self, _: &str, _: &str) -> Option<String> {
+            Some("https://api.openai.com/v1".into())
+        }
+        async fn auth(&self, _: &str, _: Option<&str>) -> Result<Option<Auth>> {
+            Ok(Some(Auth {
+                source: "OAuth".into(),
+                api_key: Some(format!(
+                    "x.{}.x",
+                    URL_SAFE_NO_PAD
+                        .encode(br#"{"client_id":"fixture","scope":"chatgpt.tokens.use.direct"}"#)
+                )),
+                headers: BTreeMap::new(),
+                base_url: None,
+            }))
+        }
+    }
+    struct NoHttp;
+    #[async_trait]
+    impl UsageHttp for NoHttp {
+        async fn get(&self, _: UsageRequest) -> Result<UsageResponse> {
+            panic!("A failed subscription check must not request usage");
+        }
+    }
+
+    #[tokio::test]
+    async fn usage_preserves_primary_and_companion_check_errors() {
+        for (provider, model_provider, fail_provider) in [
+            ("codex", "openai-codex", "openai-codex"),
+            ("openai", "openai", "openai"),
+            ("openai", "openai", "openai-codex"),
+        ] {
+            let runtime = Runtime {
+                fail_provider,
+                calls: AtomicUsize::new(0),
+            };
+            let error = try_fetch_usage(&runtime, &NoHttp, provider, model_provider, Some("model"))
+                .await
+                .unwrap_err();
+            assert_eq!(error.to_string(), fail_provider);
+        }
+    }
+
+    #[tokio::test]
+    async fn subscription_check_errors_are_not_cached_as_missing_credentials() {
+        let runtime = Runtime {
+            fail_provider: "openai-codex",
+            calls: AtomicUsize::new(0),
+        };
+        let cache = UsageCache::new(Arc::new(|| 0));
+        for _ in 0..2 {
+            let error = cache
+                .try_read(&runtime, &NoHttp, "openai-codex", "model")
+                .await
+                .unwrap_err();
+            assert_eq!(error.to_string(), runtime.fail_provider);
+        }
+        assert_eq!(runtime.calls.load(Ordering::SeqCst), 2);
     }
 }

@@ -86,6 +86,15 @@ impl AuthRuntime for Models {
     fn is_using_subscription(&self, _: &str) -> bool {
         self.case["subscription"] != false
     }
+    async fn current_subscription(&self, provider: &str) -> felan_auth::Result<bool> {
+        if self.case["subscriptionError"] == true {
+            self.observed.lock().unwrap()["calls"] = json!([provider]);
+            return Err(felan_auth::Error::msg(
+                "synthetic private credential details",
+            ));
+        }
+        Ok(self.is_using_subscription(provider))
+    }
     fn model_base_url(&self, _: &str, _: &str) -> Option<String> {
         None
     }

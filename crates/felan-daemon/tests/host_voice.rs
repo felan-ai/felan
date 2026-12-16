@@ -222,3 +222,26 @@ async fn original_provider_recordings_match() {
         assert_eq!(observed, case["observed"], "provider requests for {name}");
     }
 }
+
+#[tokio::test]
+async fn subscription_check_failures_match_original() {
+    let reference = felan_json::parse(include_str!("host_voice/availability.json")).unwrap();
+    for case in reference["cases"].as_array().unwrap() {
+        let observed = Arc::new(Mutex::new(json!({})));
+        let models = Arc::new(Models {
+            case: json!({"subscriptionError": true}),
+            models: vec![],
+            token: String::new(),
+            base_url: String::new(),
+            observed: observed.clone(),
+            caller: CancellationToken::new(),
+            pending: Mutex::new(None),
+            completion_signal: Mutex::new(None),
+        });
+        let host = LocalHostVoice::new(models.clone(), models);
+        let error = host.models(&CancellationToken::new()).await.unwrap_err();
+        assert_eq!(error.code, "unavailable");
+        let actual = json!({"name": case["name"], "error": {"message": error.message}, "calls": observed.lock().unwrap()["calls"]});
+        assert_eq!(&actual, case, "{}", case["name"]);
+    }
+}

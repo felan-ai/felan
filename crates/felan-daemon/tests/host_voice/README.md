@@ -27,3 +27,21 @@ sleep function. The test supplies a notification-driven clock because this
 crate does not enable Tokio's test clock. It also checks that a timed-out
 completion receives cancellation without cancelling the caller's token.
 `models.rs` shares the synthetic model runtime with the provider replay.
+
+## Failed subscription checks
+
+`availability.json` records both thrown-value cases from the original voice
+provider. `subscription_check_failures_match_original` replays the safe error
+and the provider passed to the check. Rust carries both JavaScript failure
+forms as `felan_auth::Error`; neither may expose the private failure details.
+
+Record and check from the repository root under Node 22.23.4.
+
+```sh
+export FELAN_COMPARE_SLOT=8
+node crates/felan-daemon/tests/host_voice/availability-record.mjs record
+node crates/felan-daemon/tests/host_voice/availability-record.mjs check-original
+```
+
+Run the Rust replay with the Cargo environment from `crates/AGENTS.md` and
+`cargo nextest run --locked -p felan-daemon --features migration --test host_voice`.

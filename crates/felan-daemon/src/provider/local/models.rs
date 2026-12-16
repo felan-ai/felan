@@ -1087,6 +1087,32 @@ mod tests {
     use serde_json::json;
     use std::sync::atomic::{AtomicI64, AtomicU32, Ordering};
 
+    #[tokio::test]
+    async fn current_subscription_preserves_storage_errors() {
+        use felan_auth::host::subscription::ModelRuntime as _;
+        let dir = tempfile::tempdir_in("/tmp").unwrap();
+        let path = dir.path();
+        let runtime = Arc::new(
+            HostAgentRuntime::new(path, HostAgentRuntimeOptions::new(path, path)).unwrap(),
+        );
+        let models = LocalModels::load(path, runtime, None, Default::default()).unwrap();
+        assert!(!models.current_subscription("openai-codex").await.unwrap());
+        fs::write(path.join("auth.json"), "{").unwrap();
+        assert!(models.current_subscription("openai-codex").await.is_err());
+        assert!(
+            !models
+                .current_subscription("unknown-provider")
+                .await
+                .unwrap()
+        );
+        fs::write(
+            path.join("auth.json"),
+            r#"{"openai-codex":{"type":"oauth"}}"#,
+        )
+        .unwrap();
+        assert!(models.current_subscription("openai-codex").await.unwrap());
+    }
+
     #[test]
     fn shared_catalog_tracks_config_and_store_versions() {
         let fixture = tempfile::tempdir().unwrap();
@@ -1866,15 +1892,19 @@ impl felan_auth::host::subscription::ModelRuntime for LocalModels {
     fn is_using_subscription(&self, _provider: &str) -> bool {
         false
     }
-    async fn current_subscription(&self, provider: &str) -> bool {
-        self.provider_definition(provider)
+    async fn current_subscription(&self, provider: &str) -> felan_auth::Result<bool> {
+        if !self
+            .provider_definition(provider)
             .is_some_and(|p| p["auth"]["oauth"]["isSubscription"] == true)
-            && self
-                .0
-                .storage
-                .read(provider)
-                .await
-                .is_ok_and(|value| value.is_some_and(|c| c["type"] == "oauth"))
+        {
+            return Ok(false);
+        }
+        Ok(self
+            .0
+            .storage
+            .read(provider)
+            .await?
+            .is_some_and(|c| c["type"] == "oauth"))
     }
     fn model_base_url(&self, provider: &str, model: &str) -> Option<String> {
         Some(self.0.catalog.find(provider, model)?.base_url.clone())
