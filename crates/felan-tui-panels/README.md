@@ -34,6 +34,8 @@ Use Node.js 22.23.4 and the existing `apps/felan/dist`. The recorder reads the s
 
 The optional argument is an output path. By default the script writes `cases/panels.jsonl`. Within each case, a frame stores indexes into a pool of original ANSI lines. Replay compares the expanded lines and action results in order, without stripping ANSI or normalizing JSON.
 
+Reference-derived inputs retain generated element and session IDs, temporary working and project paths, timestamps and durations, which can also change the rendered line pool.
+
 ## Use from the application
 
 - Call `felan_tui_view::client::powerline_presenter::powerline_inputs` when the attachment changes. Build `powerline::Config` with the ordered `lines` value and the chosen `Display`. Call `PowerlineFooter::update` with `None` when no footer data is available. The caller owns the revision. Change it when the data, settings, theme, extra rows or displayed subscription countdown change. Use `render_powerline` for pre-rendered segments.

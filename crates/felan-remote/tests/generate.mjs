@@ -22,7 +22,7 @@ try {
   const { RemoteOutbox } = await import(module("apps/daemon/dist/remote/outbox.js"));
   const { PlatformClient } = await import(module("apps/daemon/dist/remote/platform.js"));
   const { ControlDatabase } = await import(module("apps/daemon/dist/daemon/persistence.js"));
-  const { WebSocketServer } = await import(module("node_modules/.pnpm/ws@8.21.1/node_modules/ws/wrapper.mjs"));
+  const { WebSocketServer } = await import(module("node_modules/.pnpm/ws@8.23.2/node_modules/ws/wrapper.mjs"));
   const clock = { time: 1796210000000, now() {
     return this.time;
   }, setTimeout: (fn, delay) => setTimeout(fn, delay), clearTimeout: (handle) => clearTimeout(handle) };

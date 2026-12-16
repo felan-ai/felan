@@ -20,6 +20,10 @@ The socket coalesces display deltas into UTF-8 chunks of up to 32 KiB and sends 
 
 ## Reference tests
 
+Run `node crates/felan-remote/tests/generate.mjs`, `node crates/felan-remote/tests/generate-content.mjs` and `node crates/felan-remote/tests/generate-gaps.mjs` from the repository root with Node 22.23.4 and the built `original/` checkout, then run the crate's migration tests to check the recordings.
+
+The recordings retain random loopback ports, JWTs and signing keys, synthetic credential fragments, generated host and project IDs, temporary project paths and generated request IDs in HTTP, WebSocket and stored-state fields.
+
 `cargo test -p felan-remote` needs neither Node nor credentials. The connector replay starts one loopback listener for HTTP and WebSocket requests. It compares all 17 HTTP methods, paths, connector headers and raw bodies. It checks three upgrade paths and all six outgoing Phoenix frames against the recording. The server sends the seven recorded incoming frames. Only the ephemeral listener origin in the service response changes. The test publishes four events for a running session and checks the raw SQLite outbox, session and journal data. It closes the first socket after token renewal. It refuses the first command completion with HTTP 503. On restart a fresh connector opens the same database, sends the same outcome, and leaves the admission count at one.
 
 The outbox replay compares five checkpoints with TypeScript, including sequence reassignment after the platform cursor moves ahead. The content replay checks three changes, task details, a session row and seven streams with Unicode or split credentials.

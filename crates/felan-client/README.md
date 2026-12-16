@@ -30,6 +30,8 @@ node crates/felan-client/record.mjs
 
 Pass `--helpers` to record only the helper cases, including dialog selection, reader fallback and form answers.
 
+The recordings retain temporary directories in `directory`, `agentDir`, `rootSet` and target paths, plus generated run and message IDs, entry IDs, timestamps and working directories from the session references.
+
 The recorder runs the original reducer and helpers. Each reducer step records a SHA-256 digest of the state, including the snapshot's JSON property order. Repeated strings in the size tests use a fill description to keep fixtures small. The socket recorder runs the original `SessionClient` against a private socket that replays server frames. It replaces only generated request IDs in the comparison. The Rust socket test records again in the same fresh fixture so the original and the port use the same path without normalizing paths. No test talks to a live provider.
 
 Run these from the repository root:

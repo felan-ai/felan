@@ -13,6 +13,8 @@ This crate ports the navigator and the editor's active agent rail. The navigator
 
 ## Record
 
+The reference-derived cases retain execution and session IDs, root and parent IDs, creation and completion timestamps, working directories and the resulting rendered lines from the recording run.
+
 Run this from the repository root with Node.js 22.23.4 and the existing TypeScript build. The recorder imports the real navigator, creates a pi-tui alternate screen with a fake terminal and reads checked-in reference frames. It does not start a client, daemon or terminal. The test scripts use a fixed clock, controlled replies and no waits.
 
 ```sh

@@ -12,4 +12,6 @@ Run `node crates/felan-session/tests/generate.mjs` at the repository root with P
 
 Run `node crates/felan-session/tests/session-directories.mjs` to check the directory cases against Pi. Add `--write` to record them again.
 
+The generated fixtures retain session and entry IDs, timestamps, file modification times, temporary paths and parent-session paths from the recording run.
+
 `cargo test -p felan-session` uses the recorded files without Node. It compares JSONL bytes, tree nodes, context and the source of each projected message. The full-history fork records an absolute parent path. Its byte comparison uses that recorded path with the recorded input entries. A separate test forks a real file and checks the path that the caller supplied.

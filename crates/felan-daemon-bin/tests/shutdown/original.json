@@ -5,12 +5,12 @@
       "name": "term_idle",
       "afterRemovalMs": null,
       "sentTerm": true,
-      "afterTermMs": 63,
+      "afterTermMs": 44,
       "exit": {
         "code": 0,
         "signal": null
       },
-      "stdout": "Felan daemon 0.8.15: ready\n",
+      "stdout": "Felan daemon 0.10.3: ready\n",
       "stderr": "",
       "runtimeStdout": [
         {
@@ -34,7 +34,7 @@
       "sentTerm": false,
       "afterTermMs": null,
       "exit": null,
-      "stdout": "Felan daemon 0.8.15: ready\n",
+      "stdout": "Felan daemon 0.10.3: ready\n",
       "stderr": "",
       "runtimeStdout": [
         {
@@ -50,7 +50,7 @@
       "sentTerm": true,
       "afterTermMs": null,
       "exit": null,
-      "stdout": "Felan daemon 0.8.15: ready\n",
+      "stdout": "Felan daemon 0.10.3: ready\n",
       "stderr": "Daemon shutdown is blocked. Inspect status and use explicit force only when appropriate.\n",
       "runtimeStdout": [
         {
@@ -64,12 +64,12 @@
       "name": "term_attached_idle",
       "afterRemovalMs": null,
       "sentTerm": true,
-      "afterTermMs": 62,
+      "afterTermMs": 43,
       "exit": {
         "code": 0,
         "signal": null
       },
-      "stdout": "Felan daemon 0.8.15: ready\n",
+      "stdout": "Felan daemon 0.10.3: ready\n",
       "stderr": "",
       "runtimeStdout": [
         {

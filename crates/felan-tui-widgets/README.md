@@ -12,6 +12,8 @@ HOME=/home/example node crates/felan-tui-widgets/cases/record.mjs
 
 Each row in `cases/widgets.jsonl` holds a scenario name, a terminal width, an optional viewport height, the actions, and the original's output after each action. The replay compares rendered bytes, callback and mouse results, widget state, and layout geometry. The test names the scenario, width, and action on mismatch. Use `FELAN_WIDGET_CASE` with `--nocapture` to replay only scenarios with that name prefix.
 
+Image fallback rows depend on `HOME`: `/home/example/界 image.png` renders with `~/` only when the recording process has `/home/example` as its home, so another home changes the text and its truncation.
+
 ## Check
 
 ```sh

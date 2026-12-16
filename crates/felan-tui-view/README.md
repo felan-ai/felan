@@ -4,6 +4,8 @@ This crate renders Felan's terminal theme, tool activity and transcripts. It own
 
 ## Record
 
+Reference-derived inputs retain generated interaction, run, message and entry IDs, session and root IDs, timestamps and temporary working directories; the transcript's expected messages retain the corresponding timestamps and working directory.
+
 Run this from the repository root with Node.js 22.23.4 and the existing built TypeScript packages. The scripts do not start a client, daemon or terminal. They use a temporary home and agent directory and read only the checked-in session references. Run the scripts in order because the presenter recorder uses the hint inventory collected by the transcript recorder.
 
 ```sh

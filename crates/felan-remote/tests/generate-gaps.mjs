@@ -59,7 +59,7 @@ try {
   const { publishableChange } = await remote('content');
   const { deferredResponse } = await import(file('apps/daemon/dist/daemon/admission.js'));
   const { ControlDatabase } = await import(file('apps/daemon/dist/daemon/persistence.js'));
-  const { WebSocketServer } = await import(file('node_modules/.pnpm/ws@8.21.1/node_modules/ws/wrapper.mjs'));
+  const { WebSocketServer } = await import(file('node_modules/.pnpm/ws@8.23.2/node_modules/ws/wrapper.mjs'));
   const owner = {
     assertCurrent() {},
     assertOwnsPath(path) { assert(path === root || path.startsWith(root + '/')); return path; },
