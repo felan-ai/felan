@@ -40,6 +40,8 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
   herdr?: HerdrPane;
   voiceControl?: TerminalVoiceControl;
   onDaemonAction?(action: DaemonAction, force: boolean, draft: string, beforeAttachment?: boolean): Promise<boolean>;
+  /** Restarts only this client when the daemon already runs the installed build that this process predates. */
+  clientRelaunch?: { stale(): Promise<boolean>; relaunch(): void };
 }): Promise<void> {
   const themes = new ClientThemes(options.clientConfigDir, options.theme);
   const keybindings = createClientKeybindings(options.keybindings);
@@ -111,8 +113,22 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
   let unsubscribeTitle: (() => void) | undefined;
   let unsubscribeColors: (() => void) | undefined;
   let unsubscribeHerdr: (() => void) | undefined;
+  let relaunchTimer: ReturnType<typeof setInterval> | undefined;
+  const relaunchWhenIdle = () => {
+    if (stopped || screen.editor.getExpandedText() || screen.dialogs.open || setup?.busy || interactions?.busy) return false;
+    clearInterval(relaunchTimer); options.clientRelaunch!.relaunch(); controller.setNotice('Restarting Felan Code to load the new build…'); exit();
+    return true;
+  };
   const unsubscribeBuildMismatch = watchDaemonBuildMismatch(controller.client,
-    'Run /restart to apply the new build.', message => controller.announce(message, 'warning'));
+    'Run /restart to apply the new build.', message => {
+      void (options.clientRelaunch?.stale() ?? Promise.resolve(false)).catch(() => false).then(stale => {
+        if (stopped || relaunchTimer) return;
+        if (!stale) { controller.announce(message, 'warning'); return; }
+        if (relaunchWhenIdle()) return;
+        controller.announce('The daemon now runs the installed build. Felan Code restarts to load it once the editor is empty and no dialog is open.', 'warning');
+        relaunchTimer = setInterval(relaunchWhenIdle, 1000);
+      });
+    });
   const interrupt = () => exit();
   options.signal?.addEventListener('abort', interrupt, { once: true });
   process.once('SIGTERM', interrupt); process.once('SIGHUP', interrupt); process.once('SIGINT', interrupt);
@@ -213,6 +229,7 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
     await Promise.race([starting.then(() => finished), finished]);
   } finally {
     updateCheck.abort();
+    clearInterval(relaunchTimer);
     unsubscribeBuildMismatch();
     stopped = true; preferences.dispose();
     options.signal?.removeEventListener('abort', interrupt); process.removeListener('SIGTERM', interrupt); process.removeListener('SIGHUP', interrupt); process.removeListener('SIGINT', interrupt);

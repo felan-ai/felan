@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import type { SessionClient } from '../src/client/client.js';
-import { formatDaemonBuildMismatch, watchDaemonBuildMismatch } from '../src/client/build-mismatch.js';
+import { daemonMatchesInstalledBuild, formatDaemonBuildMismatch, watchDaemonBuildMismatch } from '../src/client/build-mismatch.js';
 
 it('distinguishes daemon versions from equal-version composition changes', () => {
   expect(formatDaemonBuildMismatch({ daemonVersion: '0.4.2', expectedDaemonVersion: '0.4.3' }, 'Run /restart.'))
@@ -32,4 +32,16 @@ it('reports a mismatch once per identity and build state, not per event, retry o
   expect(warn).toHaveBeenCalledTimes(4);
   stop(); expect(listeners.size).toBe(0);
   emit(); expect(warn).toHaveBeenCalledTimes(4);
+});
+
+it('treats the client as stale only when the daemon runs exactly the installed build', () => {
+  const composition = { managerPackage: '@felan-ai/felan', managerVersion: '0.5.0', providerDigest: 'a'.repeat(64), configDigest: 'b'.repeat(64) };
+  const installed = { daemonVersion: '0.10.1', composition };
+  const mismatch = { daemonVersion: '0.10.1', expectedDaemonVersion: '0.10.1', composition };
+  expect(daemonMatchesInstalledBuild(mismatch, installed)).toBe(true);
+  expect(daemonMatchesInstalledBuild({ ...mismatch, daemonVersion: '0.10.0' }, installed)).toBe(false);
+  expect(daemonMatchesInstalledBuild({ ...mismatch, composition: { ...composition, providerDigest: 'c'.repeat(64) } }, installed)).toBe(false);
+  expect(daemonMatchesInstalledBuild({ ...mismatch, composition: { ...composition, managerVersion: '0.4.9' } }, installed)).toBe(false);
+  const { composition: _omitted, ...withoutComposition } = mismatch;
+  expect(daemonMatchesInstalledBuild(withoutComposition, installed)).toBe(false);
 });

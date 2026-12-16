@@ -3,7 +3,8 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { DaemonTarget } from '@felan-ai/daemon/client';
 import { SessionClient, type SessionClientOptions } from './client/client.js';
-import { resolveClientHostComposition, resolveInstalledDaemonEntrypoint } from './daemon-entrypoint.js';
+import { resolveClientHostComposition, resolveInstalledClientBuild, resolveInstalledDaemonEntrypoint, type InstalledClientBuild } from './daemon-entrypoint.js';
+import { daemonMatchesInstalledBuild } from './client/build-mismatch.js';
 import { TuiSessionController, type TuiSessionOptions } from './tui/controller.js';
 import type { runDaemonTerminal } from './tui/run.js';
 import { openInBrowser } from './tui/browser.js';
@@ -71,6 +72,7 @@ export async function runDaemonFelan(options: RunDaemonFelanOptions = {}, depend
   waitForStop?: typeof waitForDaemonStop;
   restartProcess?: RestartProcess;
   writeOutput?: (text: string) => void;
+  installedBuild?: (target: DaemonTarget, hostConfigPath?: string) => Promise<InstalledClientBuild>;
 } = {}): Promise<void> {
   const { DAEMON_VERSION } = await import('@felan-ai/daemon/version');
   let replacing = takeRestartDaemonIdentity();
@@ -90,7 +92,7 @@ export async function runDaemonFelan(options: RunDaemonFelanOptions = {}, depend
       clientVersion: FELAN_VERSION, expectedDaemonVersion: DAEMON_VERSION, ...(expectedComposition ? { expectedComposition } : {}), kind: 'tui', interactionKinds: [...TERMINAL_INTERACTION_KINDS], capabilities: [...TERMINAL_UI_CAPABILITIES],
       launch: { entrypoint: resolveInstalledDaemonEntrypoint(), ...(options.hostConfigPath ? { hostConfigPath: resolve(options.hostConfigPath) } : {}), ...(replacing ? { replacing } : {}) } });
     const controller = new TuiSessionController(client);
-    const outcome: { restart?: { identity: DaemonIdentity; sessionId?: string; cwd: string; draft: string; keepStartup: boolean }; relaunch?: { identity: DaemonIdentity; sessionId?: string; cwd: string } } = {};
+    const outcome: { restart?: { identity: DaemonIdentity; sessionId?: string; cwd: string; draft: string; keepStartup: boolean }; relaunch?: { identity?: DaemonIdentity; sessionId?: string; cwd: string } } = {};
     let resumable: string | undefined;
     try {
       const runTerminal = dependencies.runTerminal ?? (await import('./tui/run.js')).runDaemonTerminal;
@@ -103,6 +105,18 @@ export async function runDaemonFelan(options: RunDaemonFelanOptions = {}, depend
         ...(options.presentation ? { presentation: options.presentation } : {}),
         ...(draft ? { initialDraft: draft } : {}), ...(herdr ? { herdr } : {}),
         ...(options.signal ? { signal: options.signal } : {}), ...(options.verbose ? { verbose: true } : {}),
+        ...(dependencies.createClient && !dependencies.installedBuild ? {} : { clientRelaunch: {
+          stale: async () => {
+            const mismatch = client.buildMismatch;
+            if (!mismatch) return false;
+            const installed = await (dependencies.installedBuild ?? resolveInstalledClientBuild)(target, options.hostConfigPath);
+            return daemonMatchesInstalledBuild(mismatch, installed);
+          },
+          relaunch: () => {
+            const sessionId = controller.sessionId ?? selected;
+            outcome.relaunch = { ...(sessionId ? { sessionId } : {}), cwd: controller.snapshot?.cwd ?? cwd };
+          },
+        } }),
         onDaemonAction: async (action, force, text, beforeAttachment) => {
           const identity = client.identity;
           if (!identity) throw new Error('Connect to a verified daemon before using lifecycle controls.');
@@ -139,7 +153,7 @@ export async function runDaemonFelan(options: RunDaemonFelanOptions = {}, depend
     if (outcome.relaunch) {
       const restart = dependencies.restartProcess ?? (await import('./process-restart.js')).restartFelanProcess;
       const { identity, ...resume } = outcome.relaunch;
-      await restart({ ...resume, replacing: identity,
+      await restart({ ...resume, ...(identity ? { replacing: identity } : {}),
         ...(options.restartArgs ? { restartArgs: options.restartArgs } : {}) });
       return;
     }

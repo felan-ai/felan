@@ -84,6 +84,23 @@ it('re-executes /restart after verified shutdown without reconnecting the old cl
   expect(createClient).toHaveBeenCalledOnce();
 });
 
+it('re-executes only the client without replacing the daemon when the daemon already runs the installed build', async () => {
+  const composition = { managerPackage: '@felan-ai/felan', managerVersion: 'next', providerDigest: 'a'.repeat(64), configDigest: 'b'.repeat(64) };
+  const buildMismatch = { daemonVersion: 'next', expectedDaemonVersion: 'current', composition };
+  const control = vi.fn();
+  const createClient = vi.fn(() => ({ subscribe: () => () => {}, close() {}, control, buildMismatch }) as unknown as SessionClient);
+  const installedBuild = vi.fn(async () => ({ daemonVersion: 'next', composition }));
+  const restartProcess = vi.fn(async (_options: RestartProcessOptions) => undefined as never);
+  await runDaemonFelan({ cwd: '/workspace', agentDir: '/agent', sessionId: 'keep-session', restartArgs: ['--verbose'] }, { createClient, installedBuild, restartProcess,
+    runTerminal: async (_controller, options) => {
+      expect(await options.clientRelaunch!.stale()).toBe(true);
+      options.clientRelaunch!.relaunch();
+    } });
+  expect(installedBuild).toHaveBeenCalledWith({ kind: 'production', agentDir: resolve('/agent'), storeRoots: [] }, undefined);
+  expect(control).not.toHaveBeenCalled();
+  expect(restartProcess.mock.calls[0]![0]).toEqual({ sessionId: 'keep-session', cwd: resolve('/workspace'), restartArgs: ['--verbose'] });
+});
+
 it('keeps /daemon restart daemon-only without re-executing the client', async () => {
   const identity = { namespaceId: 'production', instanceId: 'old', agentDir: '/agent', rootSet: ['/agent'] };
   const createClient = vi.fn(() => ({ subscribe: () => () => {}, close() {}, identity, connect: async () => ({}), control: async () => ({ outcome: 'accepted' }) }) as unknown as SessionClient);

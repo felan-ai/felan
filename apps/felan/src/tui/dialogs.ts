@@ -39,6 +39,7 @@ export class TuiDialogs implements TuiDialogHost {
   }
 
   get secretInputActive(): boolean { return this.secretInputs > 0; }
+  get open(): boolean { return this.active.size > 0; }
   subscribe(listener: () => void): () => void { this.listeners.add(listener); return () => this.listeners.delete(listener); }
   private emit(): void { for (const listener of this.listeners) listener(); }
 

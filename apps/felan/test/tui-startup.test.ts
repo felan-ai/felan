@@ -391,6 +391,40 @@ it('warns on reconnect to a new build once without bouncing the idle daemon or r
   expect(f.client.status).toBe('ready'); expect(f.controller.sessionId).toBe('session'); expect(f.fake.controls).toEqual([]);
 });
 
+it('relaunches only this client after reconnecting to a daemon that runs the newly installed build', async () => {
+  const f = await fixture({ provider: true }); const relaunch = vi.fn(); const stale = vi.fn(async () => true);
+  const running = f.start({ clientRelaunch: { stale, relaunch } });
+  await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
+  expect(stale).not.toHaveBeenCalled();
+  f.replaceDaemon('upgraded'); void f.controller.reconnect().catch(() => {});
+  await running;
+  expect(relaunch).toHaveBeenCalledOnce(); expect(f.fake.controls).toEqual([]);
+  expect(f.controller.notes.filter(note => note.level === 'warning')).toEqual([]);
+});
+
+it('waits for an empty editor before relaunching a stale client', async () => {
+  const f = await fixture({ provider: true }); const relaunch = vi.fn();
+  let finished = false; const running = f.start({ clientRelaunch: { stale: async () => true, relaunch } }).finally(() => { finished = true; });
+  await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
+  f.terminal.input('unsent draft');
+  f.replaceDaemon('upgraded'); await f.controller.reconnect();
+  await vi.waitFor(() => expect(f.controller.notes.map(note => note.text)).toContainEqual(expect.stringContaining('once the editor is empty')));
+  await new Promise(resolve => setTimeout(resolve, 1100));
+  expect(relaunch).not.toHaveBeenCalled(); expect(finished).toBe(false);
+  for (let index = 0; index < 'unsent draft'.length; index++) f.terminal.input('\x7f');
+  await running; expect(relaunch).toHaveBeenCalledOnce();
+});
+
+it('keeps the daemon restart hint when the installed build does not match the new daemon', async () => {
+  const f = await fixture({ provider: true }); const relaunch = vi.fn();
+  f.start({ clientRelaunch: { stale: async () => false, relaunch } });
+  await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
+  f.replaceDaemon('upgraded'); await f.controller.reconnect();
+  await vi.waitFor(() => expect(f.controller.notes.filter(note => note.level === 'warning')).toEqual([
+    expect.objectContaining({ text: expect.stringContaining('Run /restart to apply the new build.') })]));
+  expect(relaunch).not.toHaveBeenCalled();
+});
+
 it('attaches across provider configuration differences without asking to restart active work', async () => {
   const f = await fixture({ provider: true, incompatibleWork: 1, compositionMismatch: true }); const onDaemonAction = vi.fn(async () => true);
   f.start({ onDaemonAction });
