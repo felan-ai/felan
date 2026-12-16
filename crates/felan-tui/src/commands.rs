@@ -56,7 +56,6 @@ pub enum Outcome {
 }
 
 const BUILTINS: &[(&str, &str)] = &[
-    ("voice", "Start, stop, or set up voice"),
     ("settings", "Open settings menu"),
     ("model", "Select model (opens selector UI)"),
     ("tree", "Navigate session tree (switch branches)"),
@@ -93,6 +92,7 @@ const BUILTINS: &[(&str, &str)] = &[
     ("exit", "Quit Felan"),
     ("daemon", "Manage the daemon"),
     ("remote", "Share sessions and manage the Felan connection"),
+    ("voice", "Start, stop, or set up voice"),
 ];
 
 pub fn tui_commands(commands: &[Value]) -> Vec<SlashCommand> {
