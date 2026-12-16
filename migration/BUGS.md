@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 173 |
 | Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 73 |
+| Defects of comparison tools, fixtures and recordings | 77 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -54,12 +54,13 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-tui-markdown` | 3 | 0 | 0 |
 | `felan-tui-screen` | 3 | 0 | 1 |
 | `felan-tui-view` | 2 | 0 | 0 |
-| `linux-check` | 0 | 0 | 3 |
+| `linux-check` | 0 | 0 | 4 |
 | `packaging` | 0 | 0 | 2 |
 | `perf-compare` | 0 | 0 | 7 |
-| `session-compare` | 0 | 0 | 29 |
+| `session-compare` | 0 | 0 | 30 |
 | `store-copy` | 0 | 0 | 3 |
-| `tui-compare` | 0 | 0 | 11 |
+| `tui-compare` | 0 | 0 | 12 |
+| `windows-check` | 0 | 0 | 1 |
 
 ## Defects of the Rust port
 
@@ -2987,6 +2988,50 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | tmux's default `remain-on-exit-format` ends with the time of death, to the second. |
 | Fix | In the commit of this entry: the runner sets a format with the exit status and signal and without the time. |
 | Held by | `m3-exit-keys` in the tmux catalogs. |
+
+### C-074 The Windows check copied a directory that no longer exists
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by the unit that made the container checks read the original from `original/`. |
+| Where | `migration/tools/windows-check/run.sh` |
+| Symptom | The script selected the directory `rust` for its snapshot and ran `tools/windows-check/check.py`. Both paths are from before the Cargo workspace moved to the repository root (ADR-038), so the check could not run. |
+| Cause | The script was not run after the move of 2026-12-05. No tier of the verification runs it. |
+| Fix | `7a336242`: the snapshot takes the workspace at the root and the check's own path. The cross build and the run under Wine are still not verified, with the rest of Windows (unit W1). |
+| Held by | nothing. The check is run by hand. |
+
+### C-075 The Linux check and the package build ignored the caller's build directory and comparison slot
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by the same unit, when its runs on slot 9 used the directories of the default slots. |
+| Where | `migration/tools/linux-check/run.sh`, `packaging/build.sh` |
+| Symptom | `linux-check/run.sh` built into `/tmp/felan-rust-target/l0` and compared on slots 1 and 2 whatever `CARGO_TARGET_DIR` and `FELAN_COMPARE_SLOT` said, and `packaging/build.sh` built into `/tmp/felan-rust-target/e1`. A unit that ran either beside a verification shared its directories. |
+| Cause | Both scripts are older than the comparison slots of 2026-12-16 and had fixed values. |
+| Fix | `7a336242`: both read `CARGO_TARGET_DIR` with their old value as the default, and the Linux check compares both daemons one after the other on the caller's slot when one is set. |
+| Held by | The test of `linux-check/run.test.mjs` that runs the comparison on slot 9. |
+
+### C-076 Three waits of the tmux and performance tools were shorter than a first start on a busy machine
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by the unit that made these tools read the original from `original/`, at a load average of 8 to 12 with three other units running. |
+| Where | `migration/tools/tui-compare/run.mjs`, `migration/tools/perf-compare/daemon.mjs`, `migration/tools/client-perf/fixture.mjs` |
+| Symptom | The tmux comparison gave up on a daemon's readiness after 12 s, the performance fixture on the first run of its new Git stand-in after 5 s without saying why, and the client performance test on its warm daemon after 12 s. |
+| Cause | macOS examines a new executable at its first start, one after the other for the whole machine (the trap in `migration/HANDOFF.md`), so a first start can take many seconds while other runs start theirs. None of the three limits measures the product. |
+| Fix | `7a336242`: 60 s for the two readiness waits and for the Git warm-up, whose failure now reports the status and the error output. The test of the client performance tool passes its own limit. |
+| Held by | `migration/tools/client-perf/client-perf.test.mjs`. |
+
+### C-077 Six recorded cases let a reply start beside a pending flush
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, in the parallel verification runs: `k7/anthropic-messages` on a loaded slot, `k8/browser-setup-denied` and `k8/markitdown-read-setup-denied` in the Linux check, and the ACP cases `ask-user-decline`, `task-create` and `permission-allow` at load averages of 11 to 31 (the rows S18 and S19 of `MAP.md`). |
+| Where | `migration/session-cases/scenarios-k7/anthropic-messages.json`, `scenarios-k8/browser-setup-denied.json`, `scenarios-k8/markitdown-read-setup-denied.json`, `migration/acp-cases/scenarios/catalog.mjs` |
+| Symptom | On the original's daemon `tool.updated` came before `message.completed`, or the tool call's update with its title came where the reference has the completed result, in some runs under load. |
+| Cause | The first scripted reply of each case could start within the 25 ms in which the daemon flushes the pending projection of the message before it, so which frame went out first depended on a margin of milliseconds. It is the order of C-062. |
+| Fix | `0b66f3eb`: `startDelay: 100` on each reply that decides the order. The three session references were recorded again and the three ACP references did not change. |
+| Held by | Runs under a load average above 8: each session case 9 of 9 on each daemon, `ask-user-decline` and `permission-allow` 9 of 9 with the original's client and 8 of 8 in each other pairing. Not held: `task-create` failed once in 9 on the original, because the editor's scripted permission answer can cross the same margin and the ACP driver has no delay for it (S19). |
 
 ## What this ledger does not cover
 
