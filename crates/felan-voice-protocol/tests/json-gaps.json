@@ -1,0 +1,56 @@
+[
+  {
+    "name": "lone-surrogate",
+    "input": [
+      {
+        "prefix": "\"\\ud800\"\n"
+      }
+    ],
+    "expected": {
+      "frames": [
+        {
+          "bytes": 8,
+          "hash": "7e204daf27ad4f4c"
+        }
+      ],
+      "destroyed": false,
+      "error": null
+    }
+  },
+  {
+    "name": "overflow-number",
+    "input": [
+      {
+        "prefix": "1e400\n"
+      }
+    ],
+    "expected": {
+      "frames": [
+        {
+          "bytes": 4,
+          "hash": "5b9bc4ba528108e4"
+        }
+      ],
+      "destroyed": false,
+      "error": null
+    }
+  },
+  {
+    "name": "deep-json",
+    "input": [
+      {
+        "prefix": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\n"
+      }
+    ],
+    "expected": {
+      "frames": [
+        {
+          "bytes": 261,
+          "hash": "1b0de44aa60730e3"
+        }
+      ],
+      "destroyed": false,
+      "error": null
+    }
+  }
+]

@@ -2006,6 +2006,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-voice-protocol"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-json",
+ "felan-protocol",
+ "futures",
+ "serde",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "filedescriptor"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
