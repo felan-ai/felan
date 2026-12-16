@@ -88,6 +88,13 @@ pub fn claim_unix_listener(directory: &Path) -> VoiceResult<ListenerClaim> {
                     e.raw_os_error(),
                     Some(nix::libc::ENOTEMPTY | nix::libc::EEXIST)
                 ) => {}
+            Err(e) if e.raw_os_error() == Some(nix::libc::ENOTDIR) => {
+                return Err(VoiceError(format!(
+                    "ENOTDIR: not a directory, rename '{}' -> '{}'",
+                    prepared.path().display(),
+                    lock.display()
+                )));
+            }
             Err(e) => return Err(error(e)),
         }
         let Some(stat) = path_stat(&lock)? else {

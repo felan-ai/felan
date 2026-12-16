@@ -27,10 +27,13 @@ struct Shared {
     ready: HashSet<u64>,
     focused: HashSet<u64>,
 }
+type ClientListeners = Arc<Mutex<Vec<Listener<usize>>>>;
+
 pub struct ControlServer {
     cancel: Cancellation,
     task: tokio::sync::Mutex<Option<JoinHandle<VoiceResult<()>>>>,
     clients: watch::Sender<usize>,
+    client_listeners: ClientListeners,
 }
 impl ControlServer {
     pub fn clients(&self) -> usize {
@@ -38,6 +41,16 @@ impl ControlServer {
     }
     pub fn subscribe_clients(&self) -> watch::Receiver<usize> {
         self.clients.subscribe()
+    }
+    pub fn on_clients(&self, listener: Listener<usize>) -> Subscription {
+        self.client_listeners.lock().unwrap().push(listener.clone());
+        let listeners = self.client_listeners.clone();
+        Subscription::new(move || {
+            listeners
+                .lock()
+                .unwrap()
+                .retain(|item| !Arc::ptr_eq(item, &listener))
+        })
     }
     pub async fn close(&self) -> VoiceResult<()> {
         self.cancel.cancel();
@@ -98,10 +111,13 @@ pub async fn serve_control(
     let socket_stat = voice_socket_stat(&endpoint.path)?;
     let cancel = Cancellation::new();
     let clients = watch::channel(0).0;
+    let client_listeners: ClientListeners = Arc::default();
+    let listeners = client_listeners.clone();
     let shared = Arc::new(Mutex::new(Shared {
         ready: HashSet::new(),
         focused: HashSet::new(),
     }));
+    let client_updates = Arc::new(Mutex::new(()));
     let sockets = Arc::new(Mutex::new(Vec::<(u64, Writer)>::new()));
     let broadcast_sockets = sockets.clone();
     let subscription = engine.on_status(Arc::new(move |status| {
@@ -129,7 +145,7 @@ pub async fn serve_control(
                     let Ok((socket, _)) = accepted else { break; };
                     let Ok(permit) = permits.clone().try_acquire_owned() else { continue; };
                     id += 1;
-                    let engine = engine.clone(); let shared = shared.clone(); let sockets = sockets.clone(); let counts = counts.clone(); let stop = stop.clone(); let hello = hello.clone();
+                    let engine = engine.clone(); let shared = shared.clone(); let sockets = sockets.clone(); let counts = counts.clone(); let listeners = listeners.clone(); let client_updates = client_updates.clone(); let stop = stop.clone(); let hello = hello.clone();
                     tasks.spawn(async move {
                         let _permit = permit;
                         let (read, write) = socket.into_split();
@@ -143,9 +159,12 @@ pub async fn serve_control(
                             let hello = tokio::time::timeout(timeout, reader.next()).await.map_err(error)??;
                             if read_hello(&hello).is_none() { return Err(VoiceError("Expected voice control hello (protocol 1).".into())); }
                             out.send(Arc::new(status_frame(&engine.status()).map_err(error)?));
-                            shared.lock().unwrap().ready.insert(id);
-                            sockets.lock().unwrap().push((id, out.clone()));
-                            counts.send_replace(shared.lock().unwrap().ready.len());
+                            {
+                                let _update = client_updates.lock().unwrap();
+                                sockets.lock().unwrap().push((id, out.clone()));
+                                let count = { let mut state = shared.lock().unwrap(); state.ready.insert(id); state.ready.len() };
+                                publish_clients(&counts, &listeners, count);
+                            }
                             ready = true;
                             loop {
                                 let frame = reader.next().await?;
@@ -163,8 +182,10 @@ pub async fn serve_control(
                         if key_down { engine.dispatch(VoiceCommand::Key { action: VoiceKeyAction::Up }); }
                         set_focus(&shared, id, false, &*engine);
                         if ready {
+                            let _update = client_updates.lock().unwrap();
                             sockets.lock().unwrap().retain(|(key, _)| *key != id);
-                            let mut state = shared.lock().unwrap(); state.ready.remove(&id); counts.send_replace(state.ready.len());
+                            let count = { let mut state = shared.lock().unwrap(); state.ready.remove(&id); state.ready.len() };
+                            publish_clients(&counts, &listeners, count);
                         }
                     });
                 }
@@ -185,6 +206,7 @@ pub async fn serve_control(
         cancel,
         task: tokio::sync::Mutex::new(Some(task)),
         clients,
+        client_listeners,
     })
 }
 fn set_focus(shared: &Mutex<Shared>, id: u64, focused: bool, engine: &dyn VoiceEngineHandle) {
@@ -198,5 +220,13 @@ fn set_focus(shared: &Mutex<Shared>, id: u64, focused: bool, engine: &dyn VoiceE
     let after = !state.focused.is_empty();
     if before != after {
         engine.dispatch(VoiceCommand::Window { focused: after });
+    }
+}
+
+fn publish_clients(counts: &watch::Sender<usize>, listeners: &ClientListeners, count: usize) {
+    counts.send_replace(count);
+    let callbacks = listeners.lock().unwrap().clone();
+    for callback in callbacks {
+        callback(count);
     }
 }

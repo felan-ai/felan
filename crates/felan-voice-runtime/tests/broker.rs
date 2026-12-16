@@ -153,7 +153,7 @@ async fn recorded_broker_requests_results_ids_and_validation() {
 }
 
 #[tokio::test]
-async fn recorded_cancellation_effects_with_unrepresentable_custom_abort_reason() {
+async fn recorded_cancellation_effects_with_custom_abort_reason() {
     let cases: Vec<_> = recorded_cases()
         .into_iter()
         .filter(|case| case["input"].get("abort").is_some())
@@ -168,7 +168,7 @@ async fn recorded_cancellation_effects_with_unrepresentable_custom_abort_reason(
         );
         let cancel = Cancellation::new();
         if !pending {
-            cancel.cancel();
+            cancel.cancel_with_reason("Call ended");
         }
         let waiting = tokio::spawn({
             let broker = DaemonVoiceBroker::new(io.clone());
@@ -178,7 +178,7 @@ async fn recorded_cancellation_effects_with_unrepresentable_custom_abort_reason(
         });
         if pending {
             io.started.notified().await;
-            cancel.cancel();
+            cancel.cancel_with_reason("Call ended");
         }
         let result = waiting.await.unwrap();
         let expected = case["expected"]["effects"].as_array().unwrap();
@@ -191,12 +191,7 @@ async fn recorded_cancellation_effects_with_unrepresentable_custom_abort_reason(
             );
             assert_eq!(call.2, None);
         }
-        assert_eq!(result, json!({"error":"This operation was aborted"}));
-        let recorded_result = &expected.last().unwrap()[1];
-        assert_ne!(
-            result, *recorded_result,
-            "Cancellation has no custom-reason field"
-        );
+        assert_eq!(result, expected.last().unwrap()[1], "{}", case["name"]);
         if pending {
             io.release.notify_one();
             io.completed.notified().await;

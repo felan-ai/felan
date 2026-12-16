@@ -24,7 +24,7 @@ impl DaemonVoiceBroker {
         cancel: Cancellation,
     ) -> VoiceResult<R> {
         if cancel.is_cancelled() {
-            return Err(VoiceError("This operation was aborted".into()));
+            return Err(VoiceError(cancel.reason().unwrap().to_string()));
         }
         let params =
             serde_json::to_value(request).map_err(|error| VoiceError(error.to_string()))?;
@@ -35,7 +35,7 @@ impl DaemonVoiceBroker {
         let pending = tokio::spawn(async move { io.request(op, params, None).await });
         let reply = tokio::select! {
             biased;
-            () = cancel.cancelled() => return Err(VoiceError("This operation was aborted".into())),
+            () = cancel.cancelled() => return Err(VoiceError(cancel.reason().unwrap().to_string())),
             result = pending => result
                 .map_err(|error| VoiceError(error.to_string()))?
                 .map_err(|error| VoiceError(error.message))?,

@@ -29,10 +29,10 @@ impl Drop for Subscription {
 }
 
 #[derive(Clone, Debug)]
-pub struct Cancellation(Arc<watch::Sender<bool>>);
+pub struct Cancellation(Arc<watch::Sender<Option<Arc<str>>>>);
 impl Default for Cancellation {
     fn default() -> Self {
-        Self(Arc::new(watch::channel(false).0))
+        Self(Arc::new(watch::channel(None).0))
     }
 }
 impl Cancellation {
@@ -40,14 +40,27 @@ impl Cancellation {
         Self::default()
     }
     pub fn cancel(&self) {
-        self.0.send_replace(true);
+        self.cancel_with_reason("This operation was aborted");
+    }
+    pub fn cancel_with_reason(&self, reason: impl Into<String>) {
+        let reason: Arc<str> = Arc::from(reason.into());
+        self.0.send_if_modified(|value| {
+            if value.is_some() {
+                return false;
+            }
+            *value = Some(reason);
+            true
+        });
+    }
+    pub fn reason(&self) -> Option<Arc<str>> {
+        self.0.borrow().clone()
     }
     pub fn is_cancelled(&self) -> bool {
-        *self.0.borrow()
+        self.0.borrow().is_some()
     }
     pub async fn cancelled(&self) {
         let mut receiver = self.0.subscribe();
-        let _ = receiver.wait_for(|value| *value).await;
+        let _ = receiver.wait_for(Option::is_some).await;
     }
 }
 

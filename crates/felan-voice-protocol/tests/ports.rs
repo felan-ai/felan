@@ -141,3 +141,26 @@ fn all_ports_are_object_safe() {
     }
     accepts(None, None, None, None, None, None, None);
 }
+
+#[tokio::test]
+async fn cancellation_keeps_the_first_reason_for_all_waiters() {
+    let cancel = Cancellation::new();
+    assert_eq!(cancel.reason(), None);
+    let waiter = cancel.clone();
+    let task = tokio::spawn(async move {
+        waiter.cancelled().await;
+        waiter.reason()
+    });
+    cancel.cancel_with_reason("Call ended");
+    cancel.cancel_with_reason("Later reason");
+    cancel.cancel();
+    assert_eq!(task.await.unwrap().as_deref(), Some("Call ended"));
+    cancel.cancelled().await;
+    assert_eq!(cancel.reason().as_deref(), Some("Call ended"));
+    let default = Cancellation::new();
+    default.cancel();
+    assert_eq!(
+        default.reason().as_deref(),
+        Some("This operation was aborted")
+    );
+}

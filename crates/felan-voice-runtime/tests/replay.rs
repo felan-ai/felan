@@ -1,7 +1,7 @@
 #![cfg(unix)]
 use felan_protocol::JsonValue as Value;
 use felan_voice_runtime::{
-    endpoint::{check_voice_directory, voice_endpoint},
+    endpoint::{check_voice_directory, voice_endpoint_for},
     ownership::claim_unix_listener,
     terminal_focus::{observe_terminal_focus, terminal_focus},
 };
@@ -32,16 +32,13 @@ fn normalize(value: Value, root: &Path) -> Value {
 }
 #[test]
 fn recorded_endpoint_and_focus() {
-    let native = if cfg!(target_os = "macos") {
-        "darwin"
-    } else {
-        "linux"
-    };
+    let cwd = std::env::current_dir().unwrap();
+    std::env::set_current_dir("/tmp").unwrap();
     let mut matched = 0;
     for case in cases() {
         let input = &case["input"];
         let actual = match case["kind"].as_str().unwrap() {
-            "endpoint" if input["platform"] == native => {
+            "endpoint" => {
                 let agent = Path::new(input["agentDir"].as_str().unwrap());
                 let agent = if agent.is_absolute() {
                     agent.to_owned()
@@ -49,9 +46,22 @@ fn recorded_endpoint_and_focus() {
                     Path::new(input["cwd"].as_str().unwrap()).join(agent)
                 };
                 normalize(
-                    outcome(voice_endpoint(&agent).map(
-                        |location| json!({"path":location.path,"directory":location.directory}),
-                    )),
+                    outcome(
+                        voice_endpoint_for(
+                            &agent,
+                            input["platform"].as_str().unwrap(),
+                            if input["tmpdir"] == "$ROOT" {
+                                std::env::temp_dir()
+                            } else {
+                                Path::new(input["tmpdir"].as_str().unwrap()).to_owned()
+                            }
+                            .as_path(),
+                        )
+                        .map(|location| match location.directory {
+                            Some(directory) => json!({"path":location.path,"directory":directory}),
+                            None => json!({"path":location.path}),
+                        }),
+                    ),
                     &std::env::temp_dir(),
                 )
             }
@@ -83,7 +93,8 @@ fn recorded_endpoint_and_focus() {
         assert_eq!(actual, case["expected"], "{}", case["name"]);
         matched += 1;
     }
-    assert_eq!(matched, 16);
+    assert_eq!(matched, 32);
+    std::env::set_current_dir(cwd).unwrap();
 }
 #[test]
 fn recorded_directory_security() {
@@ -144,16 +155,19 @@ fn recorded_ownership() {
     let mut matched = 0;
     for case in cases().iter().filter(|case| case["kind"] == "ownership") {
         let mode = case["name"].as_str().unwrap();
-        if matches!(mode, "file" | "symlink") {
-            continue;
-        }
         let directory = root.path().join(format!("ownership-{mode}"));
         fs::DirBuilder::new()
             .mode(0o700)
             .create(&directory)
             .unwrap();
         let lock = directory.join("control.lock");
-        if mode != "fresh" {
+        if mode == "file" {
+            fs::write(&lock, "keep").unwrap();
+        } else if mode == "symlink" {
+            let target = directory.join("target");
+            fs::create_dir(&target).unwrap();
+            symlink(&target, &lock).unwrap();
+        } else if mode != "fresh" {
             fs::DirBuilder::new()
                 .mode(if mode == "nonprivate" { 0o750 } else { 0o700 })
                 .create(&lock)
@@ -174,10 +188,22 @@ fn recorded_ownership() {
             let mut value=json!({"claimed":true,"directoryMode":fs::symlink_metadata(&lock).unwrap().mode() & 0o777,"tokenCount":tokens.len(),"tokenMode":tokens[0].metadata().unwrap().mode() & 0o777,"tokenNamesCurrentPid":tokens[0].file_name().to_str().unwrap().starts_with(&format!("{}-.launch-",std::process::id()))});
             drop(claim);value["released"]=json!(!lock.exists());value
         }));
-        assert_eq!(normalize(actual, root.path()), case["expected"], "{mode}");
+        let actual = normalize(actual, root.path());
+        let actual = if let Some(error) = actual["error"].as_str() {
+            let (before, tail) = error.split_once("/.launch-").unwrap_or((error, ""));
+            if tail.is_empty() {
+                actual
+            } else {
+                let (_, after) = tail.split_once("' -> '").unwrap();
+                json!({"error":format!("{before}/.launch-$TOKEN' -> '{after}")})
+            }
+        } else {
+            actual
+        };
+        assert_eq!(actual, case["expected"], "{mode}");
         matched += 1;
     }
-    assert_eq!(matched, 7);
+    assert_eq!(matched, 9);
 }
 #[test]
 #[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]

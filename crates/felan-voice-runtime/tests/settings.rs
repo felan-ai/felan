@@ -1,10 +1,10 @@
 use async_trait::async_trait;
 use felan_protocol::{JsonValue as Value, VoiceModel};
 use felan_voice_engine::SettingsStore;
-use felan_voice_protocol::{VoiceConfigValue, VoiceSettingsUpdate};
+use felan_voice_protocol::VoiceConfigValue;
 use felan_voice_runtime::settings::{
-    DaemonSettingsStore, apply_voice_settings_update, resolve_voice_settings_for, voice_choices,
-    voice_language_label,
+    DaemonSettingsStore, apply_voice_settings_update_value, resolve_voice_settings_for,
+    voice_choices, voice_language_label,
 };
 use felan_voice_sessions::{Attachment, SessionIo, ToolError};
 use serde_json::json;
@@ -40,16 +40,12 @@ fn recorded_settings() {
         let input = &case["input"];
         let result = match case["kind"].as_str().unwrap() {
             "settings.update" => {
-                if case["name"] == "unknown-language" {
-                    continue;
-                }
                 let models: Vec<VoiceModel> =
                     serde_json::from_value(input["models"].clone()).unwrap();
-                let update = serde_json::from_value(input["update"].clone()).unwrap();
-                outcome(apply_voice_settings_update(
+                outcome(apply_voice_settings_update_value(
                     config(input).as_ref(),
                     &models,
-                    &update,
+                    &input["update"],
                 ))
             }
             "settings.resolve" => {
@@ -75,19 +71,7 @@ fn recorded_settings() {
         assert_eq!(result, case["expected"], "{}", case["name"]);
         matched += 1;
     }
-    assert_eq!(matched, 46);
-}
-
-#[test]
-fn invalid_language_is_unrepresentable_in_typed_update() {
-    let case = cases()
-        .into_iter()
-        .find(|case| case["kind"] == "settings.update" && case["name"] == "unknown-language")
-        .unwrap();
-    assert!(case["expected"].get("error").is_some());
-    assert!(
-        serde_json::from_value::<VoiceSettingsUpdate>(case["input"]["update"].clone()).is_err()
-    );
+    assert_eq!(matched, 58);
 }
 
 struct Step {
@@ -304,4 +288,31 @@ async fn invalid_update_does_not_write_config() {
         .await;
     assert_eq!(outcome(result), case["expected"]);
     io.finished();
+}
+
+#[tokio::test]
+async fn raw_language_errors_read_catalog_before_rejection_without_writing() {
+    let cases: Vec<_> = cases()
+        .into_iter()
+        .filter(|case| {
+            case["kind"] == "settings.update" && case["input"]["update"]["language"] == "xx"
+        })
+        .collect();
+    assert_eq!(cases.len(), 6);
+    for case in cases {
+        let input = &case["input"];
+        let io = ScriptIo::new(vec![
+            get_config(input.get("config").cloned()),
+            accepted(
+                "host.voice.models",
+                json!({}),
+                json!({"models":input["models"]}),
+            ),
+        ]);
+        let result = DaemonSettingsStore::new(io.clone())
+            .save_value(&input["update"])
+            .await;
+        assert_eq!(outcome(result), case["expected"], "{}", case["name"]);
+        io.finished();
+    }
 }

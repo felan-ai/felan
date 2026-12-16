@@ -247,6 +247,14 @@ pub async fn run_composed(
     frontend: Option<Frontend>,
     adapters: RunAdapters,
 ) -> i32 {
+    run_composed_for_platform(options, frontend, adapters, std::env::consts::OS).await
+}
+pub async fn run_composed_for_platform(
+    options: RunConfig,
+    frontend: Option<Frontend>,
+    adapters: RunAdapters,
+    platform: &str,
+) -> i32 {
     let mut engine: Option<Arc<dyn VoiceEngineHandle>> = None;
     let mut remote: Option<Arc<RemoteVoiceEngine>> = None;
     let mut control: Option<ControlServer> = None;
@@ -267,7 +275,7 @@ pub async fn run_composed(
             return Ok(());
         }
         let io = adapters.daemon.io();
-        let store = Arc::new(DaemonSettingsStore::new(io.clone()));
+        let store = Arc::new(DaemonSettingsStore::new_for(io.clone(), platform));
         let loaded = store.load().await;
         if cancel.is_cancelled() {
             return Ok(());
@@ -431,25 +439,65 @@ pub async fn wait_in_background(
     log_error: &Log,
     clock: Arc<dyn Clock>,
 ) {
+    if cancel.is_cancelled() {
+        return;
+    }
     let notify = Arc::new(tokio::sync::Notify::new());
-    let changed = notify.clone();
-    let _subscription = engine.on_status(Arc::new(move |_| changed.notify_one()));
-    let mut clients = control.subscribe_clients();
-    let mut deadline = None;
-    let mut previous_error = None;
-    loop {
-        let status = engine.status();
-        if status.error != previous_error {
-            if let Some(error) = &status.error {
-                log(log_error, error);
+    let state = Arc::new(std::sync::Mutex::new(IdleState {
+        off: engine.status().phase == VoiceCallPhase::Off,
+        clients: control.clients(),
+        deadline: None,
+        previous_error: None,
+        status_seen: false,
+        clients_seen: false,
+    }));
+    type IdleCheck = Arc<dyn Fn(Option<Arc<VoiceStatus>>, Option<usize>, bool) + Send + Sync>;
+    let check: IdleCheck = {
+        let state = state.clone();
+        let notify = notify.clone();
+        let clock = clock.clone();
+        let log_error = log_error.clone();
+        Arc::new(move |status, clients, initial| {
+            let mut state = state.lock().unwrap();
+            let mut error = None;
+            if let Some(status) = status
+                && (!initial || !state.status_seen)
+            {
+                state.status_seen = true;
+                state.off = status.phase == VoiceCallPhase::Off;
+                if status.error != state.previous_error {
+                    error = status.error.clone().filter(|error| !error.is_empty());
+                    state.previous_error = status.error.clone();
+                }
             }
-            previous_error = status.error.clone();
-        }
-        if status.phase == VoiceCallPhase::Off && *clients.borrow_and_update() == 0 {
-            deadline.get_or_insert(clock.now() + idle_timeout);
-        } else {
-            deadline = None;
-        }
+            if let Some(clients) = clients
+                && (!initial || !state.clients_seen)
+            {
+                state.clients_seen = true;
+                state.clients = clients;
+            }
+            if state.off && state.clients == 0 {
+                state
+                    .deadline
+                    .get_or_insert_with(|| clock.now() + idle_timeout);
+            } else {
+                state.deadline = None;
+            }
+            drop(state);
+            if let Some(error) = error {
+                log(&log_error, &error);
+            }
+            notify.notify_one();
+        })
+    };
+    let changed = check.clone();
+    let _subscription =
+        engine.on_status(Arc::new(move |status| changed(Some(status), None, false)));
+    let changed = check.clone();
+    let _clients = control.on_clients(Arc::new(move |clients| changed(None, Some(clients), false)));
+    check(Some(engine.status()), Some(control.clients()), true);
+    loop {
+        let deadline = state.lock().unwrap().deadline;
         let timer = async {
             if let Some(deadline) = deadline {
                 clock.sleep_until(deadline).await;
@@ -460,11 +508,22 @@ pub async fn wait_in_background(
         tokio::select! { biased;
             () = cancel.cancelled() => return,
             () = notify.notified() => {},
-            result = clients.changed() => if result.is_err() { return; },
-            () = timer => { if engine.status().phase == VoiceCallPhase::Off && control.clients() == 0 { return; } deadline = None; }
+            () = timer => {
+                let state = state.lock().unwrap();
+                if state.deadline == deadline && state.off && state.clients == 0 { return; }
+            }
         }
     }
 }
+struct IdleState {
+    off: bool,
+    clients: usize,
+    deadline: Option<Duration>,
+    previous_error: Option<String>,
+    status_seen: bool,
+    clients_seen: bool,
+}
+
 struct Signals {
     stop: Cancellation,
     task: Option<tokio::task::JoinHandle<()>>,

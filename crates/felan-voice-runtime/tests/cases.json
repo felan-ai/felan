@@ -617,6 +617,587 @@
     },
     {
       "kind": "settings.update",
+      "name": "unknown-model-before-language",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "model": "openai/missing",
+          "language": "xx"
+        }
+      },
+      "expected": {
+        "error": "Unknown voice model."
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "unavailable-model-before-language",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "model": "openai/signed-out",
+          "language": "xx"
+        }
+      },
+      "expected": {
+        "error": "Sign in first."
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "unknown-voice-before-language",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "voice": "marin",
+          "language": "xx"
+        }
+      },
+      "expected": {
+        "error": "Unknown voice for this model."
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "unknown-language-after-valid-voice",
+      "input": {
+        "config": {
+          "model": "openai-codex/gpt-live",
+          "voice": "cove",
+          "key": "f9",
+          "updates": "immediate"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "voice": "alloy",
+          "language": "xx"
+        }
+      },
+      "expected": {
+        "error": "Unknown voice language."
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "unknown-model-before-invalid-updates",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "model": "missing",
+          "updates": "invalid"
+        }
+      },
+      "expected": {
+        "error": "Unknown voice model."
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "unknown-voice-before-invalid-updates",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "voice": "missing",
+          "updates": "invalid"
+        }
+      },
+      "expected": {
+        "error": "Unknown voice for this model."
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "unknown-language-before-invalid-updates",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "language": "xx",
+          "updates": "invalid"
+        }
+      },
+      "expected": {
+        "error": "Unknown voice language."
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "unknown-model-before-invalid-voice",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "model": "missing",
+          "voice": 123
+        }
+      },
+      "expected": {
+        "error": "Unknown voice model."
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "invalid-voice-with-known-model",
+      "input": {
+        "config": {
+          "model": "openai-codex/gpt-live",
+          "voice": "cove",
+          "key": "f9",
+          "updates": "immediate"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "voice": 123
+        }
+      },
+      "expected": {
+        "error": "Unknown voice for this model."
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "null-updates-preserve-saved",
+      "input": {
+        "config": {
+          "model": "openai-codex/gpt-live",
+          "voice": "cove",
+          "key": "f9",
+          "updates": "immediate"
+        },
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "updates": null
+        }
+      },
+      "expected": {
+        "value": {
+          "model": "openai-codex/gpt-live",
+          "key": "f9",
+          "updates": "immediate",
+          "voice": "cove"
+        }
+      }
+    },
+    {
+      "kind": "settings.update",
+      "name": "null-updates-unpinned",
+      "input": {
+        "models": [
+          {
+            "provider": "openai-codex",
+            "id": "gpt-live",
+            "label": "GPT-Live",
+            "login": "Codex",
+            "billing": "plan",
+            "available": true,
+            "voices": [
+              "alloy",
+              "cove"
+            ],
+            "defaultVoice": "alloy"
+          },
+          {
+            "provider": "openai",
+            "id": "other",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": true,
+            "voices": [
+              "marin"
+            ]
+          },
+          {
+            "provider": "openai",
+            "id": "signed-out",
+            "label": "Other",
+            "login": "Codex",
+            "billing": "api",
+            "available": false,
+            "voices": [
+              "marin"
+            ],
+            "reason": "Sign in first."
+          }
+        ],
+        "update": {
+          "updates": null
+        }
+      },
+      "expected": {
+        "value": {}
+      }
+    },
+    {
+      "kind": "settings.update",
       "name": "drop-stale-voice",
       "input": {
         "config": {
@@ -2431,6 +3012,38 @@
       "expected": {
         "value": {
           "path": "\\\\.\\pipe\\felan-voice-e4be10c02ce21d15"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "relative-temporary",
+      "input": {
+        "platform": "darwin",
+        "agentDir": "/tmp/long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-",
+        "cwd": "/private/tmp",
+        "tmpdir": "voice-temp"
+      },
+      "expected": {
+        "value": {
+          "path": "/private/tmp/voice-temp/fv-912dfb95a019fc22/c.sock",
+          "directory": "/private/tmp/voice-temp/fv-912dfb95a019fc22"
+        }
+      }
+    },
+    {
+      "kind": "endpoint",
+      "name": "dot-components-temporary",
+      "input": {
+        "platform": "darwin",
+        "agentDir": "/tmp/long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-",
+        "cwd": "/private/tmp",
+        "tmpdir": "/tmp/unused/unused/unused/unused/unused/unused/unused/unused/unused/unused/unused/unused/unused/unused/unused/unused/unused/unused/unused/unused/../../../../../../../../../../../../../../../../../../../../voice-temp"
+      },
+      "expected": {
+        "value": {
+          "path": "/tmp/voice-temp/fv-912dfb95a019fc22/c.sock",
+          "directory": "/tmp/voice-temp/fv-912dfb95a019fc22"
         }
       }
     },
@@ -4790,7 +5403,8 @@
         "name": "unsupported-operation",
         "operations": [
           "config.get"
-        ]
+        ],
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -4839,7 +5453,8 @@
       "input": {
         "name": "no-available-model-foreground",
         "config": {},
-        "available": false
+        "available": false,
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -4903,7 +5518,8 @@
         "available": false,
         "options": {
           "background": true
-        }
+        },
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -5319,7 +5935,8 @@
         "name": "fallback-keeps-update-timing",
         "config": {
           "updates": "after-you-speak"
-        }
+        },
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -5438,7 +6055,8 @@
         "name": "isolated-control-target",
         "options": {
           "daemonRuntime": "$ROOT/runtime"
-        }
+        },
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -5554,7 +6172,8 @@
         "options": {
           "focus": "work",
           "call": true
-        }
+        },
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -5679,7 +6298,8 @@
       "name": "settings-callbacks",
       "input": {
         "name": "settings-callbacks",
-        "callbacks": true
+        "callbacks": true,
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -5861,7 +6481,8 @@
         "options": {
           "focus": "remote",
           "call": true
-        }
+        },
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -5948,7 +6569,8 @@
       "input": {
         "name": "remote-loss",
         "remote": true,
-        "lose": true
+        "lose": true,
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -6034,7 +6656,8 @@
           "background": true,
           "focus": "remote",
           "call": true
-        }
+        },
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -6097,7 +6720,8 @@
         "race": true,
         "options": {
           "call": true
-        }
+        },
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -6216,7 +6840,8 @@
       "name": "cleanup-error",
       "input": {
         "name": "cleanup-error",
-        "closeError": true
+        "closeError": true,
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -6335,7 +6960,8 @@
         "connectSignal": true,
         "options": {
           "background": true
-        }
+        },
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -6382,7 +7008,8 @@
         "signal": "SIGINT",
         "options": {
           "background": true
-        }
+        },
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -6475,7 +7102,8 @@
         "signal": "SIGTERM",
         "options": {
           "background": true
-        }
+        },
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -6568,7 +7196,8 @@
         "signal": "shutdown",
         "options": {
           "background": true
-        }
+        },
+        "platform": "darwin"
       },
       "expected": {
         "effects": [
@@ -6626,6 +7255,495 @@
             "control.serve",
             {
               "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "transient-call",
+      "input": {
+        "name": "transient-call",
+        "idle": true,
+        "options": {
+          "background": true
+        },
+        "steps": [
+          [
+            "advance",
+            299999
+          ],
+          [
+            "burst",
+            [
+              [
+                "status",
+                {
+                  "phase": "connecting",
+                  "mode": "call"
+                }
+              ],
+              [
+                "status",
+                {
+                  "phase": "off",
+                  "mode": "idle"
+                }
+              ]
+            ]
+          ],
+          [
+            "advance",
+            1
+          ],
+          [
+            "checkpoint",
+            "old-deadline"
+          ],
+          [
+            "advance",
+            299998
+          ],
+          [
+            "checkpoint",
+            "before-reset-expiry"
+          ],
+          [
+            "advance",
+            1
+          ]
+        ],
+        "platform": "darwin"
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "right-option",
+                "updates": "immediate"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": true
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "checkpoint",
+            "old-deadline",
+            {
+              "engineClosed": false,
+              "timers": 1
+            }
+          ],
+          [
+            "checkpoint",
+            "before-reset-expiry",
+            {
+              "engineClosed": false,
+              "timers": 1
+            }
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "transient-clients",
+      "input": {
+        "name": "transient-clients",
+        "idle": true,
+        "options": {
+          "background": true
+        },
+        "steps": [
+          [
+            "advance",
+            299999
+          ],
+          [
+            "burst",
+            [
+              [
+                "clients",
+                1
+              ],
+              [
+                "clients",
+                0
+              ]
+            ]
+          ],
+          [
+            "advance",
+            1
+          ],
+          [
+            "checkpoint",
+            "old-deadline"
+          ],
+          [
+            "advance",
+            299998
+          ],
+          [
+            "checkpoint",
+            "before-reset-expiry"
+          ],
+          [
+            "advance",
+            1
+          ]
+        ],
+        "platform": "darwin"
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "right-option",
+                "updates": "immediate"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": true
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "checkpoint",
+            "old-deadline",
+            {
+              "engineClosed": false,
+              "timers": 1
+            }
+          ],
+          [
+            "checkpoint",
+            "before-reset-expiry",
+            {
+              "engineClosed": false,
+              "timers": 1
+            }
+          ],
+          [
+            "local.close"
+          ],
+          [
+            "control.close"
+          ],
+          [
+            "daemon.close"
+          ],
+          [
+            "exit",
+            0
+          ],
+          [
+            "cleanup",
+            {
+              "signals": [],
+              "statusListeners": 0,
+              "clientListeners": 0,
+              "timers": 0
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "main",
+      "name": "transient-errors",
+      "input": {
+        "name": "transient-errors",
+        "idle": true,
+        "options": {
+          "background": true
+        },
+        "steps": [
+          [
+            "advance",
+            299999
+          ],
+          [
+            "burst",
+            [
+              [
+                "status",
+                {
+                  "phase": "connecting",
+                  "error": "First failure"
+                }
+              ],
+              [
+                "status",
+                {
+                  "phase": "off",
+                  "error": "Second failure"
+                }
+              ],
+              [
+                "status",
+                {
+                  "error": ""
+                }
+              ],
+              [
+                "status",
+                {
+                  "error": "First failure"
+                }
+              ],
+              [
+                "status",
+                {
+                  "error": ""
+                }
+              ]
+            ]
+          ],
+          [
+            "advance",
+            1
+          ],
+          [
+            "checkpoint",
+            "old-deadline"
+          ],
+          [
+            "advance",
+            299998
+          ],
+          [
+            "checkpoint",
+            "before-reset-expiry"
+          ],
+          [
+            "advance",
+            1
+          ]
+        ],
+        "platform": "darwin"
+      },
+      "expected": {
+        "effects": [
+          [
+            "daemon.create",
+            {
+              "agentDir": "$ROOT/agent"
+            },
+            "headless",
+            [
+              "select",
+              "confirm",
+              "input",
+              "form"
+            ]
+          ],
+          [
+            "daemon.connect"
+          ],
+          [
+            "daemon.request",
+            "config.get",
+            {
+              "scope": "global"
+            }
+          ],
+          [
+            "control.connect",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "sessions.create",
+            {
+              "dedicatedClient": true
+            }
+          ],
+          [
+            "engine.create",
+            {
+              "settings": {
+                "provider": "openai-codex",
+                "model": "gpt-live-1.1-codex",
+                "key": "right-option",
+                "updates": "immediate"
+              },
+              "loadSettings": true,
+              "saveSettings": true,
+              "voiceModels": true,
+              "backgroundLog": true
+            }
+          ],
+          [
+            "control.serve",
+            {
+              "agentDir": "$ROOT/agent"
+            }
+          ],
+          [
+            "error",
+            "First failure"
+          ],
+          [
+            "error",
+            "Second failure"
+          ],
+          [
+            "error",
+            "First failure"
+          ],
+          [
+            "checkpoint",
+            "old-deadline",
+            {
+              "engineClosed": false,
+              "timers": 1
+            }
+          ],
+          [
+            "checkpoint",
+            "before-reset-expiry",
+            {
+              "engineClosed": false,
+              "timers": 1
             }
           ],
           [
@@ -6728,7 +7846,8 @@
             "advance",
             1
           ]
-        ]
+        ],
+        "platform": "darwin"
       },
       "expected": {
         "effects": [

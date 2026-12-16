@@ -46,6 +46,17 @@ try {
     ['reselect-saved-signed-out-model', { model: 'openai/signed-out' }, { model: 'openai/signed-out' }],
     ['unknown-voice', undefined, { voice: 'marin' }],
     ['unknown-language', undefined, { language: 'xx' }],
+    ['unknown-model-before-language', undefined, { model: 'openai/missing', language: 'xx' }],
+    ['unavailable-model-before-language', undefined, { model: 'openai/signed-out', language: 'xx' }],
+    ['unknown-voice-before-language', undefined, { voice: 'marin', language: 'xx' }],
+    ['unknown-language-after-valid-voice', saved, { voice: 'alloy', language: 'xx' }],
+    ['unknown-model-before-invalid-updates', undefined, { model: 'missing', updates: 'invalid' }],
+    ['unknown-voice-before-invalid-updates', undefined, { voice: 'missing', updates: 'invalid' }],
+    ['unknown-language-before-invalid-updates', undefined, { language: 'xx', updates: 'invalid' }],
+    ['unknown-model-before-invalid-voice', undefined, { model: 'missing', voice: 123 }],
+    ['invalid-voice-with-known-model', saved, { voice: 123 }],
+    ['null-updates-preserve-saved', saved, { updates: null }],
+    ['null-updates-unpinned', undefined, { updates: null }],
     ['drop-stale-voice', { model: 'openai/missing', voice: 'cove' }, { language: 'en' }],
     ['empty-update', undefined, {}],
     ['unavailable-without-reason', undefined, { model: 'openai/offline' }],
@@ -85,6 +96,16 @@ try {
       ['unicode-byte-limit', '/tmp/' + 'é'.repeat(46)],
     ]) add('endpoint', `${os}-${name}`, { platform: os, agentDir, cwd: process.cwd(), tmpdir: '$ROOT' }, await result(() => endpoint.voiceEndpoint(agentDir)));
   }
+  setPlatform(platform);
+  for (const [name, temporary] of [
+    ['relative-temporary', 'voice-temp'],
+    ['dot-components-temporary', '/tmp/' + 'unused/'.repeat(20) + '../'.repeat(20) + 'voice-temp'],
+  ]) {
+    process.env.TMPDIR = temporary;
+    const agentDir = '/tmp/' + 'long-'.repeat(30);
+    add('endpoint', name, { platform, agentDir, cwd: process.cwd(), tmpdir: temporary }, await result(() => endpoint.voiceEndpoint(agentDir)));
+  }
+  process.env.TMPDIR = root;
   process.chdir(cwd);
   setPlatform(platform);
   for (const data of ['\x1b[I', '\x1b[O', '', 'x', '\x1b[I\x1b[O', '\x1b[Ix', '\x1b[?1004h', '\x1b[?1004l']) add('focus.parse', JSON.stringify(data), { data }, await result(() => focus.terminalFocus(data)));
@@ -381,6 +402,14 @@ try {
     { name: 'cleanup-error', closeError: true },
     { name: 'signal-before-connect', connectSignal: true, options: { background: true } },
     ...['SIGINT', 'SIGTERM', 'shutdown'].map(signal => ({ name: `background-${signal}`, signal, options: { background: true } })),
+    ...[
+      ['transient-call', [['status', { phase: 'connecting', mode: 'call' }], ['status', { phase: 'off', mode: 'idle' }]]],
+      ['transient-clients', [['clients', 1], ['clients', 0]]],
+      ['transient-errors', [['status', { phase: 'connecting', error: 'First failure' }], ['status', { phase: 'off', error: 'Second failure' }], ['status', { error: '' }], ['status', { error: 'First failure' }], ['status', { error: '' }]]],
+    ].map(([name, burst]) => ({ name, idle: true, options: { background: true }, steps: [
+      ['advance', 299999], ['burst', burst], ['advance', 1], ['checkpoint', 'old-deadline'],
+      ['advance', 299998], ['checkpoint', 'before-reset-expiry'], ['advance', 1],
+    ] })),
     { name: 'uninterrupted-idle', idle: true, options: { background: true, focus: 'work', call: true }, steps: [
       ['advance', 299999], ['status', { phase: 'connecting', mode: 'call' }], ['advance', 300000], ['checkpoint', 'active'],
       ['status', { phase: 'off', mode: 'idle', error: 'Call failed' }], ['status', {}], ['advance', 299999],
@@ -480,6 +509,10 @@ try {
             if (script.signal === 'shutdown') servedEngine.dispatch({ type: 'shutdown' });
             else source.emit(script.signal);
           } else for (const [type, value] of script.steps) {
+            if (type === 'burst') for (const [kind, item] of value) {
+              if (kind === 'status') update(item);
+              if (kind === 'clients') { clients = item; for (const listener of clientListeners) listener(clients); }
+            }
             if (type === 'advance') tick(value);
             if (type === 'status') update(value);
             if (type === 'clients') { clients = value; for (const listener of clientListeners) listener(clients); }
@@ -488,7 +521,7 @@ try {
         }
         effects.push(['exit', await running]);
         effects.push(['cleanup', { signals: source.eventNames(), statusListeners: localListeners.size, clientListeners: clientListeners.size, timers: timers.size }]);
-        add('main', script.name, script, { effects });
+        add('main', script.name, { ...script, platform: script.platform ?? platform }, { effects });
       } finally { globalThis.setTimeout = oldSetTimeout; globalThis.clearTimeout = oldClearTimeout; }
     }
   } finally { hooks.deregister(); delete globalThis[mockKey]; setPlatform(platform); }

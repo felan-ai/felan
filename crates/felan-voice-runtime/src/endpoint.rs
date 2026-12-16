@@ -53,26 +53,55 @@ pub fn absolute(path: &Path) -> VoiceResult<PathBuf> {
     }
     Ok(result)
 }
+#[derive(Clone, Debug)]
+pub struct EndpointLocation {
+    pub path: PathBuf,
+    pub directory: Option<PathBuf>,
+}
 pub fn voice_endpoint(agent_dir: &Path) -> VoiceResult<VoiceEndpoint> {
+    let endpoint = voice_endpoint_for(agent_dir, std::env::consts::OS, &std::env::temp_dir())?;
+    Ok(VoiceEndpoint {
+        path: endpoint.path,
+        directory: endpoint.directory.unwrap(),
+    })
+}
+pub fn voice_endpoint_for(
+    agent_dir: &Path,
+    platform: &str,
+    temporary: &Path,
+) -> VoiceResult<EndpointLocation> {
     let absolute = absolute(agent_dir)?;
     let hash = Sha256::digest(absolute.as_os_str().as_bytes())
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect::<String>();
-    let limit = if cfg!(target_os = "macos") { 103 } else { 107 };
+    if matches!(platform, "win32" | "windows") {
+        return Ok(EndpointLocation {
+            path: PathBuf::from(format!("\\\\.\\pipe\\felan-voice-{}", &hash[..16])),
+            directory: None,
+        });
+    }
+    let limit = if matches!(platform, "darwin" | "macos") {
+        103
+    } else {
+        107
+    };
     let mut directory = absolute.join("voice");
     let mut path = directory.join("control.sock");
     if path.as_os_str().len() > limit {
-        directory = std::env::temp_dir().join(format!("fv-{}", &hash[..16]));
+        directory = self::absolute(temporary)?.join(format!("fv-{}", &hash[..16]));
         path = directory.join("c.sock");
         if path.as_os_str().len() > limit {
             return Err(VoiceError(format!(
                 "Voice control socket path is too long; use a shorter TMPDIR than {}.",
-                std::env::temp_dir().display()
+                temporary.display()
             )));
         }
     }
-    Ok(VoiceEndpoint { path, directory })
+    Ok(EndpointLocation {
+        path,
+        directory: Some(directory),
+    })
 }
 pub(crate) fn path_stat(path: &Path) -> VoiceResult<Option<fs::Metadata>> {
     match fs::symlink_metadata(path) {

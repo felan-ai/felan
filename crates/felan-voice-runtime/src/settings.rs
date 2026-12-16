@@ -1,10 +1,10 @@
 use async_trait::async_trait;
-use felan_protocol::{HostVoiceModelsResult, VoiceModel, parse_named};
+use felan_protocol::{HostVoiceModelsResult, JsonValue, VoiceModel, parse_named};
 use felan_voice_engine::SettingsStore;
 use felan_voice_protocol::{
     SettingsChange, VoiceChoices, VoiceConfigValue, VoiceError, VoiceLanguage, VoiceLanguageChoice,
     VoiceModelChoice, VoiceResult, VoiceSettings, VoiceSettingsUpdate, configured_voice_key_for,
-    voice_settings_from_config, voice_settings_from_config_for,
+    voice_settings_from_config_for,
 };
 use felan_voice_sessions::SessionIo;
 use serde_json::json;
@@ -163,13 +163,85 @@ pub fn apply_voice_settings_update(
     Ok(result)
 }
 
+pub fn apply_voice_settings_update_value(
+    config: Option<&VoiceConfigValue>,
+    models: &[VoiceModel],
+    update: &JsonValue,
+) -> VoiceResult<VoiceConfigValue> {
+    let mut fields = update.clone();
+    let language = fields
+        .as_object_mut()
+        .and_then(|fields| fields.remove("language"));
+    let updates = fields
+        .as_object_mut()
+        .and_then(|fields| fields.remove("updates"));
+    let voice = fields
+        .as_object_mut()
+        .and_then(|fields| fields.remove("voice"));
+    let mut update: VoiceSettingsUpdate =
+        serde_json::from_value(fields).map_err(|error| VoiceError(error.to_string()))?;
+    apply_voice_settings_update(config, models, &update)?;
+    if let Some(voice) = voice {
+        update.voice = if voice.is_null() {
+            SettingsChange::Clear
+        } else {
+            SettingsChange::Set(
+                serde_json::from_value(voice)
+                    .map_err(|_| VoiceError("Unknown voice for this model.".into()))?,
+            )
+        };
+    }
+    let mut result = apply_voice_settings_update(config, models, &update)?;
+    if let Some(language) = language {
+        result.language = if language.is_null() {
+            None
+        } else {
+            Some(
+                serde_json::from_value(language)
+                    .map_err(|_| VoiceError("Unknown voice language.".into()))?,
+            )
+        };
+    }
+    if let Some(updates) = updates.filter(|updates| !updates.is_null()) {
+        result.updates =
+            Some(serde_json::from_value(updates).map_err(|error| VoiceError(error.to_string()))?);
+    }
+    Ok(result)
+}
+
 pub struct DaemonSettingsStore {
     io: Arc<dyn SessionIo>,
+    platform: String,
 }
 
 impl DaemonSettingsStore {
     pub fn new(io: Arc<dyn SessionIo>) -> Self {
-        Self { io }
+        Self::new_for(io, std::env::consts::OS)
+    }
+
+    pub fn new_for(io: Arc<dyn SessionIo>, platform: impl Into<String>) -> Self {
+        Self {
+            io,
+            platform: platform.into(),
+        }
+    }
+
+    pub async fn save_value(&self, update: &JsonValue) -> VoiceResult<()> {
+        let config = self.config().await?;
+        let voice =
+            apply_voice_settings_update_value(config.as_ref(), &self.models().await?, update)?;
+        let params = parse_named(
+            "OperationSchemas.config.set",
+            &json!({"scope":"global","values":{"voice":voice}}),
+        )
+        .map_err(|error| VoiceError(error.message))?;
+        let reply = self
+            .io
+            .request("config.set", params, None)
+            .await
+            .map_err(|error| VoiceError(error.message))?;
+        crate::broker::accepted(&reply)?;
+        Ok(())
     }
 
     async fn config(&self) -> VoiceResult<Option<VoiceConfigValue>> {
@@ -207,27 +279,15 @@ impl DaemonSettingsStore {
 impl SettingsStore for DaemonSettingsStore {
     async fn load(&self) -> VoiceResult<Option<VoiceSettings>> {
         let config = self.config().await?;
-        if let Some(saved) = voice_settings_from_config(config.as_ref()) {
+        if let Some(saved) = voice_settings_from_config_for(config.as_ref(), &self.platform) {
             return Ok(Some(saved));
         }
-        resolve_voice_settings(config.as_ref(), &self.models().await?).map(Some)
+        resolve_voice_settings_for(config.as_ref(), &self.models().await?, &self.platform).map(Some)
     }
 
     async fn save(&self, update: VoiceSettingsUpdate) -> VoiceResult<()> {
-        let config = self.config().await?;
-        let voice = apply_voice_settings_update(config.as_ref(), &self.models().await?, &update)?;
-        let params = parse_named(
-            "OperationSchemas.config.set",
-            &json!({"scope":"global","values":{"voice":voice}}),
-        )
-        .map_err(|error| VoiceError(error.message))?;
-        let reply = self
-            .io
-            .request("config.set", params, None)
-            .await
-            .map_err(|error| VoiceError(error.message))?;
-        crate::broker::accepted(&reply)?;
-        Ok(())
+        let update = serde_json::to_value(update).map_err(|error| VoiceError(error.to_string()))?;
+        self.save_value(&update).await
     }
 
     async fn choices(&self) -> VoiceResult<Option<VoiceChoices>> {

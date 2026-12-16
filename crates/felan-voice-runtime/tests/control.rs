@@ -1175,3 +1175,60 @@ async fn malformed_later_status_marks_only_the_remote_handle_lost() {
         .await
         .unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn client_events_preserve_every_transition_and_unsubscribe() {
+    let f = Fixture::new();
+    let server = f.serve().await;
+    let counts = Arc::new(Mutex::new(Vec::new()));
+    let observed = counts.clone();
+    let (events, mut delivered) = watch::channel(0);
+    let subscription = server.on_clients(Arc::new(move |count| {
+        let mut values = observed.lock().unwrap();
+        values.push(count);
+        events.send_replace(values.len());
+    }));
+    let mut tasks = tokio::task::JoinSet::new();
+    for _ in 0..16 {
+        let target = f.target.clone();
+        tasks.spawn(async move {
+            let client = bounded("parallel control handshake", connect_control(&target))
+                .await
+                .unwrap()
+                .unwrap();
+            client.close().await.unwrap();
+        });
+    }
+    while let Some(result) = tasks.join_next().await {
+        result.unwrap();
+    }
+    bounded(
+        "all 32 client events",
+        delivered.wait_for(|count| *count == 32),
+    )
+    .await
+    .unwrap();
+    {
+        let values = counts.lock().unwrap();
+        assert_eq!(
+            values.len(),
+            32,
+            "Every ready and disconnect event must be delivered: {values:?}"
+        );
+        let mut previous: usize = 0;
+        for &count in values.iter() {
+            assert_eq!(
+                count.abs_diff(previous),
+                1,
+                "Out-of-order client counts: {values:?}"
+            );
+            previous = count;
+        }
+        assert_eq!(previous, 0);
+    }
+    drop(subscription);
+    let client = f.connect().await;
+    client.close().await.unwrap();
+    server.close().await.unwrap();
+    assert_eq!(counts.lock().unwrap().len(), 32);
+}
