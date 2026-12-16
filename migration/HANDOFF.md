@@ -95,7 +95,15 @@ Concurrent comparisons use distinct `FELAN_COMPARE_SLOT` values. `run.mjs` uses 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-10. The table "After the sync: the trial and the user's fixes" in `MAP.md` has every unit of this stage.
+State on 2026-12-16, at `490d67a6` and the commit of this text. The section "The original leaves the branch, and the third sync" of `MAP.md` has every unit of the round.
+
+- The branch holds no TypeScript workspace (ADR-050). `original/` is the built checkout of main at `4706dedd`, main's head on that day. The user is refactoring Felan Voice on main: the next sync moves `migration/ORIGINAL` again, and the crates `felan-voice-runtime`, the voice modules of `felan-cli` and `felan-tui`, and the daemon's `host_voice.rs` are the ones to expect changes in.
+- The port follows main's 13 commits: the three voice operations and the voice settings in the protocol and the daemon, the browser tool at agent-browser 0.45.1, the Codex ultrafast rule, the restart of a stale terminal client, and all of Felan Voice in five crates with the command and the terminal parts (ADR-051). The native audio code is built on macOS only (I-046).
+- The tier `full` passed on `490d67a6` but for `m3-login-nav` (I-041): 1,264 tests, 219 session cases on each daemon, 158 and 153 command-line cases, 52 ACP cases on each daemon, the extra runners, packaging, the three tmux catalogs and the Linux check.
+- Nobody has spoken to Felan Voice in the Rust build. No comparison opens a microphone, a speaker or the speech service. A person has to check: `felan voice` and `/voice` with a Codex login, the microphone permission of the terminal, the right Option key with the Accessibility permission, interruption while the assistant speaks, and a call that goes on after the terminal client exits.
+- Open rows of the round: V19B (the stale-client scenarios on the Rust client), S25 (a revision that depends on load), K61 (the wrapper of the command-line comparison for the original's client on the Rust daemon), S21 (recorders that are not reproducible), and the points the voice units left in their rows.
+
+Kept current by the coordinating session. The text below was last written on 2026-12-10. The table "After the sync: the trial and the user's fixes" in `MAP.md` has every unit of this stage.
 
 The store check. The user allowed on 2026-12-10 that a copy of their real `~/.felan` is opened by both daemons, with the real directory untouched. `migration/tools/store-copy` does it in a Linux container without network (unit F0, its README has every option). What the first 150 sessions of the copy showed is in the rows K32 to K38 and PF4 of `MAP.md`. Rules for it:
 - Subagents never read the copy, the real directory or the volumes of a run. They reproduce a finding on the synthetic store (`run.sh --synthetic`) or in a recorded scenario. The coordinating session runs the tool on the copy and prints structure, counts and names of fields, never transcript text.

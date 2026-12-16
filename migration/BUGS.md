@@ -8,9 +8,9 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 177 |
+| Defects of the Rust port | 178 |
 | Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 81 |
+| Defects of comparison tools, fixtures and recordings | 84 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -47,7 +47,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-runtime` | 1 | 0 | 0 |
 | `felan-store` | 2 | 0 | 0 |
 | `felan-tls` | 2 | 0 | 0 |
-| `felan-tui` | 32 | 4 | 0 |
+| `felan-tui` | 33 | 4 | 0 |
 | `felan-tui-agents` | 0 | 1 | 0 |
 | `felan-tui-dialogs` | 0 | 2 | 0 |
 | `felan-tui-forms` | 0 | 2 | 0 |
@@ -55,9 +55,9 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-tui-screen` | 3 | 0 | 1 |
 | `felan-tui-view` | 2 | 0 | 0 |
 | `linux-check` | 0 | 0 | 4 |
-| `packaging` | 0 | 0 | 2 |
+| `packaging` | 0 | 0 | 3 |
 | `perf-compare` | 0 | 0 | 7 |
-| `session-compare` | 0 | 0 | 30 |
+| `session-compare` | 0 | 0 | 32 |
 | `store-copy` | 0 | 0 | 3 |
 | `tui-compare` | 0 | 0 | 14 |
 | `windows-check` | 0 | 0 | 1 |
@@ -2013,6 +2013,17 @@ The larger part of the sweep's rise was not the store: with the driver slowed to
 | Fix | `b7f5f5bb`: the catalog is made again from the original. |
 | Held by | `crates/felan-ext-claude-code/tests/provider-record.mjs --check-catalog`, which fails when the product catalog differs from the original's list, and the test `offered_models_and_plan_policy` on the new recording. |
 
+### R-178 `/voice` was the first built-in command of the terminal client
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by the full verification of the round: the tmux scenarios `slash-list`, `k4-slash-list`, `v13-slash-completion` and `m3-editor-clear` differed on both daemon modes. Present for some hours, since the command was added (`20e6b810`). |
+| Where | `crates/felan-tui/src/commands.rs` |
+| Symptom | The first row of the command menu was `voice` where the original shows `settings`, and the help page listed the commands one row off. |
+| Cause | The unit put the new command at the head of the list. The original has it last, after `remote`. Its own scenario typed `/voice`, which filters the list, so the order was not seen. |
+| Fix | `31933563`: the command is the last built-in. |
+| Held by | The four tmux scenarios named above, in all three catalogs. |
+
 ## Bugs of the TypeScript original found while porting
 
 ### T-001 The original memory worker could read through a symlink outside staging
@@ -3120,6 +3131,39 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | A clock value on the screen; a screen taken before the menu was drawn; a first start of a new executable that macOS examines, which passed the probe's five seconds and was remembered as missing; a scripted reply or a scripted answer of the editor that could start within the 25 ms in which the daemon flushes a pending projection (the order of C-062 and C-077); and in the memory case two status refreshes of the original that overlap, which no script decides. |
 | Fix | `daaf4bdc`: fixed dates, a wait for the finished menu, stand-ins that run once before they are probed, a delay or a gate on each reply that decided an order, a delay for a scripted answer of the editor in the ACP driver, and one named rule for the memory notification. |
 | Held by | Runs at a load average of 8 to 19: 220 of 220 matched (each tmux scenario 10 of 10 in four pairings, each session case and the memory case 10 of 10 on each daemon, `task-create` 10 of 10 in four pairings). Four tests of the tools hold the fixed dates, the delay of the editor's answer and the narrowness of the memory rule. |
+
+### C-082 A fixture imported a package by a path that held the version of the commit before
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by the full verification after a clean install of the original: every case of the session host `k9` and `remote-proxy` of `k18` failed before it started, also in the Linux check. |
+| Where | `migration/tools/session-compare/platform-fixture.mjs`, `crates/felan-remote/tests/generate.mjs`, `generate-gaps.mjs` |
+| Symptom | `Cannot find module .../original/node_modules/.pnpm/ws@8.21.1/node_modules/ws/wrapper.mjs`. |
+| Cause | The fixture of the remote platform needs a WebSocket server and took the package by its path in the package store, with the version in it. Main moved to another version. While the store still held the old copy (C-079) the import worked and nobody saw that it was the wrong one. |
+| Fix | `46c6c5a0`: `migration/tools/original/packages.mjs` finds the package through the package of the original that depends on it. |
+| Held by | The session hosts `k9` and `k18` on both daemons and in the Linux check. |
+
+### C-083 The link check of the packaging did not know the frameworks of the voice helper
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by the job `package` of the full verification: `Unexpected dynamic library: .../ApplicationServices.framework/...`. |
+| Where | `packaging/links.sh` |
+| Symptom | The package build failed its link check as soon as the `felan` executable linked the voice crates. |
+| Cause | The check allows a list of system libraries, and the helper inside the executable uses six more: CoreAudio, AudioToolbox, CoreGraphics, ApplicationServices, Foundation and the Objective-C runtime. All are parts of macOS (ADR-051). |
+| Fix | `46c6c5a0`: the six are in the list. Anything else still fails the check. |
+| Held by | The job `package`. |
+
+### C-084 A stand-in tool was probed at its first start, which a busy machine does not finish in five seconds
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, in the second full verification: the tmux scenario `k8-rtk-ansi` showed `Warning: RTK optimizer: rtk is unavailable` on the original's side, once. The scenario `m3-rtk-show` had shown the same cause (C-081). |
+| Where | `migration/tools/session-compare/fixture-tools.mjs`, which every comparison uses to write its stand-in tools |
+| Symptom | One side of a comparison remembered a tool as missing that the fixture provides. |
+| Cause | macOS examines a new executable at its first start, one after the other for the whole machine. A daemon gives the probe of a tool five seconds and remembers a tool that did not answer. |
+| Fix | `490d67a6`: a stand-in that only prints its version runs once when the fixture writes it. A stand-in with a script is not run, because it may count or record its calls. |
+| Held by | `k8-rtk-ansi` and the other scenarios with a version-only stand-in, in the full verification under its own load. |
 
 ## What this ledger does not cover
 
