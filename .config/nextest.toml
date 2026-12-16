@@ -1,0 +1,7 @@
+[profile.default]
+test-threads = 4
+retries = 0
+slow-timeout = { period = "30s", terminate-after = 6, grace-period = "10s" }
+failure-output = "immediate-final"
+status-level = "pass"
+final-status-level = "fail"

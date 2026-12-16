@@ -200,3 +200,82 @@ All five passes matched 13 of 13 recordings on each daemon, including `llama-man
 Linux pair k16: 6 matched, 0 differed, 0 missing
 Linux pair k12: 7 matched, 0 differed, 0 missing
 ```
+
+## Parallel workspace and daemon checks, 2026-12-16
+
+Three `all` runs used the worktree at `4b1b0970dadf12023ef824f0e92b995d3419fa11`, including uncommitted changes. The first used the original serial script. The next two used one workspace test invocation and concurrent Rust and TypeScript comparisons. Cargo used two build jobs, and test binaries used two test threads. Only one Linux check invocation ran at a time. No image tools, recordings or comparison rules changed.
+
+The 2026-12-13 baseline at `/tmp/felan-verify-g15/linux.log` took 24.5 minutes. The current-tree serial run took 920 seconds and exited 1. The first parallel run took 1,020 seconds and exited 0. It rebuilt the workspace's unified test features. The warm parallel run took 614 seconds and exited 0, or 10 minutes 14 seconds. That is 306 seconds less than the current-tree serial run and 856 seconds less than the dated baseline.
+
+Build caches and host load differed between runs. These wall times do not isolate the effect of scheduling. In particular, both parallel release builds reused the serial run's outputs. The serial comparison pass took about 618 seconds, measured by one-second log monitoring. The parallel passes took 389 and 376 seconds.
+
+### Check times
+
+The parallel script measures elapsed whole seconds. A zero means the check finished within the timer's one-second resolution. The comparison pass includes the Linux capture pairs, so those rows must not be added together.
+
+| Check | First parallel run, seconds | Warm parallel run, seconds |
+| --- | ---: | ---: |
+| arm64 image | 2 | 1 |
+| Source snapshot | 5 | 4 |
+| Cargo fetch | 1 | 1 |
+| TypeScript install | 4 | 3 |
+| TypeScript build | 79 | 53 |
+| Rust workspace tests | 538 | 173 |
+| arm64 release build | 0 | 0 |
+| Session comparison pass | 389 | 376 |
+| Linux capture pairs | 2 | 2 |
+| amd64 release build | 0 | 1 |
+| amd64 image | 1 | 0 |
+| amd64 smoke | 0 | 1 |
+| Total, including cleanup | 1,020 | 614 |
+
+Cargo reported 361.00 seconds of test compilation in the first parallel run and 0.72 seconds in the warm run. The dated serial baseline reported 365.33 seconds across its 68 test compilations. The current-tree serial run reported 49.69 seconds. These are Cargo's compilation times, not the whole test stage.
+
+### Test and comparison counts
+
+| Run | Cargo test invocations | Passed tests | Failed tests | Ignored tests |
+| --- | ---: | ---: | ---: | ---: |
+| 2026-12-13 serial | 68 | 828 | 0 | 151 |
+| Current-tree serial | 68 | 829 | 0 | 151 |
+| First parallel | 1 | 829 | 0 | 151 |
+| Warm parallel | 1 | 829 | 0 | 151 |
+
+The one additional test is `detect::tests::activation_reuses_completed_probes_until_the_executable_changes`, from the existing Claude Code detection changes. No test from the dated baseline disappeared. All 68 crates remain selected. Neither parallel run named a work-in-progress crate.
+
+The three parallel columns below apply to both changed runs. Each selected case captured on both daemons. Neither run had a missing capture or a difference against the references or between Linux captures. Both packaged cases with path-dependent token counts matched too.
+
+| Host | Selected cases | Dec 13 Rust | Dec 13 TypeScript | Dec 13 Linux pair | Parallel Rust | Parallel TypeScript | Parallel Linux pair |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `m1` | 42 | 42 | 42 | 42 | 42 | 42 | 42 |
+| `k4` | 56 | 56 | 56 | 56 | 56 | 56 | 56 |
+| `k4-title` | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
+| `k7` | 17 | 17 | 17 | 17 | 17 | 17 | 17 |
+| `k7b` | 10 | 10 | 10 | 10 | 10 | 10 | 10 |
+| `k8` | 40 | 38 | 38 | 40 | 40 | 40 | 40 |
+| `k9` | 7 | 7 | 7 | 7 | 7 | 7 | 7 |
+| `packaged` | 12 | 12 | 12 | 12 | 12 | 12 | 12 |
+| `k12` | 7 | 5 | 5 | 5 | 7 | 7 | 7 |
+| `k16` | 6 | 5 | 6 | 5 | 6 | 6 | 6 |
+| `k18` | 8 | 8 | 8 | 8 | 8 | 8 | 8 |
+| `k19` | 5 | 5 | 5 | 5 | 5 | 5 | 5 |
+| `k20` | 4 | 4 | 4 | 4 | 4 | 4 | 4 |
+| Total | 216 | 211 | 212 | 213 | 216 | 216 | 216 |
+
+The current-tree serial run matched every selected case on Rust. TypeScript and the Linux pair matched every case except `k8/browser-setup-denied` and `k8/markitdown-read-setup-denied`, so each matched 214 of 216 overall and 38 of 40 on `k8`. Both differences started at `server-frames.jsonl:14:83`. TypeScript emitted `tool.updated` where the recording and Rust emitted `message.completed`. Each case then matched alone on TypeScript with the slot unset and with slot 2, four successful standalone comparisons in all. The diagnostic took 52 seconds including its private snapshot, install and build. The frame-order variation predates this script change. Its cause remains unconfirmed. No retry or broader normalization was added.
+
+### Isolation and failure checks
+
+Rust used slot 1 and TypeScript used slot 2 inside the container. Every host finished before the next started. Both sides of `k9` and `k18` ran serially for port 39179. Both sides of `k16` ran serially for port 39180. The arm64 and amd64 builds remained separate from comparisons. Both changed runs passed the amd64 production-target refusal smoke test.
+
+`bash -n migration/tools/linux-check/run.sh`, `node --check migration/tools/linux-check/run.test.mjs` and all eight helper tests passed. The helper tests cover one locked offline workspace invocation, work-in-progress exclusions, duplicate and unknown names, compiler-error skips, dependency failures, test failures without retries, overlapping comparison slots, fixed-port serialization and continued checks after a failed side.
+
+The work-in-progress dry case excluded the synthetic `wip` crate from the workspace command, invoked its test command twice with one simulated 120-second build wait, printed `error[E0308]: mismatched types`, then printed:
+
+```text
+SKIP wip: compiler error in a named work-in-progress crate
+Rust test groups: 1 passed, 0 failed, 1 skipped
+```
+
+The matching dependency-error dry case exited 1 without a skip. The test-failure dry case also exited 1, reported the failed test count and did not retry. No product crate was edited to introduce a compiler error.
+
+The serial snapshot digest was `5c93ea16f07b5a1299017f10771e2954b08a074df7affd4f8c8cab826beb0a08`. The first parallel digest was `f84b60338bd9f24aa305ff65d79238e8e133ead6e970cc5c7355441446f38c86`. The warm digest was `d653a3ecb8808210669266bb86983dab9870d36feacd4e85f04b45afead4524e`, with 0 of 7,582 copied files new to the build cache. All three used `Cargo.lock` digest `93ef1b5e05f45c5d86a6fe17c1d4f8ca01b4eb6860fe1f48b48a1d6014051cc5`. These are worktree snapshots, not clean checkouts. The script, its documentation and tests changed between the serial and parallel snapshots. No check container or temporary source volume remained after cleanup.

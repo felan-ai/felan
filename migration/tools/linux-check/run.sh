@@ -62,36 +62,71 @@ isolated_home() {
         "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR"
 }
 
+timed() {
+    local label=$1 started=$SECONDS status=0
+    shift
+    "$@" || status=$?
+    printf '\nLinux check time %s: %ss, exit %s\n' "$label" "$((SECONDS - started))" "$status"
+    return "$status"
+}
+
+test_group() {
+    local label=$1 log=$2 wip=$3
+    shift 3
+    printf '\n== %s ==\n' "$label"
+    if "$@" 2>&1 | tee "$log"; then return 0; fi
+    if grep -Fq 'error: could not compile ' "$log" && grep -q '^error\[E[0-9]' "$log"; then
+        printf 'Retrying the build once after two minutes on the same snapshot: %s\n' "$label"
+        sleep 120
+        if "$@" 2>&1 | tee "$log"; then return 0; fi
+        if [[ -n $wip ]] && grep -Fq "error: could not compile \`$wip\`" "$log" && grep -q '^error\[E[0-9]' "$log"; then
+            printf 'SKIP %s: compiler error in a named work-in-progress crate\n' "$wip"
+            return 2
+        fi
+    fi
+    return 1
+}
+
 test_crates() {
-    cd /work
     cargo metadata --offline --locked --no-deps --format-version 1 >"$run_dir/metadata.json" || return 1
     node -e 'const p = require(process.argv[1]);
       for (const name of p.packages.map(({name}) => name).sort()) console.log(name)' \
         "$run_dir/metadata.json" >"$run_dir/crates" || return 1
-    local pkg log command_ok passed=0 failed=0 skipped=0
+    local pkg result total=0 passed=0 failed=0 skipped=0
     local -a cargo_test=(cargo test --offline --locked --no-fail-fast --jobs "$LINUX_CHECK_JOBS")
-    export RUST_TEST_THREADS=2
-    while IFS= read -r pkg; do
-        printf '\n== cargo test -p %s ==\n' "$pkg"
-        log="$run_dir/$pkg.log"
-        command_ok=0
-        if "${cargo_test[@]}" -p "$pkg" 2>&1 | tee "$log"; then
-            command_ok=1
-        elif grep -Fq 'error: could not compile ' "$log" && grep -q '^error\[E[0-9]' "$log"; then
-            printf 'Retrying the build once after two minutes on the same snapshot: %s\n' "$pkg"
-            sleep 120
-            if "${cargo_test[@]}" -p "$pkg" 2>&1 | tee "$log"; then
-                command_ok=1
-            elif [[ " $LINUX_CHECK_WIP " == *" $pkg "* ]] &&
-                grep -Fq "error: could not compile \`$pkg\`" "$log" && grep -q '^error\[E[0-9]' "$log"; then
-                printf 'SKIP %s: compiler error in a named work-in-progress crate\n' "$pkg"
-                skipped=$((skipped + 1))
-                continue
-            fi
+    local -a requested=() wip=() exclusions=()
+    read -ra requested <<<"$LINUX_CHECK_WIP"
+    for pkg in "${requested[@]}"; do
+        if ! grep -Fxq -- "$pkg" "$run_dir/crates"; then
+            printf 'Unknown work-in-progress crate: %s\n' "$pkg" >&2
+            return 1
         fi
-        if ((command_ok)); then passed=$((passed + 1)); else failed=$((failed + 1)); fi
+    done
+    while IFS= read -r pkg; do
+        total=$((total + 1))
+        if [[ " ${requested[*]} " == *" $pkg "* ]]; then
+            wip+=("$pkg")
+            exclusions+=(--exclude "$pkg")
+        fi
     done <"$run_dir/crates"
-    printf '\nCrates: %s passed, %s failed, %s skipped\n' "$passed" "$failed" "$skipped"
+    printf '\nWorkspace crates: %s selected together, %s named work-in-progress\n' "$((total - ${#wip[@]}))" "${#wip[@]}"
+    export RUST_TEST_THREADS=2
+    if ((total > ${#wip[@]})); then
+        if test_group 'cargo test --workspace' "$run_dir/workspace.log" '' "${cargo_test[@]}" --workspace "${exclusions[@]}"; then
+            passed=$((passed + 1))
+        else
+            failed=$((failed + 1))
+        fi
+    fi
+    for pkg in "${wip[@]}"; do
+        if test_group "cargo test -p $pkg" "$run_dir/$pkg.log" "$pkg" "${cargo_test[@]}" -p "$pkg"; then
+            passed=$((passed + 1))
+        else
+            result=$?
+            if ((result == 2)); then skipped=$((skipped + 1)); else failed=$((failed + 1)); fi
+        fi
+    done
+    printf '\nRust test groups: %s passed, %s failed, %s skipped\n' "$passed" "$failed" "$skipped"
     awk '/^test result:/ { passed += $4; failed += $6; ignored += $8 }
          END { printf "Rust tests: %d passed, %d failed, %d ignored\n", passed, failed, ignored }' "$run_dir"/*.log
     ((failed == 0))
@@ -159,53 +194,59 @@ for (const host of hosts) {
 JS
 }
 
+compare_host() {
+    local kind=$1 host=$2 pass_dir=$3 ref recorded runner status=0 slot=2
+    local -a args=(--daemon ts) selected=()
+    if [[ $kind == rust ]]; then
+        args=(--daemon-cmd "$CARGO_TARGET_DIR/release/felan-daemon")
+        slot=1
+    fi
+    printf '\n== %s session comparison: %s ==\n' "$kind" "$host"
+    ref=migration/session-cases/reference
+    if [[ $host != m1 ]]; then ref="$ref-$host"; fi
+    runner=migration/tools/session-compare/run.mjs
+    if [[ $host == k19 || $host == k20 ]]; then runner="migration/session-cases/$host/record.mjs"; fi
+    if [[ $host == k20 ]]; then
+        IFS=, read -ra selected <<<"$k20_cases"
+        recorded=${#selected[@]}
+    else
+        recorded=$(find "$ref" -mindepth 1 -maxdepth 1 -type d | wc -l)
+    fi
+    local log="$pass_dir/$kind-$host.log"
+    FELAN_COMPARE_SLOT="$slot" FELAN_COMPARE_HOST="$host" FELAN_COMPARE_KEEP="$pass_dir/captures/$kind/$host" \
+        FELAN_COMPARE_ONLY= \
+        node "$runner" compare "${args[@]}" "${selected[@]}" 2>&1 | tee "$log" || status=1
+    awk -v kind="$kind" -v host="$host" -v recorded="$recorded" '
+        /^[a-z0-9-]+ matched$/ { matched++ }
+        /^normalization:/ { next }
+        /^[a-z0-9-]+:/ { failed++ }
+        END { printf "%s %s: %d recorded, %d matched, %d failed, %d not reported\n",
+            kind, host, recorded, matched, failed, recorded - matched - failed }' "$log"
+    return "$status"
+}
+
 compare_sessions() {
-    local rust_ready=$1 pass_dir=$2 kind host ref recorded log active runner status=0
+    local rust_ready=$1 pass_dir=$2 host rust_pid ts_pid status=0
     mkdir -p "$pass_dir"
-    local -a args selected
-    cd /work
-    for kind in rust ts; do
-        if [[ $kind == rust ]]; then
-            if [[ $rust_ready != 1 ]]; then
-                echo 'Rust session comparisons did not run: native release build failed.'
-                status=1
-                continue
-            fi
-            args=(--daemon-cmd "$CARGO_TARGET_DIR/release/felan-daemon")
+    if [[ $rust_ready != 1 ]]; then
+        echo 'Rust session comparisons did not run: native release build failed.'
+        status=1
+    fi
+    for host in "${hosts[@]}"; do
+        if [[ $rust_ready == 1 && $host != k9 && $host != k16 && $host != k18 ]]; then
+            timed "rust session $host" compare_host rust "$host" "$pass_dir" >"$pass_dir/rust-$host.output" 2>&1 &
+            rust_pid=$!
+            timed "ts session $host" compare_host ts "$host" "$pass_dir" >"$pass_dir/ts-$host.output" 2>&1 &
+            ts_pid=$!
+            wait "$rust_pid" || status=1
+            wait "$ts_pid" || status=1
+            cat "$pass_dir/rust-$host.output" "$pass_dir/ts-$host.output"
         else
-            args=(--daemon ts)
+            if [[ $rust_ready == 1 ]]; then timed "rust session $host" compare_host rust "$host" "$pass_dir" || status=1; fi
+            timed "ts session $host" compare_host ts "$host" "$pass_dir" || status=1
         fi
-        for host in "${hosts[@]}"; do
-            printf '\n== %s session comparison: %s ==\n' "$kind" "$host"
-            ref=migration/session-cases/reference
-            if [[ $host != m1 ]]; then ref="$ref-$host"; fi
-            runner=migration/tools/session-compare/run.mjs
-            if [[ $host == k19 || $host == k20 ]]; then runner="migration/session-cases/$host/record.mjs"; fi
-            selected=()
-            if [[ $host == k20 ]]; then
-                IFS=, read -ra selected <<<"$k20_cases"
-                recorded=${#selected[@]}
-            else
-                recorded=$(find "$ref" -mindepth 1 -maxdepth 1 -type d | wc -l)
-            fi
-            log="$pass_dir/$kind-$host.log"
-            active=$(ps -Ao pid,comm,args | awk '$2 ~ /(^|\/)node$/ && ($0 ~ "session-compare/run[.]mjs" || $0 ~ "session-cases/k[^/]*/record[.]mjs")')
-            if [[ -n $active ]]; then
-                printf 'Another session comparison is running:\n%s\n' "$active" >&2
-                return 1
-            fi
-            FELAN_COMPARE_HOST="$host" FELAN_COMPARE_KEEP="$pass_dir/captures/$kind/$host" \
-                FELAN_COMPARE_ONLY= \
-                node "$runner" compare "${args[@]}" "${selected[@]}" 2>&1 | tee "$log" || status=1
-            awk -v kind="$kind" -v host="$host" -v recorded="$recorded" '
-                /^[a-z0-9-]+ matched$/ { matched++ }
-                /^normalization:/ { next }
-                /^[a-z0-9-]+:/ { failed++ }
-                END { printf "%s %s: %d recorded, %d matched, %d failed, %d not reported\n",
-                    kind, host, recorded, matched, failed, recorded - matched - failed }' "$log"
-        done
     done
-    if [[ $rust_ready == 1 ]]; then compare_captures "$pass_dir/captures" || status=1; fi
+    if [[ $rust_ready == 1 ]]; then timed 'Linux capture pairs' compare_captures "$pass_dir/captures" || status=1; fi
     return "$status"
 }
 
@@ -214,17 +255,17 @@ checks() {
     isolated_home
     if [[ $ts_installed == 1 ]]; then
         printf '\n== Build the TypeScript copy ==\n'
-        if pnpm build; then ts_ready=1; else status=1; fi
+        if timed 'TypeScript build' pnpm build; then ts_ready=1; else status=1; fi
     fi
-    if [[ $mode == all || $mode == tests ]]; then test_crates || status=1; fi
+    if [[ $mode == all || $mode == tests ]]; then timed 'Rust workspace tests' test_crates || status=1; fi
     if [[ $mode == all || $mode == compare || $mode == release ]]; then
-        if build_daemon 'arm64'; then rust_ready=1; else status=1; fi
+        if timed 'arm64 release build' build_daemon 'arm64'; then rust_ready=1; else status=1; fi
     fi
     if [[ $mode == all || $mode == compare ]]; then
         if [[ $ts_ready == 1 ]]; then
             for ((pass = 1; pass <= LINUX_CHECK_REPEATS; pass++)); do
                 printf '\n== Session comparison pass %s of %s ==\n' "$pass" "$LINUX_CHECK_REPEATS"
-                compare_sessions "$rust_ready" "$run_dir/pass-$pass" || status=1
+                timed "session comparison pass $pass" compare_sessions "$rust_ready" "$run_dir/pass-$pass" || status=1
             done
         else
             echo 'Session comparisons did not run: the TypeScript copy is not built.'
@@ -333,11 +374,20 @@ if [[ $mode == all || $mode == compare ]]; then
         echo 'Comparing against references from the worktree, including uncommitted changes.'
     fi
 fi
-docker build --platform linux/arm64 --tag "$image" "$tool"
+total_started=$SECONDS
+timed 'arm64 image' docker build --platform linux/arm64 --tag "$image" "$tool"
 docker volume create "$cache" >/dev/null
 copy=$(docker volume create)
 container="felan-linux-check-${copy:0:12}"
-trap 'docker rm -f "$container" >/dev/null 2>&1 || true; docker volume rm "$copy" >/dev/null' EXIT
+cleanup() {
+    local status=$?
+    trap - EXIT
+    docker rm -f "$container" >/dev/null 2>&1 || true
+    docker volume rm "$copy" >/dev/null
+    printf '\nLinux check time total: %ss, exit %s\n' "$((SECONDS - total_started))" "$status"
+    exit "$status"
+}
+trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
@@ -346,21 +396,21 @@ git rev-parse HEAD
 printf 'Worktree status before copy:\n'
 git status --short --untracked-files=normal
 git ls-files --deduplicate -z --cached --others --exclude-standard |
-    docker run --rm --init --name "$container" --platform linux/arm64 --network none -i \
+    timed 'source snapshot' docker run --rm --init --name "$container" --platform linux/arm64 --network none -i \
         --mount "type=bind,source=$PWD,target=/source,readonly" \
         --mount "type=volume,source=$copy,target=/work" \
         --mount "type=volume,source=$cache,target=$cache_path" \
         "$image" bash /usr/local/bin/linux-check _snapshot
 
 status=0 ts_installed=0
-run_container bridge _fetch || status=1
+timed 'Cargo fetch' run_container bridge _fetch || status=1
 if [[ $mode == all || $mode == tests || $mode == compare ]]; then
-    if run_container bridge _install; then ts_installed=1; else status=1; fi
+    if timed 'TypeScript install' run_container bridge _install; then ts_installed=1; else status=1; fi
 fi
 if [[ $mode != amd64 ]]; then run_container none _checks "$mode" "$ts_installed" "${hosts[@]}" || status=1; fi
 if [[ $mode == all || $mode == amd64 ]]; then
-    if run_container none _cross; then
-        docker build --platform linux/amd64 --target smoke --tag "$smoke_image" "$tool" && smoke || status=1
+    if timed 'amd64 release build' run_container none _cross; then
+        timed 'amd64 image' docker build --platform linux/amd64 --target smoke --tag "$smoke_image" "$tool" && timed 'amd64 smoke' smoke || status=1
     else
         echo 'amd64 smoke did not run: cross-build failed.'
         status=1
