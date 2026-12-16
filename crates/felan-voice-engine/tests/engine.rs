@@ -105,6 +105,19 @@ impl ManualClock {
 #[serde(rename_all = "camelCase")]
 struct Options {
     settings: Option<VoiceSettings>,
+    create_hold: Option<String>,
+    offer_hold: Option<String>,
+    start_hold: Option<String>,
+    focus_reply: Option<Reply>,
+    #[serde(default)]
+    empty_snapshot: bool,
+    #[serde(default)]
+    choices: bool,
+    choices_languages: Option<JsonValue>,
+    #[serde(default)]
+    extra_tools: Vec<String>,
+    #[serde(default)]
+    load_replies: Vec<Reply>,
     answer_hold: Option<String>,
     close_hold: Option<String>,
     #[serde(default)]
@@ -123,6 +136,7 @@ struct Options {
 struct Reply {
     hold: Option<String>,
     value: Option<JsonValue>,
+    reject: Option<String>,
 }
 
 struct Shared {
@@ -143,6 +157,7 @@ impl Shared {
                 ("connect", options.connect_replies.clone().into()),
                 ("route", options.route_replies.clone().into()),
                 ("execute", options.execute_replies.clone().into()),
+                ("load", options.load_replies.clone().into()),
             ])),
             signals: Mutex::new(HashMap::from([
                 ("connect", Vec::new()),
@@ -207,7 +222,9 @@ impl Shared {
             );
             receiver.await.unwrap()
         } else {
-            reply.and_then(|reply| reply.value).unwrap_or(fallback)
+            reply
+                .map(|reply| reply.value.unwrap_or(JsonValue::Null))
+                .unwrap_or(fallback)
         }
     }
 
@@ -226,7 +243,8 @@ struct Sessions {
     shared: Arc<Shared>,
     focus: Mutex<Option<String>>,
     tools: Arc<[VoiceToolDefinition]>,
-    summaries: Arc<[VoiceSessionSummary]>,
+    summaries: Mutex<Arc<[VoiceSessionSummary]>>,
+    options: Options,
     changes: Feed<()>,
     announcements: Feed<VoiceAnnouncement>,
     progress: Feed<VoiceProgress>,
@@ -234,8 +252,12 @@ struct Sessions {
 
 impl Sessions {
     fn new(shared: Arc<Shared>) -> Self {
+        Self::with_options(shared, Options::default())
+    }
+    fn with_options(shared: Arc<Shared>, options: Options) -> Self {
         let tools = ["list_sessions", "send_message", "read_session"]
             .into_iter()
+            .chain(options.extra_tools.iter().map(String::as_str))
             .map(|name| VoiceToolDefinition {
                 type_: VoiceToolType::Function,
                 name: name.into(),
@@ -248,13 +270,18 @@ impl Sessions {
             shared,
             focus: Mutex::new(Some("sess-1".into())),
             tools,
-            summaries: vec![VoiceSessionSummary {
-                session: "sess-1".into(),
-                title: "auth-flow".into(),
-                state: VoiceSessionState::Working,
-                detail: None,
-            }]
-            .into(),
+            summaries: Mutex::new(if options.empty_snapshot {
+                Vec::new().into()
+            } else {
+                vec![VoiceSessionSummary {
+                    session: "sess-1".into(),
+                    title: "auth-flow".into(),
+                    state: VoiceSessionState::Working,
+                    detail: None,
+                }]
+                .into()
+            }),
+            options,
             changes: Feed::new(),
             announcements: Feed::new(),
             progress: Feed::new(),
@@ -288,7 +315,16 @@ impl VoiceSessions for Sessions {
     }
     async fn focus_context(&self, _: Cancellation) -> VoiceResult<Option<VoiceFocusContext>> {
         self.shared.log(json!(["focusContext"]));
-        Ok(None)
+        let reply = self.options.focus_reply.clone();
+        if let Some(error) = reply.as_ref().and_then(|reply| reply.reject.as_ref()) {
+            return Err(VoiceError(error.clone()));
+        }
+        let context = self.shared.answer(reply, JsonValue::Null).await;
+        Ok(if context.is_null() {
+            None
+        } else {
+            Some(VoiceFocusContext::deserialize(context).unwrap())
+        })
     }
     fn set_focus(&self, session: Option<String>) {
         self.shared.log(json!(["setFocus", session]));
@@ -296,7 +332,7 @@ impl VoiceSessions for Sessions {
         self.changes.emit(());
     }
     fn snapshot(&self) -> Arc<[VoiceSessionSummary]> {
-        Arc::clone(&self.summaries)
+        Arc::clone(&self.summaries.lock().unwrap())
     }
     fn on_change(&self, listener: Listener<()>) -> Subscription {
         self.changes.subscribe(listener)
@@ -312,6 +348,16 @@ impl VoiceSessions for Sessions {
     }
     async fn start(&self) -> VoiceResult<()> {
         self.shared.log(json!(["sessions.start"]));
+        self.shared
+            .answer(
+                self.options.start_hold.as_ref().map(|id| Reply {
+                    hold: Some(id.clone()),
+                    value: None,
+                    reject: None,
+                }),
+                JsonValue::Null,
+            )
+            .await;
         Ok(())
     }
     async fn close(&self) -> VoiceResult<()> {
@@ -331,6 +377,25 @@ impl VoiceBroker for Broker {
     ) -> VoiceResult<VoiceConnectResult> {
         self.0.signal("connect", cancel);
         self.0.log(json!(["connect", value(&request)]));
+        let error = self
+            .0
+            .replies
+            .lock()
+            .unwrap()
+            .get("connect")
+            .unwrap()
+            .front()
+            .and_then(|reply| reply.reject.clone());
+        if let Some(error) = error {
+            self.0
+                .replies
+                .lock()
+                .unwrap()
+                .get_mut("connect")
+                .unwrap()
+                .pop_front();
+            return Err(VoiceError(error));
+        }
         Ok(VoiceConnectResult::deserialize(
             self.0.reply("connect", json!({"answer": "answer"})).await,
         )
@@ -343,6 +408,25 @@ impl VoiceBroker for Broker {
     ) -> VoiceResult<VoiceRouteResult> {
         self.0.signal("route", cancel);
         self.0.log(json!(["route", value(&request)]));
+        let error = self
+            .0
+            .replies
+            .lock()
+            .unwrap()
+            .get("route")
+            .unwrap()
+            .front()
+            .and_then(|reply| reply.reject.clone());
+        if let Some(error) = error {
+            self.0
+                .replies
+                .lock()
+                .unwrap()
+                .get_mut("route")
+                .unwrap()
+                .pop_front();
+            return Err(VoiceError(error));
+        }
         Ok(VoiceRouteResult::deserialize(
             self.0
                 .reply(
@@ -356,6 +440,7 @@ impl VoiceBroker for Broker {
 }
 
 struct Peer {
+    offer_hold: Option<String>,
     shared: Arc<Shared>,
     answer_hold: Option<String>,
     close_hold: Option<String>,
@@ -371,6 +456,16 @@ impl AudioPeer for Peer {
             offer["inputMuted"] = json!(muted);
         }
         self.shared.log(json!(["offer", offer]));
+        self.shared
+            .answer(
+                self.offer_hold.as_ref().map(|id| Reply {
+                    hold: Some(id.clone()),
+                    value: None,
+                    reject: None,
+                }),
+                json!("offer"),
+            )
+            .await;
         Ok("offer".into())
     }
     async fn apply_answer(&self, answer: &str) -> VoiceResult<()> {
@@ -378,6 +473,7 @@ impl AudioPeer for Peer {
         let reply = self.answer_hold.as_ref().map(|id| Reply {
             hold: Some(id.clone()),
             value: None,
+            reject: None,
         });
         self.shared.answer(reply, JsonValue::Null).await;
         Ok(())
@@ -400,6 +496,7 @@ impl AudioPeer for Peer {
             let reply = self.close_hold.as_ref().map(|id| Reply {
                 hold: Some(id.clone()),
                 value: None,
+                reject: None,
             });
             self.shared.answer(reply, JsonValue::Null).await;
         }
@@ -407,12 +504,25 @@ impl AudioPeer for Peer {
     }
 }
 
-struct Media(Arc<Peer>);
+struct Media(Arc<Peer>, Option<String>);
 
 #[async_trait]
 impl MediaFactory for Media {
     async fn create_peer(&self) -> VoiceResult<Arc<dyn AudioPeer>> {
         self.0.shared.log(json!(["peer.create"]));
+        if self.0.closes.load(Ordering::Relaxed) == 0 {
+            self.0
+                .shared
+                .answer(
+                    self.1.as_ref().map(|id| Reply {
+                        hold: Some(id.clone()),
+                        value: None,
+                        reject: None,
+                    }),
+                    JsonValue::Null,
+                )
+                .await;
+        }
         Ok(self.0.clone())
     }
 }
@@ -460,13 +570,40 @@ impl KeyMonitor for Monitor {
 struct Store {
     shared: Arc<Shared>,
     current: Mutex<VoiceSettings>,
+    choices: bool,
+    choices_languages: JsonValue,
+    choices_calls: AtomicUsize,
 }
 
 #[async_trait]
 impl SettingsStore for Store {
     async fn load(&self) -> VoiceResult<Option<VoiceSettings>> {
         self.shared.log(json!(["settings.load"]));
-        Ok(Some(self.current.lock().unwrap().clone()))
+        let reply = self
+            .shared
+            .replies
+            .lock()
+            .unwrap()
+            .get_mut("load")
+            .unwrap()
+            .pop_front();
+        if let Some(error) = reply.as_ref().and_then(|reply| reply.reject.as_ref()) {
+            return Err(VoiceError(error.clone()));
+        }
+        let fallback = value(&*self.current.lock().unwrap());
+        let settings = self.shared.answer(reply, fallback).await;
+        Ok(if settings.is_null() {
+            None
+        } else {
+            Some(VoiceSettings::deserialize(settings).unwrap())
+        })
+    }
+    async fn choices(&self) -> VoiceResult<Option<VoiceChoices>> {
+        if !self.choices {
+            return Ok(None);
+        }
+        let count = self.choices_calls.fetch_add(1, Ordering::Relaxed) + 1;
+        Ok(Some(VoiceChoices::deserialize(json!({"models": [{"model": "openai-codex/gpt-live-1.1-codex", "label": format!("GPT-Live {count}"), "available": true, "voices": ["marin"]}], "languages": self.choices_languages})).unwrap()))
     }
     async fn save(&self, update: VoiceSettingsUpdate) -> VoiceResult<()> {
         self.shared.log(json!(["settings.save", value(&update)]));
@@ -527,8 +664,9 @@ async fn replay(name: &str) {
         .map(|options| Options::deserialize(options).unwrap())
         .unwrap_or_default();
     let shared = Arc::new(Shared::new(&options));
-    let sessions = Arc::new(Sessions::new(Arc::clone(&shared)));
+    let sessions = Arc::new(Sessions::with_options(Arc::clone(&shared), options.clone()));
     let peer = Arc::new(Peer {
+        offer_hold: options.offer_hold.clone(),
         shared: Arc::clone(&shared),
         answer_hold: options.answer_hold,
         close_hold: options.close_hold,
@@ -549,23 +687,59 @@ async fn replay(name: &str) {
         Arc::new(Store {
             shared: Arc::clone(&shared),
             current: Mutex::new(settings.clone()),
+            choices: options.choices,
+            choices_languages: options.choices_languages.clone().unwrap_or(json!([])),
+            choices_calls: AtomicUsize::new(0),
         })
     });
     let engine = create_voice_engine(EngineOptions {
         settings,
         sessions: sessions.clone(),
         broker: Arc::new(Broker(Arc::clone(&shared))),
-        media: Arc::new(Media(Arc::clone(&peer))),
+        media: Arc::new(Media(Arc::clone(&peer), options.create_hold.clone())),
         keys: monitor
             .clone()
             .map(|monitor| monitor as Arc<dyn KeyMonitor>),
         clock: clock.clone(),
         settings_store: store.clone().map(|store| store as Arc<dyn SettingsStore>),
     });
+    let notifications = Arc::new(Mutex::new(Vec::new()));
+    let received = notifications.clone();
+    let _statuses = engine.on_status(Arc::new(move |status| {
+        received.lock().unwrap().push(value(status.as_ref()))
+    }));
     shared.wait_effect("sessions.start", 1).await;
     engine.barrier().await;
     for (index, step) in case["steps"].as_array().unwrap().iter().enumerate() {
         match step["op"].as_str().unwrap() {
+            "batch" => {
+                for nested in step["steps"].as_array().unwrap() {
+                    match nested["op"].as_str().unwrap() {
+                        "data" => peer
+                            .events
+                            .emit(AudioPeerEvent::Data(nested["value"].clone())),
+                        "monitorKey" => {
+                            monitor.as_ref().unwrap().events.emit(KeyMonitorEvent::Key(
+                                VoiceKeyAction::deserialize(&nested["value"]).unwrap(),
+                            ))
+                        }
+                        "progress" => sessions
+                            .progress
+                            .emit(VoiceProgress::deserialize(&nested["value"]).unwrap()),
+                        "command" => {
+                            engine.dispatch(VoiceCommand::deserialize(&nested["value"]).unwrap())
+                        }
+                        op => panic!("Unsupported batch {op}"),
+                    }
+                }
+            }
+            "snapshot" => {
+                *sessions.summaries.lock().unwrap() =
+                    Vec::<VoiceSessionSummary>::deserialize(&step["value"])
+                        .unwrap()
+                        .into();
+                sessions.changes.emit(());
+            }
             "command" => engine.dispatch(VoiceCommand::deserialize(&step["value"]).unwrap()),
             "data" => peer
                 .events
@@ -590,6 +764,10 @@ async fn replay(name: &str) {
                 .unwrap()
                 .events
                 .emit(KeyMonitorEvent::Status(monitor_status(&step["value"]))),
+            "storeSettings" => {
+                *store.as_ref().unwrap().current.lock().unwrap() =
+                    VoiceSettings::deserialize(&step["value"]).unwrap();
+            }
             "storeKey" => {
                 store.as_ref().unwrap().current.lock().unwrap().key =
                     step["value"].as_str().unwrap().into()
@@ -633,6 +811,11 @@ async fn replay(name: &str) {
     assert!(
         shared.holds.lock().unwrap().is_empty(),
         "Unresolved barriers in {name}"
+    );
+    assert_eq!(
+        *notifications.lock().unwrap(),
+        *case["statuses"].as_array().unwrap(),
+        "{name}, subscriber status sequence"
     );
     let actual = shared.effects.lock().unwrap();
     let expected = case["effects"].as_array().unwrap();
@@ -722,10 +905,11 @@ engine_case!(
 );
 
 #[tokio::test]
-async fn shutdown_with_full_command_queue_closes_sessions() {
+async fn shutdown_during_command_burst_closes_sessions() {
     let shared = Arc::new(Shared::new(&Options::default()));
     let sessions = Arc::new(Sessions::new(Arc::clone(&shared)));
     let peer = Arc::new(Peer {
+        offer_hold: None,
         shared: Arc::clone(&shared),
         answer_hold: None,
         close_hold: None,
@@ -743,7 +927,7 @@ async fn shutdown_with_full_command_queue_closes_sessions() {
         },
         sessions,
         broker: Arc::new(Broker(Arc::clone(&shared))),
-        media: Arc::new(Media(peer)),
+        media: Arc::new(Media(peer, None)),
         keys: None,
         clock: Arc::new(ManualClock::default()),
         settings_store: None,
@@ -768,3 +952,180 @@ async fn shutdown_with_full_command_queue_closes_sessions() {
         1
     );
 }
+
+engine_case!(held_media_factory_release, "held-media-factory-release");
+
+engine_case!(held_media_factory_ended, "held-media-factory-ended");
+
+engine_case!(settings_missing_model, "settings-missing-model");
+
+engine_case!(settings_load_error, "settings-load-error");
+
+engine_case!(settings_held_release, "settings-held-release");
+
+engine_case!(settings_stale_load, "settings-stale-load");
+
+engine_case!(settings_choices_refresh, "settings-choices-refresh");
+
+engine_case!(monitor_disable_enable, "monitor-disable-enable");
+
+engine_case!(broker_connect_error, "broker-connect-error");
+
+engine_case!(setup_cancel_late_answer, "setup-cancel-late-answer");
+
+engine_case!(double_tap_call_toggle, "double-tap-call-toggle");
+
+engine_case!(double_press_call_toggle, "double-press-call-toggle");
+
+engine_case!(focus_context_offer_pending, "focus-context-offer-pending");
+
+engine_case!(focus_context_error, "focus-context-error");
+
+engine_case!(focus_context_timeout, "focus-context-timeout");
+
+engine_case!(
+    session_start_timeout_retains_context,
+    "session-start-timeout-retains-context"
+);
+
+engine_case!(session_first_sample, "session-first-sample");
+
+engine_case!(
+    status_batch_and_caption_bound,
+    "status-batch-and-caption-bound"
+);
+
+engine_case!(caption_folding_reconnect, "caption-folding-reconnect");
+
+engine_case!(
+    caption_pause_whitespace_fold,
+    "caption-pause-whitespace-fold"
+);
+
+engine_case!(
+    caption_final_ids_and_boundaries,
+    "caption-final-ids-and-boundaries"
+);
+
+engine_case!(
+    caption_unmatched_interrupted,
+    "caption-unmatched-interrupted"
+);
+
+engine_case!(delegation_before_transcript, "delegation-before-transcript");
+
+engine_case!(delegation_no_focus, "delegation-no-focus");
+
+engine_case!(delegation_unicode_chunks, "delegation-unicode-chunks");
+
+engine_case!(delegation_router_failure, "delegation-router-failure");
+
+engine_case!(delegation_six_steps, "delegation-six-steps");
+
+engine_case!(warm_delegation_timeout, "warm-delegation-timeout");
+
+engine_case!(delegation_four_exchanges, "delegation-four-exchanges");
+
+engine_case!(delegation_obsolete_events, "delegation-obsolete-events");
+
+engine_case!(delegation_cancel_queue, "delegation-cancel-queue");
+
+engine_case!(drop_tool_retains_memory, "drop-tool-retains-memory");
+
+engine_case!(decline_after_update, "decline-after-update");
+
+engine_case!(bounded_update_after_user, "bounded-update-after-user");
+
+engine_case!(
+    bounded_update_after_assistant,
+    "bounded-update-after-assistant"
+);
+
+engine_case!(announcement_silent_gap, "announcement-silent-gap");
+
+engine_case!(announcement_pending_router, "announcement-pending-router");
+
+engine_case!(
+    late_final_does_not_release_update,
+    "late-final-does-not-release-update"
+);
+
+engine_case!(
+    settings_full_reload_next_connect,
+    "settings-full-reload-next-connect"
+);
+
+engine_case!(
+    after_you_speak_settings_reload,
+    "after-you-speak-settings-reload"
+);
+
+engine_case!(top_level_provider_error, "top-level-provider-error");
+
+engine_case!(read_question_caption, "read-question-caption");
+
+engine_case!(caption_delta_before_created, "caption-delta-before-created");
+
+engine_case!(work_commentary_send_message, "work-commentary-send_message");
+
+engine_case!(
+    work_commentary_create_session,
+    "work-commentary-create_session"
+);
+
+engine_case!(
+    work_commentary_answer_question,
+    "work-commentary-answer_question"
+);
+
+engine_case!(work_unbound_result_0, "work-unbound-result-0");
+
+engine_case!(work_unbound_result_1, "work-unbound-result-1");
+
+engine_case!(work_unbound_result_2, "work-unbound-result-2");
+
+engine_case!(work_unbound_result_3, "work-unbound-result-3");
+
+engine_case!(ambient_update_finished, "ambient-update-finished");
+
+engine_case!(ambient_update_failed, "ambient-update-failed");
+
+engine_case!(ambient_update_question, "ambient-update-question");
+
+engine_case!(tool_last_six_lines, "tool-last-six-lines");
+
+engine_case!(work_failure, "work-failure");
+
+engine_case!(work_timeout, "work-timeout");
+
+engine_case!(work_steps, "work-steps");
+
+engine_case!(work_unicode, "work-unicode");
+
+engine_case!(work_failed_result, "work-failed-result");
+
+engine_case!(work_new_binding, "work-new-binding");
+
+engine_case!(work_reconnect, "work-reconnect");
+
+engine_case!(work_progress, "work-progress");
+
+engine_case!(work_fallback_title, "work-fallback-title");
+
+engine_case!(work_gate_key, "work-gate-key");
+
+engine_case!(work_gate_user, "work-gate-user");
+
+engine_case!(work_gate_reply, "work-gate-reply");
+
+engine_case!(work_gate_router, "work-gate-router");
+
+engine_case!(work_gate_deferred, "work-gate-deferred");
+
+engine_case!(event_queue_burst, "event-queue-burst");
+engine_case!(settings_queue_burst, "settings-queue-burst");
+
+engine_case!(
+    native_chords_cancel_and_blur,
+    "native-chords-cancel-and-blur"
+);

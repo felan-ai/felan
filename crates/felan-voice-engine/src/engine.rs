@@ -10,7 +10,7 @@ use crate::{
 use async_trait::async_trait;
 use felan_protocol::JsonValue;
 use felan_voice_protocol::{ports::*, types::*};
-use futures::{StreamExt, future::BoxFuture, stream::FuturesUnordered};
+use futures::{FutureExt, StreamExt, future::BoxFuture, stream::FuturesUnordered};
 use std::{
     collections::{HashSet, VecDeque},
     sync::{
@@ -20,8 +20,6 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio::sync::{Notify, OwnedMutexGuard, mpsc, oneshot, watch};
-
-const CAPACITY: usize = 256;
 
 #[async_trait]
 pub trait SettingsStore: Send + Sync {
@@ -62,7 +60,6 @@ struct Shared {
     status: Mutex<Arc<VoiceStatus>>,
     listeners: Mutex<Vec<(usize, Listener<Arc<VoiceStatus>>)>>,
     sequence: std::sync::atomic::AtomicUsize,
-    overflow: AtomicBool,
     shutdown_requested: AtomicBool,
     wake: Notify,
     closed: watch::Sender<bool>,
@@ -70,18 +67,12 @@ struct Shared {
 }
 #[derive(Clone)]
 struct Sender {
-    tx: mpsc::Sender<Message>,
+    tx: mpsc::UnboundedSender<Message>,
     shared: Arc<Shared>,
 }
 impl Sender {
     fn send(&self, event: Message) {
-        if matches!(
-            self.tx.try_send(event),
-            Err(mpsc::error::TrySendError::Full(_))
-        ) {
-            self.shared.overflow.store(true, Ordering::Release);
-            self.shared.wake.notify_one();
-        }
+        let _ = self.tx.send(event);
     }
 }
 
@@ -91,7 +82,7 @@ pub struct VoiceEngine {
 impl VoiceEngine {
     pub async fn barrier(&self) {
         let (tx, rx) = oneshot::channel();
-        if self.sender.tx.send(Message::Barrier(tx)).await.is_ok() {
+        if self.sender.tx.send(Message::Barrier(tx)).is_ok() {
             let _ = rx.await;
         }
     }
@@ -190,7 +181,7 @@ enum Message {
     Routed(u64, String, String, delegation::Answer),
     Settings(VoiceResult<Option<VoiceSettings>>),
     Choices(VoiceResult<Option<VoiceChoices>>),
-    LoadedSettings(u64, Option<VoiceSettings>),
+    LoadedSettings(u64, Option<VoiceSettings>, oneshot::Sender<()>),
     ClosedPeer,
     ArmKeys,
     SessionsClosed(VoiceResult<()>),
@@ -214,13 +205,12 @@ pub fn create_voice_engine(options: EngineOptions) -> Arc<VoiceEngine> {
         status: Mutex::new(status),
         listeners: Mutex::new(Vec::new()),
         sequence: 0.into(),
-        overflow: false.into(),
         shutdown_requested: false.into(),
         wake: Notify::new(),
         closed: watch::channel(false).0,
         close_error: Mutex::new(None),
     });
-    let (tx, rx) = mpsc::channel(CAPACITY);
+    let (tx, rx) = mpsc::unbounded_channel();
     let sender = Sender { tx, shared };
     let engine = Arc::new(VoiceEngine {
         sender: sender.clone(),
@@ -267,6 +257,8 @@ struct Actor {
     shutting_down: bool,
     lifetime: Cancellation,
     monitor_closed: bool,
+    barriers: Vec<oneshot::Sender<()>>,
+    publish_pending: bool,
 }
 impl Actor {
     fn new(options: EngineOptions, sender: Sender) -> Self {
@@ -309,9 +301,11 @@ impl Actor {
             shutting_down: false,
             lifetime: Cancellation::new(),
             monitor_closed: false,
+            barriers: Vec::new(),
+            publish_pending: false,
         }
     }
-    async fn run(mut self, mut rx: mpsc::Receiver<Message>) {
+    async fn run(mut self, mut rx: mpsc::UnboundedReceiver<Message>) {
         let sender = self.sender.clone();
         self.subscriptions.push(
             self.options
@@ -352,7 +346,7 @@ impl Actor {
             self.jobs.push(Box::pin(async { Message::ArmKeys }));
         }
         self.refresh_choices();
-        self.publish();
+        self.publish_pending = self.monitor_enabled();
         loop {
             let deadline = self.deadline();
             let timer = deadline.map_or_else(
@@ -363,7 +357,24 @@ impl Actor {
                 Some(message) = rx.recv(), if !self.shutting_down => self.message(message),
                 Some(message) = self.jobs.next(), if !self.jobs.is_empty() => self.message(message),
                 () = self.sender.shared.wake.notified(), if !self.shutting_down => {},
-                () = timer, if deadline.is_some() && !self.shutting_down => self.tick(),
+                () = timer, if deadline.is_some() && !self.shutting_down => { self.tick(); },
+            }
+            let mut quiescent = false;
+            for _ in 0..256 {
+                if !self.shutting_down
+                    && let Ok(message) = rx.try_recv()
+                {
+                    self.message(message);
+                } else if let Some(Some(message)) = self.jobs.next().now_or_never() {
+                    self.message(message);
+                } else if !self.shutting_down
+                    && let Ok(message) = rx.try_recv()
+                {
+                    self.message(message);
+                } else {
+                    quiescent = true;
+                    break;
+                }
             }
             if self
                 .sender
@@ -374,15 +385,29 @@ impl Actor {
             {
                 self.command(VoiceCommand::Shutdown);
             }
-            if self.sender.shared.overflow.swap(false, Ordering::AcqRel) && !self.shutting_down {
-                self.end(Some("Too many voice events; start a new call.".into()));
-            }
             if !self.shutting_down {
-                self.flush();
-                self.publish();
+                if self
+                    .deadline()
+                    .is_some_and(|deadline| deadline <= self.now())
+                {
+                    self.tick();
+                }
+                if quiescent {
+                    self.flush();
+                }
+                if self.publish_pending {
+                    self.publish(quiescent);
+                    self.publish_pending = !quiescent;
+                }
+            }
+            for barrier in self.barriers.drain(..) {
+                let _ = barrier.send(());
             }
             if self.shutting_down && self.jobs.is_empty() {
                 break;
+            }
+            if !quiescent {
+                tokio::task::yield_now().await;
             }
         }
         self.subscriptions.clear();
@@ -414,6 +439,23 @@ impl Actor {
             }
             return;
         }
+        self.publish_pending |= !matches!(
+            &message,
+            Message::Peer(..)
+                | Message::Connected(..)
+                | Message::Key(..)
+                | Message::Announcement(_)
+                | Message::Progress(_)
+                | Message::Routed(..)
+                | Message::Command(VoiceCommand::CallStart)
+                | Message::Barrier(_)
+                | Message::ClosedPeer
+                | Message::ArmKeys
+                | Message::SessionsStarted(Ok(()))
+                | Message::RouteSnapshot(..)
+                | Message::Choices(Ok(None))
+                | Message::Command(VoiceCommand::Window { .. })
+        );
         match message {
             Message::Command(command) => self.command(command),
             Message::ArmKeys => {
@@ -451,6 +493,7 @@ impl Actor {
             },
             Message::Connected(generation, result) => match result {
                 Ok(connection) if self.current(generation) && !self.shutting_down => {
+                    self.publish_pending = true;
                     let early = if let Some(attempt) = &mut self.active {
                         attempt.connected = Some(connection);
                         std::mem::take(&mut attempt.early)
@@ -475,6 +518,7 @@ impl Actor {
                 if !self.recent_deliveries.contains(&value.id)
                     && !self.announcements.iter().any(|(a, _)| a.id == value.id)
                 {
+                    self.publish_pending = true;
                     if self.announcements.len() >= 32 {
                         self.announcements.pop_front();
                     }
@@ -483,6 +527,7 @@ impl Actor {
             }
             Message::Progress(value) => {
                 if !self.recent_progress.contains(&value.id) {
+                    self.publish_pending = true;
                     remember(&mut self.recent_progress, value.id.clone(), 256);
                     if let Some(item) = self
                         .progress
@@ -552,6 +597,7 @@ impl Actor {
                 let _ = reply.send((instructions, transcript));
             }
             Message::Routed(generation, id, user, answer) if self.current(generation) => {
+                self.publish_pending = true;
                 let channel = if answer.started_work {
                     "commentary"
                 } else {
@@ -601,14 +647,14 @@ impl Actor {
                     self.choices = choices;
                 }
             }
-            Message::LoadedSettings(generation, settings) if self.current(generation) => {
+            Message::LoadedSettings(generation, settings, done) if self.current(generation) => {
                 self.replace_settings(settings);
+                self.refresh_choices();
+                let _ = done.send(());
             }
             Message::Barrier(done) => {
                 self.tick();
-                self.flush();
-                self.publish();
-                let _ = done.send(());
+                self.barriers.push(done);
             }
             _ => {}
         }
@@ -637,11 +683,9 @@ impl Actor {
             VoiceCommand::Settings { settings } => {
                 if self.options.settings_store.is_none() {
                     self.settings_error = Some("This voice engine cannot change settings.".into());
-                } else if self.settings_queue.len() < 32 {
+                } else {
                     self.settings_queue.push_back(settings);
                     self.save_next();
-                } else {
-                    self.settings_error = Some("Too many voice settings changes.".into());
                 }
             }
             VoiceCommand::Shutdown => {
@@ -658,7 +702,7 @@ impl Actor {
                 }
                 self.end(None);
                 self.announcements.clear();
-                self.publish();
+                self.publish(true);
                 let sessions = self.options.sessions.clone();
                 self.jobs.push(Box::pin(async move {
                     Message::SessionsClosed(sessions.close().await)
@@ -696,6 +740,7 @@ impl Actor {
         }
     }
     fn key_status(&mut self, status: KeyMonitorStatus) {
+        self.publish_pending = true;
         self.key_notice = None;
         self.key_error = None;
         if let KeyMonitorStatus::Unavailable { reason, message } = status {
@@ -731,6 +776,7 @@ impl Actor {
         }
     }
     fn key(&mut self, action: VoiceKeyAction) {
+        self.publish_pending = true;
         let now = self.now();
         let next = gesture::key_gesture(&self.gesture, action, now, self.in_call);
         self.gesture = next.state;
@@ -771,6 +817,7 @@ impl Actor {
         if self.in_call {
             return;
         }
+        self.publish_pending = true;
         self.in_call = true;
         self.gesture = gesture::reset_gesture(&self.gesture);
         self.hint_deadline = None;
@@ -817,10 +864,14 @@ impl Actor {
         self.jobs.push(Box::pin(async move {
             let result = async {
                 let current = if let Some(store) = store { tokio::select! { biased; () = cancel.cancelled() => return Err(VoiceError("cancelled".into())), result = store.load() => result? } } else { settings };
-                sender.send(Message::LoadedSettings(generation,current.clone()));
+                let (loaded, applied) = oneshot::channel();
+                sender.send(Message::LoadedSettings(generation,current.clone(),loaded));
+                tokio::select! { biased; () = cancel.cancelled() => return Err(VoiceError("cancelled".into())), _ = applied => {} }
                 let current = current.ok_or_else(|| VoiceError("Choose a voice model with /voice setup.".into()))?;
-                let focused = sessions.focus_context(cancel.clone());
-                let focus_wait = async { let (context,_) = tokio::join!(focused,async { if !*started.borrow() { let _ = started.wait_for(|done| *done).await; } }); context.ok().flatten() };
+                let available_context = Arc::new(Mutex::new(None));
+                let captured_context = available_context.clone();
+                let focused = async { *captured_context.lock().unwrap() = sessions.focus_context(cancel.clone()).await.ok().flatten(); };
+                let focus_wait = async { tokio::join!(focused,async { if !*started.borrow() { let _ = started.wait_for(|done| *done).await; } }); available_context.lock().unwrap().clone() };
                 tokio::pin!(focus_wait);
                 let prepare = async {
                     let lease = tokio::select! { biased; () = cancel.cancelled() => return Err(VoiceError("cancelled".into())), lease = lifecycle.lock_owned() => lease };
@@ -844,7 +895,7 @@ impl Actor {
                 let negotiation = async {
                     let context = match context {
                         Some(context) => context,
-                        None => tokio::select! { context = &mut focus_wait => context, () = clock.sleep_until(clock.now()+Duration::from_secs(5)) => None },
+                        None => tokio::select! { context = &mut focus_wait => context, () = clock.sleep_until(clock.now()+Duration::from_secs(5)) => available_context.lock().unwrap().clone() },
                     };
                     let items = instructions::initial_items(&entries);
                     let language = language_label(current.language);
@@ -892,6 +943,7 @@ impl Actor {
         }));
     }
     fn end(&mut self, failure: Option<String>) {
+        self.publish_pending = true;
         let attempt = self.active.take();
         self.progress.clear();
         self.in_call = false;
@@ -1031,6 +1083,7 @@ impl Actor {
         {
             connection.peer.set_speaker_suppressed(suppressed);
         }
+        self.publish_pending = true;
         let user_done = !a.speech.user_speaking;
         let output_done = !a.speech.speaking();
         if user_done && self.finish_caption(VoiceSpeaker::User) {
@@ -1207,7 +1260,6 @@ impl Actor {
                 if sender
                     .tx
                     .send(Message::RouteSnapshot(generation, language, reply))
-                    .await
                     .is_err()
                 {
                     return Default::default();
@@ -1371,14 +1423,20 @@ impl Actor {
         if self.hint_deadline.is_some_and(|d| d <= now) {
             self.hint_deadline = None;
             self.show_hint = true;
+            self.publish_pending = true;
         }
+        let mut speech_due = false;
         if let Some(a) = &mut self.active {
             if a.reply_deadline.is_some_and(|d| d <= now) {
                 a.reply_deadline = None;
+                self.publish_pending = true;
             }
+            speech_due = a.speech.deadline().is_some_and(|deadline| deadline <= now);
             a.speech.tick(now);
         }
-        self.speech_changed();
+        if speech_due {
+            self.speech_changed();
+        }
         if self.warm_deadline.is_some_and(|d| d <= now) {
             if self.active.as_ref().is_some_and(|a| a.routing) {
                 self.update_warm();
@@ -1387,7 +1445,7 @@ impl Actor {
             }
         }
     }
-    fn publish(&self) {
+    fn publish(&self, notify: bool) {
         let speakable_pending = self.announcements.iter().any(|(a, _)| {
             a.kind == VoiceAnnouncementKind::Question || self.voice_work.contains(&a.session)
         });
@@ -1440,6 +1498,9 @@ impl Actor {
                 .or_else(|| self.settings_error.clone()),
         });
         *self.sender.shared.status.lock().unwrap() = status.clone();
+        if !notify {
+            return;
+        }
         let listeners = self
             .sender
             .shared

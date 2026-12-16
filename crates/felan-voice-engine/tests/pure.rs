@@ -9,6 +9,7 @@ use felan_voice_engine::{
     protocol,
     speech::{SpeechActivity, SpeechEffects},
 };
+use felan_voice_protocol::VoiceSpeaker;
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
@@ -199,4 +200,35 @@ fn recorded_instructions() {
 #[test]
 fn recorded_speech_activity() {
     check(&["speech"]);
+}
+
+#[test]
+fn recorded_split_surrogates_report_string_incompatibility() {
+    let recording = felan_json::parse(include_str!("../fixtures/pure.json")).unwrap();
+    for case in recording["surrogates"].as_array().unwrap() {
+        let prefix = string(&case["prefix"]);
+        let suffix = string(&case["suffix"]);
+        let actual = if case["kind"] == "provider-transcript" {
+            match protocol::provider_event(&json!({"type": "input_transcript.added", "item": {"text": format!("{prefix}{suffix}")}})).unwrap() {
+                protocol::ProviderEvent::Delta { text, .. } => text,
+                _ => unreachable!(),
+            }
+        } else {
+            let mut captions = Captions::default();
+            captions.delta(VoiceSpeaker::User, prefix, None, Duration::ZERO);
+            captions.delta(VoiceSpeaker::User, suffix, None, Duration::from_millis(1));
+            captions.entries()[0].text.clone()
+        };
+        assert_eq!(actual, string(&case["utf8"]), "{}", case["kind"]);
+        assert_ne!(
+            felan_json::to_string(&json!(actual)),
+            string(&case["serialized"]),
+            "Rust strings cannot represent the original's lone UTF-16 surrogate"
+        );
+        let units = case["codeUnits"].as_array().unwrap();
+        assert_eq!(
+            units.last().unwrap().as_u64().unwrap(),
+            u64::from(suffix.encode_utf16().next().unwrap())
+        );
+    }
 }

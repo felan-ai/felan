@@ -120,6 +120,14 @@ for (const text of [' plain ', '\ufefftrim\ufeff', 'a\u0085b', '\u061c\u200e\u20
 for (const limit of [0, 1, 2, 3, 4, 5, 6, 7, 8, 20]) add('utf8Prefix', `UTF-8 prefix ${limit}`, { text: 'A🔑界Z', limit }, protocol.utf8Prefix('A🔑界Z', limit));
 
 const announcement = { id: 'u', session: 'auth', title: 'auth', kind: 'finished', text: 'Passed.' };
+for (const kind of ['finished', 'failed', 'question']) {
+  for (const [i, title] of ['x'.repeat(121), '🔒é'.repeat(100), '\u0000'.repeat(120)].entries()) {
+    for (const origin of ['voice', 'ambient']) {
+      const update = { ...announcement, kind, title, text: '🔑\n"\\\u0000'.repeat(300) };
+      add('update', `original title ${i} ${origin} ${kind}`, { update, origin }, instructions.updateText(update, origin));
+    }
+  }
+}
 for (const origin of ['voice', 'ambient']) {
   for (const kind of ['finished', 'failed', 'question']) {
     for (const long of [false, true]) {
@@ -207,11 +215,26 @@ for (const [name, steps] of speechCases) {
   add('speech', name, steps, expected);
 }
 
+const surrogates = [];
+for (const kind of ['provider-transcript', 'caption-append']) {
+  const prefix = 'a'.repeat(1999);
+  const suffix = '🔑tail';
+  let text;
+  if (kind === 'provider-transcript') text = protocol.providerEvent({ type: 'input_transcript.added', item: { text: prefix + suffix } }).text;
+  else {
+    const captions = new Captions();
+    captions.delta('user', prefix, undefined, 0);
+    captions.delta('user', suffix, undefined, 1);
+    text = captions.entries[0].text;
+  }
+  surrogates.push({ kind, prefix, suffix, serialized: JSON.stringify(text), utf8: Buffer.from(text).toString('utf8'), codeUnits: Array.from({ length: text.length }, (_, i) => text.charCodeAt(i)) });
+}
+
 assert.equal(process.versions.node, '22.23.4');
 const original = (await readFile(new URL('../../../migration/ORIGINAL', import.meta.url), 'utf8')).trim();
 const output = new URL('../fixtures/pure.json', import.meta.url);
 await mkdir(new URL('../fixtures/', import.meta.url), { recursive: true });
-const text = JSON.stringify({ original, node: process.version, cases }, null, 2) + '\n';
+const text = JSON.stringify({ original, node: process.version, cases, surrogates }, null, 2) + '\n';
 if (process.argv.includes('--check')) assert.equal(await readFile(output, 'utf8'), text);
 else await writeFile(output, text);
 console.log(JSON.stringify({ cases: cases.length, kinds: Object.fromEntries([...new Set(cases.map(item => item.kind))].map(kind => [kind, cases.filter(item => item.kind === kind).length])) }));
