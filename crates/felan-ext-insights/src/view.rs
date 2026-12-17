@@ -4,7 +4,10 @@ use crate::{
 };
 use felan_extension::{
     Result,
-    ui::{ElementHandle, ExtensionUi, OnAction, PresentOptions, UiActionRequest},
+    ui::{
+        Audience, ElementHandle, ExtensionUi, OnAction, PresentOptions, RequestOptions,
+        UiActionRequest,
+    },
 };
 use felan_protocol::UiValuesEntry;
 use felan_runtime::AgentRuntime;
@@ -211,11 +214,27 @@ impl Presentation {
         state.view = view;
         self.refresh(&shown, &mut state).await?;
         if action.action_id == "open-browser" {
+            let form = open_report::confirmation(&shown.report.path)?;
+            if !self.ui.can_request(&form, Some(Audience::Host)) {
+                state.view.notice = Some(open_report::unavailable_notice(&shown.report.path));
+                return self.refresh(&shown, &mut state).await;
+            }
+            let answer = self
+                .ui
+                .start_request(
+                    form,
+                    RequestOptions {
+                        signal: Some(shown.lifetime.clone()),
+                        audience: Some(Audience::Host),
+                        ..Default::default()
+                    },
+                )
+                .await?;
             let presentation = self.clone();
             let shown = shown.clone();
             self.confirmations.spawn(async move {
                 let result = open_report::request(
-                    &*presentation.ui,
+                    answer,
                     &*presentation.runtime,
                     &shown.report.path,
                     shown.lifetime.clone(),

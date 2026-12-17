@@ -1,13 +1,15 @@
+#[cfg(test)]
+use felan_extension::ui::{Audience, ExtensionUi, RequestOptions};
 use felan_extension::{
     Result,
-    ui::{Audience, ExtensionUi, RequestOptions, UiForm, UiRequestResult},
+    ui::{UiForm, UiRequestAnswer, UiRequestResult},
 };
 use felan_runtime::AgentRuntime;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 pub(crate) async fn request(
-    ui: &dyn ExtensionUi,
+    answer: UiRequestAnswer,
     runtime: &dyn AgentRuntime,
     path: &str,
     signal: CancellationToken,
@@ -19,9 +21,10 @@ pub(crate) async fn request(
     } else {
         "posix"
     };
-    request_on_platform(ui, runtime, path, signal, platform).await
+    finish_on_platform(answer.await?, runtime, path, signal, platform).await
 }
 
+#[cfg(test)]
 pub(crate) async fn request_on_platform(
     ui: &dyn ExtensionUi,
     runtime: &dyn AgentRuntime,
@@ -29,20 +32,9 @@ pub(crate) async fn request_on_platform(
     signal: CancellationToken,
     platform: &str,
 ) -> Result<Value> {
-    let form = UiForm::from_wire(json!({
-        "title":"Open insights report",
-        "fallback":format!("Open {path} with the default application on this host?"),
-        "input":{"fields":[]},
-        "actions":[
-            {"id":"open","label":"Open report","target":"element","outcome":"submit"},
-            {"id":"cancel","label":"Cancel","target":"element","outcome":"cancel"}
-        ]
-    }))
-    .map_err(|error| error.to_string())?;
+    let form = confirmation(path)?;
     if !ui.can_request(&form, Some(Audience::Host)) {
-        return Ok(
-            json!({"level":"warning","text":format!("Opening {path} needs a local console on this host.")}),
-        );
+        return Ok(unavailable_notice(path));
     }
     let result = ui
         .request(
@@ -54,6 +46,16 @@ pub(crate) async fn request_on_platform(
             },
         )
         .await?;
+    finish_on_platform(result, runtime, path, signal, platform).await
+}
+
+async fn finish_on_platform(
+    result: UiRequestResult,
+    runtime: &dyn AgentRuntime,
+    path: &str,
+    signal: CancellationToken,
+    platform: &str,
+) -> Result<Value> {
     if !matches!(result, UiRequestResult::Answered { answer } if answer.action_id == "open") {
         return Ok(
             json!({"level":"info","text":"Browser open was not confirmed. The HTML report is still saved."}),
@@ -79,6 +81,23 @@ pub(crate) async fn request_on_platform(
     } else {
         Ok(json!({"level":"warning","text":"The HTML report could not be opened in the browser."}))
     }
+}
+
+pub(crate) fn confirmation(path: &str) -> Result<UiForm> {
+    UiForm::from_wire(json!({
+        "title":"Open insights report",
+        "fallback":format!("Open {path} with the default application on this host?"),
+        "input":{"fields":[]},
+        "actions":[
+            {"id":"open","label":"Open report","target":"element","outcome":"submit"},
+            {"id":"cancel","label":"Cancel","target":"element","outcome":"cancel"}
+        ]
+    }))
+    .map_err(|error| error.to_string())
+}
+
+pub(crate) fn unavailable_notice(path: &str) -> Value {
+    json!({"level":"warning","text":format!("Opening {path} needs a local console on this host.")})
 }
 
 fn success(windows: bool, code: i32, killed: bool, stderr: &str) -> bool {

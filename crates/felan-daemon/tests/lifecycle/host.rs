@@ -133,7 +133,7 @@ impl DaemonWork for FixtureHost {
         self.event("setup-drain");
         Ok(())
     }
-    async fn drain_broker(&self) -> Result<()> {
+    async fn drain_broker(&self, _: bool) -> Result<()> {
         self.event("broker-drain");
         Ok(())
     }

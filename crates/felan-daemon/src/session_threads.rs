@@ -17,6 +17,8 @@ struct Worker {
     thread: JoinHandle<()>,
 }
 
+const DEFAULT_THREADS: usize = 4;
+
 pub(crate) struct SessionThreads {
     workers: Mutex<Vec<Worker>>,
     directory: Arc<Mutex<Directory>>,
@@ -27,7 +29,9 @@ pub(crate) struct SessionThreads {
 impl SessionThreads {
     pub(crate) fn from_env() -> Result<Option<Self>> {
         let count = match std::env::var("FELAN_DAEMON_THREADS") {
-            Err(std::env::VarError::NotPresent) => return Ok(None),
+            Err(std::env::VarError::NotPresent) => {
+                thread::available_parallelism().map_or(1, |cores| cores.get().min(DEFAULT_THREADS))
+            }
             value => value
                 .ok()
                 .and_then(|v| v.parse::<usize>().ok())

@@ -8,6 +8,7 @@ use crate::{
 use async_trait::async_trait;
 use felan_extension::ui::{Audience, CancelReason, UiForm, UiRequestResult};
 use felan_store::{ControlCommit, ControlStore};
+use futures::future::BoxFuture;
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 use std::{
@@ -628,21 +629,39 @@ impl Registry {
         }
     }
 
-    pub(crate) fn drain_questions(&self) -> Result<()> {
+    pub(crate) fn drain_questions(&self, interrupt: bool) -> Result<()> {
         let mut s = self.input.store.lock().unwrap();
         self.clients_changed(&mut s)?;
         self.broker.listeners.lock().unwrap().clear();
         for item in self.broker.pending(&s)? {
-            let Some(id) = item["id"].as_str() else {
+            if interrupt && self.session_threads.is_some() && item["scope"]["kind"] == "session" {
                 continue;
-            };
-            if item["deferrable"] == true {
-                let commit = s.defer_interaction(id)?;
-                self.interaction(&commit)?;
-                self.broker.finish(id, Reply::Deferred(id.into()));
-            } else {
-                self.cancel_question(&mut s, id, CancelReason::Drain)?;
             }
+            self.drain_question(&mut s, &item)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn drain_session_questions(&self, session: &str) -> Result<()> {
+        let mut store = self.input.store.lock().unwrap();
+        for item in self.broker.pending(&store)? {
+            if item["scope"]["session"] == session {
+                self.drain_question(&mut store, &item)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn drain_question(&self, store: &mut ControlStore, item: &Value) -> Result<()> {
+        let Some(id) = item["id"].as_str() else {
+            return Ok(());
+        };
+        if item["deferrable"] == true {
+            let commit = store.defer_interaction(id)?;
+            self.interaction(&commit)?;
+            self.broker.finish(id, Reply::Deferred(id.into()));
+        } else {
+            self.cancel_question(store, id, CancelReason::Drain)?;
         }
         Ok(())
     }
@@ -713,7 +732,14 @@ impl UiCallbacks for SessionUi {
         }
         Ok(())
     }
-    async fn request(&self, form: UiForm, mut o: VocabularyRequest) -> Result<UiRequestResult> {
+    async fn request(&self, form: UiForm, o: VocabularyRequest) -> Result<UiRequestResult> {
+        self.start_request(form, o).await?.await
+    }
+    async fn start_request(
+        &self,
+        form: UiForm,
+        mut o: VocabularyRequest,
+    ) -> Result<BoxFuture<'static, Result<UiRequestResult>>> {
         let mut release = None;
         if matches!(o.audience, Audience::Host) {
             let signal = o.signal.child_token();
@@ -728,17 +754,29 @@ impl UiCallbacks for SessionUi {
             }))?);
             o.signal = signal;
         }
-        let reply = self.ask(json!({"kind":"form","form":form}), o).await;
-        if let Some(release) = release {
-            release();
-        }
-        Ok(match reply? {
-            Reply::Answered(value) => UiRequestResult::Answered {
-                answer: serde_json::from_value(value)?,
-            },
-            Reply::Deferred(interaction_id) => UiRequestResult::Deferred { interaction_id },
-            Reply::Cancelled(reason) => UiRequestResult::Cancelled { reason },
-        })
+        let reply = self.start_ask(json!({"kind":"form","form":form}), o);
+        let reply = match reply {
+            Ok(reply) => reply,
+            Err(error) => {
+                if let Some(release) = release {
+                    release();
+                }
+                return Err(error);
+            }
+        };
+        Ok(Box::pin(async move {
+            let reply = reply.await;
+            if let Some(release) = release {
+                release();
+            }
+            Ok(match reply? {
+                Reply::Answered(value) => UiRequestResult::Answered {
+                    answer: serde_json::from_value(value)?,
+                },
+                Reply::Deferred(interaction_id) => UiRequestResult::Deferred { interaction_id },
+                Reply::Cancelled(reason) => UiRequestResult::Cancelled { reason },
+            })
+        }))
     }
 }
 async fn expiry(deadline: Option<u64>) {
@@ -803,6 +841,14 @@ impl SessionUi {
     }
 
     pub(crate) async fn ask(&self, request: Value, o: VocabularyRequest) -> Result<Reply> {
+        self.start_ask(request, o)?.await
+    }
+
+    fn start_ask(
+        &self,
+        request: Value,
+        o: VocabularyRequest,
+    ) -> Result<BoxFuture<'static, Result<Reply>>> {
         let r = self.registry()?;
         r.check()?;
         if r.draining.load(Ordering::Acquire) {
@@ -812,10 +858,14 @@ impl SessionUi {
         if !matches!(o.audience, Audience::Session)
             && !self.reaches(o.audience, request["kind"].as_str().unwrap_or_default())
         {
-            return Ok(Reply::Cancelled(CancelReason::Unsupported));
+            return Ok(Box::pin(async {
+                Ok(Reply::Cancelled(CancelReason::Unsupported))
+            }));
         }
         if o.signal.is_cancelled() {
-            return Ok(Reply::Cancelled(CancelReason::Abort));
+            return Ok(Box::pin(async {
+                Ok(Reply::Cancelled(CancelReason::Abort))
+            }));
         }
         let id = uuid::Uuid::new_v4().to_string();
         let sid = &self.session;
@@ -850,7 +900,9 @@ impl SessionUi {
             } else if host {
                 item["authority"] = json!("local-console");
                 if !r.broker.host_can_present(&item) {
-                    return Ok(Reply::Cancelled(CancelReason::Unsupported));
+                    return Ok(Box::pin(async {
+                        Ok(Reply::Cancelled(CancelReason::Unsupported))
+                    }));
                 }
             }
             let deadline = o.timeout_ms.map(|t| at.saturating_add(t));
@@ -885,7 +937,8 @@ impl SessionUi {
                 .map(|seconds| at.saturating_add(seconds.saturating_mul(1000)));
             (deadline, hold)
         };
-        let resolution = async {
+        Ok(Box::pin(async move {
+            let resolution = async {
             let reason = tokio::select! {
                 biased;
                 v=&mut rx => return v.map_err(|_| reject("unavailable")),
@@ -911,6 +964,7 @@ impl SessionUi {
             Ok(Reply::Cancelled(reason).into())
         }
         .await?;
-        Ok(resolution.into_reply().await)
+            Ok(resolution.into_reply().await)
+        }))
     }
 }

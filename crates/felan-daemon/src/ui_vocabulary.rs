@@ -3,6 +3,7 @@ use async_trait::async_trait;
 use felan_extension::ui::*;
 use felan_models::CancellationToken;
 use felan_protocol::wire;
+use futures::future::BoxFuture;
 use indexmap::{IndexMap, IndexSet};
 use serde_json::{Value, json};
 use std::{
@@ -25,6 +26,14 @@ pub struct VocabularyRequest {
 pub trait UiCallbacks: Send + Sync {
     fn can_request(&self, form: &UiForm, audience: Audience) -> bool;
     async fn request(&self, form: UiForm, options: VocabularyRequest) -> Result<UiRequestResult>;
+    async fn start_request(
+        &self,
+        form: UiForm,
+        options: VocabularyRequest,
+    ) -> Result<BoxFuture<'static, Result<UiRequestResult>>> {
+        let answer = self.request(form, options).await?;
+        Ok(Box::pin(async move { Ok(answer) }))
+    }
     async fn publish(&self, update: Value) -> Result<()>;
 }
 fn invalid(s: &str) -> Error {
@@ -560,8 +569,12 @@ impl BoundUi {
         }
         Ok(Arc::new(Handle(e)))
     }
-    async fn request(&self, form: UiForm, o: RequestOptions) -> Result<UiRequestResult> {
-        let b = &self.0;
+    async fn start_request(
+        &self,
+        form: UiForm,
+        o: RequestOptions,
+    ) -> Result<BoxFuture<'static, Result<UiRequestResult>>> {
+        let b = self.0.clone();
         let inner = b.owner()?;
         inner.outside()?;
         b.check()?;
@@ -570,9 +583,13 @@ impl BoundUi {
         let audience = o.audience.unwrap_or(Audience::Session);
         validate_request_options(audience, o.timeout_ms, o.transient, o.deferrable)?;
         let caller = o.signal.unwrap_or_default();
-        let cancelled = |reason| Ok(UiRequestResult::Cancelled { reason });
+
         if caller.is_cancelled() {
-            return cancelled(CancelReason::Abort);
+            return Ok(Box::pin(async {
+                Ok(UiRequestResult::Cancelled {
+                    reason: CancelReason::Abort,
+                })
+            }));
         }
         let signal = b.signal.child_token();
         let options = VocabularyRequest {
@@ -587,6 +604,7 @@ impl BoundUi {
         let guard = inner.track();
         let f = form.clone();
         let cb_signal = signal.clone();
+        let (published, mut publication) = tokio::sync::oneshot::channel();
         let mut handle = tokio::spawn(async move {
             let _work = guard;
             if cb_signal.is_cancelled() {
@@ -594,7 +612,12 @@ impl BoundUi {
                     reason: CancelReason::Abort,
                 });
             }
-            let r = callback.callbacks.request(f, options).await;
+            let r = async {
+                let answer = callback.callbacks.start_request(f, options).await?;
+                let _ = published.send(());
+                answer.await
+            }
+            .await;
             if cb_signal.is_cancelled()
                 && let Err(e) = &r
             {
@@ -602,23 +625,36 @@ impl BoundUi {
             }
             r
         });
-        let timeout = async {
-            if let Some(ms) = o.timeout_ms {
-                tokio::time::sleep(Duration::from_millis(ms)).await
-            } else {
-                std::future::pending::<()>().await
+        let mut outcome = tokio::spawn(async move {
+            let timeout = async {
+                if let Some(ms) = o.timeout_ms {
+                    tokio::time::sleep(Duration::from_millis(ms)).await
+                } else {
+                    std::future::pending::<()>().await
+                }
+            };
+            let cancelled = |reason| Ok(UiRequestResult::Cancelled { reason });
+            let response = tokio::select! {biased;_=b.signal.cancelled()=>return cancelled(*b.reason.lock().unwrap()),_=timeout=>{signal.cancel();return cancelled(CancelReason::Timeout)},_=caller.cancelled()=>{signal.cancel();return cancelled(CancelReason::Abort)},r=&mut handle=>r.map_err(|_|invalid("Invalid UI request outcome."))??};
+            match response {
+                UiRequestResult::Answered { answer } => Ok(UiRequestResult::Answered {
+                    answer: felan_protocol::validate_ui_form_answer(&json!(form), &json!(answer))?,
+                }),
+                UiRequestResult::Deferred { ref interaction_id } => {
+                    wire::parse_named("IdSchema", &json!(interaction_id))?;
+                    Ok(response)
+                }
+                UiRequestResult::Cancelled { .. } => Ok(response),
             }
-        };
-        let response = tokio::select! {biased;_=b.signal.cancelled()=>return cancelled(*b.reason.lock().unwrap()),_=timeout=>{signal.cancel();return cancelled(CancelReason::Timeout)},_=caller.cancelled()=>{signal.cancel();return cancelled(CancelReason::Abort)},r=&mut handle=>r.map_err(|_|invalid("Invalid UI request outcome."))??};
-        match response {
-            UiRequestResult::Answered { answer } => Ok(UiRequestResult::Answered {
-                answer: felan_protocol::validate_ui_form_answer(&json!(form), &json!(answer))?,
-            }),
-            UiRequestResult::Deferred { ref interaction_id } => {
-                wire::parse_named("IdSchema", &json!(interaction_id))?;
-                Ok(response)
+        });
+        tokio::select! {
+            biased;
+            _ = &mut publication => Ok(Box::pin(async move {
+                outcome.await.map_err(|_| invalid("Invalid UI request outcome."))?
+            })),
+            result = &mut outcome => {
+                let answer = result.map_err(|_| invalid("Invalid UI request outcome."))??;
+                Ok(Box::pin(async move { Ok(answer) }))
             }
-            UiRequestResult::Cancelled { .. } => Ok(response),
         }
     }
 }
@@ -663,7 +699,17 @@ impl ExtensionUi for BoundUi {
         f: UiForm,
         o: RequestOptions,
     ) -> felan_extension::Result<UiRequestResult> {
-        self.request(f, o).await.map_err(|e| e.message)
+        <Self as ExtensionUi>::start_request(self, f, o)
+            .await?
+            .await
+    }
+    async fn start_request(
+        &self,
+        f: UiForm,
+        o: RequestOptions,
+    ) -> felan_extension::Result<UiRequestAnswer> {
+        let answer = self.start_request(f, o).await.map_err(|e| e.message)?;
+        Ok(Box::pin(async move { answer.await.map_err(|e| e.message) }))
     }
     async fn present(
         &self,

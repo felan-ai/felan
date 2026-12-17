@@ -53,7 +53,7 @@ pub trait DaemonWork: Send + Sync {
     }
     fn fenced(&self) -> bool;
     async fn drain_setup(&self) -> Result<()>;
-    async fn drain_broker(&self) -> Result<()>;
+    async fn drain_broker(&self, interrupt: bool) -> Result<()>;
     async fn wait_for_drain(&self, signal: CancellationToken) -> Result<()>;
     async fn shutdown_registry(&self, interrupt: bool) -> Result<()>;
     fn seal_commands(&self);
@@ -247,12 +247,14 @@ impl LifecycleHost for Resources {
     async fn settle(&self, mode: Mode, signal: CancellationToken) -> Result<()> {
         let registry = async {
             if mode == Mode::Force {
-                let (a, b) =
-                    tokio::join!(self.work.drain_broker(), self.work.shutdown_registry(true));
+                let (a, b) = tokio::join!(
+                    self.work.drain_broker(true),
+                    self.work.shutdown_registry(true)
+                );
                 a?;
                 b
             } else {
-                self.work.drain_broker().await?;
+                self.work.drain_broker(false).await?;
                 self.work.wait_for_drain(signal.clone()).await?;
                 if signal.is_cancelled() {
                     return Err(Error::new("unavailable", "Settlement cancelled."));

@@ -677,3 +677,6 @@ async fn connector_snapshot_and_history_wait_for_the_resident_owner() {
     .await
     .unwrap();
 }
+
+#[path = "shutdown_questions.rs"]
+mod shutdown_questions;

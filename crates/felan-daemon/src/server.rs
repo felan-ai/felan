@@ -1098,8 +1098,8 @@ mod local {
             }
             Ok(())
         }
-        async fn drain_broker(&self) -> Result<()> {
-            self.reg().drain_questions()
+        async fn drain_broker(&self, interrupt: bool) -> Result<()> {
+            self.reg().drain_questions(interrupt)
         }
         async fn wait_for_drain(&self, signal: CancellationToken) -> Result<()> {
             async fn settle(
@@ -1182,7 +1182,13 @@ mod local {
                 futures::future::try_join_all(self.reg().residents().into_iter().map(
                     |(id, e)| async move {
                         if self.reg().session_threads.is_some() {
-                            self.reg().on_owner(&id, |_, _| abort(e)).await
+                            self.reg()
+                                .on_owner(&id, |registry, sid| async move {
+                                    registry.drain_session_questions(&sid)?;
+                                    e.engine.request_abort();
+                                    abort(e).await
+                                })
+                                .await
                         } else {
                             abort(e).await
                         }

@@ -546,3 +546,112 @@ async fn pending_publication_and_cleanup_failure() {
         2
     );
 }
+
+struct PublishingCallbacks {
+    calls: AtomicUsize,
+    response: Mutex<Option<tokio::sync::oneshot::Receiver<UiRequestResult>>>,
+    signal: Mutex<Option<CancellationToken>>,
+}
+#[async_trait]
+impl UiCallbacks for PublishingCallbacks {
+    fn can_request(&self, _: &UiForm, _: Audience) -> bool {
+        true
+    }
+    async fn publish(&self, _: Value) -> Result<()> {
+        Ok(())
+    }
+    async fn request(&self, form: UiForm, options: VocabularyRequest) -> Result<UiRequestResult> {
+        self.start_request(form, options).await?.await
+    }
+    async fn start_request(
+        &self,
+        _: UiForm,
+        options: VocabularyRequest,
+    ) -> Result<BoxFuture<'static, Result<UiRequestResult>>> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        *self.signal.lock().unwrap() = Some(options.signal);
+        let response = self.response.lock().unwrap().take().unwrap();
+        Ok(Box::pin(async move {
+            response
+                .await
+                .map_err(|_| Error::new("unavailable", "answer sender dropped"))
+        }))
+    }
+}
+fn publishing_fixture() -> (
+    Arc<PublishingCallbacks>,
+    UiVocabulary,
+    Arc<dyn ExtensionUi>,
+    tokio::sync::oneshot::Sender<UiRequestResult>,
+) {
+    let (send, receive) = tokio::sync::oneshot::channel();
+    let callbacks = Arc::new(PublishingCallbacks {
+        calls: AtomicUsize::new(0),
+        response: Mutex::new(Some(receive)),
+        signal: Mutex::default(),
+    });
+    let vocabulary = UiVocabulary::new(callbacks.clone());
+    let ui = vocabulary.create_extension_ui("extension").unwrap();
+    (callbacks, vocabulary, ui, send)
+}
+#[tokio::test]
+async fn started_request_returns_after_publication_before_answer_and_validates_answer() {
+    for index in [0, 8, 17, 19, 20] {
+        let case = &REF["requests"][index];
+        let (callbacks, vocabulary, ui, send) = publishing_fixture();
+        let answer = tokio::time::timeout(
+            std::time::Duration::from_secs(30),
+            ui.start_request(typed(&case["form"]), RequestOptions::default()),
+        )
+        .await
+        .expect("start_request waited for the answer")
+        .unwrap();
+        assert_eq!(callbacks.calls.load(Ordering::SeqCst), 1);
+        send.send(typed(&case["response"])).unwrap();
+        match answer.await {
+            Ok(result) => assert_eq!(json!(result), case["result"]),
+            Err(error) => assert_eq!(error, case["error"].as_str().unwrap()),
+        }
+        vocabulary.dispose().await.unwrap();
+    }
+}
+#[tokio::test]
+async fn started_request_cancellation_keeps_callback_tracked_until_it_finishes() {
+    for cause in ["abort", "restart", "timeout"] {
+        let (callbacks, vocabulary, ui, send) = publishing_fixture();
+        let signal = CancellationToken::new();
+        let answer = ui
+            .start_request(
+                typed(&REF["form"]),
+                RequestOptions {
+                    signal: Some(signal.clone()),
+                    timeout_ms: (cause == "timeout").then_some(1),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        match cause {
+            "abort" => signal.cancel(),
+            "restart" => {
+                vocabulary.create_extension_ui("extension").unwrap();
+            }
+            _ => {}
+        }
+        assert_eq!(
+            json!(answer.await.unwrap()),
+            json!({"state":"cancelled","reason":cause})
+        );
+        assert!(
+            callbacks
+                .signal
+                .lock()
+                .unwrap()
+                .as_ref()
+                .unwrap()
+                .is_cancelled()
+        );
+        send.send(typed(&REF["requests"][0]["response"])).unwrap();
+        vocabulary.dispose().await.unwrap();
+    }
+}

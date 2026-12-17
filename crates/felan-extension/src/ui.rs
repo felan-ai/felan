@@ -70,6 +70,7 @@ pub enum UiRequestResult {
     Deferred { interaction_id: String },
     Cancelled { reason: CancelReason },
 }
+pub type UiRequestAnswer = BoxFuture<'static, Result<UiRequestResult>>;
 pub struct ActionContext {
     pub request_id: String,
     pub signal: CancellationToken,
@@ -97,6 +98,16 @@ pub trait ExtensionUi: Send + Sync {
     async fn status(&self, item: UiStatus) -> Result<()>;
     async fn remove_status(&self, id: &str) -> Result<()>;
     async fn request(&self, form: UiForm, options: RequestOptions) -> Result<UiRequestResult>;
+    /// Returns after publication, with the answer available separately. Implementations that
+    /// only support `request` wait for the answer before returning a completed future.
+    async fn start_request(
+        &self,
+        form: UiForm,
+        options: RequestOptions,
+    ) -> Result<UiRequestAnswer> {
+        let answer = self.request(form, options).await?;
+        Ok(Box::pin(async move { Ok(answer) }))
+    }
     async fn present(
         &self,
         element: UiActionSource,

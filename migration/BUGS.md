@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 180 |
+| Defects of the Rust port | 182 |
 | Bugs of the TypeScript original | 20 |
 | Defects of comparison tools, fixtures and recordings | 92 |
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 1 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 3 | 0 | 0 |
-| `felan-daemon` | 71 | 4 | 2 |
+| `felan-daemon` | 72 | 4 | 2 |
 | `felan-daemon-bin` | 6 | 1 | 1 |
 | `felan-engine` | 12 | 0 | 1 |
 | `felan-ext-background-bash` | 2 | 1 | 0 |
@@ -32,7 +32,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-ext-codebase-memory` | 1 | 0 | 0 |
 | `felan-ext-codemode` | 4 | 0 | 0 |
 | `felan-ext-discretestack` | 1 | 0 | 0 |
-| `felan-ext-insights` | 1 | 0 | 0 |
+| `felan-ext-insights` | 2 | 0 | 0 |
 | `felan-ext-mcp` | 2 | 0 | 0 |
 | `felan-ext-memory` | 8 | 2 | 2 |
 | `felan-ext-powerline` | 2 | 0 | 1 |
@@ -2046,6 +2046,28 @@ The larger part of the sweep's rise was not the store: with the driver slowed to
 | Cause | After a stop the client opens a connection to see whether the daemon is gone. On macOS the query for the peer's credentials fails with `ENOTCONN` when the peer closed the accepted connection already, and the client passed that on as an I/O error. With one thread the daemon closes late enough for the query to succeed. |
 | Fix | In the commit of this entry: that one error of the query is a lost transport, and the probe of a stop takes a lost transport as a closed endpoint, as it takes a missing socket. Every other error of the query stays an error, a peer of another user is still refused, and no caller gets a connection whose peer was not verified. |
 | Held by | Four tests of `felan-client`, one with a listener that accepts and closes at once; all three that concern the fix fail without it. `shell` ten times with the Rust client on its own daemon with four threads. |
+
+### R-181 With session threads a forced restart answered a held question as if the user had cancelled it
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-17, by the whole verification with four session threads as the default: the tmux scenario `restart-question` differed on all three hosts. Fixed by the unit PF3l. Present since sessions run on threads of their own (PF3d). |
+| Where | `crates/felan-daemon/src/broker.rs`, `server.rs`, `lifecycle/service.rs` |
+| Symptom | After a forced restart the tool call of the question showed `Question sent` where the original shows `Cancelled`, the wait for `Answer received.` ran out, and the model got a request that the original does not make. |
+| Cause | A forced shutdown defers the open questions and aborts the runs. With one thread the two happen in that order. With session threads the main thread deferred the question while the session's thread aborted its tool, and the order between them was open: the tool could see its question resolved before it was aborted, and go on. |
+| Fix | In the commit of this entry: at a forced shutdown the questions of a session are deferred on the session's own thread, in the same step that aborts its run. `drain_broker` takes whether the shutdown is forced. |
+| Held by | `shutdown_questions.rs` in the tests of `felan-daemon`, which names four threads and fails without the fix: the tool result is the cancellation, the question stays deferred and answerable, and the model gets no further request. `restart-question` five times with four threads and twice with one on each of the three hosts, by the unit. |
+
+### R-182 With session threads the reply to an Insights action could precede the form or the notice that the action opens
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-17, by the whole verification with four session threads as the default: the session cases `insights-open` and `insights-no-console` of the host `k8` differed, in the Linux container too. Fixed by the units PF3m and PF3o. |
+| Where | `crates/felan-ext-insights/src/view.rs`, `open_report.rs`; `crates/felan-extension/src/ui.rs`; `crates/felan-daemon/src/ui_vocabulary.rs`, `broker.rs`, `context_ui.rs` |
+| Symptom | A client got `{"outcome":"accepted"}` for the action that opens a report before the confirmation form, or before the notice that no console is there. The original sends the form or the notice first. |
+| Cause | The action started the confirmation in a task that nothing waited for and returned its acceptance. With one thread the task ran to its first wait before the reply was written. With session threads the reply is written by another thread, and nothing ordered the two. An extension had no way to open a form and learn that it is published without waiting for the answer. |
+| Fix | In the commit of this entry: `ExtensionUi::start_request` publishes a request and returns, once it is published, a future of the answer; `request` is built on it in the daemon. Insights waits for the publication of the form, or of the notice, before it accepts the action. The other extensions that open forms wait for their requests already. |
+| Held by | `pf3m_insights.rs` in the tests of `felan-daemon-bin`, with one thread and with four, which fails when the form is started detached again, and two tests of the UI vocabulary for a late answer, validation, cancellation, the time limit and a reload. The three Insights cases five times with four threads and twice with one, and the host `k8` 40 of 40 with four threads, by the unit. |
 
 ## Bugs of the TypeScript original found while porting
 

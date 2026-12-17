@@ -92,6 +92,14 @@ impl UiCallbacks for RestoringUi {
         self.port.request(form, options).await
     }
 
+    async fn start_request(
+        &self,
+        form: UiForm,
+        options: VocabularyRequest,
+    ) -> crate::Result<futures::future::BoxFuture<'static, crate::Result<UiRequestResult>>> {
+        self.port.start_request(form, options).await
+    }
+
     async fn publish(&self, update: Value) -> crate::Result<()> {
         if self.ready.is_cancelled() {
             return self.port.publish(update).await;
