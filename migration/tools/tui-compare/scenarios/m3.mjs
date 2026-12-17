@@ -85,9 +85,15 @@ export default [
   },
   {
     id: 'm3-login-nav',
+    declaredDifferences: [{
+      name: 'ultra-setup-provider',
+      reason: 'I-041, ADR-049: the Rust daemon does not offer Google AI Ultra. Only its unconfigured row and the resulting viewport and provider count differ.',
+      checkpoints: ['providers', 'provider-selection'],
+    }],
     steps: [
       ...open('/login', 'Select authentication method'), screen('methods'), keys('Enter'),
       until('Select provider to configure'), ...capture('providers'), keys('Down'), ...capture('provider-selection'),
+      { text: 'radius' }, until('→ Radius'), ...capture('radius-provider'), keys('C-a', 'C-k'),
       { text: 'codex' }, until('→ OpenAI Codex'), ...capture('filtered'), keys('Escape'),
       until('Select authentication method'), ...capture('back'), keys('Escape'), ...capture('cancelled'),
     ],

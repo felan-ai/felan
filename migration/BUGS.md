@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 180 |
 | Bugs of the TypeScript original | 20 |
-| Defects of comparison tools, fixtures and recordings | 91 |
+| Defects of comparison tools, fixtures and recordings | 92 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -60,7 +60,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `perf-compare` | 0 | 0 | 7 |
 | `session-compare` | 0 | 0 | 33 |
 | `store-copy` | 0 | 0 | 3 |
-| `tui-compare` | 0 | 0 | 17 |
+| `tui-compare` | 0 | 0 | 18 |
 | `windows-check` | 0 | 0 | 1 |
 
 ## Defects of the Rust port
@@ -3275,6 +3275,17 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | In the three tool cases the original writes the tool's result and refreshes its projection 25 ms later, and the reference expects the result first. Measured on the original without load, the two frames are 0.05 to 0.13 ms apart, with 8 to 20 ms of the timer left, so a stall of that length turns the order (the kind of C-077). In the browser case the status `Memory: 2 pending` of the first root follows the idle frame of the second root by 25 ms in the original and precedes it by 0.1 ms on a daemon with two threads: the protocol gives no order between two roots. |
 | Fix | In the commit of this entry: the reply that decides the order of the three tool cases is held for 500 ms. The browser scenario detaches the second root after its tool result, releases its final answer and then waits for the first root's status, so both transcripts are still compared and the two roots no longer overlap. All four references are recorded again from the original, each confirmed by a second capture. |
 | Held by | The cases themselves. By the unit: each tool case 10 of 10 on the original's daemon with four busy processes and 5 of 5 on the Rust daemon, the browser case 5 of 5 with four threads, 3 of 3 with one and 3 of 3 on the original. By the coordinating session: each of the four once on the original's daemon and on the Rust daemon with one thread and with four. |
+
+### C-092 The tmux comparison could not declare an accepted difference, so one scenario was always red
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, in the gate G9: `m3-login-nav` fails on the packaged host with the Rust client on its own daemon, because the original lists `Google AI Ultra plan` and the Rust build does not offer that provider (I-041). On 2026-12-17 the coordinating session took the same failure for a new one and started a unit to find its cause (V22). Fixed by the unit V24. |
+| Where | `migration/tools/tui-compare/normalize.mjs`, `run.mjs`, the scenario `m3-login-nav` |
+| Symptom | The tier `full` never passed, and a new failure beside the known one was easy to miss. |
+| Cause | The session comparison can declare an accepted difference by name (ADR-021), the tmux comparison could not. |
+| Fix | In the commit of this entry: a scenario lists `declaredDifferences` with a name, a reason and the checkpoints. `ultra-setup-provider` accepts exactly the missing row of the provider list with the scrolling and the count that follow from it, text and colours, only for the Rust client on its own daemon. It is printed when it applies, and a declaration that does not apply fails the scenario. The scenario also runs on the two smaller hosts now and has a checkpoint for the row that the missing one moves into view. |
+| Held by | Tests of the comparison: the declared row is accepted, a second differing row fails, the row on both sides or on neither fails, another text in its place fails. `m3-login-nav` on all three hosts with each daemon, by the unit and by the coordinating session. |
 
 ## What this ledger does not cover
 

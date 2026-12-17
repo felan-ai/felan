@@ -22,11 +22,12 @@ import * as v19 from './v19.mjs';
 import * as v21 from './v21.mjs';
 
 const later = kind => [v12a, v12b, v12c, v13, v19, v21].flatMap(group => group[kind] ?? []);
-const original = [...m1, ...k2, ...k3, ...k5, ...k7, ...k7b, ...startupLogin, ...mermaid, ...shortcuts, ...v8, liveRootHistory, ...later('original')];
+const loginNavigation = m3.find(scenario => scenario.id === 'm3-login-nav');
+const original = [...m1, ...k2, ...k3, ...k5, ...k7, ...k7b, ...startupLogin, ...mermaid, ...shortcuts, ...v8, liveRootHistory, loginNavigation, ...later('original')];
 export default original;
 
 export function scenariosForHost(kind) {
   if (kind === 'm1') return [...original, ...later('m1')];
   if (kind === 'k4') return [...original, ...k4, ...k6, ...later('k4')];
-  return [...original, ...k4, ...k6, ...later('k4'), ...m3, dependencyNavigation, ...later('full')];
+  return [...original, ...k4, ...k6, ...later('k4'), ...m3.filter(scenario => scenario !== loginNavigation), dependencyNavigation, ...later('full')];
 }

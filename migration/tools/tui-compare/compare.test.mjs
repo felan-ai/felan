@@ -4,7 +4,7 @@ import test from 'node:test';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compare, normalize } from './normalize.mjs';
+import { checkpointDifferences, compare, normalize } from './normalize.mjs';
 import { clientLaunch, hostConfig, roots, rustClientPath, tmp } from './fixture.mjs';
 import { tuiFixtureNames } from '../compare-slot.mjs';
 import { initialArguments, launchReady, validate } from './validate.mjs';
@@ -31,6 +31,62 @@ import m3 from './scenarios/m3.mjs';
 const a = { root: '/tmp/fixture-a', port: '55555', sessionId: '01234567-aaaa-7000-8000-0123456789ab' };
 const b = { root: '/tmp/fixture-b', port: '55556', sessionId: '89abcdef-bbbb-7000-8000-0123456789ab' };
 const match = (left, right) => compare(left, right, a, b).match;
+
+test('Ultra declaration is limited to its checkpoints and the Rust client on the Rust daemon', () => {
+  const scenario = m3.find(scenario => scenario.id === 'm3-login-nav');
+  const declaration = scenario.declaredDifferences;
+  assert.equal(declaration[0].name, 'ultra-setup-provider');
+  assert.match(declaration[0].reason, /I-041/);
+  assert.match(declaration[0].reason, /ADR-049/);
+  for (const kind of ['m1', 'k4', 'packaged']) {
+    assert.equal(scenariosForHost(kind).filter(item => item.id === scenario.id).length, 1);
+  }
+  for (const checkpoint of ['providers', 'provider-selection']) {
+    assert.deepEqual(checkpointDifferences(scenario, checkpoint, ['ts', 'rust'], ['ts', 'rust']), declaration);
+    assert.deepEqual(checkpointDifferences(scenario, checkpoint, ['ts', 'ts'], ['ts', 'rust']), []);
+    assert.deepEqual(checkpointDifferences(scenario, checkpoint, ['ts', 'rust'], ['ts', 'ts']), []);
+  }
+  for (const checkpoint of ['methods', 'radius-provider', 'filtered', 'back', 'cancelled']) {
+    assert.deepEqual(checkpointDifferences(scenario, checkpoint, ['ts', 'rust'], ['ts', 'rust']), []);
+  }
+});
+
+test('Ultra rule preserves viewport rows, bottom alignment, counters and colors', () => {
+  const declaredDifferences = m3.find(scenario => scenario.id === 'm3-login-nav').declaredDifferences;
+  const labels = ['Anthropic', 'GitHub Copilot', 'Google AI Ultra plan', 'Kimi For Coding', 'Meta', 'OpenAI', 'OpenAI Codex', 'OpenRouter', 'Radius'];
+  const screen = (ultra, selected = 1, visible = 8) => {
+    const rows = labels.filter(label => ultra || label !== 'Google AI Ultra plan').slice(0, visible)
+      .map((label, index) => `\x1b[${index + 1 === selected ? '32' : '37'}m${index + 1 === selected ? '→ ' : '  '}${label} • not configured\x1b[39m`);
+    const dialog = ['─'.repeat(120), '', ' Select provider to configure:', '', '>  ', ...rows,
+      `\x1b[90m  (${selected}/${ultra ? 10 : 9})\x1b[39m`, ' ↑↓ navigate · enter select · escape/ctrl+c cancel', '─'.repeat(120), ' footer'];
+    return [' Header', ...Array(40 - dialog.length - 1).fill(''), ...dialog].join('\n');
+  };
+  const declared = (left, right) => compare(left, right, a, b, { declaredDifferences });
+  for (const selected of [1, 2]) {
+    const left = screen(true, selected), right = screen(false, selected);
+    assert(!match(left, right));
+    assert.deepEqual(declared(left, right), { match: true, declaredDifferences });
+    assert(!declared(left, right.replace('Kimi For Coding', 'Changed provider')).match);
+    assert.equal(declared(left, right.replace('\x1b[37m  Kimi', '\x1b[31m  Kimi')).kind, 'sgr');
+    assert(!declared(left, right.replace('  Radius', '  Another provider')).match);
+    assert(!declared(left, right.replace('\x1b[37m  Radius', '\x1b[31m  Radius')).match);
+    assert(!declared(left, right.replace(`(${selected}/9)`, `(${selected}/8)`)).match);
+    assert(!declared(left, right.replace(' footer', ' changed footer')).match);
+    assert(!declared(left, right.replace(' Header', ' Changed header')).match);
+    assert(!declared(left.replace('Google AI Ultra plan', 'Other provider'), right).match);
+    assert(!declared(left.replace('\x1b[37m  Google', '\x1b[31m  Google'), right).match);
+    assert(!declared(left.replace('Select provider to configure:', 'Other list:'), right).match);
+    assert(!declared(left, screen(false, selected === 1 ? 2 : 1)).match);
+    assert(declared(screen(true, selected, 7), screen(false, selected, 6)).match);
+  }
+  for (const frame of [screen(true), screen(false)]) {
+    assert(match(frame, frame));
+    assert.equal(declared(frame, frame).kind, 'declared-difference');
+    assert.equal(declared(frame, frame).right, 'declared difference did not apply');
+  }
+  assert(!declared(screen(false), screen(true)).match);
+  assert(!compare(screen(true), screen(false), a, b, { declaredDifferences: [{ name: 'unknown', reason: 'Unknown rule' }] }).match);
+});
 
 test('working indicator rule compares all six frames without masking status, colors or other rows', () => {
   const frames = ['⠐◉ ', '⠈◉ ', ' ◉⠁', ' ◉⠂', ' ◉⠄', '⠠◉ '];
@@ -222,7 +278,7 @@ test('the catalog validates, including bounded waits, resize and second-client r
   const steps = [{ wait: { ms: 0 } }, { wait: { text: 'Ready', timeoutMs: 2000, onTimeout: 'observe' } }, { checkpoint: 'ready' }];
   validate([{ id: 'check', steps }]);
 });
-test('host selection adds M3 only on the packaged host', () => {
+test('host selection keeps login navigation shared and other M3 scenarios packaged', () => {
   assert.equal(hostConfig().kind, 'm1');
   assert.equal(hostConfig(new URL('../../../original/apps/felan/src/host.json', import.meta.url).pathname).kind, 'packaged');
   const dir = mkdtempSync(join(tmp, 'felan-tui-host-test-'));
@@ -235,7 +291,8 @@ test('host selection adds M3 only on the packaged host', () => {
     assert.deepEqual(scenariosForHost(hostConfig().kind).map(({ id }) => id),
       [...catalog.map(({ id }) => id), 'v13-session-tree-views', 'v13-mouse-input']);
     assert.deepEqual(k4Catalog, [...catalog, ...k4, ...k6]);
-    assert.deepEqual(packaged.map(({ id }) => id), [...k4Catalog, ...m3].map(({ id }) => id).concat('m3-dependencies-cancel', 'v12b-savings-navigation'));
+    assert.deepEqual(packaged.map(({ id }) => id), [...k4Catalog, ...m3.filter(scenario => scenario.id !== 'm3-login-nav')]
+      .map(({ id }) => id).concat('m3-dependencies-cancel', 'v12b-savings-navigation'));
     const checkpoints = (scenarios, id) => scenarios.find(scenario => scenario.id === id).steps.flatMap(step => step.checkpoint ? [step.checkpoint] : []);
     assert(checkpoints(packaged, 'k7b-dependencies-install').includes('installed'));
     assert.deepEqual(checkpoints(packaged, 'm3-dependencies-cancel'), ['first-launch', 'add-ons', 'wrap-up', 'wrap-down', 'closed']);

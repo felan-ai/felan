@@ -27,7 +27,7 @@ for pair in ts,ts ts,rust; do
 done
 ```
 
-`--host-config <path>` selects the host configuration copied into both fixtures. Paths are relative to the working directory. Without it, the runner uses `migration/session-cases/host.m1.json` and the original catalog. Both `migration/session-cases/tui/host.k4.json` and `original/apps/felan/src/host.json` enable the K4 and K6 scenarios and scripted session titles. Only `original/apps/felan/src/host.json` adds the M3 scenarios. The runner refuses a host config in the account's `.felan` directory.
+`--host-config <path>` selects the host configuration copied into both fixtures. Paths are relative to the working directory. Without it, the runner uses `migration/session-cases/host.m1.json` and the original catalog. Both `migration/session-cases/tui/host.k4.json` and `original/apps/felan/src/host.json` enable the K4 and K6 scenarios and scripted session titles. Only `original/apps/felan/src/host.json` adds the M3 scenarios, except `m3-login-nav`, which runs on every host. The runner refuses a host config in the account's `.felan` directory.
 
 `--list` prints the selected scenario IDs, one per line in catalog order. It reads the selected host config and validates any `--scenario` filters, but creates no directory or process and needs no client or daemon executable. Use the same `--host-config` and repeated `--scenario` options for a listing and its run.
 
@@ -106,6 +106,10 @@ The raw artifacts retain every value. The comparison changes only these values:
 | Fusion duration | Each answer and the comparison measure model request time. Two TypeScript runs reported 50 ms and 10 ms for the first answer. | Only the duration in the review's model metrics lines. The model, tokens, cost and answer stay visible. |
 
 Versions, costs, token counts, arbitrary dates, whitespace, errors and model prose are not noise. After comparing normalized text, the runner compares the SGR sequence and its character position on each line. It does not ignore colors on matching text.
+
+A scenario may declare `declaredDifferences` with a `name`, `reason` and `checkpoints`. The runner applies them only with `--clients ts,rust --pair ts,rust`. Each application prints its name and reason and appears in that checkpoint's JSON. A declaration that does not apply fails the checkpoint, including when both screens have the row or both omit it. The original-daemon pairing compares without declarations.
+
+`m3-login-nav` declares `ultra-setup-provider` at `providers` and `provider-selection`, under I-041 and ADR-049. Only the original's unselected `Google AI Ultra plan • not configured` row may be absent. The ten-provider count becomes nine. The eight-row viewport exposes exactly `Radius • not configured` in its place at the bottom, with the original's unselected provider color. The additional `radius-provider` checkpoint checks that provider on both clients without a rule. The comparison preserves the dialog's bottom anchor and compares all remaining text and SGR sequences. A changed provider, counter, color or surrounding screen still fails.
 
 ## Session tree and session files
 

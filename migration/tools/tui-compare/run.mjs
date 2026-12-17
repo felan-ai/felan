@@ -7,7 +7,7 @@ import { parseArgs, promisify } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { mcpFixture } from '../session-compare/mcp-fixture.mjs';
 import { webFixture } from '../session-compare/web-fixture.mjs';
-import { compare, strip } from './normalize.mjs';
+import { checkpointDifferences, compare, strip } from './normalize.mjs';
 import { fixture, hostConfig, reserve, roots, rustClientPath, safe, stage, tmp, walMode } from './fixture.mjs';
 import { initialArguments, launchReady, validate } from './validate.mjs';
 import { scenariosForHost } from './scenarios/catalog.mjs';
@@ -229,9 +229,13 @@ async function run(scenario, pair, clients, build, out, keep, binary, host) {
           writeFileSync(prefix + '.ansi', frame); writeFileSync(prefix + '.txt', strip(frame));
         }
         for (const s of sides) if (!s.sessionId) hasSession(s);
-        const options = { workingIndicatorFrame: scenario.workingIndicatorFrame === true };
+        const options = { workingIndicatorFrame: scenario.workingIndicatorFrame === true,
+          declaredDifferences: checkpointDifferences(scenario, action.checkpoint, pair, clients) };
         const entry = { checkpoint: action.checkpoint, ...compare(...frames, ...sides, options) };
         if (options.workingIndicatorFrame) entry.rules = ['working-indicator-frame'];
+        for (const item of entry.declaredDifferences ?? []) {
+          console.log(`declared difference applied (${action.checkpoint}): ${item.name}: ${item.reason}`);
+        }
         json(join(dir, action.checkpoint + '.json'), entry); result.checkpoints.push(entry);
       } else await both(sides, s => step(s, action));
     }
