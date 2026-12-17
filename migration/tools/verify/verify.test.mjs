@@ -57,6 +57,7 @@ test('daemon dependencies select only the Rust daemon comparison sides', async (
   assert(jobs.some(j => j.id === 'session-rust-m1'));
   assert(jobs.some(j => j.id === 'extra-k45-rust'));
   assert(jobs.some(j => j.id === 'cli-rust'));
+  assert(jobs.some(j => j.id === 'cli-ts-client-rust-daemon'));
   assert(jobs.some(j => j.id === 'acp-rust'));
   assert(jobs.some(j => j.id.startsWith('tmux-m1-own-')));
   assert(!jobs.some(j => j.daemon === 'ts'));
@@ -67,6 +68,7 @@ test('client crates and client-only dependencies select client comparisons on bo
     const { jobs } = await selected(`crates/${crate}/src/lib.rs`);
     for (const id of ['cli-ts', 'cli-rust', 'acp-ts', 'acp-rust', 'extra-restart-cli-ts-daemon', 'extra-restart-tui-rust-daemon', 'extra-acp-live-history-ts-client', 'extra-tui-history-root-ts-daemon', 'extra-tui-logs-own-daemon', 'extra-stale-client']) assert(jobs.some(j => j.id === id), `${crate}: ${id}`);
     assert(jobs.some(j => j.id.startsWith('tmux-m1-ts-')));
+    assert(!jobs.some(j => j.id === 'cli-ts-client-rust-daemon'), `${crate}: the original's client does not change with a client crate`);
     if (crate !== 'felan-cli') assert(!jobs.some(j => j.stage === 'session'));
   }
 });
@@ -143,7 +145,7 @@ test('inventory preserves the serial checks and shards only listed tmux scenario
   const jobs = await inventory();
   assert.equal(jobs.filter(j => j.stage === 'session').length, 28);
   assert.equal(jobs.filter(j => j.stage === 'extra').length, 54);
-  assert.equal(jobs.filter(j => j.stage === 'cli').length, 2);
+  assert.equal(jobs.filter(j => j.stage === 'cli').length, 3);
   assert.equal(jobs.filter(j => j.stage === 'acp').length, 2);
   assert.equal(jobs.filter(j => j.stage === 'tmux').length, 12);
   for (const name of ['m1', 'k4', 'packaged']) for (const mode of ['ts', 'own']) {
@@ -190,11 +192,11 @@ test('explicit stages override path selection and require verified binaries when
   const fast = selectJobs(jobs, { tier: 'fast', selection, changedTools: new Set(['verify']), requested: ['tools'] });
   assert(fast.some(j => j.testFile === 'migration/tools/verify/verify.test.mjs'));
   assert(fast.some(j => j.id === 'tools-live-process-rust'));
-  assert.equal(selectJobs(jobs, { tier: 'affected', selection, requested: ['cli'] }).length, 2);
+  assert.equal(selectJobs(jobs, { tier: 'affected', selection, requested: ['cli'] }).length, 3);
   const affected = selectJobs(jobs, { tier: 'affected', selection: selectAffected(['crates/daemon-core/src/lib.rs'], graph) });
   assert(affected.some(j => j.id === 'build'));
   const explicit = selectJobs(jobs, { tier: 'full', selection, requested: ['cli'] });
-  assert.equal(explicit.length, 2);
+  assert.equal(explicit.length, 3);
   assert(explicit.every(j => !j.deps.length && j.needsBinaries));
   assert(selectJobs(jobs, { tier: 'perf', selection }).every(j => j.stage === 'perf'));
 });

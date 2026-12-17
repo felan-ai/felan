@@ -8,9 +8,12 @@ The client and daemon launch with a private environment that denies managed depe
 
 Use Node `22.23.4` and the existing TypeScript `dist` directories. Run one command at a time from the worktree root. The runner requires macOS and `/usr/bin/sandbox-exec`. The terminal cases use the Xcode Python 3 interpreter and a 100 × 36 pseudo-terminal. The optional native daemon path uses Xcode Clang to build a temporary Unix socket tap. Do not install dependencies, rebuild TypeScript, or run these CLI arguments directly.
 
+Before a run, use `/bin/ps -axo pid,ppid,command` to check for another `cli-compare/run.mjs` process. Wait for it to finish. Export the comparison slot assigned to your unit, even though this runner still shares `/tmp/felan-cli-compare` across slots. A slot does not allow simultaneous CLI comparisons.
+
 ```sh
 node migration/tools/cli-compare/run.mjs record
 node migration/tools/cli-compare/run.mjs compare --client ts
+node migration/tools/cli-compare/run.mjs compare --client ts --daemon-cmd /absolute/path/to/felan-daemon
 node migration/tools/cli-compare/run.mjs compare --client-cmd /absolute/path/to/felan --daemon ts
 node migration/tools/cli-compare/run.mjs compare --client-cmd /absolute/path/to/felan --daemon-cmd /absolute/path/to/felan-daemon
 node --test migration/tools/cli-compare/compare.test.mjs
@@ -27,15 +30,16 @@ The runner prints the allowed normalization rules on every run. It replaces only
 The runner prints every case it skips and the reason, and counts matches against the cases it ran.
 
 - With a native daemon it skips the four cases that need an injected daemon state (`daemon-build-mismatch-text`, `daemon-build-mismatch-json`, `daemon-blocked-status`, `daemon-blocked-stop`). The fixture injects those states into the TypeScript daemon through its module loader.
+- With a native daemon it skips `tui-extension-local`. That case starts a session with a JavaScript extension, which the native daemon does not load. `migration/INCOMPATIBILITIES.md` lists it as I-002.
 - With a client executable it skips `update-linked-install`. A native binary is not an npm package linked from a checkout, so it names none. `migration/INCOMPATIBILITIES.md` lists it as I-044.
 - With a client executable it skips `config-resumed-session`. The recording shows a defect of the TypeScript client: it exits with code 13 and an unsettled-await warning after `config.set` and never sends the prompt. `migration/INCOMPATIBILITIES.md` lists it as I-027.
 - With a native daemon it applies the declared difference `streaming-usage` to JSON mode output on both sides, as the session comparison does (ADR-022, I-001), and prints that it did.
 
-## Isolation and launch
+## The TypeScript client on the native daemon in the verification
 
-The runner reserves `/tmp/felan-cli-compare` by creating a private directory. It refuses to run if that path already exists. Every trial gets its own HOME, agent directory, working directory, and explicit `--daemon-runtime` when the command can contact a daemon. The sandbox only allows the current fixture Unix socket and the one TCP port of its loopback provider. It denies writes outside the fixture and access to the actual Felan state and coordinator. It does not copy installed credentials. The TypeScript fixture runs the original built client and daemon with a Node loader that redirects the account coordinator, rejects non-fixture targets, and records the isolated daemon's incoming frames. It does not modify the built files. The loader suppresses real Chrome discovery, OS credential storage and application opening.
+`migration/tools/verify/run.mjs` runs this pairing as the job `cli-ts-client-rust-daemon` of the stage `cli`, with the lock that keeps command-line comparisons apart. With the current catalog it ends with `155/155 cases matched, 5 skipped.` The five skips are the ones of every pairing with a native daemon. The tier `affected` selects the job when `felan-daemon` or one of its dependencies changes, or the comparison or its cases, and not for a change of a client crate.
 
-The client starts its daemon through its normal launch path. For a different daemon executable, the TypeScript loader resolves the daemon entry point to `daemon-wrapper.mjs`. A Rust client uses `FELAN_DAEMON_COMMAND` instead. When set on an explicitly isolated launch, execute that absolute path with the standard daemon arguments: serialized isolated target, optional `--host-config PATH` and `--replace IDENTITY`, and `--foreground` for a foreground launch. Leave descriptor 3 open for detached readiness. The wrapper computes the provider and config digests for a native daemon. It captures reads from the isolated IPC listener and leaves the wire and the client unchanged. This variable must not redirect production launches.
+If the wrapper cannot resolve the host composition, it still starts the native daemon with the original arguments and without adding digests. The daemon then reports its normal public startup error and writes its private diagnostics. The wrapper must not replace that error with the resolver's stack. The tool test checks missing and malformed host files, and checks that a valid host still receives both digests. The catalog case `daemon-foreground-invalid-host` compares the actual public error against the TypeScript recording.
 
 At the end of a case, the runner sends `SIGKILL` once per fixture process group. The wrapper and daemon can share a group. On macOS a second signal can return `EPERM` while the first signal is still causing that group to exit. If a signal fails and the group still has a member that has not exited, the runner reports the group's members and fails the case.
 

@@ -5,7 +5,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { attached, originalCases } from './catalog.mjs';
-import { assertFixture, fixture, killFixtureGroups, reserve, root, sandbox, start, tmp } from './isolation.mjs';
+import { assertFixture, fixture, killFixtureGroups, reserve, root, sandbox, start, tmp, wrapper } from './isolation.mjs';
 import { readTap } from './native-tap.mjs';
 import { differences, normalize } from './normalize.mjs';
 
@@ -113,6 +113,37 @@ test('fixture cleanup propagates a group signal error without retrying', () => {
     throw failure;
   }), error => error === failure);
   assert.equal(attempts, 1);
+});
+
+test('the native wrapper leaves host failures to the daemon and supplies digests only after resolution', {
+  skip: process.platform !== 'darwin', timeout: 25000,
+}, async t => {
+  const release = reserve();
+  t.after(release);
+  const validHost = readFileSync(new URL('../../session-cases/host.m1.json', import.meta.url), 'utf8');
+  for (const [index, host] of [undefined, '{', validHost].entries()) {
+    const f = fixture(index + 1);
+    const backend = join(f.path, 'bin', 'native-probe');
+    writeFileSync(backend, '#!/bin/sh\nprintf \'%s\\n\' "$@"\nexit 19\n', { mode: 0o700 });
+    f.environment.FELAN_CLI_COMPARE_BACKEND = backend;
+    const config = join(f.work, 'host.json');
+    if (host !== undefined) writeFileSync(config, host);
+    const args = [JSON.stringify(f.target), '--host-config', config, '--foreground'];
+    const { child, done } = start(f, sandbox(f), process.execPath, [wrapper, ...args]);
+    t.after(() => { if (child.exitCode === null && child.signalCode === null) process.kill(-child.pid, 'SIGKILL'); });
+    const result = await done;
+    assert.equal(result.code, 19, result.stderr);
+    assert.equal(result.stderr, '');
+    const received = result.stdout.trimEnd().split('\n');
+    assert.deepEqual(received.slice(0, args.length), args);
+    if (host === validHost) {
+      assert.equal(received.length, args.length + 4);
+      assert.equal(received[args.length], '--provider-digest');
+      assert.match(received[args.length + 1], /^[a-f0-9]{64}$/u);
+      assert.equal(received[args.length + 2], '--config-digest');
+      assert.match(received[args.length + 3], /^[a-f0-9]{64}$/u);
+    } else assert.deepEqual(received, args);
+  }
 });
 
 test('the sandbox permits only its fixture socket, one TCP port, and fixture writes', { skip: process.platform !== 'darwin' }, async t => {

@@ -124,7 +124,7 @@ export function matchesSelection(job, selection) {
   if (job.stage === 'session' && selection.hosts.has(job.host)) return true;
   if (job.stage === 'extra' && selection.runners.has(job.runner)) return true;
   if (selection.daemon && job.daemon === 'rust' && ['session', 'extra', 'cli', 'acp', 'tmux'].includes(job.stage)) return true;
-  return selection.client && (['cli', 'acp', 'tmux'].includes(job.stage) || (job.stage === 'extra' && ['restart-cli', 'restart-tui', 'acp-live-history', 'tui-history', 'tui-logs', 'stale-client'].includes(job.runner)));
+  return selection.client && job.client !== 'ts' && (['cli', 'acp', 'tmux'].includes(job.stage) || (job.stage === 'extra' && ['restart-cli', 'restart-tui', 'acp-live-history', 'tui-history', 'tui-logs', 'stale-client'].includes(job.runner)));
 }
 
 export function selectJobs(inventory, { tier, selection, changedTools = new Set(), requested } = {}) {
@@ -259,6 +259,8 @@ export async function createJobs({ out, identity, tests = discoverTests(), graph
   add('tls-probe-build', 'extra', cargo(['/opt/homebrew/bin/cargo', 'build', '--locked', '-p', 'felan-tls', '--features', 'websocket', '--example', 'tls-probe']), { locks: ['cargo'] }).steps[0].log = 'tls-probe-build.log';
   add('extra-tls-probe', 'extra', command(['packaging/tls.sh', join(cargoEnv.CARGO_TARGET_DIR, 'debug/examples/tls-probe'), 'native']), { deps: ['tls-probe-build'], slot: true, runner: 'tls-probe', parse: 'last' });
   for (const stage of ['cli', 'acp']) for (const side of ['ts', 'rust']) add(`${stage}-${side}`, stage, [`migration/tools/${stage}-compare/run.mjs`, 'compare', '--client-cmd', C, ...(side === 'ts' ? ['--daemon', 'ts'] : ['--daemon-cmd', D])], { deps: ['build'], needsBinaries: true, locks: [stage], comparison: true, daemon: side, parse: 'last', estimate: 45 });
+  // The original's client on the Rust daemon, which is what a user has who updates the daemon first.
+  add('cli-ts-client-rust-daemon', 'cli', ['migration/tools/cli-compare/run.mjs', 'compare', '--client', 'ts', '--daemon-cmd', D], { deps: ['build'], needsBinaries: true, locks: ['cli'], comparison: true, daemon: 'rust', client: 'ts', parse: 'last', estimate: 110 });
   if (tmux) for (const catalog of ['m1', 'k4', 'packaged']) {
     const hostArgs = catalog === 'm1' ? [] : ['--host-config', catalog === 'k4' ? 'migration/session-cases/tui/host.k4.json' : 'original/apps/felan/src/host.json'];
     const ids = await listScenarios(hostArgs);

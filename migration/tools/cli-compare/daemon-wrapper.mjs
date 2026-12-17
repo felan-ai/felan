@@ -16,10 +16,14 @@ const foreground = args.includes('--foreground');
 const hostIndex = args.indexOf('--host-config');
 const host = hostIndex < 0 ? undefined : args[hostIndex + 1];
 if (!ts) {
-  const { providerDigest, configDigest } = await resolveClientHostComposition(target, host);
-  assert.match(providerDigest, /^[a-f0-9]{64}$/u);
-  assert.match(configDigest, /^[a-f0-9]{64}$/u);
-  args.push('--provider-digest', providerDigest, '--config-digest', configDigest);
+  // The daemon must report host failures itself, with its normal public error and private diagnostics.
+  const composition = await resolveClientHostComposition(target, host).catch(() => undefined);
+  if (composition) {
+    const { providerDigest, configDigest } = composition;
+    assert.match(providerDigest, /^[a-f0-9]{64}$/u);
+    assert.match(configDigest, /^[a-f0-9]{64}$/u);
+    args.push('--provider-digest', providerDigest, '--config-digest', configDigest);
+  }
 }
 const env = fixtureEnvironment(process.env, 'NODE_OPTIONS', 'FELAN_CLI_COMPARE_RUNTIME', 'FELAN_CLI_COMPARE_BACKEND',
   'FELAN_CLI_COMPARE_BLOCKED', 'FELAN_CLI_COMPARE_DAEMON_VERSION');

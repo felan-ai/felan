@@ -10,14 +10,14 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 178 |
 | Bugs of the TypeScript original | 20 |
-| Defects of comparison tools, fixtures and recordings | 86 |
+| Defects of comparison tools, fixtures and recordings | 87 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
 | Crate or tool | Rust port | TypeScript original | Tools, fixtures and recordings |
 | --- | ---: | ---: | ---: |
 | `acp-compare` | 0 | 0 | 2 |
-| `cli-compare` | 0 | 0 | 5 |
+| `cli-compare` | 0 | 0 | 6 |
 | `client-perf` | 0 | 0 | 3 |
 | `felan-auth` | 1 | 0 | 0 |
 | `felan-catalog` | 2 | 0 | 0 |
@@ -3197,6 +3197,17 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | The scenario waited for the child's last text and for the steering message. The original can draw that text before the child's completed state arrives. |
 | Fix | In the commit of this entry: the scenario also waits for the header `Viewing general · ... · completed ·`. |
 | Held by | The scenario itself: 6 of 6 by the unit and 4 of 4 by the coordinating session, on both daemons. |
+
+### C-087 The daemon wrapper of the command-line comparison died where the daemon should report
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, when the original's client was run against the Rust daemon by hand: `daemon-foreground-invalid-host` printed a stack where the original prints `Felan daemon could not start. Inspect its private runtime diagnostics.` Fixed on 2026-12-17 by the unit K61. |
+| Where | `migration/tools/cli-compare/daemon-wrapper.mjs` |
+| Symptom | The case failed at `stderr:1:1` in that pairing only, and looked like a difference of the Rust daemon. Both daemons print the sentence when they are started directly. |
+| Cause | The original's client does not pass the two digests that a native daemon takes, so the wrapper resolves the host configuration itself to add them. For an invalid host configuration the resolver threw, and the wrapper ended before it started the daemon. |
+| Fix | In the commit of this entry: when the composition cannot be resolved, the wrapper starts the daemon with the arguments it was given, and the daemon reports the failure. |
+| Held by | A test of the tool with a missing, a malformed and a valid host file, and the job `cli-ts-client-rust-daemon` of the verification, which runs the pairing: 155 of 155 cases, 5 skipped. |
 
 ## What this ledger does not cover
 

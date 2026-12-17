@@ -57,7 +57,7 @@ node migration/tools/verify/run.mjs full --stages tools,cli --out /tmp/felan-ver
 | Tracked home-directory or machine names | `home-directory-count` |
 | Fourteen session hosts on each daemon | `session-<side>-<host>`, with the original log names |
 | Every standalone extra runner | `extra-<name>`, with the original log names. `tls-probe-build` precedes `extra-tls-probe` |
-| CLI and ACP on each daemon | `cli-ts`, `cli-rust`, `acp-ts`, `acp-rust`, with the original log names |
+| CLI and ACP on each daemon | `cli-ts`, `cli-rust`, `acp-ts`, `acp-rust`, with the original log names, and `cli-ts-client-rust-daemon`, the original's client on the Rust daemon |
 | Three tmux catalogs on each daemon mode | `tmux-<catalog>-<mode>-<shard>`. Each catalog's `--list` output supplies disjoint `--scenario` lists |
 | Package build, links, pack, install and local check | `package`, with `package.log` and all five original package log names |
 | `migration/tools/linux-check/run.sh all` | `linux`, with `linux.log` |
