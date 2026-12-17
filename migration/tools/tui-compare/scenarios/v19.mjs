@@ -14,10 +14,30 @@ export const full = [];
 export default original;
 
 const exec = promisify(execFile);
-const names = ['empty-editor', 'draft', 'ordinary-dialog'];
+export const names = ['empty-editor', 'draft', 'ordinary-dialog', 'exit-while-waiting'];
 const waiting = 'The daemon now runs the installed build.';
 const draft = 'Keep this unsent migration draft.';
 const transcript = 'It was blue.';
+
+export function patchProviderIdentity(bytes) {
+  const identity = Buffer.from('felan-daemon-bin/platform/v1');
+  const replacement = Buffer.from('felan-daemon-bin/platform/v0');
+  let count = 0, offset = 0;
+  while ((offset = bytes.indexOf(identity, offset)) >= 0) {
+    replacement.copy(bytes, offset);
+    offset += identity.length;
+    count++;
+  }
+  assert(count > 0, 'No packaged provider identity found. Supply --client-old instead.');
+  return count;
+}
+
+export function hasInstalledImage(listing, path, inode) {
+  return listing.split('\nf').some(entry => {
+    const fields = entry.split('\n');
+    return fields.includes(`i${inode}`) && fields.includes(`n${path}`);
+  });
+}
 
 function replaceFile(path, contents) {
   const temporary = `${path}.replacement`;
@@ -138,23 +158,16 @@ async function capture(name, binary, installedBinary, tools, patchOld = false) {
       const after = await probe(next);
       installedBuild = after;
       if (patchOld) {
-        const match = /^(\d+\.\d+\.)([1-9]\d*)$/u.exec(after.daemonVersion);
-        assert(match, 'Automatic old build needs a stable daemon version with a positive patch number. Otherwise supply --client-old.');
-        const previous = `${match[1]}${Number(match[2]) - 1}`;
-        assert.equal(previous.length, after.daemonVersion.length, 'Version width changed. Supply --client-old instead.');
-        const bytes = readFileSync(build.rustClient), needle = Buffer.from(after.daemonVersion);
-        let count = 0, offset = 0;
-        while ((offset = bytes.indexOf(needle, offset)) >= 0) {
-          bytes.write(previous, offset, needle.length, 'utf8');
-          offset += needle.length; count++;
-        }
-        assert(count > 0, 'No embedded daemon version found. Supply --client-old instead.');
+        const bytes = readFileSync(build.rustClient);
+        const count = patchProviderIdentity(bytes);
         // stage can hard-link the executable. Replace its inode before changing its signature or bytes.
         replaceFile(build.rustClient, bytes);
         await exec('/usr/bin/codesign', ['--force', '--sign', '-', build.rustClient]);
         const patched = await probe(build.rustClient);
-        assert.equal(patched.daemonVersion, previous, 'The fixture patch did not change the reported daemon version');
-        console.log(`PATCHED scratch old client ${after.daemonVersion} to ${previous}: ${count} same-length byte replacements`);
+        assert.equal(patched.daemonVersion, after.daemonVersion, 'The fixture patch changed the daemon version');
+        assert.notEqual(patched.composition.providerDigest, after.composition.providerDigest,
+          'The fixture patch did not change the reported provider digest');
+        console.log(`PATCHED scratch old client provider identity: ${count} same-length byte replacements`);
       }
       const before = await probe(build.rustClient);
       oldBuild = before;
@@ -214,7 +227,8 @@ registerHooks({ load(url, context, next) {
     const initialSnapshot = accepted(initial, 'attach').result.snapshot;
     const identityFields = build => [build.daemonVersion, build.composition?.managerPackage, build.composition?.managerVersion, build.composition?.providerDigest];
     if (binary) assert.deepEqual(identityFields(accepted(initial, 'hello').result), identityFields(oldBuild), 'Initial daemon does not run the old fixture build');
-    if (name === 'draft') { await type(draft); await see(draft); }
+    const hasDraft = name === 'draft' || name === 'exit-while-waiting';
+    if (hasDraft) { await type(draft); await see(draft); }
     if (name === 'ordinary-dialog') { await type('/settings'); await keys('Enter'); await see('Ask User display'); }
     const inode = lstatSync(binary ? build.rustClient : join(build.directory, 'apps/felan/package.json')).ino;
     if (binary) renameSync(join(build.directory, 'client', 'next-felan'), build.rustClient);
@@ -238,25 +252,53 @@ registerHooks({ load(url, context, next) {
     if (binary) assert.deepEqual(identityFields(accepted(reconnected, 'hello').result), identityFields(installedBuild), 'Running daemon differs from the installed executable probe');
     let notice = null, keptDraft = null, dialog = null;
     if (name !== 'empty-editor') {
-      const contents = await see(name === 'draft' ? waiting : 'Ask User display');
+      const contents = await see(hasDraft ? waiting : 'Ask User display');
       // An overlay can cover the warning in the transcript. The open dialog itself must remain visible.
-      if (name === 'draft') notice = contents.split('\n').find(line => line.includes(waiting)).trim();
+      if (hasDraft) notice = contents.split('\n').find(line => line.includes(waiting)).trim();
       const reconnects = gate.connections.filter(upgraded).length;
       const deadline = performance.now() + 1300;
       do {
         const held = await screen();
         assert.equal(gate.connections.filter(upgraded).length, reconnects, 'Client relaunched before the editor or dialog was cleared');
-        if (name === 'draft') assert(held.includes(draft), 'The draft was lost');
+        if (hasDraft) assert(held.includes(draft), 'The draft was lost');
         else assert(held.includes('Ask User display'), 'The ordinary dialog closed during reconnect');
         await delay(75);
       } while (performance.now() < deadline);
-      if (name === 'draft') {
+      if (hasDraft) {
         keptDraft = contents.split('\n').find(line => line.includes(draft)).trim();
-        await keys('C-a', 'C-k');
+        if (name !== 'exit-while-waiting') await keys('C-a', 'C-k');
       } else {
         dialog = contents.split('\n').find(line => line.includes('Ask User display')).trim();
         await keys('Escape');
       }
+    }
+    if (name === 'exit-while-waiting') {
+      const reconnects = gate.connections.filter(upgraded).length;
+      const serverPid = Number((await mux('display-message', '-p', '#{pid}')).trim());
+      await keys('C-c', 'C-c');
+      await poll(async () => (await mux('display-message', '-p', '-t', pane, '#{pane_dead}')).trim() === '1',
+        'The stale client did not exit on the user keypresses');
+      const daemonListing = (await exec('/bin/ps', ['-axww', '-o', 'pid=,command='])).stdout;
+      const daemonProcesses = daemonListing.split('\n').flatMap(line => {
+        const match = /^\s*(\d+)\s+(.*)$/u.exec(line);
+        return match && match[2].includes(side.rt)
+          && (match[2].includes(' --internal-daemon ') || match[2].includes('/daemon-host.js ')) ? [Number(match[1])] : [];
+      });
+      assert.equal(daemonProcesses.length, 1, 'Expected one installed daemon process');
+      const remaining = () => processes().then(pids => pids.filter(pid => pid !== serverPid && !daemonProcesses.includes(pid)));
+      await poll(async () => (await remaining()).length === 0, 'The exited client left a child process');
+      const deadline = performance.now() + 1300;
+      do {
+        assert.equal(gate.connections.filter(upgraded).length, reconnects, 'The retry relaunched an exited client');
+        assert.deepEqual(await remaining(), [], 'The exited client left a process behind');
+        await delay(75);
+      } while (performance.now() < deadline);
+      const status = await daemonHello(endpoint, helloRequest);
+      assert.equal(status.identity.instanceId, newIdentity.instanceId, 'The client exit stopped or replaced the daemon');
+      side.model.verify();
+      return { notice, keptDraft, dialog, exitedByUser: true, clientProcesses: 0,
+        retryConnections: gate.connections.filter(upgraded).length - reconnects,
+        daemonUnchanged: true, modelRequests: side.requests.length };
     }
     const resumed = await poll(() => {
       const clients = gate.connections.filter(upgraded);
@@ -279,6 +321,12 @@ registerHooks({ load(url, context, next) {
         && match[2].includes('--session insights-blue') ? [Number(match[1])] : [];
     });
     assert.equal(clients.length, 1, 'Expected one resumed installed client process');
+    if (binary) {
+      const images = (await exec('/usr/sbin/lsof', ['-a', '-p', String(clients[0]), '-d', 'txt', '-Ffin'])).stdout;
+      const inode = lstatSync(build.rustClient).ino;
+      assert(hasInstalledImage(images, build.rustClient, inode),
+        `The resumed process is not running the installed executable inode ${inode} at ${build.rustClient}: ${images}`);
+    }
     const environment = (await exec('/bin/ps', ['eww', '-p', String(clients[0]), '-o', 'command='])).stdout;
     const replacingIdentityPassed = /(?:^|\s)FELAN_RESTART_DAEMON=/u.test(environment);
     assert.equal(replacingIdentityPassed, false, 'Client-only relaunch passed FELAN_RESTART_DAEMON');
@@ -313,13 +361,13 @@ export async function main(args = process.argv.slice(2)) {
     'original-only': { type: 'boolean' }, help: { type: 'boolean' },
   } });
   if (values.help) {
-    console.log('FELAN_COMPARE_SLOT=7 node migration/tools/tui-compare/scenarios/v19.mjs --client-new /tmp/felan-rust-target/v19a/release/felan [--client-old /tmp/old/felan] [--scenario empty-editor|draft|ordinary-dialog]');
-    console.log('Without --client-old, the runner patches a scratch executable to the previous same-width daemon patch version and signs that copy ad hoc. It verifies both identities through the installed-build probe.');
+    console.log('FELAN_COMPARE_SLOT=7 node migration/tools/tui-compare/scenarios/v19.mjs --client-new /tmp/felan-rust-target/v19b/release/felan [--client-old /tmp/old/felan] [--scenario empty-editor|draft|ordinary-dialog|exit-while-waiting]');
+    console.log('Without --client-old, the runner patches a packaged provider identity in a scratch executable at the same byte length and signs that copy ad hoc. It verifies both identities through the installed-build probe.');
     console.log('Use --original-only to check the original twice. References stay in memory. Requires Node 22, macOS, tmux and clang. No recordings are written.');
     return;
   }
   process.env.FELAN_COMPARE_SLOT ??= '7';
-  assert.equal(process.env.FELAN_COMPARE_SLOT, '7', 'This runner owns comparison slot 7');
+  assert.match(process.env.FELAN_COMPARE_SLOT, /^[1-9]$/u, 'This runner needs a comparison slot from 1 to 9');
   assert.equal(process.versions.node.split('.')[0], '22', 'Use Node 22');
   assert.equal(process.platform, 'darwin', 'This runner requires the macOS sandbox');
   const selected = values.scenario ?? names;

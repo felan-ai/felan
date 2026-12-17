@@ -99,7 +99,7 @@ export function selectAffected(paths, graph) {
     if (tool) {
       selection.tools.add(tool);
       if (tool === 'session-compare') { selection.stages.add('session'); selection.stages.add('extra'); }
-      if (tool === 'tui-compare') { selection.stages.add('tmux'); ['restart-tui', 'tui-history', 'tui-logs'].forEach(r => selection.runners.add(r)); }
+      if (tool === 'tui-compare') { selection.stages.add('tmux'); ['restart-tui', 'tui-history', 'tui-logs', 'stale-client'].forEach(r => selection.runners.add(r)); }
       if (tool === 'cli-compare') { selection.stages.add('cli'); selection.runners.add('restart-cli'); }
       if (tool === 'acp-compare') { selection.stages.add('acp'); selection.runners.add('acp-live-history'); }
       if (tool === 'linux-check') selection.stages.add('linux');
@@ -124,7 +124,7 @@ export function matchesSelection(job, selection) {
   if (job.stage === 'session' && selection.hosts.has(job.host)) return true;
   if (job.stage === 'extra' && selection.runners.has(job.runner)) return true;
   if (selection.daemon && job.daemon === 'rust' && ['session', 'extra', 'cli', 'acp', 'tmux'].includes(job.stage)) return true;
-  return selection.client && (['cli', 'acp', 'tmux'].includes(job.stage) || (job.stage === 'extra' && ['restart-cli', 'restart-tui', 'acp-live-history', 'tui-history', 'tui-logs'].includes(job.runner)));
+  return selection.client && (['cli', 'acp', 'tmux'].includes(job.stage) || (job.stage === 'extra' && ['restart-cli', 'restart-tui', 'acp-live-history', 'tui-history', 'tui-logs', 'stale-client'].includes(job.runner)));
 }
 
 export function selectJobs(inventory, { tier, selection, changedTools = new Set(), requested } = {}) {
@@ -254,6 +254,8 @@ export async function createJobs({ out, identity, tests = discoverTests(), graph
   }
   extra('acp-live-history-ts-client', 'acp-live-history', ['migration/acp-cases/live-history/run.mjs', 'compare', 'ts', D], 'rust');
   extra('pf3i-rust-4-threads', 'pf3i', ['migration/session-cases/pf3i/record.mjs', 'compare', D, '4'], 'rust');
+  // The runner takes the original's client and daemon as the reference itself, so there is one job and not one for each daemon.
+  extra('stale-client', 'stale-client', ['migration/tools/tui-compare/scenarios/v19.mjs', '--client-new', C], 'rust', { estimate: 150 });
   add('tls-probe-build', 'extra', cargo(['/opt/homebrew/bin/cargo', 'build', '--locked', '-p', 'felan-tls', '--features', 'websocket', '--example', 'tls-probe']), { locks: ['cargo'] }).steps[0].log = 'tls-probe-build.log';
   add('extra-tls-probe', 'extra', command(['packaging/tls.sh', join(cargoEnv.CARGO_TARGET_DIR, 'debug/examples/tls-probe'), 'native']), { deps: ['tls-probe-build'], slot: true, runner: 'tls-probe', parse: 'last' });
   for (const stage of ['cli', 'acp']) for (const side of ['ts', 'rust']) add(`${stage}-${side}`, stage, [`migration/tools/${stage}-compare/run.mjs`, 'compare', '--client-cmd', C, ...(side === 'ts' ? ['--daemon', 'ts'] : ['--daemon-cmd', D])], { deps: ['build'], needsBinaries: true, locks: [stage], comparison: true, daemon: side, parse: 'last', estimate: 45 });

@@ -65,7 +65,7 @@ test('daemon dependencies select only the Rust daemon comparison sides', async (
 test('client crates and client-only dependencies select client comparisons on both daemons', async () => {
   for (const crate of ['felan-tui', 'felan-client', 'felan-acp', 'felan-cli', 'client-only']) {
     const { jobs } = await selected(`crates/${crate}/src/lib.rs`);
-    for (const id of ['cli-ts', 'cli-rust', 'acp-ts', 'acp-rust', 'extra-restart-cli-ts-daemon', 'extra-restart-tui-rust-daemon', 'extra-acp-live-history-ts-client', 'extra-tui-history-root-ts-daemon', 'extra-tui-logs-own-daemon']) assert(jobs.some(j => j.id === id), `${crate}: ${id}`);
+    for (const id of ['cli-ts', 'cli-rust', 'acp-ts', 'acp-rust', 'extra-restart-cli-ts-daemon', 'extra-restart-tui-rust-daemon', 'extra-acp-live-history-ts-client', 'extra-tui-history-root-ts-daemon', 'extra-tui-logs-own-daemon', 'extra-stale-client']) assert(jobs.some(j => j.id === id), `${crate}: ${id}`);
     assert(jobs.some(j => j.id.startsWith('tmux-m1-ts-')));
     if (crate !== 'felan-cli') assert(!jobs.some(j => j.stage === 'session'));
   }
@@ -142,7 +142,7 @@ test('daemon case runners and other tools have narrow selections', async () => {
 test('inventory preserves the serial checks and shards only listed tmux scenarios', async () => {
   const jobs = await inventory();
   assert.equal(jobs.filter(j => j.stage === 'session').length, 28);
-  assert.equal(jobs.filter(j => j.stage === 'extra').length, 53);
+  assert.equal(jobs.filter(j => j.stage === 'extra').length, 54);
   assert.equal(jobs.filter(j => j.stage === 'cli').length, 2);
   assert.equal(jobs.filter(j => j.stage === 'acp').length, 2);
   assert.equal(jobs.filter(j => j.stage === 'tmux').length, 12);

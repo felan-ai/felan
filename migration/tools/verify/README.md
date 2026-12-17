@@ -94,7 +94,7 @@ In this table, `C` is `<out>/felan`, `D` is `<out>/felan-daemon`, and `side` is 
 | `pf3i-ts`, `pf3i-rust`, `pf3i-rust-4-threads` | `migration/session-cases/pf3i/record.mjs compare ts`, `compare D 1`, or `compare D 4` |
 | `tls-probe` | `packaging/tls.sh <cargo-target>/debug/examples/tls-probe native`, without `node` |
 
-The separate `tls-probe-build` job runs `/opt/homebrew/bin/cargo build --locked -p felan-tls --features websocket --example tls-probe` at niceness 10. The full job list has 28 session jobs and 53 extra-stage jobs, including this build. At shard size 30, catalogs of 54, 81 and 108 scenarios produce 18 tmux jobs across both daemon modes. The tools glob still determines its own job count.
+The separate `tls-probe-build` job runs `/opt/homebrew/bin/cargo build --locked -p felan-tls --features websocket --example tls-probe` at niceness 10. The full job list has 28 session jobs and 54 extra-stage jobs, including this build. At shard size 30, catalogs of 54, 81 and 108 scenarios produce 18 tmux jobs across both daemon modes. The tools glob still determines its own job count.
 
 ## Affected comparisons
 

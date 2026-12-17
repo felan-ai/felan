@@ -145,6 +145,24 @@ The `compact-branch` case selects `Summarize` in `/tree`, then reopens the tree 
 
 `process-control` starts a PTY, opens its output in `/processes`, sends stdin with the document action, reads it back and stops the job. `restart-slow` confirms a restart during a gated reply. `restart-question` uses a second TUI to confirm restart while the first shows the question. Both restart cases launch a new client with `--continue` after the restart notice. `idle-eviction` leaves the original session with `/new` and waits for its control row to become evicted before reopening it through `/sessions`.
 
+### Restart a stale client
+
+`scenarios/v19.mjs` compares `empty-editor`, `draft`, `ordinary-dialog` and `exit-while-waiting`. Each scenario records the original twice in memory, then compares the Rust client on its own daemon. It checks the notice, the kept draft, the open settings dialog and the transcript after resuming the same session and cwd. The exit case presses Ctrl+C twice while a draft delays restart, then checks that no client or child remains and no retry connects across another timer interval. The daemon must stay up. The resumed Rust process must map the installed executable's inode, and a client-only restart must not pass `FELAN_RESTART_DAEMON` or send daemon lifecycle controls. These are selected screen lines and lifecycle assertions, not a whole-screen comparison.
+
+Run from the repository root with Node 22.23.4, macOS, tmux, clang, codesign and lsof. The runner needs a comparison slot from 1 to 9 and takes slot 7 when none is set. It uses isolated offline fixtures and removes their processes and directories. No persistent recordings are written. Use `--original-only` to record and check the original twice without Rust, or repeat `--scenario` to select cases.
+
+```sh
+export CARGO_TARGET_DIR=/tmp/felan-rust-target/v19b CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+export CARGO_NET_OFFLINE=true CARGO=/opt/homebrew/bin/cargo FELAN_COMPARE_SLOT=7
+nice -n 10 /opt/homebrew/bin/cargo build --locked --release -p felan-cli
+node --test migration/tools/tui-compare/v19.test.mjs
+node migration/tools/tui-compare/scenarios/v19.mjs --client-new "$CARGO_TARGET_DIR/release/felan"
+```
+
+The runner copies the installed executable and changes the packaged identity `felan-daemon-bin/platform/v1` to `felan-daemon-bin/platform/v0` at the same byte length in the old scratch copy. It replaces the inode before editing because staging may hard-link the input, then signs the copy ad hoc. Both executables must answer `--internal-client-build`, and the patched copy must report a different provider digest without changing the daemon version. It must also start the old daemon and terminal client. No shipped option or environment variable changes build metadata. Use `--client-old /absolute/path/to/felan` if a future binary no longer contains that data. No second source build or cache is needed for the current executable.
+
+The verification runs it as the job `extra-stale-client` of the stage `extra`, in whichever slot the scheduler gives it, after the release build. It needs no cargo lock and no fixed TCP port, prints `PASS 4 scenarios, 8 original runs, 4 Rust runs. No recordings written.` as its last line, and takes 130 to 210 seconds.
+
 ## Subagents and Fusion
 
 `k6-subagent-complete` spawns a worker through `Agent`, checks the rail and Alt+A navigator, then checks the parent's completion notice and the child's transcript. `k6-subagent-steer` enters a message in the navigator and checks that it reaches the child's transcript. `k6-subagent-cancel` stops the child with `x` and checks the notice in the parent. `k6-parent-cancel` presses Escape during the parent's reply. The worker stays active and delivers its result when released.

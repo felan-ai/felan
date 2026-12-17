@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 178 |
 | Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 84 |
+| Defects of comparison tools, fixtures and recordings | 85 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -59,7 +59,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `perf-compare` | 0 | 0 | 7 |
 | `session-compare` | 0 | 0 | 32 |
 | `store-copy` | 0 | 0 | 3 |
-| `tui-compare` | 0 | 0 | 14 |
+| `tui-compare` | 0 | 0 | 15 |
 | `windows-check` | 0 | 0 | 1 |
 
 ## Defects of the Rust port
@@ -3164,6 +3164,17 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | macOS examines a new executable at its first start, one after the other for the whole machine. A daemon gives the probe of a tool five seconds and remembers a tool that did not answer. |
 | Fix | `490d67a6`: a stand-in that only prints its version runs once when the fixture writes it. A stand-in with a script is not run, because it may count or record its calls. |
 | Held by | `k8-rtk-ansi` and the other scenarios with a version-only stand-in, in the full verification under its own load. |
+
+### C-085 The stale-client runner could not make an old Rust client
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, by the unit V19A: the three tmux scenarios of the stale client ran on the original only. Fixed on 2026-12-17 by the unit V19B. |
+| Where | `migration/tools/tui-compare/scenarios/v19.mjs` |
+| Symptom | The runner wrote the previous patch version over the daemon version in a scratch copy of the optimized executable, and the copy still reported the same version, so the comparison of the Rust client could not start. |
+| Cause | A version of six bytes is not kept as one text in optimized code. The check through the installed-build probe showed it. |
+| Fix | In the commit of this entry: the runner changes a packaged provider identity (`felan-daemon-bin/platform/v1`) at the same length, which changes the provider digest that the decision compares and leaves a client and a daemon that run. No second build is needed. The runner also takes any comparison slot now, so the verification can schedule it. |
+| Held by | `migration/tools/tui-compare/v19.test.mjs`, and the job `extra-stale-client` of the verification: four scenarios, each twice on the original and once on the Rust client. |
 
 ## What this ledger does not cover
 
