@@ -74,16 +74,32 @@ async fn local_connection(target: &ResolvedDaemonTarget) -> Result<Box<dyn Conne
             ),
         )
     })?;
-    if socket.peer_cred()?.uid() != target.uid {
+    verify_peer_uid(
+        socket.peer_cred().map(|credentials| credentials.uid()),
+        target.uid,
+    )?;
+    for pin in pins.iter().chain(&target.pins) {
+        pin.check()?;
+    }
+    Ok(Box::new(socket))
+}
+
+#[cfg(unix)]
+fn verify_peer_uid(peer_uid: std::io::Result<u32>, uid: u32) -> Result<()> {
+    let peer_uid = peer_uid.map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotConnected {
+            Error::new("transport_lost", error.to_string())
+        } else {
+            Error::from(error)
+        }
+    })?;
+    if peer_uid != uid {
         return Err(Error::new(
             "forbidden",
             "Unix server belongs to another OS account.",
         ));
     }
-    for pin in pins.iter().chain(&target.pins) {
-        pin.check()?;
-    }
-    Ok(Box::new(socket))
+    Ok(())
 }
 
 #[cfg(not(unix))]
@@ -204,6 +220,63 @@ impl Drop for Transport {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_disconnected_credentials_query_is_transport_loss() {
+        let error =
+            verify_peer_uid(Err(std::io::ErrorKind::NotConnected.into()), 1000).unwrap_err();
+        assert_eq!(error.code, "transport_lost");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn peer_verification_preserves_other_errors_and_rejects_another_user() {
+        for kind in [
+            std::io::ErrorKind::PermissionDenied,
+            std::io::ErrorKind::InvalidInput,
+            std::io::ErrorKind::Other,
+        ] {
+            let error = || std::io::Error::from(kind);
+            assert_eq!(
+                verify_peer_uid(Err(error()), 1000).unwrap_err(),
+                Error::from(error())
+            );
+        }
+        assert_eq!(
+            verify_peer_uid(Ok(1001), 1000).unwrap_err().code,
+            "forbidden"
+        );
+        verify_peer_uid(Ok(1000), 1000).unwrap();
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn a_peer_closed_before_credentials_is_transport_loss() {
+        use std::{
+            fs,
+            os::unix::{
+                fs::PermissionsExt,
+                net::{UnixListener, UnixStream},
+            },
+        };
+
+        let root = tempfile::Builder::new()
+            .permissions(fs::Permissions::from_mode(0o700))
+            .tempdir_in("/tmp")
+            .unwrap();
+        let listener = UnixListener::bind(root.path().join("socket")).unwrap();
+        let socket = UnixStream::connect(root.path().join("socket")).unwrap();
+        let (peer, _) = listener.accept().unwrap();
+        socket.set_nonblocking(true).unwrap();
+        let socket = tokio::net::UnixStream::from_std(socket).unwrap();
+        let uid = nix::unistd::getuid().as_raw();
+        verify_peer_uid(socket.peer_cred().map(|credentials| credentials.uid()), uid).unwrap();
+        drop(peer);
+        let error = verify_peer_uid(socket.peer_cred().map(|credentials| credentials.uid()), uid)
+            .unwrap_err();
+        assert_eq!(error.code, "transport_lost");
+    }
 
     #[tokio::test]
     async fn split_unicode_and_multiple_frames() {

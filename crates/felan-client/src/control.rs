@@ -326,7 +326,14 @@ pub(crate) async fn wait_until_stopped(
 fn endpoint_closed(target: &ResolvedDaemonTarget, probe: Result<()>) -> Result<bool> {
     match probe {
         Ok(()) => Ok(false),
-        Err(error) if matches!(error.code.as_str(), "ENOENT" | "stale_endpoint") => Ok(true),
+        Err(error)
+            if matches!(
+                error.code.as_str(),
+                "ENOENT" | "stale_endpoint" | "transport_lost"
+            ) =>
+        {
+            Ok(true)
+        }
         Err(error) if matches!(error.code.as_str(), "ownership_lost" | "unavailable") => {
             // The listener can unlink its socket between connect and the final path check.
             if endpoint_missing(target)? {
@@ -471,6 +478,29 @@ mod tests {
             drop(listener);
             fs::remove_file(target.endpoint()).unwrap();
             assert!(endpoint_closed(&target, lost()).unwrap());
+        }
+
+        #[test]
+        fn a_disconnected_probe_counts_as_closed() {
+            let (_root, target) = fixture();
+            let listener = std::os::unix::net::UnixListener::bind(target.endpoint()).unwrap();
+            assert!(
+                endpoint_closed(
+                    &target,
+                    Err(Error::new("transport_lost", "Transport is closed"))
+                )
+                .unwrap()
+            );
+            assert_eq!(
+                endpoint_closed(
+                    &target,
+                    Err(Error::new("io_error", "Credential query failed"))
+                )
+                .unwrap_err()
+                .code,
+                "io_error"
+            );
+            drop(listener);
         }
 
         #[test]

@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 179 |
+| Defects of the Rust port | 180 |
 | Bugs of the TypeScript original | 20 |
 | Defects of comparison tools, fixtures and recordings | 90 |
 
@@ -22,7 +22,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-auth` | 1 | 0 | 0 |
 | `felan-catalog` | 2 | 0 | 1 |
 | `felan-cli` | 0 | 1 | 1 |
-| `felan-client` | 2 | 0 | 0 |
+| `felan-client` | 3 | 0 | 0 |
 | `felan-daemon` | 71 | 4 | 2 |
 | `felan-daemon-bin` | 6 | 1 | 1 |
 | `felan-engine` | 12 | 0 | 1 |
@@ -2035,6 +2035,17 @@ The larger part of the sweep's rise was not the store: with the driver slowed to
 | Cause | A busy tokio runtime looks for I/O and timers once in 61 polls, and on macOS that look takes 12 µs when nothing is pending and under 0.2 µs when something is (the system call `kevent` with a zero timeout; `kevent64` does not have it). With one thread the look always found the client socket's report that it can be written. With session threads that report goes to the main thread, and each of the session thread's 1,696 looks found nothing. `migration/research/pf3j.md` has the measurements. |
 | Fix | In the commit of this entry: the runtimes look once in 509 polls (ADR-052). One stream takes 172 ms with one thread and with four on the first host, and a daemon with one thread is faster too. |
 | Held by | The test `a_busy_runtime_wakes_a_yielded_task_after_the_event_interval`, which fails with tokio's interval, and the thread comparison of `migration/tools/perf-compare` (`--rust-baseline` with `--baseline-matrix`). |
+
+### R-180 A stop of the daemon could end with `Socket is not connected`
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-17, by the whole verification with four session threads as the default: four tmux scenarios whose screens all matched ended with `daemon stop: Socket is not connected (os error 57)`, about one run in thirty. The unit PF3l found the place, the unit PF3n fixed it. Present since the client verifies the peer of a connection. |
+| Where | `crates/felan-client/src/transport.rs`, `control.rs` |
+| Symptom | The daemon stopped, and the client reported a failure of the stop. |
+| Cause | After a stop the client opens a connection to see whether the daemon is gone. On macOS the query for the peer's credentials fails with `ENOTCONN` when the peer closed the accepted connection already, and the client passed that on as an I/O error. With one thread the daemon closes late enough for the query to succeed. |
+| Fix | In the commit of this entry: that one error of the query is a lost transport, and the probe of a stop takes a lost transport as a closed endpoint, as it takes a missing socket. Every other error of the query stays an error, a peer of another user is still refused, and no caller gets a connection whose peer was not verified. |
+| Held by | Four tests of `felan-client`, one with a listener that accepts and closes at once; all three that concern the fix fail without it. `shell` ten times with the Rust client on its own daemon with four threads. |
 
 ## Bugs of the TypeScript original found while porting
 
