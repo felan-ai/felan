@@ -12,7 +12,7 @@ import { assertOriginal, pin } from '../original/setup.mjs';
 
 export const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 export const nextestCommand = ['/opt/homebrew/bin/cargo', 'nextest', 'run'];
-export const stages = ['build', 'static', 'tools', 'session', 'extra', 'cli', 'acp', 'tmux', 'package', 'linux'];
+export const stages = ['build', 'static', 'tools', 'session', 'extra', 'cli', 'acp', 'tmux', 'package', 'linux', 'recorders'];
 export const hosts = ['m1', 'k4', 'k4-title', 'k7', 'k7b', 'k8', 'packaged', 'k9', 'k12', 'k16', 'k18', 'k15', 'k19', 'k20'];
 const sessionRunners = ['k15', 'k19', 'k20', 'k33', 'k37', 'store-reopen', 'restored-reads', 'restored-powerline', 'k40', 'k42', 'k44', 'k45', 'k46', 'k46e', 'k48', 'k49', 'pf3i'];
 const cargoEnv = { CARGO: nextestCommand[0], CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR || '/tmp/felan-rust-target/parent', CARGO_INCREMENTAL: '0', CARGO_PROFILE_DEV_DEBUG: '0', CARGO_NET_OFFLINE: 'true' };
@@ -22,6 +22,8 @@ const cargo = args => command(['nice', '-n', '10', ...args]);
 const node = args => command(['node', ...args]);
 const git = args => execFileSync('/usr/bin/git', args, { cwd: repo, maxBuffer: 64 << 20 });
 const read = file => readFileSync(file, 'utf8');
+const recorderManifest = JSON.parse(read(new URL('../recorders/manifest.json', import.meta.url)));
+const recorderPaths = [...recorderManifest.recorders.flatMap(entry => [entry.script, ...entry.writes]), ...recorderManifest.supportScripts.map(entry => entry.script)];
 const json = (file, value) => writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
 
 export function parseSlots(text = '1-6') {
@@ -69,6 +71,7 @@ export function selectAffected(paths, graph) {
   const clientGraph = new Map([...graph].filter(([name]) => name !== 'felan-daemon-bin').map(([name, p]) => [name, { ...p, dependencies: name === 'felan-daemon' ? [] : p.dependencies.filter(d => d !== 'felan-daemon-bin') }]));
   const clients = closure(clientGraph, [...clientGraph.keys()].filter(n => n.startsWith('felan-tui') || ['felan-client', 'felan-acp', 'felan-cli'].includes(n)));
   for (const path of paths) {
+    if (path === 'migration/ORIGINAL' || path.startsWith('migration/session-cases/') || path.startsWith('migration/tools/recorders/') || recorderPaths.some(input => path === input || path.startsWith(input + '/'))) selection.stages.add('recorders');
     if ((/\.(md|html)$/.test(path) || path.startsWith('docs/')) && !/(?:^|\/)(?:reference(?:-[^/]+)?|artifacts|fixtures)(?:\/|$)/.test(path) && !path.startsWith('contract/')) continue;
     // The original moves with the commit in migration/ORIGINAL. A diff that reaches back before ADR-050 still names its files.
     if (path === 'migration/ORIGINAL' || path.startsWith('migration/tools/original/') || /^(apps|packages)\//.test(path)) { selection.full = true; continue; }
@@ -234,6 +237,8 @@ export async function createJobs({ out, identity, tests = discoverTests(), graph
     const env = { FELAN_COMPARE_HOST: host, ...(host === 'k18' ? { PI_OFFLINE: '1' } : {}) };
     add(`session-${side}-${host}`, 'session', [runner, 'compare', ...daemon], { deps: ['build'], needsBinaries: true, slot: true, host, daemon: side, env, locks: ['k9', 'k18'].includes(host) ? ['port-39179'] : host === 'k16' ? ['port-39180'] : host === 'k8' ? ['port-41081', 'port-41082'] : [], parse: 'matched', estimate: 30 });
   }
+  const recorderPorts = recorderManifest.recorders.flatMap(entry => (entry.resources || []).filter(resource => /^port:\d+$/.test(resource)).map(resource => resource.replace(':', '-')));
+  add('recorders', 'recorders', command(['nice', '-n', '15', 'node', 'migration/tools/recorders/run.mjs', '--jobs', '2', '--slot']) + ' "$FELAN_COMPARE_SLOT"', { slot: true, comparisonWeight: 2, locks: [...new Set([...jobs.filter(job => job.stage === 'session').flatMap(job => job.locks), ...recorderPorts])], parse: 'recorders', estimate: 180 });
   const extra = (name, runner, args, side, properties = {}) => add(`extra-${name}`, 'extra', args, { deps: ['build'], needsBinaries: true, slot: true, daemon: side, runner, parse: 'last', estimate: 40, ...properties });
   for (const side of ['ts', 'rust']) {
     const d = side === 'ts' ? 'ts' : D, a = side === 'ts' ? ['--daemon', 'ts'] : ['--daemon-cmd', D];
@@ -290,6 +295,14 @@ export function parseResult(kind, text) {
   if (kind === 'tap') {
     const counts = [...text.matchAll(/^# (pass|fail|cancelled|skipped) (\d+)\s*$/gm)];
     return { text: counts.map(m => `# ${m[1]} ${m[2]}`).join(' '), failed: !counts.some(m => m[1] === 'fail' && m[2] === '0') || counts.some(m => m[1] === 'cancelled' && m[2] !== '0') };
+  }
+  if (kind === 'recorders') {
+    const summary = [...text.matchAll(/^Summary (\{[^\n]+\}), wall [\d.]+s$/gm)].at(-1)?.[1];
+    const names = ['reproduces', 'run-values', 'needs-input', 'differs', 'failed'];
+    let counts;
+    try { counts = JSON.parse(summary); } catch { return { text: 'missing recorder summary', failed: true }; }
+    if (!names.every(name => Number.isSafeInteger(counts[name]) && counts[name] >= 0)) return { text: 'invalid recorder summary', failed: true };
+    return { text: names.map(name => `${name} ${counts[name]}`).join(' '), failed: counts.differs !== 0 || counts.failed !== 0 };
   }
   if (kind === 'matched') { const matched = (text.match(/ matched$/gm) || []).length; return { text: `matched ${matched}`, matched }; }
   if (kind === 'tmux') { const pass = (text.match(/^PASS/gm) || []).length, fail = (text.match(/^FAIL/gm) || []).length; return { text: `PASS ${pass} FAIL ${fail}`, pass, fail }; }

@@ -6,6 +6,7 @@ import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { assertOriginal } from '../original/setup.mjs';
+import { compareSlot } from '../compare-slot.mjs';
 
 export const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const scriptExtensions = new Set(['.mjs', '.js', '.py', '.sh']);
@@ -166,13 +167,22 @@ export function compareOutputs(root, copy, entry) {
     if (before && after && before.equals(after)) continue;
     if (before && after && isUtf8(before) && isUtf8(after) && (entry.values ?? []).some(rule => rule.file === path || path.startsWith(rule.file + '/')) && normalize(before, path, entry.values ?? []) === normalize(after, path, entry.values ?? [])) {
       runValues.push({ file: path, reasons: [...new Set((entry.values ?? []).filter(rule => rule.file === path || path.startsWith(rule.file + '/')).map(rule => rule.reason))] });
-    } else differences.push({ file: path, ...firstDifference(before, after) });
+    } else {
+      // With declared run values, the first raw difference is usually one of them: point at what is left after they are taken out.
+      const ruled = before && after && isUtf8(before) && isUtf8(after) && (entry.values ?? []).some(rule => rule.file === path || path.startsWith(rule.file + '/'));
+      differences.push({ file: path, ...(ruled ? firstDifference(Buffer.from(normalize(before, path, entry.values)), Buffer.from(normalize(after, path, entry.values))) : firstDifference(before, after)), ...(ruled ? { detail: 'after the declared run values' } : {}) });
+    }
   }
   return { id: entry.id, class: differences.length ? 'differs' : runValues.length ? 'run-values' : 'reproduces', files: paths.size, differences, runValues };
 }
 
 function overlap(left, right) {
   return left === right || left.startsWith(right + '/') || right.startsWith(left + '/');
+}
+
+export function withSlot(entry, slot) {
+  const usesSlot = entry.env?.FELAN_COMPARE_SLOT || (entry.resources ?? []).some(resource => /FELAN_COMPARE_SLOT=|felan-session-compare/.test(resource));
+  return { ...entry, env: { ...entry.env, FELAN_COMPARE_SLOT: String(slot) }, resources: [...(entry.resources ?? []), ...(usesSlot ? [`comparison-slot:${slot}`] : [])] };
 }
 
 export function conflicts(left, right) {
@@ -264,11 +274,13 @@ function printResult(result) {
 }
 
 export async function main(argv = process.argv.slice(2)) {
-  const { values } = parseArgs({ args: argv, options: { only: { type: 'string', multiple: true }, list: { type: 'boolean' }, jobs: { type: 'string', default: '1' } }, strict: true });
+  const { values } = parseArgs({ args: argv, options: { only: { type: 'string', multiple: true }, list: { type: 'boolean' }, jobs: { type: 'string', default: '1' }, slot: { type: 'string' } }, strict: true });
   if (!/^[1-9]\d*$/.test(values.jobs) || Number(values.jobs) > 32) throw Error('--jobs must be an integer from 1 to 32');
+  if (values.slot !== undefined && !/^[1-9]$/.test(values.slot)) throw Error('--slot must be an integer from 1 to 9');
+  const slot = values.slot === undefined ? 0 : compareSlot({ FELAN_COMPARE_SLOT: values.slot });
   const manifest = JSON.parse(readFileSync(new URL('manifest.json', import.meta.url), 'utf8'));
   validateManifest(repo, manifest);
-  const entries = manifest.recorders.filter(entry => !values.only || values.only.some(only => entry.id === only || entry.crate === only || entry.script === only));
+  const entries = manifest.recorders.filter(entry => !values.only || values.only.some(only => entry.id === only || entry.crate === only || entry.script === only)).map(entry => slot ? withSlot(entry, slot) : entry);
   if (!entries.length) throw Error('No matching recorder');
   for (const only of values.only ?? []) if (!entries.some(entry => [entry.id, entry.crate, entry.script].includes(only))) throw Error(`Unknown recorder or crate: ${only}`);
   if (values.list) {

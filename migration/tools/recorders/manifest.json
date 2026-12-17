@@ -2179,6 +2179,27 @@
           "pattern": "(message:)[0-9a-f]{8}",
           "replacement": "$1<entry>",
           "reason": "Projection keys refer to the generated eight-hex-digit transcript entry identifiers."
+        },
+        {
+          "kind": "text",
+          "file": "crates/felan-ext-claude-code/tests/cli-k7b-capture.json",
+          "pattern": "felan-session-compare-s[1-9]",
+          "replacement": "felan-session-compare-s<slot>",
+          "reason": "The fixture directory carries the comparison slot of the run, which the verification assigns."
+        },
+        {
+          "kind": "text",
+          "file": "crates/felan-ext-claude-code/tests/cli-k7b-capture.json",
+          "pattern": "cli-[0-9a-f]{32}",
+          "replacement": "cli-<namespace>",
+          "reason": "The target's namespace identifier is a digest of the agent directory, which carries the comparison slot."
+        },
+        {
+          "kind": "text",
+          "file": "crates/felan-ext-claude-code/tests/cli-k7b-capture.json",
+          "pattern": "((?:\\\\)*\"(?:providerDigest|configDigest)(?:\\\\)*\":(?:\\\\)*\")[0-9a-f]{64}",
+          "replacement": "$1<digest>",
+          "reason": "The composition digests cover the absolute URLs of the original's provider modules, so they differ between checkouts."
         }
       ],
       "timeoutSeconds": 120,

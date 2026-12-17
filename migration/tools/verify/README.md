@@ -56,6 +56,7 @@ node migration/tools/verify/run.mjs full --stages tools,cli --out /tmp/felan-ver
 | Live-process tests on each daemon | `tools-live-process-rust` and `tools-live-process-ts`, each with a slot |
 | Tracked home-directory or machine names | `home-directory-count` |
 | Fourteen session hosts on each daemon | `session-<side>-<host>`, with the original log names |
+| Crate recordings against the original | `recorders`, with `nice -n 15 node migration/tools/recorders/run.mjs --jobs 2 --slot "$FELAN_COMPARE_SLOT"` and `recorders.log` |
 | Every standalone extra runner | `extra-<name>`, with the original log names. `tls-probe-build` precedes `extra-tls-probe` |
 | CLI and ACP on each daemon | `cli-ts`, `cli-rust`, `acp-ts`, `acp-rust`, with the original log names, and `cli-ts-client-rust-daemon`, the original's client on the Rust daemon |
 | Three tmux catalogs on each daemon mode | `tmux-<catalog>-<mode>-<shard>`. Each catalog's `--list` output supplies disjoint `--scenario` lists |
@@ -104,6 +105,7 @@ The separate `tls-probe-build` job runs `/opt/homebrew/bin/cargo build --locked 
 | A client crate or a crate a client crate reaches | CLI and ACP on both daemons, tmux on both daemon modes, restart-cli, restart-tui, ACP live history, TUI history and TUI logs |
 | `migration/ORIGINAL` or `migration/tools/original/` | Full correctness verification, with every crate in the fast checks |
 | Root Cargo configuration, `.config/nextest.toml` or `contract/` | Full correctness verification, with every crate in the fast checks |
+| Any file under `migration/session-cases/`, a recorder or support script or output named in the recorder manifest, or `migration/tools/recorders/` | The `recorders` job, in addition to the checks below. Recorded directories include their descendants |
 | A session host config, reference directory or scenario directory | That host on both daemons. A TUI host config selects every session host and tmux |
 | A standalone session case directory | Its runners on both daemons |
 | `migration/tools/session-compare/` | All session and extra jobs, plus its tests |
@@ -131,11 +133,13 @@ The Cargo environment defaults to `CARGO_TARGET_DIR=/tmp/felan-rust-target/paren
 
 The scheduler starts the runnable job with the longest critical path first: its own duration from the previous run plus the longest chain of jobs that wait for it. So the release build, which every comparison needs, starts before the package build, which nothing waits for. It stores successful job durations in `durations.json` in the output directory. Locks, dependencies and the comparison budget take priority over that ordering. SIGINT and SIGTERM stop new jobs, forward the signal to active process groups, and wait for them before releasing the run lock.
 
+The `recorders` stage runs in `full` and for its affected inputs, never in the default `fast` selection. It needs no Rust build. Its two workers reserve two comparison-budget units, capped at `--jobs`, for a run that takes about three minutes. The job owns one comparison slot. Its `--slot` option overrides manifest slot pins and serializes recorders that use the shared comparison roots. It holds every session-host port lock and every fixed port declared in the recorder manifest for the whole run. This conservatively prevents overlap with `k8`, `k9`, `k16` and `k18`, including when a changed session fixture adds a fixed-port service.
+
 Each comparison uses one budget unit. A Rust test job reserves three units, capped at `--jobs`, so a smaller budget still lets it run alone. With `--jobs 6`, at most three comparisons run beside `test-migration` or `test`; when the test job ends, up to six can run. A test job also waits if active comparisons leave too few units for it. Linux keeps its existing scheduling and can overlap both. This reduces processor contention during deadline-sensitive client and daemon startup without delaying every comparison until the tests finish or limiting comparisons for the whole Linux run.
 
 ## Reading the result
 
-Each completed job prints its time, label, exit code, parsed counts, duration and load average. Session jobs print `matched N`. Tmux jobs print `PASS N FAIL N`. TAP jobs print their pass, fail and skipped counts. Nextest jobs parse passed, failed and skipped counts from their last `Summary` line, not nested `test result` lines. A missing nextest summary fails the job. The static summary adds the counts of both fast-tier groups. Format prints `FMT_OK` or the diff count. Linux prints its final comparison and smoke lines.
+Each completed job prints its time, label, exit code, parsed counts, duration and load average. The recorder job prints all five class counts, such as `reproduces 171 run-values 5 needs-input 0 differs 0 failed 0`. Its nonzero exit or a missing or invalid summary fails the job. Session jobs print `matched N`. Tmux jobs print `PASS N FAIL N`. TAP jobs print their pass, fail and skipped counts. Nextest jobs parse passed, failed and skipped counts from their last `Summary` line, not nested `test result` lines. A missing nextest summary fails the job. The static summary adds the counts of both fast-tier groups. Format prints `FMT_OK` or the diff count. Linux prints its final comparison and smoke lines.
 
 The end of the run prints matched totals per daemon, tmux totals per catalog and daemon mode, failed extra runners, the names of all failed jobs and wall time. Exit code 1 means at least one check failed or could not run because its dependency failed. `summary.json` records each job's result and the changed paths. Read both counts and exit codes. A count alone is not a correctness assertion.
 

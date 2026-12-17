@@ -8,7 +8,7 @@ node migration/tools/recorders/run.mjs
 node migration/tools/recorders/run.mjs --only felan-session
 node migration/tools/recorders/run.mjs --only felan-auth/tests/generate
 node migration/tools/recorders/run.mjs --list
-node migration/tools/recorders/run.mjs --jobs 2
+node migration/tools/recorders/run.mjs --jobs 2 --slot "$FELAN_COMPARE_SLOT"
 ```
 
 The runner copies the current bytes of tracked worktree files into a fresh directory under `/tmp`. It also copies this tool's files before they are tracked. It links `original/` into that copy, at the commit in `migration/ORIGINAL`. Recorder scripts remain regular files in the copy. Node can resolve an original module to its real path without redirecting the recorder's output into the worktree. The runner never installs dependencies, builds a crate, updates the original, or replaces a recording in the worktree.
@@ -16,6 +16,8 @@ The runner copies the current bytes of tracked worktree files into a fresh direc
 Each recorder runs with a private home, agent directory and temporary directory. The environment omits inherited credentials and denies dependency installs. Stand-ins for `claude` and `agy` precede the host PATH. A terminal-image recorder uses `/home/example` only to test path abbreviation. It does not read that directory. Sandbox wrappers remain in use where the recorder requires them. The current recorders need the built original and Node. Some also need macOS sandbox-exec or a local daemon fixture. Unicode generation needs the external Unicode 17.0 `emoji-test.txt` input named by its manifest command. The runner reports a missing input as a failure rather than fetching it.
 
 The manifest names all `.mjs`, `.js`, `.py` and `.sh` files under `crates/`. Non-writing runtime code, fixture helpers, live oracles and wrappers have separate entries. Adding a script without an entry fails the tool's coverage test. `writes` names files or directories relative to the repository root. `stdout` captures JSON-only stdout. `invocations` runs a recorder's separate modes. `replace` removes an exclusive-create recorder's old outputs only in the scratch copy. `needs` documents prerequisites. `resources`, output-path overlap and `after` prevent conflicting jobs from running together. The default is one job.
+
+`--slot 1..9` overrides manifest slot pins with the caller's assigned comparison slot. Recorders whose manifest environment or resources use comparison roots then share a resource lock within this run. Other recorders can still run alongside them with `--jobs 2`. The verification uses this option for its `recorders` job in `full` and for affected recorder inputs, but not in `fast`. The verification owns the slot and fixed-port locks. A standalone caller must avoid other comparisons on its slot and conflicting ports.
 
 The command reports one result per recorder.
 

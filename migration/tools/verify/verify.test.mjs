@@ -105,16 +105,16 @@ test('documentation-only changes select fast checks without comparisons', async 
 test('host configs, reference directories and scenarios select the same host on both daemons', async () => {
   for (const path of ['migration/session-cases/host.k18.json', 'migration/session-cases/reference-k18/a/file.json', 'migration/session-cases/reference-k18/a/export.html', 'migration/session-cases/reference-k18/a/prompt.md', 'migration/session-cases/scenarios-k18/a.json']) {
     const { jobs } = await selected(path);
-    assert.deepEqual(jobs.map(j => j.id), ['session-rust-k18', 'session-ts-k18']);
+    assert.deepEqual(jobs.map(j => j.id), ['session-rust-k18', 'session-ts-k18', 'recorders']);
   }
   assert.equal((await selected('migration/session-cases/tui/host.k4.json')).jobs.filter(j => j.stage === 'session').length, 28);
-  assert.equal((await selected('migration/session-cases/scenarios/s01.json')).jobs.length, 2);
+  assert.equal((await selected('migration/session-cases/scenarios/s01.json')).jobs.length, 3);
 });
 
 test('case directories select each runner on both daemons', async () => {
   const { jobs } = await selected('migration/session-cases/k42/record.mjs');
-  assert.deepEqual(jobs.map(j => j.id).sort(), ['extra-k42-lifecycle-rust', 'extra-k42-lifecycle-ts', 'extra-k42-rust', 'extra-k42-ts']);
-  assert.equal((await selected('migration/session-cases/scenarios-packaged/antigravity/record.mjs')).jobs.length, 2);
+  assert.deepEqual(jobs.map(j => j.id).sort(), ['extra-k42-lifecycle-rust', 'extra-k42-lifecycle-ts', 'extra-k42-rust', 'extra-k42-ts', 'recorders']);
+  assert.equal((await selected('migration/session-cases/scenarios-packaged/antigravity/record.mjs')).jobs.length, 3);
 });
 
 for (const [path, expected, absent] of [
@@ -135,7 +135,7 @@ for (const [path, expected, absent] of [
 });
 
 test('daemon case runners and other tools have narrow selections', async () => {
-  for (const name of ['session-directory', 'execution-pages']) assert((await selected(`crates/felan-daemon/cases/record-${name}.mjs`)).jobs.every(j => j.runner === name));
+  for (const name of ['session-directory', 'execution-pages']) assert((await selected(`crates/felan-daemon/cases/record-${name}.mjs`)).jobs.every(j => j.runner === name || j.id === 'recorders'));
   const { jobs, selection } = await selected('migration/tools/store-copy/canonical.mjs');
   assert.equal(jobs.length, 0);
   assert(selection.tools.has('store-copy'));
@@ -158,7 +158,7 @@ test('inventory preserves the serial checks and shards only listed tmux scenario
   assert.deepEqual(find('linux').deps, []);
   assert.equal(find('linux').priority, 1);
   assert.equal(find('test-migration').comparisonWeight, 3);
-  assert(jobs.filter(j => j.comparisonWeight).every(j => j.id === 'test-migration'));
+  assert(jobs.filter(j => j.comparisonWeight).every(j => ['test-migration', 'recorders'].includes(j.id)));
   assert.deepEqual(find('session-rust-k18').locks, ['port-39179']);
   assert.deepEqual(find('session-ts-k9').locks, ['port-39179']);
   assert.deepEqual(find('session-ts-k16').locks, ['port-39180']);
@@ -172,6 +172,33 @@ test('inventory preserves the serial checks and shards only listed tmux scenario
   assert.match(find('build').steps[0].command, /'nice' '-n' '10'/);
   assert.match(find('test-migration').steps[0].command, /'nextest' 'run' '--locked' '--workspace' '--features' 'migration' '--no-fail-fast'/);
   assert(!jobs.some(j => j.steps.some(s => /'cargo' 'test'/.test(s.command))));
+});
+
+test('recorders run in full and affected for manifest inputs, but never in fast by default', async () => {
+  const jobs = await inventory();
+  const manifest = JSON.parse(readFileSync(new URL('../recorders/manifest.json', import.meta.url)));
+  const hasRecorders = (tier, path) => selectJobs(jobs, { tier, selection: selectAffected([path], graph) }).some(job => job.id === 'recorders');
+  assert.equal(hasRecorders('full', 'docs/rust/README.md'), true);
+  const paths = ['migration/ORIGINAL', 'migration/session-cases/reference/s01/server-frames.jsonl', 'migration/session-cases/README.md', 'migration/tools/recorders/run.mjs', 'migration/tools/recorders/manifest.json', 'migration/tools/recorders/README.md', ...manifest.recorders.flatMap(entry => [entry.script, ...entry.writes, ...entry.writes.filter(path => !path.split('/').at(-1).includes('.')).map(path => `${path}/nested/data.json`)]), ...manifest.supportScripts.map(entry => entry.script)];
+  for (const path of paths) {
+    assert.equal(hasRecorders('affected', path), true, path);
+    assert.equal(hasRecorders('fast', path), false, path);
+  }
+  for (const path of ['crates/felan-client/src/socket.rs', 'migration/tools/store-copy/canonical.mjs', 'docs/rust/README.md']) assert.equal(hasRecorders('affected', path), false, path);
+});
+
+test('recorders take a slot, two budget units and the shared fixture port locks without a Rust build', async () => {
+  const jobs = await inventory(), job = jobs.find(job => job.id === 'recorders');
+  assert.equal(job.slot, true);
+  assert.equal(job.comparisonWeight, 2);
+  assert.equal(job.estimate, 180);
+  assert.deepEqual(job.deps, []);
+  assert.equal(job.needsBinaries, undefined);
+  assert.match(job.steps[0].command, /'nice' '-n' '15' 'node' 'migration\/tools\/recorders\/run.mjs' '--jobs' '2' '--slot' "\$FELAN_COMPARE_SLOT"/);
+  assert.equal(job.steps[0].parse, 'recorders');
+  for (const port of [39179, 39180, 41081, 41082]) assert(job.locks.includes(`port-${port}`));
+  const manifest = JSON.parse(readFileSync(new URL('../recorders/manifest.json', import.meta.url)));
+  for (const resource of manifest.recorders.flatMap(entry => entry.resources).filter(resource => /^port:\d+$/.test(resource))) assert(job.locks.includes(resource.replace(':', '-')));
 });
 
 test('fast uses only selected packages and declared migration features', () => {
@@ -283,6 +310,25 @@ test('parsers preserve counts and reject TAP output without a zero failure count
   const cancelled = parseResult('tap', '# pass 8\n# fail 0\n# cancelled 1\n# skipped 0\n');
   assert.equal(cancelled.failed, true);
   assert.equal(cancelled.text, '# pass 8 # fail 0 # cancelled 1 # skipped 0');
+});
+
+test('recorder summaries print every class and reject failures or missing counts', () => {
+  const summary = counts => `Summary ${JSON.stringify(counts)}, wall 180.000s\n`;
+  const counts = { reproduces: 171, 'run-values': 5, 'needs-input': 0, differs: 0, failed: 0 };
+  assert.deepEqual(parseResult('recorders', summary(counts)), { text: 'reproduces 171 run-values 5 needs-input 0 differs 0 failed 0', failed: false });
+  assert.equal(parseResult('recorders', summary({ ...counts, differs: 1 })).failed, true);
+  assert.equal(parseResult('recorders', summary({ ...counts, failed: 1 })).failed, true);
+  assert.equal(parseResult('recorders', summary({ reproduces: 171 })).failed, true);
+  assert.equal(parseResult('recorders', summary({ ...counts, reproduces: -1 })).failed, true);
+  assert.equal(parseResult('recorders', 'interrupted').failed, true);
+  assert.equal(parseResult('recorders', 'Summary {broken}, wall 1.000s').failed, true);
+});
+
+test('a recorder exit of one fails the verification job even with a passing summary', async t => {
+  const job = fake('recorders', { steps: [{ command: `echo 'Summary {"reproduces":171,"run-values":5,"needs-input":0,"differs":0,"failed":0}, wall 180.000s'; exit 1`, log: 'recorders.log', parse: 'recorders' }] });
+  const [result] = await runScheduler([job], { out: scratch(t), slots: [6] });
+  assert.equal(result.code, 1);
+  assert.equal(result.parsed[0].failed, false);
 });
 
 test('nextest counts come only from the last nextest summary', () => {

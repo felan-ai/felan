@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { compareOutputs, conflicts, createScratch, execute, firstDifference, missingInputs, normalize, repo, schedule, validateManifest } from './run.mjs';
+import { compareOutputs, conflicts, createScratch, execute, firstDifference, missingInputs, normalize, repo, schedule, validateManifest, withSlot, main } from './run.mjs';
 import { checkInventory } from './inventory.mjs';
 
 function fixture(t) {
@@ -155,6 +155,21 @@ test('resources and overlapping output directories serialize jobs', async () => 
   release.get('b')();
   release.get('c')();
   assert.equal((await running).length, 3);
+});
+
+test('an assigned slot overrides manifest pins and serializes comparison roots', async t => {
+  const { root, write } = fixture(t);
+  write(entry().script, 'console.log(process.env.FELAN_COMPARE_SLOT);');
+  const a = withSlot(entry({ env: { FELAN_COMPARE_SLOT: '8' } }), 6);
+  const b = withSlot(entry({ id: 'b', resources: ['/tmp/felan-session-compare-m1'], writes: ['crates/other/data'] }), 6);
+  const c = withSlot(entry({ id: 'c', writes: ['crates/another/data'] }), 6);
+  assert.equal(a.env.FELAN_COMPARE_SLOT, '6');
+  assert.equal(conflicts(a, b), true);
+  assert.equal(conflicts(a, c), false);
+  const scratch = createScratch(root, [entry().script]);
+  t.after(scratch.cleanup);
+  assert.equal((await execute(scratch.copy, scratch.directory, a)).stdout.trim(), '6');
+  for (const slot of ['', '0', '10', '01', 'x']) await assert.rejects(main(['--slot', slot, '--list']), /--slot must be an integer from 1 to 9/);
 });
 
 test('prerequisites finish before their consumer starts', async () => {
