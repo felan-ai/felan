@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 182 |
 | Bugs of the TypeScript original | 20 |
-| Defects of comparison tools, fixtures and recordings | 94 |
+| Defects of comparison tools, fixtures and recordings | 95 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -58,7 +58,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `linux-check` | 0 | 0 | 4 |
 | `packaging` | 0 | 0 | 3 |
 | `perf-compare` | 0 | 0 | 7 |
-| `session-compare` | 0 | 0 | 34 |
+| `session-compare` | 0 | 0 | 35 |
 | `store-copy` | 0 | 0 | 3 |
 | `tui-compare` | 0 | 0 | 18 |
 | `verify` | 0 | 0 | 1 |
@@ -3331,6 +3331,17 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | Both daemons commit the two updates in the same order, the root's before the child's (`executions.rs`, `projection.rs`; `executions.ts`, `projection.ts` in the original). The frames then go to two sockets, and the recorder writes the frames of all connections in the order in which it reads them, which no daemon decides. |
 | Fix | In the commit of this entry: the scenario detaches the root before the grandchild is created, follows the child's connection to its last branch frame, disconnects it and attaches the root again, so the two connections never receive at the same time. The reference is recorded again from the original, and so are the two recordings of the terminal crates that are made from it (`felan-tui-agents`, `felan-tui-view`), which the recorder tool named. |
 | Held by | The case: 20 of 20 with four threads, 5 of 5 with one and 3 of 3 on the original's daemon by the unit; once on each by the coordinating session, twice with four threads. |
+
+### C-095 A recorded case read the memory summary while the original was replacing it
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-17, in the Linux container: `k8/memory-dream` failed on the original's daemon with `ENOENT` for `current/summary.md`, so the pair had no capture. Not seen before or after. Fixed by the unit S30. |
+| Where | `migration/session-cases/scenarios-k8/memory-dream.json` |
+| Symptom | The case fails on the original's side before anything is compared. |
+| Cause | The original publishes a memory by moving the directory `current` away and then putting the new one in its place (`packages/ext-memory/src/local/store.ts`), and marks the run `completed` only after that (`coordinator.ts`). The scenario read the summary first and waited for the completed run second, and the comparison's driver looks for the file and then opens it: between the two moves there is no file. |
+| Fix | In the commit of this entry: the scenario waits for the completed run and then reads the summary. The reference is recorded again and is equal to the old one after normalization. |
+| Held by | The case: 10 of 10 on the original's daemon under load and 3 of 3 on the Rust daemon by the unit, the host `k8` in the container 41 of 41 on each daemon; once on each daemon by the coordinating session. The failure itself was not reproduced: the cause is read from the log and from the original's source. |
 
 ## What this ledger does not cover
 

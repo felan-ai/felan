@@ -83,10 +83,10 @@
       "waitForRequests": 4
     },
     {
-      "waitForMemorySummary": "# Memory summary\n\nThe second bicycle was blue.\n"
+      "waitForMemoryRun": "completed"
     },
     {
-      "waitForMemoryRun": "completed"
+      "waitForMemorySummary": "# Memory summary\n\nThe second bicycle was blue.\n"
     }
   ],
   "provider": [
