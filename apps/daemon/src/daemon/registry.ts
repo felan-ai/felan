@@ -284,6 +284,8 @@ export class SessionRegistry {
   get holdingRuns(): boolean { return this.stepHold !== undefined; }
 
   isHeld(id: string): boolean { return this.entries.get(id)?.held !== undefined; }
+  /** The eviction of a resident session that is in progress, which `restore` waits for before reopening it. */
+  eviction(id: string): Promise<void> | undefined { return this.entries.get(id)?.disposing; }
 
   /** Ends a continued child run whose next step failed, as a restart interruption. */
   interruptContinued(id: string): void { this.interruptRun(id); }

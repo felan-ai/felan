@@ -212,6 +212,50 @@ describe('registry-owned executions', () => {
     expect(host.listExecutions()).toHaveLength(2);
   });
 
+  it('continues a completed child whose idle eviction is in progress without wedging the execution queue', async () => {
+    const f = await realFixture(); const host = f.registry.executionHost(f.root.sessionId);
+    const child = await host.spawnSession(request()); if (!child.ok) throw new Error(child.error.message);
+    const id = child.value.executionId;
+    await completed(host, id);
+    const first = f.registry.binding(id)!.runtime.session;
+    const eviction = f.registry.evictIdle();
+    expect(f.registry.eviction(id)).toBeDefined();
+    expect(await host.steer(id, 'Continue after eviction.')).toMatchObject({ ok: true });
+    expect(await eviction).toContain(id);
+    await completed(host, id);
+    const restored = f.registry.binding(id)!.runtime.session;
+    expect(restored).not.toBe(first);
+    expect(JSON.stringify(restored.messages)).toContain('Continue after eviction.');
+    const later = await host.spawnSession(request('later')); if (!later.ok) throw new Error(later.error.message);
+    await completed(host, later.value.executionId);
+  });
+
+  it('continues a completed child evicted while its steer waits behind another continuation', async () => {
+    const f = await realFixture(); const host = f.registry.executionHost(f.root.sessionId);
+    const a = await host.spawnSession(request('a')); if (!a.ok) throw new Error(a.error.message);
+    const b = await host.spawnSession(request('b')); if (!b.ok) throw new Error(b.error.message);
+    await completed(host, a.value.executionId); await completed(host, b.value.executionId);
+    expect(await f.registry.evictIdle()).toEqual(expect.arrayContaining([a.value.executionId, b.value.executionId]));
+    await f.registry.restore(b.value.executionId);
+    const entered = deferred(); const gate = deferred(); f.releases.add(gate.resolve);
+    const restore = f.registry.restore.bind(f.registry);
+    vi.spyOn(f.registry, 'restore').mockImplementation(async (id, context) => {
+      if (id === a.value.executionId) { entered.resolve(); await gate.promise; }
+      return restore(id, context);
+    });
+    const first = host.steer(a.value.executionId, 'continue a');
+    await entered.promise;
+    const second = host.steer(b.value.executionId, 'continue b');
+    const eviction = f.registry.evictIdle();
+    expect(f.registry.eviction(b.value.executionId)).toBeDefined();
+    gate.resolve();
+    expect(await first).toMatchObject({ ok: true });
+    expect(await second).toMatchObject({ ok: true });
+    expect(await eviction).toContain(b.value.executionId);
+    await completed(host, a.value.executionId); await completed(host, b.value.executionId);
+    expect(JSON.stringify(f.registry.binding(b.value.executionId)!.runtime.session.messages)).toContain('continue b');
+  });
+
   it('retains timeout diagnostics and joins cancellation before releasing the execution', async () => {
     const gate = deferred();
     const f = await realFixture(async () => gate.promise); f.releases.add(gate.resolve);

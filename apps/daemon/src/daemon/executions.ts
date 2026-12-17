@@ -174,6 +174,13 @@ export class RegistryExecutions {
     } catch (error) { return asFailure(error); }
   }
   async steer(parent: string, id: string, message: string): Promise<Result<ExecutionRecord>> {
+    for (;;) {
+      const outcome = await this.steerOnce(parent, id, message);
+      if (!('eviction' in outcome)) return outcome;
+      await outcome.eviction.catch(() => {});
+    }
+  }
+  private steerOnce(parent: string, id: string, message: string): Promise<Result<ExecutionRecord> | { readonly eviction: Promise<void> }> {
     return this.serialize(async () => {
       try {
         this.checkParent(parent);
@@ -190,6 +197,9 @@ export class RegistryExecutions {
             return failure('not_steerable', 'Only retained completed or recoverable executions can be continued');
           }
           try { readEntries(this.registry, row); } catch { return failure('not_steerable', 'The retained execution session is unavailable'); }
+          // The eviction's execution-host shutdown waits for this queue, so restoring here would wait for it forever.
+          const eviction = this.registry.eviction(id);
+          if (eviction) return { eviction };
           await this.registry.restore(id, { systemPromptAppend: execution.request.appendSystemPrompt ?? '' });
           this.checkParent(parent); this.registry.assertDispatch(id);
           this.parents.get(parent)?.acknowledgeCompletion?.(execution.deliveryId);
