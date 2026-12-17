@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { nativeNotices } from './native-notices.mjs';
 
@@ -45,6 +45,10 @@ const filename = platform.startsWith('win32-') ? 'felan-voice-helper.exe' : 'fel
 const notices = nativeNotices(manifests);
 mkdirSync(destination, { recursive: true });
 writeFileSync(join(destination, 'THIRD-PARTY-LICENSES.txt'), notices);
-copyFileSync(binary, join(destination, filename));
-if (!platform.startsWith('win32-')) chmodSync(join(destination, filename), 0o755);
+// macOS caches a binary's code signature per inode, so overwriting a helper in
+// place gets every later launch killed. Rename a fresh copy into place instead.
+const staged = join(destination, `${filename}.tmp`);
+copyFileSync(binary, staged);
+if (!platform.startsWith('win32-')) chmodSync(staged, 0o755);
+renameSync(staged, join(destination, filename));
 console.log(`Wrote ${join(destination, filename)}`);
