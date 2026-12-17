@@ -96,7 +96,8 @@
           "id": "call_fixture_read"
         }
       ],
-      "finish": "tool_calls"
+      "finish": "tool_calls",
+      "startDelay": 500
     },
     {
       "startAfter": "answer",
@@ -104,7 +105,8 @@
         {
           "text": "A violet bicycle."
         }
-      ]
+      ],
+      "startDelay": 500
     }
   ]
 }

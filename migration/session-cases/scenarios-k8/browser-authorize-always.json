@@ -156,6 +156,9 @@
         "params": {
           "expected": "$identity"
         }
+      },
+      "save": {
+        "laterAttachment": "result.attachmentId"
       }
     },
     {
@@ -187,13 +190,23 @@
       }
     },
     {
+      "send": {
+        "op": "detach",
+        "session": "$later",
+        "params": {
+          "attachmentId": "$laterAttachment"
+        }
+      }
+    },
+    {
       "release": "later-answer"
     },
     {
       "wait": {
-        "change.type": "run.updated",
-        "change.run.state": "idle",
-        "change.run.id": "$run2"
+        "session": "$session",
+        "change.type": "presentation.updated",
+        "change.presentation.key": "memory",
+        "change.presentation.fallback": "Memory: 2 pending"
       }
     }
   ],

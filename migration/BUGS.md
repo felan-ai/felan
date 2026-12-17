@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 180 |
 | Bugs of the TypeScript original | 20 |
-| Defects of comparison tools, fixtures and recordings | 90 |
+| Defects of comparison tools, fixtures and recordings | 91 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -58,7 +58,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `linux-check` | 0 | 0 | 4 |
 | `packaging` | 0 | 0 | 3 |
 | `perf-compare` | 0 | 0 | 7 |
-| `session-compare` | 0 | 0 | 32 |
+| `session-compare` | 0 | 0 | 33 |
 | `store-copy` | 0 | 0 | 3 |
 | `tui-compare` | 0 | 0 | 17 |
 | `windows-check` | 0 | 0 | 1 |
@@ -3264,6 +3264,17 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | The recorder went on to the next phase while the old socket was still closing. |
 | Fix | In the commit of this entry: the recorder waits until the old socket is closed. The recording is unchanged. |
 | Held by | The recorder tool, which reports this recorder as `run-values` (a signature and a path differ) and would report the phase as a difference. |
+
+### C-091 Four recorded cases held the outcome of a race
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-13 to 2026-12-17: `k7/google-generative-ai` differed once in the gate G5 on the original's daemon, `k8/codex-startup-memory-tool` and `k8/markitdown-read-setup-denied` once each under load, and `k8/browser-authorize-always` on the Rust daemon with four session threads. Fixed by the unit S26. |
+| Where | The four scenarios under `migration/session-cases` and their references |
+| Symptom | `tool.updated` where the reference has `message.completed`, or a status of one root session before the last message of another. |
+| Cause | In the three tool cases the original writes the tool's result and refreshes its projection 25 ms later, and the reference expects the result first. Measured on the original without load, the two frames are 0.05 to 0.13 ms apart, with 8 to 20 ms of the timer left, so a stall of that length turns the order (the kind of C-077). In the browser case the status `Memory: 2 pending` of the first root follows the idle frame of the second root by 25 ms in the original and precedes it by 0.1 ms on a daemon with two threads: the protocol gives no order between two roots. |
+| Fix | In the commit of this entry: the reply that decides the order of the three tool cases is held for 500 ms. The browser scenario detaches the second root after its tool result, releases its final answer and then waits for the first root's status, so both transcripts are still compared and the two roots no longer overlap. All four references are recorded again from the original, each confirmed by a second capture. |
+| Held by | The cases themselves. By the unit: each tool case 10 of 10 on the original's daemon with four busy processes and 5 of 5 on the Rust daemon, the browser case 5 of 5 with four threads, 3 of 3 with one and 3 of 3 on the original. By the coordinating session: each of the four once on the original's daemon and on the Rust daemon with one thread and with four. |
 
 ## What this ledger does not cover
 

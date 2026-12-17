@@ -121,7 +121,7 @@
   ],
   "provider": [
     {
-      "startDelay": 100,
+      "startDelay": 500,
       "parts": [
         {
           "thinking": "Read the file first."
@@ -146,7 +146,8 @@
           "delay": 40
         }
       ],
-      "startAfter": "after-fixture01"
+      "startAfter": "after-fixture01",
+      "startDelay": 500
     },
     {
       "providerError": {
