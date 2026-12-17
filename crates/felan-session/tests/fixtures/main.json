@@ -3,9 +3,9 @@
     {
       "entry": {
         "type": "model_change",
-        "id": "ea6c35a0",
+        "id": "929dc994",
         "parentId": null,
-        "timestamp": "2026-12-02T05:23:26.885Z",
+        "timestamp": "2023-11-14T22:13:20.000Z",
         "provider": "provider",
         "modelId": "m0"
       },
@@ -13,18 +13,18 @@
         {
           "entry": {
             "type": "thinking_level_change",
-            "id": "a6eeae12",
-            "parentId": "ea6c35a0",
-            "timestamp": "2026-12-02T05:23:26.886Z",
+            "id": "4759ac07",
+            "parentId": "929dc994",
+            "timestamp": "2023-11-14T22:13:20.000Z",
             "thinkingLevel": "high"
           },
           "children": [
             {
               "entry": {
                 "type": "message",
-                "id": "774884de",
-                "parentId": "a6eeae12",
-                "timestamp": "2026-12-02T05:23:26.886Z",
+                "id": "5dc0a500",
+                "parentId": "4759ac07",
+                "timestamp": "2023-11-14T22:13:20.000Z",
                 "message": {
                   "role": "system",
                   "content": "base",
@@ -47,9 +47,9 @@
                 {
                   "entry": {
                     "type": "message",
-                    "id": "4686b5ac",
-                    "parentId": "774884de",
-                    "timestamp": "2026-12-02T05:23:26.886Z",
+                    "id": "17b9fc65",
+                    "parentId": "5dc0a500",
+                    "timestamp": "2023-11-14T22:13:20.000Z",
                     "message": {
                       "role": "user",
                       "content": [
@@ -65,10 +65,10 @@
                     {
                       "entry": {
                         "type": "label",
-                        "id": "53b0819d",
-                        "parentId": "4686b5ac",
-                        "timestamp": "2026-12-02T05:23:26.886Z",
-                        "targetId": "4686b5ac",
+                        "id": "cc2d5cc3",
+                        "parentId": "17b9fc65",
+                        "timestamp": "2023-11-14T22:13:20.000Z",
+                        "targetId": "17b9fc65",
                         "label": "initial"
                       },
                       "children": [
@@ -81,17 +81,17 @@
                               "10": 1,
                               "priority": 1e-7
                             },
-                            "id": "8cdb522b",
-                            "parentId": "53b0819d",
-                            "timestamp": "2026-12-02T05:23:26.886Z"
+                            "id": "ad18f208",
+                            "parentId": "cc2d5cc3",
+                            "timestamp": "2023-11-14T22:13:20.000Z"
                           },
                           "children": [
                             {
                               "entry": {
                                 "type": "message",
-                                "id": "8634fb97",
-                                "parentId": "8cdb522b",
-                                "timestamp": "2026-12-02T05:23:26.886Z",
+                                "id": "ffb7aaa5",
+                                "parentId": "ad18f208",
+                                "timestamp": "2023-11-14T22:13:20.000Z",
                                 "message": {
                                   "role": "assistant",
                                   "content": [
@@ -127,9 +127,9 @@
                                 {
                                   "entry": {
                                     "type": "message",
-                                    "id": "6a7b7a47",
-                                    "parentId": "8634fb97",
-                                    "timestamp": "2026-12-02T05:23:26.886Z",
+                                    "id": "41774ebf",
+                                    "parentId": "ffb7aaa5",
+                                    "timestamp": "2023-11-14T22:13:20.000Z",
                                     "message": {
                                       "role": "toolResult",
                                       "toolCallId": "c1",
@@ -148,10 +148,10 @@
                                     {
                                       "entry": {
                                         "type": "context_edit",
-                                        "id": "b0268930",
-                                        "parentId": "6a7b7a47",
-                                        "timestamp": "2026-12-02T05:23:26.886Z",
-                                        "targetId": "6a7b7a47",
+                                        "id": "767f175d",
+                                        "parentId": "41774ebf",
+                                        "timestamp": "2023-11-14T22:13:20.000Z",
+                                        "targetId": "41774ebf",
                                         "replacement": {
                                           "content": [
                                             {
@@ -165,9 +165,9 @@
                                         {
                                           "entry": {
                                             "type": "usage",
-                                            "id": "61d3bfa6",
-                                            "parentId": "b0268930",
-                                            "timestamp": "2026-12-02T05:23:26.886Z",
+                                            "id": "fa2b5862",
+                                            "parentId": "767f175d",
+                                            "timestamp": "2023-11-14T22:13:20.000Z",
                                             "kind": "cache_warm",
                                             "provider": "provider",
                                             "model": "m0",
@@ -193,46 +193,46 @@
                                                 "content": "🔔",
                                                 "display": true,
                                                 "details": null,
-                                                "id": "2ade6793",
-                                                "parentId": "61d3bfa6",
-                                                "timestamp": "2026-12-02T05:23:26.886Z"
+                                                "id": "d41158b6",
+                                                "parentId": "fa2b5862",
+                                                "timestamp": "2023-11-14T22:13:20.000Z"
                                               },
                                               "children": [
                                                 {
                                                   "entry": {
                                                     "type": "session_info",
-                                                    "id": "47f911cf",
-                                                    "parentId": "2ade6793",
-                                                    "timestamp": "2026-12-02T05:23:26.886Z",
+                                                    "id": "f1ade8ac",
+                                                    "parentId": "d41158b6",
+                                                    "timestamp": "2023-11-14T22:13:20.000Z",
                                                     "name": "named session"
                                                   },
                                                   "children": [
                                                     {
                                                       "entry": {
                                                         "type": "label",
-                                                        "id": "cce16672",
-                                                        "parentId": "47f911cf",
-                                                        "timestamp": "2026-12-02T05:23:26.886Z",
-                                                        "targetId": "8634fb97",
+                                                        "id": "e459bb46",
+                                                        "parentId": "f1ade8ac",
+                                                        "timestamp": "2023-11-14T22:13:20.000Z",
+                                                        "targetId": "ffb7aaa5",
                                                         "label": "off-branch"
                                                       },
                                                       "children": [
                                                         {
                                                           "entry": {
                                                             "type": "label",
-                                                            "id": "eb74bca9",
-                                                            "parentId": "cce16672",
-                                                            "timestamp": "2026-12-02T05:23:26.886Z",
-                                                            "targetId": "4686b5ac"
+                                                            "id": "dc0e4216",
+                                                            "parentId": "e459bb46",
+                                                            "timestamp": "2023-11-14T22:13:20.000Z",
+                                                            "targetId": "17b9fc65"
                                                           },
                                                           "children": [
                                                             {
                                                               "entry": {
                                                                 "type": "label",
-                                                                "id": "a95a66e5",
-                                                                "parentId": "eb74bca9",
-                                                                "timestamp": "2026-12-02T05:23:26.886Z",
-                                                                "targetId": "4686b5ac",
+                                                                "id": "527a6fba",
+                                                                "parentId": "dc0e4216",
+                                                                "timestamp": "2023-11-14T22:13:20.000Z",
+                                                                "targetId": "17b9fc65",
                                                                 "label": "user"
                                                               },
                                                               "children": []
@@ -253,17 +253,17 @@
                                 }
                               ],
                               "label": "off-branch",
-                              "labelTimestamp": "2026-12-02T05:23:26.886Z"
+                              "labelTimestamp": "2023-11-14T22:13:20.000Z"
                             }
                           ]
                         },
                         {
                           "entry": {
                             "type": "branch_summary",
-                            "id": "f9628fb0",
-                            "parentId": "53b0819d",
-                            "timestamp": "2026-12-02T05:23:26.887Z",
-                            "fromId": "8634fb97",
+                            "id": "e4b073e8",
+                            "parentId": "cc2d5cc3",
+                            "timestamp": "2023-11-14T22:13:20.000Z",
+                            "fromId": "ffb7aaa5",
                             "summary": "left branch",
                             "details": {
                               "source": "test"
@@ -294,27 +294,27 @@
                                   }
                                 ],
                                 "display": false,
-                                "id": "50cfae9d",
-                                "parentId": "f9628fb0",
-                                "timestamp": "2026-12-02T05:23:26.887Z"
+                                "id": "68baec54",
+                                "parentId": "e4b073e8",
+                                "timestamp": "2023-11-14T22:13:20.000Z"
                               },
                               "children": [
                                 {
                                   "entry": {
                                     "type": "context_edit",
-                                    "id": "c4d6f5d7",
-                                    "parentId": "50cfae9d",
-                                    "timestamp": "2026-12-02T05:23:26.887Z",
-                                    "targetId": "50cfae9d",
+                                    "id": "9ee7a931",
+                                    "parentId": "68baec54",
+                                    "timestamp": "2023-11-14T22:13:20.000Z",
+                                    "targetId": "68baec54",
                                     "replacement": null
                                   },
                                   "children": [
                                     {
                                       "entry": {
                                         "type": "message",
-                                        "id": "fe2bfbf6",
-                                        "parentId": "c4d6f5d7",
-                                        "timestamp": "2026-12-02T05:23:26.887Z",
+                                        "id": "90338804",
+                                        "parentId": "9ee7a931",
+                                        "timestamp": "2023-11-14T22:13:20.000Z",
                                         "message": {
                                           "role": "system",
                                           "content": [
@@ -348,11 +348,11 @@
                                         {
                                           "entry": {
                                             "type": "compaction",
-                                            "id": "14e3bbfb",
-                                            "parentId": "fe2bfbf6",
-                                            "timestamp": "2026-12-02T05:23:26.887Z",
+                                            "id": "1fdbb1e6",
+                                            "parentId": "90338804",
+                                            "timestamp": "2023-11-14T22:13:20.000Z",
                                             "summary": "first checkpoint",
-                                            "firstKeptEntryId": "53b0819d",
+                                            "firstKeptEntryId": "cc2d5cc3",
                                             "tokensBefore": 100,
                                             "details": {
                                               "reason": "budget"
@@ -385,16 +385,16 @@
                                                   "name": "edit"
                                                 }
                                               ],
-                                              "timestamp": 1796189006887
+                                              "timestamp": 1700000000000
                                             }
                                           },
                                           "children": [
                                             {
                                               "entry": {
                                                 "type": "message",
-                                                "id": "3ab16b1a",
-                                                "parentId": "14e3bbfb",
-                                                "timestamp": "2026-12-02T05:23:26.887Z",
+                                                "id": "5fd7a617",
+                                                "parentId": "1fdbb1e6",
+                                                "timestamp": "2023-11-14T22:13:20.000Z",
                                                 "message": {
                                                   "role": "user",
                                                   "content": "after checkpoint",
@@ -405,11 +405,11 @@
                                                 {
                                                   "entry": {
                                                     "type": "compaction",
-                                                    "id": "b9015b6f",
-                                                    "parentId": "3ab16b1a",
-                                                    "timestamp": "2026-12-02T05:23:26.887Z",
+                                                    "id": "2e57ca34",
+                                                    "parentId": "5fd7a617",
+                                                    "timestamp": "2023-11-14T22:13:20.000Z",
                                                     "summary": "second checkpoint",
-                                                    "firstKeptEntryId": "53b0819d",
+                                                    "firstKeptEntryId": "cc2d5cc3",
                                                     "tokensBefore": 140,
                                                     "systemMessage": {
                                                       "role": "system",
@@ -426,26 +426,26 @@
                                                           "name": "edit"
                                                         }
                                                       ],
-                                                      "timestamp": 1796189006887
+                                                      "timestamp": 1700000000000
                                                     }
                                                   },
                                                   "children": [
                                                     {
                                                       "entry": {
                                                         "type": "label",
-                                                        "id": "459671b6",
-                                                        "parentId": "b9015b6f",
-                                                        "timestamp": "2026-12-02T05:23:26.887Z",
-                                                        "targetId": "50cfae9d",
+                                                        "id": "cf4d7810",
+                                                        "parentId": "2e57ca34",
+                                                        "timestamp": "2023-11-14T22:13:20.000Z",
+                                                        "targetId": "68baec54",
                                                         "label": "bookmark"
                                                       },
                                                       "children": [
                                                         {
                                                           "entry": {
                                                             "type": "session_info",
-                                                            "id": "cbf9508e",
-                                                            "parentId": "459671b6",
-                                                            "timestamp": "2026-12-02T05:23:26.887Z",
+                                                            "id": "50c571bf",
+                                                            "parentId": "cf4d7810",
+                                                            "timestamp": "2023-11-14T22:13:20.000Z",
                                                             "name": ""
                                                           },
                                                           "children": []
@@ -464,7 +464,7 @@
                                 }
                               ],
                               "label": "bookmark",
-                              "labelTimestamp": "2026-12-02T05:23:26.887Z"
+                              "labelTimestamp": "2023-11-14T22:13:20.000Z"
                             }
                           ]
                         }
@@ -472,7 +472,7 @@
                     }
                   ],
                   "label": "user",
-                  "labelTimestamp": "2026-12-02T05:23:26.886Z"
+                  "labelTimestamp": "2023-11-14T22:13:20.000Z"
                 }
               ]
             }
@@ -498,19 +498,19 @@
             "name": "edit"
           }
         ],
-        "timestamp": 1796189006887
+        "timestamp": 1700000000000
       },
       {
         "role": "compactionSummary",
         "summary": "second checkpoint",
         "tokensBefore": 140,
-        "timestamp": 1796189006887
+        "timestamp": 1700000000000
       },
       {
         "role": "branchSummary",
         "summary": "left branch",
-        "fromId": "8634fb97",
-        "timestamp": 1796189006887
+        "fromId": "ffb7aaa5",
+        "timestamp": 1700000000000
       },
       {
         "role": "user",
@@ -529,11 +529,11 @@
       {
         "sourceEntry": {
           "type": "compaction",
-          "id": "b9015b6f",
-          "parentId": "3ab16b1a",
-          "timestamp": "2026-12-02T05:23:26.887Z",
+          "id": "2e57ca34",
+          "parentId": "5fd7a617",
+          "timestamp": "2023-11-14T22:13:20.000Z",
           "summary": "second checkpoint",
-          "firstKeptEntryId": "53b0819d",
+          "firstKeptEntryId": "cc2d5cc3",
           "tokensBefore": 140,
           "systemMessage": {
             "role": "system",
@@ -550,7 +550,7 @@
                 "name": "edit"
               }
             ],
-            "timestamp": 1796189006887
+            "timestamp": 1700000000000
           }
         },
         "messages": [
@@ -569,23 +569,23 @@
                 "name": "edit"
               }
             ],
-            "timestamp": 1796189006887
+            "timestamp": 1700000000000
           },
           {
             "role": "compactionSummary",
             "summary": "second checkpoint",
             "tokensBefore": 140,
-            "timestamp": 1796189006887
+            "timestamp": 1700000000000
           }
         ]
       },
       {
         "sourceEntry": {
           "type": "label",
-          "id": "53b0819d",
-          "parentId": "4686b5ac",
-          "timestamp": "2026-12-02T05:23:26.886Z",
-          "targetId": "4686b5ac",
+          "id": "cc2d5cc3",
+          "parentId": "17b9fc65",
+          "timestamp": "2023-11-14T22:13:20.000Z",
+          "targetId": "17b9fc65",
           "label": "initial"
         },
         "messages": []
@@ -593,10 +593,10 @@
       {
         "sourceEntry": {
           "type": "branch_summary",
-          "id": "f9628fb0",
-          "parentId": "53b0819d",
-          "timestamp": "2026-12-02T05:23:26.887Z",
-          "fromId": "8634fb97",
+          "id": "e4b073e8",
+          "parentId": "cc2d5cc3",
+          "timestamp": "2023-11-14T22:13:20.000Z",
+          "fromId": "ffb7aaa5",
           "summary": "left branch",
           "details": {
             "source": "test"
@@ -619,8 +619,8 @@
           {
             "role": "branchSummary",
             "summary": "left branch",
-            "fromId": "8634fb97",
-            "timestamp": 1796189006887
+            "fromId": "ffb7aaa5",
+            "timestamp": 1700000000000
           }
         ]
       },
@@ -635,19 +635,19 @@
             }
           ],
           "display": false,
-          "id": "50cfae9d",
-          "parentId": "f9628fb0",
-          "timestamp": "2026-12-02T05:23:26.887Z"
+          "id": "68baec54",
+          "parentId": "e4b073e8",
+          "timestamp": "2023-11-14T22:13:20.000Z"
         },
         "messages": []
       },
       {
         "sourceEntry": {
           "type": "context_edit",
-          "id": "c4d6f5d7",
-          "parentId": "50cfae9d",
-          "timestamp": "2026-12-02T05:23:26.887Z",
-          "targetId": "50cfae9d",
+          "id": "9ee7a931",
+          "parentId": "68baec54",
+          "timestamp": "2023-11-14T22:13:20.000Z",
+          "targetId": "68baec54",
           "replacement": null
         },
         "messages": []
@@ -655,11 +655,11 @@
       {
         "sourceEntry": {
           "type": "compaction",
-          "id": "14e3bbfb",
-          "parentId": "fe2bfbf6",
-          "timestamp": "2026-12-02T05:23:26.887Z",
+          "id": "1fdbb1e6",
+          "parentId": "90338804",
+          "timestamp": "2023-11-14T22:13:20.000Z",
           "summary": "first checkpoint",
-          "firstKeptEntryId": "53b0819d",
+          "firstKeptEntryId": "cc2d5cc3",
           "tokensBefore": 100,
           "details": {
             "reason": "budget"
@@ -692,7 +692,7 @@
                 "name": "edit"
               }
             ],
-            "timestamp": 1796189006887
+            "timestamp": 1700000000000
           }
         },
         "messages": []
@@ -700,9 +700,9 @@
       {
         "sourceEntry": {
           "type": "message",
-          "id": "3ab16b1a",
-          "parentId": "14e3bbfb",
-          "timestamp": "2026-12-02T05:23:26.887Z",
+          "id": "5fd7a617",
+          "parentId": "1fdbb1e6",
+          "timestamp": "2023-11-14T22:13:20.000Z",
           "message": {
             "role": "user",
             "content": "after checkpoint",
@@ -720,10 +720,10 @@
       {
         "sourceEntry": {
           "type": "label",
-          "id": "459671b6",
-          "parentId": "b9015b6f",
-          "timestamp": "2026-12-02T05:23:26.887Z",
-          "targetId": "50cfae9d",
+          "id": "cf4d7810",
+          "parentId": "2e57ca34",
+          "timestamp": "2023-11-14T22:13:20.000Z",
+          "targetId": "68baec54",
           "label": "bookmark"
         },
         "messages": []
@@ -731,9 +731,9 @@
       {
         "sourceEntry": {
           "type": "session_info",
-          "id": "cbf9508e",
-          "parentId": "459671b6",
-          "timestamp": "2026-12-02T05:23:26.887Z",
+          "id": "50c571bf",
+          "parentId": "cf4d7810",
+          "timestamp": "2023-11-14T22:13:20.000Z",
           "name": ""
         },
         "messages": []
@@ -755,19 +755,19 @@
             "name": "edit"
           }
         ],
-        "timestamp": 1796189006887
+        "timestamp": 1700000000000
       },
       {
         "role": "compactionSummary",
         "summary": "second checkpoint",
         "tokensBefore": 140,
-        "timestamp": 1796189006887
+        "timestamp": 1700000000000
       },
       {
         "role": "branchSummary",
         "summary": "left branch",
-        "fromId": "8634fb97",
-        "timestamp": 1796189006887
+        "fromId": "ffb7aaa5",
+        "timestamp": 1700000000000
       },
       {
         "role": "user",

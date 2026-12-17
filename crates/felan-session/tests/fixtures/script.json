@@ -4,8 +4,8 @@
   "header": {
     "type": "session",
     "version": 3,
-    "id": "01a23535-2c24-72da-b322-00f94f8a61eb",
-    "timestamp": "2026-12-02T05:23:26.885Z",
+    "id": "018bcfe5-6800-751e-8931-109aa015c669",
+    "timestamp": "2023-11-14T22:13:20.000Z",
     "cwd": "/project/session-fixture"
   },
   "operations": [
@@ -15,8 +15,8 @@
         "provider",
         "m0"
       ],
-      "id": "ea6c35a0",
-      "timestamp": "2026-12-02T05:23:26.885Z",
+      "id": "929dc994",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": false
     },
     {
@@ -24,8 +24,8 @@
       "args": [
         "high"
       ],
-      "id": "a6eeae12",
-      "timestamp": "2026-12-02T05:23:26.886Z",
+      "id": "4759ac07",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": false
     },
     {
@@ -49,8 +49,8 @@
           "timestamp": 0
         }
       ],
-      "id": "774884de",
-      "timestamp": "2026-12-02T05:23:26.886Z",
+      "id": "5dc0a500",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": false
     },
     {
@@ -67,18 +67,18 @@
           "timestamp": 1200
         }
       ],
-      "id": "4686b5ac",
-      "timestamp": "2026-12-02T05:23:26.886Z",
+      "id": "17b9fc65",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
       "method": "appendLabelChange",
       "args": [
-        "4686b5ac",
+        "17b9fc65",
         "initial"
       ],
-      "id": "53b0819d",
-      "timestamp": "2026-12-02T05:23:26.886Z",
+      "id": "cc2d5cc3",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
@@ -91,8 +91,8 @@
           "priority": 1e-7
         }
       ],
-      "id": "8cdb522b",
-      "timestamp": "2026-12-02T05:23:26.886Z",
+      "id": "ad18f208",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
@@ -129,8 +129,8 @@
           "timestamp": 1400
         }
       ],
-      "id": "8634fb97",
-      "timestamp": "2026-12-02T05:23:26.886Z",
+      "id": "ffb7aaa5",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
@@ -150,20 +150,20 @@
           "timestamp": 1500
         }
       ],
-      "id": "6a7b7a47",
-      "timestamp": "2026-12-02T05:23:26.886Z",
+      "id": "41774ebf",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
       "method": "appendContextEdit",
       "args": [
-        "6a7b7a47",
+        "41774ebf",
         {
           "content": "replacement"
         }
       ],
-      "id": "b0268930",
-      "timestamp": "2026-12-02T05:23:26.886Z",
+      "id": "767f175d",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
@@ -186,8 +186,8 @@
         },
         "metered"
       ],
-      "id": "61d3bfa6",
-      "timestamp": "2026-12-02T05:23:26.886Z",
+      "id": "fa2b5862",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
@@ -198,8 +198,8 @@
         true,
         null
       ],
-      "id": "2ade6793",
-      "timestamp": "2026-12-02T05:23:26.886Z",
+      "id": "d41158b6",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
@@ -207,37 +207,37 @@
       "args": [
         "  named\r\n\nsession  "
       ],
-      "id": "47f911cf",
-      "timestamp": "2026-12-02T05:23:26.886Z",
+      "id": "f1ade8ac",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
       "method": "appendLabelChange",
       "args": [
-        "8634fb97",
+        "ffb7aaa5",
         "off-branch"
       ],
-      "id": "cce16672",
-      "timestamp": "2026-12-02T05:23:26.886Z",
+      "id": "e459bb46",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
       "method": "appendLabelChange",
       "args": [
-        "4686b5ac"
+        "17b9fc65"
       ],
-      "id": "eb74bca9",
-      "timestamp": "2026-12-02T05:23:26.886Z",
+      "id": "dc0e4216",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
       "method": "appendLabelChange",
       "args": [
-        "4686b5ac",
+        "17b9fc65",
         "user"
       ],
-      "id": "a95a66e5",
-      "timestamp": "2026-12-02T05:23:26.886Z",
+      "id": "527a6fba",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
@@ -247,14 +247,14 @@
     {
       "method": "branch",
       "args": [
-        "8634fb97"
+        "ffb7aaa5"
       ],
       "persisted": true
     },
     {
       "method": "branchWithSummary",
       "args": [
-        "53b0819d",
+        "cc2d5cc3",
         "left branch",
         {
           "source": "test"
@@ -273,8 +273,8 @@
           }
         }
       ],
-      "id": "f9628fb0",
-      "timestamp": "2026-12-02T05:23:26.887Z",
+      "id": "e4b073e8",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
@@ -289,18 +289,18 @@
         ],
         false
       ],
-      "id": "50cfae9d",
-      "timestamp": "2026-12-02T05:23:26.887Z",
+      "id": "68baec54",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
       "method": "appendContextEdit",
       "args": [
-        "50cfae9d",
+        "68baec54",
         null
       ],
-      "id": "c4d6f5d7",
-      "timestamp": "2026-12-02T05:23:26.887Z",
+      "id": "9ee7a931",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
@@ -335,15 +335,15 @@
           "timestamp": 1600
         }
       ],
-      "id": "fe2bfbf6",
-      "timestamp": "2026-12-02T05:23:26.887Z",
+      "id": "90338804",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
       "method": "appendCompaction",
       "args": [
         "first checkpoint",
-        "53b0819d",
+        "cc2d5cc3",
         100,
         {
           "reason": "budget"
@@ -362,8 +362,8 @@
           }
         }
       ],
-      "id": "14e3bbfb",
-      "timestamp": "2026-12-02T05:23:26.887Z",
+      "id": "1fdbb1e6",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
@@ -375,29 +375,29 @@
           "timestamp": 1800
         }
       ],
-      "id": "3ab16b1a",
-      "timestamp": "2026-12-02T05:23:26.887Z",
+      "id": "5fd7a617",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
       "method": "appendCompaction",
       "args": [
         "second checkpoint",
-        "53b0819d",
+        "cc2d5cc3",
         140
       ],
-      "id": "b9015b6f",
-      "timestamp": "2026-12-02T05:23:26.887Z",
+      "id": "2e57ca34",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
       "method": "appendLabelChange",
       "args": [
-        "50cfae9d",
+        "68baec54",
         "bookmark"
       ],
-      "id": "459671b6",
-      "timestamp": "2026-12-02T05:23:26.887Z",
+      "id": "cf4d7810",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
@@ -405,8 +405,8 @@
       "args": [
         "  "
       ],
-      "id": "cbf9508e",
-      "timestamp": "2026-12-02T05:23:26.887Z",
+      "id": "50c571bf",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
@@ -416,19 +416,19 @@
     {
       "method": "createBranchedSession",
       "args": [
-        "cbf9508e"
+        "50c571bf"
       ],
       "header": {
         "type": "session",
         "version": 3,
-        "id": "01a23535-2c28-72da-b322-00fa610a4b5a",
-        "timestamp": "2026-12-02T05:23:26.888Z",
+        "id": "018bcfe5-6800-751e-8931-109ca1a246f3",
+        "timestamp": "2023-11-14T22:13:20.000Z",
         "cwd": "/project/session-fixture",
-        "parentSession": "sessions/2026-12-02T05-23-26-885Z_01a23535-2c24-72da-b322-00f94f8a61eb.jsonl"
+        "parentSession": "sessions/2023-11-14T22-13-20-000Z_018bcfe5-6800-751e-8931-109aa015c669.jsonl"
       },
       "labelIds": [
-        "aba4b6c0",
-        "9a62bd76"
+        "9f32ee7f",
+        "a4e5d3dc"
       ],
       "persisted": true
     },
@@ -443,8 +443,8 @@
           "timestamp": 2000
         }
       ],
-      "id": "10c6acab",
-      "timestamp": "2026-12-02T05:23:26.888Z",
+      "id": "ee081c2a",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "persisted": true
     },
     {
@@ -454,10 +454,10 @@
   ],
   "listed": [
     {
-      "path": "sessions/2026-12-02T05-23-26-885Z_01a23535-2c24-72da-b322-00f94f8a61eb.jsonl",
-      "id": "01a23535-2c24-72da-b322-00f94f8a61eb",
+      "path": "sessions/2023-11-14T22-13-20-000Z_018bcfe5-6800-751e-8931-109aa015c669.jsonl",
+      "id": "018bcfe5-6800-751e-8931-109aa015c669",
       "cwd": "/project/session-fixture",
-      "created": "2026-12-02T05:23:26.885Z",
+      "created": "2023-11-14T22:13:20.000Z",
       "modified": "1970-01-01T00:00:01.800Z",
       "messageCount": 6,
       "firstMessage": "one 🐈\n\"two\"",

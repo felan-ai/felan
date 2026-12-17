@@ -8,3 +8,4 @@ target/
 .env
 # The TypeScript original at the commit in migration/ORIGINAL, made by migration/tools/original/setup.mjs
 /original/
+/migration/tools/recorders/inputs/

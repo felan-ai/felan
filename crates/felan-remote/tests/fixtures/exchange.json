@@ -24,7 +24,7 @@
     ]
   ],
   "ordering": {
-    "id": "b584f022-6de8-4342-993c-362600b6f06e",
+    "id": "e6f48eab-34fc-49cf-bd54-ab0c42f7f5b1",
     "items": [
       {
         "rev": 1,
@@ -203,22 +203,22 @@
       }
     ]
   },
-  "origin": "http://127.0.0.1:53631",
+  "origin": "http://127.0.0.1:43861",
   "initial": 1796210000000,
   "config": {
     "name": "Test host",
     "daemonVersion": "0.0.0-test"
   },
-  "installId": "967cc93f-6771-472d-b045-527c568044dc",
+  "installId": "e664d065-ce6b-4a9c-8d74-f9d13da283d7",
   "host": {
-    "id": "84d1dfe3-c97a-4427-8805-9bbaffbae929",
-    "teamId": "14f9fd70-f438-492e-aa53-7ae614021194",
-    "userId": "d856513b-3ce2-40d5-835c-5c4dc4143ca3"
+    "id": "a90637e6-aeaf-4a59-b828-fb699c12d319",
+    "teamId": "6f233a05-0d5d-4be1-8ed9-35ef4aeef3e5",
+    "userId": "3023da8f-a934-431e-ab13-a66184a24445"
   },
-  "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+  "session": "5f17bf8e-032c-4947-818c-445bb27ebb4b",
   "row": {
-    "id": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
-    "root": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+    "id": "5f17bf8e-032c-4947-818c-445bb27ebb4b",
+    "root": "5f17bf8e-032c-4947-818c-445bb27ebb4b",
     "cwd": "/test/project",
     "title": "Build check",
     "state": "open",
@@ -231,8 +231,8 @@
     "updatedAt": 1796210000000
   },
   "snapshot": {
-    "id": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
-    "root": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+    "id": "5f17bf8e-032c-4947-818c-445bb27ebb4b",
+    "root": "5f17bf8e-032c-4947-818c-445bb27ebb4b",
     "cwd": "/test/project",
     "title": "Build check",
     "state": "open",
@@ -262,9 +262,9 @@
   },
   "command": {
     "id": "01a00000-0000-7000-8000-000000000001",
-    "host_id": "84d1dfe3-c97a-4427-8805-9bbaffbae929",
-    "session_id": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
-    "requester_user_id": "d856513b-3ce2-40d5-835c-5c4dc4143ca3",
+    "host_id": "a90637e6-aeaf-4a59-b828-fb699c12d319",
+    "session_id": "5f17bf8e-032c-4947-818c-445bb27ebb4b",
+    "requester_user_id": "3023da8f-a934-431e-ab13-a66184a24445",
     "op": "cancel",
     "params": {
       "runId": "run-1"
@@ -282,8 +282,8 @@
   },
   "testPublicKey": {
     "kty": "EC",
-    "x": "ar5frEPui9oXQ409F7vP2qwMbncuxG85UZeTdUKdByw",
-    "y": "ek_ZJ5WxEfNruzZPmrYUzHB_NywwsQ5GnyUg6Sgy2cQ",
+    "x": "NI6NN-p6qQF14cUzaLfL6P1usYoNARBfSHsUxFAEvqw",
+    "y": "IqW1xcuKRcDZ7Um4f3qkVpaDz_nRlRs7ziK3jwFTDO8",
     "crv": "P-256"
   },
   "http": [
@@ -295,13 +295,13 @@
       "headers": {
         "content-type": "application/json"
       },
-      "request": "{\"installId\":\"967cc93f-6771-472d-b045-527c568044dc\",\"name\":\"Test host\",\"daemonVersion\":\"0.0.0-test\",\"protocol\":1,\"rowSchemaVersion\":1}",
+      "request": "{\"installId\":\"e664d065-ce6b-4a9c-8d74-f9d13da283d7\",\"name\":\"Test host\",\"daemonVersion\":\"0.0.0-test\",\"protocol\":1,\"rowSchemaVersion\":1}",
       "status": 200,
       "response": {
-        "deviceCode": "b99da99325c448e7e013c42985bace1a8ba109b3565e6db2e730ee78e576a75c",
+        "deviceCode": "687a70bd45599e94da810f90faa5e2d43ca7845accf1f8e83dd8dc4339be79a6",
         "userCode": "BCDF-GHJK",
-        "verificationUri": "http://127.0.0.1:53631/pair",
-        "verificationUriComplete": "http://127.0.0.1:53631/pair?code=BCDF-GHJK",
+        "verificationUri": "http://127.0.0.1:43861/pair",
+        "verificationUriComplete": "http://127.0.0.1:43861/pair?code=BCDF-GHJK",
         "interval": 1,
         "expiresAt": 1796210600000
       }
@@ -314,14 +314,14 @@
       "headers": {
         "content-type": "application/json"
       },
-      "request": "{\"deviceCode\":\"b99da99325c448e7e013c42985bace1a8ba109b3565e6db2e730ee78e576a75c\"}",
+      "request": "{\"deviceCode\":\"687a70bd45599e94da810f90faa5e2d43ca7845accf1f8e83dd8dc4339be79a6\"}",
       "status": 200,
       "response": {
-        "credential": "fln_pat_70f530a92942dd8bf6374caab54f2e97ca56e219026ac277",
+        "credential": "fln_pat_e97d6ac909b3d798f7cbbf106e4f6114f1a135a861795694",
         "host": {
-          "id": "84d1dfe3-c97a-4427-8805-9bbaffbae929",
-          "teamId": "14f9fd70-f438-492e-aa53-7ae614021194",
-          "userId": "d856513b-3ce2-40d5-835c-5c4dc4143ca3"
+          "id": "a90637e6-aeaf-4a59-b828-fb699c12d319",
+          "teamId": "6f233a05-0d5d-4be1-8ed9-35ef4aeef3e5",
+          "userId": "3023da8f-a934-431e-ab13-a66184a24445"
         }
       }
     },
@@ -331,23 +331,23 @@
       "method": "POST",
       "path": "/api/v1/hosts/token",
       "headers": {
-        "authorization": "Bearer fln_pat_70f530a92942dd8bf6374caab54f2e97ca56e219026ac277",
+        "authorization": "Bearer fln_pat_e97d6ac909b3d798f7cbbf106e4f6114f1a135a861795694",
         "content-type": "application/json"
       },
-      "request": "{\"installId\":\"967cc93f-6771-472d-b045-527c568044dc\",\"name\":\"Test host\",\"daemonVersion\":\"0.0.0-test\",\"protocol\":1,\"rowSchemaVersion\":1}",
+      "request": "{\"installId\":\"e664d065-ce6b-4a9c-8d74-f9d13da283d7\",\"name\":\"Test host\",\"daemonVersion\":\"0.0.0-test\",\"protocol\":1,\"rowSchemaVersion\":1}",
       "status": 200,
       "response": {
-        "token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMSJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDAwLCJleHAiOjE3OTYyMTA5MDAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.BOIXSGZiJ44DQBtrkecIJUQJipE91Q_QicJrsJx4QQ36g9-f9SF9-hibcoYoxulKZsrBXUVD_YwnTW4X3RyGmQ",
+        "token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMSJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDAwLCJleHAiOjE3OTYyMTA5MDAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19.enwUEGHQbRERatQZy6VwGJSAdTG6MtYvPbwBf6cVAjBjMRPGnGjSjmF4T5zW-SeZQMVwjorjlcxOKO4zgwIPbA",
         "expiresAt": 1796210900000,
         "refreshAt": 1796210060000,
         "host": {
-          "id": "84d1dfe3-c97a-4427-8805-9bbaffbae929",
-          "teamId": "14f9fd70-f438-492e-aa53-7ae614021194",
-          "userId": "d856513b-3ce2-40d5-835c-5c4dc4143ca3"
+          "id": "a90637e6-aeaf-4a59-b828-fb699c12d319",
+          "teamId": "6f233a05-0d5d-4be1-8ed9-35ef4aeef3e5",
+          "userId": "3023da8f-a934-431e-ab13-a66184a24445"
         },
         "supabase": {
-          "url": "http://127.0.0.1:53631",
-          "publishableKey": "sb_publishable_b5d601a9b7c41711778382a9c5843184"
+          "url": "http://127.0.0.1:43861",
+          "publishableKey": "sb_publishable_cc1c247418150388cb859faa8e514ce4"
         }
       }
     },
@@ -357,8 +357,8 @@
       "method": "POST",
       "path": "/rest/v1/rpc/host_register",
       "headers": {
-        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMSJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDAwLCJleHAiOjE3OTYyMTA5MDAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.BOIXSGZiJ44DQBtrkecIJUQJipE91Q_QicJrsJx4QQ36g9-f9SF9-hibcoYoxulKZsrBXUVD_YwnTW4X3RyGmQ",
-        "apikey": "sb_publishable_b5d601a9b7c41711778382a9c5843184",
+        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMSJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDAwLCJleHAiOjE3OTYyMTA5MDAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19.enwUEGHQbRERatQZy6VwGJSAdTG6MtYvPbwBf6cVAjBjMRPGnGjSjmF4T5zW-SeZQMVwjorjlcxOKO4zgwIPbA",
+        "apikey": "sb_publishable_cc1c247418150388cb859faa8e514ce4",
         "content-type": "application/json",
         "content-profile": "public",
         "x-client-info": "supabase-js-node/2.97.0"
@@ -373,8 +373,8 @@
       "method": "POST",
       "path": "/rest/v1/rpc/claim_session_commands",
       "headers": {
-        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMSJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDAwLCJleHAiOjE3OTYyMTA5MDAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.BOIXSGZiJ44DQBtrkecIJUQJipE91Q_QicJrsJx4QQ36g9-f9SF9-hibcoYoxulKZsrBXUVD_YwnTW4X3RyGmQ",
-        "apikey": "sb_publishable_b5d601a9b7c41711778382a9c5843184",
+        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMSJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDAwLCJleHAiOjE3OTYyMTA5MDAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19.enwUEGHQbRERatQZy6VwGJSAdTG6MtYvPbwBf6cVAjBjMRPGnGjSjmF4T5zW-SeZQMVwjorjlcxOKO4zgwIPbA",
+        "apikey": "sb_publishable_cc1c247418150388cb859faa8e514ce4",
         "content-type": "application/json",
         "content-profile": "public",
         "x-client-info": "supabase-js-node/2.97.0"
@@ -389,13 +389,13 @@
       "method": "POST",
       "path": "/rest/v1/rpc/publish_session_events",
       "headers": {
-        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMSJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDAwLCJleHAiOjE3OTYyMTA5MDAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.BOIXSGZiJ44DQBtrkecIJUQJipE91Q_QicJrsJx4QQ36g9-f9SF9-hibcoYoxulKZsrBXUVD_YwnTW4X3RyGmQ",
-        "apikey": "sb_publishable_b5d601a9b7c41711778382a9c5843184",
+        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMSJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDAwLCJleHAiOjE3OTYyMTA5MDAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19.enwUEGHQbRERatQZy6VwGJSAdTG6MtYvPbwBf6cVAjBjMRPGnGjSjmF4T5zW-SeZQMVwjorjlcxOKO4zgwIPbA",
+        "apikey": "sb_publishable_cc1c247418150388cb859faa8e514ce4",
         "content-type": "application/json",
         "content-profile": "public",
         "x-client-info": "supabase-js-node/2.97.0"
       },
-      "request": "{\"p_session\":{\"schemaVersion\":1,\"session\":\"31eb0236-51f5-43fb-9cb2-43eb970cb7a7\",\"directory\":\"project\",\"shared\":true,\"title\":\"Build check\",\"state\":\"open\",\"runState\":\"running\",\"lastActivity\":1796210000000,\"skills\":[],\"processes\":[]},\"p_events\":[{\"schemaVersion\":1,\"session\":\"31eb0236-51f5-43fb-9cb2-43eb970cb7a7\",\"seq\":1,\"rev\":7,\"occurredAt\":1796210000000,\"change\":{\"type\":\"model.updated\",\"model\":{\"provider\":\"offline\",\"id\":\"fixture\"},\"thinking\":\"off\"}},{\"schemaVersion\":1,\"session\":\"31eb0236-51f5-43fb-9cb2-43eb970cb7a7\",\"seq\":2,\"rev\":7,\"occurredAt\":1796210000000,\"change\":{\"type\":\"metadata.updated\",\"title\":\"Build check\",\"state\":\"open\",\"residency\":\"warm\"}},{\"schemaVersion\":1,\"session\":\"31eb0236-51f5-43fb-9cb2-43eb970cb7a7\",\"seq\":3,\"rev\":7,\"occurredAt\":1796210000000,\"change\":{\"type\":\"run.updated\",\"run\":{\"state\":\"running\",\"id\":\"run-1\"}}},{\"schemaVersion\":1,\"session\":\"31eb0236-51f5-43fb-9cb2-43eb970cb7a7\",\"seq\":4,\"rev\":7,\"occurredAt\":1796210000000,\"change\":{\"type\":\"queue.updated\",\"queue\":[]}}]}",
+      "request": "{\"p_session\":{\"schemaVersion\":1,\"session\":\"5f17bf8e-032c-4947-818c-445bb27ebb4b\",\"directory\":\"project\",\"shared\":true,\"title\":\"Build check\",\"state\":\"open\",\"runState\":\"running\",\"lastActivity\":1796210000000,\"skills\":[],\"processes\":[]},\"p_events\":[{\"schemaVersion\":1,\"session\":\"5f17bf8e-032c-4947-818c-445bb27ebb4b\",\"seq\":1,\"rev\":7,\"occurredAt\":1796210000000,\"change\":{\"type\":\"model.updated\",\"model\":{\"provider\":\"offline\",\"id\":\"fixture\"},\"thinking\":\"off\"}},{\"schemaVersion\":1,\"session\":\"5f17bf8e-032c-4947-818c-445bb27ebb4b\",\"seq\":2,\"rev\":7,\"occurredAt\":1796210000000,\"change\":{\"type\":\"metadata.updated\",\"title\":\"Build check\",\"state\":\"open\",\"residency\":\"warm\"}},{\"schemaVersion\":1,\"session\":\"5f17bf8e-032c-4947-818c-445bb27ebb4b\",\"seq\":3,\"rev\":7,\"occurredAt\":1796210000000,\"change\":{\"type\":\"run.updated\",\"run\":{\"state\":\"running\",\"id\":\"run-1\"}}},{\"schemaVersion\":1,\"session\":\"5f17bf8e-032c-4947-818c-445bb27ebb4b\",\"seq\":4,\"rev\":7,\"occurredAt\":1796210000000,\"change\":{\"type\":\"queue.updated\",\"queue\":[]}}]}",
       "status": 200,
       "response": 4
     },
@@ -405,8 +405,8 @@
       "method": "POST",
       "path": "/rest/v1/rpc/claim_session_commands",
       "headers": {
-        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMSJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDAwLCJleHAiOjE3OTYyMTA5MDAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.BOIXSGZiJ44DQBtrkecIJUQJipE91Q_QicJrsJx4QQ36g9-f9SF9-hibcoYoxulKZsrBXUVD_YwnTW4X3RyGmQ",
-        "apikey": "sb_publishable_b5d601a9b7c41711778382a9c5843184",
+        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMSJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDAwLCJleHAiOjE3OTYyMTA5MDAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19.enwUEGHQbRERatQZy6VwGJSAdTG6MtYvPbwBf6cVAjBjMRPGnGjSjmF4T5zW-SeZQMVwjorjlcxOKO4zgwIPbA",
+        "apikey": "sb_publishable_cc1c247418150388cb859faa8e514ce4",
         "content-type": "application/json",
         "content-profile": "public",
         "x-client-info": "supabase-js-node/2.97.0"
@@ -421,23 +421,23 @@
       "method": "POST",
       "path": "/api/v1/hosts/token",
       "headers": {
-        "authorization": "Bearer fln_pat_70f530a92942dd8bf6374caab54f2e97ca56e219026ac277",
+        "authorization": "Bearer fln_pat_e97d6ac909b3d798f7cbbf106e4f6114f1a135a861795694",
         "content-type": "application/json"
       },
-      "request": "{\"installId\":\"967cc93f-6771-472d-b045-527c568044dc\",\"name\":\"Test host\",\"daemonVersion\":\"0.0.0-test\",\"protocol\":1,\"rowSchemaVersion\":1}",
+      "request": "{\"installId\":\"e664d065-ce6b-4a9c-8d74-f9d13da283d7\",\"name\":\"Test host\",\"daemonVersion\":\"0.0.0-test\",\"protocol\":1,\"rowSchemaVersion\":1}",
       "status": 200,
       "response": {
-        "token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.YvyhRbirilDw7HTtF6zKrFxZ8yKNcHGCMvKWhkeLttdRWsjmSyr8goUhN5Y_h7IOiQGRvK4W8D8ZnhB3Wj3tEg",
+        "token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19._0gwDXK7ll4Jt2_bMvfYiE0zx5ksRSoJslCxwzPJpBxHbiegHLeofH2dOc21ETeYlqmTAl4PH1ug5LSKr6VfOg",
         "expiresAt": 1796210960000,
         "refreshAt": 1796210120000,
         "host": {
-          "id": "84d1dfe3-c97a-4427-8805-9bbaffbae929",
-          "teamId": "14f9fd70-f438-492e-aa53-7ae614021194",
-          "userId": "d856513b-3ce2-40d5-835c-5c4dc4143ca3"
+          "id": "a90637e6-aeaf-4a59-b828-fb699c12d319",
+          "teamId": "6f233a05-0d5d-4be1-8ed9-35ef4aeef3e5",
+          "userId": "3023da8f-a934-431e-ab13-a66184a24445"
         },
         "supabase": {
-          "url": "http://127.0.0.1:53631",
-          "publishableKey": "sb_publishable_b5d601a9b7c41711778382a9c5843184"
+          "url": "http://127.0.0.1:43861",
+          "publishableKey": "sb_publishable_cc1c247418150388cb859faa8e514ce4"
         }
       }
     },
@@ -447,8 +447,8 @@
       "method": "POST",
       "path": "/rest/v1/rpc/claim_session_commands",
       "headers": {
-        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.YvyhRbirilDw7HTtF6zKrFxZ8yKNcHGCMvKWhkeLttdRWsjmSyr8goUhN5Y_h7IOiQGRvK4W8D8ZnhB3Wj3tEg",
-        "apikey": "sb_publishable_b5d601a9b7c41711778382a9c5843184",
+        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19._0gwDXK7ll4Jt2_bMvfYiE0zx5ksRSoJslCxwzPJpBxHbiegHLeofH2dOc21ETeYlqmTAl4PH1ug5LSKr6VfOg",
+        "apikey": "sb_publishable_cc1c247418150388cb859faa8e514ce4",
         "content-type": "application/json",
         "content-profile": "public",
         "x-client-info": "supabase-js-node/2.97.0"
@@ -463,8 +463,8 @@
       "method": "POST",
       "path": "/rest/v1/rpc/claim_session_commands",
       "headers": {
-        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.YvyhRbirilDw7HTtF6zKrFxZ8yKNcHGCMvKWhkeLttdRWsjmSyr8goUhN5Y_h7IOiQGRvK4W8D8ZnhB3Wj3tEg",
-        "apikey": "sb_publishable_b5d601a9b7c41711778382a9c5843184",
+        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19._0gwDXK7ll4Jt2_bMvfYiE0zx5ksRSoJslCxwzPJpBxHbiegHLeofH2dOc21ETeYlqmTAl4PH1ug5LSKr6VfOg",
+        "apikey": "sb_publishable_cc1c247418150388cb859faa8e514ce4",
         "content-type": "application/json",
         "content-profile": "public",
         "x-client-info": "supabase-js-node/2.97.0"
@@ -479,8 +479,8 @@
       "method": "POST",
       "path": "/rest/v1/rpc/claim_session_commands",
       "headers": {
-        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.YvyhRbirilDw7HTtF6zKrFxZ8yKNcHGCMvKWhkeLttdRWsjmSyr8goUhN5Y_h7IOiQGRvK4W8D8ZnhB3Wj3tEg",
-        "apikey": "sb_publishable_b5d601a9b7c41711778382a9c5843184",
+        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19._0gwDXK7ll4Jt2_bMvfYiE0zx5ksRSoJslCxwzPJpBxHbiegHLeofH2dOc21ETeYlqmTAl4PH1ug5LSKr6VfOg",
+        "apikey": "sb_publishable_cc1c247418150388cb859faa8e514ce4",
         "content-type": "application/json",
         "content-profile": "public",
         "x-client-info": "supabase-js-node/2.97.0"
@@ -490,9 +490,9 @@
       "response": [
         {
           "id": "01a00000-0000-7000-8000-000000000001",
-          "host_id": "84d1dfe3-c97a-4427-8805-9bbaffbae929",
-          "session_id": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
-          "requester_user_id": "d856513b-3ce2-40d5-835c-5c4dc4143ca3",
+          "host_id": "a90637e6-aeaf-4a59-b828-fb699c12d319",
+          "session_id": "5f17bf8e-032c-4947-818c-445bb27ebb4b",
+          "requester_user_id": "3023da8f-a934-431e-ab13-a66184a24445",
           "op": "cancel",
           "params": {
             "runId": "run-1"
@@ -510,8 +510,8 @@
       "method": "POST",
       "path": "/rest/v1/rpc/complete_session_command",
       "headers": {
-        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.YvyhRbirilDw7HTtF6zKrFxZ8yKNcHGCMvKWhkeLttdRWsjmSyr8goUhN5Y_h7IOiQGRvK4W8D8ZnhB3Wj3tEg",
-        "apikey": "sb_publishable_b5d601a9b7c41711778382a9c5843184",
+        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19._0gwDXK7ll4Jt2_bMvfYiE0zx5ksRSoJslCxwzPJpBxHbiegHLeofH2dOc21ETeYlqmTAl4PH1ug5LSKr6VfOg",
+        "apikey": "sb_publishable_cc1c247418150388cb859faa8e514ce4",
         "content-type": "application/json",
         "content-profile": "public",
         "x-client-info": "supabase-js-node/2.97.0"
@@ -528,23 +528,23 @@
       "method": "POST",
       "path": "/api/v1/hosts/token",
       "headers": {
-        "authorization": "Bearer fln_pat_70f530a92942dd8bf6374caab54f2e97ca56e219026ac277",
+        "authorization": "Bearer fln_pat_e97d6ac909b3d798f7cbbf106e4f6114f1a135a861795694",
         "content-type": "application/json"
       },
-      "request": "{\"installId\":\"967cc93f-6771-472d-b045-527c568044dc\",\"name\":\"Test host\",\"daemonVersion\":\"0.0.0-test\",\"protocol\":1,\"rowSchemaVersion\":1}",
+      "request": "{\"installId\":\"e664d065-ce6b-4a9c-8d74-f9d13da283d7\",\"name\":\"Test host\",\"daemonVersion\":\"0.0.0-test\",\"protocol\":1,\"rowSchemaVersion\":1}",
       "status": 200,
       "response": {
-        "token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMyJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.Qpz8bh7mlPl_ndm94QGV-_DNKznGPHsleqeLrIDWMsNnfy9VzERcnuN83guNZJZCUg33AuLRN2MCI7L6ATh1ew",
+        "token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMyJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19.wHGdt1snGbXA0AiOcSiYNBPWN38kVzugYKkdV_1E7UggLS1ADpUdcrSy_YP8LQVlhTqKTcY2DajMXW8AyfO0Yg",
         "expiresAt": 1796210960000,
         "refreshAt": 1796210120000,
         "host": {
-          "id": "84d1dfe3-c97a-4427-8805-9bbaffbae929",
-          "teamId": "14f9fd70-f438-492e-aa53-7ae614021194",
-          "userId": "d856513b-3ce2-40d5-835c-5c4dc4143ca3"
+          "id": "a90637e6-aeaf-4a59-b828-fb699c12d319",
+          "teamId": "6f233a05-0d5d-4be1-8ed9-35ef4aeef3e5",
+          "userId": "3023da8f-a934-431e-ab13-a66184a24445"
         },
         "supabase": {
-          "url": "http://127.0.0.1:53631",
-          "publishableKey": "sb_publishable_b5d601a9b7c41711778382a9c5843184"
+          "url": "http://127.0.0.1:43861",
+          "publishableKey": "sb_publishable_cc1c247418150388cb859faa8e514ce4"
         }
       }
     },
@@ -554,8 +554,8 @@
       "method": "POST",
       "path": "/rest/v1/rpc/host_register",
       "headers": {
-        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMyJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.Qpz8bh7mlPl_ndm94QGV-_DNKznGPHsleqeLrIDWMsNnfy9VzERcnuN83guNZJZCUg33AuLRN2MCI7L6ATh1ew",
-        "apikey": "sb_publishable_b5d601a9b7c41711778382a9c5843184",
+        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMyJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19.wHGdt1snGbXA0AiOcSiYNBPWN38kVzugYKkdV_1E7UggLS1ADpUdcrSy_YP8LQVlhTqKTcY2DajMXW8AyfO0Yg",
+        "apikey": "sb_publishable_cc1c247418150388cb859faa8e514ce4",
         "content-type": "application/json",
         "content-profile": "public",
         "x-client-info": "supabase-js-node/2.97.0"
@@ -570,8 +570,8 @@
       "method": "POST",
       "path": "/rest/v1/rpc/claim_session_commands",
       "headers": {
-        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMyJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.Qpz8bh7mlPl_ndm94QGV-_DNKznGPHsleqeLrIDWMsNnfy9VzERcnuN83guNZJZCUg33AuLRN2MCI7L6ATh1ew",
-        "apikey": "sb_publishable_b5d601a9b7c41711778382a9c5843184",
+        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMyJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19.wHGdt1snGbXA0AiOcSiYNBPWN38kVzugYKkdV_1E7UggLS1ADpUdcrSy_YP8LQVlhTqKTcY2DajMXW8AyfO0Yg",
+        "apikey": "sb_publishable_cc1c247418150388cb859faa8e514ce4",
         "content-type": "application/json",
         "content-profile": "public",
         "x-client-info": "supabase-js-node/2.97.0"
@@ -581,9 +581,9 @@
       "response": [
         {
           "id": "01a00000-0000-7000-8000-000000000001",
-          "host_id": "84d1dfe3-c97a-4427-8805-9bbaffbae929",
-          "session_id": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
-          "requester_user_id": "d856513b-3ce2-40d5-835c-5c4dc4143ca3",
+          "host_id": "a90637e6-aeaf-4a59-b828-fb699c12d319",
+          "session_id": "5f17bf8e-032c-4947-818c-445bb27ebb4b",
+          "requester_user_id": "3023da8f-a934-431e-ab13-a66184a24445",
           "op": "cancel",
           "params": {
             "runId": "run-1"
@@ -601,8 +601,8 @@
       "method": "POST",
       "path": "/rest/v1/rpc/complete_session_command",
       "headers": {
-        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMyJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.Qpz8bh7mlPl_ndm94QGV-_DNKznGPHsleqeLrIDWMsNnfy9VzERcnuN83guNZJZCUg33AuLRN2MCI7L6ATh1ew",
-        "apikey": "sb_publishable_b5d601a9b7c41711778382a9c5843184",
+        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMyJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19.wHGdt1snGbXA0AiOcSiYNBPWN38kVzugYKkdV_1E7UggLS1ADpUdcrSy_YP8LQVlhTqKTcY2DajMXW8AyfO0Yg",
+        "apikey": "sb_publishable_cc1c247418150388cb859faa8e514ce4",
         "content-type": "application/json",
         "content-profile": "public",
         "x-client-info": "supabase-js-node/2.97.0"
@@ -617,8 +617,8 @@
       "method": "POST",
       "path": "/rest/v1/rpc/claim_session_commands",
       "headers": {
-        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMyJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.Qpz8bh7mlPl_ndm94QGV-_DNKznGPHsleqeLrIDWMsNnfy9VzERcnuN83guNZJZCUg33AuLRN2MCI7L6ATh1ew",
-        "apikey": "sb_publishable_b5d601a9b7c41711778382a9c5843184",
+        "authorization": "Bearer eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMyJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19.wHGdt1snGbXA0AiOcSiYNBPWN38kVzugYKkdV_1E7UggLS1ADpUdcrSy_YP8LQVlhTqKTcY2DajMXW8AyfO0Yg",
+        "apikey": "sb_publishable_cc1c247418150388cb859faa8e514ce4",
         "content-type": "application/json",
         "content-profile": "public",
         "x-client-info": "supabase-js-node/2.97.0"
@@ -632,7 +632,7 @@
     {
       "phase": "pair",
       "n": 1,
-      "upgrade": "/realtime/v1/websocket?apikey=sb_publishable_b5d601a9b7c41711778382a9c5843184&vsn=2.0.0"
+      "upgrade": "/realtime/v1/websocket?apikey=sb_publishable_cc1c247418150388cb859faa8e514ce4&vsn=2.0.0"
     },
     {
       "phase": "pair",
@@ -640,7 +640,7 @@
       "out": [
         "1",
         "1",
-        "realtime:host:84d1dfe3-c97a-4427-8805-9bbaffbae929",
+        "realtime:host:a90637e6-aeaf-4a59-b828-fb699c12d319",
         "phx_join",
         {
           "config": {
@@ -655,7 +655,7 @@
             "postgres_changes": [],
             "private": true
           },
-          "access_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMSJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDAwLCJleHAiOjE3OTYyMTA5MDAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.BOIXSGZiJ44DQBtrkecIJUQJipE91Q_QicJrsJx4QQ36g9-f9SF9-hibcoYoxulKZsrBXUVD_YwnTW4X3RyGmQ"
+          "access_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMSJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDAwLCJleHAiOjE3OTYyMTA5MDAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19.enwUEGHQbRERatQZy6VwGJSAdTG6MtYvPbwBf6cVAjBjMRPGnGjSjmF4T5zW-SeZQMVwjorjlcxOKO4zgwIPbA"
         }
       ]
     },
@@ -665,7 +665,7 @@
       "in": [
         "1",
         "1",
-        "realtime:host:84d1dfe3-c97a-4427-8805-9bbaffbae929",
+        "realtime:host:a90637e6-aeaf-4a59-b828-fb699c12d319",
         "phx_reply",
         {
           "status": "ok",
@@ -679,7 +679,7 @@
       "in": [
         null,
         null,
-        "realtime:host:84d1dfe3-c97a-4427-8805-9bbaffbae929",
+        "realtime:host:a90637e6-aeaf-4a59-b828-fb699c12d319",
         "broadcast",
         {
           "type": "broadcast",
@@ -697,17 +697,17 @@
       "out": [
         "1",
         "2",
-        "realtime:host:84d1dfe3-c97a-4427-8805-9bbaffbae929",
+        "realtime:host:a90637e6-aeaf-4a59-b828-fb699c12d319",
         "access_token",
         {
-          "access_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.YvyhRbirilDw7HTtF6zKrFxZ8yKNcHGCMvKWhkeLttdRWsjmSyr8goUhN5Y_h7IOiQGRvK4W8D8ZnhB3Wj3tEg"
+          "access_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19._0gwDXK7ll4Jt2_bMvfYiE0zx5ksRSoJslCxwzPJpBxHbiegHLeofH2dOc21ETeYlqmTAl4PH1ug5LSKr6VfOg"
         }
       ]
     },
     {
       "phase": "reconnect",
       "n": 2,
-      "upgrade": "/realtime/v1/websocket?apikey=sb_publishable_b5d601a9b7c41711778382a9c5843184&vsn=2.0.0"
+      "upgrade": "/realtime/v1/websocket?apikey=sb_publishable_cc1c247418150388cb859faa8e514ce4&vsn=2.0.0"
     },
     {
       "phase": "reconnect",
@@ -715,7 +715,7 @@
       "out": [
         "3",
         "3",
-        "realtime:host:84d1dfe3-c97a-4427-8805-9bbaffbae929",
+        "realtime:host:a90637e6-aeaf-4a59-b828-fb699c12d319",
         "phx_join",
         {
           "config": {
@@ -730,7 +730,7 @@
             "postgres_changes": [],
             "private": true
           },
-          "access_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.YvyhRbirilDw7HTtF6zKrFxZ8yKNcHGCMvKWhkeLttdRWsjmSyr8goUhN5Y_h7IOiQGRvK4W8D8ZnhB3Wj3tEg",
+          "access_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19._0gwDXK7ll4Jt2_bMvfYiE0zx5ksRSoJslCxwzPJpBxHbiegHLeofH2dOc21ETeYlqmTAl4PH1ug5LSKr6VfOg",
           "version": "realtime-js/2.97.0"
         }
       ]
@@ -741,7 +741,7 @@
       "in": [
         "3",
         "3",
-        "realtime:host:84d1dfe3-c97a-4427-8805-9bbaffbae929",
+        "realtime:host:a90637e6-aeaf-4a59-b828-fb699c12d319",
         "phx_reply",
         {
           "status": "ok",
@@ -755,7 +755,7 @@
       "in": [
         null,
         null,
-        "realtime:host:84d1dfe3-c97a-4427-8805-9bbaffbae929",
+        "realtime:host:a90637e6-aeaf-4a59-b828-fb699c12d319",
         "broadcast",
         {
           "type": "broadcast",
@@ -773,7 +773,7 @@
       "out": [
         "3",
         "4",
-        "realtime:host:84d1dfe3-c97a-4427-8805-9bbaffbae929",
+        "realtime:host:a90637e6-aeaf-4a59-b828-fb699c12d319",
         "phx_leave",
         {}
       ]
@@ -784,7 +784,7 @@
       "in": [
         "3",
         "4",
-        "realtime:host:84d1dfe3-c97a-4427-8805-9bbaffbae929",
+        "realtime:host:a90637e6-aeaf-4a59-b828-fb699c12d319",
         "phx_reply",
         {
           "status": "ok",
@@ -795,7 +795,7 @@
     {
       "phase": "restart",
       "n": 3,
-      "upgrade": "/realtime/v1/websocket?apikey=sb_publishable_b5d601a9b7c41711778382a9c5843184&vsn=2.0.0"
+      "upgrade": "/realtime/v1/websocket?apikey=sb_publishable_cc1c247418150388cb859faa8e514ce4&vsn=2.0.0"
     },
     {
       "phase": "restart",
@@ -803,7 +803,7 @@
       "out": [
         "1",
         "1",
-        "realtime:host:84d1dfe3-c97a-4427-8805-9bbaffbae929",
+        "realtime:host:a90637e6-aeaf-4a59-b828-fb699c12d319",
         "phx_join",
         {
           "config": {
@@ -818,7 +818,7 @@
             "postgres_changes": [],
             "private": true
           },
-          "access_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMyJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjUzNjMxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiODRkMWRmZTMtYzk3YS00NDI3LTg4MDUtOWJiYWZmYmFlOTI5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6Ijg0ZDFkZmUzLWM5N2EtNDQyNy04ODA1LTliYmFmZmJhZTkyOSIsInRlYW1faWQiOiIxNGY5ZmQ3MC1mNDM4LTQ5MmUtYWE1My03YWU2MTQwMjExOTQiLCJ1c2VyX2lkIjoiZDg1NjUxM2ItM2NlMi00MGQ1LTgzNWMtNWM0ZGM0MTQzY2EzIn19.Qpz8bh7mlPl_ndm94QGV-_DNKznGPHsleqeLrIDWMsNnfy9VzERcnuN83guNZJZCUg33AuLRN2MCI7L6ATh1ew"
+          "access_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6InRlc3QtMyJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjQzODYxIiwiYXVkIjoiYXV0aGVudGljYXRlZCIsInJvbGUiOiJhdXRoZW50aWNhdGVkIiwic3ViIjoiYTkwNjM3ZTYtYWVhZi00YTU5LWI4MjgtZmI2OTljMTJkMzE5IiwiaWF0IjoxNzk2MjEwMDYwLCJleHAiOjE3OTYyMTA5NjAsImZlbGFuIjp7ImtpbmQiOiJob3N0IiwiaG9zdF9pZCI6ImE5MDYzN2U2LWFlYWYtNGE1OS1iODI4LWZiNjk5YzEyZDMxOSIsInRlYW1faWQiOiI2ZjIzM2EwNS0wZDVkLTRiZTEtOGVkOS0zNWVmNGFlZWYzZTUiLCJ1c2VyX2lkIjoiMzAyM2RhOGYtYTkzNC00MzFlLWFiMTMtYTY2MTg0YTI0NDQ1In19.wHGdt1snGbXA0AiOcSiYNBPWN38kVzugYKkdV_1E7UggLS1ADpUdcrSy_YP8LQVlhTqKTcY2DajMXW8AyfO0Yg"
         }
       ]
     },
@@ -828,7 +828,7 @@
       "in": [
         "1",
         "1",
-        "realtime:host:84d1dfe3-c97a-4427-8805-9bbaffbae929",
+        "realtime:host:a90637e6-aeaf-4a59-b828-fb699c12d319",
         "phx_reply",
         {
           "status": "ok",
@@ -842,7 +842,7 @@
       "out": [
         "1",
         "2",
-        "realtime:host:84d1dfe3-c97a-4427-8805-9bbaffbae929",
+        "realtime:host:a90637e6-aeaf-4a59-b828-fb699c12d319",
         "phx_leave",
         {}
       ]
@@ -853,7 +853,7 @@
       "in": [
         "1",
         "2",
-        "realtime:host:84d1dfe3-c97a-4427-8805-9bbaffbae929",
+        "realtime:host:a90637e6-aeaf-4a59-b828-fb699c12d319",
         "phx_reply",
         {
           "status": "ok",
@@ -871,10 +871,10 @@
         "params": {
           "runId": "run-1"
         },
-        "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+        "session": "5f17bf8e-032c-4947-818c-445bb27ebb4b"
       },
       "remote": {
-        "user": "d856513b-3ce2-40d5-835c-5c4dc4143ca3",
+        "user": "3023da8f-a934-431e-ab13-a66184a24445",
         "command": "01a00000-0000-7000-8000-000000000001",
         "interactionKinds": [
           "select",
@@ -890,20 +890,20 @@
   ],
   "published": [
     {
-      "id": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
-      "data": "{\"version\":1,\"record\":{\"shared\":true,\"explicit\":false,\"origin\":\"local\",\"backfilled\":true,\"unsharedPending\":false,\"stateRecorded\":true,\"uploadAttempted\":true,\"hostId\":\"84d1dfe3-c97a-4427-8805-9bbaffbae929\",\"indexedHostId\":\"84d1dfe3-c97a-4427-8805-9bbaffbae929\",\"sharedPending\":false}}"
+      "id": "5f17bf8e-032c-4947-818c-445bb27ebb4b",
+      "data": "{\"version\":1,\"record\":{\"shared\":true,\"explicit\":false,\"origin\":\"local\",\"backfilled\":true,\"unsharedPending\":false,\"stateRecorded\":true,\"uploadAttempted\":true,\"hostId\":\"a90637e6-aeaf-4a59-b828-fb699c12d319\",\"indexedHostId\":\"a90637e6-aeaf-4a59-b828-fb699c12d319\",\"sharedPending\":false}}"
     }
   ],
   "cursors": [
     {
-      "id": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+      "id": "5f17bf8e-032c-4947-818c-445bb27ebb4b",
       "data": "{\"version\":1,\"acked\":4,\"lastSeq\":4,\"dropped\":false}"
     }
   ],
   "journal": [
     {
       "id": "01a00000-0000-7000-8000-000000000001",
-      "data": "{\"id\":\"01a00000-0000-7000-8000-000000000001\",\"identity\":\"5a5f425febb92750b21a218e08a9e11ea9cf16c54c8cec3673b31836b75b801f\",\"state\":\"completed\",\"outcome\":{\"v\":1,\"re\":\"01a00000-0000-7000-8000-000000000001\",\"outcome\":\"accepted\",\"result\":{}}}"
+      "data": "{\"id\":\"01a00000-0000-7000-8000-000000000001\",\"identity\":\"a021be80266437aeb0f7338e7ee36b499070f2bf0d21d8b9363491e79fab6fa0\",\"state\":\"completed\",\"outcome\":{\"v\":1,\"re\":\"01a00000-0000-7000-8000-000000000001\",\"outcome\":\"accepted\",\"result\":{}}}"
     }
   ]
 }

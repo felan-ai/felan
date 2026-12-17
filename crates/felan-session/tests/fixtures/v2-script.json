@@ -3,13 +3,13 @@
     {
       "type": "session",
       "id": "legacy",
-      "timestamp": "2026-12-02T05:23:26.885Z",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "cwd": "/project/session-fixture",
       "version": 2
     },
     {
       "type": "message",
-      "timestamp": "2026-12-02T05:23:26.885Z",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "message": {
         "role": "hookMessage",
         "content": "legacy",

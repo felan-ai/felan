@@ -26,7 +26,7 @@ The host port differs between runs. The test verifies the actual host and port a
 
 `tests/registry.json` covers four models on three custom providers, a provider ID containing a slash, model overrides, defaults, key and header templates, stored credential rotation, exact reference resolution and setup errors. The registry generator also exports Pi's `ModelsConfigSchema`. `tests/pi-usage.json` covers the separate JSON POST helper's usage conversion.
 
-[Pi 1.8.0 recording changes](recording-changes.md) lists the case changes across the chat adapters.
+[Pi 1.8.0 recording changes](recording-changes.md) records the historical case changes across the chat adapters. The current recorders import Pi 1.10.0 from `original/`.
 
 ## Scope and known differences
 

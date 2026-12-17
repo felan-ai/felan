@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { offlineEnvironment } from '../../../../migration/tools/offline-environment.mjs';
 import { account, fixtureModels, token } from '../../../../migration/session-cases/k58/fixture.mjs';
 
-assert.equal(process.env.FELAN_COMPARE_SLOT, '8', 'Export FELAN_COMPARE_SLOT=8');
+assert.match(process.env.FELAN_COMPARE_SLOT ?? '', /^[1-9]$/, 'Export FELAN_COMPARE_SLOT=1..9');
 assert.equal(process.versions.node.split('.')[0], '22', 'Use Node 22');
 const mode = process.argv[2];
 assert(['record', 'check-original'].includes(mode), 'Usage: availability-run.mjs record|check-original');

@@ -3,12 +3,12 @@
     {
       "type": "session",
       "id": "legacy",
-      "timestamp": "2026-12-02T05:23:26.885Z",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "cwd": "/project/session-fixture"
     },
     {
       "type": "message",
-      "timestamp": "2026-12-02T05:23:26.885Z",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "message": {
         "role": "hookMessage",
         "content": "legacy",
@@ -17,14 +17,14 @@
     },
     {
       "type": "compaction",
-      "timestamp": "2026-12-02T05:23:26.885Z",
+      "timestamp": "2023-11-14T22:13:20.000Z",
       "summary": "old",
       "firstKeptEntryIndex": 1,
       "tokensBefore": 4
     }
   ],
   "ids": [
-    "3d46439f",
-    "502b8639"
+    "4144dbf1",
+    "6f100863"
   ]
 }

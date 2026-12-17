@@ -3,25 +3,25 @@
     {
       "entry": {
         "type": "message",
-        "timestamp": "2026-12-02T05:23:26.885Z",
+        "timestamp": "2023-11-14T22:13:20.000Z",
         "message": {
           "role": "custom",
           "content": "legacy",
           "timestamp": 400
         },
-        "id": "3d46439f",
+        "id": "4144dbf1",
         "parentId": null
       },
       "children": [
         {
           "entry": {
             "type": "compaction",
-            "timestamp": "2026-12-02T05:23:26.885Z",
+            "timestamp": "2023-11-14T22:13:20.000Z",
             "summary": "old",
             "tokensBefore": 4,
-            "id": "502b8639",
-            "parentId": "3d46439f",
-            "firstKeptEntryId": "3d46439f"
+            "id": "6f100863",
+            "parentId": "4144dbf1",
+            "firstKeptEntryId": "4144dbf1"
           },
           "children": []
         }
@@ -34,7 +34,7 @@
         "role": "compactionSummary",
         "summary": "old",
         "tokensBefore": 4,
-        "timestamp": 1796189006885
+        "timestamp": 1700000000000
       },
       {
         "role": "custom",
@@ -50,32 +50,32 @@
       {
         "sourceEntry": {
           "type": "compaction",
-          "timestamp": "2026-12-02T05:23:26.885Z",
+          "timestamp": "2023-11-14T22:13:20.000Z",
           "summary": "old",
           "tokensBefore": 4,
-          "id": "502b8639",
-          "parentId": "3d46439f",
-          "firstKeptEntryId": "3d46439f"
+          "id": "6f100863",
+          "parentId": "4144dbf1",
+          "firstKeptEntryId": "4144dbf1"
         },
         "messages": [
           {
             "role": "compactionSummary",
             "summary": "old",
             "tokensBefore": 4,
-            "timestamp": 1796189006885
+            "timestamp": 1700000000000
           }
         ]
       },
       {
         "sourceEntry": {
           "type": "message",
-          "timestamp": "2026-12-02T05:23:26.885Z",
+          "timestamp": "2023-11-14T22:13:20.000Z",
           "message": {
             "role": "custom",
             "content": "legacy",
             "timestamp": 400
           },
-          "id": "3d46439f",
+          "id": "4144dbf1",
           "parentId": null
         },
         "messages": [
@@ -92,7 +92,7 @@
         "role": "compactionSummary",
         "summary": "old",
         "tokensBefore": 4,
-        "timestamp": 1796189006885
+        "timestamp": 1700000000000
       },
       {
         "role": "custom",

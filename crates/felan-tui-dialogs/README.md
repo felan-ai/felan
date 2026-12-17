@@ -17,6 +17,8 @@ env -i PATH="$PATH" HOME="$scratch/home" FELAN_AGENT_DIR="$scratch/agent" \
 
 Pass a copy of the previous `inputs.json` as the first argument to keep the session and tree fixtures unchanged while re-recording the UI.
 
+Without that argument, the recorder reads the current checked-in session references. Regenerate its inputs and recordings when those references change. Their IDs, paths and timestamps stay fixed across recorder runs with an unchanged reference corpus.
+
 The recorder does not run a Felan process or connect to a daemon. The URLs, masked values and clipboard contents in the cases are fixtures. Edit `cases/scenarios.mjs` and rerun the recorder to add a case. Do not edit the recordings by hand.
 
 ## Check

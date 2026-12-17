@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readFile, rm, chmod, lstat, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, realpath, rm, chmod, lstat, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -19,7 +19,7 @@ const result = async fn => {
   try { const value = await fn(); return value === undefined ? { undefined: true } : { value }; }
   catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
 };
-const original = new URL('../../../original/apps/felan/dist/', import.meta.url);
+const original = pathToFileURL(`${await realpath(new URL('../../../original/apps/felan/dist/', import.meta.url))}/`);
 const load = path => import(new URL(path, original));
 const setPlatform = value => Object.defineProperty(process, 'platform', { value });
 

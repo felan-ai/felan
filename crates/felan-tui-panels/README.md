@@ -34,7 +34,7 @@ Use Node.js 22.23.4 and the existing `apps/felan/dist`. The recorder reads the s
 
 The optional argument is an output path. By default the script writes `cases/panels.jsonl`. Within each case, a frame stores indexes into a pool of original ANSI lines. Replay compares the expanded lines and action results in order, without stripping ANSI or normalizing JSON.
 
-Reference-derived inputs retain generated element and session IDs, temporary working and project paths, timestamps and durations, which can also change the rendered line pool.
+Reference-derived inputs retain generated element and session IDs, temporary working and project paths, timestamps and durations, which can also change the rendered line pool. These values come from the checked-in session references, not the current recorder run. An unchanged reference corpus reproduces byte for byte. After regenerating `cases/panels.jsonl`, run `node crates/felan-tui-panels/tests/navigation/record.mjs` to update the navigation cases that read it.
 
 ## Use from the application
 

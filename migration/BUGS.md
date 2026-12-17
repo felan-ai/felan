@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 179 |
 | Bugs of the TypeScript original | 20 |
-| Defects of comparison tools, fixtures and recordings | 88 |
+| Defects of comparison tools, fixtures and recordings | 90 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -20,7 +20,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `cli-compare` | 0 | 0 | 6 |
 | `client-perf` | 0 | 0 | 3 |
 | `felan-auth` | 1 | 0 | 0 |
-| `felan-catalog` | 2 | 0 | 0 |
+| `felan-catalog` | 2 | 0 | 1 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
 | `felan-daemon` | 71 | 4 | 2 |
@@ -44,6 +44,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-models-google` | 0 | 0 | 1 |
 | `felan-models-pi-messages` | 2 | 0 | 0 |
 | `felan-models-responses` | 3 | 0 | 0 |
+| `felan-remote` | 0 | 0 | 1 |
 | `felan-runtime` | 1 | 0 | 0 |
 | `felan-store` | 2 | 0 | 0 |
 | `felan-tls` | 2 | 0 | 0 |
@@ -59,7 +60,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `perf-compare` | 0 | 0 | 7 |
 | `session-compare` | 0 | 0 | 32 |
 | `store-copy` | 0 | 0 | 3 |
-| `tui-compare` | 0 | 0 | 16 |
+| `tui-compare` | 0 | 0 | 17 |
 | `windows-check` | 0 | 0 | 1 |
 
 ## Defects of the Rust port
@@ -3230,6 +3231,28 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | The comparison had no way to say that the phase of an animation is not part of what is compared. |
 | Fix | In the commit of this entry: a scenario may set `workingIndicatorFrame`, and the comparison then replaces the six frames of the indicator by its dot, in the row directly above the editor's border only. The label, the colours and every other row still compare, and the captures are kept as taken. `mermaid` and `v13-ask-user-overlay` set it, and the second is in the catalogs now. |
 | Held by | A test of the comparison over all 36 pairs of frames, which also shows that another label, another colour, another row and an unknown glyph still differ. `mermaid` 10 of 10 and 5 of 5 by the unit and 6 of 6 by the coordinating session; `v13-ask-user-overlay` 3 of 3 on each daemon on the first host and once on each daemon on the two larger hosts. |
+
+### C-089 Recordings inside the crates were older than the original, and no check noticed
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-17, by the first run of `migration/tools/recorders/run.mjs` over all 176 recorders of the crates (units S21, S21b and S21c). |
+| Where | The recorded files of `felan-catalog` (discovery), `felan-daemon` (the image provider), `felan-client` (reducer, helpers, frames), `felan-tui-agents`, `felan-tui-dialogs`, `felan-tui-panels` and `felan-tui-view` |
+| Symptom | None. A test that replays a recording passes as long as the port matches the recording, whatever the original does now. The catalog's discovery still had the user agents of Pi 1.8 in 28 cases and 35 requests, the image provider an earlier first model and its metadata, the client a `remote-prompt` case with another working directory, and the four terminal crates the identifiers, paths and dates of session references that were recorded again since. |
+| Cause | After a sync with main the recorders of the crates were run by hand (unit S24), once, and a recorder that takes its input from another recording was not run again when that recording changed. |
+| Fix | In the commit of this entry: every one of them recorded again from the original at `migration/ORIGINAL`. The Rust tests that replay them pass unchanged, so the port had followed the original and only the proof was old. |
+| Held by | `node migration/tools/recorders/run.mjs`, which runs every recorder in a scratch copy and fails when a checked-in file is not what the original writes: 171 reproduce and 5 differ only in declared values of the run, in three minutes. A script under `crates/` that the manifest does not name fails a test of the tool. Run it after every sync with main. |
+
+### C-090 The recorder of the remote exchange could label a close frame with the next phase
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-17, by the unit S21c: `felan-remote/tests/generate` did not reproduce its file in every run. |
+| Where | `crates/felan-remote/tests/generate.mjs` |
+| Symptom | In some runs the close frame of the old WebSocket was recorded under the phase `restart`. |
+| Cause | The recorder went on to the next phase while the old socket was still closing. |
+| Fix | In the commit of this entry: the recorder waits until the old socket is closed. The recording is unchanged. |
+| Held by | The recorder tool, which reports this recorder as `run-values` (a signature and a path differ) and would report the phase as a difference. |
 
 ## What this ledger does not cover
 

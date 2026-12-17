@@ -3,9 +3,9 @@
     {
       "entry": {
         "type": "model_change",
-        "id": "ea6c35a0",
+        "id": "929dc994",
         "parentId": null,
-        "timestamp": "2026-12-02T05:23:26.885Z",
+        "timestamp": "2023-11-14T22:13:20.000Z",
         "provider": "provider",
         "modelId": "m0"
       },
@@ -13,18 +13,18 @@
         {
           "entry": {
             "type": "thinking_level_change",
-            "id": "a6eeae12",
-            "parentId": "ea6c35a0",
-            "timestamp": "2026-12-02T05:23:26.886Z",
+            "id": "4759ac07",
+            "parentId": "929dc994",
+            "timestamp": "2023-11-14T22:13:20.000Z",
             "thinkingLevel": "high"
           },
           "children": [
             {
               "entry": {
                 "type": "message",
-                "id": "774884de",
-                "parentId": "a6eeae12",
-                "timestamp": "2026-12-02T05:23:26.886Z",
+                "id": "5dc0a500",
+                "parentId": "4759ac07",
+                "timestamp": "2023-11-14T22:13:20.000Z",
                 "message": {
                   "role": "system",
                   "content": "base",
@@ -47,9 +47,9 @@
                 {
                   "entry": {
                     "type": "message",
-                    "id": "4686b5ac",
-                    "parentId": "774884de",
-                    "timestamp": "2026-12-02T05:23:26.886Z",
+                    "id": "17b9fc65",
+                    "parentId": "5dc0a500",
+                    "timestamp": "2023-11-14T22:13:20.000Z",
                     "message": {
                       "role": "user",
                       "content": [
@@ -65,10 +65,10 @@
                     {
                       "entry": {
                         "type": "label",
-                        "id": "53b0819d",
-                        "parentId": "4686b5ac",
-                        "timestamp": "2026-12-02T05:23:26.886Z",
-                        "targetId": "4686b5ac",
+                        "id": "cc2d5cc3",
+                        "parentId": "17b9fc65",
+                        "timestamp": "2023-11-14T22:13:20.000Z",
+                        "targetId": "17b9fc65",
                         "label": "initial"
                       },
                       "children": [
@@ -81,17 +81,17 @@
                               "10": 1,
                               "priority": 1e-7
                             },
-                            "id": "8cdb522b",
-                            "parentId": "53b0819d",
-                            "timestamp": "2026-12-02T05:23:26.886Z"
+                            "id": "ad18f208",
+                            "parentId": "cc2d5cc3",
+                            "timestamp": "2023-11-14T22:13:20.000Z"
                           },
                           "children": [
                             {
                               "entry": {
                                 "type": "message",
-                                "id": "8634fb97",
-                                "parentId": "8cdb522b",
-                                "timestamp": "2026-12-02T05:23:26.886Z",
+                                "id": "ffb7aaa5",
+                                "parentId": "ad18f208",
+                                "timestamp": "2023-11-14T22:13:20.000Z",
                                 "message": {
                                   "role": "assistant",
                                   "content": [
@@ -127,9 +127,9 @@
                                 {
                                   "entry": {
                                     "type": "message",
-                                    "id": "6a7b7a47",
-                                    "parentId": "8634fb97",
-                                    "timestamp": "2026-12-02T05:23:26.886Z",
+                                    "id": "41774ebf",
+                                    "parentId": "ffb7aaa5",
+                                    "timestamp": "2023-11-14T22:13:20.000Z",
                                     "message": {
                                       "role": "toolResult",
                                       "toolCallId": "c1",
@@ -148,10 +148,10 @@
                                     {
                                       "entry": {
                                         "type": "context_edit",
-                                        "id": "b0268930",
-                                        "parentId": "6a7b7a47",
-                                        "timestamp": "2026-12-02T05:23:26.886Z",
-                                        "targetId": "6a7b7a47",
+                                        "id": "767f175d",
+                                        "parentId": "41774ebf",
+                                        "timestamp": "2023-11-14T22:13:20.000Z",
+                                        "targetId": "41774ebf",
                                         "replacement": {
                                           "content": [
                                             {
@@ -165,9 +165,9 @@
                                         {
                                           "entry": {
                                             "type": "usage",
-                                            "id": "61d3bfa6",
-                                            "parentId": "b0268930",
-                                            "timestamp": "2026-12-02T05:23:26.886Z",
+                                            "id": "fa2b5862",
+                                            "parentId": "767f175d",
+                                            "timestamp": "2023-11-14T22:13:20.000Z",
                                             "kind": "cache_warm",
                                             "provider": "provider",
                                             "model": "m0",
@@ -193,46 +193,46 @@
                                                 "content": "🔔",
                                                 "display": true,
                                                 "details": null,
-                                                "id": "2ade6793",
-                                                "parentId": "61d3bfa6",
-                                                "timestamp": "2026-12-02T05:23:26.886Z"
+                                                "id": "d41158b6",
+                                                "parentId": "fa2b5862",
+                                                "timestamp": "2023-11-14T22:13:20.000Z"
                                               },
                                               "children": [
                                                 {
                                                   "entry": {
                                                     "type": "session_info",
-                                                    "id": "47f911cf",
-                                                    "parentId": "2ade6793",
-                                                    "timestamp": "2026-12-02T05:23:26.886Z",
+                                                    "id": "f1ade8ac",
+                                                    "parentId": "d41158b6",
+                                                    "timestamp": "2023-11-14T22:13:20.000Z",
                                                     "name": "named session"
                                                   },
                                                   "children": [
                                                     {
                                                       "entry": {
                                                         "type": "label",
-                                                        "id": "cce16672",
-                                                        "parentId": "47f911cf",
-                                                        "timestamp": "2026-12-02T05:23:26.886Z",
-                                                        "targetId": "8634fb97",
+                                                        "id": "e459bb46",
+                                                        "parentId": "f1ade8ac",
+                                                        "timestamp": "2023-11-14T22:13:20.000Z",
+                                                        "targetId": "ffb7aaa5",
                                                         "label": "off-branch"
                                                       },
                                                       "children": [
                                                         {
                                                           "entry": {
                                                             "type": "label",
-                                                            "id": "eb74bca9",
-                                                            "parentId": "cce16672",
-                                                            "timestamp": "2026-12-02T05:23:26.886Z",
-                                                            "targetId": "4686b5ac"
+                                                            "id": "dc0e4216",
+                                                            "parentId": "e459bb46",
+                                                            "timestamp": "2023-11-14T22:13:20.000Z",
+                                                            "targetId": "17b9fc65"
                                                           },
                                                           "children": [
                                                             {
                                                               "entry": {
                                                                 "type": "label",
-                                                                "id": "a95a66e5",
-                                                                "parentId": "eb74bca9",
-                                                                "timestamp": "2026-12-02T05:23:26.886Z",
-                                                                "targetId": "4686b5ac",
+                                                                "id": "527a6fba",
+                                                                "parentId": "dc0e4216",
+                                                                "timestamp": "2023-11-14T22:13:20.000Z",
+                                                                "targetId": "17b9fc65",
                                                                 "label": "user"
                                                               },
                                                               "children": []
@@ -253,7 +253,7 @@
                                 }
                               ],
                               "label": "off-branch",
-                              "labelTimestamp": "2026-12-02T05:23:26.886Z"
+                              "labelTimestamp": "2023-11-14T22:13:20.000Z"
                             }
                           ]
                         }
@@ -261,7 +261,7 @@
                     }
                   ],
                   "label": "user",
-                  "labelTimestamp": "2026-12-02T05:23:26.886Z"
+                  "labelTimestamp": "2023-11-14T22:13:20.000Z"
                 }
               ]
             }
@@ -348,7 +348,7 @@
         "content": "🔔",
         "display": true,
         "details": null,
-        "timestamp": 1796189006886
+        "timestamp": 1700000000000
       }
     ],
     "thinkingLevel": "high",
@@ -362,9 +362,9 @@
       {
         "sourceEntry": {
           "type": "model_change",
-          "id": "ea6c35a0",
+          "id": "929dc994",
           "parentId": null,
-          "timestamp": "2026-12-02T05:23:26.885Z",
+          "timestamp": "2023-11-14T22:13:20.000Z",
           "provider": "provider",
           "modelId": "m0"
         },
@@ -373,9 +373,9 @@
       {
         "sourceEntry": {
           "type": "thinking_level_change",
-          "id": "a6eeae12",
-          "parentId": "ea6c35a0",
-          "timestamp": "2026-12-02T05:23:26.886Z",
+          "id": "4759ac07",
+          "parentId": "929dc994",
+          "timestamp": "2023-11-14T22:13:20.000Z",
           "thinkingLevel": "high"
         },
         "messages": []
@@ -383,9 +383,9 @@
       {
         "sourceEntry": {
           "type": "message",
-          "id": "774884de",
-          "parentId": "a6eeae12",
-          "timestamp": "2026-12-02T05:23:26.886Z",
+          "id": "5dc0a500",
+          "parentId": "4759ac07",
+          "timestamp": "2023-11-14T22:13:20.000Z",
           "message": {
             "role": "system",
             "content": "base",
@@ -427,9 +427,9 @@
       {
         "sourceEntry": {
           "type": "message",
-          "id": "4686b5ac",
-          "parentId": "774884de",
-          "timestamp": "2026-12-02T05:23:26.886Z",
+          "id": "17b9fc65",
+          "parentId": "5dc0a500",
+          "timestamp": "2023-11-14T22:13:20.000Z",
           "message": {
             "role": "user",
             "content": [
@@ -457,10 +457,10 @@
       {
         "sourceEntry": {
           "type": "label",
-          "id": "53b0819d",
-          "parentId": "4686b5ac",
-          "timestamp": "2026-12-02T05:23:26.886Z",
-          "targetId": "4686b5ac",
+          "id": "cc2d5cc3",
+          "parentId": "17b9fc65",
+          "timestamp": "2023-11-14T22:13:20.000Z",
+          "targetId": "17b9fc65",
           "label": "initial"
         },
         "messages": []
@@ -474,18 +474,18 @@
             "10": 1,
             "priority": 1e-7
           },
-          "id": "8cdb522b",
-          "parentId": "53b0819d",
-          "timestamp": "2026-12-02T05:23:26.886Z"
+          "id": "ad18f208",
+          "parentId": "cc2d5cc3",
+          "timestamp": "2023-11-14T22:13:20.000Z"
         },
         "messages": []
       },
       {
         "sourceEntry": {
           "type": "message",
-          "id": "8634fb97",
-          "parentId": "8cdb522b",
-          "timestamp": "2026-12-02T05:23:26.886Z",
+          "id": "ffb7aaa5",
+          "parentId": "ad18f208",
+          "timestamp": "2023-11-14T22:13:20.000Z",
           "message": {
             "role": "assistant",
             "content": [
@@ -553,9 +553,9 @@
       {
         "sourceEntry": {
           "type": "message",
-          "id": "6a7b7a47",
-          "parentId": "8634fb97",
-          "timestamp": "2026-12-02T05:23:26.886Z",
+          "id": "41774ebf",
+          "parentId": "ffb7aaa5",
+          "timestamp": "2023-11-14T22:13:20.000Z",
           "message": {
             "role": "toolResult",
             "toolCallId": "c1",
@@ -589,10 +589,10 @@
       {
         "sourceEntry": {
           "type": "context_edit",
-          "id": "b0268930",
-          "parentId": "6a7b7a47",
-          "timestamp": "2026-12-02T05:23:26.886Z",
-          "targetId": "6a7b7a47",
+          "id": "767f175d",
+          "parentId": "41774ebf",
+          "timestamp": "2023-11-14T22:13:20.000Z",
+          "targetId": "41774ebf",
           "replacement": {
             "content": [
               {
@@ -607,9 +607,9 @@
       {
         "sourceEntry": {
           "type": "usage",
-          "id": "61d3bfa6",
-          "parentId": "b0268930",
-          "timestamp": "2026-12-02T05:23:26.886Z",
+          "id": "fa2b5862",
+          "parentId": "767f175d",
+          "timestamp": "2023-11-14T22:13:20.000Z",
           "kind": "cache_warm",
           "provider": "provider",
           "model": "m0",
@@ -636,9 +636,9 @@
           "content": "🔔",
           "display": true,
           "details": null,
-          "id": "2ade6793",
-          "parentId": "61d3bfa6",
-          "timestamp": "2026-12-02T05:23:26.886Z"
+          "id": "d41158b6",
+          "parentId": "fa2b5862",
+          "timestamp": "2023-11-14T22:13:20.000Z"
         },
         "messages": [
           {
@@ -647,16 +647,16 @@
             "content": "🔔",
             "display": true,
             "details": null,
-            "timestamp": 1796189006886
+            "timestamp": 1700000000000
           }
         ]
       },
       {
         "sourceEntry": {
           "type": "session_info",
-          "id": "47f911cf",
-          "parentId": "2ade6793",
-          "timestamp": "2026-12-02T05:23:26.886Z",
+          "id": "f1ade8ac",
+          "parentId": "d41158b6",
+          "timestamp": "2023-11-14T22:13:20.000Z",
           "name": "named session"
         },
         "messages": []
@@ -664,10 +664,10 @@
       {
         "sourceEntry": {
           "type": "label",
-          "id": "cce16672",
-          "parentId": "47f911cf",
-          "timestamp": "2026-12-02T05:23:26.886Z",
-          "targetId": "8634fb97",
+          "id": "e459bb46",
+          "parentId": "f1ade8ac",
+          "timestamp": "2023-11-14T22:13:20.000Z",
+          "targetId": "ffb7aaa5",
           "label": "off-branch"
         },
         "messages": []
@@ -675,20 +675,20 @@
       {
         "sourceEntry": {
           "type": "label",
-          "id": "eb74bca9",
-          "parentId": "cce16672",
-          "timestamp": "2026-12-02T05:23:26.886Z",
-          "targetId": "4686b5ac"
+          "id": "dc0e4216",
+          "parentId": "e459bb46",
+          "timestamp": "2023-11-14T22:13:20.000Z",
+          "targetId": "17b9fc65"
         },
         "messages": []
       },
       {
         "sourceEntry": {
           "type": "label",
-          "id": "a95a66e5",
-          "parentId": "eb74bca9",
-          "timestamp": "2026-12-02T05:23:26.886Z",
-          "targetId": "4686b5ac",
+          "id": "527a6fba",
+          "parentId": "dc0e4216",
+          "timestamp": "2023-11-14T22:13:20.000Z",
+          "targetId": "17b9fc65",
           "label": "user"
         },
         "messages": []
@@ -771,7 +771,7 @@
         "content": "🔔",
         "display": true,
         "details": null,
-        "timestamp": 1796189006886
+        "timestamp": 1700000000000
       }
     ],
     "thinkingLevel": "high",

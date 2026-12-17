@@ -10,6 +10,8 @@ import {
 } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
+import { syncBuiltinESMExports } from 'node:module';
 
 const output = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const moduleUrl = new URL(
@@ -24,6 +26,34 @@ const scratch = mkdtempSync('/tmp/felan-session-reference-');
 const previous = process.cwd();
 const save = (name, value) =>
   writeFileSync(join(output, name + '.json'), JSON.stringify(value, null, 2) + '\n');
+const epoch = 1700000000000;
+const RealDate = Date;
+globalThis.Date = class extends RealDate {
+  constructor(...args) { super(...(args.length ? args : [epoch])); }
+  static now() { return epoch; }
+};
+let seed = 0x12345678;
+const randomBytes = length => Buffer.from(Array.from({ length }, () => {
+  seed ^= seed << 13;
+  seed ^= seed >>> 17;
+  seed ^= seed << 5;
+  return seed & 255;
+}));
+crypto.randomUUID = () => {
+  const bytes = randomBytes(16);
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = bytes.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+};
+Object.defineProperty(globalThis.crypto, 'getRandomValues', {
+  configurable: true, writable: true,
+  value(target) {
+    new Uint8Array(target.buffer, target.byteOffset, target.byteLength).set(randomBytes(target.byteLength));
+    return target;
+  },
+});
+syncBuiltinESMExports();
 try {
   process.chdir(scratch);
   process.env.HOME = join(scratch, 'home');

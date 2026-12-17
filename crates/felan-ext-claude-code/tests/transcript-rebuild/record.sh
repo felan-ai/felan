@@ -8,6 +8,7 @@ case ${1-} in
 esac
 
 root=$(cd "$(dirname "$0")/../../../.." && pwd -P)
+original=$(cd "$root/original" && pwd -P)
 tests="$root/crates/felan-ext-claude-code/tests/transcript-rebuild"
 node=$(command -v node)
 scratch=$(mktemp -d /tmp/cc-rebuild-record.XXXXXX)
@@ -25,6 +26,7 @@ for tool in claude agy pnpm npm npx bun docker; do
 done
 
 set -- "${1-}" "$node" --permission "--allow-fs-read=$root" \
+  "--allow-fs-read=$original" \
   "--allow-fs-read=$fixture" "--allow-fs-write=$fixture" "$tests/record.mjs"
 mode=$1
 shift

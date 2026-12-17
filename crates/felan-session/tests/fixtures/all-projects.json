@@ -1,10 +1,10 @@
 [
   {
     "path": "two/saved.jsonl",
-    "id": "01a23535-2c28-72da-b322-00fd30c90944",
+    "id": "018bcfe5-6800-751e-8931-109e2c0bcaaf",
     "cwd": "/project/other",
     "parentSessionPath": "source",
-    "created": "2026-12-02T05:23:26.888Z",
+    "created": "2023-11-14T22:13:20.000Z",
     "modified": "1970-01-01T00:00:01.800Z",
     "messageCount": 6,
     "firstMessage": "one 🐈\n\"two\"",
@@ -12,9 +12,9 @@
   },
   {
     "path": "one/saved.jsonl",
-    "id": "01a23535-2c24-72da-b322-00f94f8a61eb",
+    "id": "018bcfe5-6800-751e-8931-109aa015c669",
     "cwd": "/project/session-fixture",
-    "created": "2026-12-02T05:23:26.885Z",
+    "created": "2023-11-14T22:13:20.000Z",
     "modified": "1970-01-01T00:00:01.800Z",
     "messageCount": 6,
     "firstMessage": "one 🐈\n\"two\"",

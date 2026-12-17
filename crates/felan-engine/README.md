@@ -104,7 +104,7 @@ The generator creates `/tmp/felan-engine-pi-oracle-v1` exclusively. Run one gene
 
 ## Pi error and tree cases
 
-Run `node crates/felan-engine/tests/retry.mjs` with Node 22.23.4 and the built Pi 1.8.0 dependencies. Run `node crates/felan-engine/tests/tree.mjs` to check the tree hooks against Pi. Add `--write` to either command to record again. `cargo test -p felan-engine` checks both sets of cases without Node.
+Run `node crates/felan-engine/tests/retry.mjs` with Node 22.23.4 and the built Pi 1.10.0 dependencies in `original/`. Run `node crates/felan-engine/tests/tree.mjs` to check the tree hooks against Pi. Add `--write` to either command to record again. `cargo test -p felan-engine` checks both sets of cases without Node.
 
 Check that no session, CLI, ACP or tmux comparison is running before recording or comparing protocol cases. Move any existing reference aside first. Use the standard recorder and select the host and case:
 

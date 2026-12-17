@@ -8,10 +8,10 @@ Use the `append_*` methods to add entries. `branch` moves the active leaf withou
 
 ## Reference cases
 
-Run `node crates/felan-session/tests/generate.mjs` at the repository root with Pi 1.8.0 installed to record new fixtures. The generator uses Pi's session manager directly in a temporary directory. It does not start Felan. It records new IDs and timestamps on each run.
+Run `node crates/felan-session/tests/generate.mjs` at the repository root with Node 22.23.4 and the built Pi 1.10.0 dependencies in `original/` to record new fixtures. The generator uses Pi's session manager directly in a temporary directory. It does not start Felan. A fixed clock and seeded random bytes keep session and entry IDs and timestamps reproducible.
 
 Run `node crates/felan-session/tests/session-directories.mjs` to check the directory cases against Pi. Add `--write` to record them again.
 
-The generated fixtures retain session and entry IDs, timestamps, file modification times, temporary paths and parent-session paths from the recording run.
+The generated fixtures retain the temporary directory in absolute source and parent-session paths. The recorder runner declares only that directory prefix as a value of the run. The directory-selection recorder already records paths relative to its fixture root.
 
 `cargo test -p felan-session` uses the recorded files without Node. It compares JSONL bytes, tree nodes, context and the source of each projected message. The full-history fork records an absolute parent path. Its byte comparison uses that recorded path with the recorded input entries. A separate test forks a real file and checks the path that the caller supplied.

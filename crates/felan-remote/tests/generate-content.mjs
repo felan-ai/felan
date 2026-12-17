@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 const dir = new URL("../../../original/apps/daemon/dist/remote/", import.meta.url);
 if (!existsSync(new URL("text.js", dir))) {
   console.warn("SKIP: build the TypeScript daemon before recording");
@@ -14,7 +14,7 @@ try {
   const { RemoteTextSanitizer } = await import(new URL("text.js", dir));
   const { publishableChange, publishedTaskDetails, publishedSession } = await import(new URL("content.js", dir));
   const id = "01900000-0000-7000-8000-000000000001";
-  const secret = randomBytes(16).toString("hex");
+  const secret = createHash("sha256").update("remote-content-fixture").digest("hex").slice(0, 32);
   const streams = [["Hello 🌍 ", "step"], ["fln_", `pat_${secret}`, " end"], ["Bear", "er ", secret, "; ok"], ["?co", "de=", "yes &state=ok"], ['credentials: "', "quoted secret", '"!'], ["sk-abc", "de", "fgh", "ij 🔐"], ["last sk-"]].map((chunks) => {
     const state = new RemoteTextSanitizer();
     let offset = 0;

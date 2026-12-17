@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { syncBuiltinESMExports } from 'node:module';
+import { Server } from 'node:net';
 import { join } from 'node:path';
 
 const group = process.env.FELAN_AUTH_FIXTURE_GROUP;
@@ -72,6 +73,10 @@ async function record() {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = `http://127.0.0.1:${server.address().port}`;
+  const listen = Server.prototype.listen;
+  Server.prototype.listen = function (port, ...args) {
+    return listen.call(this, port === 0 ? 43862 : port, ...args);
+  };
   globalThis.fetch = (input, init) => realFetch(input, {
     ...init,
     dispatcher: { dispatch(options, handler) {

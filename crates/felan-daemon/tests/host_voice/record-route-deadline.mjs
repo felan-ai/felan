@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { createHostVoice } from '../../../../original/apps/felan/dist/providers/host-voice.js';
 
 assert.equal(process.versions.node, '22.23.4');
-assert.equal(process.env.FELAN_COMPARE_SLOT, '8');
+assert.match(process.env.FELAN_COMPARE_SLOT ?? '', /^[1-9]$/, 'Export FELAN_COMPARE_SLOT=1..9');
 const mode = process.argv[2];
 assert(['record', 'check'].includes(mode));
 const provider = 'openai-codex';

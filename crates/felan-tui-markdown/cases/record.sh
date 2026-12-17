@@ -2,6 +2,7 @@
 set -eu
 
 node=$(command -v node)
+original=$(cd original && pwd -P)
 fixture=$(mktemp -d /tmp/felan-markdown-record.XXXXXX)
 trap 'rm -rf "$fixture"' EXIT
 trap 'exit 1' HUP INT TERM
@@ -22,5 +23,5 @@ corpus_read="--allow-fs-read=${1:-.}"
     FELAN_DEPENDENCY_INSTALLS=deny PATH="$fixture/bin" \
     /usr/bin/sandbox-exec -D "node=$node" -p \
     '(version 1) (allow default) (deny network*) (deny process-exec) (allow process-exec (literal (param "node")))' \
-    "$node" --permission --allow-fs-read=. "$corpus_read" --allow-fs-write=crates/felan-tui-markdown/cases \
+    "$node" --permission --allow-fs-read=. "--allow-fs-read=$original" "$corpus_read" --allow-fs-write=crates/felan-tui-markdown/cases \
     crates/felan-tui-markdown/cases/record.mjs "$@"

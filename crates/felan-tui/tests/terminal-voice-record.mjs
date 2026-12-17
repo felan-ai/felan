@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile, mkdtemp, rm } from 'node:fs/promises';
+import { readFile, realpath, writeFile, mkdtemp, rm } from 'node:fs/promises';
 import { registerHooks } from 'node:module';
+import { pathToFileURL } from 'node:url';
 
 if (process.version !== 'v22.23.4') throw new Error('Node 22.23.4 is required');
 const isolated = await mkdtemp('/tmp/felan-terminal-voice-record-');
 const previous = { ...process.env };
 const platform = process.platform;
-const sourceURL = new URL('../../../original/apps/felan/dist/tui/voice.js', import.meta.url).href;
+const sourceURL = pathToFileURL(await realpath(new URL('../../../original/apps/felan/dist/tui/voice.js', import.meta.url))).href;
 const source = await readFile(new URL(sourceURL), 'utf8');
 const hooks = registerHooks({
   resolve(specifier, context, next) {

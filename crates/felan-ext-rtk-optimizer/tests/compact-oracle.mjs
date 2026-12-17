@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import ts from '../../../original/node_modules/typescript/lib/typescript.js';
 
-const reference = new URL('../../../original/packages/ext-rtk-optimizer/', import.meta.url);
+const reference = pathToFileURL(`${realpathSync(new URL('../../../original/packages/ext-rtk-optimizer/', import.meta.url))}/`);
 const source = new URL('src/', reference).href;
 const tests = new URL('test/', reference).href;
 const dist = new URL('dist/', reference).href;

@@ -37,11 +37,14 @@ try {
   const parts = [];
   for await (const part of process.stdin) parts.push(part);
   const input = JSON.parse(Buffer.concat(parts).toString('utf8') || 'null');
-  await load(process.argv[2] === 'definitions' ? input ?? undefined : undefined);
+  const template = process.argv[2] === 'definitions' && process.argv.includes('--template');
+  await load(template ? { foregroundTimeoutSeconds: Number.MAX_SAFE_INTEGER } : process.argv[2] === 'definitions' ? input ?? undefined : undefined);
   const cleanups = [];
   try {
     if (process.argv[2] === 'definitions') {
-      console.log(JSON.stringify([...tools.values()].map(({name,label,description,parameters,promptSnippet,promptGuidelines}) => ({name,label,description,parameters,promptSnippet,promptGuidelines})), null, 2));
+      const declarations = [...tools.values()].map(({name,label,description,parameters,promptSnippet,promptGuidelines}) => ({name,label,description,parameters,promptSnippet,promptGuidelines}));
+      const text = JSON.stringify(declarations, null, 2);
+      console.log(template ? text.replaceAll(String(Number.MAX_SAFE_INTEGER), '{timeout}') : text);
     } else {
       const steps = input;
       const results = []; let id, cursor;

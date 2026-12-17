@@ -19,6 +19,8 @@ To regenerate Unicode data, save the Unicode 17.0 [`emoji-test.txt`](https://www
 node crates/felan-tui-core/cases/unicode.mjs /tmp/emoji-test-17.txt
 ```
 
+The recorder runner's manifest expects the same Unicode 17.0 input at `migration/tools/recorders/inputs/emoji-test-17.txt`. Supply that file before running `--only felan-tui-core/cases/unicode`. The runner does not download it. A missing input fails the recorder rather than substituting candidates from its expected output.
+
 ## Check
 
 ```sh

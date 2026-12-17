@@ -1,6 +1,6 @@
 # felan-compaction
 
-This library implements Pi 1.8.0's built-in compaction and branch summarizer. It uses `felan-session` for transcript projection and append, and the caller's `felan_models::StreamFn` for summary requests. It has no engine or daemon dependency.
+This library implements Pi 1.10.0's built-in compaction and branch summarizer. It uses `felan-session` for transcript projection and append, and the caller's `felan_models::StreamFn` for summary requests. It has no engine or daemon dependency.
 
 ## Engine calls
 
@@ -18,7 +18,7 @@ Dispatch `session_before_tree` before generation. If the caller wants a summary,
 
 `cargo test -p felan-compaction` replays the checked-in JSONL without Node, credentials or network access. The summary replay compares the UTF-8 bytes of each OpenAI completions body, the cut, the return value or error, the appended transcript entries, the selected leaf and the event sequence. The branch cut records the common ancestor and entry IDs from `session_before_tree`. Separate replays check automatic decisions and settings validation.
 
-The generator runs the installed Pi compaction and navigation code on in-memory sessions with an intercepted model transport, a fixed clock and deterministic transcript IDs. Run these commands from the worktree root with Node.js 22.23.4 and Pi 1.8.0 installed. Keep a copy of the old fixtures if you are recording a deliberate change. Run each recorder without `--stdout` to write the corresponding fixture, then check that a second run produces the same bytes:
+The generator runs the installed Pi compaction and navigation code on in-memory sessions with an intercepted model transport, a fixed clock and deterministic transcript IDs. Run these commands from the worktree root with Node.js 22.23.4 and the built Pi 1.10.0 dependencies in `original/`. Keep a copy of the old fixtures if you are recording a deliberate change. Run each recorder without `--stdout` to write the corresponding fixture, then check that a second run produces the same bytes:
 
 ```sh
 set -o pipefail

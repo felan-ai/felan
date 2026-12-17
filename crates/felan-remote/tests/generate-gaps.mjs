@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { setImmediate as tick } from 'node:timers/promises';
 import http from 'node:http';
 import { wsModuleUrl } from "../../../migration/tools/original/packages.mjs";
+import { fixtureRandom } from "../../../migration/tools/recorders/random.mjs";
+fixtureRandom('remote-gaps');
 
 const file = (path) => new URL(`../../../original/${path}`, import.meta.url);
 const remote = (name) => import(file(`apps/daemon/dist/remote/${name}.js`));

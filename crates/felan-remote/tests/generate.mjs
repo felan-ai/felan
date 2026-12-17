@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { generateKeyPairSync, randomBytes, randomUUID, sign, verify } from "node:crypto";
+import { createECDH, createPrivateKey, createPublicKey, randomUUID, sign, verify } from "node:crypto";
 import http from "node:http";
 import { mkdtempSync, realpathSync, mkdirSync, rmSync, existsSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { wsModuleUrl } from "../../../migration/tools/original/packages.mjs";
+import { fixtureRandom } from "../../../migration/tools/recorders/random.mjs";
+const randomBytes = fixtureRandom('remote-exchange');
 const repo = fileURLToPath(new URL("../../../original/", import.meta.url));
 const module = (path) => new URL(`../../../original/${path}`, import.meta.url);
 if (!existsSync(join(repo, "apps/daemon/dist/remote/connector.js"))) {
@@ -33,7 +35,15 @@ try {
   const row = { id: session, root: session, cwd: "/test/project", title: "Build check", state: "open", residency: "warm", run: { state: "running", id: "run-1" }, revision: 7, updatedAt: initial };
   const snapshot = { ...row, history: { entries: [] }, model: { provider: "offline", id: "fixture" }, thinking: "off", interactions: [], children: [], tools: [], queue: [] };
   const pat = `fln_pat_${randomBytes(24).toString("hex")}`, key = `sb_publishable_${randomBytes(16).toString("hex")}`, deviceCode = randomBytes(32).toString("hex");
-  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const d = randomBytes(32);
+  const curve = createECDH('prime256v1');
+  curve.setPrivateKey(d);
+  const point = curve.getPublicKey();
+  const privateKey = createPrivateKey({ format: 'jwk', key: {
+    kty: 'EC', crv: 'P-256', d: d.toString('base64url'),
+    x: point.subarray(1, 33).toString('base64url'), y: point.subarray(33).toString('base64url'),
+  } });
+  const publicKey = createPublicKey(privateKey);
   const httpLog = [], wsLog = [], submitted = [], outbox = [];
   let phase = "pair", tokenCount = 0, origin, seq = 0, claim = false, failComplete = true, secret, installId, socketNo = 0, ready = 0, current;
   const firstPublish = Promise.withResolvers();
@@ -124,7 +134,7 @@ try {
       }
     });
   });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  await new Promise((r, fail) => server.once('error', fail).listen(43861, "127.0.0.1", r));
   origin = `http://127.0.0.1:${server.address().port}`;
   const cfg = { name: "Test host", daemonVersion: "0.0.0-test" };
   const owner = { assertCurrent() {
@@ -181,6 +191,7 @@ try {
   const journal = db.records("command");
   assert.equal(journal.length, 1);
   await connector.stop();
+  await until(() => ws.clients.size === 0);
   db.close();
   connector = void 0;
   db = void 0;
