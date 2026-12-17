@@ -42,6 +42,9 @@
       "save": {
         "attachment": "result.attachmentId",
         "branch": "result.snapshot.branch"
+      },
+      "expect": {
+        "result.snapshot.presentation": []
       }
     },
     {

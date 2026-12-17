@@ -3163,7 +3163,7 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Symptom | One side of a comparison remembered a tool as missing that the fixture provides. |
 | Cause | macOS examines a new executable at its first start, one after the other for the whole machine. A daemon gives the probe of a tool five seconds and remembers a tool that did not answer. |
 | Fix | `490d67a6`: a stand-in that only prints its version runs once when the fixture writes it. A stand-in with a script is not run, because it may count or record its calls. |
-| Held by | `k8-rtk-ansi` and the other scenarios with a version-only stand-in, in the full verification under its own load. |
+| Held by | `k8-rtk-ansi` and the other scenarios with a version-only stand-in, in the full verification under its own load. The session case `k8/browser-authorize` was recorded with the same warning once (one revision more at its attachment, unit S25): its scenario now expects an attachment without a presentation. |
 
 ### C-085 The stale-client runner could not make an old Rust client
 
