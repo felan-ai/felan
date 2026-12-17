@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 182 |
 | Bugs of the TypeScript original | 20 |
-| Defects of comparison tools, fixtures and recordings | 93 |
+| Defects of comparison tools, fixtures and recordings | 94 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -58,7 +58,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `linux-check` | 0 | 0 | 4 |
 | `packaging` | 0 | 0 | 3 |
 | `perf-compare` | 0 | 0 | 7 |
-| `session-compare` | 0 | 0 | 33 |
+| `session-compare` | 0 | 0 | 34 |
 | `store-copy` | 0 | 0 | 3 |
 | `tui-compare` | 0 | 0 | 18 |
 | `verify` | 0 | 0 | 1 |
@@ -3320,6 +3320,17 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | The scheduler counted comparisons against `--jobs` and let the Rust test suite run beside them without counting it. For six minutes the suite, the Linux container and six comparisons ran together: the one-minute load was 36 at its start on 18 cores. |
 | Fix | In the commit of this entry: the Rust test jobs take three units of the comparison budget, so at most three comparisons start beside them, and the budget is whole again when they end, also when they fail. |
 | Held by | Tests of the scheduler: the limit while a test job runs, the return to six, the release after a failure, progress with a small budget, and unchanged order of starts and of the output. The next run of the tier took 24.0 minutes where the one before took 26.0, with two jobs failing where six had, neither of them on a deadline of a start. |
+
+### C-094 A recorded case took the order in which two sockets were read for an order of the daemon
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-17, in a run of the whole verification: `k4/execution-cancel-tree` differed once on the Rust daemon with four session threads, at `server-frames.jsonl:29:16`, and matched in the run before and in 30 runs after. Fixed by the unit PF3p. |
+| Where | `migration/session-cases/scenarios-k4/execution-cancel-tree.json` and its reference |
+| Symptom | A frame of the child's connection, at the child's revision 17, where the reference has a frame of the parent's connection first, at the parent's revision 24. |
+| Cause | Both daemons commit the two updates in the same order, the root's before the child's (`executions.rs`, `projection.rs`; `executions.ts`, `projection.ts` in the original). The frames then go to two sockets, and the recorder writes the frames of all connections in the order in which it reads them, which no daemon decides. |
+| Fix | In the commit of this entry: the scenario detaches the root before the grandchild is created, follows the child's connection to its last branch frame, disconnects it and attaches the root again, so the two connections never receive at the same time. The reference is recorded again from the original, and so are the two recordings of the terminal crates that are made from it (`felan-tui-agents`, `felan-tui-view`), which the recorder tool named. |
+| Held by | The case: 20 of 20 with four threads, 5 of 5 with one and 3 of 3 on the original's daemon by the unit; once on each by the coordinating session, twice with four threads. |
 
 ## What this ledger does not cover
 
