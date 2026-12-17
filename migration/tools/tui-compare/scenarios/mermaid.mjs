@@ -2,6 +2,7 @@ const until = text => ({ wait: { text, timeoutMs: 12000 } });
 
 export default [{
   id: 'mermaid',
+  workingIndicatorFrame: true,
   steps: [
     { prompt: 'Draw a flowchart and a sequence diagram.' },
     until('Request accepted'),

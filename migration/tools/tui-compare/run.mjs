@@ -229,7 +229,9 @@ async function run(scenario, pair, clients, build, out, keep, binary, host) {
           writeFileSync(prefix + '.ansi', frame); writeFileSync(prefix + '.txt', strip(frame));
         }
         for (const s of sides) if (!s.sessionId) hasSession(s);
-        const entry = { checkpoint: action.checkpoint, ...compare(...frames, ...sides) };
+        const options = { workingIndicatorFrame: scenario.workingIndicatorFrame === true };
+        const entry = { checkpoint: action.checkpoint, ...compare(...frames, ...sides, options) };
+        if (options.workingIndicatorFrame) entry.rules = ['working-indicator-frame'];
         json(join(dir, action.checkpoint + '.json'), entry); result.checkpoints.push(entry);
       } else await both(sides, s => step(s, action));
     }
@@ -255,7 +257,7 @@ async function run(scenario, pair, clients, build, out, keep, binary, host) {
   }
   result.pass = !result.issues.length && result.checkpoints.length > 0 && result.checkpoints.every(c => c.match);
   json(join(dir, 'summary.json'), result);
-  console.log(`${result.pass ? 'PASS' : 'FAIL'} ${scenario.id}: ${result.checkpoints.map(c => c.checkpoint + (c.match ? ' match' : ` ${c.kind} line ${c.line}: ${JSON.stringify(c.left)} vs ${JSON.stringify(c.right)}`)).join(', ')}${result.issues.length ? '; ' + result.issues.join('; ').replaceAll('\n', ' ') : ''}`);
+  console.log(`${result.pass ? 'PASS' : 'FAIL'} ${scenario.id}: ${result.checkpoints.map(c => c.checkpoint + (c.match ? ' match' : ` ${c.kind} line ${c.line}: ${JSON.stringify(c.left)} vs ${JSON.stringify(c.right)}`)).join(', ')}${scenario.workingIndicatorFrame ? '; screen rule working-indicator-frame' : ''}${result.issues.length ? '; ' + result.issues.join('; ').replaceAll('\n', ' ') : ''}`);
   return result;
 }
 async function main() {

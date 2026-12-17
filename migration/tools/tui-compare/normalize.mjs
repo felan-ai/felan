@@ -1,9 +1,12 @@
 import { stripVTControlCharacters } from 'node:util';
 export const strip = stripVTControlCharacters;
 
-function rules(frame, { root, port, sessionId, processes = new Map(), executions = new Map() }) {
+function rules(frame, { root, port, sessionId, processes = new Map(), executions = new Map() }, workingIndicatorFrame = false) {
   const tasks = new Map();
   const screen = strip(frame);
+  const indicator = /^ (?:⠐◉ |⠈◉ | ◉⠁| ◉⠂| ◉⠄|⠠◉ )/;
+  const workingRow = workingIndicatorFrame ? screen.split('\n').findIndex((line, i, lines) =>
+    indicator.test(line) && /^─+$/.test(lines[i + 1] ?? '')) : -1;
   const notice = /^([ \t]*[✓■✗] Subagent [\w-]+ (?:completed|failed|cancelled|timed out) · )([a-f0-9]{8})/gm;
   const timedAgent = /^(│Viewing .+? · \$\d+\.\d{3} · )(\d+\.\d+s|\d+m \d+s)(?= · Esc returns|$)/gm;
   const timedAgentRow = /^((?:│› |  )[●◦✓✗■] [\w-]+ · \S+ .*?)( {2,})(\$\d+\.\d{3} · )(\d+\.\d+s|\d+m \d+s)(?=│|$)/gm;
@@ -16,7 +19,8 @@ function rules(frame, { root, port, sessionId, processes = new Map(), executions
   for (const [, , id] of screen.matchAll(notice)) {
     if (!executions.has(id)) executions.set(id, `<sub:${executions.size + 1}>`);
   }
-  return text => {
+  return (text, row) => {
+    if (workingRow >= 0 && row === workingRow) text = text.replace(indicator, ' ◉');
     text = text.replaceAll(root, '<fixture>').replaceAll(`127.0.0.1:${port}/`, '127.0.0.1:<port>/');
     if (sessionId) text = text.replaceAll(sessionId, '<session>');
     for (const [id, token] of tasks) text = text.replaceAll(id, token);
@@ -38,11 +42,11 @@ export function normalize(frame, side) { return rules(frame, side)(strip(frame))
 function sgr(line, normalizeLine) {
   return [...line.matchAll(/\x1b\[([\d;:]*)m/g)].map(m => [normalizeLine(strip(line.slice(0, m.index))).length, m[1]]);
 }
-export function compare(left, right, a, b) {
+export function compare(left, right, a, b, { workingIndicatorFrame = false } = {}) {
   const x = left.split('\n'), y = right.split('\n');
-  const nx = rules(left, a), ny = rules(right, b);
+  const nx = rules(left, a, workingIndicatorFrame), ny = rules(right, b, workingIndicatorFrame);
   for (const kind of ['text', 'sgr']) for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const value = (lines, normalizeLine) => lines[i] === undefined ? null : kind === 'text' ? normalizeLine(strip(lines[i])) : sgr(lines[i], normalizeLine);
+    const value = (lines, normalizeLine) => lines[i] === undefined ? null : kind === 'text' ? normalizeLine(strip(lines[i]), i) : sgr(lines[i], text => normalizeLine(text, i));
     const left = value(x, nx), right = value(y, ny);
     if (JSON.stringify(left) !== JSON.stringify(right)) return { match: false, kind, line: i + 1, left, right };
   }

@@ -32,6 +32,27 @@ const a = { root: '/tmp/fixture-a', port: '55555', sessionId: '01234567-aaaa-700
 const b = { root: '/tmp/fixture-b', port: '55556', sessionId: '89abcdef-bbbb-7000-8000-0123456789ab' };
 const match = (left, right) => compare(left, right, a, b).match;
 
+test('working indicator rule compares all six frames without masking status, colors or other rows', () => {
+  const frames = ['⠐◉ ', '⠈◉ ', ' ◉⠁', ' ◉⠂', ' ◉⠄', '⠠◉ '];
+  const screen = (frame, label = 'Working', color = '36', body = 'Request accepted') =>
+    `${body}\n \x1b[${color}m${frame}\x1b[0m \x1b[2m${label}\x1b[0m\n${'─'.repeat(120)}\n draft`;
+  const compareWorking = (left, right) => compare(left, right, a, b, { workingIndicatorFrame: true });
+  for (const left of frames) for (const right of frames) {
+    assert(compareWorking(screen(left), screen(right)).match, `${left} vs ${right}`);
+  }
+  assert(!match(screen(frames[0]), screen(frames[1])));
+  assert(!compareWorking(screen(frames[0]), screen(frames[1], 'Thinking')).match);
+  assert(!compareWorking(screen(frames[0]), screen(frames[1], 'Working ')).match);
+  assert.equal(compareWorking(screen(frames[0]), screen(frames[1], 'Working', '31')).kind, 'sgr');
+  assert(!compareWorking(screen(frames[0]), screen(frames[1], 'Working', '36', 'Request lost')).match);
+  assert(!compareWorking(screen(frames[0]), screen('⠋◉ ')).match);
+  assert(!compareWorking(` ${frames[0]} Working\nbody`, ` ${frames[1]} Working\nbody`).match);
+  assert(!compareWorking(screen(frames[0], 'Working', '36', ` ${frames[0]} Working`),
+    screen(frames[1], 'Working', '36', ` ${frames[1]} Working`)).match);
+  const enabled = scenariosForHost('packaged').filter(scenario => scenario.workingIndicatorFrame);
+  assert.deepEqual(enabled.map(scenario => scenario.id), ['mermaid', 'v13-ask-user-overlay']);
+});
+
 test('clipboard helper resolves the installed original without rewriting recordings', () => {
   const root = mkdtempSync(join(tmp, 'felan-clipboard-check-'));
   try {

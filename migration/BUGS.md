@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 179 |
 | Bugs of the TypeScript original | 20 |
-| Defects of comparison tools, fixtures and recordings | 87 |
+| Defects of comparison tools, fixtures and recordings | 88 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -3219,6 +3219,17 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | The original's client does not pass the two digests that a native daemon takes, so the wrapper resolves the host configuration itself to add them. For an invalid host configuration the resolver threw, and the wrapper ended before it started the daemon. |
 | Fix | In the commit of this entry: when the composition cannot be resolved, the wrapper starts the daemon with the arguments it was given, and the daemon reports the failure. |
 | Held by | A test of the tool with a missing, a malformed and a valid host file, and the job `cli-ts-client-rust-daemon` of the verification, which runs the pairing: 155 of 155 cases, 5 skipped. |
+
+### C-088 The tmux comparison took the frame of the working indicator's animation for a difference
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-17, in three runs of the whole verification: `mermaid` failed at the checkpoint `streaming` with ` ⠐◉  Working` against ` ⠈◉  Working`, on either daemon and on different hosts. The scenario `v13-ask-user-overlay` was held back from the catalogs for the same reason on 2026-12-10. Fixed by the unit V23. |
+| Where | `migration/tools/tui-compare/normalize.mjs`, `run.mjs` |
+| Symptom | A checkpoint that is taken while a reply streams or a question waits shows the indicator, which each client animates by its own clock. Under load the two screens are taken at different frames, and the scenario fails although everything else matches. |
+| Cause | The comparison had no way to say that the phase of an animation is not part of what is compared. |
+| Fix | In the commit of this entry: a scenario may set `workingIndicatorFrame`, and the comparison then replaces the six frames of the indicator by its dot, in the row directly above the editor's border only. The label, the colours and every other row still compare, and the captures are kept as taken. `mermaid` and `v13-ask-user-overlay` set it, and the second is in the catalogs now. |
+| Held by | A test of the comparison over all 36 pairs of frames, which also shows that another label, another colour, another row and an unknown glyph still differ. `mermaid` 10 of 10 and 5 of 5 by the unit and 6 of 6 by the coordinating session; `v13-ask-user-overlay` 3 of 3 on each daemon on the first host and once on each daemon on the two larger hosts. |
 
 ## What this ledger does not cover
 
