@@ -93,6 +93,7 @@ export function makeFixtureProvider(fixture, host, config, profile, pace = 'shar
     }
   }
   if (!profile || profile === 'long' || profile === 'paced') stream('long', config.deltas);
+  if (profile === 'burst') stream('burst', config.deltas, 1, 0);
   if (!profile || profile === 'paced') stream('fanout', config.deltas);
   if (!profile) {
     for (let turn = 0; turn < 3; turn++) {

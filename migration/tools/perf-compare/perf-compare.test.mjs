@@ -73,6 +73,17 @@ test('comparison flags a changed setup and keeps metrics missing from either rep
   assert.match(result, /attach.wall .*n\/a/);
 });
 
+test('paired thread matrices compare the baseline at the same thread count', () => {
+  const trials = ['typescript', 'baseline', 'baseline-4', 'rust-4'].map((engine, i) => ({
+    ...trial(engine, [sample('stream.burst', 100 + i * 10)]), load: [3, 3, 3],
+  }));
+  const result = markdown({ threadMatrix: [4], baselineMatrix: true, summary: summarize(trials),
+    checks: checkCases(trials), trials, profiles: [], machine: {}, loadStart: [3], loadEnd: [3] });
+  assert.match(result, /Unchanged Rust with 4 threads/);
+  assert.match(result, /120\.000 .*130\.000 .*8\.3%/);
+  assert.equal(checkCases(trials).matched, 3);
+});
+
 test('paced timings separate pauses, coalesced text frames, and final client completion', () => {
   const provider = {
     writes: [{ end: 1, at: 100 }, { end: 64, at: 104 }, { end: 65, at: 107 }],

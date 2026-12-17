@@ -43,8 +43,14 @@ pub fn is_socket(fd: &impl AsFd) -> bool {
 pub fn process_runtime() -> Result<tokio::runtime::Runtime> {
     Ok(tokio::runtime::Builder::new_current_thread()
         .enable_all()
+        .event_interval(EVENT_INTERVAL)
         .build()?)
 }
+/// While tasks stay ready, the scheduler looks for I/O and timers once in this many polls, and a
+/// connection's queued frames are written at that look. On macOS a look that finds nothing
+/// pending takes about 12 µs, and tokio's own interval of 61 made a session thread take 1,700 of
+/// them in one reply of 20,000 deltas.
+const EVENT_INTERVAL: u32 = 509;
 pub async fn run_process(service: DaemonService, channel: Option<StdStream>) -> Result<bool> {
     use tokio::signal::unix::{SignalKind, signal};
     let mut interrupt = signal(SignalKind::interrupt())?;
@@ -393,5 +399,40 @@ pub(crate) async fn acquire_for_launch(
             Duration::from_millis(25).min(deadline.saturating_duration_since(Instant::now())),
         )
         .await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        future::poll_fn,
+        sync::{
+            Arc,
+            atomic::{AtomicU32, Ordering},
+        },
+        task::Poll,
+    };
+
+    #[test]
+    fn a_busy_runtime_wakes_a_yielded_task_after_the_event_interval() {
+        let polls = Arc::new(AtomicU32::new(0));
+        process_runtime().unwrap().block_on({
+            let polls = polls.clone();
+            async move {
+                let busy = tokio::spawn(poll_fn(move |cx| {
+                    polls.fetch_add(1, Ordering::Relaxed);
+                    cx.waker().wake_by_ref();
+                    Poll::<()>::Pending
+                }));
+                tokio::task::yield_now().await;
+                busy.abort();
+            }
+        });
+        let polls = polls.load(Ordering::Relaxed);
+        assert!(
+            (EVENT_INTERVAL - 1..=EVENT_INTERVAL + 1).contains(&polls),
+            "{polls} polls"
+        );
     }
 }

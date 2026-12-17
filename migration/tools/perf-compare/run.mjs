@@ -18,13 +18,16 @@ import { caseNames, create, exercise, full, makeFixtureProvider, makeIdleProvide
 
 const help = 'Usage: node migration/tools/perf-compare/run.mjs --rust /absolute/path/to/release/felan-daemon [--out label] [--smoke]\n' +
   '  [--paced-only [--pace shared|process|bytes|busy ...]] [--budget-seconds N [--resume]]\n' +
-  '  [--rust-baseline /absolute/path/to/unchanged/felan-daemon [--trials N]] [--max-load N]';
+  '  [--rust-baseline /absolute/path/to/unchanged/felan-daemon [--trials N]] [--max-load N]\n' +
+  '  [--profiles-only --profile-threads 1|2|4|8] [--baseline-matrix]';
 const { values } = parseArgs({
   options: {
     rust: { type: 'string' }, out: { type: 'string' }, smoke: { type: 'boolean' }, help: { type: 'boolean' },
     'paced-only': { type: 'boolean' }, pace: { type: 'string', multiple: true },
     'budget-seconds': { type: 'string' }, resume: { type: 'boolean' },
     'rust-baseline': { type: 'string' }, trials: { type: 'string' }, 'max-load': { type: 'string' },
+    'profiles-only': { type: 'boolean' }, 'profile-threads': { type: 'string' },
+    'baseline-matrix': { type: 'boolean' },
   },
 });
 if (values.help) {
@@ -36,11 +39,17 @@ assert.equal(process.versions.node.split('.')[0], '22', 'Use Node 22');
 assert(values.rust?.startsWith('/'), help);
 const rust = realpathSync(values.rust), node = process.version, policy = values.smoke ? smoke : full;
 const pacedOnly = Boolean(values['paced-only']);
+const profilesOnly = Boolean(values['profiles-only']);
+const profileThreads = Number(values['profile-threads'] ?? 1);
+assert([1, 2, 4, 8].includes(profileThreads), 'Expected 1, 2, 4 or 8 profile threads');
+assert(!profilesOnly || (!pacedOnly && !values.smoke && !values['rust-baseline']), '--profiles-only requires full standalone profiles');
 const paces = values.pace ?? ['shared'];
 const baselinePath = values['rust-baseline'];
 assert(baselinePath === undefined || (baselinePath.startsWith('/') && !pacedOnly), '--rust-baseline needs an absolute path and active trials');
 const baseline = baselinePath === undefined ? undefined : realpathSync(baselinePath);
 const matrix = baseline === undefined ? undefined : [1, 2, 4, 8];
+const baselineMatrix = Boolean(values['baseline-matrix']);
+assert(!baselineMatrix || matrix, '--baseline-matrix requires --rust-baseline');
 assert(values.trials === undefined || (matrix && !values.smoke), '--trials requires a full Rust thread matrix');
 const repeats = values.smoke ? 1 : Number(values.trials ?? 10);
 assert(Number.isInteger(repeats) && repeats > 0, 'Expected a positive trial count');
@@ -77,8 +86,10 @@ const initial = {
   smoke: Boolean(values.smoke),
   repeats,
   ...(matrix && { threadMatrix: matrix, rustBaseline: binaryStamp(baseline) }),
+  ...(baselineMatrix && { baselineMatrix }),
   ...(values['max-load'] !== undefined && { maxLoad }),
   pacedOnly,
+  ...(profilesOnly && { profilesOnly, profileThreads }),
   paces,
   nextStep: 0,
   idleMs,
@@ -103,7 +114,7 @@ const reportFile = join(out, 'report.json');
 if (values.resume) assert(lstatSync(reportFile).isFile(), 'Expected a regular report file');
 const report = values.resume ? JSON.parse(readFileSync(reportFile, 'utf8')) : initial;
 if (values.resume) {
-  for (const key of ['format', 'sha', 'smoke', 'pacedOnly', 'paces', 'config', 'machine', 'repeats', 'threadMatrix', 'rustBaseline', 'maxLoad']) {
+  for (const key of ['format', 'sha', 'smoke', 'pacedOnly', 'profilesOnly', 'profileThreads', 'paces', 'config', 'machine', 'repeats', 'threadMatrix', 'baselineMatrix', 'rustBaseline', 'maxLoad']) {
     assert(isDeepStrictEqual(report[key], initial[key]), `Cannot resume with different ${key}`);
   }
   assert(!report.finished, 'Cannot resume a finished run');
@@ -114,8 +125,8 @@ function binaryStamp(path = rust) {
   return { size, mtimeMs };
 }
 const hosts = ['m1', 'packaged'];
-const engines = matrix ? ['typescript', 'baseline', ...matrix.map((n) => `rust-${n}`)] : ['typescript', 'rust'];
-const threadCounts = new Map(matrix?.map((n) => [`rust-${n}`, n]));
+const engines = matrix ? ['typescript', 'baseline', ...(baselineMatrix ? matrix.slice(1).map((n) => `baseline-${n}`) : []), ...matrix.map((n) => `rust-${n}`)] : ['typescript', 'rust'];
+const threadCounts = new Map(matrix?.flatMap((n) => [[`rust-${n}`, n], [`baseline-${n}`, n]]));
 const order = (round, list) => round % 2 ? [...list].reverse() : list;
 const atomic = (name, content) => {
   const tmp = join(out, `${name}.${process.pid}.tmp`);
@@ -155,7 +166,7 @@ async function run(host, engine, trial, pace, load) {
     fixture = isolate(host);
     fake = await makeFixtureProvider(fixture, host, policy, pacedOnly ? 'paced' : undefined, pace);
     if (threadCounts.has(engine)) fixture.env.FELAN_DAEMON_THREADS = String(threadCounts.get(engine));
-    const binary = engine === 'typescript' ? undefined : engine === 'baseline' ? baseline : rust;
+    const binary = engine === 'typescript' ? undefined : engine.startsWith('baseline') ? baseline : rust;
     daemon = await launch(fixture, binary, fake.port, signal);
     const record = makeRecord(row, fixture);
     const context = { fixture, fake, daemon, config: policy, signal, pace };
@@ -276,7 +287,9 @@ async function profile(host, name, load) {
   try {
     fixture = isolate(host);
     fake = await makeFixtureProvider(fixture, host, policy, name);
+    fixture.env.FELAN_DAEMON_THREADS = String(profileThreads);
     daemon = await launch(fixture, rust, fake.port, signal);
+    const idleRss = resources(daemon.pid).rss;
     let finish;
     const result = await streamWorkload({ fixture, fake, daemon, config: policy, signal }, name, async () => {
       finish = await beginProfile(fixture, daemon.checkedPid(), path);
@@ -286,7 +299,7 @@ async function profile(host, name, load) {
     const raw = `${basename(path)}.gz`;
     atomic(raw, gzipSync(readFileSync(path)));
     unlinkSync(path);
-    report.profiles.push({ host, name, status: 'ok', raw, load, sampledStart: start, workloadMs: result.wallMs, timing: result.timing?.raw, ...summary });
+    report.profiles.push({ host, name, threads: profileThreads, status: 'ok', raw, load, idleRss, sampledStart: start, workloadMs: result.wallMs, cpuSeconds: result.cpuSeconds, timing: result.timing?.raw, ...summary });
   } catch (error) {
     report.profiles.push({ host, ...failure(name, error, fixture) });
   } finally {
@@ -309,6 +322,7 @@ async function profile(host, name, load) {
 
 function schedule() {
   const steps = [];
+  if (profilesOnly) return hosts.flatMap((host) => ['burst', 'concurrent-16'].map((name) => ({ kind: 'profile', host, name })));
   for (let trial = 0; trial <= repeats; trial++) {
     for (const pace of order(trial, paces)) {
       for (const host of order(trial, hosts)) {
@@ -352,7 +366,7 @@ async function quietLoad(latestStart) {
 }
 
 try {
-  if (!pacedOnly && !matrix && !report.size && !report.sizeError) {
+  if (!pacedOnly && !profilesOnly && !matrix && !report.size && !report.sizeError) {
     try {
       report.size = installSize(rust);
     } catch (error) {

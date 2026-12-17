@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 178 |
+| Defects of the Rust port | 179 |
 | Bugs of the TypeScript original | 20 |
 | Defects of comparison tools, fixtures and recordings | 87 |
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 70 | 4 | 2 |
+| `felan-daemon` | 71 | 4 | 2 |
 | `felan-daemon-bin` | 6 | 1 | 1 |
 | `felan-engine` | 12 | 0 | 1 |
 | `felan-ext-background-bash` | 2 | 1 | 0 |
@@ -2023,6 +2023,17 @@ The larger part of the sweep's rise was not the store: with the driver slowed to
 | Cause | The unit put the new command at the head of the list. The original has it last, after `remote`. Its own scenario typed `/voice`, which filters the list, so the order was not seen. |
 | Fix | `31933563`: the command is the last built-in. |
 | Held by | The four tmux scenarios named above, in all three catalogs. |
+
+### R-179 With session threads a single stream was 15 percent slower
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12, by the thread comparison of the gate G6: one burst stream took 190 ms with one thread and 218 to 223 ms with two, four or eight. The cause was found on 2026-12-17. Present since sessions run on threads of their own (PF3d). |
+| Where | `crates/felan-daemon/src/supervisor/unix.rs`, where every runtime of the daemon is built |
+| Symptom | The reply of 20,000 deltas of one session took 21 to 27 ms longer with any number of session threads above one, on both measured hosts, with the same CPU time. The default therefore stayed at one thread. |
+| Cause | A busy tokio runtime looks for I/O and timers once in 61 polls, and on macOS that look takes 12 µs when nothing is pending and under 0.2 µs when something is (the system call `kevent` with a zero timeout; `kevent64` does not have it). With one thread the look always found the client socket's report that it can be written. With session threads that report goes to the main thread, and each of the session thread's 1,696 looks found nothing. `migration/research/pf3j.md` has the measurements. |
+| Fix | In the commit of this entry: the runtimes look once in 509 polls (ADR-052). One stream takes 172 ms with one thread and with four on the first host, and a daemon with one thread is faster too. |
+| Held by | The test `a_busy_runtime_wakes_a_yielded_task_after_the_event_interval`, which fails with tokio's interval, and the thread comparison of `migration/tools/perf-compare` (`--rust-baseline` with `--baseline-matrix`). |
 
 ## Bugs of the TypeScript original found while porting
 

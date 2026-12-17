@@ -130,10 +130,10 @@ export function markdown(report) {
       '',
       ...report.threadMatrix.flatMap((threads) => [
         table(
-          summary.filter((row) => row.engine === 'baseline'),
+          summary.filter((row) => row.engine === (report.baselineMatrix && threads !== 1 ? `baseline-${threads}` : 'baseline')),
           summary.filter((row) => row.engine === `rust-${threads}`),
           (row) => `${groupName(row)}/${row.name}`,
-          'Unchanged Rust',
+          report.baselineMatrix ? `Unchanged Rust with ${threads} ${threads === 1 ? 'thread' : 'threads'}` : 'Unchanged Rust',
           `Rust with ${threads} ${threads === 1 ? 'thread' : 'threads'}`,
         ),
         '',
