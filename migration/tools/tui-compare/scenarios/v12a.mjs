@@ -54,7 +54,8 @@ printf '%s\n' '${JSON.stringify(label)}' >> "$1" || exit 1
 printf 'Fixture label set.\n'` },
   },
   steps: [
-    { prompt: '!!fixture-tree-label' }, wait('Fixture label set.'), settle,
+    // Sourcing avoids macOS scanning a fresh executable before this shell-only fixture can print its result.
+    { prompt: '!!. fixture-tree-label' }, wait('Fixture label set.'), settle,
     ...resumeTree, wait('blue notebook'),
     { keys: 'T' }, wait('22/1/3 03:04'), settle, { checkpoint: 'label-time' },
   ],
