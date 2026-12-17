@@ -27,11 +27,11 @@ export default [
     ...open, until(childReply), screen('completed-navigator'),
   ], [reply(parentReply), reply(childReply, child, 'child'), reply('The parent received the shelf location.')]),
   agents('k6-subagent-steer', [
-    // The child must have sent its first request before the steer. A steer that reaches a child that is still starting
-    // takes another path, on which the original prints "Session unavailable (running)."
+    // The activity comes from the attached child's snapshot, not the execution record.
     ...start, ...open, until('thinking…'), keys('Enter'), { text: 'Check the blue notebook instead.' }, keys('Enter'),
     until('Message sent to general.'), screen('steer-accepted'), release('tool'),
-    until('The blue notebook is on the desk.'), until('Check the blue notebook instead.'), screen('steered-result'),
+    until('The blue notebook is on the desk.'), until('Check the blue notebook instead.'),
+    until(`Viewing general · m1/${child} · completed ·`), screen('steered-result'),
     keys('Escape'), ...finish('The parent received the revised location.'),
   ], [reply(parentReply), call('read', { path: 'notebook.txt' }, child, 'tool'), reply('The blue notebook is on the desk.', child), reply('The parent received the revised location.')],
   { 'notebook.txt': 'A blue notebook.\n' }),

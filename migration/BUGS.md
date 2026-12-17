@@ -9,8 +9,8 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | Group | Entries |
 | --- | ---: |
 | Defects of the Rust port | 178 |
-| Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 85 |
+| Bugs of the TypeScript original | 20 |
+| Defects of comparison tools, fixtures and recordings | 86 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -48,7 +48,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-store` | 2 | 0 | 0 |
 | `felan-tls` | 2 | 0 | 0 |
 | `felan-tui` | 33 | 4 | 0 |
-| `felan-tui-agents` | 0 | 1 | 0 |
+| `felan-tui-agents` | 0 | 2 | 0 |
 | `felan-tui-dialogs` | 0 | 2 | 0 |
 | `felan-tui-forms` | 0 | 2 | 0 |
 | `felan-tui-markdown` | 3 | 0 | 0 |
@@ -59,7 +59,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `perf-compare` | 0 | 0 | 7 |
 | `session-compare` | 0 | 0 | 32 |
 | `store-copy` | 0 | 0 | 3 |
-| `tui-compare` | 0 | 0 | 15 |
+| `tui-compare` | 0 | 0 | 16 |
 | `windows-check` | 0 | 0 | 1 |
 
 ## Defects of the Rust port
@@ -2235,6 +2235,17 @@ The larger part of the sweep's rise was not the store: with the driver slowed to
 | Fix | Not fixed in the original. The Rust port removes the directory with a removal that fails on a directory that is not empty (`a76ebfa6`). |
 | Held by | The test `removing_writer_directory_keeps_a_new_generation`. |
 
+### T-020 After an accepted steer the agent navigator shows `Session unavailable (running).`
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-16, in a parallel full run, as a difference of the tmux scenario `k6-subagent-steer` (C-070). Read from the code and confirmed with a probe of the built original on 2026-12-17 by the unit V18. |
+| Where | Original `apps/felan/src/client/agent-host.ts:93`, shown by `apps/felan/src/subagents/agent-navigator.ts:513` and `:537`. In the Rust port `crates/felan-tui-agents/src/navigator.rs`. |
+| Symptom | A user steers a running subagent in the navigator. Under `Message sent to general.` the child's transcript is replaced by `Session unavailable (running).` until the child's next update arrives. With a child that has not sent its first request yet, that can last. The message was delivered. |
+| Cause | `steer` stores the record that the daemon returned in place of the one the client held, without the client's own fields (the activity and the projection of the child's session), and then redraws. Stopping a child, the line above it, reconciles first. |
+| Fix | Not fixed in the original. The smallest change there: update the views after the record is stored (`this.updateViews()` in place of `this.emit()`), or pass the record held before as the second argument of `viewRecord`. The Rust client keeps the record it holds and changes only the status line, so it does not show the line (I-048). |
+| Held by | Nothing. A scenario needs a way to hold a child before its first request, which the comparison's provider does not have: it counts a request before it applies a gate. |
+
 ## Defects of comparison tools, fixtures and recordings
 
 False matches come first. The other entries follow by date.
@@ -3175,6 +3186,17 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | A version of six bytes is not kept as one text in optimized code. The check through the installed-build probe showed it. |
 | Fix | In the commit of this entry: the runner changes a packaged provider identity (`felan-daemon-bin/platform/v1`) at the same length, which changes the provider digest that the decision compares and leaves a client and a daemon that run. No second build is needed. The runner also takes any comparison slot now, so the verification can schedule it. |
 | Held by | `migration/tools/tui-compare/v19.test.mjs`, and the job `extra-stale-client` of the verification: four scenarios, each twice on the original and once on the Rust client. |
+
+### C-086 The subagent steer scenario took its last screen of the child before the child was complete
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-17, by the unit V18: one of 30 runs of the `k6` scenarios differed at `steered-result`. |
+| Where | `migration/tools/tui-compare/scenarios/k6.mjs` |
+| Symptom | One client showed the child as running in the header and the other as completed, with the same text below. |
+| Cause | The scenario waited for the child's last text and for the steering message. The original can draw that text before the child's completed state arrives. |
+| Fix | In the commit of this entry: the scenario also waits for the header `Viewing general · ... · completed ·`. |
+| Held by | The scenario itself: 6 of 6 by the unit and 4 of 4 by the coordinating session, on both daemons. |
 
 ## What this ledger does not cover
 
