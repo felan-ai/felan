@@ -5,8 +5,11 @@ use felan_extension::{
 };
 use tokio::{io::AsyncReadExt, sync::mpsc};
 
+type InspectCancellation = Arc<dyn Fn(&str) -> Value + Send + Sync>;
+
 struct Question {
     results: mpsc::UnboundedSender<Value>,
+    inspect_cancel: Option<InspectCancellation>,
 }
 
 #[async_trait]
@@ -19,6 +22,7 @@ impl Extension for Question {
         GateShutdown.register(init).await?;
         let ui = init.api.ui.clone();
         let results = self.results.clone();
+        let inspect_cancel = self.inspect_cancel.clone();
         init.api.registration.register_tool(Arc::new(ExtensionTool {
             declaration: felan_models::Tool {
                 name: "question".into(),
@@ -32,17 +36,24 @@ impl Extension for Question {
             output_schema: None,
             prepare: None,
             host: init.api.actions.clone(),
-            execute: Arc::new(move |_, _, signal, _, _| {
+            execute: Arc::new(move |_, _, signal, _, context| {
                 let ui = ui.clone();
                 let results = results.clone();
+                let inspect_cancel = inspect_cancel.clone();
                 Box::pin(async move {
                     let reference = felan_json::parse(include_str!("../ui_vocabulary/reference.json")).unwrap();
                     let form = serde_json::from_value(reference["form"].clone()).unwrap();
-                    let reply = ui.request(form, RequestOptions {
+                    let answer = ui.start_request(form, RequestOptions {
                         signal: Some(signal.clone()),
                         deferrable: Some(true),
                         ..Default::default()
                     }).await?;
+                    if let Some(inspect) = inspect_cancel {
+                        signal.cancelled().await;
+                        results.send(inspect(&context.session_id)).unwrap();
+                        return Ok(json!({"content":[{"type":"text","text":"Cancelled"}]}).as_object().unwrap().clone());
+                    }
+                    let reply = answer.await?;
                     let result = if signal.is_cancelled() {
                         json!({"status":"cancelled"})
                     } else {
@@ -111,6 +122,7 @@ async fn force_keeps_question(fixture: Fixture) {
             (name == "@fixture/shutdown-question").then(|| {
                 Box::new(Question {
                     results: results.clone(),
+                    inspect_cancel: None,
                 }) as Box<dyn Extension>
             })
         })));
@@ -187,6 +199,105 @@ async fn force_keeps_question_with_one_thread() {
         return;
     };
     force_keeps_question(fixture).await;
+}
+
+#[tokio::test]
+async fn cancel_settles_question_before_aborting_tool_with_four_threads() {
+    let Some(fixture) = isolated_with_env(
+        "server::thread_tests::shutdown_questions::cancel_settles_question_before_aborting_tool_with_four_threads",
+        &[("FELAN_DAEMON_THREADS", "4")],
+    ) else {
+        return;
+    };
+    timeout(Duration::from_secs(30), async {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base_url = format!("http://{}/v1", listener.local_addr().unwrap());
+        let model = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            question_model(&mut socket).await;
+        });
+        let (results, mut received) = mpsc::unbounded_channel();
+        let owner = Arc::new(Mutex::new(None::<std::sync::Weak<SessionServer>>));
+        let inspect_cancel = {
+            let owner = owner.clone();
+            Arc::new(move |session: &str| {
+                let server = owner.lock().unwrap().as_ref().unwrap().upgrade().unwrap();
+                let rows = server
+                    .reg()
+                    .input
+                    .store
+                    .lock()
+                    .unwrap()
+                    .interactions_for_session(session)
+                    .unwrap();
+                json!(
+                    rows.iter()
+                        .map(|row| row["state"].clone())
+                        .collect::<Vec<_>>()
+                )
+            })
+        };
+        let server = Arc::new(SessionServer::new(Arc::new(move |name| {
+            (name == "@fixture/shutdown-question").then(|| {
+                Box::new(Question {
+                    results: results.clone(),
+                    inspect_cancel: Some(inspect_cancel.clone()),
+                }) as Box<dyn Extension>
+            })
+        })));
+        *owner.lock().unwrap() = Some(Arc::downgrade(&server));
+        let (daemon, mut peer) = start_questions(&fixture, &base_url, server).await;
+        let (_, root) = peer
+            .call("sessions.create", json!({"cwd":fixture.0}), None)
+            .await;
+        let root = root["sessionId"].as_str().unwrap();
+        peer.call(
+            "attach",
+            json!({"expected":daemon.owner.identity()}),
+            Some(root),
+        )
+        .await;
+        peer.call("prompt", json!({"text":"Ask a question."}), Some(root))
+            .await;
+        let question = loop {
+            let frame = peer.next().await;
+            if frame["change"]["type"] == "interaction.requested" {
+                break frame["change"]["interaction"].clone();
+            }
+        };
+        peer.call("cancel", json!({}), Some(root)).await;
+        assert_eq!(received.recv().await.unwrap(), json!(["cancelled"]));
+        let resolved = peer
+            .frames
+            .iter()
+            .position(|frame| {
+                frame["change"]["type"] == "interaction.resolved"
+                    && frame["change"]["interaction"]["id"] == question["id"]
+            })
+            .expect("the question was not resolved");
+        let completed = peer
+            .frames
+            .iter()
+            .position(|frame| {
+                frame["change"]["type"] == "message.completed"
+                    && frame["change"]["message"]["role"] == "tool"
+            })
+            .expect("the tool did not finish");
+        assert!(
+            resolved < completed,
+            "question resolution followed tool completion"
+        );
+        peer.call(
+            "host.stop",
+            json!({"expected":daemon.owner.identity(),"mode":"force"}),
+            None,
+        )
+        .await;
+        daemon.lifecycle.stopped().await;
+        model.await.unwrap();
+    })
+    .await
+    .expect("question cancellation did not finish");
 }
 
 async fn start_questions(

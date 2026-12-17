@@ -8,22 +8,22 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 182 |
+| Defects of the Rust port | 183 |
 | Bugs of the TypeScript original | 20 |
-| Defects of comparison tools, fixtures and recordings | 95 |
+| Defects of comparison tools, fixtures and recordings | 96 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
 | Crate or tool | Rust port | TypeScript original | Tools, fixtures and recordings |
 | --- | ---: | ---: | ---: |
-| `acp-compare` | 0 | 0 | 2 |
+| `acp-compare` | 0 | 0 | 3 |
 | `cli-compare` | 0 | 0 | 6 |
 | `client-perf` | 0 | 0 | 3 |
 | `felan-auth` | 1 | 0 | 0 |
 | `felan-catalog` | 2 | 0 | 1 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 3 | 0 | 0 |
-| `felan-daemon` | 72 | 4 | 2 |
+| `felan-daemon` | 73 | 4 | 2 |
 | `felan-daemon-bin` | 6 | 1 | 1 |
 | `felan-engine` | 12 | 0 | 1 |
 | `felan-ext-background-bash` | 2 | 1 | 0 |
@@ -2070,6 +2070,17 @@ The larger part of the sweep's rise was not the store: with the driver slowed to
 | Fix | In the commit of this entry: `ExtensionUi::start_request` publishes a request and returns, once it is published, a future of the answer; `request` is built on it in the daemon. Insights waits for the publication of the form, or of the notice, before it accepts the action. The other extensions that open forms wait for their requests already. |
 | Held by | `pf3m_insights.rs` in the tests of `felan-daemon-bin`, with one thread and with four, which fails when the form is started detached again, and two tests of the UI vocabulary for a late answer, validation, cancellation, the time limit and a reload. The three Insights cases five times with four threads and twice with one, and the host `k8` 40 of 40 with four threads, by the unit. |
 
+### R-183 A cancellation aborted the tool of an open question before the question was settled
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-17, in a run of the whole verification with four session threads at a load of 10: the ACP case `cancel-while-form-open` got an update of the tool call where the reference has the cancellation of the client's request. The unit PF3q reproduced it in 2 of 20 runs with four threads and eight busy processes, in none of 20 with one thread and in none of 20 on the original. |
+| Where | `crates/felan-daemon/src/commands.rs`, the handler of `cancel` |
+| Symptom | A client that cancels while a form of Ask User is open could see the tool call complete before the question was resolved: the tool's completion at revision 20 and its update at 23, then `interaction.resolved` at 25. The original resolves the question first. An ACP client then gets `tool_call_update` before `$/cancel_request`. |
+| Cause | The original settles the open interactions of a session and then aborts its run (`registry.ts`). The Rust handler aborted the run and left the question to be settled by the tool's own end. With one thread the two fell in the original's order; with session threads the tool's end could be published first. |
+| Fix | In the commit of this entry: the handler cancels the session's questions, asks the engine to abort, releases the waiting tool and then waits for the run to be idle. |
+| Held by | A second test in `shutdown_questions.rs` that names four threads and fails without the fix: the question is stored as cancelled when the tool receives the abort, and its resolution precedes the tool's completion. The two ACP cases 20 of 20 under the same load with four threads, 5 of 5 with one, 3 of 3 on the original, by the unit. |
+
 ## Bugs of the TypeScript original found while porting
 
 ### T-001 The original memory worker could read through a symlink outside staging
@@ -3342,6 +3353,17 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | The original publishes a memory by moving the directory `current` away and then putting the new one in its place (`packages/ext-memory/src/local/store.ts`), and marks the run `completed` only after that (`coordinator.ts`). The scenario read the summary first and waited for the completed run second, and the comparison's driver looks for the file and then opens it: between the two moves there is no file. |
 | Fix | In the commit of this entry: the scenario waits for the completed run and then reads the summary. The reference is recorded again and is equal to the old one after normalization. |
 | Held by | The case: 10 of 10 on the original's daemon under load and 3 of 3 on the Rust daemon by the unit, the host `k8` in the container 41 of 41 on each daemon; once on each daemon by the coordinating session. The failure itself was not reproduced: the cause is read from the log and from the original's source. |
+
+### C-096 The ACP case `ask-user-decline` depended on a projection flush that could fall on either side of the answer
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-17, in the same run of the verification as R-183: the client asked for the history at revision 22 where the reference has 20, and one more update of the tool call preceded its completion. Not reproduced under load; the unit PF3q reproduced it on the original itself by holding the editor's answer for 150 ms. |
+| Where | `migration/acp-cases/scenarios/catalog.mjs` and the reference of the case |
+| Symptom | The case differs on either daemon when the answer is slow. |
+| Cause | The running tool call is published by a projection flush 25 ms after the assistant's message. The scenario declined at once, so the decline could come before or after that update. |
+| Fix | In the commit of this entry: the scenario waits for the update of the running tool call before it declines. The reference is recorded again from the original, confirmed by a second capture. |
+| Held by | The case, 20 of 20 under load with four threads by the unit, and the whole ACP comparison 52 of 52 on each daemon. |
 
 ## What this ledger does not cover
 

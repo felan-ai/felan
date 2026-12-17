@@ -92,7 +92,7 @@ export const scenarios = {
     ask([text('Ask which color.')]), elicit, update('tool_call_update', { status: 'in_progress' }), form('accept', { choice: 'submit' }), elicit, form('accept', { 'q1.text': 'violet' }), end(),
   ], [tool('ask_user', { question: 'Which color?' }), answer('Violet.', { startDelay: 100 })]),
   'ask-user-decline': formSession([
-    ask([text('Ask which color.')]), elicit, form('decline'), end(),
+    ask([text('Ask which color.')]), elicit, update('tool_call_update', { status: 'in_progress' }), form('decline'), end(),
   ], [{ ...tool('ask_user', { question: 'Which color?' }), startDelay: 100 }, answer('No color chosen.', { startDelay: 100 })]),
   'task-list': simple([ask([text('List tasks.')]), update('tool_call'), end()], [
     tool('TaskList', {}), answer('There are no tasks.', { startDelay: 100 }),

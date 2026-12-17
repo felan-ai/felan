@@ -632,9 +632,12 @@ impl Registry {
                                 p.transition_for_safety(s, "cancelling", run)
                             })?;
                             let mut done = e.run_done.subscribe();
+                            let questions = r.cancel_session_questions(session)?;
                             e.cancel_shells();
                             e.cancel_views().await?;
-                            e.engine.abort().await;
+                            e.engine.request_abort();
+                            r.release_cancelled_questions(questions);
+                            e.engine.wait_for_idle().await;
                             done.wait_for(|done| *done)
                                 .await
                                 .map_err(|_| reject("unavailable"))?;
