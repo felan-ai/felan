@@ -104,7 +104,29 @@ The sixteen streams on the packaged host vary by 30 percent between rounds at th
 
 - The CPU time of sixteen streams is 40 to 45 percent higher with four threads than with one on the first host (430 against 300 ms) and about equal on the packaged host. The wall time is half. Registering the socket for reading only did not lower it, so the wake-ups of the main thread are not the cause. Not examined further.
 - The memory of a daemon with idle session threads: 57.3 to 57.7 MiB of resident memory after a client's hello with one thread and 57.5 to 57.8 MiB with four, in four daemons each. No measurement after sessions were opened and evicted.
-- The default number of threads is still one. See the row PF3j of `MAP.md` for the decision.
+- The sixteen streams on the packaged host with two and with eight threads, which were slower than the unchanged build in the measurement below (974 against 885 ms, 709 against 451 ms) while four threads were faster. That metric varied by 30 percent between rounds before, so it is read as noise until a second run says otherwise.
+
+## The measurement with the tool, and the default
+
+Taken on 2026-12-17 after the interval and the default of four threads were in (`1528103e`), with `run.mjs --rust <new> --rust-baseline <the build before the interval> --baseline-matrix`: the two builds and the original rotate at 1, 2, 4 and 8 threads on both hosts, ten measured samples each, at a load of 2.7 to 3.5. Medians in ms, CPU in seconds.
+
+| Workload | Host | Before, 1 thread | Before, 4 threads | Now, 1 thread | Now, 4 threads |
+| --- | --- | ---: | ---: | ---: | ---: |
+| One burst stream | first | 174.6 | 203.6 | 163.6 | 169.7 |
+| One burst stream | packaged | 189.0 | 216.9 | 176.5 | 184.1 |
+| Sixteen streams, wall | first | 313 | 162 | 282 | 150 |
+| Sixteen streams, wall | packaged | 1,647 | 911 | 1,399 | 620 |
+| Sixteen streams, CPU | first | 0.30 | 0.43 | 0.27 | 0.39 |
+| Sixteen streams, CPU | packaged | 1.01 | 1.09 | 0.96 | 0.97 |
+| A paced stream of 500 ms | first | 472 | 452 | 460 | 460 |
+| First text of a prompt | first | 11.0 | 11.4 | 10.5 | 11.6 |
+
+- The cost of four threads for one saturated stream is 4 percent now (170 against 164 ms, 184 against 176) where it was 15 to 17 percent, and the default of today, four threads, is faster for that stream than the default of yesterday, one thread of the old build (170 against 175, 184 against 189).
+- Sixteen streams at once take half the wall time with four threads (150 against 282 ms, 620 against 1,399), for 44 percent more CPU time on the first host and the same on the packaged host.
+- A stream that is paced by its provider, a first prompt and the creation of a session do not change with the number of threads beyond the spread of the samples.
+- The stress run, 20 rounds of 32 root sessions with their children, passes with one thread and with eight: no frame out of order, no panic.
+
+That is what ADR-053 rests on.
 
 ## The tool
 

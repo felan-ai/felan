@@ -26,7 +26,7 @@ Changes include `git diff --name-only <since>` and untracked files. The default 
 | `--since REF` | `HEAD` | Git base for changed paths |
 | `--stages LIST` | The tier's selection | Filter the tier's jobs by comma-separated stages. Omit `build` only when the output directory already has verified binaries |
 | `--slots LIST` | `1-6`, or `n` when `FELAN_COMPARE_SLOT=n` is set | Comparison slots, such as `7-9` or `1,3-6` |
-| `--jobs N` | `6` | Maximum number of comparisons at once. A comparison is a slotted job or a CLI or ACP job. Other jobs obey only their resource locks |
+| `--jobs N` | `6` | Maximum number of comparisons at once. A Rust test job reserves three of these units while it runs. A comparison is a slotted job or a CLI or ACP job. Other jobs obey only their resource locks |
 | `--start-gap SECONDS` | `5` | A comparison starts only when no running comparison started less than this long ago. A comparison's first client and daemon launches cost the most, and simultaneous launches made startup checks time out. A comparison that already ended does not hold back the next one |
 | `--shard-size N` | `30` | Maximum scenarios per tmux shard |
 | `--timeout SECONDS` | `5400` | Per-job deadline. The tool sends SIGTERM to the process group, then SIGKILL after 30 seconds, which leaves a tmux job time to stop its two daemons and remove its fixture roots |
@@ -129,7 +129,9 @@ Linux starts first and has no dependency on the release build. Do not edit or co
 
 The Cargo environment defaults to `CARGO_TARGET_DIR=/tmp/felan-rust-target/parent` and always sets `CARGO=/opt/homebrew/bin/cargo`, `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0` and `CARGO_NET_OFFLINE=true`. The explicit `CARGO` value also selects the executable that nextest uses for its subprocesses. Cargo-heavy commands run at niceness 10. Jobs do not inherit comparison variables from the caller's shell. The tool removes `FELAN_COMPARE_*`, `FELAN_TUI_RUST_*`, `FELAN_TEST_DAEMON`, `FELAN_POWERLINE_FIXTURE_ROOT`, `K38_FIXTURE_ROOT` and `PI_OFFLINE` before it applies each job's own settings, so a stray `FELAN_COMPARE_ONLY` cannot narrow a run.
 
-The scheduler starts the runnable job with the longest critical path first: its own duration from the previous run plus the longest chain of jobs that wait for it. So the release build, which every comparison needs, starts before the package build, which nothing waits for. It stores successful job durations in `durations.json` in the output directory. Locks and dependencies take priority over that ordering. SIGINT and SIGTERM stop new jobs, forward the signal to active process groups, and wait for them before releasing the run lock.
+The scheduler starts the runnable job with the longest critical path first: its own duration from the previous run plus the longest chain of jobs that wait for it. So the release build, which every comparison needs, starts before the package build, which nothing waits for. It stores successful job durations in `durations.json` in the output directory. Locks, dependencies and the comparison budget take priority over that ordering. SIGINT and SIGTERM stop new jobs, forward the signal to active process groups, and wait for them before releasing the run lock.
+
+Each comparison uses one budget unit. A Rust test job reserves three units, capped at `--jobs`, so a smaller budget still lets it run alone. With `--jobs 6`, at most three comparisons run beside `test-migration` or `test`; when the test job ends, up to six can run. A test job also waits if active comparisons leave too few units for it. Linux keeps its existing scheduling and can overlap both. This reduces processor contention during deadline-sensitive client and daemon startup without delaying every comparison until the tests finish or limiting comparisons for the whole Linux run.
 
 ## Reading the result
 

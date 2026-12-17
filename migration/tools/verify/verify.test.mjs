@@ -157,6 +157,8 @@ test('inventory preserves the serial checks and shards only listed tmux scenario
   const find = id => jobs.find(j => j.id === id);
   assert.deepEqual(find('linux').deps, []);
   assert.equal(find('linux').priority, 1);
+  assert.equal(find('test-migration').comparisonWeight, 3);
+  assert(jobs.filter(j => j.comparisonWeight).every(j => j.id === 'test-migration'));
   assert.deepEqual(find('session-rust-k18').locks, ['port-39179']);
   assert.deepEqual(find('session-ts-k9').locks, ['port-39179']);
   assert.deepEqual(find('session-ts-k16').locks, ['port-39180']);
@@ -185,6 +187,7 @@ test('fast uses only selected packages and declared migration features', () => {
   assert(!jobs.some(j => j.id === 'clippy'));
   assert.equal(staticJobs(new Set(['base']), graph).filter(j => j.id.startsWith('test')).length, 1);
   assert.equal(staticJobs(new Set(['daemon-core']), graph).filter(j => j.id.startsWith('test')).length, 1);
+  assert(jobs.filter(j => j.id.startsWith('test')).every(j => j.comparisonWeight === 3));
 });
 
 test('explicit stages override path selection and require verified binaries when build is omitted', async () => {
@@ -347,6 +350,68 @@ test('CLI and ACP jobs count as comparisons, and comparisons start the configure
   assert.equal(peak, 2);
   assert.equal(starts.length, 3);
   for (let i = 1; i < starts.length; i++) assert(starts[i] - starts[i - 1] >= 140, `starts ${starts.join(',')}`);
+});
+
+for (const code of [0, 7]) test(`Rust tests reserve comparison capacity and release it after exit ${code}`, async t => {
+  const out = scratch(t), jobs = await inventory();
+  const suite = Promise.withResolvers(), linux = Promise.withResolvers(), comparisons = Promise.withResolvers();
+  const checkpoints = new Map([3, 6].map(n => [n, Promise.withResolvers()]));
+  const linuxEnded = Promise.withResolvers();
+  const starts = [], ends = [], active = new Map();
+  let runningComparisons = 0;
+  const heavy = id => fake(id, { comparisonWeight: jobs.find(j => j.id === id).comparisonWeight, priority: 1, steps: [{ command: `exit ${id === 'test-migration' ? code : 0}`, log: `${id}.log` }] });
+  const work = [heavy('test-migration'), heavy('linux'), ...Array.from({ length: 6 }, (_, i) => fake(`compare-${i}`, { ...(i % 2 ? { comparison: true } : { slot: true }), steps: [{ command: 'true', log: `compare-${i}.log` }] }))];
+  const running = runScheduler(work, { out, slots: [7, 8, 9], maxJobs: 6,
+    beforeJob: job => job.id === 'test-migration' ? suite.promise : job.id === 'linux' ? linux.promise : comparisons.promise,
+    onEvent: e => {
+      const comparison = Boolean(e.job.slot || e.job.comparison);
+      if (e.type === 'start') {
+        starts.push(e.job.id);
+        active.set(e.job.id, e.job.comparisonWeight || Number(comparison));
+        assert([...active.values()].reduce((a, b) => a + b, 0) <= 6, `over budget: ${[...active.keys()]}`);
+        if (comparison) checkpoints.get(++runningComparisons)?.resolve();
+      } else {
+        ends.push(e.job.id);
+        active.delete(e.job.id);
+        if (comparison) runningComparisons--;
+        if (e.job.id === 'linux') linuxEnded.resolve();
+      }
+    },
+  });
+  try {
+    await checkpoints.get(3).promise;
+    assert.deepEqual(starts, ['linux', 'test-migration', 'compare-0', 'compare-1', 'compare-2']);
+    linux.resolve();
+    await linuxEnded.promise;
+    assert(!ends.includes('test-migration'));
+    assert.equal(runningComparisons, 3);
+    suite.resolve();
+    await checkpoints.get(6).promise;
+    assert(ends.includes('test-migration'));
+    assert.deepEqual(starts.slice(2), Array.from({ length: 6 }, (_, i) => `compare-${i}`));
+  } finally {
+    suite.resolve(); linux.resolve(); comparisons.resolve();
+    await running;
+  }
+  const results = await running;
+  assert.equal(results.length, 8);
+  assert.equal(results.find(r => r.id === 'test-migration').code, code);
+  assert(results.filter(r => r.id !== 'test-migration').every(r => r.code === 0));
+  assert(results.every(r => Object.keys(r).join(',') === 'id,stage,code,error,slot,duration,parsed'));
+});
+
+test('a budget smaller than a heavy job weight still makes progress', async t => {
+  for (const maxJobs of [1, 2]) {
+    const active = new Map();
+    const jobs = [fake('linux', { comparisonWeight: 1, priority: 1 }), fake('test', { comparisonWeight: 3 }), fake('cli', { comparison: true }), fake('session', { slot: true })];
+    const results = await runScheduler(jobs, { out: scratch(t), slots: [7], maxJobs, onEvent: e => {
+      if (e.type === 'start') active.set(e.job.id, Math.min(maxJobs, e.job.comparisonWeight || 1));
+      else active.delete(e.job.id);
+      assert([...active.values()].reduce((a, b) => a + b, 0) <= maxJobs);
+    } });
+    assert.equal(results.length, jobs.length);
+    assert(results.every(r => r.code === 0));
+  }
 });
 
 test('a comparison that already ended does not hold back the next start', async t => {

@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 182 |
 | Bugs of the TypeScript original | 20 |
-| Defects of comparison tools, fixtures and recordings | 92 |
+| Defects of comparison tools, fixtures and recordings | 93 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -61,6 +61,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `session-compare` | 0 | 0 | 33 |
 | `store-copy` | 0 | 0 | 3 |
 | `tui-compare` | 0 | 0 | 18 |
+| `verify` | 0 | 0 | 1 |
 | `windows-check` | 0 | 0 | 1 |
 
 ## Defects of the Rust port
@@ -3308,6 +3309,17 @@ The recorder of the host `k15` got the same check without the helper on 2026-12-
 | Cause | The session comparison can declare an accepted difference by name (ADR-021), the tmux comparison could not. |
 | Fix | In the commit of this entry: a scenario lists `declaredDifferences` with a name, a reason and the checkpoints. `ultra-setup-provider` accepts exactly the missing row of the provider list with the scrolling and the count that follow from it, text and colours, only for the Rust client on its own daemon. It is printed when it applies, and a declaration that does not apply fails the scenario. The scenario also runs on the two smaller hosts now and has a checkpoint for the row that the missing one moves into view. |
 | Held by | Tests of the comparison: the declared row is accepted, a second differing row fails, the row on both sides or on neither fails, another text in its place fails. `m3-login-nav` on all three hosts with each daemon, by the unit and by the coordinating session. |
+
+### C-093 The whole verification failed on the load it made itself
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-17: in a run of the tier `full` six jobs of tmux and of the command-line cases failed within eight minutes, most of them on the side of the original (`Daemon did not become ready before the deadline`, waits that ran out on both clients), and each passed alone afterwards. Fixed by the unit S28. |
+| Where | `migration/tools/verify/run.mjs` |
+| Symptom | A run of 25 minutes had to be repeated, and failures that were only load stood beside real ones. |
+| Cause | The scheduler counted comparisons against `--jobs` and let the Rust test suite run beside them without counting it. For six minutes the suite, the Linux container and six comparisons ran together: the one-minute load was 36 at its start on 18 cores. |
+| Fix | In the commit of this entry: the Rust test jobs take three units of the comparison budget, so at most three comparisons start beside them, and the budget is whole again when they end, also when they fail. |
+| Held by | Tests of the scheduler: the limit while a test job runs, the return to six, the release after a failure, progress with a small budget, and unchanged order of starts and of the output. The next run of the tier took 24.0 minutes where the one before took 26.0, with two jobs failing where six had, neither of them on a deadline of a start. |
 
 ## What this ledger does not cover
 

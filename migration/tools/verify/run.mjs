@@ -188,7 +188,7 @@ export function staticJobs(packages, graph, full = false) {
   const lint = (id, args, log) => ({ id, stage: 'static', locks: ['cargo'], steps: [{ command: cargo(['cargo-clippy', 'clippy', '--locked', ...scope, '--all-targets', ...args, '--', '-D', 'warnings']), log }] });
   if (full || !featureArgs.length) jobs.push(lint('clippy', [], 'clippy.log'));
   if (featureArgs.length) jobs.push(lint('clippy-migration', featureArgs, 'clippy-migration.log'));
-  const tests = (id, testScope, args) => jobs.push({ id, stage: 'static', locks: ['cargo'], steps: [{ command: cargo([...nextestCommand, '--locked', ...testScope, ...args, '--no-fail-fast']), log: `${id}.log`, parse: 'nextest' }] });
+  const tests = (id, testScope, args) => jobs.push({ id, stage: 'static', locks: ['cargo'], comparisonWeight: 3, steps: [{ command: cargo([...nextestCommand, '--locked', ...testScope, ...args, '--no-fail-fast']), log: `${id}.log`, parse: 'nextest' }] });
   if (full) tests('test-migration', scope, featureArgs);
   else {
     const migration = selected.filter(p => graph.get(p)?.features?.migration);
@@ -327,12 +327,14 @@ export function stageSummaries(jobs, results) {
   return lines;
 }
 
-// A comparison is a slotted job or a CLI or ACP job. Comparisons count against maxJobs. A comparison starts only when no
+// Rust tests share the comparison budget so their processor load cannot overlap a full set of client launches.
+// A comparison is a slotted job or a CLI or ACP job. A comparison starts only when no
 // running comparison started less than startGapMs ago, because the first client and daemon launches are a comparison's
 // most expensive moment. A comparison that already ended does not hold back the next one.
 export async function runScheduler(jobs, { out, slots = parseSlots(), maxJobs = 6, startGapMs = 0, lockDir, timeoutMs = 90 * 60 * 1000, graceMs = 30000, durations = {}, onEvent = () => {}, beforeJob = () => {}, signalSource = process } = {}) {
   const pending = new Map(jobs.map(j => [j.id, j])), active = new Map(), results = new Map(), locks = new Set(), usedSlots = new Set();
   const counted = job => Boolean(job.slot || job.comparison);
+  const weight = job => Math.min(maxJobs, job.comparisonWeight || Number(counted(job)));
   // A job's rank is its own expected duration plus the longest chain of jobs that wait for it, so the release build,
   // which every comparison needs, starts before a longer job that nothing waits for.
   const dependents = new Map(jobs.map(j => [j.id, []]));
@@ -363,7 +365,7 @@ export async function runScheduler(jobs, { out, slots = parseSlots(), maxJobs = 
   const comparisonStarts = new Map();
   if (pending.size !== jobs.length) throw Error('Duplicate job IDs');
   for (const job of jobs) for (const dependency of job.deps || []) if (!pending.has(dependency)) throw Error(`Missing dependency ${dependency} for ${job.id}`);
-  let interrupted;
+  let interrupted, activeWeight = 0;
   const signalGroup = (child, signal) => {
     if (!child.pid) return;
     try { process.kill(-child.pid, signal); }
@@ -382,6 +384,8 @@ export async function runScheduler(jobs, { out, slots = parseSlots(), maxJobs = 
   const stop = signal => { interrupted ||= signal; for (const state of active.values()) state.stop(signal); };
   const handlers = ['SIGINT', 'SIGTERM'].map(signal => { const handler = () => stop(signal); signalSource.on(signal, handler); return [signal, handler]; });
   const start = (job, slot) => {
+    const jobWeight = weight(job);
+    activeWeight += jobWeight;
     for (const lock of job.locks || []) locks.add(lock);
     if (slot) usedSlots.add(slot);
     if (counted(job)) comparisonStarts.set(job.id, Date.now());
@@ -430,6 +434,7 @@ export async function runScheduler(jobs, { out, slots = parseSlots(), maxJobs = 
       for (const lock of job.locks || []) locks.delete(lock);
       if (slot) usedSlots.delete(slot);
       comparisonStarts.delete(job.id);
+      activeWeight -= jobWeight;
       releaseFiles(job.id);
       active.delete(job.id);
       onEvent({ type: 'end', job, result });
@@ -449,8 +454,8 @@ export async function runScheduler(jobs, { out, slots = parseSlots(), maxJobs = 
         if (deps.some(d => !results.has(d)) || (job.locks || []).some(l => locks.has(l))) continue;
         const slot = job.slot ? slots.find(s => !usedSlots.has(s)) : undefined;
         if (job.slot && !slot) continue;
+        if (activeWeight + weight(job) > maxJobs) continue;
         if (counted(job)) {
-          if (comparisonStarts.size >= maxJobs) continue;
           const gap = Math.max(-Infinity, ...comparisonStarts.values()) + startGapMs - Date.now();
           if (gap > 0) { wake = Math.min(wake ?? gap, gap); continue; }
         }
