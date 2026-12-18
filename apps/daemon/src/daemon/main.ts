@@ -31,9 +31,28 @@ export async function runDaemonProcess(args: readonly string[], manager?: HostMa
   const { startDaemonService } = await import('./service.js');
   const service = await startDaemonService(target, { ...(replacing ? { replacing } : {}), ...(hostConfigPath ? { hostConfigPath } : {}), manager: activeManager });
   let failed = false;
-  const stop = () => { void service.requestStop().then(response => {
-    if (response.outcome !== 'accepted') throw new Error('Shutdown was not accepted.');
-  }).catch(() => { failed = true; process.stderr.write('Daemon shutdown is blocked. Inspect status and use explicit force only when appropriate.\n'); }); };
+  let removedRuntimeExit: Promise<void> | undefined;
+  const exitIfRuntimeRemoved = (): boolean => {
+    if (!service.owner.runtimeDirectoryRemoved) return false;
+    removedRuntimeExit ??= service.registry.settleWriters().then(() => {
+      if (!service.owner.runtimeDirectoryRemoved) return;
+      // A normal drain writes management outcomes and closes session files. Ownership is already fenced.
+      process.stderr.write('Daemon runtime directory was removed. Local writers settled; the daemon is stopping.\n');
+      process.exit(1);
+    }).catch(() => {
+      failed = true; removedRuntimeExit = undefined;
+      process.stderr.write('Daemon shutdown is blocked. Local writers did not settle after runtime removal.\n');
+    });
+    return true;
+  };
+  const removeLoss = service.owner.onLost(() => { exitIfRuntimeRemoved(); });
+  const stop = () => {
+    try { service.owner.assertCurrent(); } catch { /* Ownership loss is handled without a store-writing drain when safe. */ }
+    if (exitIfRuntimeRemoved()) return;
+    void service.requestStop().then(response => {
+      if (response.outcome !== 'accepted') throw new Error('Shutdown was not accepted.');
+    }).catch(() => { failed = true; process.stderr.write('Daemon shutdown is blocked. Inspect status and use explicit force only when appropriate.\n'); });
+  };
   const fail = () => { failed = true; stop(); };
   process.on('SIGINT', stop); process.on('SIGTERM', stop); process.on('uncaughtException', fail); process.on('unhandledRejection', fail);
   try {
@@ -44,6 +63,7 @@ export async function runDaemonProcess(args: readonly string[], manager?: HostMa
     }
     await service.stopped;
   } finally {
+    removeLoss();
     process.off('SIGINT', stop); process.off('SIGTERM', stop); process.off('uncaughtException', fail); process.off('unhandledRejection', fail);
     if (failed) process.exitCode = 1;
   }

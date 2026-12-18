@@ -17,6 +17,7 @@ import {
   createUnavailableExtensionUi,
   defineExtensionConfig,
   defineServiceContract,
+  type AgentRuntimeStorage,
   type Classifier,
   type ConfiguredFelanExtension,
   type FelanExtension,
@@ -42,6 +43,46 @@ afterEach(async () => {
 });
 
 describe('Agent Core session composition', () => {
+  it.each([false, true])('preserves optional storage capabilities through composition and reload: %s', async supported => {
+    const root = await temporaryDirectory();
+    const cwd = join(root, 'workspace');
+    const agentDir = join(root, 'agent-dir');
+    await mkdir(cwd, { recursive: true });
+    const runtime = new TestAgentRuntime(cwd);
+    const replaceFile = vi.fn(async (_path: string, _content: Uint8Array) => {});
+    const removeEmptyDirectory = vi.fn(async (_path: string) => false);
+    const scopes = [runtime.storage('session'), runtime.storage('agent')];
+    if (supported) for (const storage of scopes) Object.assign(storage, { replaceFile, removeEmptyDirectory });
+    const received: AgentRuntimeStorage[] = [];
+    const extension: FelanExtension = async pi => {
+      for (const scope of ['session', 'agent'] as const) {
+        const storage = pi.runtime.storage(scope);
+        received.push(storage);
+        await storage.replaceFile?.('state.bin', new Uint8Array([0, 255]));
+        await storage.removeEmptyDirectory?.('writer');
+      }
+    };
+    const result = await createAgentCoreSessionRuntime({
+      runtime, agentDir, modelRuntime: await createModelRuntime(agentDir),
+      settingsManager: SettingsManager.inMemory(), sessionManager: SessionManager.inMemory(cwd),
+      extensionPackages: ['storage-example'], importExtension: async () => ({ default: extension }),
+    });
+    try {
+      await result.session.bindExtensions({ mode: 'print' });
+      await result.session.reload();
+      expect(received).toHaveLength(4);
+      for (const [index, storage] of received.entries()) {
+        expect(storage).toBe(scopes[index % scopes.length]);
+        expect(storage.replaceFile).toBe(supported ? replaceFile : undefined);
+        expect(storage.removeEmptyDirectory).toBe(supported ? removeEmptyDirectory : undefined);
+      }
+      expect(replaceFile).toHaveBeenCalledTimes(supported ? 4 : 0);
+      expect(removeEmptyDirectory).toHaveBeenCalledTimes(supported ? 4 : 0);
+    } finally {
+      result.session.dispose();
+    }
+  });
+
   it('propagates scoped UI through runtime options, configuration and reload', async () => {
     const root = await temporaryDirectory();
     const cwd = join(root, 'workspace');

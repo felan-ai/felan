@@ -123,6 +123,21 @@ On loss, listeners and connections close. Locks remain held until callers settle
 owned writers and descendants and call idempotent `release()`. Fencing does not
 revoke arbitrary shells, legacy binaries or privileged processes.
 
+The POSIX daemon process exits with code 1 after fenced registry writers and
+managed processes settle if its runtime directory was absent when ownership
+was first lost. SIGTERM takes this same path. It checks again before exiting
+that the runtime directory is absent and surviving pinned ancestors still have
+their original identities. It does not submit a management request, close
+session files through normal shutdown, or update the claim ledger. The existing
+ownership fence rejects control-store and session writes. Process termination
+releases the native locks; the advisory ledger may retain a stale claim.
+
+A replaced runtime directory or ancestor still blocks the daemon and refuses
+the SIGTERM drain. Removing that replacement later does not change the initial
+loss classification. Failed local settlement also leaves the daemon blocked.
+Windows behavior is unchanged; this exit path relies on POSIX ownership and
+removal semantics. See [shutdown recovery](../decisions/0041-retry-incomplete-daemon-shutdown-explicitly.md).
+
 ## Local IPC
 
 POSIX uses an owner-only Unix socket and verifies kernel peer UIDs on both ends.

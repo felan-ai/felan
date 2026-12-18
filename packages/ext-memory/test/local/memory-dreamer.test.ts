@@ -3,9 +3,9 @@ import { createMemoryBackend } from './backend.js';
 let { createDefaultLocalMemoryDreamRunner, materializeMemoryInput } = createMemoryBackend();
 beforeMemoryTest(() => { ({ createDefaultLocalMemoryDreamRunner, materializeMemoryInput } = createMemoryBackend()); });
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRuntimeCodingTools, type Api, type Classifier, type Model, type ModelsService } from '@felan-ai/agent-core';
 import {
@@ -611,6 +611,46 @@ describe('createDefaultLocalMemoryDreamRunner', () => {
     expect(runtime.processes).toBeUndefined();
     expect(runtime.terminals).toBeUndefined();
   });
+
+  it.each(['.memory', '.memory/pages/linked', '.dreaming/input/linked'])(
+    'rejects worker access through a staging symlink at %s', async (linkedPath) => {
+      const stagingDirectory = await temporaryDirectory();
+      const externalDirectory = await temporaryDirectory();
+      const secretPath = join(externalDirectory, 'secret.md');
+      await writeFile(secretPath, 'outside staging');
+      await mkdir(join(stagingDirectory, '.dreaming', 'input'), { recursive: true });
+      let captured: Parameters<LocalMemoryDreamSessionFactory>[0] | undefined;
+      const session = fakeSession();
+      const runner = createDefaultLocalMemoryDreamRunner({ createSession: async (options) => {
+        captured = options;
+        return { session: session.session };
+      } });
+      await runner(inputFor(stagingDirectory));
+      const link = join(stagingDirectory, linkedPath);
+      await mkdir(dirname(link), { recursive: true });
+      await symlink(externalDirectory, link, 'junction');
+      const runtime = captured!.runtime;
+      await expect(runtime.readFile(join(link, 'secret.md'))).rejects.toThrow('symlink');
+      await expect(runtime.listFiles(link, { recursive: true })).rejects.toThrow('symlink');
+      await expect(runtime.exec('rg', ['--line-number', '--color=never', '--hidden', '--', 'outside', link]))
+        .rejects.toThrow('symlink');
+      if (linkedPath.startsWith('.memory')) {
+        await expect(runtime.writeFile(join(link, 'secret.md'), new TextEncoder().encode('overwritten')))
+          .rejects.toThrow('symlink');
+        await expect(runtime.writeFile(join(link, 'new', 'page.md'), new TextEncoder().encode('created')))
+          .rejects.toThrow('symlink');
+        await expect(runtime.mkdir(join(link, 'new'), { recursive: true })).rejects.toThrow('symlink');
+        await expect(runtime.remove(join(link, 'secret.md'))).rejects.toThrow('symlink');
+        const grep = createRuntimeCodingTools(runtime).find(({ name }) => name === 'grep')!;
+        if (linkedPath === '.memory') {
+          await expect(grep.execute('search-staged', { pattern: 'outside' }, undefined, undefined, {} as never))
+            .rejects.toThrow('symlink');
+        }
+      }
+      await expect(readFile(secretPath, 'utf8')).resolves.toBe('outside staging');
+      expect(await readdir(externalDirectory)).toEqual(['secret.md']);
+    },
+  );
 
   it('aborts and disposes the Pi session without producing an artifact', async () => {
     const stagingDirectory = await temporaryDirectory();

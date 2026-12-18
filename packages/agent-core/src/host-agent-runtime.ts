@@ -906,6 +906,23 @@ export function createLocalRuntimeStorage(root: string): AgentRuntimeStorage {
       const copiedContent = content.slice();
       await writeFile(await resolveContainedPath(root, path), copiedContent);
     },
+    async replaceFile(path, content) {
+      const copiedContent = new Uint8Array(content);
+      const target = await resolveContainedPath(root, path, false);
+      const temporaryPath = `${target}.${randomUUID()}.tmp`;
+      const handle = await open(temporaryPath, 'wx');
+      try {
+        try {
+          await handle.writeFile(copiedContent);
+        } finally {
+          await handle.close();
+        }
+        await moveFile(temporaryPath, target);
+      } catch (error) {
+        await rm(temporaryPath, { force: true });
+        throw error;
+      }
+    },
     async appendFile(path, content) {
       const copiedContent = content.slice();
       await appendFile(await resolveContainedPath(root, path), copiedContent);
@@ -923,6 +940,19 @@ export function createLocalRuntimeStorage(root: string): AgentRuntimeStorage {
       await rm(await resolveContainedPath(root, path, false), {
         recursive: options?.recursive ?? false,
       });
+    },
+    async removeEmptyDirectory(path) {
+      const target = resolveHostPath(root, path);
+      assertContained(root, target, false);
+      try {
+        await resolveContainedPath(root, dirname(target));
+        await rmdir(target);
+        return true;
+      } catch (error) {
+        if (error instanceof Error && 'code' in error
+          && (error.code === 'ENOENT' || error.code === 'ENOTEMPTY' || error.code === 'EEXIST')) return false;
+        throw error;
+      }
     },
   };
 }

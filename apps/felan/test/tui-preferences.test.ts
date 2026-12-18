@@ -130,3 +130,13 @@ it.each([0, 1, 3, 16])('renders outputPad %s with the released zero-or-one seman
   expect(f.preferences.settings.outputPad).toBe(outputPad === 0 ? 0 : 1);
   expect(f.preferences.values.editorPadding).toBe(1);
 });
+
+it('shows an unset code mode as off without writing host configuration', async () => {
+  const f = await fixture();
+  let currentValue: string | undefined;
+  await f.preferences.open({ settings: async entries => {
+    currentValue = entries.find(entry => entry.id === 'codemode')!.currentValue;
+  } });
+  expect(currentValue).toBe('off');
+  expect(f.controller.perform).toHaveBeenCalledExactlyOnceWith('config.get', { scope: 'global' });
+});

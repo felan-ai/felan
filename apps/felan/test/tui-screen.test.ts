@@ -9,6 +9,9 @@ import { SessionClient } from '../src/client/client.js';
 import { TuiSessionController } from '../src/tui/controller.js';
 import { createClientKeybindings } from '../src/tui/keybindings.js';
 import { DaemonTuiScreen } from '../src/tui/screen.js';
+import { createGenericTuiDriver } from '../src/tui/generic-ui.js';
+import { createPresentationUi } from '../src/tui/presentation-ui.js';
+import { defaultClientTheme } from '../src/tui/theme.js';
 import { FakeTransport, snapshot } from './client-fixtures.js';
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -172,3 +175,27 @@ class TestTerminal implements Terminal {
   setProgress(_active: boolean): void {}
   setProgramStatus(_status: ProgramStatus): void {}
 }
+
+it('pages the generic reader on the alternate screen without scrolling the transcript', async () => {
+  const f = fixture(); f.release(); await f.first;
+  f.controller.setNotice(Array.from({ length: 60 }, (_, index) => `Transcript ${index}`).join('\n'));
+  const ui = createPresentationUi(f.tui, f.screen.dialogs, defaultClientTheme(), createClientKeybindings(), vi.fn());
+  const driver = createGenericTuiDriver(ui);
+  const pending = driver.display(Array.from({ length: 60 }, (_, index) => `Reader line ${index + 1}`).join('  \n'), new AbortController().signal);
+  f.tui.renderNow(true);
+  expect(f.tui.hasOverlay()).toBe(false);
+  const reader = f.tui.getFocusedComponent()!;
+  const text = () => stripTerminalSequences(reader.render(100).join('\n'));
+  const initial = text(); const scrollTop = f.screen.scroll.scrollTop;
+  expect(initial).toContain('Reader line 1'); expect(initial).not.toContain('Reader line 60');
+  f.terminal.input('\x1b[6~'); f.tui.renderNow(true);
+  expect(text()).not.toBe(initial);
+  expect(text()).toContain('Reader line 19');
+  expect(f.screen.scroll.scrollTop).toBe(scrollTop);
+  f.terminal.input('\x1b[5~'); f.tui.renderNow(true);
+  expect(text()).toBe(initial);
+  expect(f.screen.scroll.scrollTop).toBe(scrollTop);
+  for (let page = 0; page < 4; page++) f.terminal.input('\x1b[6~');
+  expect(text()).toContain('Reader line 60');
+  f.terminal.input('\r'); await pending;
+});

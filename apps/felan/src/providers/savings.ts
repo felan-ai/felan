@@ -325,8 +325,14 @@ export async function compactSavings(storage: AgentRuntimeStorage, options: Savi
       if (isMissing(error)) continue;
       throw error;
     }
-    // Storage has no rmdir, so a snapshot written between this listing and the removal is lost until its writer persists again.
-    if (remaining.length === 0) { await removeIfPresent(storage, directory, true); removedWriters++; }
+    if (remaining.length === 0) {
+      if (storage.removeEmptyDirectory) {
+        if (await storage.removeEmptyDirectory(directory)) removedWriters++;
+      } else {
+        await removeIfPresent(storage, directory, true);
+        removedWriters++;
+      }
+    }
   }
   return { archivedWriters: inactive.length, archiveFiles: archives.length, removedWriters };
 }

@@ -10,6 +10,8 @@ import { remoteCompletions, submitRemoteInput } from './remote.js';
 import type { OpenBrowser } from './browser.js';
 import { voiceCompletions, type TerminalVoice } from './voice.js';
 
+import { fallbackFileSuggestions } from './file-autocomplete.js';
+
 type ToolsManager = { getToolPath(tool: 'fd' | 'rg'): string | null };
 
 /** `relaunch` re-executes this client after daemon shutdown so the fresh installation starts its replacement. */
@@ -66,7 +68,12 @@ export function createCommandAutocomplete(controller: TuiSessionController, fall
     triggerCharacters: ['/', '@'],
     async getSuggestions(lines, line, column, options) {
       if (options.signal.aborted) return null;
-      return (await provider()).getSuggestions(lines, line, column, options);
+      const completion = await provider();
+      if (!await fdPath) {
+        const suggestions = await fallbackFileSuggestions((lines[line] ?? '').slice(0, column), controller.snapshot?.cwd ?? fallbackCwd, options.signal);
+        if (suggestions || options.signal.aborted) return suggestions;
+      }
+      return completion.getSuggestions(lines, line, column, options);
     },
     applyCompletion(lines, line, column, item, prefix) {
       return new CombinedAutocompleteProvider(tuiCommands(controller), controller.snapshot?.cwd ?? fallbackCwd, null)

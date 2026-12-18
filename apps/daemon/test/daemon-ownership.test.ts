@@ -220,6 +220,41 @@ describe.skipIf(!supported)('kernel-backed daemon ownership', { timeout: 30_000 
     await Promise.all([owner.release(), owner.release()]);
   });
 
+  it.skipIf(windows)('recognizes a missing runtime directory only after ownership is fenced', async () => {
+    const owner = await acquire(await target());
+    expect(owner.runtimeDirectoryRemoved).toBe(false);
+    await rm(owner.target.runtimeDirectory, { recursive: true });
+    expect(() => owner.assertCurrent()).toThrow(/fenced/);
+    expect(owner.runtimeDirectoryRemoved).toBe(true);
+  });
+
+  it.skipIf(windows)('rechecks that a removed runtime directory has not been replaced before exiting', async () => {
+    const owner = await acquire(await target()); const runtime = owner.target.runtimeDirectory;
+    await rm(runtime, { recursive: true });
+    expect(() => owner.assertCurrent()).toThrow(/fenced/);
+    expect(owner.runtimeDirectoryRemoved).toBe(true);
+    await mkdir(runtime, { mode: 0o700 });
+    expect(owner.runtimeDirectoryRemoved).toBe(false);
+  });
+
+  it.skipIf(windows)('never reclassifies a replaced runtime directory as a removable owner', async () => {
+    const owner = await acquire(await target()); const runtime = owner.target.runtimeDirectory;
+    await rename(runtime, `${runtime}.old`); await mkdir(runtime, { mode: 0o700 });
+    expect(() => owner.assertCurrent()).toThrow(/fenced/);
+    expect(owner.runtimeDirectoryRemoved).toBe(false);
+    await rm(runtime, { recursive: true });
+    expect(owner.runtimeDirectoryRemoved).toBe(false);
+  });
+
+  it.skipIf(windows)('refuses the removed-runtime exit when a pinned ancestor was replaced', async () => {
+    const input = await target(); const directory = join(input.directory, 'nested'); await mkdir(directory, { mode: 0o700 });
+    const owner = await acquire({ ...input, directory });
+    await rm(owner.target.runtimeDirectory, { recursive: true });
+    await rename(directory, `${directory}.old`); await mkdir(directory, { mode: 0o700 });
+    expect(() => owner.assertCurrent()).toThrow(/fenced/);
+    expect(owner.runtimeDirectoryRemoved).toBe(false);
+  });
+
   // Windows exclusive-share handles prohibit renaming or deleting a held lock.
   it.skipIf(windows).each(['replace', 'delete'] as const)('fences admission on store-lock %s without treating it as kernel unlock', async action => {
     const input = await target(); const owner = await acquire(input); const file = join(owner.target.agentDir, '.felan-store.lock');

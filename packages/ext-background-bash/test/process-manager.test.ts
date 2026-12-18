@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { withOwnedTerminals } from './owned-terminals.js';
 import { BackgroundBashJobStore, getBackgroundBashJobsDir } from '../src/job-store.js';
 import { BackgroundBashManager } from '../src/process-manager.js';
+import { shellQuote } from '../src/runtime-support.js';
 
 const temporaryPaths: string[] = [];
 const startedJobs: Array<{ manager: BackgroundBashManager; id: string }> = [];
@@ -29,6 +30,49 @@ afterEach(async () => {
 });
 
 describe('BackgroundBashManager', () => {
+  it.skipIf(process.platform === 'win32')('publishes the initial and launched records through sibling files', async () => {
+    const { runtime, observedRuntime } = await createManager();
+    const shell = observedRuntime.shell.bind(observedRuntime);
+    vi.spyOn(observedRuntime, 'shell').mockImplementation((script, options) => shell(`
+publications=0
+audit=${shellQuote(runtime.cwd)}
+mv() {
+  case "$2" in
+    */info.json)
+      publications=$((publications + 1))
+      cat "$1" > "$audit/published-$publications.json"
+      if [ -e "$2" ]; then cat "$2" > "$audit/previous-$publications.json"; fi
+      ;;
+  esac
+  command mv "$@"
+}
+${script}`, options));
+    const manager = new BackgroundBashManager(observedRuntime);
+    const job = await manager.startForeground('printf done', 'session-a');
+    trackJob(manager, job.meta.id);
+    const read = async (name: string) => JSON.parse(new TextDecoder().decode(await runtime.readFile(join(runtime.cwd, name))));
+
+    const initial = await read('published-1.json');
+    expect(initial).toMatchObject({ id: job.meta.id, status: 'running' });
+    expect(initial).not.toHaveProperty('pid');
+    await expect(runtime.readFile(join(runtime.cwd, 'previous-1.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await read('previous-2.json')).toEqual(initial);
+    expect(await read('published-2.json')).toMatchObject({ id: job.meta.id, pid: job.meta.pid, processGroupId: job.meta.processGroupId });
+    expect((await runtime.storage().listFiles(job.meta.jobDir)).filter(path => path.startsWith('info.json.') && path.endsWith('.tmp'))).toEqual([]);
+  }, INTEGRATION_TEST_TIMEOUT_MS);
+
+  it.skipIf(process.platform === 'win32')('removes a launch temporary file when publication fails', async () => {
+    const { runtime, observedRuntime } = await createManager();
+    const shell = observedRuntime.shell.bind(observedRuntime);
+    vi.spyOn(observedRuntime, 'shell').mockImplementation((script, options) => shell(`mv() { return 1; }\n${script}`, options));
+    const manager = new BackgroundBashManager(observedRuntime);
+
+    await expect(manager.startForeground('printf done', 'session-a')).rejects.toThrow('Background runner failed to launch');
+    const files = await runtime.storage().listFiles('.', { recursive: true });
+    expect(files.filter(path => path.endsWith('.tmp'))).toEqual([]);
+    expect(files.filter(path => path.endsWith('output.log'))).toEqual([]);
+  }, INTEGRATION_TEST_TIMEOUT_MS);
+
   it('uses a stable, isolated registry for each workspace', () => {
     const first = getBackgroundBashJobsDir('/felan-state', '/workspaces/first');
     const repeated = getBackgroundBashJobsDir('/felan-state', '/workspaces/first');
@@ -66,6 +110,7 @@ describe('BackgroundBashManager', () => {
     expect(storageScopes).toEqual(['session']);
     await expect(manager.tail(started.meta.id)).resolves.toContain('first\nsecond');
     await expect(manager.list('completed')).resolves.toHaveLength(1);
+    expect((await runtime.storage('session').listFiles(started.meta.jobDir)).filter(path => /^(?:info|completion)\.json\..*\.tmp$/u.test(path))).toEqual([]);
   }, INTEGRATION_TEST_TIMEOUT_MS);
 
   it('lists running jobs first and sorts each group by most recent start', async () => {
@@ -204,7 +249,7 @@ describe('BackgroundBashManager', () => {
     let failed = false;
     vi.spyOn(runtime, 'storage').mockReturnValue({
       ...storage,
-      async writeFile(path, bytes) {
+      async replaceFile(path, bytes) {
         if (path.endsWith('info.json') && !failed && JSON.parse(new TextDecoder().decode(bytes)).pid !== undefined) {
           failed = true;
           if (mode === 'detached with terminalized metadata') {
@@ -213,7 +258,7 @@ describe('BackgroundBashManager', () => {
           }
           throw new Error('metadata write failed');
         }
-        await storage.writeFile(path, bytes);
+        await storage.replaceFile!(path, bytes);
       },
     });
     let processHandle: AgentRuntimeProcess | undefined;

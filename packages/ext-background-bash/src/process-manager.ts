@@ -713,12 +713,13 @@ function createOneCallLaunchScript(info: BackgroundBashInfo, jobsDir: string, no
     ...(info.notice === 'pending'
       ? [`mkdir -p ${shellQuote(noticesDir)} && : > ${shellQuote(join(noticesDir, info.id))} || exit 1`]
       : []),
-    `printf '%s' ${shellLiteral(serializeJobRecord(info))} > ${infoPath} || exit 1`,
+    `record_tmp=${shellQuote(`${info.infoPath}.launch.tmp`)}`,
+    `trap 'rm -f "$record_tmp"' 0`,
+    `printf '%s' ${shellLiteral(serializeJobRecord(info))} > "$record_tmp" && mv "$record_tmp" ${infoPath} || exit 1`,
     `: > ${shellQuote(info.logPath)} || exit 1`,
     `printf '%s\\n' ${shellLiteral(info.command)} > ${shellQuote(info.commandPath)} || exit 1`,
     `printf '%s' ${shellLiteral(createRunnerScript(job))} > ${shellQuote(info.runnerPath)} || exit 1`,
     createLaunchCommand(info.runnerPath, info.processToken!),
-    `record_tmp=${shellQuote(`${info.infoPath}.launch.tmp`)}`,
     `printf '%s%s%s%s%s' ${shellLiteral(recordPrefix)} "$pid" ${shellLiteral(',\n  "processGroupId": ')} "$process_group" ${shellLiteral('\n}\n')} > "$record_tmp" \\`,
     `  && mv "$record_tmp" ${infoPath}`,
   ].join('\n');
@@ -850,8 +851,9 @@ heartbeat_pid=
 write_heartbeat() {
   timestamp=$(date +%s)
   tmp_path="$marker_path.$$.$timestamp.tmp"
-  printf '%s\\n%s\\n%s\\n%s\\n' "$job_id" "$process_token" "$$" "$timestamp" > "$tmp_path"
-  mv "$tmp_path" "$marker_path"
+  printf '%s\\n%s\\n%s\\n%s\\n' "$job_id" "$process_token" "$$" "$timestamp" > "$tmp_path" \\
+    && mv "$tmp_path" "$marker_path" \\
+    || { rm -f "$tmp_path"; return 1; }
 }
 
 heartbeat() {
@@ -881,7 +883,7 @@ write_completion() {
     signal_json="\\\"$signal_name\\\""
   fi
   tmp_path="$completion_path.$$.$completed_at.tmp"
-  cat > "$tmp_path" <<EOF
+  if ! cat > "$tmp_path" <<EOF
 {
   "id": "$job_id",
   "status": "$status",
@@ -893,7 +895,11 @@ write_completion() {
   "completedAt": $completed_at
 }
 EOF
-  mv "$tmp_path" "$completion_path"
+  then
+    rm -f "$tmp_path"
+    return 1
+  fi
+  mv "$tmp_path" "$completion_path" || { rm -f "$tmp_path"; return 1; }
 }
 
 terminate() {

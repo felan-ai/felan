@@ -4,7 +4,7 @@ import { CLIENT_KEYBINDING_LABELS } from './keybindings.js';
 
 export function commandHelp(keys: KeybindingsManager, commands: readonly SlashCommand[]): string {
   const displayKey = (key: string) => key.split('+').map(part => ({ alt: 'Option', ctrl: 'Ctrl', super: 'Cmd', shift: 'Shift',
-    pageUp: 'PageUp', pageDown: 'PageDown', escape: 'Esc', up: '↑', down: '↓', left: '←', right: '→' }[part] ?? part[0]!.toUpperCase() + part.slice(1))).join('+');
+    pageUp: 'PageUp', pageDown: 'PageDown', escape: 'Esc', up: '↑', down: '↓', left: '←', right: '→' }[part] ?? part.charAt(0).toUpperCase() + part.slice(1))).join('+');
   const definitions: Record<string, { description?: string }> = TUI_KEYBINDINGS;
   const shortcuts = Object.entries(keys.getResolvedBindings()).sort(([a], [b]) => Number(b.startsWith('app.')) - Number(a.startsWith('app.')))
     .flatMap(([action, binding]) => {

@@ -93,7 +93,9 @@ session over staged `.dreaming/input` and `.memory` directories. The dreamer
 uses read/list/grep/edit/write file tools plus a scoped tool that removes
 individual non-index Markdown pages under staged `.memory/pages`. It has no
 normal extensions, skills, repository access, or shell execution. Grep can
-launch only `rg` over staged inputs and wiki files; arbitrary commands remain denied. It returns
+launch only `rg` over staged inputs and wiki files; arbitrary commands remain denied.
+Worker file operations and grep reject paths through symlinks in staging, even
+when a link's target is inside staging. It returns
 a summary only after editing the staged Markdown artifact. The extension validates
 and publishes that filesystem output; failed or cancelled work remains pending.
 With an optional runtime classifier, the portable extension groups contiguous

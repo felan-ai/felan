@@ -179,7 +179,7 @@ export class TerminalPreferences {
             };
           }),
         })),
-        { id: 'codemode', label: 'Code mode', currentValue: values.codemode ?? 'on', description: executionScope,
+        { id: 'codemode', label: 'Code mode', currentValue: values.codemode ?? 'off', description: executionScope,
           values: ['off', 'on', 'only'], change: async value => save({ codemode: value as NonNullable<typeof values.codemode> }) },
         { id: 'classifierModel', label: 'Classifier model', currentValue: values.classifierModel ?? 'auto', description: executionScope,
           choices: [{ value: 'auto', label: 'Automatic' }, ...models], change: async value => save({ classifierModel: value }) },

@@ -840,6 +840,93 @@ describe('Felan tool calls Claude Code answers itself', () => {
   });
 });
 
+describe('Felan discarded queries', () => {
+  it.each(['result', 'rate_limit_event'])('drops an in-flight %s if the query is discarded during onResponse', async (type) => {
+    const bridge = activate();
+    const reporting = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    const c = new QueryContext();
+    const events = [];
+    c.resetTurnState(bridge.model);
+    c.currentPiStream = { push() {}, end() {} };
+    c.currentOnResponse = async () => { reporting.resolve(); await release.promise; };
+    const info = { status: 'rejected', utilization: 1, rateLimitType: 'five_hour' };
+    if (type === 'result') c.heldRateLimit = info;
+    const query = (async function* () {
+      yield type === 'result'
+        ? { type: 'result', subtype: 'success', result: 'Discarded answer.' }
+        : { type: 'rate_limit_event', rate_limit_info: info };
+    })();
+    query.interrupt = async () => {};
+    query.close = () => {};
+    c.activeQuery = query;
+    const consuming = __test.consumeQuery(query, new Map(), bridge.model, () => false, c);
+    await reporting.promise;
+    __test.discardRewrittenQuery(c);
+    c.resetTurnState(bridge.model);
+    c.currentPiStream = { push: event => events.push(event), end() {} };
+    c.activeQuery = {};
+    release.resolve();
+    await consuming;
+
+    expect(c.turnOutput.content).toEqual([]);
+    expect(c.rateLimitRejection).toBeNull();
+    expect(events).toEqual([]);
+  });
+
+  it('drops a discarded query result delivered after the replacement stream starts', async () => {
+    const bridge = activate();
+    const lateResult = Promise.withResolvers();
+    const discardedDrained = Promise.withResolvers();
+    const replacementStarted = Promise.withResolvers();
+    const calls = [];
+    __test.setQuery((request) => {
+      const original = calls.length === 0;
+      const query = (async function* () {
+        await request.prompt[Symbol.asyncIterator]().next();
+        if (original) {
+          try {
+            yield { type: 'assistant', message: { content: [{
+              type: 'tool_use', id: 'toolu_rewrite', name: 'mcp__custom-tools__read', input: {},
+            }] } };
+            await lateResult.promise;
+            yield { type: 'result', subtype: 'success', result: 'Discarded answer.' };
+          } finally {
+            discardedDrained.resolve();
+          }
+        } else {
+          replacementStarted.resolve();
+          await discardedDrained.promise;
+          yield { type: 'result', subtype: 'success', result: 'Current answer.' };
+        }
+      })();
+      query.interrupt = vi.fn(async () => {});
+      // A message already in flight can arrive after the transport is closed.
+      query.close = vi.fn();
+      calls.push(query);
+      return query;
+    });
+    const input = { ...capturedContext(), tools: [{ name: 'read', description: 'Read', parameters: { type: 'object', properties: {} } }] };
+    const asked = await run(bridge, input, { sessionId: 'rewritten' });
+    expect(asked.stopReason).toBe('toolUse');
+    __test.markRebuildForSession('rewritten', 'session_compact');
+    const replacement = bridge.provider.streamSimple(bridge.model, { ...input, messages: [
+      ...input.messages, asked,
+      { role: 'toolResult', toolCallId: 'toolu_rewrite', toolName: 'read', content: [{ type: 'text', text: 'file' }], isError: false, timestamp: 0 },
+    ] }, { sessionId: 'rewritten' });
+    await replacementStarted.promise;
+    expect(calls).toHaveLength(2);
+    expect(calls[0].close).toHaveBeenCalled();
+    expect(__test.isQueryAbandoned(calls[0])).toBe(true);
+    lateResult.resolve();
+
+    const events = [];
+    for await (const event of replacement) events.push(event);
+    expect((await replacement.result()).content).toEqual([{ type: 'text', text: 'Current answer.' }]);
+    expect(events.filter(event => event.type === 'text_delta').map(event => event.delta)).toEqual(['Current answer.']);
+  });
+});
+
 describe('Felan Claude Code child environment', () => {
   it('does not mutate the daemon environment at activation or query time', async () => {
     vi.stubEnv('CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC', 'daemon-value');

@@ -276,7 +276,7 @@ export class RegistryExecutions {
   private async run(id: string, signal: AbortSignal, resume?: { turns: number; trigger: (steer?: string) => Promise<void> }): Promise<void> {
     const row = this.registry.options.store.session(id); const execution = row.execution!;
     const session = this.registry.binding(id)!.runtime.session;
-    const tools = session.getActiveToolNames();
+    const tools = session.getActiveToolNames().filter(name => !execution.request.excludedTools?.includes(name));
     const start = session.sessionManager.getEntries().length;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let turns = resume?.turns ?? 0; let limit = false; let unsubscribe = () => {};
@@ -287,7 +287,7 @@ export class RegistryExecutions {
           Math.max(1, execution.request.timeoutMs - elapsed));
         timeout.unref();
       }
-      session.setActiveToolsByName(tools.filter(name => !execution.request.excludedTools?.includes(name)));
+      session.setActiveToolsByName(tools);
       unsubscribe = session.subscribe(event => {
         // A held step's turn_end fires when the stop releases it; the next daemon has already counted that step.
         if (event.type !== 'turn_end' || this.registry.isHeld(id)) return;

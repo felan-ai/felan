@@ -678,7 +678,9 @@ async function readJson(storage: AgentRuntimeStorage, path: string): Promise<unk
 }
 
 async function writeJson(storage: AgentRuntimeStorage, path: string, value: unknown): Promise<void> {
-  await storage.writeFile(path, encoder.encode(serializeJobRecord(value)));
+  const content = encoder.encode(serializeJobRecord(value));
+  if (storage.replaceFile) await storage.replaceFile(path, content);
+  else await storage.writeFile(path, content);
 }
 
 function statusValue(value: unknown): BackgroundBashStatus | undefined {

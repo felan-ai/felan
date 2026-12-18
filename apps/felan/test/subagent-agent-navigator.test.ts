@@ -7,9 +7,11 @@ import {
 } from '@earendil-works/pi-coding-agent';
 import { SESSION_EXECUTION_COMPLETION_MESSAGE_TYPE, type ExecutionCompletionNotice } from '../src/execution-completion.js';
 import {
+  CURSOR_MARKER,
   KeybindingsManager as TuiKeybindingsManager,
   TuiAltScreen,
   TUI_KEYBINDINGS,
+  renderFakeCursor,
   setKeybindings,
   stripTerminalSequences,
   visibleWidth,
@@ -72,6 +74,57 @@ describe('AgentNavigator', () => {
     await vi.waitFor(() => {
       expect(harness.host.steer).toHaveBeenCalledWith(second.id, 'focus here');
     });
+    harness.navigator.dispose();
+  });
+
+  it('frames the steering input like the prompt editor and says how to start typing', () => {
+    const harness = createHarness([record('agent-1', 'running')], 14, 60);
+    const rule = '─'.repeat(58);
+    const fakeCursor = renderFakeCursor('\0').split('\0')[0]!;
+    const accent = theme.getFgAnsi('accent');
+    const read = () => {
+      const raw = harness.navigator.render(60);
+      const plain = raw.map(stripTerminalSequences);
+      const top = plain.indexOf(`│${rule}│`);
+      return { plain, input: plain[top + 1], rules: [plain[top], plain[top + 2]], rawInput: raw[top + 1]!, rawRules: raw[top]! + raw[top + 2]! };
+    };
+
+    let view = read();
+    expect(view.input).toBe(`│ ${'Press Enter to type a message'.padEnd(57)}│`);
+    expect(view.rules).toEqual([`│${rule}│`, `│${rule}│`]);
+    expect(view.rawInput).not.toContain(fakeCursor);
+    expect(view.rawInput).not.toContain(CURSOR_MARKER);
+    expect(view.rawRules).not.toContain(accent);
+    expect(view.plain.join('\n')).not.toContain('Message reviewer');
+
+    harness.navigator.handleInput('\r');
+    view = read();
+    expect(view.input).toContain('Type a message');
+    expect(view.rules).toEqual([`│${rule}│`, `│${rule}│`]);
+    expect(view.rawInput).toContain(CURSOR_MARKER);
+    expect(view.rawRules.split(accent)).toHaveLength(3);
+
+    for (const character of 'check the tests') harness.navigator.handleInput(character);
+    expect(read().input).toMatch(/^│ check the tests/u);
+    harness.navigator.handleInput('\t');
+    view = read();
+    expect(view.input).toBe(`│ ${'check the tests'.padEnd(57)}│`);
+    expect(view.rawInput).not.toContain(fakeCursor);
+    expect(view.rawRules).not.toContain(accent);
+    expect(view.plain.every((line) => visibleWidth(line) === 60)).toBe(true);
+    harness.navigator.dispose();
+  });
+
+  it.each([
+    [5, false, 0], [6, false, 0], [7, true, 0], [8, true, 1], [9, true, 1], [10, true, 2], [12, true, 2],
+  ])('fits the steering input into a %i-row terminal', (rows, input, rules) => {
+    const harness = createHarness([record('agent-1', 'running')], rows, 60);
+    const lines = visibleLines(harness.navigator, 60);
+
+    expect(lines).toHaveLength(rows);
+    expect(lines.every((line) => visibleWidth(line) === 60)).toBe(true);
+    expect(lines.some((line) => line.includes('Press Enter to type a message'))).toBe(input);
+    expect(lines.filter((line) => line === `│${'─'.repeat(58)}│`)).toHaveLength(rules);
     harness.navigator.dispose();
   });
 
@@ -172,6 +225,43 @@ describe('AgentNavigator', () => {
     expect(harness.navigator.render(80).join('\n')).toContain(theme.getBgAnsi('userMessageBg'));
     expect(visibleLines(harness.navigator, 80).join('\n')).toContain('live activity');
     harness.navigator.dispose();
+  });
+
+  it.each([1, 2])('keeps completed and streamed replies in order with stream timestamp %s', timestamp => {
+    const completed = assistantText('Completed answer', 1);
+    const draft = assistantText('Streaming draft', timestamp);
+    let listener!: (event: unknown) => void;
+    const session = sessionWithMessages([completed], next => { listener = next; });
+    const transcript = new AgentTranscript({ requestRender: vi.fn() } as never, new TuiKeybindingsManager(TUI_KEYBINDINGS));
+    const expectReplies = (text: string) => {
+      const output = visibleLines(transcript, 100).join('\n');
+      expect(output).toContain('Completed answer');
+      expect(output).toContain(text);
+      expect(output.indexOf('Completed answer')).toBeLessThan(output.indexOf(text));
+    };
+    try {
+      transcript.attach(session);
+      listener({ type: 'message_start', message: draft });
+      expectReplies('Streaming draft');
+      listener({ type: 'message_update', message: assistantText('Updated draft', timestamp) });
+      expectReplies('Updated draft');
+      listener({ type: 'message_end', message: assistantText('Final answer', timestamp) });
+      expectReplies('Final answer');
+
+      const projection = {
+        agentId: 'agent-1', cwd: process.cwd(), messages: [completed], streaming: draft, pendingTools: [],
+        settings: { hideThinking: false, showImages: false, imageWidthCells: 40, outputPad: 1, toolMode: 'grouped' as const },
+      };
+      transcript.showProjection(projection);
+      expectReplies('Streaming draft');
+      transcript.showProjection({ ...projection, streaming: assistantText('Updated draft', timestamp) });
+      expectReplies('Updated draft');
+      const final = assistantText('Final answer', timestamp);
+      transcript.showProjection({ ...projection, messages: [completed, final], streaming: undefined });
+      expectReplies('Final answer');
+      transcript.showSnapshot([completed, final], process.cwd());
+      expectReplies('Final answer');
+    } finally { transcript.dispose(); }
   });
 
   it('scrolls the selected transcript one line per normalized mouse-wheel event', () => {
@@ -850,4 +940,13 @@ function sessionWithStreamingText(text: string): AgentSession {
       pendingToolCalls: new Set(),
     },
   } as unknown as AgentSession;
+}
+
+function assistantText(text: string, timestamp: number): Extract<AgentSession['messages'][number], { role: 'assistant' }> {
+  return {
+    ...assistantToolCall('unused', 'read', {}) as object,
+    content: [{ type: 'text', text }],
+    stopReason: 'stop',
+    timestamp,
+  } as Extract<AgentSession['messages'][number], { role: 'assistant' }>;
 }

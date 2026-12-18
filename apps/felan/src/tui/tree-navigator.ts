@@ -35,6 +35,7 @@ const helpItems: Array<{ keys: Keybinding[]; label: string; labelFirst?: boolean
 export class TreeNavigator implements Component, Focusable {
   private readonly entries: Map<string, Entry>;
   private readonly order: Entry[];
+  private readonly parentIds = new Map<string, string>();
   private readonly active = new Set<string>();
   private readonly folded: Set<string>;
   private query: string;
@@ -53,7 +54,20 @@ export class TreeNavigator implements Component, Focusable {
     const initial = theme ? undefined : defaultClientTheme(); this.theme = theme ?? (() => initial!);
     this.entries = new Map(tree.entries.map(entry => [entry.id, entry])); this.selectedId = selected;
     this.filter = view.filter; this.query = view.query; this.folded = new Set(view.folded); this.showLabelTimestamps = view.showLabelTimestamps;
-    for (let entry = this.entries.get(tree.branch); entry && !this.active.has(entry.id); entry = entry.parent ? this.entries.get(entry.parent) : undefined) this.active.add(entry.id);
+    for (const entry of this.entries.values()) {
+      if (entry.parent !== undefined && this.entries.has(entry.parent)) this.parentIds.set(entry.id, entry.parent);
+    }
+    const checked = new Set<string>();
+    for (const entry of this.entries.values()) {
+      const path = new Set<string>();
+      let id: string | undefined = entry.id;
+      while (id !== undefined && !checked.has(id)) {
+        if (path.has(id)) { this.parentIds.delete(id); break; }
+        path.add(id); id = this.parentId(id);
+      }
+      for (const id of path) checked.add(id);
+    }
+    for (let id: string | undefined = tree.branch; id !== undefined; id = this.parentId(id)) this.active.add(id);
     this.order = this.preorder();
   }
 
@@ -78,8 +92,7 @@ export class TreeNavigator implements Component, Focusable {
   }
 
   private parentId(id: string): string | undefined {
-    const parent = this.entries.get(id)?.parent;
-    return parent !== undefined && this.entries.has(parent) ? parent : undefined;
+    return this.parentIds.get(id);
   }
 
   private maxVisible(): number {

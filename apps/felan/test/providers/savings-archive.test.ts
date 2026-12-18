@@ -166,6 +166,29 @@ describe('savings archives', () => {
 });
 
 describe('compactSavings', () => {
+  it('keeps a generation published between an empty directory listing and removal', async () => {
+    const { runtime, agentRoot } = await hostRuntime();
+    const raw = runtime.storage('agent');
+    const directory = `savings/v1/writers/${A}`;
+    await writeSnapshot(raw, A, 1, []);
+    let published = false;
+    const storage: AgentRuntimeStorage = { ...raw,
+      async listFiles(path, options) {
+        const files = await raw.listFiles(path, options);
+        if (path === directory && files.length === 0) {
+          await writeSnapshot(raw, A, 2, [bucket('2026-03-30', 2)], NOW.toISOString());
+          published = true;
+        }
+        return files;
+      } };
+
+    const result = await compactSavings(storage, { now: NOW });
+    expect(published).toBe(true);
+    expect(await readdir(join(agentRoot, directory))).toEqual(['2.json']);
+    expect(result.removedWriters).toBe(0);
+    expect(await totals(runtime)).toEqual({ calls: 1, savedCostUsd: 2, diagnostics: [] });
+  });
+
   it('folds inactive writers into archives without changing totals and is idempotent', async () => {
     const { runtime, agentRoot } = await hostRuntime();
     const storage = runtime.storage('agent');
@@ -198,6 +221,15 @@ describe('compactSavings', () => {
     await compactSavings(storage, { now: NOW });
     await writeSnapshot(storage, A, 2, [bucket('2026-02-01', 1), bucket('2026-03-30', 2)], NOW.toISOString());
     expect(await totals(runtime)).toEqual({ calls: 2, savedCostUsd: 3, diagnostics: [] });
+  });
+
+  it('compacts with legacy storage that has no empty-directory operation', async () => {
+    const { runtime, agentRoot } = await hostRuntime();
+    const storage = { ...runtime.storage('agent') };
+    delete storage.removeEmptyDirectory;
+    await writeSnapshot(storage, A, 1, []);
+    await expect(compactSavings(storage, { now: NOW })).resolves.toEqual({ archivedWriters: 1, archiveFiles: 0, removedWriters: 1 });
+    expect(await readdir(join(agentRoot, 'savings/v1/writers'))).toEqual([]);
   });
 
   it('starts a shared scan only after an in-flight compaction of the same storage ends', async () => {

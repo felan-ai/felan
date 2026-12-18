@@ -55,7 +55,7 @@ interface Attachment {
 export class AgentTranscript implements Component {
   readonly #container = new Container();
   readonly #markdownTheme: MarkdownTheme;
-  readonly #assistantComponents = new Map<string, TranscriptAssistant>();
+  readonly #assistantComponents = new Map<number, TranscriptAssistant>();
   readonly #toolComponents = new Map<string, TranscriptTool>();
   readonly #theme: () => Theme;
   readonly #pendingToolIds = new Set<string>();
@@ -71,7 +71,8 @@ export class AgentTranscript implements Component {
   #projectionTail: Component[] = [];
   #projectionTailStart = 0;
   #projectedCompactions = new WeakMap<object, CompactionMethodLabel>();
-  #activeAssistantKey: string | undefined;
+  #activeAssistantKey: number | undefined;
+  #nextAssistantKey = 0;
   #hideThinkingBlock = false;
   #toolsExpanded = false;
   #showImages = true;
@@ -160,7 +161,7 @@ export class AgentTranscript implements Component {
     const previous = this.#projection;
     const historyLength = Math.max(0, projectionHistoryLength(projection));
     if (previous && canExtendProjection(previous, projection)
-      && (previous.streaming?.role !== 'assistant' || this.#projectionTail.includes(this.#assistantComponents.get(this.#assistantKey(previous.streaming))!))) {
+      && (previous.streaming?.role !== 'assistant' || this.#projectionTail.includes(this.#assistantComponents.get(this.#activeAssistantKey!)!))) {
       const state = this.#snapshotToolActivityState!;
       const previousHistoryLength = projectionHistoryLength(previous);
       const appended = projection.messages.slice(previousHistoryLength, historyLength);
@@ -181,11 +182,12 @@ export class AgentTranscript implements Component {
         this.#container.children.length = this.#projectionTailStart;
         this.#projectionTail = [];
         if (previous.streaming?.role === 'assistant') {
-          const key = this.#assistantKey(previous.streaming);
-          if (!appended.some(message => message.role === 'assistant' && this.#assistantKey(message) === key)
-            && (streaming?.role !== 'assistant' || this.#assistantKey(streaming) !== key)) this.#assistantComponents.delete(key);
+          if (!appended.some(message => message.role === 'assistant') && streaming?.role !== 'assistant') {
+            this.#assistantComponents.delete(this.#activeAssistantKey!);
+          }
         }
         this.#activeAssistantKey = undefined;
+        this.#nextAssistantKey = previous.messages.slice(0, previousHistoryLength).filter(message => message.role === 'assistant').length;
         const createdToolIds = new Set<string>();
         for (const message of appended) if (message.role === 'assistant') {
           for (const part of message.content) if (part.type === 'toolCall' && !this.#toolComponents.has(part.id)) createdToolIds.add(part.id);
@@ -370,6 +372,7 @@ export class AgentTranscript implements Component {
     this.#projectionTailStart = 0;
     for (const component of this.#toolComponents.values()) component.dispose();
     this.#assistantComponents.clear();
+    this.#nextAssistantKey = 0;
     this.#toolComponents.clear();
     this.#pendingToolIds.clear();
     this.#renderedUserMessages.clear();
@@ -521,14 +524,13 @@ export class AgentTranscript implements Component {
   }
 
   #startAssistant(message: AssistantMessage): void {
-    const key = this.#assistantKey(message);
-    this.#activeAssistantKey = key;
+    this.#activeAssistantKey = this.#nextAssistantKey;
     this.#addAssistantMessage(message, true);
   }
 
   #updateAssistant(message: AssistantMessage): void {
-    const key = this.#activeAssistantKey ?? this.#assistantKey(message);
-    const component = this.#assistantComponents.get(key);
+    const key = this.#activeAssistantKey;
+    const component = key === undefined ? undefined : this.#assistantComponents.get(key);
     if (!component) {
       this.#startAssistant(message);
       return;
@@ -539,8 +541,8 @@ export class AgentTranscript implements Component {
   }
 
   #endAssistant(message: AssistantMessage): void {
-    const key = this.#activeAssistantKey ?? this.#assistantKey(message);
-    const component = this.#assistantComponents.get(key);
+    const key = this.#activeAssistantKey;
+    const component = key === undefined ? undefined : this.#assistantComponents.get(key);
     if (component) component.updateContent(message, false);
     else this.#addAssistantMessage(message);
 
@@ -554,7 +556,7 @@ export class AgentTranscript implements Component {
   }
 
   #addAssistantMessage(message: AssistantMessage, isStreaming = false): Set<string> {
-    const key = this.#assistantKey(message);
+    const key = this.#nextAssistantKey++;
     let component = this.#assistantComponents.get(key);
     if (!component) {
       component = new TranscriptAssistant(
@@ -653,10 +655,6 @@ export class AgentTranscript implements Component {
   #assistantError(message: AssistantMessage): string {
     if (message.stopReason === 'aborted') return 'Interrupted';
     return message.errorMessage || 'Error';
-  }
-
-  #assistantKey(message: AssistantMessage): string {
-    return `${message.timestamp}:${message.provider}:${message.model}`;
   }
 
   #userText(message: UserMessage): string {

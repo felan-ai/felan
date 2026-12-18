@@ -124,3 +124,30 @@ it('labels every built-in tool call like Pi, bounds long text and keeps multiple
   expect(tree.entries.find(entry => entry.id === labelled)).not.toHaveProperty('labelTimestamp');
   expect(tree.entries.filter(entry => entry.parent === undefined).map(entry => entry.id)).toEqual(expect.arrayContaining([second, assistant]));
 });
+
+it.each([
+  [{ offset: 14, limit: null }, ':14'],
+  [{ offset: '200', limit: 560 }, ':1'],
+  [{ offset: 2, limit: 3 }, ':2-4'],
+  [{ offset: 14 }, ':14'],
+  [{ limit: 3 }, ':1-3'],
+  [{ offset: null, limit: 3 }, ':1-3'],
+  [{}, ''],
+  [{ offset: 1.5, limit: 2.5 }, ''],
+  [{ offset: null, limit: null }, ''],
+])('uses only integer read arguments in tree titles for %j', async (arguments_, suffix) => {
+  const manager = SessionManager.inMemory('/fixture');
+  manager.appendMessage({ role: 'assistant', content: [{ type: 'toolCall', id: 'read', name: 'read', arguments: { path: '/fixture/a.ts', ...arguments_ } }],
+    api: 'fixture', provider: 'fixture', model: 'model', usage: {}, stopReason: 'toolUse', timestamp: 1 } as never);
+  const result = manager.appendMessage({ role: 'toolResult', toolCallId: 'read', toolName: 'read', content: [], isError: false, timestamp: 2 } as never);
+  const registry = {
+    binding: () => ({ runtime: { session: { sessionManager: manager } } }),
+    projection: () => ({ refresh() {} }),
+    options: { store: { sessionMetadata: () => ({ revision: 1 }) } },
+  } as unknown as SessionRegistry;
+  const commands = new SessionCommands({ registry, configuration: {} as never, models: { getAvailable: () => [] }, invalidated() {} });
+  const response = await commands.read({ v: 1, id: 'request', op: 'session.tree', session: 'session', params: {} });
+  expect(response.outcome).toBe('accepted'); if (response.outcome !== 'accepted') throw new Error('Tree request failed');
+  const tree = parseOperationResult('session.tree', response.result);
+  expect(tree.entries.find(entry => entry.id === result)?.title).toBe(`read: /fixture/a.ts${suffix}`);
+});

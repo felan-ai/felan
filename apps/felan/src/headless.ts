@@ -53,6 +53,8 @@ export async function runLocalFelanHeadless(options: RunLocalFelanHeadlessOption
   });
   const abort = () => requestCancel(130);
   options.signal?.addEventListener('abort', abort, { once: true });
+  // Session reloads close the socket. Pending requests and unreferenced reconnect timers cannot keep Node alive.
+  const keepAlive = setInterval(() => {}, 60_000);
   try {
     for (const name of ['sessionManager', 'modelRuntime', 'runtimeFactory', 'inlineExtensions', 'memoryCoordinator', 'subagentUiContext', 'homeDir', 'skillPaths', 'themePaths', 'subagentSettings'] as const) {
       if (Reflect.get(options, name) !== undefined) throw new Error(`${name} is an in-process runtime option; use daemon session IDs and configuration in headless mode`);
@@ -175,6 +177,7 @@ export async function runLocalFelanHeadless(options: RunLocalFelanHeadlessOption
     options.signal?.removeEventListener('abort', abort);
     if (client && session && client.getAttachment(session)) await client.detach(session).catch(() => {});
     client?.close();
+    clearInterval(keepAlive);
   }
 }
 

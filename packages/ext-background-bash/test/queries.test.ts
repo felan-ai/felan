@@ -242,6 +242,9 @@ describe('incremental terminal retention', () => {
     await mkdir(join(jobDir, 'unexpected'));
     await expect(removeRetainedJob(runtime, root, jobDir)).resolves.toBe(false);
     await rm(join(jobDir, 'unexpected'), { recursive: true });
+    for (const name of ['info.json.launch.tmp', 'info.json.123.tmp', 'completion.json.456.tmp', 'runner-heartbeat.789.tmp']) {
+      await writeFile(join(jobDir, name), 'incomplete');
+    }
     await expect(removeRetainedJob(runtime, root, join(root, '..', 'outside'))).resolves.toBe(false);
     await expect(removeRetainedJob(runtime, root, jobDir)).resolves.toBe(true);
     await expect(access(jobDir)).rejects.toThrow();

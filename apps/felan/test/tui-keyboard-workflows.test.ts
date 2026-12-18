@@ -319,3 +319,8 @@ it('separates conflicting shortcuts by context and installs the client key manag
   expect(help).toMatch(/Model picker\nCtrl\+S\s+│ Set the default model/);
   expect(help).toMatch(/Thinking picker\nCtrl\+S\s+│ Set the default thinking level/);
 });
+
+it.each(['+', 'ctrl++'])('renders help for the plus-key binding %s', binding => {
+  const keys = createClientKeybindings({ 'app.tools.inspect': binding as '+' });
+  expect(commandHelp(keys, [])).toContain(binding === '+' ? '+ ' : 'Ctrl++');
+});

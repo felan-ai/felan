@@ -89,10 +89,15 @@ export class RegistryProcesses {
               if (kind === 'session') this.observeJob(path, content, runtime, scope);
               await original.writeFile(path, content);
             }),
+            ...(original.replaceFile ? { replaceFile: (path: string, content: Uint8Array) => checked(async () => {
+              if (kind === 'session') this.observeJob(path, content, runtime, scope);
+              await original.replaceFile!(path, content);
+            }) } : {}),
             appendFile: (path, content) => checked(() => original.appendFile(path, content)),
             listFiles: (path, opts) => checked(() => original.listFiles(path, opts)),
             mkdir: (path, opts) => checked(() => original.mkdir(path, opts)),
             remove: (path, opts) => checked(() => original.remove(path, opts)),
+            ...(original.removeEmptyDirectory ? { removeEmptyDirectory: (path: string) => checked(() => original.removeEmptyDirectory!(path)) } : {}),
           };
           storage.set(kind, result);
         }

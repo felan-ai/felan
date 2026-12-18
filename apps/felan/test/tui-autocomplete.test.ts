@@ -1,5 +1,5 @@
 import childProcess from 'node:child_process';
-import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -96,4 +96,48 @@ it('completes remote commands and share modes without suggesting credentials', a
   const suggestions = await provider.getSuggestions(['/remote share o'], 0, 15, options);
   expect(suggestions?.items).toEqual([{ value: 'share on-request', label: 'share on-request' }]);
   expect(provider.applyCompletion(['/remote share o'], 0, 15, suggestions!.items[0]!, suggestions!.prefix)).toMatchObject({ lines: ['/remote share on-request'] });
+});
+
+it.each([false, true])('completes @ files without fd in a git work tree: %s', async git => {
+  const cwd = await mkdtemp(join(tmpdir(), 'tui-autocomplete-fallback-'));
+  directories.push(cwd);
+  await mkdir(join(cwd, 'src'));
+  await mkdir(join(cwd, 'node_modules'));
+  await writeFile(join(cwd, 'src', 'example file.ts'), '');
+  await writeFile(join(cwd, 'src', '日本語.ts'), '');
+  await writeFile(join(cwd, 'node_modules', 'ignored.ts'), '');
+  await writeFile(join(cwd, '.gitignore'), 'node_modules/\nignored.ts\n');
+  await writeFile(join(cwd, 'ignored.ts'), '');
+  if (git) childProcess.execFileSync('git', ['init', '--quiet', cwd]);
+  else {
+    await mkdir(join(cwd, '.git'));
+    await writeFile(join(cwd, '.git', 'internal'), '');
+  }
+  const { spawnSync } = childProcess;
+  vi.spyOn(childProcess, 'spawnSync').mockImplementation((command, args, options) => {
+    if (command === 'fd' || command === 'fdfind') throw new Error('not installed');
+    return spawnSync(command, args, options);
+  });
+  syncBuiltinESMExports();
+  const snapshot = { cwd, catalog: { commands: [] } };
+  const controller = { get snapshot() { return snapshot; } } as unknown as TuiSessionController;
+  const provider = createCommandAutocomplete(controller);
+  const options = { signal: new AbortController().signal };
+  const suggestions = await provider.getSuggestions(['@example'], 0, 8, options);
+  expect(suggestions?.items).toContainEqual(expect.objectContaining({ value: '@"src/example file.ts"', label: 'example file.ts' }));
+  expect(provider.applyCompletion(['@example'], 0, 8, suggestions!.items[0]!, suggestions!.prefix).lines)
+    .toEqual(['@"src/example file.ts" ']);
+  const all = await provider.getSuggestions(['@'], 0, 1, options);
+  expect(all?.items).toContainEqual(expect.objectContaining({ value: '@src/', label: 'src/' }));
+  expect(all?.items.some(item => /node_modules|internal/.test(item.value))).toBe(false);
+  if (git) expect(all?.items.some(item => item.value === '@ignored.ts')).toBe(false);
+  expect((await provider.getSuggestions(['review (@"src/exa'], 0, 17, options))?.items)
+    .toContainEqual(expect.objectContaining({ value: '@"src/example file.ts"' }));
+  expect((await provider.getSuggestions(['@日本'], 0, 3, options))?.items)
+    .toContainEqual(expect.objectContaining({ value: '@src/日本語.ts' }));
+  expect((await provider.getSuggestions(['@src\\exa'], 0, 8, options))?.items)
+    .toContainEqual(expect.objectContaining({ value: '@"src/example file.ts"' }));
+  snapshot.cwd = join(cwd, 'src');
+  expect((await provider.getSuggestions(['@exa'], 0, 4, options))?.items)
+    .toContainEqual(expect.objectContaining({ value: '@"example file.ts"' }));
 });

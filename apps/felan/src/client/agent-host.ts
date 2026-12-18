@@ -90,7 +90,7 @@ export class ClientAgentHost implements AgentNavigatorHost {
     if (this.closed) return unavailable();
     const response = await this.client.request('executions.steer', { executionId: id, message }, { session: this.parent });
     if (response.outcome !== 'accepted') return unavailable(response.outcome === 'indeterminate' ? 'Message outcome is uncertain. Reload agent state before retrying.' : response.error.message);
-    this.updateRecord(viewRecord(response.result)); this.emit();
+    this.updateRecord(viewRecord(response.result)); this.updateViews();
     return { ok: true, value: viewRecord(response.result) };
   }
 
@@ -225,7 +225,7 @@ export class ClientAgentHost implements AgentNavigatorHost {
             history.entries = [...entries.values()]; history.branch = snapshot.branch;
           }
           if (!history.loaded && !history.loading) {
-            history.loading = this.loadHistory(session, history).catch(error => { this.status = errorText(error); history!.loaded = true; });
+            history.loading = Promise.resolve().then(() => this.loadHistory(session, history!)).catch(error => { this.status = errorText(error); history!.loaded = true; });
             this.track(history.loading.then(() => { delete history!.loading; this.updateViews(); }));
           }
           if (history.loaded) {

@@ -182,6 +182,7 @@ export class DaemonOwnership {
   private current: ResolvedDaemonTarget;
   private readonly owning = new Map<string, Promise<void>>();
   private refreshedAt = 0;
+  private runtimeRemoved = false;
 
   constructor(target: ResolvedDaemonTarget, readonly instanceId: string, private readonly fds: number[], private readonly pins: readonly PathIdentity[],
     private readonly lockedRoots: string[] = [...target.rootSet], readonly lockStamp?: string) {
@@ -192,6 +193,21 @@ export class DaemonOwnership {
     this.timer.unref();
   }
   get target(): ResolvedDaemonTarget { return this.current; }
+  get runtimeDirectoryRemoved(): boolean {
+    return this.runtimeRemoved && !this.released && this.runtimePathRemoved();
+  }
+  private runtimePathRemoved(): boolean {
+    if (process.platform === 'win32') return false;
+    try { lstatSync(this.current.runtimeDirectory); return false; }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return false; }
+    for (const pin of this.pins.filter(pin => pin.path !== this.current.runtimeDirectory && pathInside(pin.path, this.current.runtimeDirectory))) {
+      try {
+        const current = pathIdentity(pin.path);
+        if (current.dev !== pin.dev || current.ino !== pin.ino) return false;
+      } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return false; }
+    }
+    return true;
+  }
   assertCurrent(): void {
     if (this.lost) throw this.lost;
     if (this.released) throw new DaemonSecurityError('ownership_lost', 'Daemon ownership has been released.');
@@ -200,6 +216,7 @@ export class DaemonOwnership {
       for (const fd of this.fds) if (!lockStillHeld(fd)) throw new Error('kernel lock lost');
     }
     catch {
+      this.runtimeRemoved = this.runtimePathRemoved();
       this.lost = new DaemonSecurityError('ownership_lost', 'Daemon lock or path identity changed; admission is permanently fenced for this instance.');
       clearInterval(this.timer);
       for (const listener of this.listeners) { try { listener(this.lost); } catch { /* One observer must not suppress the remaining fences. */ } }

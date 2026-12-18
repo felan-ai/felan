@@ -1,0 +1,1707 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>Felan system map and build plan</title>
+  <style>
+    :root {
+      --background: 0 0% 99%; --foreground: 20 14% 11%; --card: 0 0% 100%;
+      --muted: 30 10% 95%; --muted-foreground: 20 6% 40%; --border: 30 10% 87%;
+      --success: 142 72% 26%; --success-subtle: 140 60% 93%;
+      --warning: 32 95% 34%; --warning-subtle: 45 100% 91%;
+      --info: 212 72% 38%; --info-subtle: 212 80% 95%;
+      --mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+      --sans: Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: 20 10% 7%; --foreground: 30 10% 90%; --card: 20 8% 10%;
+        --muted: 20 8% 15%; --muted-foreground: 20 5% 68%; --border: 20 6% 24%;
+        --success: 142 69% 65%; --success-subtle: 142 45% 12%;
+        --warning: 40 93% 64%; --warning-subtle: 38 60% 13%;
+        --info: 212 90% 74%; --info-subtle: 212 40% 14%;
+      }
+    }
+    * { box-sizing: border-box }
+    html { scroll-padding-top: 82px }
+    body { margin: 0; background: hsl(var(--background)); color: hsl(var(--foreground)); font: 16px/1.55 var(--sans) }
+    p, ul, ol, dl, figure, table { margin: 0 0 1em }
+    p, li, dd { max-width: 78ch }
+    h1, h2, h3 { margin: 0; line-height: 1.15; text-wrap: balance }
+    h1 { font-size: clamp(40px, 5.4vw, 64px); letter-spacing: -.05em; font-weight: 800 }
+    h2 { font-size: clamp(26px, 3vw, 36px); letter-spacing: -.035em; margin: 6px 0 12px }
+    h3 { font-size: 18px; margin: 28px 0 10px; letter-spacing: -.02em }
+    a { color: hsl(var(--success)); text-underline-offset: .2em; overflow-wrap: anywhere }
+    code { font: .86em/1.48 var(--mono); overflow-wrap: anywhere; background: hsl(var(--muted)); padding: .12em .3em; border-radius: 4px }
+    strong, b { font-weight: 650 }
+    ol, ul { padding-left: 1.25em }
+    li + li { margin-top: 6px }
+    button { font: 550 14px/1.25 var(--sans); background: hsl(var(--card)); color: inherit; border: 1px solid hsl(var(--border)); border-radius: 6px; min-height: 36px; padding: 7px 12px; cursor: pointer }
+    button:hover { background: hsl(var(--muted)) }
+    :focus-visible { outline: 3px solid hsl(var(--success)); outline-offset: 3px }
+    .skip { position: absolute; transform: translateY(-150%); z-index: 4; background: hsl(var(--card)); padding: 10px }
+    .skip:focus { transform: none }
+    .wrap { max-width: 1360px; padding: 0 32px; margin: auto }
+    header { position: sticky; z-index: 3; top: 0; background: hsl(var(--background)); border-bottom: 1px solid hsl(var(--border)) }
+    .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+    .between { justify-content: space-between }
+    header .wrap { height: 60px; flex-wrap: nowrap }
+    .mark { display: block; width: 31px; height: 31px; padding: 2px; border-radius: 7px; background: #faf8f3 }
+    .brand { display: flex; align-items: center; gap: 8px; font-size: 17px; color: inherit; font-weight: 700; text-decoration: none; letter-spacing: -.04em }
+    .meta, .number, .tag { font: 550 12px/1.4 var(--mono); letter-spacing: .04em }
+    .meta, nav a { color: hsl(var(--muted-foreground)) }
+    .note, figcaption { color: hsl(var(--muted-foreground)); font-size: 14px; line-height: 1.5 }
+    .tag { color: hsl(var(--warning)); background: hsl(var(--warning-subtle)); padding: 3px 9px; border-radius: 99px }
+    .layout { display: grid; grid-template-columns: 188px minmax(0, 1fr); gap: 52px; padding-top: 48px; padding-bottom: 60px }
+    nav { position: sticky; top: 92px; align-self: start; font-size: 14px }
+    nav a { display: flex; align-items: baseline; gap: 12px; padding: 6px 10px; border-radius: 6px; text-decoration: none }
+    nav a span { font: 12px var(--mono) }
+    nav a[aria-current], nav a:hover { background: hsl(var(--muted)); color: hsl(var(--foreground)) }
+    nav a[aria-current] { color: hsl(var(--success)); font-weight: 650 }
+    nav .meta { margin: 0 10px 10px }
+    nav .group { margin: 14px 10px 6px }
+    nav { max-height: calc(100vh - 110px); overflow-y: auto }
+    nav a { padding: 4px 10px }
+    nav a span { flex: none }
+    main { min-width: 0 }
+    section + section { padding-top: 40px; margin-top: 44px; border-top: 1px solid hsl(var(--border)) }
+    .lead { font-size: clamp(18px, 2vw, 21px); line-height: 1.45; letter-spacing: -.016em; max-width: 64ch; margin: 12px 0 18px }
+    .sublead { font-size: 17px; color: hsl(var(--muted-foreground)); max-width: 66ch; margin: 0 0 18px }
+    .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0 }
+    .card { border: 1px solid hsl(var(--border)); border-radius: 12px; padding: 14px 16px; background: hsl(var(--card)) }
+    .card b { display: block; font-size: 15px; margin-bottom: 4px }
+    .card span { color: hsl(var(--muted-foreground)); font-size: 14px; line-height: 1.45 }
+    .callout { border-left: 3px solid hsl(var(--success)); background: hsl(var(--success-subtle)); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 16px 0; font-size: 15px }
+    .callout p { margin: 0 }
+    .callout p + p { margin-top: 6px }
+    .map { display: block; width: 100%; height: auto; color: hsl(var(--foreground)); background: hsl(var(--card)); padding: 10px; border: 1px solid hsl(var(--border)); border-radius: 12px }
+    .map text { fill: currentColor; font: 600 15px var(--sans); text-anchor: middle }
+    .map .t { font: 600 14px var(--sans) }
+    .map .sub { fill: hsl(var(--muted-foreground)); font: 450 12.5px var(--sans) }
+    .map .mono { font: 500 12px var(--mono) }
+    .map .label { fill: hsl(var(--muted-foreground)); font: 600 12px var(--mono); letter-spacing: .12em }
+    .map .quiet { fill: hsl(var(--muted-foreground)) }
+    .map .start { text-anchor: start }
+    .map .end { text-anchor: end }
+    .map .node { fill: hsl(var(--card)); stroke: hsl(var(--border)); stroke-width: 1.5 }
+    .map .blk { fill: hsl(var(--background)); stroke: hsl(var(--border)); stroke-width: 1.5 }
+    .map .inner { fill: hsl(var(--muted)); stroke: none }
+    .map .accent { fill: hsl(var(--success-subtle)); stroke: hsl(var(--success)); stroke-width: 1.5 }
+    .map .band { fill: hsl(var(--muted) / .5); stroke: hsl(var(--border)); stroke-width: 1.5; stroke-dasharray: 6 5 }
+    .map .empty { fill: none; stroke: hsl(var(--border)); stroke-width: 1.5; stroke-dasharray: 6 5 }
+    .map .dashed { stroke-dasharray: 6 5 }
+    .map .line { fill: none; stroke-width: 2 }
+    .map .g { stroke: hsl(var(--success)) }
+    .map .b { stroke: hsl(var(--info)) }
+    .map .m { stroke: hsl(var(--muted-foreground)) }
+    .map .tg { fill: hsl(var(--success)) }
+    .map .tb { fill: hsl(var(--info)) }
+    .map .tw { fill: hsl(var(--warning)) }
+    .arrows .g { fill: hsl(var(--success)) }
+    .arrows .b { fill: hsl(var(--info)) }
+    .arrows .m { fill: hsl(var(--muted-foreground)) }
+    figure { margin: 18px 0 }
+    figcaption { margin-top: 10px; max-width: 86ch }
+    .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: hsl(var(--muted-foreground)); margin-top: 10px }
+    .legend span { display: inline-flex; align-items: center; gap: 8px }
+    .legend i { display: inline-block; width: 26px; height: 0; border-top: 2px solid }
+    .legend .lg { border-color: hsl(var(--success)) }
+    .legend .lb { border-color: hsl(var(--info)) }
+    .legend .lm { border-color: hsl(var(--muted-foreground)) }
+    .legend .ld { border-color: hsl(var(--muted-foreground)); border-top-style: dashed }
+    .tablewrap { overflow-x: auto; border: 1px solid hsl(var(--border)); border-radius: 12px; margin: 16px 0; background: hsl(var(--card)) }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 0 }
+    th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-top: 1px solid hsl(var(--border)) }
+    thead th { border-top: none; background: hsl(var(--muted)); font: 600 12px/1.4 var(--mono); letter-spacing: .05em; color: hsl(var(--muted-foreground)) }
+    tbody th { font-weight: 600 }
+    .nw { white-space: nowrap }
+    td .st { margin-right: 4px }
+    .st { display: inline-block; font: 650 11px/1.5 var(--mono); letter-spacing: .04em; padding: 1px 8px; border-radius: 99px; white-space: nowrap }
+    .st.ok { color: hsl(var(--success)); background: hsl(var(--success-subtle)) }
+    .st.part { color: hsl(var(--warning)); background: hsl(var(--warning-subtle)) }
+    .st.none { color: hsl(var(--muted-foreground)); background: hsl(var(--muted)) }
+    .rules { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 8px; counter-reset: rule }
+    .rules li { margin: 0; counter-increment: rule; border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 12px 16px 12px 52px; background: hsl(var(--card)); position: relative; max-width: none; font-size: 15px }
+    .rules li::before { content: counter(rule); position: absolute; left: 16px; top: 12px; font: 650 13px/1.7 var(--mono); color: hsl(var(--success)) }
+    .decisions { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 10px }
+    .decisions li { margin: 0; border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 14px 16px; background: hsl(var(--card)); max-width: none }
+    .decisions h3 { margin: 0 0 6px; font-size: 16px }
+    .decisions h3 span { font: 650 12px var(--mono); color: hsl(var(--success)); margin-right: 8px }
+    .decisions p { margin: 0; font-size: 14.5px; max-width: 86ch }
+    .decisions p + p { margin-top: 6px }
+    .decisions .alt { color: hsl(var(--muted-foreground)) }
+    .rec { font: 650 11px var(--mono); color: hsl(var(--success)); background: hsl(var(--success-subtle)); padding: 2px 7px; border-radius: 99px; margin-right: 6px; letter-spacing: .04em }
+    .refs { columns: 2; column-gap: 32px; font-size: 14px }
+    .refs li { break-inside: avoid }
+    kbd { font: .86em/1.48 var(--mono); background: hsl(var(--muted)); padding: .12em .3em; border-radius: 4px }
+    pre { font: 13px/1.6 var(--mono); padding: 16px 18px; margin: 0 0 1em; color: #e6ede8; background: #1c211f; border-radius: 8px; overflow-x: auto; white-space: pre }
+    pre code { background: none; padding: 0; font: inherit; color: inherit }
+    pre .c { color: #8fa39a }
+    pre .k { color: #9fdcb5 }
+    [hidden] { display: none !important }
+    .number { font: 550 12px/1.4 var(--mono); color: hsl(var(--success)); text-transform: uppercase; letter-spacing: .12em; margin: 0 }
+    .card p { color: hsl(var(--muted-foreground)); font-size: 14px; line-height: 1.45; margin: 0 }
+    .card p + p { margin-top: 8px }
+    .problems { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0 }
+    .problems .card { border-top: 3px solid hsl(var(--warning)) }
+    .problems .id { font: 650 12px var(--mono); color: hsl(var(--warning)); letter-spacing: .08em }
+    .problems b { margin-top: 4px }
+    .callout.warn { border-color: hsl(var(--warning)); background: hsl(var(--warning-subtle)) }
+    .seg { display: inline-flex; background: hsl(var(--muted)); padding: 3px; border-radius: 8px; gap: 2px; margin: 8px 0 12px }
+    .seg button { background: transparent; border: 1px solid transparent; color: hsl(var(--muted-foreground)); min-height: 30px; padding: 5px 12px; font-size: 13px }
+    .seg button[aria-pressed=true] { border-color: hsl(var(--border)); background: hsl(var(--card)); color: hsl(var(--foreground)) }
+    .map .warnbox { fill: hsl(var(--warning-subtle)); stroke: hsl(var(--warning)); stroke-width: 1.5 }
+    .map .w { stroke: hsl(var(--warning)) }
+    .arrows .w { fill: hsl(var(--warning)) }
+    td.new { background: hsl(var(--success-subtle) / .55) }
+    .nw code { white-space: nowrap }
+    .yes { color: hsl(var(--warning)); font-weight: 700 }
+    .no { color: hsl(var(--muted-foreground)) }
+    .pin { color: hsl(var(--muted-foreground)); font-size: 12px }
+    .count { font: 650 14px/1.55 var(--mono) }
+    tr.group th { background: hsl(var(--muted) / .6); font: 600 12px var(--mono); letter-spacing: .08em; color: hsl(var(--muted-foreground)) }
+    .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0 }
+    .card h4 { margin: 0 0 8px; font: 600 12px/1.4 var(--mono); letter-spacing: .08em; color: hsl(var(--muted-foreground)) }
+    .card ul { margin: 0; padding-left: 1.1em; font-size: 14.5px; line-height: 1.5 }
+    .card li { max-width: none }
+    .after { font-size: 15px; margin: 10px 0 0; max-width: 86ch }
+    .after b { color: hsl(var(--success)) }
+    .milestones { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 10px }
+    .milestones li { margin: 0; max-width: none; border: 1px solid hsl(var(--border)); border-left: 3px solid hsl(var(--success)); border-radius: 8px; padding: 12px 16px; background: hsl(var(--card)) }
+    .milestones li b { font-size: 15px }
+    .milestones li p { margin: 6px 0 0; font-size: 14.5px }
+    .milestones .rel { font: 500 12.5px var(--mono); color: hsl(var(--muted-foreground)) }
+    .decisions .chk { border-left: 3px solid hsl(var(--warning)); padding-left: 12px; font-size: 14.5px; color: hsl(var(--foreground)) }
+    .decisions .chk b { color: hsl(var(--warning)) }
+    footer { border-top: 1px solid hsl(var(--border)); padding: 22px 0 40px; margin-top: 40px }
+    @media (max-width: 1000px) {
+      .keys, .problems { grid-template-columns: minmax(0, 1fr) }
+    }
+    @media (max-width: 940px) {
+      .wrap { padding-inline: 20px }
+      .layout { display: block; padding-top: 20px }
+      nav { position: static; display: flex; flex-wrap: wrap; margin-bottom: 24px; max-height: none }
+      nav a { padding: 4px 8px; font-size: 13px }
+      nav .meta, nav a span { display: none }
+      .refs { columns: 1 }
+      .two { grid-template-columns: minmax(0, 1fr) }
+    }
+    @page { margin: 14mm }
+    @media print {
+      :root { color-scheme: light; --foreground: 0 0% 10%; --background: 0 0% 100%; --card: 0 0% 100%; --muted: 0 0% 95%; --muted-foreground: 0 0% 30% }
+      header, nav, .skip, .seg, footer { display: none }
+      figure[hidden] { display: block !important }
+      pre { white-space: pre-wrap }
+      .layout { display: block; padding: 0 }
+      body { font-size: 10.5pt; print-color-adjust: exact; -webkit-print-color-adjust: exact }
+      section + section { margin-top: 22px; padding-top: 18px }
+      h2, h3 { break-after: avoid }
+      figure, .card, .tablewrap, .rules li, .decisions li, .milestones li, pre { break-inside: avoid }
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip" href="#summary">Skip to the content</a>
+  <svg class="arrows" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="g" d="M0 0 10 5 0 10z"/></marker>
+      <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="b" d="M0 0 10 5 0 10z"/></marker>
+      <marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="w" d="M0 0 10 5 0 10z"/></marker>
+      <marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="m" d="M0 0 10 5 0 10z"/></marker>
+    </defs>
+  </svg>
+
+  <header>
+    <div class="wrap row between">
+      <div class="row">
+        <a class="brand" href="#top">
+          <svg class="mark" viewBox="0 0 250 258" aria-hidden="true">
+<g transform="translate(0.000000,258.000000) scale(0.100000,-0.100000)" fill="#255F44" stroke="none">
+<path d="M1116 2399 c-77 -11 -191 -43 -268 -74 -60 -24 -214 -110 -222 -124&#xA;-3 -4 13 -29 35 -56 56 -70 84 -166 75 -256 l-6 -69 62 51 c131 106 282 160&#xA;453 162 119 1 196 -17 310 -72 378 -183 516 -645 303 -1013 -75 -130 -209&#xA;-247 -347 -303 -411 -167 -883 92 -967 531 -26 137 -12 298 36 410 11 25 20&#xA;47 20 49 0 1 -28 -9 -62 -23 -78 -33 -197 -36 -268 -8 -25 9 -51 18 -59 19&#xA;-36 5 -68 -252 -52 -410 84 -820 1016 -1271 1695 -819 329 219 518 623 476&#xA;1017 -48 450 -323 809 -723 944 -145 48 -340 66 -491 44z"></path>
+<path d="M285 2156 c-89 -41 -135 -115 -135 -213 1 -181 197 -290 350 -195&#xA;119 74 144 244 52 354 -35 41 -116 78 -172 78 -26 0 -66 -10 -95 -24z"></path>
+<path d="M1160 1601 c-83 -25 -156 -98 -190 -187 -72 -192 71 -396 279 -396&#xA;312 0 403 435 118 568 -54 25 -151 32 -207 15z"></path>
+</g>
+          </svg>
+          Felan AI
+        </a>
+        <span class="meta">/ Design proposals / System map and build plan</span>
+      </div>
+      <div class="row"><span class="tag">Draft 4 · for review</span><button type="button" id="print">Print / PDF</button></div>
+    </div>
+  </header>
+
+  <div class="wrap layout">
+    <nav aria-label="Contents">
+      <div class="meta">IN THIS DOCUMENT</div>
+      <a href="#summary" aria-current="location"><span>01</span>Summary</a>
+      <a href="#model"><span>02</span>Terms</a>
+      <a href="#places"><span>03</span>How clients connect</a>
+      <a href="#machines"><span>04</span>On each machine</a>
+      <a href="#connections"><span>05</span>Connection types</a>
+      <a href="#voice"><span>06</span>Where voice runs</a>
+      <div class="meta group">TODAY</div>
+      <a href="#today"><span>07</span>What exists today</a>
+      <div class="meta group">THE PLAN</div>
+      <a href="#decisions"><span>08</span>Decisions made</a>
+      <a href="#order"><span>09</span>Order of work</a>
+      <a href="#steps"><span>10</span>The steps</a>
+      <a href="#questions"><span>11</span>Open questions</a>
+      <a href="#risks"><span>12</span>Risks</a>
+      <a href="#selfhost"><span>13</span>Customer-run installs</a>
+      <div class="meta group">STEP 1 IN DETAIL</div>
+      <a href="#voice-detail"><span>14</span>Voice as a client</a>
+      <a href="#voice-why"><span>15</span>Why change</a>
+      <a href="#voice-architecture"><span>16</span>Layout</a>
+      <a href="#voice-lifecycle"><span>17</span>Start and stop</a>
+      <a href="#voice-protocols"><span>18</span>Two protocols</a>
+      <a href="#voice-versioning"><span>19</span>Versioning</a>
+      <a href="#voice-logins"><span>20</span>Logins and settings</a>
+      <a href="#voice-plan"><span>21</span>Parts of step 1</a>
+      <a href="#voice-decisions"><span>22</span>Open choices</a>
+      <a href="#voice-risks"><span>23</span>Risks of step 1</a>
+      <a href="#sources"><span>24</span>Sources</a>
+    </nav>
+
+    <main>
+      <section id="summary">
+        <p class="meta">Target, current state and build plan · 16 Dec 2026, revised 18 Dec 2026</p>
+        <h1>Felan system map and build plan</h1>
+        <p class="lead">Where sessions run, how every client connects to them, what exists today, and the order in which to build the rest. One page for all the repositories involved.</p>
+
+        <div class="keys">
+          <div class="card"><b>Sessions run on hosts</b><span>A host is one of your workstations or a team's cloud agent. Each host runs one session daemon.</span></div>
+          <div class="card"><b>You work from clients</b><span>TUI, web, desktop, mobile and voice all show the same sessions, wherever they run. A client names the host only when you need to know it.</span></div>
+          <div class="card"><b>Felan connects them</b><span>A client on the same machine as a daemon connects to it locally. From any other machine it connects through Felan.</span></div>
+        </div>
+
+        <div class="callout">
+          <p><b>Why two daemons?</b> The target has one kind of daemon, the session daemon, and it runs on the machine where the sessions run. The voice process stays running in the background, but it is a client.</p>
+          <p><b>Where does voice run?</b> Voice is a client, like the TUI. It runs on the device where you speak. It runs no sessions and holds no logins.</p>
+        </div>
+
+        <h3>How this page is organized</h3>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:24%"><col style="width:76%"></colgroup>
+            <thead><tr><th>Part</th><th>What it covers</th></tr></thead>
+            <tbody>
+              <tr><th><a href="#model">The target</a></th><td>Users, clients, hosts and sessions. How clients connect. What runs on each machine. Where voice runs.</td></tr>
+              <tr><th><a href="#today">Today</a></th><td>How much of the target exists in this repository, on the platform, in the Mac app and in the Rust port.</td></tr>
+              <tr><th><a href="#decisions">The plan</a></th><td>The seven decisions already made and the earlier ones that three of them replace, the order of work, the six steps, the open questions, the risks and a check against installs that a customer runs.</td></tr>
+              <tr><th><a href="#voice-detail">Step 1 in detail</a></th><td>Voice as its own client: layout, start and stop, protocols, versioning, settings, and the five parts to build.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="model">
+        <p class="meta">THE TARGET · 02</p>
+        <h2>Users, clients, hosts and sessions</h2>
+        <p class="sublead">You have one account. You use clients, which are apps such as the TUI or the web app. Every session runs on a host, which is one of your workstations or a team's cloud agent.</p>
+
+        <figure>
+          <svg class="map" viewBox="0 0 1160 512" role="img" aria-labelledby="f1-title f1-desc">
+            <title id="f1-title">You, your clients, your hosts and their sessions</title>
+            <desc id="f1-desc">You use five kinds of client. Every client shows four hosts: two workstations that you own and the cloud agents of two teams. Each host runs its own sessions.</desc>
+            <path class="line m" d="M580 84V118" marker-end="url(#am)"/>
+            <path class="line m" d="M580 232V278" marker-end="url(#am)"/>
+
+            <rect class="accent" x="480" y="20" width="200" height="64" rx="10"/>
+            <text x="580" y="48">You</text>
+            <text class="sub" x="580" y="68">one Felan account</text>
+            <text class="sub start" x="596" y="106">use</text>
+
+            <rect class="node" x="40" y="120" width="1080" height="112" rx="12"/>
+            <text class="label start" x="60" y="146">CLIENTS · THE APPS YOU USE</text>
+            <rect class="inner" x="60" y="160" width="192" height="56" rx="8"/>
+            <text x="156" y="184">TUI</text><text class="sub" x="156" y="202">terminal</text>
+            <rect class="inner" x="272" y="160" width="192" height="56" rx="8"/>
+            <text x="368" y="184">Web</text><text class="sub" x="368" y="202">browser</text>
+            <rect class="inner" x="484" y="160" width="192" height="56" rx="8"/>
+            <text x="580" y="184">Desktop</text><text class="sub" x="580" y="202">menu bar and window</text>
+            <rect class="inner" x="696" y="160" width="192" height="56" rx="8"/>
+            <text x="792" y="184">Mobile</text><text class="sub" x="792" y="202">phone</text>
+            <rect class="inner" x="908" y="160" width="192" height="56" rx="8"/>
+            <text x="1004" y="184">Voice</text><text class="sub" x="1004" y="202">any device with a mic</text>
+            <text class="sub start" x="596" y="260">every client shows your sessions, wherever they run</text>
+
+            <rect class="node" x="40" y="280" width="530" height="216" rx="12"/>
+            <text class="label start" x="60" y="306">YOUR WORKSTATIONS · YOU OWN THEM</text>
+            <rect class="node" x="590" y="280" width="530" height="216" rx="12"/>
+            <text class="label start" x="610" y="306">CLOUD AGENTS · A TEAM OWNS EACH</text>
+
+            <rect class="blk" x="56" y="322" width="241" height="158" rx="10"/>
+            <text x="176.5" y="346">MacBook</text><text class="sub" x="176.5" y="364">workstation · this machine</text>
+            <rect class="inner" x="68" y="378" width="217" height="26" rx="6"/>
+            <text class="mono start" x="80" y="395">auth-flow</text><text class="sub end tg" x="273" y="395">running</text>
+            <rect class="inner" x="68" y="410" width="217" height="26" rx="6"/>
+            <text class="mono start" x="80" y="427">billing-fix</text><text class="sub end tw" x="273" y="427">needs you</text>
+            <rect class="inner" x="68" y="442" width="217" height="26" rx="6"/>
+            <text class="mono start" x="80" y="459">docs-cleanup</text><text class="sub end" x="273" y="459">idle</text>
+
+            <rect class="blk dashed" x="313" y="322" width="241" height="158" rx="10"/>
+            <text x="433.5" y="346">Linux desktop</text><text class="sub" x="433.5" y="364">workstation · offline</text>
+            <rect class="inner" x="325" y="378" width="217" height="26" rx="6"/>
+            <text class="mono start" x="337" y="395">data-import</text><text class="sub end" x="530" y="395">idle</text>
+            <text class="sub" x="433.5" y="432">stays in the list, usable</text>
+            <text class="sub" x="433.5" y="449">again when it is back online</text>
+
+            <rect class="blk" x="606" y="322" width="241" height="158" rx="10"/>
+            <text x="726.5" y="346">Team A</text><text class="sub" x="726.5" y="364">cloud agent · 7 members</text>
+            <rect class="inner" x="618" y="378" width="217" height="26" rx="6"/>
+            <text class="mono start" x="630" y="395">release-notes</text><text class="sub end tg" x="823" y="395">running</text>
+            <rect class="inner" x="618" y="410" width="217" height="26" rx="6"/>
+            <text class="mono start" x="630" y="427">pr-review</text><text class="sub end" x="823" y="427">done</text>
+            <rect class="inner" x="618" y="442" width="217" height="26" rx="6"/>
+            <text class="mono start" x="630" y="459">nightly-qa</text><text class="sub end tg" x="823" y="459">running</text>
+
+            <rect class="blk" x="863" y="322" width="241" height="158" rx="10"/>
+            <text x="983.5" y="346">Team B</text><text class="sub" x="983.5" y="364">cloud agent · 3 members</text>
+            <rect class="inner" x="875" y="378" width="217" height="26" rx="6"/>
+            <text class="mono start" x="887" y="395">incident-412</text><text class="sub end tw" x="1080" y="395">needs you</text>
+            <rect class="inner" x="875" y="410" width="217" height="26" rx="6"/>
+            <text class="mono start" x="887" y="427">triage</text><text class="sub end" x="1080" y="427">idle</text>
+          </svg>
+          <figcaption>Figure 1. Where sessions run. The machine, team and session names are examples. A client shows these as one list of sessions and names the host only when you need it, for example when the host is offline.</figcaption>
+        </figure>
+
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:16%"><col><col style="width:18%"></colgroup>
+            <thead><tr><th>Word</th><th>Meaning</th><th>Owner</th></tr></thead>
+            <tbody>
+              <tr><th>User</th><td>A person with one Felan account.</td><td></td></tr>
+              <tr><th>Team</th><td>A group of users who share one cloud agent.</td><td>Its members</td></tr>
+              <tr><th>Host</th><td>A machine that runs sessions. It is either a workstation or a cloud agent, and it runs one session daemon.</td><td>A user or a team</td></tr>
+              <tr><th>Workstation</th><td>A host that is your own machine. Sessions use your files, your shell and your model logins.</td><td>One user</td></tr>
+              <tr><th>Cloud agent</th><td>A host that Felan runs for a team. Each session gets its own sandbox.</td><td>One team</td></tr>
+              <tr><th>Session</th><td>One conversation with an agent. It runs on one host and stays there.</td><td>The host's owner</td></tr>
+              <tr><th>Client</th><td>An app you use to see and steer sessions. It acts as you.</td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="places">
+        <p class="meta">THE TARGET · 03</p>
+        <h2>How clients connect to hosts</h2>
+        <p class="sublead">A client on the same machine as a daemon connects to it locally. A client on any other machine connects through the Felan cloud service.</p>
+
+        <figure>
+          <svg class="map" viewBox="0 0 1160 508" role="img" aria-labelledby="f2-title f2-desc">
+            <title id="f2-title">Clients, Felan and hosts</title>
+            <desc id="f2-desc">Clients are on the left, Felan is in the middle and hosts are on the right. A workstation appears on both sides. Its clients connect to its own session daemon over a local socket. All other connections pass through Felan.</desc>
+            <text class="label start" x="40" y="24">CLIENTS · THE APPS YOU USE</text>
+            <text class="label" x="580" y="24">FELAN · THE CLOUD SERVICE</text>
+            <text class="label end" x="1120" y="24">HOSTS · MACHINES THAT RUN SESSIONS</text>
+
+            <rect class="band" x="24" y="40" width="1112" height="136" rx="14"/>
+            <text class="label start" x="40" y="62">YOUR WORKSTATION · YOU USE CLIENTS ON IT, AND IT RUNS SESSIONS</text>
+
+            <path class="line g" d="M360 100H800" marker-start="url(#ag)" marker-end="url(#ag)"/>
+            <path class="line b" d="M360 140H410V236H460" marker-start="url(#ab)" marker-end="url(#ab)"/>
+            <path class="line b" d="M700 236H750V140H800" marker-start="url(#ab)" marker-end="url(#ab)"/>
+            <path class="line b" d="M360 284H460" marker-start="url(#ab)" marker-end="url(#ab)"/>
+            <path class="line b" d="M700 284H800" marker-start="url(#ab)" marker-end="url(#ab)"/>
+            <path class="line b" d="M360 368H460" marker-start="url(#ab)" marker-end="url(#ab)"/>
+            <path class="line b" d="M700 368H800" marker-start="url(#ab)" marker-end="url(#ab)"/>
+            <path class="line b" d="M360 452H460" marker-start="url(#ab)" marker-end="url(#ab)"/>
+            <path class="line b" d="M700 452H800" marker-start="url(#ab)" marker-end="url(#ab)"/>
+
+            <text class="mono tg" x="580" y="90">local connection · same machine</text>
+            <text class="sub" x="580" y="120">works offline, needs no account</text>
+            <text class="mono tb start" x="422" y="201">through Felan</text>
+
+            <rect class="node" x="40" y="76" width="320" height="84" rx="12"/>
+            <rect class="inner" x="50" y="88" width="92" height="60" rx="8"/>
+            <text x="96" y="114">TUI</text><text class="sub" x="96" y="132">terminal</text>
+            <rect class="inner" x="154" y="88" width="92" height="60" rx="8"/>
+            <text x="200" y="114">Desktop</text><text class="sub" x="200" y="132">menu bar</text>
+            <rect class="inner" x="258" y="88" width="92" height="60" rx="8"/>
+            <text x="304" y="114">Voice</text><text class="sub" x="304" y="132">speech</text>
+
+            <rect class="accent" x="800" y="76" width="320" height="84" rx="12"/>
+            <text x="960" y="114">Session daemon</text>
+            <text class="sub" x="960" y="134">runs the sessions on this machine</text>
+
+            <rect class="node" x="460" y="212" width="240" height="272" rx="12"/>
+            <text x="580" y="244">Felan</text>
+            <rect class="inner" x="476" y="264" width="208" height="40" rx="8"/>
+            <text class="t" x="580" y="289">Accounts and teams</text>
+            <rect class="inner" x="476" y="316" width="208" height="40" rx="8"/>
+            <text class="t" x="580" y="341">List of your hosts</text>
+            <rect class="inner" x="476" y="368" width="208" height="40" rx="8"/>
+            <text class="t" x="580" y="393">Message forwarding</text>
+            <rect class="inner" x="476" y="420" width="208" height="40" rx="8"/>
+            <text class="t" x="580" y="445">Stored shared sessions</text>
+
+            <rect class="node" x="40" y="252" width="320" height="64" rx="12"/>
+            <text x="200" y="280">Web app</text><text class="sub" x="200" y="298">any browser, on any machine</text>
+            <rect class="node" x="40" y="336" width="320" height="64" rx="12"/>
+            <text x="200" y="364">Mobile app</text><text class="sub" x="200" y="382">your phone · includes voice</text>
+            <rect class="node dashed" x="40" y="420" width="320" height="64" rx="12"/>
+            <text x="200" y="448">Other clients</text><text class="sub" x="200" y="466">Slack, Teams, REST API, editors, scripts</text>
+
+            <rect class="node" x="800" y="252" width="320" height="64" rx="12"/>
+            <text x="960" y="280">Your other workstation</text><text class="sub" x="960" y="298">its own session daemon · may be offline</text>
+            <rect class="node" x="800" y="336" width="320" height="64" rx="12"/>
+            <text x="960" y="364">Team A cloud agent</text><text class="sub" x="960" y="382">session daemon · one sandbox per session</text>
+            <rect class="node" x="800" y="420" width="320" height="64" rx="12"/>
+            <text x="960" y="448">Team B cloud agent</text><text class="sub" x="960" y="466">session daemon · one sandbox per session</text>
+          </svg>
+          <div class="legend">
+            <span><i class="lg"></i>Local connection: client and daemon on the same machine</span>
+            <span><i class="lb"></i>Through Felan: client and daemon on different machines</span>
+          </div>
+          <figcaption>Figure 2. The workstation appears on both sides because you use clients on it and it runs sessions. Its clients connect to its own daemon locally. They connect to every other host through Felan, and clients on other machines connect to this workstation the same way.</figcaption>
+        </figure>
+
+        <h3>Rules this design follows</h3>
+        <ol class="rules">
+          <li><b>A session runs on one host.</b> That host's daemon owns the session's state, files, tools and model logins. Nothing else does.</li>
+          <li><b>There is one kind of daemon.</b> A workstation and a cloud agent run the same session daemon with different settings. ADR 0025 already decided this.</li>
+          <li><b>Clients do not run sessions.</b> A client shows sessions and sends commands. Closing it stops nothing.</li>
+          <li><b>Every client shows the same sessions, and you do not manage hosts.</b> The list is a list of sessions. A client names the host in four cases: you start a session and it could run in more than one place, a session's host is offline, two sessions would otherwise look the same, and the settings page where you pair or remove a machine.</li>
+          <li><b>A client connects to one session at a time, wherever it runs.</b> The TUI opens a session. If the session runs on this machine the TUI uses the local socket. If it runs elsewhere the TUI connects through Felan. You do the same thing in both cases.</li>
+          <li><b>The commands are the same on both kinds of connection.</b> A client talks to the daemon on its own machine over a local socket, and to every other host through Felan. List, read, prompt, steer, answer and cancel behave the same either way.</li>
+          <li><b>Felan forwards messages, and the daemon decides what to allow.</b> Felan knows who you are, which hosts you may use and whether they are online. It forwards commands and events between your clients and those hosts. Each daemon still checks every command, and it accepts a few answers only at the machine itself.</li>
+          <li><b>The daemon opens the connection to Felan.</b> Felan never connects in to a host. Nothing on your workstation listens for connections from the internet.</li>
+          <li><b>Everything works in an install that a customer runs.</b> Each platform part ships in the install and needs no service that Felan runs. The install's admin can turn off voice and remote use of workstations. See <a href="#selfhost">Customer-run installs</a>.</li>
+        </ol>
+      </section>
+
+      <section id="machines">
+        <p class="meta">THE TARGET · 04</p>
+        <h2>What runs on each machine</h2>
+        <p class="sublead">Some machines only run the apps you use. Some only run sessions. A workstation does both.</p>
+
+        <figure>
+          <svg class="map" viewBox="0 0 1160 622" role="img" aria-labelledby="f3-title f3-desc">
+            <title id="f3-title">Components on a workstation, a phone or browser, and a cloud agent</title>
+            <desc id="f3-desc">A workstation runs clients and a session daemon. A phone or browser runs only clients. A cloud agent runs only a session daemon. Client libraries and connectors both connect to Felan. On a workstation the client library also connects locally to the session daemon.</desc>
+            <text class="label" x="266" y="22">WORKSTATION</text>
+            <text class="sub" x="266" y="42">you use clients here, and it runs sessions</text>
+            <text class="label" x="612" y="22">PHONE OR BROWSER</text>
+            <text class="sub" x="612" y="42">you use clients here</text>
+            <text class="label" x="958" y="22">CLOUD AGENT</text>
+            <text class="sub" x="958" y="42">it runs sessions</text>
+
+            <text class="label start" x="12" y="150">CLIENTS</text>
+            <text class="label start" x="12" y="331">FELAN</text>
+            <text class="label start" x="12" y="498">RUNS</text>
+            <text class="label start" x="12" y="514">SESSIONS</text>
+
+            <rect class="node" x="108" y="58" width="316" height="194" rx="12"/>
+            <rect class="node" x="454" y="58" width="316" height="194" rx="12"/>
+            <rect class="empty" x="800" y="58" width="316" height="194" rx="12"/>
+            <rect class="node" x="108" y="294" width="1008" height="64" rx="12"/>
+            <rect class="node" x="108" y="400" width="316" height="206" rx="12"/>
+            <rect class="empty" x="454" y="400" width="316" height="206" rx="12"/>
+            <rect class="node" x="800" y="400" width="316" height="206" rx="12"/>
+
+            <path class="line b" d="M266 240V294" marker-start="url(#ab)" marker-end="url(#ab)"/>
+            <path class="line b" d="M612 240V294" marker-start="url(#ab)" marker-end="url(#ab)"/>
+            <path class="line b" d="M364 358V414" marker-start="url(#ab)" marker-end="url(#ab)"/>
+            <path class="line b" d="M1056 358V414" marker-start="url(#ab)" marker-end="url(#ab)"/>
+            <path class="line g" d="M122 216H84V440H122" marker-start="url(#ag)" marker-end="url(#ag)"/>
+            <text class="mono tg start" x="12" y="276">local</text>
+            <text class="mono tb start" x="278" y="278">through Felan</text>
+            <text class="mono tb start" x="624" y="278">through Felan</text>
+
+            <rect class="inner" x="122" y="72" width="137" height="46" rx="8"/>
+            <text x="190.5" y="100">TUI</text>
+            <rect class="inner" x="273" y="72" width="137" height="46" rx="8"/>
+            <text x="341.5" y="100">Desktop app</text>
+            <rect class="accent" x="122" y="130" width="288" height="50" rx="8"/>
+            <text x="266" y="151">Voice</text><text class="sub" x="266" y="168">speech engine + mic and speaker</text>
+            <rect class="blk" x="122" y="192" width="288" height="48" rx="8"/>
+            <text x="266" y="212">Client library</text><text class="sub" x="266" y="229">sign-in · sessions · connections</text>
+
+            <rect class="inner" x="468" y="72" width="137" height="46" rx="8"/>
+            <text x="536.5" y="100">Web app</text>
+            <rect class="inner" x="619" y="72" width="137" height="46" rx="8"/>
+            <text x="687.5" y="100">Mobile app</text>
+            <rect class="accent" x="468" y="130" width="288" height="50" rx="8"/>
+            <text x="612" y="151">Voice</text><text class="sub" x="612" y="168">speech engine + mic and speaker</text>
+            <rect class="blk" x="468" y="192" width="288" height="48" rx="8"/>
+            <text x="612" y="212">Client library</text><text class="sub" x="612" y="229">sign-in · sessions · connections</text>
+
+            <text class="quiet" x="958" y="142">Nothing runs here</text>
+            <text class="sub" x="958" y="162">a cloud agent has no clients,</text>
+            <text class="sub" x="958" y="179">nobody uses it directly</text>
+
+            <rect class="inner" x="120" y="306" width="236" height="40" rx="8"/>
+            <text class="t" x="238" y="331">Accounts and teams</text>
+            <rect class="inner" x="368" y="306" width="236" height="40" rx="8"/>
+            <text class="t" x="486" y="331">List of your hosts</text>
+            <rect class="inner" x="616" y="306" width="236" height="40" rx="8"/>
+            <text class="t" x="734" y="331">Message forwarding</text>
+            <rect class="inner" x="864" y="306" width="236" height="40" rx="8"/>
+            <text class="t" x="982" y="331">Stored shared sessions</text>
+
+            <rect class="blk" x="122" y="414" width="184" height="52" rx="8"/>
+            <text x="214" y="436">Session daemon</text><text class="sub" x="214" y="453">owns the sessions</text>
+            <rect class="inner" x="318" y="414" width="92" height="52" rx="8"/>
+            <text class="t" x="364" y="436">Connector</text><text class="sub" x="364" y="453">to Felan</text>
+            <rect class="inner" x="122" y="478" width="137" height="52" rx="8"/>
+            <text class="t" x="190.5" y="500">Agent runtime</text><text class="sub" x="190.5" y="517">agent + extensions</text>
+            <rect class="inner" x="273" y="478" width="137" height="52" rx="8"/>
+            <text class="t" x="341.5" y="500">Model logins</text><text class="sub" x="341.5" y="517">yours</text>
+            <rect class="inner" x="122" y="542" width="288" height="52" rx="8"/>
+            <text class="t" x="266" y="564">Files and tools</text><text class="sub" x="266" y="581">your disk, shell and browser</text>
+
+            <text class="quiet" x="612" y="490">Nothing runs here</text>
+            <text class="sub" x="612" y="510">a phone or browser has no daemon,</text>
+            <text class="sub" x="612" y="527">so it runs no sessions</text>
+
+            <rect class="blk" x="814" y="414" width="184" height="52" rx="8"/>
+            <text x="906" y="436">Session daemon</text><text class="sub" x="906" y="453">owns the sessions</text>
+            <rect class="inner" x="1010" y="414" width="92" height="52" rx="8"/>
+            <text class="t" x="1056" y="436">Connector</text><text class="sub" x="1056" y="453">to Felan</text>
+            <rect class="inner" x="814" y="478" width="137" height="52" rx="8"/>
+            <text class="t" x="882.5" y="500">Agent runtime</text><text class="sub" x="882.5" y="517">agent + extensions</text>
+            <rect class="inner" x="965" y="478" width="137" height="52" rx="8"/>
+            <text class="t" x="1033.5" y="500">Model logins</text><text class="sub" x="1033.5" y="517">the team's</text>
+            <rect class="inner" x="814" y="542" width="288" height="52" rx="8"/>
+            <text class="t" x="958" y="564">Files and tools</text><text class="sub" x="958" y="581">one sandbox per session</text>
+          </svg>
+          <div class="legend">
+            <span><i class="lg"></i>Local connection, same machine</span>
+            <span><i class="lb"></i>Through Felan</span>
+          </div>
+          <figcaption>Figure 3. A workstation runs clients and a daemon, so its clients connect both locally and through Felan. A phone or browser runs only clients. A cloud agent runs only a daemon. Voice is highlighted because it always runs with the clients. A dashed box is an empty slot, not a component.</figcaption>
+        </figure>
+
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:20%"><col style="width:20%"><col style="width:34%"><col style="width:26%"></colgroup>
+            <thead><tr><th>Component</th><th>Runs on</th><th>Code today</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><th>Session daemon</th><td>Every host</td><td><code>apps/daemon</code></td><td><span class="st ok">Built</span></td></tr>
+              <tr><th>Agent runtime</th><td>Every host, inside the daemon</td><td><code>packages/agent-core</code>, <code>packages/ext-*</code></td><td><span class="st ok">Built</span></td></tr>
+              <tr><th>Model logins and host settings</th><td>Every host</td><td><code>apps/felan/src/providers</code> on a workstation. The cloud supplies its own provider package.</td><td><span class="st ok">Built</span></td></tr>
+              <tr><th>Connector</th><td>Every host, inside the daemon</td><td><code>apps/daemon/src/remote</code></td><td><span class="st part">Partly</span> Shared sessions only</td></tr>
+              <tr><th>Voice call setup</th><td>A host that holds a login</td><td><code>host.voice.*</code> in <code>apps/felan/src/providers/host-voice.ts</code></td><td><span class="st ok">Built</span> On workstations</td></tr>
+              <tr><th>Client library</th><td>Every client</td><td><code>apps/felan/src/client</code></td><td><span class="st part">Partly</span> Local connections only, not a shared package</td></tr>
+              <tr><th>TUI, ACP, headless</th><td>Workstation</td><td><code>apps/felan</code></td><td><span class="st ok">Built</span></td></tr>
+              <tr><th>Voice</th><td>Any device with a mic</td><td><code>apps/felan/src/voice</code>, <code>packages/voice</code></td><td><span class="st part">Partly</span> Workstation, local sessions only</td></tr>
+              <tr><th>Desktop app</th><td>Workstation</td><td>The <code>felan-mac</code> repository: a macOS menu bar app with its own Swift code for the daemon socket and the voice control socket. A panel for Omarchy on Linux is in another repository, which was not read for this page.</td><td><span class="st part">Partly</span> Local sessions and voice. No sessions from other hosts.</td></tr>
+              <tr><th>Web app</th><td>Browser</td><td>Felan platform, in another repository</td><td><span class="st ok">Built</span> One team at a time</td></tr>
+              <tr><th>Mobile app</th><td>Phone</td><td>The web app, installed on the phone. The platform has an active design for its phone layout and already sends push notifications.</td><td><span class="st part">Partly</span> No voice, shared sessions only</td></tr>
+              <tr><th>Accounts, host list, message forwarding, stored shared sessions</th><td>Felan</td><td>Felan platform, in another repository</td><td><span class="st part">Partly</span> See <a href="#today">What exists today</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="connections">
+        <p class="meta">THE TARGET · 05</p>
+        <h2>The six kinds of connection</h2>
+        <p class="sublead">The first two carry the same commands. One is local and the other goes through Felan.</p>
+
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:20%"><col style="width:24%"><col style="width:28%"><col style="width:28%"></colgroup>
+            <thead><tr><th>Connection</th><th>Between</th><th>Carries</th><th>Today</th></tr></thead>
+            <tbody>
+              <tr><th>Session protocol, local</th><td>A client and the daemon on the same machine</td><td>Every session command and event</td><td><span class="st ok">Built</span> Unix socket or named pipe, <code>packages/session-protocol</code></td></tr>
+              <tr><th>Session protocol, through Felan</th><td>A client and a host on another machine</td><td>The same commands and events</td><td><span class="st none">Not built</span> The web reads stored rows instead</td></tr>
+              <tr><th>Daemon to Felan</th><td>A host's connector and Felan</td><td>Pairing, online status, forwarded commands and events, stored shared sessions</td><td><span class="st part">Partly</span> Stored shared sessions and queued commands</td></tr>
+              <tr><th>Felan API</th><td>A client and Felan</td><td>Sign-in, your teams, your host list, team settings</td><td><span class="st part">Partly</span> REST per team, no list of all your hosts</td></tr>
+              <tr><th>Voice audio</th><td>The device and the model provider</td><td>Microphone and speaker audio over WebRTC</td><td><span class="st ok">Built</span></td></tr>
+              <tr><th>Voice control</th><td>Voice and its front ends on the same device</td><td>Start, stop, status and captions for the TUI panel or a menu bar</td><td><span class="st ok">Built</span> Inside <code>@felan-ai/felan</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Voice control stays on one device. It lets several front ends, such as the TUI panel and a menu bar, show and steer the one voice client that runs there. Step 1 gives it its own package, the voice protocol.</p>
+      </section>
+
+      <section id="voice">
+        <p class="meta">THE TARGET · 06</p>
+        <h2>Where voice runs</h2>
+        <p class="sublead">Voice is a client that listens and speaks where other clients draw a screen. It belongs on the device where you speak, because the microphone and speaker are there.</p>
+
+        <figure>
+          <svg class="map" viewBox="0 0 1160 364" role="img" aria-labelledby="f4-title f4-desc">
+            <title id="f4-title">What a voice client connects to</title>
+            <desc id="f4-desc">The voice client has three parts on the device: audio, the speech engine and the client library. Audio goes directly to the model provider. The speech engine asks a daemon that holds a model login to set up the call. The client library connects to every host.</desc>
+            <text class="label start" x="40" y="26">ON THE DEVICE WHERE YOU SPEAK</text>
+            <text class="label end" x="1120" y="26">OTHER MACHINES</text>
+
+            <rect class="accent" x="40" y="40" width="420" height="304" rx="12"/>
+            <path class="line m dashed" d="M440 136H760" marker-start="url(#am)" marker-end="url(#am)"/>
+            <path class="line m" d="M440 212H760" marker-end="url(#am)"/>
+            <path class="line b" d="M440 288H760" marker-start="url(#ab)" marker-end="url(#ab)"/>
+            <text class="mono quiet" x="600" y="126">audio, direct over WebRTC</text>
+            <text class="mono quiet" x="600" y="202">call setup</text>
+            <text class="sub" x="600" y="232">the login stays in the daemon</text>
+            <text class="mono tb" x="600" y="278">session commands and events</text>
+
+            <text x="250" y="68">Voice</text>
+            <text class="sub" x="250" y="86">a client, like the TUI</text>
+            <rect class="blk" x="60" y="104" width="380" height="64" rx="8"/>
+            <text x="250" y="131">Audio</text><text class="sub" x="250" y="150">mic, speaker, hotkey, captions</text>
+            <rect class="blk" x="60" y="180" width="380" height="64" rx="8"/>
+            <text x="250" y="207">Speech engine</text><text class="sub" x="250" y="226">turns what you say into session commands</text>
+            <rect class="blk" x="60" y="256" width="380" height="64" rx="8"/>
+            <text x="250" y="283">Client library</text><text class="sub" x="250" y="302">the same sessions every client shows</text>
+
+            <rect class="node" x="760" y="104" width="360" height="64" rx="12"/>
+            <text x="940" y="131">Model provider</text><text class="sub" x="940" y="150">OpenAI realtime voice</text>
+            <rect class="node" x="760" y="180" width="360" height="64" rx="12"/>
+            <text x="940" y="207">A daemon with a model login</text><text class="sub" x="940" y="226">today on this workstation, later Felan as well</text>
+            <rect class="node" x="760" y="256" width="360" height="64" rx="12"/>
+            <text x="940" y="283">All your hosts</text><text class="sub" x="940" y="302">local on this machine, through Felan otherwise</text>
+          </svg>
+          <div class="legend">
+            <span><i class="ld"></i>Audio</span>
+            <span><i class="lm"></i>Call setup</span>
+            <span><i class="lb"></i>Session commands and events</span>
+          </div>
+          <figcaption>Figure 4. The parts are the same on a Mac and on a phone. A phone connects to every host through Felan, and decision D5 covers whose login opens the call.</figcaption>
+        </figure>
+
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:24%"><col style="width:36%"><col style="width:40%"></colgroup>
+            <thead><tr><th>Voice needs</th><th>It comes from</th><th>On a phone</th></tr></thead>
+            <tbody>
+              <tr><th>A mic and a speaker</th><td>The device</td><td>The same</td></tr>
+              <tr><th>The speech engine</th><td>The voice client itself</td><td>The same engine, built for that platform (D4)</td></tr>
+              <tr><th>Your sessions</th><td>The client library, locally and through Felan</td><td>The client library, through Felan</td></tr>
+              <tr><th>A login to open the call</th><td>The session daemon on this workstation</td><td>Felan, or one of your workstations through Felan (D5)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Why voice is a separate process on a workstation</h3>
+        <p>The hotkey and the spoken conversation should outlive any one terminal window. That is the only reason voice runs in the background on a workstation. It is a packaging choice, and it does not make voice a server. On a phone, voice is part of the mobile app. On a Mac, the desktop app can hold it later (D6).</p>
+
+        <h3>Felan does not need a voice server</h3>
+        <p>Every client can connect to every host, so the speech engine runs inside each client. Felan runs no speech engine. The only voice work on Felan is call setup for devices away from your desk (D5).</p>
+      </section>
+
+      <section id="today">
+        <p class="meta">TODAY · 07</p>
+        <h2>What exists today</h2>
+        <p class="sublead">The daemon and local connections exist. Connecting through Felan exists in a different form, and only the web app uses it.</p>
+        <h3>Compared with the target</h3>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:20%"><col style="width:42%"><col style="width:38%"></colgroup>
+            <thead><tr><th>Part of the design</th><th>Today</th><th>Gap to the target</th></tr></thead>
+            <tbody>
+              <tr><th>One daemon per host</th><td>Built on workstations. The same daemon also runs headless as a team host with a team API key.</td><td>None for the daemon. A cloud agent has one virtual machine per team that runs the daemon, and one per root session where that session's tools run. The team machine pauses after 15 minutes without activity, and a submitted command starts it again.</td></tr>
+              <tr><th>Local connection</th><td>Built. TUI, ACP, headless, voice and the status bar use it.</td><td>None.</td></tr>
+              <tr><th>Connecting through Felan</th><td>The connector uploads shared sessions as stored rows and claims queued commands. Live text is best effort with no replay.</td><td>It is a different API from the session protocol. The repository holds a sketch in which Felan forwards session protocol messages. Nobody adopted or built it.</td></tr>
+              <tr><th>Using your own workstation from another device</th><td>Only sessions you share with <code>/remote on</code> or <code>/remote share all</code> reach Felan.</td><td>The target lets the owner use every session without Felan storing it (D2).</td></tr>
+              <tr><th>One list of sessions</th><td>Pairing binds a machine to a team, a user and an installation. The web composer picks "cloud or machine" for a new session. The dashboard and the REST API show one team at a time.</td><td>No single list of sessions across your workstations and teams (D1).</td></tr>
+              <tr><th>Workstation clients using other hosts</th><td>Not built. <code>localConnector</code> is the only transport in <code>apps/felan/src/client/transport.ts</code>.</td><td>The client library needs a second way to connect, through Felan (D3).</td></tr>
+              <tr><th>Mobile</th><td>The web app can be installed on a phone and sends push notifications.</td><td>Voice, and sessions you have not shared.</td></tr>
+              <tr><th>Voice</th><td>Runs on a workstation inside <code>@felan-ai/felan</code> and sees that machine's sessions.</td><td>Its own package, sessions from other hosts, and later other devices.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>What the code says</h3>
+        <p>These findings come from reading both repositories. They decide what is cheap to build and what is not.</p>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:44%"><col style="width:56%"></colgroup>
+            <thead><tr><th>Finding</th><th>What it means for the plan</th></tr></thead>
+            <tbody>
+              <tr><td>The cloud agent starts this repository's daemon with <code>runDaemonProcess</code>, as one team host per team.</td><td>There is one daemon to change. Cloud agents get new daemon features when the platform updates its pinned version.</td></tr>
+              <tr><td>Every cloud session is created through the platform, and the connector always stores sessions created that way (<code>apps/daemon/src/remote/sharing.ts:14</code>). The platform's checks on team roles and model permissions, and its audit log, run on that stored command path.</td><td>Clients can already read every cloud session from stored rows. Forwarding adds less for cloud agents than for workstations, and it would bypass those checks (Q8).</td></tr>
+              <tr><td>Voice call setup accepts one provider, a ChatGPT login, and calls it from the workstation's daemon (<code>apps/felan/src/providers/host-voice.ts</code>). The provider's public API documents the same exchange with an API key. No Felan code uses it.</td><td>D5 needs a second provider path before the platform can set up a call. Try it before step 5 depends on it.</td></tr>
+              <tr><td>The client's state logic imports only the session protocol (<code>apps/felan/src/client/reducer.ts</code>). Session IDs are random UUIDs (<code>apps/daemon/src/daemon/executions.ts:148</code>).</td><td>The state logic can move to a browser package unchanged. A session needs its host for routing, not to be unique.</td></tr>
+              <tr><td>In the daemon, message handling takes no socket. Only the connection object holds one, and the fan-out writes to an interface (<code>apps/daemon/src/daemon/server.ts</code>, <code>fanout.ts</code>).</td><td>Accepting a client that is not on a local socket is a contained change.</td></tr>
+              <tr><td>The connector only uploads rows and claims queued commands (<code>apps/daemon/src/remote</code>). Nothing carries protocol messages in both directions.</td><td>Forwarding is a new connection, built next to the existing upload path.</td></tr>
+              <tr><td>The platform's web hosting ends each request after a short time. The platform runs no service that holds long-lived connections.</td><td>Forwarding needs a new place to run. This is the main new piece of infrastructure (Q1).</td></tr>
+              <tr><td>On the platform, a workstation record requires a team. Its sessions are already readable by the owner only.</td><td>D1 is a data migration. The access rule for D2 already exists.</td></tr>
+              <tr><td>Only browsers can sign in as a user. The REST API accepts team keys and leaves out sessions on personal machines.</td><td>The TUI, voice and a desktop app need a way to act as the user before they can show sessions from other hosts (Q2).</td></tr>
+              <tr><td>The web app is installable on a phone and already sends push notifications. It has no voice or WebRTC code.</td><td>Mobile can start as the web app. Voice on a phone is new work in the web app.</td></tr>
+              <tr><td>The session protocol is additive within version 1 (ADR 0046). A client and a daemon from different releases can attach.</td><td>Remote clients on other releases need tests, not a redesign.</td></tr>
+              <tr><td>The protocol has no host identifier. <code>SessionClient</code> (734 lines) mixes protocol logic with starting a local daemon.</td><td>Step 3 adds a host identity to the hello reply and splits the client before it can be shared.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Other code this plan touches</h3>
+        <p>The first version of this plan covered two repositories. Two more hold clients and a second implementation of the daemon. The Mac app changes what the steps cost. The Rust port did, until D7 froze it.</p>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:18%"><col style="width:44%"><col style="width:38%"></colgroup>
+            <thead><tr><th>Where</th><th>What it is today</th><th>What it means for the plan</th></tr></thead>
+            <tbody>
+              <tr><th>Mac app<br><code>felan-mac</code></th><td>A macOS menu bar app in Swift, first committed on 15 Dec 2026. It lists local sessions and controls voice. It has its own code for the daemon's local socket and for voice control protocol 1. It starts voice with <code>felan voice --background</code>, and it reports focus for as long as it is connected, so the talk key works in every app while it runs.</td><td>The desktop client exists, so step 6 is smaller than first written. Step 1 changes the voice handshake and the start command, and both would break this app unless they stay compatible. It is the second maintained implementation of both protocols, next to TypeScript. The Rust port is a third, and it is frozen (D7).</td></tr>
+              <tr><th>Rust port<br>branch <code>feat/rust-port</code></th><td>A port of the daemon, the session client, the TUI, the connector and all of voice. Voice is five crates: protocol, engine, sessions, media and runtime. Its aim was to replace the local agent first and the cloud daemon later. It followed <code>main</code> through periodic syncs until 18 Dec 2026. It is frozen at <code>d84fc7b9</code> (D7). It has no cloud providers, does not run on Windows and has no published release.</td><td>Every step in this repository is built in TypeScript only (D7). The five voice crates already draw the boundaries that step 1 proposes for TypeScript, so step 1 should use the same ones. Three things move from the port to <code>main</code>: the fixes for the 20 defects it found in the TypeScript code, the session protocol JSON Schema with its recorded cases, and the performance comparison tooling.</td></tr>
+              <tr><th>Platform designs</th><td>The platform's shared daemon design recorded three decisions as confirmed: a personal machine belongs to one team, remote clients read a stored copy and never attach to the daemon, and sharing is an explicit choice per session. Its web app design has every screen read a local copy that stored rows keep current. That design is partly built.</td><td>D1, D2 and D3 replace the first two, which was confirmed on 17 Dec 2026. They need superseding records on the platform. The web app keeps its stored copy, so step 4 adds forwarding next to it and does not replace it.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="decisions">
+        <p class="meta">THE PLAN · 08</p>
+        <h2>Decisions made</h2>
+        <p class="sublead">D1 to D6 were accepted on 16 Dec 2026. D1 to D3 shape the whole product. D4 to D6 only affect voice. On 17 Dec 2026, D1 to D3 were confirmed in the knowledge that they replace earlier platform decisions. D7 was accepted on 18 Dec 2026. It was Q7, and it settles which codebase every step is built in.</p>
+        <div class="callout">
+          <p><b>D1, D2 and D3 replace earlier platform decisions.</b> The platform's shared daemon design recorded the opposite choices as confirmed. Those choices were made in a different context: one team per machine, the web app as the only remote client, and no voice or desktop client. Each decision below says what it replaces and what the earlier reason was, so the new decision records can answer it.</p>
+        </div>
+        <div class="callout warn">
+          <p><b>D5 still needs a trial.</b> It depends on a provider path that Felan does not have yet.</p>
+        </div>
+
+        <ul class="decisions">
+          <li>
+            <h3><span>D1</span>Who owns a workstation</h3>
+            <p><span class="rec">ACCEPTED</span>A workstation belongs to you. A team comes in only when you share a session with it.</p>
+            <p class="alt">Not chosen: keep today's pairing, which binds a machine to one team. The workstation then appears under that team only, and a second team needs a second pairing.</p>
+            <p class="chk"><b>Replaces a platform decision. Confirmed on 17 Dec 2026.</b> The platform's design says a personal machine belongs to one team, and it rejected user-owned sessions with no team. Its reason was that sessions, storage, retention and API keys are keyed by team. D1 keeps that for stored sessions, because a session gets a team when you share it. Two things do change. The pairing and the machine credential name one team today. And one workstation could share different sessions with different teams, which the earlier design rejected for its first version. In an install that a customer runs, pairing and connecting also require current membership of the install's team (<a href="#selfhost">Customer-run installs</a>).</p>
+          </li>
+          <li>
+            <h3><span>D2</span>Is using your own workstation remotely separate from sharing it?</h3>
+            <p><span class="rec">ACCEPTED</span>Yes. After pairing, you can use every session on your workstation from your other clients. Felan forwards the traffic and stores nothing. Sharing a session with a team stays a choice per session and keeps the stored copy.</p>
+            <p class="alt">Not chosen: keep one switch. Your phone then sees only the sessions you shared, and every shared session is stored on Felan.</p>
+            <p class="chk"><b>Extends a platform decision. Confirmed on 17 Dec 2026.</b> The platform's design made sharing an explicit choice per session and listed sharing personal sessions with teammates as out of scope. D2 keeps both. It adds a second kind of access, the owner's own, which the earlier design did not consider.</p>
+          </li>
+          <li>
+            <h3><span>D3</span>Should clients on other machines use the session protocol too?</h3>
+            <p><span class="rec">ACCEPTED</span>Yes. Felan forwards session protocol messages between a client and a daemon, and the client library gains a second way to connect. Keep the stored rows for shared sessions and for hosts that are offline.</p>
+            <p class="alt">Not chosen: keep two APIs, the session protocol locally and stored rows remotely. Every client feature then needs two implementations, and the TUI, desktop app and voice cannot use other hosts without a second client.</p>
+            <p class="chk"><b>Replaces a platform decision. Confirmed on 17 Dec 2026.</b> The platform's design says remote clients never attach to the daemon. They read the stored copy and send commands as stored rows. Its reason was that a stored row is the acknowledgement and the source for replay. With forwarding, the daemon's own store does that job, as it does for local clients, so the host has to be online. The stored path also carries the platform's checks on each command and its audit log. A forwarded connection passes neither. That is acceptable when an owner uses their own workstation. For a team's cloud agent it is an open question (Q8).</p>
+          </li>
+          <li>
+            <h3><span>D4</span>Where the speech engine runs on a phone or in a browser</h3>
+            <p><span class="rec">ACCEPTED</span>Inside the client, as on a workstation. The engine only needs audio and the client library, and both exist on every device.</p>
+            <p class="alt">Not chosen: host the engine on Felan and make the phone an audio device. That adds a stateful service and puts a network hop between your voice and the decision to stop the speaker.</p>
+          </li>
+          <li>
+            <h3><span>D5</span>Whose login opens a call away from your desk</h3>
+            <p><span class="rec">ACCEPTED</span>Felan offers call setup with a team key or a plan. At your desk the workstation's own login stays the default.</p>
+            <p class="alt">Not chosen: send call setup through Felan to one of your workstations. It costs nothing extra and works only while that workstation is online.</p>
+            <p class="chk"><b>Depends on code that does not exist.</b> Call setup today accepts one provider, a ChatGPT login, and runs on the workstation's daemon. The provider's public API documents the same offer and answer exchange with an API key, for the same model family. Felan has no code for that path, and nobody has tried whether the delegation mode Felan uses works with an API key. The option not chosen is the only one that works with today's code, once step 3 exists. Try the API key path before step 5 depends on it. An install that a customer runs can use only the team key option, pointed at the provider that customer approved.</p>
+          </li>
+          <li>
+            <h3><span>D6</span>Voice and the desktop app on a workstation</h3>
+            <p><span class="rec">ACCEPTED</span>Ship voice as its own background client first. Build it so the desktop app can hold it later, which leaves one Felan app running in the menu bar.</p>
+            <p class="alt">Not chosen: keep two background processes for good. Each one then needs its own start, stop and update handling.</p>
+          </li>
+          <li>
+            <h3><span>D7</span>Which codebase gets the daemon and client work</h3>
+            <p><span class="rec">ACCEPTED</span>TypeScript, for every step. The Rust port is frozen at <code>d84fc7b9</code> on <code>feat/rust-port</code>. It no longer syncs with <code>main</code>, and no step of this plan is ported to it. Three things move from the port to <code>main</code>: the fixes for the 20 defects it found in the TypeScript code, the session protocol JSON Schema with its recorded cases, and the performance comparison tooling. A separate time-boxed effort cuts the TypeScript daemon's startup time and idle memory, guided by profiles.</p>
+            <p class="alt">Not chosen: build step 1 in TypeScript, let the Rust port follow, and decide step 3 when it starts. That was the recommendation while this was Q7. Every step is then built twice for as long as both builds ship, and step 3 is the largest step. The Rust build cannot replace the TypeScript one during the first customer-run install: the cloud agent and the web app use the TypeScript packages, and the port has no cloud providers, does not run on Windows and has no published release.</p>
+            <p class="chk"><b>Was Q7. Accepted on 18 Dec 2026.</b> The port matches the TypeScript build in its recorded comparisons on macOS. Its ledger lists 183 defects of its own in 16 days, all found by those comparisons, and no provider has run against a real account yet. The two daemon load incidents seen on a real workstation were fixed by caching in the TypeScript daemon (<code>b644dff8</code>, <code>b8d5446e</code>). Reopen the port on a measured case where the daemon limits cost, such as sessions per cloud host or a customer that asks for a smaller footprint, or if the dependency on Pi becomes a liability. A restart begins with a week of daily use of the trial build against real providers.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section id="order">
+        <p class="meta">THE PLAN · 09</p>
+        <h2>Order of work</h2>
+        <p class="sublead">Columns are steps, in order. Rows show where the work happens. Step 1 runs alongside steps 2 and 3 because it needs nothing from the platform.</p>
+
+        <figure>
+          <svg class="map" viewBox="0 0 1160 452" role="img" aria-labelledby="p1-title p1-desc">
+            <title id="p1-title">Steps by repository</title>
+            <desc id="p1-desc">Step 1, voice as its own client, happens in the felan repository alongside steps 2 and 3. Step 2 is sign-in and one session list. Step 3 is message forwarding. Step 4 is every client opening every session. Step 5 is voice on phone and browser. Steps 2 to 5 have work in both repositories.</desc>
+
+            <text class="label" x="260" y="22">STEP 2</text>
+            <text class="t" x="260" y="42">Sign-in and one session list</text>
+            <text class="label" x="516" y="22">STEP 3</text>
+            <text class="t" x="516" y="42">Message forwarding</text>
+            <text class="label" x="772" y="22">STEP 4</text>
+            <text class="t" x="772" y="42">Every client, every session</text>
+            <text class="label" x="1028" y="22">STEP 5</text>
+            <text class="t" x="1028" y="42">Voice on phone and browser</text>
+
+            <text class="label start" x="12" y="94">FELAN</text>
+            <text class="label start" x="12" y="110">VOICE</text>
+            <text class="label start" x="12" y="194">FELAN</text>
+            <text class="label start" x="12" y="210">DAEMON, TUI</text>
+            <text class="label start" x="12" y="302">FELAN</text>
+            <text class="label start" x="12" y="318">PLATFORM</text>
+            <text class="label start" x="12" y="398">AFTER</text>
+            <text class="label start" x="12" y="414">THIS STEP</text>
+
+            <rect class="accent" x="140" y="60" width="496" height="76" rx="10"/>
+            <text x="388" y="88">Step 1 · Voice as its own client</text>
+            <text class="sub" x="388" y="108">own package and version · sessions named by host</text>
+            <text class="sub" x="388" y="124">runs alongside steps 2 and 3</text>
+            <rect class="node" x="652" y="60" width="240" height="76" rx="10"/>
+            <text class="t" x="772" y="92">Voice opens any session</text>
+            <text class="sub" x="772" y="112">through the session client library</text>
+            <rect class="node" x="908" y="60" width="240" height="76" rx="10"/>
+            <text class="t" x="1028" y="92">Speech engine for browsers</text>
+            <text class="sub" x="1028" y="112">published as a package</text>
+
+            <rect class="node" x="140" y="152" width="240" height="92" rx="10"/>
+            <text class="t" x="260" y="184">Pair without a team</text>
+            <text class="sub" x="260" y="206">the TUI signs in as you</text>
+            <rect class="node" x="396" y="152" width="240" height="92" rx="10"/>
+            <text class="t" x="516" y="182">Forwarded connections</text>
+            <text class="sub" x="516" y="204">daemon accepts remote clients</text>
+            <text class="sub" x="516" y="221">shared session client library</text>
+            <rect class="node" x="652" y="152" width="240" height="92" rx="10"/>
+            <text class="t" x="772" y="184">TUI opens any session</text>
+            <text class="sub" x="772" y="206">on any host you have access to</text>
+
+            <rect class="node" x="140" y="260" width="240" height="92" rx="10"/>
+            <text class="t" x="260" y="290">Workstations belong to users</text>
+            <text class="sub" x="260" y="312">host list API</text>
+            <text class="sub" x="260" y="329">sign-in for clients outside the browser</text>
+            <rect class="node" x="396" y="260" width="240" height="92" rx="10"/>
+            <text class="t" x="516" y="290">Forwarding service</text>
+            <text class="sub" x="516" y="312">checks access, stores nothing</text>
+            <text class="sub" x="516" y="329">workstations first (Q8)</text>
+            <rect class="node" x="652" y="260" width="240" height="92" rx="10"/>
+            <text class="t" x="772" y="290">Web app adds forwarding</text>
+            <text class="sub" x="772" y="312">one session list across teams</text>
+            <text class="sub" x="772" y="329">its stored copy stays</text>
+            <rect class="node" x="908" y="260" width="240" height="92" rx="10"/>
+            <text class="t" x="1028" y="290">Voice in the web app</text>
+            <text class="sub" x="1028" y="312">call setup with a team key or plan</text>
+            <text class="sub" x="1028" y="329">works in a phone browser</text>
+
+            <path class="line m" d="M140 370H1148" style="stroke-width:1"/>
+            <text class="sub tg" x="260" y="396">one list of your</text>
+            <text class="sub tg" x="260" y="413">shared sessions</text>
+            <text class="sub tg" x="516" y="396">use a workstation's sessions</text>
+            <text class="sub tg" x="516" y="413">from another machine</text>
+            <text class="sub tg" x="772" y="396">web app, TUI and voice</text>
+            <text class="sub tg" x="772" y="413">show the same sessions</text>
+            <text class="sub tg" x="1028" y="396">talk to your sessions</text>
+            <text class="sub tg" x="1028" y="413">from your phone</text>
+          </svg>
+          <figcaption>Figure 1. Step 6, the desktop app, is not drawn. The Mac app already exists. Its voice part changes with step 1, and it can show sessions from other hosts after step 3. Work in the same column is built and released together, because the two repositories meet at a shared contract in that step.</figcaption>
+        </figure>
+
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:30%"><col style="width:14%"><col style="width:56%"></colgroup>
+            <thead><tr><th>Step</th><th>Size</th><th>Needs</th></tr></thead>
+            <tbody>
+              <tr><th>Before starting</th><td>Small</td><td>Nothing.</td></tr>
+              <tr><th>1. Voice as its own client</th><td>Medium</td><td>Nothing. Runs alongside steps 2 and 3. The Mac app follows it.</td></tr>
+              <tr><th>2. Sign-in and one session list</th><td>Medium</td><td>The D1 decision record. Q2 and Q3 settled.</td></tr>
+              <tr><th>3. Message forwarding</th><td>Large</td><td>Step 2 for sign-in. The D2 and D3 decision records. Q1, Q4, Q8 and Q9 settled.</td></tr>
+              <tr><th>4. Every client opens every session</th><td>Large</td><td>Step 3. The voice part also needs step 1.</td></tr>
+              <tr><th>5. Voice on phone and browser</th><td>Medium</td><td>Step 1 for the speech engine, step 4 for the web app's session client. The API key path for call setup tried (D5). Q5 and Q6 settled.</td></tr>
+              <tr><th>6. Desktop app</th><td>Small</td><td>The Mac app exists. Its voice part moves with step 1, and sessions from other hosts need step 3.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Sizes compare the steps with each other. They are not time estimates.</p>
+      </section>
+
+      <section id="steps">
+        <p class="meta">THE PLAN · 10</p>
+        <h2>The steps</h2>
+        <p class="sublead">Each step lists the work in each repository and what a user can do when it ships.</p>
+
+        <h3>Before starting</h3>
+        <div class="two">
+          <div class="card"><h4>IN FELAN</h4><ul>
+            <li>Write decision records for D1, D2 and D3: who owns a workstation, remote use versus sharing, and the session protocol for clients on other machines.</li>
+            <li>Try voice call setup with an API key, so D5 rests on a path that works.</li>
+            <li>Settle the <a href="#questions">open questions</a>.</li>
+          </ul></div>
+          <div class="card"><h4>IN FELAN-PLATFORM</h4><ul>
+            <li>Record the same decisions as records that supersede the earlier ones. State the earlier reason in each and why it no longer decides the matter.</li>
+            <li>List what relied on the earlier choices: the machine credential, the pairing page, retention by team and the command checks.</li>
+            <li>Update the cloud agent and the web app to the current daemon and session protocol releases. Both repositories then start from the same protocol.</li>
+          </ul></div>
+        </div>
+
+        <h3>Step 1. Voice as its own client</h3>
+        <div class="two">
+          <div class="card"><h4>IN FELAN</h4><ul>
+            <li>A voice app package with its own version and background process. It keeps <code>felan voice start|stop|status</code>. Its name does not say "daemon".</li>
+            <li>A voice protocol package with named features. Voice settings and the language list leave the session protocol.</li>
+            <li>The speech engine identifies a session by host and session ID. This machine is the only host for now.</li>
+            <li>The speech engine keeps Node-only code out, checked by a test, so step 5 can publish it as a package for the web app.</li>
+          </ul></div>
+          <div class="card"><h4>IN OTHER REPOSITORIES</h4><ul>
+            <li>Platform: nothing.</li>
+            <li>Mac app: adopt the new voice handshake and the start command. Until it has, the voice app keeps accepting the protocol 1 hello and <code>felan voice --background</code>.</li>
+            <li>Rust port: nothing. It is frozen (D7). The new package boundaries match its five voice crates.</li>
+          </ul></div>
+        </div>
+        <p class="after"><b>After this step:</b> voice behaves as it does today. A voice change no longer releases the session protocol and its seven dependents. The detail starts at <a href="#voice-detail">Step 1 in detail</a>.</p>
+
+        <h3>Step 2. Sign-in and one session list</h3>
+        <div class="two">
+          <div class="card"><h4>IN FELAN</h4><ul>
+            <li><code>/remote login</code> pairs a workstation without choosing a team. <code>/remote on</code> asks which team to share a session with.</li>
+            <li>The connector registers the workstation as owned by a user.</li>
+            <li>The TUI signs in as you. Its session picker shows shared sessions from other hosts next to local ones, and names the host only for those. Opening them comes with step 3.</li>
+          </ul></div>
+          <div class="card"><h4>IN FELAN-PLATFORM</h4><ul>
+            <li>A workstation record no longer requires a team. Existing workstations move to their owner. A team is recorded on a session only when you share it (D1). The schema change takes two releases: add the owner first, then drop the team requirement.</li>
+            <li>Pairing in the browser stops asking for a team.</li>
+            <li>A "my hosts" API for a signed-in user. It returns your workstations and the cloud agent of each of your teams, with online status and supported features.</li>
+            <li>A way for a client outside the browser to act as the user (Q2).</li>
+            <li>One session list across your teams and machines in the web app. The list of machines stays in settings, where you pair and remove them.</li>
+          </ul></div>
+        </div>
+        <p class="after"><b>After this step:</b> every signed-in client shows your shared sessions from all your teams and machines in one list. Sessions on another machine that you have not shared do not appear yet.</p>
+
+        <h3>Step 3. Message forwarding</h3>
+        <div class="two">
+          <div class="card"><h4>IN FELAN</h4><ul>
+            <li>Daemon: a client connection no longer has to be a local socket. The connector keeps one outbound connection to the forwarding service and creates a client connection for each remote client.</li>
+            <li>Daemon: rules for what a forwarded connection may do (Q4), and client kinds for web, mobile, desktop and voice.</li>
+            <li>Session protocol: the hello reply names the host and lists features, as the voice handshake does. Tests show that a client can attach to the daemon of every customer-run release that Felan still supports.</li>
+            <li>Session client library: split <code>SessionClient</code> into the protocol part and the part that starts a local daemon. Publish the protocol part as a package for Node and browsers, with two ways to connect. App code asks the library for a session, and the library picks the connection. The Mac app's Swift client needs the same second connection if it is to open remote sessions.</li>
+            <li>TUI: open and use a session on another host.</li>
+          </ul></div>
+          <div class="card"><h4>IN FELAN-PLATFORM</h4><ul>
+            <li>A forwarding service. The daemon and the client each open a connection to it. It checks who they are and passes session protocol messages between them. It stores nothing (Q1). It runs as one container, so an install that a customer runs can include it.</li>
+            <li>A switch for an install's admin that turns remote use of workstations off, and a record of each connection without its content.</li>
+            <li>Access rule: only the owner may connect to a workstation. Cloud agents are left out until Q8 is settled.</li>
+            <li>Online status comes from the daemon's open connection.</li>
+            <li>If Q8 extends forwarding to cloud agents: repeat the team role checks and the audit log for forwarded commands, start the paused team machine on connect, confirm that the machine can reach the forwarding service through its provider's network allow list, and update the cloud agent to a daemon release that supports forwarding.</li>
+          </ul></div>
+        </div>
+        <p class="after"><b>After this step:</b> from a second machine, the TUI can use any session on your workstation, shared or not (D2, D3). Cloud sessions follow when Q8 is settled.</p>
+
+        <h3>Step 4. Every client opens every session</h3>
+        <div class="two">
+          <div class="card"><h4>IN FELAN</h4><ul>
+            <li>Voice lists sessions from all your hosts through the session client library. It names the host only when two sessions could be confused or a host is offline.</li>
+            <li>TUI: the session picker opens any session, local or remote, and marks the actions that only work on the local machine.</li>
+          </ul></div>
+          <div class="card"><h4>IN FELAN-PLATFORM</h4><ul>
+            <li>The web app keeps its local copy of stored rows for shared and cloud sessions, as its current design says. It adds forwarding for the sessions on your own workstation that you have not shared.</li>
+            <li>Stored rows stay for shared sessions, history, search and hosts that are offline.</li>
+            <li>The session list and the home page cover all your teams and workstations.</li>
+            <li>Cloud sessions in the TUI and voice: through forwarding or through a reader for stored rows, as Q8 decides.</li>
+          </ul></div>
+        </div>
+        <p class="after"><b>After this step:</b> the web app, a phone browser, the TUI and voice show the same sessions.</p>
+
+        <h3>Step 5. Voice on phone and in the browser</h3>
+        <div class="two">
+          <div class="card"><h4>IN FELAN</h4><ul>
+            <li>Publish the speech engine package for browsers.</li>
+            <li>Define the audio contract a browser has to implement. It is the same contract the native helper implements today.</li>
+          </ul></div>
+          <div class="card"><h4>IN FELAN-PLATFORM</h4><ul>
+            <li>Call setup that uses a team key or a plan, charged through the existing usage accounting (D5, Q5). This needs a provider path that uses an API key, which nobody has tried yet. The provider address is a setting. An install that a customer runs has voice off until its admin turns it on.</li>
+            <li>Browser audio and the speech engine inside the web app (D4).</li>
+            <li>A push notification when a session needs you. Push already exists.</li>
+          </ul></div>
+        </div>
+        <p class="after"><b>After this step:</b> you can talk to all your sessions from your phone.</p>
+
+        <h3>Step 6. Desktop app</h3>
+        <p>The Mac app exists in the <code>felan-mac</code> repository. It shows local sessions and controls voice through the voice control socket. Three things remain.</p>
+        <ul>
+          <li>With step 1: move to the new voice handshake and start command.</li>
+          <li>After step 3: sign in as you and show sessions from other hosts. Its session client is Swift, so it needs its own second connection or a shared library it can call.</li>
+          <li>Later, and optional: hold the voice client inside the app, which leaves one Felan app running in the background (D6).</li>
+        </ul>
+      </section>
+
+      <section id="questions">
+        <p class="meta">THE PLAN · 11</p>
+        <h2>Questions to settle before the step that needs them</h2>
+        <p class="sublead">Q1, Q4, Q8 and Q9 belong to step 3. Q7 was settled on 18 Dec 2026 and is now D7 under <a href="#decisions">Decisions made</a>. The other questions keep their numbers.</p>
+
+        <ul class="decisions">
+          <li>
+            <h3><span>Q1</span>Where does message forwarding run?</h3>
+            <p><span class="rec">RECOMMENDED</span>A small separate service that holds WebSocket connections. The session protocol expects messages in order with none lost, and sends pages of up to 12 MiB. A plain connection gives that without extra work. This repository's transport benchmark already measures WebSocket next to the Unix socket: 39.7 µs against 12.5 µs per local round trip, and 50,000 text deltas in 11.3 ms when batched (<code>perf/baseline-bca187a.md</code>). What a trial still has to show is the cost over a real network. The service has to run as one container with no stored state, so that an install a customer runs can include it.</p>
+            <p class="alt">Alternative: send the messages over the realtime broadcast channels the platform already uses. It needs no new service. It does need chunking, ordering and recovery from lost messages built on top. Its published limit per message is 256 KB on the smallest plan and 3,000 KB on paid plans, against pages of 12 MiB. An earlier platform decision rejected plain WebSocket for its message transport because it has no replay. Here the daemon replays on every attach, so that reason does not apply.</p>
+          </li>
+          <li>
+            <h3><span>Q2</span>How do the TUI, voice and a desktop app sign in as you?</h3>
+            <p><span class="rec">RECOMMENDED</span>Through the workstation's existing pairing. The daemon already holds a credential tied to you, and it can ask Felan for a short-lived token for local clients. A machine with no daemon uses a code that you approve in the browser, as pairing does. The daemon's token already names you for a personal machine and lasts 15 minutes. The platform's pairing decision rejected reusing your Felan sign-in on the machine, so the token a client gets this way must be limited to listing your sessions and connecting to your own hosts.</p>
+            <p class="alt">Alternative: every client signs in on its own. That means one more sign-in per client and one more credential to store per client.</p>
+          </li>
+          <li>
+            <h3><span>Q3</span>Does Felan keep a list of your unshared sessions?</h3>
+            <p><span class="rec">RECOMMENDED</span>No. Felan stores nothing about an unshared session. An offline workstation shows as offline, and a client can show the list it last saw. Because clients show sessions and not hosts, this answer has a visible cost: a client asks each online workstation for its sessions when it opens the list, and a session on an offline workstation is missing on a device that never saw it.</p>
+            <p class="alt">Alternative: store titles and status only. Offline workstations then show their sessions everywhere, and Felan holds session titles you did not share.</p>
+          </li>
+          <li>
+            <h3><span>Q4</span>What may a forwarded connection do on your workstation?</h3>
+            <p><span class="rec">RECOMMENDED</span>Everything a local client can do inside a session. It may not stop or restart the daemon, change logins or host settings, approve installs or trust a folder. Those stay at the machine. Add a local switch that turns remote use off. Add a second switch for the admin of an install that a customer runs, and keep a record of each connection without its content.</p>
+            <p class="alt">Alternative: keep today's ten remote operations and add only reading. That is safer and leaves remote clients without features such as forking a session.</p>
+          </li>
+          <li>
+            <h3><span>Q5</span>Who performs voice call setup away from your desk?</h3>
+            <p><span class="rec">RECOMMENDED</span>The platform, with the team's key or a plan. It works without starting a cloud agent.</p>
+            <p class="alt">Alternative: the team's cloud agent, through the same host operation a workstation uses. It reuses one code path and starts a cloud agent for every call.</p>
+          </li>
+          <li>
+            <h3><span>Q6</span>Is the first mobile client the web app or a native app?</h3>
+            <p><span class="rec">RECOMMENDED</span>The web app. It is already installable on a phone and sends push notifications. The platform has an active design for its phone layout.</p>
+            <p class="alt">Alternative: a native app. It allows a lock-screen call and a hardware push-to-talk button, and it is a new codebase.</p>
+          </li>
+          <li>
+            <h3><span>Q8</span>Does forwarding reach cloud agents, or only workstations?</h3>
+            <p><span class="rec">RECOMMENDED</span>Workstations first. Decide cloud agents after step 3 ships. Every cloud session is already stored, so clients can read it today, and the platform's team role checks and audit log run on the stored command path. Until the decision, voice reaches cloud sessions through the stored path, which offers the operations voice needs: list, read, prompt, steer and answer. In an install that a customer runs this is a requirement. Its audit record names who approved each plan, and the stored path is what carries that name.</p>
+            <p class="alt">Alternative: forward to every host from the start. Clients then have one way to open any remote session. The forwarding service or the cloud daemon has to repeat the team role checks and the audit log. In the hosted service the team's machine pauses after 15 minutes without activity and has to start on connect. In an install that a customer runs, Felan's own code decides when it stops. Its provider restricts outbound network access, and an earlier platform decision dropped a message service because the machines could not reach it.</p>
+          </li>
+          <li>
+            <h3><span>Q9</span>What entitles remote use of a workstation?</h3>
+            <p><span class="rec">RECOMMENDED</span>Membership of at least one team whose plan includes it. In an install that a customer runs, the licence. Every entitlement today belongs to a team's plan, and D1 takes the team off the workstation, so the forwarding service needs a rule of its own. An expired licence stops forwarded commands and keeps reading, as it does for agent runs.</p>
+            <p class="alt">Alternative: remote use of your own workstation is free for every account. That is simple. Felan then carries forwarding traffic for accounts that pay nothing.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section id="risks">
+        <p class="meta">THE PLAN · 12</p>
+        <h2>Risks</h2>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:26%"><col style="width:36%"><col style="width:38%"></colgroup>
+            <thead><tr><th>Risk</th><th>Why it matters</th><th>What to do</th></tr></thead>
+            <tbody>
+              <tr><th>Remote control of a workstation</th><td>A session can run shell commands. After step 3, any device signed in as you can drive one.</td><td>Short-lived tokens, a list of signed-in devices with revoke, the local off switch from Q4, and a security review before step 3 ships.</td></tr>
+              <tr><th>Two ways to read a session</th><td>Stored rows and forwarding both exist from step 3 on. Clients could disagree about a session.</td><td>State the rule once: forwarding for live use, stored rows for shared history, search and offline hosts.</td></tr>
+              <tr><th>Releases drift apart</th><td>The cloud agent pins an older daemon than this repository publishes, and a remote client cannot restart a daemon to match. In an install that a customer runs the gap is larger. The customer applies releases when it chooses, the agent image does not update itself, and engineers install the newest client.</td><td>Keep the protocol additive. Let both sides list features in the hello, for the session protocol as for voice. Run each client release against the daemon of every customer-run release that Felan still supports, not only one release in each direction.</td></tr>
+              <tr><th>A cloud agent pauses under a client</th><td>In the hosted service the team's machine pauses after 15 minutes without activity, and only a submitted command starts it. An open forwarded connection would not keep it awake, so it could pause while a client is attached.</td><td>Applies only if Q8 extends forwarding to cloud agents. Treat a pause as the host going offline: the client keeps its last view, and the next command starts the machine.</td></tr>
+              <tr><th>Two implementations of each protocol</th><td>TypeScript and Swift each have their own session client and voice control client. A wire change has to reach both. The frozen Rust port holds a third copy that no longer follows (D7).</td><td>Publish the schemas and recorded cases with each protocol, and run both clients against them. The session protocol contract of the Rust port is the starting point, and D7 moves it to <code>main</code>.</td></tr>
+              <tr><th>Replacing recorded decisions</th><td>D1 to D3 replace choices the platform made in a different context. Code and other documents still rely on the old ones.</td><td>Write the superseding records first. List what relied on the old choice: the machine credential, the pairing page, retention by team, and the command checks.</td></tr>
+              <tr><th>Step 3 touches two repositories at once</th><td>The forwarding contract has two sides that must agree.</td><td>Write the contract first and test both sides against recorded messages.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Two points that were open in the first version are now settled from code. A cloud agent uses one virtual machine per team for the daemon and one per root session for tools. The cloud agent publishes session history through the same connector code as a workstation (<code>apps/daemon/src/remote/connector.ts:511</code>).</p>
+      </section>
+
+      <section id="selfhost">
+        <p class="meta">THE PLAN · 13</p>
+        <h2>Customer-run installs</h2>
+        <p class="sublead">Felan also runs as an install that a customer operates inside its own network. The first one is being prepared now. This section checks the plan against it.</p>
+
+        <div class="callout">
+          <p><b>Result.</b> The target design does not conflict with an install that a customer runs. The plan as first written needed eight changes to stay compatible, and none of them undoes D1 to D6. Voice needs the most care, because it is the only part of this plan that sends session content out of the customer's network. Three parts of the plan leave an install better off than it is today.</p>
+        </div>
+
+        <h3>What such an install fixes</h3>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:50%"><col style="width:50%"></colgroup>
+            <thead><tr><th>Fixed by the install</th><th>Effect on this plan</th></tr></thead>
+            <tbody>
+              <tr><td>The whole platform runs in the customer's network, and nothing in it can be reached from the internet.</td><td>Each platform part this plan adds has to ship in the install and work without any service that Felan runs. Phones and laptops reach it only from inside that network.</td></tr>
+              <tr><td>Code, tickets and transcripts leave the network only for the model provider the customer approved, with the customer's own keys.</td><td>Voice sends audio and session content to a speech model. Today that is one provider, reached with a personal login.</td></tr>
+              <tr><td>The customer decides when to apply a release. Felan supports the current release and the one before. The agent image pins its daemon version and does not update itself.</td><td>A client can be months newer or older than the platform and the cloud daemon it talks to.</td></tr>
+              <tr><td>Every agent run has an audit record inside the install, and every approval names the approver.</td><td>Commands to a team's cloud agent have to carry the user's name and leave a record.</td></tr>
+              <tr><td>One team holds all users. An admin removes a leaver from that team.</td><td>D1 takes the team off the workstation. Today the team is what cuts off a leaver.</td></tr>
+              <tr><td>A signed licence key replaces plans and billing.</td><td>Every entitlement today belongs to a team's plan. The plan did not say what entitles remote use of a workstation.</td></tr>
+              <tr><td>A rollback deploys the previous release again, so each schema change has to work with the previous release.</td><td>D1 changes who owns a machine in the database.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Where the plan helps an install</h3>
+        <ul>
+          <li><b>Fewer daemon versions to test.</b> Today a change to a voice setting releases eight packages, and the session daemon is one of them. After step 1 it releases three, and the daemon is not among them. The agent image in an install pins the daemon, so fewer daemon releases means fewer versions to qualify.</li>
+          <li><b>A handshake that copes with old and new versions.</b> Step 1 adds a handshake in which each side lists the features it supports. Used for the session protocol in step 3, it lets a client and a daemon that are months apart agree on what both can do.</li>
+          <li><b>Approvals from where engineers work.</b> After steps 2 and 4 an engineer can read a cloud agent's plan, then approve or steer it from the terminal, the Mac app or by voice, inside the network. Each command still carries their name, because it goes through the stored path (Q8).</li>
+        </ul>
+
+        <h3>Where the plan already fits</h3>
+        <ul>
+          <li>The daemon opens the connection, so nothing on a workstation or in an agent container listens for connections.</li>
+          <li>The forwarding service stores nothing. It has no database tables and no disk, upgrades without a migration, and rolls back by deploying the old version.</li>
+          <li>Sign-in by approval in the browser (Q2) works with whatever sign-in the install uses.</li>
+          <li>The daemon already pairs with any platform address, through <code>/remote login &lt;url&gt;</code> or <code>FELAN_API_URL</code>. It requires HTTPS, so a workstation has to trust the customer's certificate authority.</li>
+          <li>Step 1 changes nothing on the platform, so it does not compete with the work on the install.</li>
+        </ul>
+
+        <h3>What changes in the plan</h3>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:17%"><col style="width:40%"><col style="width:43%"></colgroup>
+            <thead><tr><th>Part</th><th>Problem in an install</th><th>Change</th></tr></thead>
+            <tbody>
+              <tr><th>Voice<br>steps 1 and 5, D5</th><td>Call setup accepts one provider through a personal login, so session content would go to a provider the customer did not approve. An organisation has no way to turn voice off on its workstations. The host policy covers folder trust and dependency installs only (<code>apps/felan/src/host.json</code>).</td><td>Add a host policy entry that turns voice off. In an install, voice stays off until the admin turns it on. Call setup takes the provider address and key that the install configures, and D5's plan option does not exist there. Try the API key path against an address that is a setting. Record the cost of each call next to the cost of agent runs. Nobody has checked whether the providers such customers approve offer a speech model that fits.</td></tr>
+              <tr><th>Version gap<br>step 3, D3</th><td>The risk table asked for a test across one release in each direction. An install can be two monthly releases behind, with a pinned daemon, while engineers install the newest client.</td><td>List features in the session protocol hello and in the forwarding handshake. Run each client release against the daemon of every customer-run release that Felan still supports.</td></tr>
+              <tr><th>Leavers<br>D1</th><td>Today a person reads the records of their paired machine only while they are a member of its team. With D1 as written, an account removed from the team would still own its workstations and could still connect to them through the install.</td><td>In an install, pairing, listing and connecting require current membership of the install's team. Removing a member revokes their machines and their client tokens.</td></tr>
+              <tr><th>Forwarding service<br>step 3, Q1</th><td>The install runs every service itself and uses no hosted ones. Its auth services must accept the tokens Felan signs, which the install work tests first.</td><td>One container with no stored state and no dependency on a hosted service. It checks tokens with the install's own signing key. The reverse proxy can serve it under the web app's address, so it needs no new name or certificate.</td></tr>
+              <tr><th>Remote use of workstations<br>D2, Q4</th><td>Pairing makes every session on a workstation reachable from the owner's other devices. The plan had a switch on the machine. An install's admin had none, and nothing recorded who connected.</td><td>A switch for the install's admin that turns remote use off for all workstations. A record of each connection: who, which workstation and when, without content.</td></tr>
+              <tr><th>Entitlement<br>Q9</th><td>The licence gates agent runs for the team. A workstation has no team under D1, so nothing gates forwarding.</td><td>Settle Q9. In an install the licence decides.</td></tr>
+              <tr><th>Schema<br>step 2, D1</th><td>A machine record requires a team today. If one release drops that requirement, a rollback to the previous release meets records it cannot read.</td><td>Add the owner in one release and drop the team requirement in the next.</td></tr>
+              <tr><th>Push<br>step 5</th><td>Push delivery calls three hosts on the internet that browser vendors run. An install that blocks them has no push.</td><td>Push cannot be the only signal that a session needs you. The session list in every client shows it too.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Order of work next to the install</h3>
+        <p>The first install release is built in the same weeks as steps 1 to 3. Step 1 changes nothing on the platform and can proceed. Steps 2 and 3 change pairing and add a service. The recommendation is to keep both out of the first install release, which already changes sign-up, agent execution and licensing, and to ship them to an install only when it asks for remote use of workstations.</p>
+      </section>
+
+      <section id="voice-detail">
+        <p class="meta">STEP 1 IN DETAIL · 14</p>
+        <h2>Step 1 in detail: voice as its own client</h2>
+        <p class="sublead">Move the voice engine out of the <code>felan</code> CLI into a background app with its own package and version. Split the voice protocol out of the session protocol, so a voice change stops releasing the session stack.</p>
+        
+        
+        
+        <div class="keys">
+          <div class="card"><b>A separate app</b><span><code>@felan-ai/voice-app</code> gets its own package, process, lock and log, plus <code>felan voice stop</code>. It keeps running until you stop it.</span></div>
+          <div class="card"><b>Two protocols</b><span>The session protocol stays between the session daemon and its clients. A new <code>@felan-ai/voice-protocol</code> runs between the voice app and voice front ends.</span></div>
+          <div class="card"><b>Logins stay put</b><span>The session daemon keeps your tokens and the voice broker. The voice app never sees a key.</span></div>
+        </div>
+        <div class="callout">
+          <p><b>What stays the same.</b> Audio never crosses either socket. GPT-Live still runs on the Codex login. One key still does push-to-talk and calls. Session tools, announcements and <code>/voice</code> work as they do today.</p>
+          <p>This step moves code and splits contracts. It adds no voice features.</p>
+        </div>
+      </section>
+
+      <section id="voice-why">
+        <p class="meta">STEP 1 IN DETAIL · 15</p>
+        <h2>Three problems with today's layout</h2>
+        <div class="problems">
+          <div class="card">
+            <div class="id">P1</div>
+            <b>The engine is a mode of the CLI</b>
+            <p><code>felan voice --background</code> runs code shipped inside <code>@felan-ai/felan</code>. It exits after 5 idle minutes with no front end connected (<code>voice/main.ts:15</code>).</p>
+            <p>The conversation lives only in memory, so a short break loses it. The session daemon has no idle exit and stops only on request (ADR 0022).</p>
+          </div>
+          <div class="card">
+            <div class="id">P2</div>
+            <b>Voice changes release the session stack</b>
+            <p>The last three session-protocol releases, 0.5.1 to 0.5.3, only changed voice. They added the <code>updates</code> setting, <code>initialItems</code> on connect, and <code>language</code>.</p>
+            <p>Each one also released the daemon, felan, agent-core and four extensions. That is 8 package versions for one voice setting (<code>4706dedd</code>).</p>
+          </div>
+          <div class="card">
+            <div class="id">P3</div>
+            <b>The voice control protocol can't negotiate</b>
+            <p>The hello has said <code>protocol: 1</code> since the first build. Front ends judge compatibility from the build string <code>FELAN_VERSION+mtime</code>, and detect one feature from a <code>-window</code> suffix on it (<code>control/protocol.ts:13-16</code>).</p>
+            <p>Status parsers reject unknown fields, so every felan rebuild replaces an idle engine, even when voice didn't change.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="voice-architecture">
+        <p class="meta">STEP 1 IN DETAIL · 16</p>
+        <h2>The voice app next to the session daemon</h2>
+        <p class="sublead">The voice app is a client of the session daemon. The TUI panel and <code>felan voice</code> are its front ends, and they control it over the voice protocol.</p>
+
+        <div class="seg" role="group" aria-label="Architecture view">
+          <button type="button" data-view="today" aria-pressed="false">Today</button>
+          <button type="button" data-view="proposed" aria-pressed="true">Proposed</button>
+        </div>
+
+        <figure id="view-proposed">
+          <svg class="map" viewBox="0 0 1000 570" role="img" aria-labelledby="pT pD">
+            <title id="pT">Proposed: voice app as a separate app</title>
+            <desc id="pD">Voice front ends connect to the voice app over the voice protocol. The voice app connects to the session daemon over the session protocol. The TUI also talks to the session daemon directly. Audio flows between the voice app and OpenAI. The session daemon sets up calls and runs the router with the stored login.</desc>
+            <text class="label" x="115" y="22">VOICE FRONT ENDS</text>
+            <text class="label" x="420" y="22">VOICE APP · NEW PACKAGE</text>
+            <text class="label" x="835" y="22">SESSION DAEMON</text>
+
+            <path class="line b" d="M115 70 V42 H835 V56" marker-end="url(#ab)"/>
+            <text class="mono tb" x="600" y="37">session protocol</text>
+
+            <rect class="node" x="20" y="70" width="190" height="58" rx="9"/>
+            <text x="115" y="95">TUI · /voice</text>
+            <text class="sub" x="115" y="114">also a session client</text>
+            <rect class="node" x="20" y="150" width="190" height="58" rx="9"/>
+            <text x="115" y="175">felan voice</text>
+            <text class="sub" x="115" y="194">terminal front end</text>
+            <rect class="node dashed" x="20" y="230" width="190" height="58" rx="9"/>
+            <text x="115" y="255">Menu-bar app</text>
+            <text class="sub" x="115" y="274">felan-mac · protocol 1 today</text>
+
+            <path class="line g" d="M210 99 H288" marker-end="url(#ag)"/>
+            <path class="line g" d="M210 179 H288" marker-end="url(#ag)"/>
+            <path class="line g dashed" d="M210 259 H288" marker-end="url(#ag)"/>
+            <text class="mono tg" x="250" y="136">voice</text>
+            <text class="mono tg" x="250" y="151">protocol</text>
+
+            <rect class="accent" x="290" y="56" width="260" height="364" rx="12"/>
+            <text x="420" y="82">Voice app</text>
+            <text class="mono" x="420" y="100">@felan-ai/voice-app</text>
+            <text class="sub" x="420" y="117">control server · lock · log</text>
+            <rect class="inner" x="310" y="132" width="220" height="48" rx="7"/>
+            <text x="420" y="152">Call engine</text>
+            <text class="sub" x="420" y="169">gestures · captions · conversation</text>
+            <rect class="inner" x="310" y="188" width="220" height="48" rx="7"/>
+            <text x="420" y="208">Session tools</text>
+            <text class="sub" x="420" y="225">list · read · steer · answer</text>
+            <rect class="inner" x="310" y="244" width="220" height="48" rx="7"/>
+            <text x="420" y="264">Provider adapter</text>
+            <text class="sub" x="420" y="281">builds the GPT-Live session</text>
+            <rect class="inner" x="310" y="300" width="220" height="48" rx="7"/>
+            <text x="420" y="320">Settings</text>
+            <text class="sub" x="420" y="337">voice/settings.json</text>
+            <rect class="inner" x="310" y="356" width="220" height="48" rx="7"/>
+            <text x="420" y="376">Native audio helper</text>
+            <text class="sub" x="420" y="393">@felan-ai/voice · WebRTC</text>
+
+            <path class="line b" d="M552 212 H688" marker-start="url(#ab)" marker-end="url(#ab)"/>
+            <text class="mono tb" x="620" y="203">session protocol</text>
+            <text class="sub" x="620" y="232">sessions + broker</text>
+
+            <rect class="node" x="690" y="56" width="290" height="364" rx="12"/>
+            <text x="835" y="82">Session daemon</text>
+            <text class="mono" x="835" y="100">@felan-ai/daemon</text>
+            <text class="sub" x="835" y="117">+ Felan providers</text>
+            <rect class="inner" x="710" y="132" width="250" height="48" rx="7"/>
+            <text x="835" y="152">Sessions</text>
+            <text class="sub" x="835" y="169">history · approvals</text>
+            <rect class="inner" x="710" y="188" width="250" height="48" rx="7"/>
+            <text x="835" y="208">Voice broker</text>
+            <text class="sub" x="835" y="225">models · connect · route</text>
+            <rect class="inner" x="710" y="244" width="250" height="48" rx="7"/>
+            <text x="835" y="264">Logins</text>
+            <text class="sub" x="835" y="281">Codex tokens stay here</text>
+            <rect class="inner" x="710" y="300" width="250" height="48" rx="7"/>
+            <text x="835" y="320">Global config</text>
+            <text class="sub" x="835" y="337">no voice settings</text>
+
+            <path class="line g dashed" d="M420 420 V488" marker-start="url(#ag)" marker-end="url(#ag)"/>
+            <text class="sub start" x="432" y="458">audio + events · WebRTC</text>
+            <path class="line m" d="M835 420 V488" marker-end="url(#am)"/>
+            <text class="sub end" x="823" y="458">HTTPS · call setup, router</text>
+
+            <rect class="node" x="290" y="490" width="690" height="56" rx="10"/>
+            <text x="635" y="523">OpenAI · GPT-Live and the router model</text>
+          </svg>
+          <div class="legend">
+            <span><i class="lg"></i>voice protocol</span>
+            <span><i class="lb"></i>session protocol</span>
+            <span><i class="ld"></i>audio, direct to the provider</span>
+            <span><i class="lm"></i>HTTPS with your login</span>
+          </div>
+          <figcaption>Proposed. Each line has one protocol and one package. A voice change touches the green line only.</figcaption>
+        </figure>
+
+        <figure id="view-today" hidden>
+          <svg class="map" viewBox="0 0 1000 570" role="img" aria-labelledby="tT tD">
+            <title id="tT">Today: voice engine inside the felan CLI</title>
+            <desc id="tD">The TUI and the felan voice terminal connect to a voice engine started as felan voice --background. The engine connects to the session daemon over the session protocol, which also carries voice settings and voice call fields.</desc>
+            <text class="label" x="115" y="22">VOICE FRONT ENDS</text>
+            <text class="label" x="420" y="22">FELAN CLI PROCESS</text>
+            <text class="label" x="835" y="22">SESSION DAEMON</text>
+
+            <path class="line b" d="M115 70 V42 H835 V56" marker-end="url(#ab)"/>
+            <text class="mono tb" x="600" y="37">session protocol</text>
+
+            <rect class="node" x="20" y="70" width="190" height="58" rx="9"/>
+            <text x="115" y="95">TUI · /voice</text>
+            <text class="sub" x="115" y="114">also a session client</text>
+            <rect class="node" x="20" y="150" width="190" height="58" rx="9"/>
+            <text x="115" y="175">felan voice</text>
+            <text class="sub" x="115" y="194">terminal front end</text>
+
+            <path class="line m" d="M210 99 H288" marker-end="url(#am)"/>
+            <path class="line m" d="M210 179 H288" marker-end="url(#am)"/>
+            <text class="mono" x="250" y="136">control</text>
+            <text class="mono" x="250" y="151">socket</text>
+
+            <rect class="warnbox" x="20" y="250" width="190" height="128" rx="9"/>
+            <text class="tw" x="115" y="275">In session-protocol</text>
+            <text class="mono" x="115" y="298">VoiceConfigSchema</text>
+            <text class="mono" x="115" y="318">VOICE_LANGUAGES</text>
+            <text class="mono" x="115" y="338">host.voice.* fields</text>
+            <text class="sub" x="115" y="362">3 voice-only releases</text>
+
+            <rect class="node" x="290" y="56" width="260" height="364" rx="12"/>
+            <text x="420" y="82">Voice engine</text>
+            <text class="mono" x="420" y="100">felan voice --background</text>
+            <text class="sub" x="420" y="117">exits after 5 idle minutes</text>
+            <rect class="inner" x="310" y="132" width="220" height="48" rx="7"/>
+            <text x="420" y="152">Call engine</text>
+            <text class="sub" x="420" y="169">gestures · captions · conversation</text>
+            <rect class="inner" x="310" y="188" width="220" height="48" rx="7"/>
+            <text x="420" y="208">Session tools</text>
+            <text class="sub" x="420" y="225">list · read · steer · answer</text>
+            <rect class="inner" x="310" y="244" width="220" height="48" rx="7"/>
+            <text x="420" y="264">Control server</text>
+            <text class="sub" x="420" y="281">hello protocol 1 + build string</text>
+            <rect class="inner" x="310" y="300" width="220" height="48" rx="7"/>
+            <text x="420" y="320">Settings</text>
+            <text class="sub" x="420" y="337">saved in daemon global config</text>
+            <rect class="inner" x="310" y="356" width="220" height="48" rx="7"/>
+            <text x="420" y="376">Native audio helper</text>
+            <text class="sub" x="420" y="393">@felan-ai/voice · WebRTC</text>
+
+            <path class="line w" d="M552 212 H688" marker-start="url(#aw)" marker-end="url(#aw)"/>
+            <text class="mono tw" x="620" y="203">session protocol</text>
+            <text class="sub" x="620" y="232">+ voice types</text>
+
+            <rect class="node" x="690" y="56" width="290" height="364" rx="12"/>
+            <text x="835" y="82">Session daemon</text>
+            <text class="mono" x="835" y="100">@felan-ai/daemon</text>
+            <text class="sub" x="835" y="117">+ Felan providers</text>
+            <rect class="inner" x="710" y="132" width="250" height="48" rx="7"/>
+            <text x="835" y="152">Sessions</text>
+            <text class="sub" x="835" y="169">history · approvals</text>
+            <rect class="inner" x="710" y="188" width="250" height="48" rx="7"/>
+            <text x="835" y="208">Voice broker</text>
+            <text class="sub" x="835" y="225">builds the GPT-Live session</text>
+            <rect class="inner" x="710" y="244" width="250" height="48" rx="7"/>
+            <text x="835" y="264">Logins</text>
+            <text class="sub" x="835" y="281">Codex tokens stay here</text>
+            <rect class="inner" x="710" y="300" width="250" height="48" rx="7"/>
+            <text x="835" y="320">Global config</text>
+            <text class="sub" x="835" y="337">voice: model, voice, key, language</text>
+
+            <path class="line g dashed" d="M420 420 V488" marker-start="url(#ag)" marker-end="url(#ag)"/>
+            <text class="sub start" x="432" y="458">audio + events · WebRTC</text>
+            <path class="line m" d="M835 420 V488" marker-end="url(#am)"/>
+            <text class="sub end" x="823" y="458">HTTPS · call setup, router</text>
+
+            <rect class="node" x="290" y="490" width="690" height="56" rx="10"/>
+            <text x="635" y="523">OpenAI · GPT-Live and the router model</text>
+          </svg>
+          <figcaption>Today. The engine ships and versions with the CLI. <code>/voice setup</code> saves voice settings in the session daemon's config, and call fields are typed in the session protocol, so both share its version.</figcaption>
+        </figure>
+
+        <h3>Who owns what</h3>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Part</th><th>Location</th><th>Owns</th></tr></thead>
+            <tbody>
+              <tr><th>Voice app</th><td class="new nw"><code>apps/voice</code><br><code>@felan-ai/voice-app</code></td><td>Call engine, gestures, captions and conversation. Session tools and watcher. Provider adapter that builds the GPT-Live session and reads its events. Voice settings. Control server, lock, log and lifetime.</td></tr>
+              <tr><th>Voice protocol</th><td class="new nw"><code>packages/voice-protocol</code><br><code>@felan-ai/voice-protocol</code></td><td>Handshake, commands, status, settings, choices, languages, framing, limits and parsers. JSON Schema for front ends not written in TypeScript, such as a Swift menu-bar app.</td></tr>
+              <tr><th>Session daemon</th><td class="nw"><code>apps/daemon</code><br>+ Felan providers</td><td>Sessions, history, approvals, logins and the voice broker (<code>host.voice.models</code>, <code>connect</code>, <code>route</code>). No voice settings.</td></tr>
+              <tr><th>felan CLI</th><td class="nw"><code>apps/felan</code></td><td>TUI <code>/voice</code> and <code>/voice setup</code>, the <code>felan voice</code> terminal front end, <code>felan voice status|start|stop|restart|logs|foreground</code>, and the <code>@felan-ai/felan/voice-host</code> entry that starts the voice app.</td></tr>
+              <tr><th>Native helper</th><td class="nw"><code>packages/voice</code><br><code>@felan-ai/voice</code></td><td>Unchanged. Mic, speaker, echo cancellation, WebRTC and the key monitor. Its stdio protocol stays private to the voice app.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout">
+          <p><b>The session daemon already works this way.</b> <code>@felan-ai/daemon</code> is its own package, but its process starts from <code>@felan-ai/felan/daemon-host</code>, which adds Felan's providers (<code>apps/felan/src/daemon-host.ts</code>). The voice app follows the same pattern. <code>@felan-ai/felan/voice-host</code> hands it a session client and the broker adapter, so <code>SessionClient</code> (46 KB in <code>apps/felan/src/client/client.ts</code>) can stay in felan for now.</p>
+        </div>
+      </section>
+
+      <section id="voice-lifecycle">
+        <p class="meta">STEP 1 IN DETAIL · 17</p>
+        <h2>Start, stop and upgrade like the session daemon</h2>
+        <p class="sublead">The left column is how the session daemon works today. The right column copies it for voice.</p>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th></th><th>Session daemon today</th><th>Voice engine today</th><th>Voice app, proposed</th></tr></thead>
+            <tbody>
+              <tr><th>Package</th><td><code>@felan-ai/daemon</code></td><td>Part of <code>@felan-ai/felan</code></td><td class="new"><code>@felan-ai/voice-app</code></td></tr>
+              <tr><th>Process entry</th><td><code>@felan-ai/felan/daemon-host</code></td><td><code>felan voice --background</code></td><td class="new"><code>@felan-ai/felan/voice-host</code>, resolved through package resolution</td></tr>
+              <tr><th>Start</th><td>Detached spawn with a readiness pipe on fd 3 (<code>supervisor.ts:18-37</code>)</td><td>Detached spawn, then poll the socket every 50 ms for up to 10 s (<code>control/ensure.ts</code>)</td><td class="new">Detached spawn with a readiness pipe, like the session daemon</td></tr>
+              <tr><th>Single owner</th><td>Advisory lock <code>production.lock</code></td><td><code>voice/control.lock</code> claim directory with a PID token</td><td>Keep the claim directory</td></tr>
+              <tr><th>Lifetime</th><td>Runs until stopped</td><td>Exits after 5 idle minutes with no front end</td><td class="new">Runs until stopped (V1)</td></tr>
+              <tr><th>Stop</th><td><code>felan daemon stop</code> sends <code>host.stop</code></td><td>A front end sends <code>shutdown</code>. No CLI command.</td><td class="new"><code>felan voice stop</code>. Ends a running call first.</td></tr>
+              <tr><th>Other build running</th><td>Warn. Replace only with zero active work (ADR 0046).</td><td>Replace when idle, judged by the Felan build string</td><td class="new">Replace only when no call runs, judged by the voice app build</td></tr>
+              <tr><th>Protocol mismatch</th><td><code>mismatch</code> reply. The CLI suggests <code>felan daemon restart</code>.</td><td>None</td><td class="new"><code>mismatch</code> reply. The CLI suggests <code>felan voice restart</code>.</td></tr>
+              <tr><th>Log</th><td><code>logs/felan.jsonl</code></td><td><code>logs/voice.log</code></td><td>Same path, <code>logs/voice.log</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <pre><code><span class="k">felan voice</span>                  <span class="c"># open the terminal front end; starts the voice app if needed (exists)</span>
+<span class="k">felan voice status</span> [--json]  <span class="c"># report state; never starts it</span>
+<span class="k">felan voice start</span>            <span class="c"># start it in the background</span>
+<span class="k">felan voice stop</span> [--force]   <span class="c"># end any call, then stop</span>
+<span class="k">felan voice restart</span>          <span class="c"># replace it; waits for a call to end unless --force</span>
+<span class="k">felan voice logs</span>             <span class="c"># show the voice log</span>
+<span class="k">felan voice foreground</span>       <span class="c"># run it in this terminal, for debugging</span></code></pre>
+        <p class="note">These mirror <code>felan daemon status|start|foreground|stop|restart|logs</code> (<code>apps/felan/src/daemon-command.ts</code>). <code>felan voice --call</code> and <code>--focus</code> stay. <code>--background</code> goes away.</p>
+        <h3>Rules</h3>
+        <ul>
+          <li>The voice app attaches to the session daemon and never launches it (V6). <code>felan voice</code> and the TUI start the session daemon first, as they do today. When the session daemon restarts, the voice app reconnects and reports "Waiting for the session daemon".</li>
+          <li>Running longer doesn't widen what it listens to. The key monitor arms only while a front end reports focus (<code>engine/index.ts:246</code>), and an idle push-to-talk connection closes after 60 s (<code>WARM_MS</code>). The Mac app reports focus for as long as it is connected, so with the Mac app running the key works in every app. That is the same today.</li>
+          <li>One voice app per session daemon target, as today. The socket stays at <code>&lt;agentDir&gt;/voice/control.sock</code>, with the short temp path fallback.</li>
+        </ul>
+      </section>
+
+      <section id="voice-protocols">
+        <p class="meta">STEP 1 IN DETAIL · 18</p>
+        <h2>Two protocols, two packages</h2>
+        <p class="sublead">Each socket gets one protocol owned by one package. The native helper's stdio protocol was already separate and stays private.</p>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Protocol</th><th>Between</th><th>Package</th><th>Wire version</th></tr></thead>
+            <tbody>
+              <tr><th>Session</th><td>Session daemon and TUI, ACP, headless and the voice app</td><td><code>@felan-ai/session-protocol</code></td><td><code>PROTOCOL_VERSION = 1</code>, unchanged</td></tr>
+              <tr><th>Voice</th><td class="new">Voice app and TUI <code>/voice</code>, <code>felan voice</code> and future menu-bar apps</td><td class="new"><code>@felan-ai/voice-protocol</code></td><td class="new"><code>2</code>, with negotiated features</td></tr>
+              <tr><th>Helper</th><td>Voice app and the native helper, over stdio</td><td><code>@felan-ai/voice</code></td><td><code>1</code>, private, unchanged</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>What moves</h3>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Item</th><th>Today</th><th>Proposed</th></tr></thead>
+            <tbody>
+              <tr><th><code>VoiceCommand</code>, <code>VoiceStatus</code>, settings update, choices</th><td><code>apps/felan/src/voice/contracts.ts</code></td><td class="new"><code>@felan-ai/voice-protocol</code></td></tr>
+              <tr><th>Hello, framing, parsers, 256 KiB frame limit</th><td><code>apps/felan/src/voice/control/protocol.ts</code></td><td class="new"><code>@felan-ai/voice-protocol</code></td></tr>
+              <tr><th><code>VOICE_LANGUAGES</code>, <code>VoiceConfigSchema</code></th><td><code>@felan-ai/session-protocol</code></td><td class="new"><code>@felan-ai/voice-protocol</code></td></tr>
+              <tr><th>Saved voice settings</th><td><code>voice</code> key in the session daemon's global config</td><td class="new"><code>&lt;agentDir&gt;/voice/settings.json</code>, owned by the voice app</td></tr>
+              <tr><th><code>host.voice.connect</code> call fields: <code>instructions</code>, <code>voice</code>, <code>initialItems</code></th><td>Typed in session-protocol. The broker builds the GPT-Live body.</td><td class="new">One bounded <code>session</code> object. The voice app builds it (see "Logins and settings").</td></tr>
+              <tr><th><code>host.voice.models</code>, <code>host.voice.route</code></th><td>session-protocol</td><td>Stay in session-protocol, unchanged</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="voice-versioning">
+        <p class="meta">STEP 1 IN DETAIL · 19</p>
+        <h2>Each protocol changes on its own</h2>
+        <h3>Voice handshake</h3>
+        <pre><code><span class="c">front end</span>  {"type":"hello","protocol":2,"features":["window","settings"]}
+<span class="c">voice app</span>  {"type":"hello","protocol":2,"version":"0.1.0","build":"0.1.0+1765900000",
+            "features":["window","settings","language"]}
+<span class="c">voice app</span>  {"type":"mismatch","supported":[2]}   <span class="c"># sent instead when the front end's major is unknown</span></code></pre>
+        <ol>
+          <li><code>protocol</code> is the wire major. It changes only for a breaking change, such as removing a command or changing what a field means. With different majors, both sides refuse and the CLI suggests <code>felan voice restart</code>.</li>
+          <li>Additive changes add a feature name. Both sides list what they support and use only the features they share. The voice app leaves out status fields for features the front end didn't list, so parsers can stay strict. This replaces the <code>-window</code> suffix check.</li>
+          <li><code>build</code> decides replacement only. A front end replaces a voice app from another build only when no call runs, and never reads features from the build.</li>
+          <li>Package versions follow the repository SemVer rules. <code>@felan-ai/voice-protocol</code> starts at 0.1.0. While it is 0.x, a breaking wire change takes the next minor.</li>
+          <li>The session protocol keeps <code>PROTOCOL_VERSION = 1</code> and its own rules. Voice changes no longer touch it.</li>
+        </ol>
+
+        <h3>What a change releases</h3>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Change</th><th>session-<br>protocol</th><th>daemon</th><th>agent-core<br>+ 4 ext</th><th>felan</th><th>voice-<br>protocol</th><th>voice-<br>app</th><th>Versions</th></tr></thead>
+            <tbody>
+              <tr class="group"><th colspan="8">TODAY</th></tr>
+              <tr><th>Add a voice setting (<code>language</code>, <code>4706dedd</code>)</th><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes</td><td class="no">n/a</td><td class="no">n/a</td><td class="count">8</td></tr>
+              <tr><th>Add a call field (<code>initialItems</code>, <code>726a5b85</code>)</th><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes</td><td class="no">n/a</td><td class="no">n/a</td><td class="count">8</td></tr>
+              <tr><th>Add a session operation</th><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes</td><td class="no">n/a</td><td class="no">n/a</td><td class="count">8</td></tr>
+              <tr class="group"><th colspan="8">PROPOSED</th></tr>
+              <tr><th>Add a voice setting</th><td class="no">no</td><td class="no">no</td><td class="no">no</td><td class="yes">yes <span class="pin">pin</span></td><td class="yes">yes</td><td class="yes">yes</td><td class="count">3</td></tr>
+              <tr><th>Add a call field</th><td class="no">no</td><td class="no">no</td><td class="no">no</td><td class="yes">yes <span class="pin">pin</span></td><td class="no">no</td><td class="yes">yes</td><td class="count">2</td></tr>
+              <tr><th>Add a session operation</th><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes</td><td class="no">no</td><td class="yes">yes <span class="pin">pin</span></td><td class="count">9</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note"><b>pin</b> means a release only because a <code>workspace:*</code> dependency packs as an exact version. felan pins the voice app the way it pins the session daemon (ADR 0025). The voice app uses session-protocol at runtime in its session tools, so it releases with every session-protocol release. In those releases the voice wire protocol doesn't change, and running voice front ends keep working.</p>
+      </section>
+
+      <section id="voice-logins">
+        <p class="meta">STEP 1 IN DETAIL · 20</p>
+        <h2>Tokens stay in the session daemon, settings move to voice</h2>
+        <h3>A connect call the session protocol doesn't need to understand</h3>
+        <pre><code><span class="k">host.voice.connect</span>
+  provider  "openai-codex"
+  model     "gpt-live-1.1-codex"
+  offer     <span class="c">SDP from the audio helper</span>
+  session   <span class="c">JSON object, at most 64 KiB, built by the voice app:</span>
+            { instructions, audio: { output: { voice } }, initial_items, delegation }</code></pre>
+        <ul>
+          <li>The broker in <code>apps/felan/src/providers/host-voice.ts</code> keeps the URL, headers, token, account ID and the model. It rejects a <code>session</code> that sets <code>model</code>.</li>
+          <li>The voice app's provider adapter builds the body. It already reads GPT-Live's events, so the provider format lives in one place.</li>
+          <li>Cost: session-protocol stops checking instructions, voice and initial items field by field. The voice app validates what it builds, and OpenAI rejects bodies it doesn't accept.</li>
+          <li>Access doesn't change. Any local client can already run prompts on your login through sessions, and tokens still never leave the session daemon.</li>
+          <li><code>host.voice.models</code> and <code>host.voice.route</code> stay as they are. Neither has changed since the first voice build.</li>
+        </ul>
+        <h3>Settings owned by the voice app</h3>
+        <ul>
+          <li>The voice app stores settings in <code>&lt;agentDir&gt;/voice/settings.json</code>, owner-only. Front ends read them from <code>status.settings</code> and <code>status.choices</code>, and change them with the <code>settings</code> command. Both exist in the control protocol today.</li>
+          <li><code>/voice setup</code> in the TUI moves from <code>config.get</code>, <code>config.set</code> and <code>host.voice.models</code> to the voice protocol. Opening setup starts the voice app if it isn't running.</li>
+          <li>Migration runs in two steps. First, the voice app copies the <code>voice</code> value from the session daemon's global config when <code>settings.json</code> is missing. Later, session-protocol 0.6.0 removes the <code>voice</code> config key.</li>
+        </ul>
+        <div class="callout warn">
+          <p><b>Checked.</b> A stored <code>voice</code> key does no harm once the schema drops it. The provider reads the settings file as a plain record and copies known keys one by one (<code>apps/felan/src/providers/configuration.ts:70</code>), so a key that nothing reads is ignored. What does break is an older client that still sends <code>voice</code> in <code>config.set</code>, because <code>ConfigValuesSchema</code> rejects unknown keys. That is the expected effect of the 0.6.0 change.</p>
+        </div>
+      
+        <p class="note">The settings fall into two groups. The hotkey and the microphone belong to the device. Language, voice and update timing belong to you, and can sync through your account once clients sign in (step 2).</p>
+      </section>
+
+      <section id="voice-plan">
+        <p class="meta">STEP 1 IN DETAIL · 21</p>
+        <h2>Five parts, each one releasable</h2>
+        <ol class="milestones">
+          <li>
+            <b>M1 · Voice protocol package</b>
+            <p>Create <code>packages/voice-protocol</code>. Move the wire types from <code>voice/contracts.ts</code> and the framing and parsers from <code>voice/control/protocol.ts</code>. Copy <code>VOICE_LANGUAGES</code>; session-protocol keeps its copy until M4. Add the protocol 2 handshake with features and a JSON Schema export. A new front end that meets a protocol 1 engine stops it when idle; M2 deletes that path. The voice app keeps answering a protocol 1 hello with today's frames until the Mac app has moved to protocol 2, because the Mac app has its own Swift copy of the handshake (<code>VoiceWire.swift</code>).</p>
+            <p class="rel">Releases: voice-protocol 0.1.0 (npm bootstrap per docs/releasing.md), felan. ADRs land here.</p>
+          </li>
+          <li>
+            <b>M2 · Voice app</b>
+            <p>Create <code>apps/voice</code>. Move the engine, session tools, control server, ownership and endpoint code, settings, audio and key adapters. Export <code>./bootstrap</code> and <code>./client</code>, like <code>@felan-ai/daemon</code>. Add <code>@felan-ai/felan/voice-host</code>, the readiness pipe, the run-until-stopped lifetime and the <code>felan voice</code> subcommands. Keep <code>felan voice --background</code> as another way to run <code>felan voice start</code>, because the Mac app starts voice with it. Name the folders inside <code>apps/voice</code> after the boundaries the Rust port's crates drew: engine, sessions, media and runtime. The engine identifies a session by host and session ID, with this machine as the only host. A test keeps Node-only code out of <code>engine/</code> and <code>sessions/</code>, so step 5 can publish them as a package for the web app. Today those folders have one <code>node:util</code> import, ten uses of <code>Buffer.byteLength</code>, one of <code>process.platform</code> and one of <code>process.cwd()</code>. Move engine tests to <code>apps/voice/test</code>; TUI and terminal tests stay in felan.</p>
+            <p class="rel">Releases: voice-app 0.1.0 (npm bootstrap), felan. User docs updated.</p>
+          </li>
+          <li>
+            <b>M3 · Settings move</b>
+            <p>Add <code>settings.json</code>, the one-time copy from the session daemon's config, and <code>/voice setup</code> over the voice protocol.</p>
+            <p class="rel">Releases: voice-protocol if the settings shape changes, voice-app, felan.</p>
+          </li>
+          <li>
+            <b>M4 · Session protocol cleanup</b>
+            <p>session-protocol 0.6.0: the <code>session</code> body on <code>host.voice.connect</code>. Remove <code>VoiceConfigSchema</code>, <code>VOICE_LANGUAGES</code> and the <code>voice</code> config key. A stored <code>voice</code> key is ignored from then on, and <code>host-voice.ts</code> stops building the session body.</p>
+            <p class="rel">Releases: session-protocol 0.6.0, daemon, agent-core, 4 extensions, felan, voice-app. This should be the last session-protocol release caused by voice.</p>
+          </li>
+          <li>
+            <b>M5 · Records</b>
+            <p>Two ADRs, written with M1 once this step is agreed: "Run Felan Voice as its own background client" and "Version the voice protocol separately". Add <code>AGENTS.md</code> for <code>apps/voice</code> and <code>packages/voice-protocol</code>. Update <code>docs/releasing.md</code>, and the voice sections of <code>local-cli.md</code> and <code>commands-and-shortcuts.md</code>.</p>
+            <p class="rel">No release.</p>
+          </li>
+        </ol>
+        <h3>File moves</h3>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>From <code>apps/felan/src/</code></th><th>To</th></tr></thead>
+            <tbody>
+              <tr><td><code>voice/contracts.ts</code> (wire types), <code>voice/control/protocol.ts</code></td><td><code>packages/voice-protocol/src/</code></td></tr>
+              <tr><td><code>voice/engine/*</code>, <code>voice/sessions/*</code></td><td><code>apps/voice/src/engine/</code>, <code>apps/voice/src/sessions/</code></td></tr>
+              <tr><td><code>voice/control/server.ts</code>, <code>ownership.ts</code></td><td><code>apps/voice/src/control/</code></td></tr>
+              <tr><td><code>voice/control/client.ts</code>, <code>endpoint.ts</code>, <code>ensure.ts</code></td><td><code>apps/voice/src/client/</code>, exported as <code>@felan-ai/voice-app/client</code></td></tr>
+              <tr><td><code>voice/settings.ts</code>, <code>audio.ts</code>, <code>keys.ts</code>, <code>broker.ts</code></td><td><code>apps/voice/src/</code>. The broker takes an injected <code>request</code> function.</td></tr>
+              <tr><td><code>voice/main.ts</code></td><td>Split. The process part goes to <code>apps/voice/src/bootstrap.ts</code>; the terminal part stays.</td></tr>
+              <tr><td><code>voice/terminal/*</code>, <code>voice/terminal-focus.ts</code>, <code>tui/voice.ts</code></td><td>Stay in <code>apps/felan</code></td></tr>
+              <tr><td><code>providers/host-voice.ts</code></td><td>Stays. It stops building the session body in M4.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Each step runs <code>build</code>, <code>type-check</code> and <code>test</code> for the changed workspaces, then <code>scripts/test-isolated.sh pnpm verify</code>, because every step crosses packages.</p>
+      </section>
+
+      <section id="voice-decisions">
+        <p class="meta">STEP 1 IN DETAIL · 22</p>
+        <h2>Open choices for step 1</h2>
+        <ol class="decisions">
+          <li>
+            <h3><span>V1</span>Lifetime</h3>
+            <p><span class="rec">RECOMMENDED</span>Run until <code>felan voice stop</code>, like the session daemon. The conversation survives breaks, and <code>/voice</code> connects without a cold start.</p>
+            <p class="alt">Alternatives: keep the 5-minute idle exit, or use a long one such as 1 hour.</p>
+          </li>
+          <li>
+            <h3><span>V2</span>Names</h3>
+            <p><span class="rec">RECOMMENDED</span><code>apps/voice</code> publishing <code>@felan-ai/voice-app</code>, plus <code>@felan-ai/voice-protocol</code>. Keep <code>@felan-ai/voice</code> for the native helper.</p>
+            <p class="alt">Alternative: <code>voice-client</code> instead of <code>voice-app</code>. Renaming the helper to <code>@felan-ai/voice-helper</code> would read better, but if 0.1.0 is already on npm it needs a new bootstrap.</p>
+          </li>
+          <li>
+            <h3><span>V3</span>Process entry</h3>
+            <p><span class="rec">RECOMMENDED</span><code>@felan-ai/felan/voice-host</code>, the same pattern as <code>daemon-host</code>. felan supplies the session client and the broker adapter.</p>
+            <p class="alt">Alternative: a self-contained voice app with its own session client. That first needs <code>SessionClient</code> moved out of felan into a shared package. Worth doing later if a menu-bar app should run voice without felan installed.</p>
+          </li>
+          <li>
+            <h3><span>V4</span>Where settings live</h3>
+            <p><span class="rec">RECOMMENDED</span>A voice app file, read and written through the voice protocol.</p>
+            <p class="alt">Alternative: keep them in the session daemon's global config. Every new voice setting then releases session-protocol again.</p>
+          </li>
+          <li>
+            <h3><span>V5</span>Connect body</h3>
+            <p><span class="rec">RECOMMENDED</span>One bounded <code>session</code> object built by the voice app.</p>
+            <p class="alt">Alternative: keep typed fields in session-protocol. Each call-setup change then releases session-protocol and its 7 dependents, as <code>initialItems</code> did.</p>
+          </li>
+          <li>
+            <h3><span>V6</span>Who starts the session daemon</h3>
+            <p><span class="rec">RECOMMENDED</span>The voice app only attaches. <code>felan voice</code> and the TUI start the session daemon.</p>
+            <p class="alt">Alternative: the voice app launches it. It would then need the Felan host composition and its launch environment (ADR 0030).</p>
+          </li>
+          <li>
+            <h3><span>V7</span>Install</h3>
+            <p><span class="rec">RECOMMENDED</span>One install. felan pins the voice app exactly, as it pins the session daemon (ADR 0025).</p>
+            <p class="alt">Alternative: install the voice app separately. That needs its own version check against felan and its own update path.</p>
+          </li>
+        </ol>
+        <p class="note">Out of scope: launch at login (a LaunchAgent or login item), authentication on the Windows voice pipe, the menu-bar app itself, and new voice features.</p>
+      </section>
+
+      <section id="voice-risks">
+        <p class="meta">STEP 1 IN DETAIL · 23</p>
+        <h2>Risks of step 1</h2>
+        <div class="two">
+          <div class="card"><b>Two engines during the upgrade</b><p>A protocol 1 engine left running would also react to the key. The first new front end stops it through the v1 hello when it is idle, and the following release deletes that code.</p></div>
+          <div class="card"><b>A long-running process with Accessibility access</b><p>Running longer doesn't widen what it listens to. The key monitor arms only while a front end reports focus, and the helper opens audio devices only for a call or push-to-talk. The Mac app reports focus whenever it is connected.</p></div>
+          <div class="card"><b>Memory over days of uptime</b><p>The conversation is capped at 80 entries of 1,000 characters (<code>engine/conversation.ts:7-8</code>), and announcements and turns have caps too. Measure resident memory over a day of use before M2 ships.</p></div>
+          <div class="card"><b>Old configs after M4</b><p>The stored <code>voice</code> key would fail the strict config schema. M4 must strip it on load, with a test that loads a config written by today's build.</p></div>
+          <div class="card"><b>Exact pins still link releases</b><p>Every session-protocol release still releases the voice app, and every voice app release still releases felan. The wire protocols are independent; package releases follow the repository's pin policy.</p></div>
+          <div class="card"><b>Windows pipe</b><p>The voice named pipe (<code>\\.\pipe\felan-voice-&lt;hash&gt;</code>) has no authentication step, while the session daemon's pipe uses a per-launch secret (ADR 0048). Step 1 does not change this and listed so it isn't lost.</p></div>
+        </div>
+      </section>
+
+      <section id="sources">
+        <p class="meta">24</p>
+        <h2>Sources</h2>
+        <h3>The target and the plan</h3>
+        <ul class="refs">
+          <li><code>docs/concepts/architecture.md</code>: ownership layers</li>
+          <li><code>docs/decisions/0025-separate-daemon-and-client-distributions.md</code>: the cloud installs the daemon and a profile</li>
+          <li><code>docs/shared-session-daemon/remote-connector.md</code>: pairing, personal and team hosts, sharing, remote commands, local-console answers</li>
+          <li><code>docs/shared-session-daemon/contract-change-requests-felan.md</code>: "Desktop status bar reads"</li>
+          <li><code>docs/diagrams/daemon-client-communication</code>, chapter 11: today's connector and a sketch of forwarding through Felan</li>
+          <li><code>apps/felan/src/client/transport.ts</code>, <code>client.ts</code>: the only transport is local</li>
+          <li><code>apps/felan/src/voice/contracts.ts</code>, <code>sessions/client.ts</code>: <code>AudioPeer</code>, <code>VoiceSessionClient</code></li>
+          <li><code>apps/felan/src/providers/host-voice.ts</code>: call setup with the host's login</li>
+          <li>Felan public docs: Sessions, Dashboard, Security architecture, REST API index</li>
+        
+          <li><code>apps/daemon/src/daemon/server.ts</code>, <code>fanout.ts</code>, <code>ipc.ts</code>: connection model and limits</li>
+          <li><code>apps/daemon/src/remote</code>: connector calls, channels and tokens</li>
+          <li><code>apps/felan/src/client</code>: <code>client.ts</code>, <code>reducer.ts</code>, <code>transport.ts</code></li>
+          <li><code>packages/session-protocol/src</code>: envelopes, limits, client kinds</li>
+          <li><code>docs/decisions/0046-attach-clients-to-compatible-daemon-builds.md</code>: the protocol is additive within version 1</li>
+          <li><code>docs/shared-session-daemon/remote-connector.md</code>: the published connector contract</li>
+          <li>The Felan platform repository, read on 16 Dec 2026. This page leaves out its file paths because that repository is private.</li>
+        
+        </ul>
+        <h3>Other repositories and public references</h3>
+        <ul class="refs">
+          <li>Mac app, repository <code>felan-mac</code>: <code>README.md</code>, <code>Sources/FelanCore/Voice/VoiceWire.swift</code>, <code>VoiceClient.swift</code>, <code>Sources/FelanCore/Daemon/DaemonClient.swift</code></li>
+          <li>Rust port, branch <code>feat/rust-port</code>, frozen at <code>d84fc7b9</code>: <code>migration/HANDOFF.md</code>, <code>migration/BUGS.md</code>, <code>migration/INCOMPATIBILITIES.md</code>, ADR-051 in <code>docs/rust/DECISIONS.md</code>, crates <code>felan-voice-*</code>, <code>felan-client</code>, <code>felan-remote</code></li>
+          <li>Felan platform, in another repository: its shared session daemon design, its web app design, its phone layout design, and its decision records on machine pairing, message transport and web push</li>
+          <li><code>apps/felan/src/providers/host-voice.ts</code>, <code>apps/felan/src/providers/configuration.ts</code>, <code>apps/daemon/src/remote/sharing.ts</code>, <code>connector.ts</code></li>
+          <li><code>perf/baseline-bca187a.md</code> and <code>perf/bench-transport.mjs</code></li>
+          <li>Felan's deployment plan for an install that a customer runs, in a private repository, read on 17 Dec 2026</li>
+          <li><code>apps/felan/src/host.json</code>, <code>apps/daemon/src/remote/connector.ts:451</code>, <code>docs/shared-session-daemon/remote-connector.md</code></li>
+          <li><a href="https://developers.openai.com/api/docs/guides/voice-webrtc">OpenAI API guide for voice over WebRTC</a>, read on 17 Dec 2026</li>
+          <li><a href="https://supabase.com/docs/guides/realtime/limits">Supabase Realtime limits</a>, read on 17 Dec 2026</li>
+        </ul>
+        <h3>Step 1</h3>
+        <ul class="refs">
+          <li><code>apps/felan/src/voice/main.ts</code>: <code>IDLE_TIMEOUT</code>, background wait, race handling</li>
+          <li><code>apps/felan/src/voice/control/protocol.ts</code>: hello, <code>VOICE_BUILD</code>, <code>-window</code> suffix, strict parsers</li>
+          <li><code>apps/felan/src/voice/control/client.ts</code>: replacement of idle engines from other builds</li>
+          <li><code>apps/felan/src/voice/control/ensure.ts</code>, <code>endpoint.ts</code>, <code>ownership.ts</code>: spawn, socket path, claim lock</li>
+          <li><code>apps/felan/src/voice/contracts.ts</code>: <code>VoiceCommand</code>, <code>VoiceStatus</code>, settings</li>
+          <li><code>apps/felan/src/voice/engine/index.ts</code>, <code>conversation.ts</code>: key arming, <code>WARM_MS</code>, caps</li>
+          <li><code>apps/felan/src/providers/host-voice.ts</code>: broker, GPT-Live session body</li>
+          <li><code>apps/felan/src/daemon-host.ts</code>: daemon process composition</li>
+          <li><code>packages/session-protocol/src/voice.ts</code>, <code>config.ts</code>, <code>commands.ts</code></li>
+          <li><code>apps/daemon/src/daemon/supervisor.ts</code>, <code>ownership.ts</code>, <code>target.ts</code>, <code>server.ts</code></li>
+          <li><code>apps/felan/src/client/client.ts</code>, <code>daemon-command.ts</code></li>
+          <li>Commits <code>61421f27</code>, <code>b7f018ee</code>, <code>726a5b85</code>, <code>4706dedd</code>: session-protocol 0.5.0 to 0.5.3</li>
+          <li>ADRs 0022, 0025, 0030, 0041, 0046, 0048 in <code>docs/decisions/</code></li>
+          <li><code>docs/releasing.md</code>, <code>docs/user-guide/local-cli.md</code> (Voice)</li>
+        
+          <li><a href="felan-voice-v2.html">Felan Voice v2</a>: the design the voice app builds on</li>
+        </ul>
+      </section>
+
+    </main>
+  </div>
+
+  <footer>
+    <div class="wrap meta">Felan AI · System map and build plan · Draft 4</div>
+  </footer>
+
+  <script>
+    (() => {
+      document.getElementById('print').addEventListener('click', () => window.print());
+
+      const buttons = document.querySelectorAll('.seg button');
+      const views = { today: document.getElementById('view-today'), proposed: document.getElementById('view-proposed') };
+      for (const button of buttons) {
+        button.addEventListener('click', () => {
+          for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+          for (const [name, figure] of Object.entries(views)) figure.hidden = name !== button.dataset.view;
+        });
+      }
+
+      const links = [...document.querySelectorAll('nav a')];
+      const sections = links.map(link => document.querySelector(link.getAttribute('href')));
+      const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const index = sections.indexOf(entry.target);
+          links.forEach((link, i) => i === index ? link.setAttribute('aria-current', 'location') : link.removeAttribute('aria-current'));
+        }
+      }, { rootMargin: '-30% 0px -60% 0px' });
+      for (const section of sections) if (section) observer.observe(section);
+    })();
+  </script>
+</body>
+</html>

@@ -1521,9 +1521,12 @@ async function consumeQuery(
 		// Code really emitted rather than ones we imagined.
 		const recordStreamPath = process.env.CLAUDE_BRIDGE_RECORD_STREAM;
 		if (recordStreamPath) appendFileSync(recordStreamPath, `${JSON.stringify(message)}\n`);
+		// Felan: close() can leave buffered messages for a context its replacement now owns.
+		if (abandonedQueries.has(sdkQuery)) break;
 		queryCtx.turnSdkMessages++;
 		if (wasAborted()) break;
 		await reportHeldRateLimit(queryCtx, model);
+		if (abandonedQueries.has(sdkQuery)) break;
 		// Everything below the currentPiStream guard is content, which there is
 		// nowhere to put once a turn has ended on a tool call. These three are not
 		// content and must not share that gate:
@@ -1561,6 +1564,7 @@ async function consumeQuery(
 			debug("consumeQuery: rate_limit_event", JSON.stringify(info).slice(0, 300));
 			if (info) queryCtx.heldRateLimit = info;
 			await reportHeldRateLimit(queryCtx, model);
+			if (abandonedQueries.has(sdkQuery)) break;
 			// Felan: no allowed_warning toast; Powerline shows plan utilization from the headers above.
 			if (info?.status === "rejected") {
 				// Held so the failure Claude Code sends next can be named as a rate limit.

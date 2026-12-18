@@ -63,6 +63,25 @@ const MINIMUM_STALE_MS = 2_000;
 const MINIMUM_UPDATE_MS = 1_000;
 
 
+const directoryTurns = new Map<string, Promise<void>>();
+
+
+async function withLockDirectoryTurn<T>(lockPath: string, operation: () => Promise<T>): Promise<T> {
+  const key = resolve(lockPath);
+  const previous = directoryTurns.get(key);
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => { release = resolve; });
+  directoryTurns.set(key, current);
+  await previous;
+  try {
+    return await operation();
+  } finally {
+    release();
+    if (directoryTurns.get(key) === current) directoryTurns.delete(key);
+  }
+}
+
+
 export async function withLocalFileLock<T>(environment: MemoryContext, path: string,
   options: LocalFileLockOptions,
   operation: (lock: LocalFileLock) => Promise<T>,
@@ -115,9 +134,11 @@ export async function acquireLocalFileLock(environment: MemoryContext, path: str
       throw new Error(message, { cause: compromiseError });
     },
     async retire(retireStaleMs: number): Promise<void> {
-      if (!options.preservePathOnRelease || !(await isCurrent())) return;
-      const retiredAt = new Date(Date.now() - Math.max(retireStaleMs, MINIMUM_STALE_MS) - 1_000);
-      await setTimes(environment, lockPath, retiredAt).catch(() => {});
+      await withLockDirectoryTurn(lockPath, async () => {
+        if (!options.preservePathOnRelease || !(await isCurrent())) return;
+        const retiredAt = new Date(Date.now() - Math.max(retireStaleMs, MINIMUM_STALE_MS) - 1_000);
+        await setTimes(environment, lockPath, retiredAt).catch(() => {});
+      });
     },
     async release(): Promise<void> {
       if (released) return;
@@ -127,7 +148,7 @@ export async function acquireLocalFileLock(environment: MemoryContext, path: str
       clearHeartbeat(state);
       await state.heartbeat;
       if (!owned || options.preservePathOnRelease) return;
-      await removeLockIfCurrent(environment, lockPath, state.identity);
+      await withLockDirectoryTurn(lockPath, () => removeLockIfCurrent(environment, lockPath, state.identity));
     },
   };
 }
@@ -144,8 +165,11 @@ async function acquireLockState(environment: MemoryContext, targetPath: string,
   let lastError: unknown;
   for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
     try {
-      await acquireLockDirectory(environment, targetPath, lockPath, staleMs);
-      return await initializeLockState(environment, targetPath, lockPath, staleMs, updateMs, onCompromised);
+      // Reclaim can move a fresh successor aside, so creation and initialization must share one local turn.
+      return await withLockDirectoryTurn(lockPath, async () => {
+        await acquireLockDirectory(environment, targetPath, lockPath, staleMs);
+        return initializeLockState(environment, targetPath, lockPath, staleMs, updateMs, onCompromised);
+      });
     } catch (error) {
       lastError = error;
       const retryDelay = retryDelays[attempt];

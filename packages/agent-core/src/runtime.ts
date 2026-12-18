@@ -114,10 +114,14 @@ export interface AgentRuntimeStorage {
 
   readFile(path: string, options?: AgentRuntimeFileReadOptions): Promise<Uint8Array>;
   writeFile(path: string, content: Uint8Array): Promise<void>;
+  /** Readers observe either the previous file or the complete replacement, never a partial write. */
+  replaceFile?(path: string, content: Uint8Array): Promise<void>;
   appendFile(path: string, content: Uint8Array): Promise<void>;
   listFiles(path: string, options?: AgentRuntimeListFilesOptions): Promise<string[]>;
   mkdir(path: string, options?: { recursive?: boolean }): Promise<void>;
   remove(path: string, options?: { recursive?: boolean }): Promise<void>;
+  /** Returns false only when missing or not empty. Never follows the final symlink or removes contents. */
+  removeEmptyDirectory?(path: string): Promise<boolean>;
 }
 
 export interface AgentRuntimeFileReadOptions {

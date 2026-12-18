@@ -2,12 +2,15 @@ import { mkdtemp, readFile, rm, stat, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { AgentRuntime } from '@felan-ai/agent-core';
+import type { AgentRuntime, FelanExtensionAPI } from '@felan-ai/agent-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createToolServer } from '../src/bridge/mcp-server.js';
+import { activateClaudeCodeBridge, __test } from '../src/bridge/index.js';
+import { resetCtx } from '../src/bridge/query-state.js';
 import { queryClaudeCode } from '../src/cli/query.js';
 import { inspectClaudeCodeCli, MINIMUM_CLAUDE_CODE_VERSION } from '../src/index.js';
 import type { Query, QueryOptions, SDKMessage } from '../src/sdk/types.js';
+import { catalogModelRows } from './upstream/lib/catalog-models.mjs';
 
 const fake = fileURLToPath(new URL('./fixtures/fake-claude.mjs', import.meta.url));
 const runtime = { kind: 'host' } as AgentRuntime;
@@ -166,6 +169,79 @@ describe.skipIf(process.platform === 'win32')('Claude Code CLI', () => {
     expect(rows.flatMap(row => row.input?.request ?? [])).toEqual([
       { subtype: 'initialize' }, { subtype: 'apply_flag_settings', settings: { effortLevel: 'high' } }, { subtype: 'interrupt' },
     ]);
+  });
+
+  it('drops a buffered CLI result delivered after the replacement stream starts', async () => {
+    resetCtx();
+    __test.resetSharedSession();
+    function deferred() {
+      let resolve: () => void;
+      const promise = new Promise<void>(done => { resolve = done; });
+      return { promise, resolve };
+    }
+    const buffered = deferred();
+    const release = deferred();
+    const drained = deferred();
+    const replacementStarted = deferred();
+    let count = 0;
+    __test.setQuery(request => {
+      const original = count++ === 0;
+      const cli = launch(request.prompt, { ...request.options, env: { ...request.options.env, FAKE_CLAUDE_MODE: 'rewrite-buffered-result' } });
+      return {
+        ...cli,
+        async *[Symbol.asyncIterator]() {
+          try {
+            for await (const message of cli) {
+              if (original && message.type === 'result') {
+                buffered.resolve();
+                await release.promise;
+              } else if (!original && message.type === 'system') {
+                replacementStarted.resolve();
+                await drained.promise;
+              }
+              yield message;
+            }
+          } finally {
+            if (original) drained.resolve();
+          }
+        },
+      };
+    });
+    try {
+      let provider;
+      activateClaudeCodeBridge({
+        on() {}, registerProvider(_name, config) { provider = config; },
+      } as unknown as FelanExtensionAPI, {
+        settings: {}, agentDir: dir, supportedModels: catalogModelRows,
+      });
+      const systemPrompt = 'CLI rewrite test instructions.';
+      __test.promptCaptures.record(systemPrompt, { custom: systemPrompt, contextFiles: [], skills: [] });
+      const input = {
+        systemPrompt,
+        messages: [{ role: 'user' as const, content: 'Look it up.', timestamp: 0 }],
+        tools: [{ name: 'lookup', description: 'Look up', parameters: { type: 'object' as const, properties: {} } }],
+      };
+      const model = provider.models[0];
+      const asked = await provider.streamSimple(model, input, { sessionId: 'cli-rewritten' }).result();
+      expect(asked.stopReason).toBe('toolUse');
+      await buffered.promise;
+      __test.markRebuildForSession('cli-rewritten', 'session_compact');
+      const replacement = provider.streamSimple(model, { ...input, messages: [
+        ...input.messages, asked,
+        { role: 'toolResult', toolCallId: 'toolu_rewrite', toolName: 'lookup', content: [{ type: 'text', text: 'found' }], isError: false, timestamp: 0 },
+      ] }, { sessionId: 'cli-rewritten' });
+      await replacementStarted.promise;
+      expect(count).toBe(2);
+      release.resolve();
+      const events = [];
+      for await (const event of replacement) events.push(event);
+      expect((await replacement.result()).content).toEqual([{ type: 'text', text: 'Current answer.' }]);
+      expect(events.filter(event => event.type === 'text_delta').map(event => event.delta)).toEqual(['Current answer.']);
+    } finally {
+      release.resolve();
+      __test.setQuery(null);
+      __test.resetSharedSession();
+    }
   });
 
   function issue(detail: string) {

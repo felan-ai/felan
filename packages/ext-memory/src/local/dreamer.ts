@@ -570,9 +570,8 @@ class RestrictedMemoryDreamRuntime implements AgentRuntime {
       throw new Error('Memory dream runtime does not permit process execution outside grep');
     }
     const searchPath = args.at(-1)!;
-    const paths = searchPath === '.'
-      ? ['.memory', '.dreaming/input']
-      : [this.#allowedPath(searchPath, ['.memory', '.dreaming/input'])];
+    const paths = await Promise.all((searchPath === '.' ? ['.memory', '.dreaming/input'] : [searchPath])
+      .map((path) => this.#allowedPath(path, ['.memory', '.dreaming/input'])));
     return this.base.exec(command, [...args.slice(0, -1), ...paths], { ...options, cwd: this.cwd });
   }
 
@@ -581,7 +580,7 @@ class RestrictedMemoryDreamRuntime implements AgentRuntime {
   }
 
   async readFile(path: string, options?: AgentRuntimeFileReadOptions): Promise<Uint8Array> {
-    const absolutePath = this.#allowedPath(path, ['.memory', '.dreaming/input']);
+    const absolutePath = await this.#allowedPath(path, ['.memory', '.dreaming/input']);
     return this.base.readFile(absolutePath, options);
   }
 
@@ -590,28 +589,28 @@ class RestrictedMemoryDreamRuntime implements AgentRuntime {
     content: Uint8Array,
     options?: AgentRuntimeFileWriteOptions,
   ): Promise<void> {
-    const relativePath = this.#allowedPath(path, ['.memory'], true);
-    if (!relativePath.endsWith('.md')) throw new Error('Memory dream output must be Markdown');
-    await this.base.writeFile(resolve(this.cwd, relativePath), content, options);
+    const absolutePath = await this.#allowedPath(path, ['.memory'], true);
+    if (!absolutePath.endsWith('.md')) throw new Error('Memory dream output must be Markdown');
+    await this.base.writeFile(absolutePath, content, { ...options, noFollow: true });
   }
 
   async listFiles(path: string, options?: { readonly recursive?: boolean }): Promise<string[]> {
     if (path === '.') return ['.memory', '.dreaming/input'];
-    const absolutePath = this.#allowedPath(path, ['.memory', '.dreaming/input']);
+    const absolutePath = await this.#allowedPath(path, ['.memory', '.dreaming/input']);
     return this.base.listFiles(absolutePath, options);
   }
 
   async mkdir(path: string, options?: { readonly recursive?: boolean }): Promise<void> {
-    const absolutePath = this.#allowedPath(path, ['.memory'], true);
+    const absolutePath = await this.#allowedPath(path, ['.memory'], true);
     await this.base.mkdir(absolutePath, options);
   }
 
   async remove(path: string, options?: { readonly recursive?: boolean }): Promise<void> {
-    const absolutePath = this.#allowedPath(path, ['.memory'], true);
+    const absolutePath = await this.#allowedPath(path, ['.memory'], true);
     await this.base.remove(absolutePath, options);
   }
 
-  #allowedPath(path: string, roots: readonly string[], allowDirectory = false): string {
+  async #allowedPath(path: string, roots: readonly string[], allowDirectory = false): Promise<string> {
     if (path.includes('\0')) throw new Error('Memory dream path contains a NUL byte');
     const absolutePath = resolve(this.cwd, path);
     const relativePath = relative(this.cwd, absolutePath);
@@ -629,6 +628,18 @@ class RestrictedMemoryDreamRuntime implements AgentRuntime {
     }
     if (!allowDirectory && normalized.endsWith('/')) {
       throw new Error('Memory dream path must identify a file');
+    }
+    let current = this.cwd;
+    for (const component of ['', ...relativePath.split(sep)]) {
+      current = resolve(current, component);
+      try {
+        if ((await this.base.files!.inspect(current)).kind === 'symlink') {
+          throw new Error('Memory dream path goes through a symlink');
+        }
+      } catch (error) {
+        if (error instanceof Error && Reflect.get(error, 'code') === 'ENOENT') break;
+        throw error;
+      }
     }
     return absolutePath;
   }

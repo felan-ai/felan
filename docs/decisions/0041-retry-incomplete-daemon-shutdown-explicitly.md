@@ -26,7 +26,20 @@ Completed sessions and services are skipped; failed cleanup is retried, never
 assumed successful. A second failure replaces the recorded cause. Ownership
 loss, idle-eviction failures, release failures and a settlement deadline with
 unfinished cleanup are not safely retryable and require force-terminating the
-daemon process: SIGTERM requests a drain, which a blocked daemon refuses. A drain abandoned before registry shutdown may still reopen admission.
+daemon process. SIGTERM requests a drain, which a blocked daemon refuses, except
+for the removed-runtime case below. A drain abandoned before registry shutdown
+may still reopen admission.
+
+On POSIX, a process whose runtime directory was absent at its initial ownership
+loss may exit after its fenced registry settles local writers and managed
+processes. It exits with code 1 without a management request, normal session
+close or claim-ledger update. Those paths may write to stores it no longer
+owns. The directory must still be absent, and no surviving pinned runtime
+ancestor may have changed identity. A replacement keeps the existing block,
+even if that replacement later disappears. Failed settlement also keeps the
+block. SIGTERM uses the same exit path rather than requesting a drain.
+Windows retains the existing behavior because directory removal with retained
+handles does not have the same proven safety properties.
 
 Stable diagnostic steps are `begin-drain`, `setup-drain`, `broker-drain`,
 `drain-wait`, `server-commands`, `providers-settle`, `release`, `ownership-lost`,
@@ -45,6 +58,8 @@ that third-party cleanup is transactional.
   race them.
 - Retry automatically. Rejected: force interrupts work and requires explicit
   consent; release failures may leave resources half-closed.
+- Exit immediately when a runtime directory disappears. Rejected: local writers
+  and managed processes must settle before process termination releases locks.
 - Require process termination after every failure. Rejected: a transient
   settlement failure can safely finish through the existing owner when its
   cleanup has not crossed the release boundary.

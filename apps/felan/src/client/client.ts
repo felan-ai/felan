@@ -207,6 +207,8 @@ export class SessionClient {
   async connect(options: { replacing?: DaemonIdentity } = {}): Promise<OperationResult<'hello'>> {
     if (options.replacing) { assertTargetIdentity(this.target, options.replacing, options.replacing); this.replacing = structuredClone(options.replacing); }
     if (this.connecting && !this.connectingLaunches) await this.connecting.catch(() => {});
+    // Control shutdown can finish before the session socket reports its closure.
+    if (options.replacing && this.connectionState === 'ready' && this.pinned?.instanceId === options.replacing.instanceId) this.lost('transport_lost');
     this.cancelReconnect(); this.reconnectCount = 0;
     try { return await this.connectShared(true); }
     catch (error) { this.retryLater(); throw error; }

@@ -12,6 +12,8 @@ import { snapshot } from './client-fixtures.js';
 
 beforeEach(() => setKeybindings(createClientKeybindings()));
 const clean = (component: Component, width = 180) => component.render(width).map(stripTerminalSequences).join('\n');
+// Rows default to a last activity at the epoch, so their age label grows by one every 365 days.
+const epochAge = `${Math.floor(Math.floor(Date.now() / 86_400_000) / 365)}y`;
 const row = (session: string, overrides: Partial<SessionRow> = {}): SessionRow => ({
   session, root: session, cwd: '/fixture', title: '', revision: 3, state: 'open', residency: 'warm', lastActivity: 1,
   run: { state: 'idle' }, policy: { effective: 'host-default', generation: 0 }, ...overrides,
@@ -79,7 +81,7 @@ describe('session navigator (R17)', () => {
     expect(output).toMatch(/› Current task +5m\n/u);
     expect(output).not.toContain('/fixture'); expect(output).not.toContain('Elsewhere');
     expect(picker.render(180).join('\n')).toContain(theme.getFgAnsi('accent'));
-    picker.handleInput('\t'); expect(clean(picker)).toContain('Resume Session (All)'); expect(clean(picker)).toMatch(/Elsewhere +\/elsewhere 56y/u);
+    picker.handleInput('\t'); expect(clean(picker)).toContain('Resume Session (All)'); expect(clean(picker)).toMatch(new RegExp(`Elsewhere +/elsewhere ${epochAge}`, 'u'));
     picker.handleInput('\x1b[B'); picker.handleInput('\r'); expect(done).toHaveBeenCalledWith({ action: 'resume', session: 'other' });
   });
 
@@ -134,7 +136,7 @@ describe('session navigator (R17)', () => {
     expect(clean(picker)).toContain('ctrl+s sort · ctrl+n named · ctrl+d delete · ctrl+p path (off) · ctrl+r rename');
     picker.handleInput('\x13'); expect(clean(picker)).toContain('Sort: Name');
     picker.handleInput('\x0e'); expect(clean(picker)).not.toContain('Unnamed prompt'); expect(clean(picker)).toContain('Name: Named');
-    picker.handleInput('\x10'); expect(clean(picker)).toMatch(/Named +current 56y/u); expect(clean(picker)).toContain('path (on)');
+    picker.handleInput('\x10'); expect(clean(picker)).toMatch(new RegExp(`Named +current ${epochAge}`, 'u')); expect(clean(picker)).toContain('path (on)');
     picker.handleInput('\x04'); expect(done).not.toHaveBeenCalled(); expect(clean(picker)).toContain('Cannot delete the currently active session.');
     picker.handleInput('\x12'); expect(done).toHaveBeenCalledWith({ action: 'rename', session: 'current' });
     const open = new SessionNavigator([row('open', { title: 'Open' })], '/fixture', undefined, done);
@@ -310,10 +312,10 @@ it('keeps tree and picker headings, current selection and draft usable in an 80�
     f.controller.sessionListing.mockResolvedValueOnce(listing([row('session', { title: 'Current' }), ...Array.from({ length: 25 }, (_, index) => row(`extra-${index}`))]));
     const picker = screen.submit('/sessions', true);
     await vi.waitFor(() => expect(lines()).toContain('Resume Session (Current'));
-    expect(lines()).toMatch(/› Current +56y\n {2}\(26\/26\)\n\n─+\nFooter one/u); terminal.input('\x10');
-    expect(lines()).toMatch(/› Current +session 56y\n {2}\(26\/26\)\n/u); expect(lines()).toContain('Footer three');
+    expect(lines()).toMatch(new RegExp(`› Current +${epochAge}\\n {2}\\(26/26\\)\\n\\n─+\\nFooter one`, 'u')); terminal.input('\x10');
+    expect(lines()).toMatch(new RegExp(`› Current +session ${epochAge}\\n {2}\\(26/26\\)\\n`, 'u')); expect(lines()).toContain('Footer three');
     for (let step = 0; step < 8; step++) terminal.input('\x1b[A');
-    expect(lines()).toContain('(18/26)'); expect(lines().split('\n').filter(line => / 56y\s*$/u.test(line))).toHaveLength(9);
+    expect(lines()).toContain('(18/26)'); expect(lines().split('\n').filter(line => line.trimEnd().endsWith(` ${epochAge}`))).toHaveLength(9);
     terminal.input('\x1b'); await picker;
     expect(screen.editor.getText()).toBe('retained draft'); terminal.input(' typed'); expect(screen.editor.getText()).toBe('retained draft typed');
   } finally { await screen.dispose(); tui.stop(); }

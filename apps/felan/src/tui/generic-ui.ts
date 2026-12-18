@@ -90,6 +90,7 @@ async function readText(ui: InteractionPresenterUi, message: string, signal: Abo
       let offset = 0;
       if (signal.aborted) done(false);
       return {
+        capturesViewportInput: true,
         render(width) {
           const columns = Math.max(1, Math.floor(width));
           const rows = body.render(columns);

@@ -33,7 +33,9 @@ each child session's captured USD cost beside its elapsed time. Running costs
 refresh after each persisted assistant response, and retained costs reload with
 the root session. In the navigator, scroll the selected transcript with the
 mouse wheel or trackpad, Page Up/Page Down, or Home/End; the agent list and
-steering input remain fixed while the transcript moves.
+steering input remain fixed while the transcript moves. Letter keys in the
+agent list are commands, so press Enter or Tab before typing a message to the
+selected running agent. Enter sends it and Tab returns to the list.
 
 Delegated prompts should define disjoint scopes and a concise expected output.
 Do not repeat exploration from a child-owned scope. If no independent parent
@@ -93,6 +95,11 @@ parent delivery failures.
 - `explore` — low-tier, thinking-off, read-focused exploration.
 - `reviewer` — correctness and regression review on the `high` model tier with
   inherited thinking.
+
+`explore` and `reviewer` run without the shell, file-writing, patch and Prewalk
+tools. The restriction lasts for the life of the child session. It still applies
+when a finished child is continued with `steer_subagent` and when the session is
+restored after a daemon restart.
 
 Definition model settings take precedence over classifier-selected tiers and
 tool-call model selections; otherwise a classifier tier is used when available,

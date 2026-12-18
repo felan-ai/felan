@@ -28,7 +28,7 @@ try:
         for entry in entries:
             if len(names) == 32:
                 sys.exit(1)
-            temporary = entry.name.endswith('.tmp') and entry.name.startswith(('completion.json.', 'runner-heartbeat.'))
+            temporary = entry.name.endswith('.tmp') and entry.name.startswith(('info.json.', 'completion.json.', 'runner-heartbeat.'))
             if entry.name not in allowed and not temporary:
                 sys.exit(1)
             if not stat.S_ISREG(os.stat(entry.name, dir_fd=current, follow_symlinks=False).st_mode):

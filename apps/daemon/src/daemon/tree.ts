@@ -106,11 +106,13 @@ function formatToolCall(name: string, value: unknown): string {
   };
   switch (name) {
     case 'read': {
-      const offset = args.offset as number | undefined; const limit = args.limit as number | undefined;
+      const offset = Number.isInteger(args.offset) ? args.offset as number : undefined;
+      const limit = Number.isInteger(args.limit) ? args.limit as number : undefined;
       let display = shortenPath(String(args.path || args.file_path || ''));
       if (offset !== undefined || limit !== undefined) {
         const start = offset ?? 1;
-        const end = limit !== undefined ? start + limit - 1 : '';
+        const offsetAbsent = args.offset === undefined || args.offset === null;
+        const end = limit !== undefined && (offsetAbsent || offset !== undefined) ? start + limit - 1 : '';
         display += `:${start}${end ? `-${end}` : ''}`;
       }
       return `read: ${display}`;

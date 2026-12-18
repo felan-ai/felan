@@ -56,6 +56,19 @@ paths; each storage handle preserves binary content, rejects lexical and
 symlink escapes, and cannot remove its root. Workspace path access excludes
 agent storage, while host path access lets ordinary operations inspect both
 storage scopes. Storage handles also support `appendFile` for host log files.
+The optional `replaceFile(path, content)` capability publishes a complete byte
+sequence without exposing partial writes to readers. Host storage creates an
+exclusive sibling `${target}.${randomUUID()}.tmp`, closes it, then renames it
+over the target. A failed write or rename removes that temporary file and leaves
+the previous target unchanged. This does not guarantee crash durability.
+The optional `removeEmptyDirectory(path)` capability removes only an empty
+directory. It returns `true` after removal and `false` when the path is missing
+or the directory is not empty, including when another writer adds content before
+removal. It throws other errors and never follows a final symlink or removes
+directory contents. Both capabilities retain storage root confinement. Adapters
+may omit either method, so callers must check availability rather than assume
+that `writeFile` or recursive removal provides the same guarantees.
+
 Every runtime has a structured `logger`; hosts inject the destination. Runtimes
 may also expose an optional `classifier` capability. Its single
 `classify(state, questions, signal)` operation supports discriminated `choice`,

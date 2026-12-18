@@ -182,7 +182,11 @@ export class AgentRailEditor extends CustomEditor {
 }
 
 export class AgentNavigator implements Component, Focusable {
-  readonly #input = new Input();
+  readonly #input = new Input({
+    prompt: '',
+    placeholder: 'Type a message. Enter sends, Tab returns to the list.',
+    placeholderStyle: (text) => this.theme.fg('dim', text),
+  });
   #records: AgentNavigatorRecord[] = [];
   #selectedId: string | undefined;
   #transcript: AgentTranscript | undefined;
@@ -305,11 +309,13 @@ export class AgentNavigator implements Component, Focusable {
     const showStatus = Boolean(status) && rows >= 7;
     const showPrompt = canSteer && rows >= 5;
     const showDivider = rows >= 6;
+    const showPromptRule = showPrompt && rows >= 8;
     const showHints = rows >= 4;
     const fixedRows = 1
       + Number(showStatus)
       + Number(showPrompt)
       + Number(showDivider)
+      + Number(showPromptRule)
       + Number(showHints);
     const contentBudget = Math.max(0, rows - fixedRows);
     let railRows = contentBudget > 1
@@ -325,8 +331,10 @@ export class AgentNavigator implements Component, Focusable {
     const lines: string[] = [this.#renderHeader(selected)];
     if (showStatus) lines.push(this.theme.fg('warning', activityLine(status!)));
     lines.push(...this.#renderTranscript(contentWidth, viewportHeight, selected));
-    if (showDivider) lines.push(this.theme.fg('border', '─'.repeat(contentWidth)));
-    if (showPrompt && selected) lines.push(this.#renderInput(contentWidth, selected));
+    const rule = this.theme.fg(showPrompt && this.#inputFocused ? 'accent' : 'border', '─'.repeat(contentWidth));
+    if (showDivider) lines.push(rule);
+    if (showPrompt) lines.push(this.#renderInput(contentWidth));
+    if (showPromptRule) lines.push(rule);
     lines.push(...this.#renderRail(contentWidth, railRows));
     if (showHints) lines.push(this.#renderHints());
 
@@ -553,12 +561,12 @@ export class AgentNavigator implements Component, Focusable {
       + this.theme.fg('dim', ` · ${metadata} · Esc returns`);
   }
 
-  #renderInput(width: number, selected: LocalSubagentView): string {
-    const fullLabel = `Message ${selected.label}… `;
-    const labelText = visibleWidth(fullLabel) <= Math.max(1, width - 4) ? fullLabel : '> ';
-    const label = this.theme.fg('accent', labelText);
-    const inputWidth = Math.max(1, width - visibleWidth(label));
-    return label + (this.#input.render(inputWidth)[0] ?? '');
+  #renderInput(width: number): string {
+    const inputWidth = Math.max(1, width - 2);
+    // Input draws its cursor whether or not it has focus, which makes the list look ready for typing.
+    if (this.#inputFocused) return ` ${this.#input.render(inputWidth)[0] ?? ''}`;
+    const draft = this.#input.getValue();
+    return ` ${draft ? truncateToWidth(draft, inputWidth) : this.theme.fg('dim', 'Press Enter to type a message')}`;
   }
 
   #renderRail(width: number, maxRows: number): string[] {

@@ -165,6 +165,16 @@ async function receive(line) {
     return;
   }
   if (++turns === 1) publish({ type: 'system', subtype: 'init', per_turn_effort_active: true });
+  if (mode === 'rewrite-buffered-result') {
+    if (text.startsWith('[Your context was compacted.')) textReply('Current answer.');
+    else {
+      publish({ type: 'assistant', message: { content: [{
+        type: 'tool_use', id: 'toolu_rewrite', name: 'mcp__custom-tools__lookup', input: {},
+      }] } });
+      result('Discarded answer.');
+    }
+    return;
+  }
   if (text === 'wait for interrupt') waiting = true;
   else textReply(text === 'use a Felan tool' ? await callTool() : `Echo: ${text}`);
 }

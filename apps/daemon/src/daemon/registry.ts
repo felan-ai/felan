@@ -1487,6 +1487,11 @@ export class SessionRegistry {
       const activation = { binding, active: true };
       try { await this.bindingActivation.run(activation, () => binding!.activate?.()); }
       finally { activation.active = false; }
+      const excludedTools = execution?.request.excludedTools;
+      if (excludedTools?.length) {
+        const session = binding.runtime.session;
+        session.setActiveToolsByName(session.getActiveToolNames().filter(name => !excludedTools.includes(name)));
+      }
       this.assertAdmission();
       if (this.closing.has(binding.sessionId) || request.parentSessionId && this.closing.has(request.parentSessionId)) throw new RegistryOpeningCancelled('Session closed during activation.');
       // A restored root rediscovers jobs that outlived its previous runtime or daemon.

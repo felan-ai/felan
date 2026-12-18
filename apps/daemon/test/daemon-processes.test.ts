@@ -553,11 +553,11 @@ describe.skipIf(!supported)('registry process ownership', () => {
     expect(f.store.snapshot().resources[0]!.state).toBe('running');
   });
 
-  it('keeps a pending finish notice on the job row until the job reports it delivered', async () => {
+  it.each(['writeFile', 'replaceFile'] as const)('keeps a pending finish notice on the job row until %s reports it delivered', async (method) => {
     const f = await fixture(); const root = (await f.registry.create({ cwd: f.cwd, target: { kind: 'new' } })).sessionId;
     const runtime = await wrappedRuntime(f, root, root, { shell: async () => ({ stdout: '', stderr: '', code: 0, killed: false }) });
     const job = await new BackgroundBashManager(runtime).start('synthetic detached');
-    const write = (patch: Record<string, unknown>) => runtime.storage().writeFile(job.meta.infoPath, new TextEncoder().encode(JSON.stringify({ ...job.meta, ...patch })));
+    const write = (patch: Record<string, unknown>) => runtime.storage()[method]!(job.meta.infoPath, new TextEncoder().encode(JSON.stringify({ ...job.meta, ...patch })));
     expect(f.store.resource(job.meta.id)).not.toHaveProperty('notice');
     await write({ notice: 'pending' });
     expect(f.store.resource(job.meta.id)).toMatchObject({ state: 'running', notice: 'pending' });
@@ -653,7 +653,7 @@ describe.skipIf(!supported)('registry process ownership', () => {
     expect(states.at(-1)).toMatchObject({ id: job.meta.id, state: 'missing', controllable: false });
   });
 
-  for (const kind of ['filesystem', 'storage', 'exec'] as const) {
+  for (const kind of ['filesystem', 'storage', 'replaceFile', 'removeEmptyDirectory', 'exec'] as const) {
     it(`retains an idle binding during a tracked ${kind} operation without retaining another root`, async () => {
       const f = await fixture(); const b = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' } });
       const other = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' } });
@@ -663,11 +663,15 @@ describe.skipIf(!supported)('registry process ownership', () => {
         exec: async () => { await gate.promise; return { stdout: '', stderr: '', code: 0, killed: false }; },
         storage: scope => new Proxy(raw.storage(scope), { get(target, key) {
           if (key === 'writeFile') return async () => { await gate.promise; };
+          if (key === 'replaceFile') return async () => { await gate.promise; };
+          if (key === 'removeEmptyDirectory') return async () => { await gate.promise; return true; };
           const value: unknown = Reflect.get(target, key, target); return typeof value === 'function' ? value.bind(target) : value;
         } }),
       }));
       const pending = kind === 'filesystem' ? runtime.writeFile('synthetic', new Uint8Array())
-        : kind === 'storage' ? runtime.storage().writeFile('synthetic', new Uint8Array()) : runtime.exec('synthetic', []);
+        : kind === 'storage' ? runtime.storage().writeFile('synthetic', new Uint8Array())
+        : kind === 'replaceFile' ? runtime.storage().replaceFile!('synthetic', new Uint8Array())
+        : kind === 'removeEmptyDirectory' ? runtime.storage().removeEmptyDirectory!('synthetic') : runtime.exec('synthetic', []);
       expect(await f.registry.evictIdle()).toEqual([other.sessionId]);
       expect(f.instances.get(b.sessionId)!.dispose).not.toHaveBeenCalled();
       expect(f.registry.binding(b.sessionId)).toBe(b);
@@ -675,6 +679,22 @@ describe.skipIf(!supported)('registry process ownership', () => {
       expect(await f.registry.evictIdle()).toEqual([b.sessionId]);
     });
   }
+
+  it('leaves optional storage operations absent when the underlying runtime lacks them', async () => {
+    const f = await fixture(); const b = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' } });
+    const runtime = await wrappedRuntime(f, b.sessionId, b.rootSessionId, raw => ({
+      storage: scope => {
+        const storage = { ...raw.storage(scope) };
+        delete storage.replaceFile;
+        delete storage.removeEmptyDirectory;
+        return storage;
+      },
+    }));
+    expect(runtime.storage().replaceFile).toBeUndefined();
+    expect(runtime.storage().removeEmptyDirectory).toBeUndefined();
+    await runtime.storage().writeFile('legacy.bin', new Uint8Array([1, 2, 3]));
+    await expect(runtime.storage().readFile('legacy.bin')).resolves.toEqual(new Uint8Array([1, 2, 3]));
+  });
 
   it('keeps detached and PTY processes running and controllable across reload; only the PTY is restart-interruptible work', async () => {
     const stopDetached = vi.fn(async () => {});

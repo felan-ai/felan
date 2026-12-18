@@ -45,6 +45,30 @@ describe('local memory writer lease', () => {
     await first!.release();
   });
 
+  it('grants one concurrent successor after release without stranding either lock', async () => {
+    const root = await temporaryDirectory();
+    const previous = await acquireLocalMemoryLease(root);
+    expect(previous).toBeDefined();
+    await previous!.release();
+
+    const attempts = await Promise.all(Array.from({ length: 8 }, () => acquireLocalMemoryLease(root)));
+    const owners = attempts.filter((lease) => lease !== undefined);
+    try {
+      expect(owners).toHaveLength(1);
+      expect(await owners[0]!.verify()).toBe(true);
+      await expect(acquireLocalMemoryLease(root)).resolves.toBeUndefined();
+    } finally {
+      await Promise.all(owners.map((owner) => owner.release()));
+    }
+    const next = await acquireLocalMemoryLease(root);
+    try {
+      expect(next).toBeDefined();
+      expect(await next!.verify()).toBe(true);
+    } finally {
+      await next?.release();
+    }
+  });
+
   it('does not compromise its heartbeat when fencing metadata is written', async () => {
     const root = await temporaryDirectory();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });

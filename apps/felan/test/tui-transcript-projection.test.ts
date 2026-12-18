@@ -443,13 +443,14 @@ it.each(['grouped', 'full'] as const)('replaces an untyped stream directly with 
   } finally { f.transcript.dispose(); }
 });
 
-it('rebuilds after a streaming assistant overwrites a history assistant with the same key', () => {
+it('keeps a history assistant when a streaming assistant shares its timestamp, provider and model', () => {
   const f = projectionSequence('grouped');
   try {
     const history = nativeAssistant(1, [{ type: 'text', text: 'Retained answer' }]);
     f.check({ streaming: nativeAssistant(1, [{ type: 'text', text: 'Abandoned draft' }]) }, [history]);
-    expect(stripTerminalSequences(f.transcript.render(90).join('\n'))).toContain('Abandoned draft');
-    f.check({ streaming: undefined }, [], true);
+    const streamed = stripTerminalSequences(f.transcript.render(90).join('\n'));
+    expect(streamed).toContain('Retained answer'); expect(streamed).toContain('Abandoned draft');
+    f.check({ streaming: undefined });
     const text = stripTerminalSequences(f.transcript.render(90).join('\n'));
     expect(text).toContain('Retained answer'); expect(text).not.toContain('Abandoned draft');
   } finally { f.transcript.dispose(); }
