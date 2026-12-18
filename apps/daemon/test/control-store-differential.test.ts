@@ -10,7 +10,12 @@ import type { ControlState } from '../src/daemon/control-state.js';
 import { ControlDatabase } from '../src/daemon/persistence.js';
 import { readControlDatabase } from './fixtures/control-database.js';
 
+// The work is fixed by the seed, and its duration is not: the same run took 5 s on a developer machine, 22 s on a Linux
+// runner and 72 s on a Windows runner. The loop checks this budget itself so a slow run reports how far it got.
+const BUDGET_MS = 240_000;
+
 it('matches full persistence over seeded operations, failures and recovery', async () => {
+  const started = performance.now(); let reopens = 0; let reopenMs = 0;
   const directory = await mkdtemp(join(tmpdir(), 'control-differential-'));
   const owner = await acquireDaemonOwnership({ kind: 'isolated', directory, namespaceId: randomUUID() });
   let now = 1_800_000_000_000; let serial = 0; let seed = 0x9e3779b9; let step = 0;
@@ -70,17 +75,22 @@ it('matches full persistence over seeded operations, failures and recovery', asy
     return continuation;
   };
   const reopen = async () => {
+    const reopenStarted = performance.now();
     fastWrite.mockRestore(); fullWrite.mockRestore(); fast.close(); full.close(); fast = open(false); full = open(true);
+    reopens++; reopenMs += performance.now() - reopenStarted;
     fastWrite = vi.spyOn(fast.database as ControlDatabase, 'write'); fullWrite = vi.spyOn(full.database as ControlDatabase, 'write');
     await both('recover', store => store.recover(store.heldRuns()));
   };
   const internal = (store: DaemonControlStore, change: (state: ControlState) => void) =>
     (store as unknown as { commit: (change: (state: ControlState) => void) => unknown }).commit(change);
+  const summary = () => JSON.stringify({ seed: 0x9e3779b9, randomOperations: 2400, mutationCalls: step, commits, reopens,
+    reopenMs: Math.round(reopenMs), elapsedMs: Math.round(performance.now() - started) });
   try {
     const root = await create(); await create(root); const draft = await create(undefined, true);
     await both('discardDraft', store => store.discardDraft(draft.id));
     await both('ownPersistedRoots', store => store.ownPersistedRoots());
     for (let index = 0; index < 2400; index++) {
+      expect(performance.now() - started, `finished ${index} of 2400 operations: ${summary()}`).toBeLessThan(BUDGET_MS);
       now += random(100);
       const live = fast.snapshot().sessions.filter(row => row.deletedAt === undefined);
       if (!live.length) { await create(); continue; }
@@ -175,6 +185,6 @@ it('matches full persistence over seeded operations, failures and recovery', asy
       'transitionContinuation', 'putResource', 'putHeldRuns', 'deleteHeldRuns', 'clearHeldRuns', 'recover', 'compact', 'ownPersistedRoots', 'reorder', 'invalidCommit'].sort());
     expect(failures).toContain('ControlStoreError'); expect(failures).toContain('Error'); expect(commits).toBeGreaterThan(2000);
     expect(readControlDatabase(fast.directory)).toEqual(readControlDatabase(full.directory));
-    console.log(JSON.stringify({ seed: 0x9e3779b9, randomOperations: 2400, mutationCalls: step, commits }));
+    console.log(summary());
   } finally { vi.restoreAllMocks(); fast.close(); full.close(); await owner.release(); await rm(directory, { recursive: true, force: true }); }
-}, 60_000);
+}, BUDGET_MS + 60_000);

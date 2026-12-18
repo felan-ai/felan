@@ -74,6 +74,10 @@ describe('lazy HTML extraction', () => {
     expect(failed.details.matchCount).toBe(0);
     expect(failedImport).toHaveBeenCalledOnce();
 
+    // The failed attempt leaves its other two imports in flight. Vitest evaluates an empty module when a second import of a
+    // module it unmocked earlier overlaps the first, so the retry must start after those imports settle.
+    await vi.dynamicImportSettled();
+
     const retriedImport = vi.fn((importOriginal: () => Promise<unknown>) => importOriginal());
     vi.doMock('linkedom', retriedImport);
     const retried = await tool.execute('retried', params);

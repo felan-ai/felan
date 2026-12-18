@@ -84,7 +84,11 @@ describe('projection byte accounting equivalence', () => {
 
   it('matches original message bounds and exact measured sizes for generated messages', () => {
     const next = random(0x103ff21a);
+    // The reference implementation dominates this loop: 5 s on a developer machine, 16 s on a Linux runner and 24 s on a
+    // Windows runner. The loop checks its own budget so a slow run reports how far it got.
+    const started = performance.now();
     for (let index = 0; index < 80; index++) {
+      expect(performance.now() - started, `compared ${index} of 80 generated messages`).toBeLessThan(100_000);
       const original = generatedMessage(next, index, index < 15);
       const before = JSON.stringify(original);
       const expected = referenceBoundMessage(original); const actual = boundMessage(original);
@@ -99,7 +103,7 @@ describe('projection byte accounting equivalence', () => {
       expect(JSON.stringify(actual)).toBe(JSON.stringify(referenceBoundMessage(original)));
       expect(messageSize(actual)).toBe(bytes(actual));
     }
-  }, 30_000);
+  }, 120_000);
 
   it('matches original snapshot bounds with and without size hints at seeded budgets', () => {
     const next = random(0xf4a17c93);
