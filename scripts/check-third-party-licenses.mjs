@@ -71,7 +71,7 @@ for (const required of [
   '@napi-rs/keyring@1.3.0',
   'koffi@3.3.2',
   'open@11.0.0',
-  'typebox@1.1.38',
+  'typebox@1.3.27',
 ]) {
   if (!packages.includes(required)) errors.push(`Production license inventory is missing ${required}`);
 }
@@ -106,7 +106,7 @@ for (const requiredNotice of [
   'Copyright 2025 Zed Industries, Inc. and contributors',
   'Pi from https://github.com/earendil-works/pi',
   '@lydell/node-pty 1.2.0-beta.14',
-  'TypeBox 1.1.38',
+  'TypeBox 1.3.27',
   'pi-mcp-adapter 2.21.0',
   'pi-mcp-adapter 2.26.0',
   'pi-ask-user 0.14.0',
@@ -140,8 +140,8 @@ for (const requiredNotice of [
   }
 }
 const subagentsNotice = readFileSync(resolve(root, 'packages/ext-subagents/NOTICE'), 'utf8');
-if (!subagentsNotice.includes('TypeBox 1.1.38')) {
-  errors.push('packages/ext-subagents/NOTICE is missing TypeBox 1.1.38');
+if (!subagentsNotice.includes('TypeBox 1.3.27')) {
+  errors.push('packages/ext-subagents/NOTICE is missing TypeBox 1.3.27');
 }
 const askUserNotice = readFileSync(resolve(root, 'packages/ext-ask-user/NOTICE'), 'utf8');
 for (const requiredNotice of [
@@ -151,22 +151,22 @@ for (const requiredNotice of [
   'pi-ask-user 0.14.0',
   '2de7e145227f7a527e995e323a50e7ee9bf88b0e',
   'Pi-TUI',
-  'TypeBox 1.1.38',
+  'TypeBox 1.3.27',
 ]) {
   if (!askUserNotice.includes(requiredNotice)) {
     errors.push(`packages/ext-ask-user/NOTICE is missing ${requiredNotice}`);
   }
 }
 const backgroundBashNotice = readFileSync(resolve(root, 'packages/ext-background-bash/NOTICE'), 'utf8');
-if (!backgroundBashNotice.includes('TypeBox 1.1.38')) {
-  errors.push('packages/ext-background-bash/NOTICE is missing TypeBox 1.1.38');
+if (!backgroundBashNotice.includes('TypeBox 1.3.27')) {
+  errors.push('packages/ext-background-bash/NOTICE is missing TypeBox 1.3.27');
 }
 const browserNotice = readFileSync(resolve(root, 'packages/ext-browser/NOTICE'), 'utf8');
 for (const requiredNotice of [
   'agent-browser 0.45.1',
   'Apache License 2.0',
   'Uqhols+f/lDzeUCIfbqlAFuDg2i0BoPRLruFN+hoXJVsGENUVfB77Cgs0MI5WgtqIw3Jp+dWFqsgsI+MyaM/6Q==',
-  'TypeBox 1.1.38',
+  'TypeBox 1.3.27',
 ]) {
   if (!browserNotice.includes(requiredNotice)) {
     errors.push(`packages/ext-browser/NOTICE is missing ${requiredNotice}`);
@@ -178,7 +178,7 @@ for (const requiredNotice of [
   '62d1501ac0c6acb39c4b4d225a9e9056a7ba3b91',
   '@howaboua/pi-codex-conversion 3.0.15',
   'b4b99630cda3c066749af0fb3ac9b8184b2a4c7d',
-  'TypeBox 1.1.38',
+  'TypeBox 1.3.27',
 ]) {
   if (!codexNotice.includes(requiredNotice)) {
     errors.push(`packages/ext-codex/NOTICE is missing ${requiredNotice}`);
@@ -229,12 +229,12 @@ for (const requiredNotice of [
   }
 }
 const tasksNotice = readFileSync(resolve(root, 'packages/ext-tasks/NOTICE'), 'utf8');
-if (!tasksNotice.includes('TypeBox 1.1.38')) {
-  errors.push('packages/ext-tasks/NOTICE is missing TypeBox 1.1.38');
+if (!tasksNotice.includes('TypeBox 1.3.27')) {
+  errors.push('packages/ext-tasks/NOTICE is missing TypeBox 1.3.27');
 }
 const modelToolsNotice = readFileSync(resolve(root, 'packages/ext-model-tools/NOTICE'), 'utf8');
-if (!modelToolsNotice.includes('TypeBox 1.1.38')) {
-  errors.push('packages/ext-model-tools/NOTICE is missing TypeBox 1.1.38');
+if (!modelToolsNotice.includes('TypeBox 1.3.27')) {
+  errors.push('packages/ext-model-tools/NOTICE is missing TypeBox 1.3.27');
 }
 const sessionCompactionNotice = readFileSync(resolve(root, 'packages/ext-session-compaction/NOTICE'), 'utf8');
 for (const requiredNotice of [
@@ -242,7 +242,7 @@ for (const requiredNotice of [
   '687f72c45d27f98ca36d7d1ca9b3941817b0e223',
   '@sting8k/pi-vcc 0.7.2',
   'b1b8b3ad748e2c77e8a1da26dc384e58a5bb771f',
-  'TypeBox 1.1.38',
+  'TypeBox 1.3.27',
 ]) {
   if (!sessionCompactionNotice.includes(requiredNotice)) {
     errors.push(`packages/ext-session-compaction/NOTICE is missing ${requiredNotice}`);
@@ -292,7 +292,7 @@ for (const requiredNotice of [
   '@mozilla/readability 0.6.0',
   'linkedom 0.18.15',
   'Turndown 7.2.0',
-  'TypeBox 1.1.38',
+  'TypeBox 1.3.27',
   'undici 8.12.4',
 ]) {
   if (!webAccessNotice.includes(requiredNotice)) {
@@ -307,15 +307,15 @@ for (const requiredNotice of [
   '5ee81b47b571b3c4ac2e68a03812c64e3f95cb98',
   '1bf36719cec478a163bb52e3390182963aab9f85',
   '@modelcontextprotocol/client 2.3.1',
-  'TypeBox 1.1.38',
+  'TypeBox 1.3.27',
 ]) {
   if (!mcpNotice.includes(requiredNotice)) {
     errors.push(`packages/ext-mcp/NOTICE is missing ${requiredNotice}`);
   }
 }
 const felanApiNotice = readFileSync(resolve(root, 'packages/ext-felan-api/NOTICE'), 'utf8');
-if (!felanApiNotice.includes('TypeBox 1.1.38')) {
-  errors.push('packages/ext-felan-api/NOTICE is missing TypeBox 1.1.38');
+if (!felanApiNotice.includes('TypeBox 1.3.27')) {
+  errors.push('packages/ext-felan-api/NOTICE is missing TypeBox 1.3.27');
 }
 const tuiNotice = readFileSync(resolve(root, 'apps/felan/NOTICE'), 'utf8');
 for (const requiredNotice of [

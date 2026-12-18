@@ -391,7 +391,7 @@ describe('registry-backed command dispatch', () => {
   it('rejects redispatch after sequential completed foreground attempts', async () => {
     const resources = new Map<string, Record<string, unknown>>(); let request: Record<string, unknown> | undefined;
     const session = { id: 'root', root: 'root', state: 'open', revision: 0 };
-    const store = { session: () => session, sessionMetadata: () => session, sessionMetadatas: () => [session], request: (id: string) => request?.id === id ? request : undefined,
+    const store = { session: () => session, sessionMetadata: () => session, sessionMetadatas: () => [session], findSessionMetadata: (id: string) => id === session.id ? session : undefined, request: (id: string) => request?.id === id ? request : undefined,
       resource: (id: string) => resources.get(id), resources: () => [...resources.values()],
       advanceTransientRevision: () => ++session.revision,
       putResource: (row: { id: string }) => { resources.set(row.id, row); return { value: row, revisions: { root: ++session.revision } }; } } as unknown as DaemonControlStore;
@@ -416,7 +416,7 @@ describe('registry-backed command dispatch', () => {
     const session = { id: 'root', root: 'root', state: 'open', revision: 0 };
     const reference = '/fixture/background-bash/job/info.json';
     const resource = { id: 'job', session: 'root', root: 'root', kind: 'detached', state: 'running', reference, startIdentity: 'launch' };
-    const store = { session: () => session, sessionMetadata: () => session, sessionMetadatas: () => [session],
+    const store = { session: () => session, sessionMetadata: () => session, sessionMetadatas: () => [session], findSessionMetadata: (id: string) => id === session.id ? session : undefined,
       resource: (id: string) => id === 'job' ? resource : undefined, resources: () => [resource] } as unknown as DaemonControlStore;
     const processAdapter = { storageDirectory: () => '/fixture/background-bash', describeJob: () => undefined } as unknown as ProcessAdapter;
     const tracker = new RegistryProcesses({ store, processAdapter, assertCurrent() {}, changed() {} });

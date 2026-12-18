@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClientOptions } from '@supabase/supabase-js';
+import type { SupabaseClientOptions } from '@supabase/supabase-js';
 import {
   PUBLICATION_LIMITS, RemoteCommandRowSchema, UUID_V7_PATTERN, parseHostRegistration, parsePublishedEvent,
   parsePublishedSession, parsePublishedTaskDetails, parseRemoteCommand, parseRemoteCommandOutcome, parseSchema,
@@ -37,6 +37,22 @@ export interface ClaimedCommand {
   state: 'pending' | 'claimed' | 'completed' | 'expired';
 }
 export interface InvalidClaimedCommand { id: string; invalid: string }
+
+let supabase: Promise<typeof import('@supabase/supabase-js')> | undefined;
+
+async function createSupabaseClient(url: string, key: string, options: SupabaseClientOptions<'public'>): Promise<RemoteSupabaseClient> {
+  const { createClient } = await (supabase ??= import('@supabase/supabase-js').catch(() => {
+    supabase = undefined;
+    throw new PlatformError('retry', 'Platform is temporarily unavailable.');
+  }));
+  const client = createClient(url, key, options);
+  return {
+    rpc: async (name, params) => client.rpc(name, params),
+    channel: (topic, config) => client.channel(topic, config),
+    realtime: client.realtime,
+    removeChannel: async channel => client.removeChannel(channel as ReturnType<typeof client.channel>),
+  };
+}
 
 function sequence(value: unknown): number | undefined {
   if (typeof value === 'string' && !/^\d+$/u.test(value)) return undefined;
@@ -140,21 +156,15 @@ export class PlatformClient {
     const token = await source.token();
     const info = source.current();
     if (!info) throw new PlatformError('invalid', 'Host token metadata is unavailable.');
-    const factory: SupabaseClientFactory = options.clientFactory ?? ((url, key, config) => {
-      const client = createClient(url, key, config);
-      return {
-        rpc: async (name, params) => client.rpc(name, params),
-        channel: (topic, config) => client.channel(topic, config),
-        realtime: client.realtime,
-        removeChannel: async channel => client.removeChannel(channel as ReturnType<typeof client.channel>),
-      };
-    });
-    const client = factory(info.supabase.url, info.supabase.publishableKey, {
+    const config: SupabaseClientOptions<'public'> = {
       accessToken: async () => source.cachedToken(),
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       realtime: { heartbeatIntervalMs: 25_000 },
       ...(options.fetch ? { global: { fetch: options.fetch } } : {}),
-    });
+    };
+    const client = options.clientFactory
+      ? options.clientFactory(info.supabase.url, info.supabase.publishableKey, config)
+      : await createSupabaseClient(info.supabase.url, info.supabase.publishableKey, config);
     const platform = new PlatformClient(source, client, options);
     try { await platform.#setAuth(token); }
     catch { await platform.close(); throw new PlatformError('retry', 'Realtime authorization is temporarily unavailable.'); }

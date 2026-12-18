@@ -12,11 +12,11 @@ describe('@felan-ai/ext-felan-api package boundary', () => {
       name: '@felan-ai/ext-felan-api',
       license: 'MIT',
       exports: { '.': { import: './dist/extension.js', types: './dist/extension.d.ts' }, './extension': { import: './dist/extension.js' }, './service': { import: './dist/service.js' } },
-      dependencies: { typebox: '1.1.38' },
+      dependencies: { typebox: '1.3.27' },
       peerDependencies: { '@felan-ai/agent-core': '^0.19.0' },
       devDependencies: { '@felan-ai/agent-core': 'workspace:*' },
       publishConfig: { access: 'public', provenance: true },
     });
-    expect(notice).toContain('TypeBox 1.1.38');
+    expect(notice).toContain('TypeBox 1.3.27');
   });
 });

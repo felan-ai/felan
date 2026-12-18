@@ -346,6 +346,19 @@ describe('registry-owned executions', () => {
     expect(host.getExecution(child.sessionId)).not.toHaveProperty('usage');
   });
 
+  it('checks the retained transcript before steering even when its summary is cached', async () => {
+    const f = await realFixture(); const host = f.registry.executionHost(f.root.sessionId);
+    const child = await host.spawnSession(request()); if (!child.ok) throw new Error(child.error.message);
+    await completed(host, child.value.executionId);
+    expect(await f.registry.evictIdle()).toContain(child.value.executionId);
+    expect(host.getExecution(child.value.executionId)?.result).toBe('done'); await host.settle();
+    const row = f.store.sessionMetadata(child.value.executionId);
+    await writeFile(row.piPath, await readFile(row.piPath, 'utf8') + '{"type":"message",broken}\n');
+    const restore = vi.spyOn(f.registry, 'restore');
+    expect(await host.steer(row.id, 'continue')).toMatchObject({ ok: false, error: { code: 'not_steerable', message: 'The retained execution session is unavailable' } });
+    expect(restore).not.toHaveBeenCalled();
+  });
+
   it('parses an unloaded child transcript once per file version instead of on every listing', async () => {
     const f = await fixture(); const root = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' } });
     const child = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, parentSessionId: root.sessionId, rootSessionId: root.sessionId,

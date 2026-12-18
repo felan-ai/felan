@@ -12,7 +12,7 @@ describe('@felan-ai/ext-mcp package boundary', () => {
       license: 'MIT',
       dependencies: {
         '@modelcontextprotocol/client': '2.3.1',
-        typebox: '1.1.38',
+        typebox: '1.3.27',
       },
       peerDependencies: { '@felan-ai/agent-core': 'catalog:agent-core' },
       devDependencies: { '@felan-ai/agent-core': 'workspace:*' },

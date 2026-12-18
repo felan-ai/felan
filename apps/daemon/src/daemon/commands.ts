@@ -139,7 +139,9 @@ export class SessionCommands {
       case 'config.get': {
         if (request.params.scope !== 'session') return accepted(request, await configuration.get(request.params.scope, request.session ? registry.binding(request.session)?.runtime.session.model : undefined));
         if (!request.session) throw commandError('invalid_request');
-        return accepted(request, { ...await configuration.sessionValues(registry.options.store.session(request.session).profile?.extensionConfigOverrides ?? []), writable: true });
+        // Host configuration providers may retain or mutate nested override values.
+        const overrides = structuredClone(registry.options.store.sessionMetadata(request.session).profile?.extensionConfigOverrides ?? []);
+        return accepted(request, { ...await configuration.sessionValues(overrides), writable: true });
       }
       case 'executions.list': return accepted(request, await executionRequest(() => registrySessionExecutions(registry, request.session).executions(request.params)));
       case 'executions.read': return accepted(request, await executionRequest(() => registrySessionExecutions(registry, request.session).execution(request.params.executionId)));
@@ -232,8 +234,9 @@ export class SessionCommands {
       case 'config.set': {
         if (request.params.scope === 'session') {
           if (!request.session) throw commandError('invalid_request');
-          const overrides = configuration.sessionOverrides(request.params.values, registry.options.store.session(request.session).profile?.extensionConfigOverrides ?? []);
-          const stored = registry.options.store.session(request.session); const resources = registry.binding(request.session)?.resources;
+          const previous = structuredClone(registry.options.store.sessionMetadata(request.session).profile?.extensionConfigOverrides ?? []);
+          const overrides = configuration.sessionOverrides(request.params.values, previous);
+          const stored = registry.options.store.sessionMetadata(request.session); const resources = registry.binding(request.session)?.resources;
           await registry.validateConfiguration({ cwd: resources?.cwd ?? stored.cwd, sessionDir: dirname(stored.piPath), target: { kind: 'resume', sessionFile: stored.piPath },
             policy: registry.getPolicy(request.session), extensionConfigOverrides: overrides }, resources);
           return { response: registry.configureAdmitted(request.id, request.session, { values: request.params.values, overrides }).then(() => accepted(request, {})) };
@@ -265,7 +268,7 @@ export class SessionCommands {
         }) };
       }
       case 'session.export': {
-        const managed = [registry.options.store.directory, registry.options.owner.target.runtimeDirectory, ...registry.options.store.snapshot().sessions.map(row => row.piPath)];
+        const managed = [registry.options.store.directory, registry.options.owner.target.runtimeDirectory, ...registry.options.store.sessionPaths()];
         const prepared = preflight(() => prepareExport(registry.options.owner, request.params.destination, managed));
         return { response: registry.mutateAdmitted(request.id, request.session, async ({ session, assertCurrent }) => {
           const destination = await publishExport(registry.options.owner,
@@ -292,7 +295,7 @@ export class SessionCommands {
         let resolve!: (response: Response) => void; let reject!: (error: unknown) => void;
         const response = new Promise<Response>((done, fail) => { resolve = done; reject = fail; });
         // Like Pi, a shell command during an active run joins that run; its result is queued for the next turn.
-        const active = registry.options.store.session(request.session).run;
+        const active = registry.options.store.sessionMetadata(request.session).run;
         const joinsRun = ['running', 'waiting', 'cancelling'].includes(active.state) && active.id !== undefined;
         const execute = async (session: AgentSession) => {
           const { resourceId } = await registry.processes.startForeground(request.id, request.session, request.params, prepared);
@@ -333,7 +336,7 @@ export class SessionCommands {
             } else timer ??= setTimeout(flushOutput, delay);
           };
           publishOutput('');
-          resolve(accepted(request, { resourceId, runId: registry.options.store.session(request.session).run.id! }));
+          resolve(accepted(request, { resourceId, runId: registry.options.store.sessionMetadata(request.session).run.id! }));
           try {
             const result = await registry.processes.waitForeground(request.session, resourceId, publishOutput);
             session.recordBashResult(request.params.command, result, { excludeFromContext: !request.params.includeInContext });
@@ -386,7 +389,7 @@ export class SessionCommands {
         if (registry.isRunPending(request.session)) throw commandError('busy', 'Wait for the current run to start.');
         const invoke = (session: AgentSession) => session.prompt(`/${name}${args ? ` ${args}` : ''}`, { source: 'rpc' });
         // Like Pi, extension commands execute immediately during an active run.
-        const active = registry.options.store.session(request.session).run;
+        const active = registry.options.store.sessionMetadata(request.session).run;
         if (['running', 'waiting', 'cancelling'].includes(active.state) && active.id !== undefined) {
           let started = false;
           const work = registry.mutateAdmitted(request.id, request.session, ({ session }) => { started = true; return invoke(session); });
@@ -439,7 +442,7 @@ export class SessionCommands {
             assertCurrent(); if (result.cancelled) throw commandError('unavailable');
           } else {
             session.sessionManager.appendLabelChange(request.params.entryId, request.params.label);
-            (context.invalidateAfterResponse ?? this.options.invalidated)({ [request.session]: registry.options.store.session(request.session).revision });
+            (context.invalidateAfterResponse ?? this.options.invalidated)({ [request.session]: registry.options.store.sessionMetadata(request.session).revision });
           }
         });
       }
@@ -511,9 +514,9 @@ export class SessionCommands {
 
   private start(request: ClientEnvelope & { session: string }, origin: Origin, effect: (session: AgentSession) => Promise<unknown>): AdmissionOutcome {
     const { registry } = this.options;
-    const previousRunId = registry.options.store.session(request.session).run.id;
+    const previousRunId = registry.options.store.sessionMetadata(request.session).run.id;
     const work = registry.runAdmitted(request.id, request.session, origin, effect);
-    const runId = registry.options.store.session(request.session).run.id;
+    const runId = registry.options.store.sessionMetadata(request.session).run.id;
     if (!runId || runId === previousRunId) return { response: work.then(() => { throw commandError('unavailable'); }) };
     void work.catch((error: unknown) => {
       if (error instanceof Error && error.name === 'AbortError') return;
@@ -570,7 +573,7 @@ export class SessionCommands {
   }
 
   private assertRoot(session: string, root: string): void {
-    if (this.options.registry.options.store.session(session).root !== root) throw commandError('forbidden');
+    if (this.options.registry.options.store.sessionMetadata(session).root !== root) throw commandError('forbidden');
   }
 }
 

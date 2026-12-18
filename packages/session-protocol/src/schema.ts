@@ -1,6 +1,6 @@
 import { Type, type Static, type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
-import { LIMITS, ProtocolValidationError, utf8Bytes } from './limits.js';
+import { LIMITS, ProtocolValidationError, codePointLength, utf8Bytes } from './limits.js';
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 
@@ -56,7 +56,13 @@ export type HostBlocked = Static<typeof HostBlockedSchema>;
 export type HostHeld = Static<typeof HostHeldSchema>;
 
 export function assertJson(value: unknown, maxBytes?: number): asserts value is JsonValue {
+  inspectJson(value, maxBytes);
+}
+
+/** Asserts JSON data and reports whether any array in it has holes. */
+function inspectJson(value: unknown, maxBytes?: number): boolean {
   const ancestors = new Set<object>();
+  let sparse = false;
   function visit(item: unknown, depth: number): void {
     if (depth > LIMITS.depth) throw new ProtocolValidationError('invalid_request', 'JSON nesting limit exceeded');
     if (item === null || typeof item === 'boolean') return;
@@ -72,7 +78,9 @@ export function assertJson(value: unknown, maxBytes?: number): asserts value is 
       throw new ProtocolValidationError('invalid_request', 'Expected plain JSON objects');
     }
     ancestors.add(item);
-    for (const key of Object.keys(item)) {
+    const keys = Object.keys(item);
+    if (Array.isArray(item) && !isDense(item, keys)) sparse = true;
+    for (const key of keys) {
       if (!wellFormed(key) || key === '__proto__') {
         throw new ProtocolValidationError('invalid_request', 'Unsafe JSON property');
       }
@@ -84,6 +92,27 @@ export function assertJson(value: unknown, maxBytes?: number): asserts value is 
   }
   visit(value, 0);
   if (maxBytes !== undefined && utf8Bytes(JSON.stringify(value)) > maxBytes) throw new ProtocolValidationError('invalid_request', 'Encoded data limit exceeded');
+  return sparse;
+}
+
+function isDense(value: readonly unknown[], keys: readonly string[]): boolean {
+  return keys.length === value.length && (keys.length === 0 || keys[keys.length - 1] === String(value.length - 1));
+}
+
+/**
+ * The schema library checks array items with `Array.prototype.every`, which skips holes. A hole reads as `undefined`, so it
+ * must fail a typed item; validation sees this copy, and normalization still reads the original value.
+ */
+function holesAsUndefined(value: unknown): unknown {
+  if (Array.isArray(value)) return Array.from(value, holesAsUndefined);
+  if (value === null || typeof value !== 'object') return value;
+  const result: Record<string, unknown> = {};
+  for (const key of Object.keys(value)) result[key] = holesAsUndefined((value as Record<string, unknown>)[key]);
+  return result;
+}
+
+function check(schema: SchemaNode, value: unknown, sparse: boolean): boolean {
+  return Value.Check(schema, sparse ? holesAsUndefined(value) : value);
 }
 
 function wellFormed(value: string): boolean {
@@ -91,7 +120,7 @@ function wellFormed(value: string): boolean {
 }
 
 type SchemaNode = TSchema & {
-  type?: string; const?: unknown; enum?: unknown[]; required?: string[];
+  type?: string; const?: unknown; enum?: unknown[]; required?: string[]; maxLength?: number;
   'x-jsonValue'?: boolean; 'x-maxBytes'?: number; 'x-maxEncodedBytes'?: number; anyOf?: SchemaNode[];
   items?: SchemaNode; properties?: Record<string, SchemaNode>; patternProperties?: Record<string, SchemaNode>;
   additionalProperties?: boolean | SchemaNode;
@@ -106,7 +135,7 @@ function copyJson(value: JsonValue): JsonValue {
   if ('toJSON' in value) throw customSerialization;
   const keys = Object.keys(value);
   if (Array.isArray(value)) {
-    if (keys.length !== value.length || keys.length > 0 && keys[keys.length - 1] !== String(value.length - 1)) throw customSerialization;
+    if (!isDense(value, keys)) throw customSerialization;
     const result: JsonValue[] = [];
     for (let index = 0; index < value.length; index++) result.push(copyJson(value[index]!));
     return result;
@@ -143,28 +172,34 @@ function matchesDiscriminants(schema: SchemaNode, value: unknown): boolean {
   return true;
 }
 
-function selectBranch(schema: SchemaNode, value: unknown, validated: boolean): SchemaNode {
+function selectBranch(schema: SchemaNode, value: unknown, validated: boolean, sparse: boolean): SchemaNode {
   const candidates = (schema.anyOf ?? [schema]).filter(branch => matchesDiscriminants(branch, value));
   if (validated && candidates.length === 1) return candidates[0]!;
-  const match = candidates.find(branch => Value.Check(branch, value));
+  const match = candidates.find(branch => check(branch, value, sparse));
   if (!match) throw new ProtocolValidationError('invalid_request', 'Schema validation failed');
   return match;
 }
 
 function enforceLimits(schema: SchemaNode, value: unknown): void {
-  if (typeof schema['x-maxBytes'] === 'number' && typeof value === 'string' && utf8Bytes(value) > schema['x-maxBytes']) {
-    throw new ProtocolValidationError('invalid_request', 'UTF-8 field limit exceeded');
+  const maxBytes = schema['x-maxBytes'];
+  if (typeof maxBytes === 'number' && typeof value === 'string') {
+    if (utf8Bytes(value) > maxBytes) throw new ProtocolValidationError('invalid_request', 'UTF-8 field limit exceeded');
+    // A byte limit above `maxLength` leaves room for multi-byte characters. The protocol counts them as code points, so the
+    // result does not depend on how the schema library groups code points into visible characters.
+    if (typeof schema.maxLength === 'number' && schema.maxLength < maxBytes && codePointLength(value) > schema.maxLength) {
+      throw new ProtocolValidationError('invalid_request', 'Schema validation failed');
+    }
   }
   if (typeof schema['x-maxEncodedBytes'] === 'number' && utf8Bytes(JSON.stringify(value)) > schema['x-maxEncodedBytes']) {
     throw new ProtocolValidationError('invalid_request', 'Encoded field limit exceeded');
   }
 }
 
-function normalize(schema: SchemaNode, value: unknown): unknown {
+function normalize(schema: SchemaNode, value: unknown, sparse: boolean): unknown {
   enforceLimits(schema, value);
   if (schema['x-jsonValue']) return cloneJson(value as JsonValue);
-  if (schema.anyOf) return normalize(selectBranch(schema, value, true), value);
-  if (Array.isArray(value) && schema.items) return value.map(item => normalize(schema.items!, item));
+  if (schema.anyOf) return normalize(selectBranch(schema, value, true, sparse), value, sparse);
+  if (Array.isArray(value) && schema.items) return value.map(item => normalize(schema.items!, item, sparse));
   if (schema.type === 'object' && value !== null && typeof value === 'object') {
     const result: Record<string, unknown> = {};
     const patternProperties = Object.entries(schema.patternProperties ?? {});
@@ -176,8 +211,8 @@ function normalize(schema: SchemaNode, value: unknown): unknown {
         if (!regex) { regex = new RegExp(pattern); patterns.set(pattern, regex); }
         if (regex.test(key)) { childSchema = candidate; break; }
       }
-      if (childSchema) result[key] = normalize(childSchema, child);
-      else if (typeof schema.additionalProperties === 'object') result[key] = normalize(schema.additionalProperties, child);
+      if (childSchema) result[key] = normalize(childSchema, child, sparse);
+      else if (typeof schema.additionalProperties === 'object') result[key] = normalize(schema.additionalProperties, child, sparse);
       else if (schema.additionalProperties === true) result[key] = cloneJson(child as JsonValue);
     }
     return result;
@@ -186,10 +221,10 @@ function normalize(schema: SchemaNode, value: unknown): unknown {
 }
 
 export function parseSchema<const S extends TSchema>(schema: S, value: unknown): Static<S> {
-  assertJson(value);
+  const sparse = inspectJson(value);
   const node = schema as SchemaNode;
-  const selected = node.anyOf ? selectBranch(node, value, false) : node;
-  if (!node.anyOf && !Value.Check(node, value)) throw new ProtocolValidationError('invalid_request', 'Schema validation failed');
+  const selected = node.anyOf ? selectBranch(node, value, false, sparse) : node;
+  if (!node.anyOf && !check(node, value, sparse)) throw new ProtocolValidationError('invalid_request', 'Schema validation failed');
   if (node !== selected) enforceLimits(node, value);
-  return normalize(selected, value) as Static<S>;
+  return normalize(selected, value, sparse) as Static<S>;
 }

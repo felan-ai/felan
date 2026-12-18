@@ -6,6 +6,7 @@ import type {
 import { StringEnum } from '@felan-ai/agent-core';
 import { Type, type Static } from 'typebox';
 import { Check } from 'typebox/value';
+import { loadMcpClient } from './client.js';
 import {
   formatMcpToolResult,
   MCP_UNTRUSTED_INSTRUCTION,
@@ -582,6 +583,7 @@ async function authenticate(
   reason: 'explicit',
 ): Promise<McpOAuthAuthenticationOutcome> {
   const server = state.manager.server(serverName);
+  await loadMcpClient();
   const outcome = await state.oauth.authenticate(server, {
     reason,
     signal: effectiveSignal(state, signal),

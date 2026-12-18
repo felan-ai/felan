@@ -1,17 +1,16 @@
 import { randomBytes } from 'node:crypto';
-import {
-  auth,
-  OAuthError,
-  type AuthOptions,
-  type AuthResult,
-  type FetchLike,
-  type OAuthClientInformationContext,
-  type OAuthClientMetadata,
-  type OAuthClientProvider,
-  type OAuthDiscoveryState,
-  type StoredOAuthClientInformation,
-  type StoredOAuthTokens,
+import type {
+  AuthOptions,
+  AuthResult,
+  FetchLike,
+  OAuthClientInformationContext,
+  OAuthClientMetadata,
+  OAuthClientProvider,
+  OAuthDiscoveryState,
+  StoredOAuthClientInformation,
+  StoredOAuthTokens,
 } from '@modelcontextprotocol/client';
+import { loadMcpClient, loadedMcpClient } from './client.js';
 import type {
   McpOAuthAuthenticationContext,
   McpOAuthAuthenticationOutcome,
@@ -185,6 +184,8 @@ class LocalMcpOAuthSession implements McpOAuthSession {
     let presentationFailed = false;
     let presentationError: unknown;
     try {
+      const { auth } = await loadMcpClient();
+      signal.throwIfAborted();
       callback = await this.#dependencies.reserveCallback!(
         provider.redirectUrl.toString(),
         provider.currentState,
@@ -226,7 +227,8 @@ class LocalMcpOAuthSession implements McpOAuthSession {
       if (signal.aborted) {
         return { status: 'cancelled', message: `OAuth authentication for ${server.name} was cancelled.` };
       }
-      if (error instanceof OAuthError && error.code === 'access_denied') {
+      const client = loadedMcpClient();
+      if (client !== undefined && error instanceof client.OAuthError && error.code === 'access_denied') {
         return { status: 'cancelled', message: `OAuth authentication for ${server.name} was cancelled.` };
       }
       throw error;

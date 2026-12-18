@@ -13,7 +13,7 @@ export function createDaemonExecutionServices(registry: SessionRegistry, broker:
         ...(request.parentSessionId ? { parent: request.parentSessionId } : {}) };
       const inRoot = (id: string) => {
         registry.options.owner.assertCurrent();
-        if (registry.options.store.session(id).root !== current.root) throw new Error('Session belongs to another root.');
+        if (registry.options.store.sessionMetadata(id).root !== current.root) throw new Error('Session belongs to another root.');
       };
       const port: SessionExecutionPort = {
         current, ...(request.providerContext === undefined ? {} : { providerContext: request.providerContext }),

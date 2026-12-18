@@ -138,12 +138,17 @@ describe('MCP manager', () => {
   });
 
   it('fences and closes a connection that completes after shutdown begins', async () => {
+    let entered!: () => void;
+    const connecting = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
     const close = vi.fn(async () => {});
     const factory: McpConnectionFactory = async () => {
+      entered();
       await gate;
       return connection({
         close,
@@ -153,6 +158,7 @@ describe('MCP manager', () => {
     };
     const manager = new McpManager([server], oauthSession(), new AbortController().signal, factory);
     const listing = manager.listTools('docs');
+    await connecting;
     const closing = manager.close();
     release();
 

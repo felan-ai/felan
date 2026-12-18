@@ -8,14 +8,20 @@ import { CONTROL_TABLES, ControlDatabase, sha256, type ControlRow, type ControlT
 import type { DaemonOwnership } from './ownership.js';
 import { recoverControlState, type RecoveryPlan } from './control-recovery.js';
 import { CONTINUE_RECORD_BYTES, parseContinueRecord, type ContinueRecord } from './run-hold.js';
-import { IdSchema, LIMITS, OPERATION_CATALOG, parseClientEnvelope, canonicalRequestPayload, parseInteraction, parseSchema, parseServerEnvelope, requestRetainUntil, validateInteractionAnswer, type Interaction, type InteractionAnswer, type Response, type Operation, type OperationParams } from '@felan-ai/session-protocol';
+import { IdSchema, LIMITS, OPERATION_CATALOG, parseClientEnvelope, canonicalRequestPayload, parseInteraction, parseSchema, parseServerEnvelope, requestRetainUntil, validateInteractionAnswer, type Interaction, type InteractionAnswer, type JsonValue, type Response, type Operation, type OperationParams } from '@felan-ai/session-protocol';
 
 export interface ControlStoreOptions {
   directory?: string;
   now?: () => number;
   fault?: (boundary: PersistenceBoundary) => void;
+  /** Reference path for differential tests. */
+  forceFullScan?: boolean;
 }
 export interface ControlCommit<T> { value: T; revisions: Record<string, number> }
+type ReadonlyJsonValue = null | boolean | number | string | readonly ReadonlyJsonValue[] | { readonly [key: string]: ReadonlyJsonValue };
+type ReadonlyProperties<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
+// Preserve JSON recursion so TypeScript does not expand it through each stored row type.
+export type DeepReadonly<T> = [T] extends [JsonValue] ? [JsonValue] extends [T] ? ReadonlyJsonValue : ReadonlyProperties<T> : ReadonlyProperties<T>;
 /** A stored row and the committed object it was written from; an identical object needs no comparison. */
 interface PersistedRow { ord: number; data: string; row?: object }
 const ROW_TABLES = ['sessions', 'requests', 'interactions', 'continuations', 'resources'] as const;
@@ -34,21 +40,25 @@ export class DaemonControlStore {
   private maxOrd = 0;
   /** Whether the database holds this store's namespace; until then even an unchanged state is written. */
   private initialized = false;
+  private persistedState: ControlState | undefined;
+  private readonly forceFullScan: boolean;
   private readonly now: () => number;
   private recoveryRequired = false;
   private readonly unownedDirectories = new Set<string>();
   private readonly transientRevisionCeilings = new Map<string, number>();
+  private readonly metadataViews = new WeakMap<ControlSession, DeepReadonly<ControlSessionMetadata>>();
   constructor(readonly owner: DaemonOwnership, options: ControlStoreOptions = {}) {
     this.now = options.now ?? Date.now;
+    this.forceFullScan = options.forceFullScan ?? false;
     this.file = new ControlDatabase(owner, options.directory ?? join(owner.target.agentDir, 'daemon-control'), options.fault);
     this.directory = this.file.directory;
     try {
       const stored = this.file.read();
       let state: ControlState | undefined;
       if (stored) {
-        state = this.restore(assemble(stored));
+        state = this.restore(stored);
         // Invalid or foreign state is moved aside; legacy discovery re-adopts the transcripts it described.
-        if (state) { this.persisted = storedRows(stored); this.maxOrd = maxOrd(stored); this.initialized = true; }
+        if (state) { this.maxOrd = maxOrd(stored); this.initialized = true; }
         else this.file.quarantine();
       }
       if (state) { for (const table of ROW_TABLES) for (const row of state[table]) freeze(row); this.state = state; this.recoveryRequired = true; }
@@ -59,12 +69,16 @@ export class DaemonControlStore {
     } catch (error) { this.file.close(); throw error; }
   }
   /** Only a foreign or structurally invalid file is discarded; individually inconsistent rows are dropped. */
-  private restore(raw: unknown): ControlState | undefined {
+  private restore(stored: StoredControl): ControlState | undefined {
     let state: ControlState;
-    try { state = parseControlState(raw); } catch { return undefined; }
+    try { state = parseControlState(assemble(stored)); } catch { return undefined; }
     if (state.namespace !== this.owner.target.namespaceId || state.agentDir !== this.owner.target.agentDir) return undefined;
-    const repaired = this.repair(state);
-    try { return this.validate(repaired); } catch { return undefined; }
+    const persisted = storedRows(stored, state);
+    for (const table of ROW_TABLES) for (const row of state[table]) freeze(row);
+    const sessions = new Map<string, ControlSession>();
+    const repaired = this.repair(state, sessions);
+    try { this.validate(repaired, sessions); } catch { return undefined; }
+    this.persisted = persisted; return repaired;
   }
   /**
    * Session directories recorded outside the current store roots (for example after `daemon-store-roots.json` was lost)
@@ -83,29 +97,32 @@ export class DaemonControlStore {
     }
     this.unownedDirectories.clear();
     if (!dropped.size) return;
-    const state = this.dropSessions(structuredClone(this.state), dropped);
+    const state = this.dropSessions(draft(this.state), dropped);
     this.persist(state); this.state = state;
   }
   close(): void { this.file.close(); }
   get needsRecovery(): boolean { return this.recoveryRequired; }
+  get clock(): number { this.file.assertCurrent(); return this.state.clock; }
+  sessionPaths(): string[] { this.file.assertCurrent(); return this.state.sessions.map(item => item.piPath); }
+  continuations(): DeepReadonly<ControlContinuation[]> { this.file.assertCurrent(); return Object.freeze(this.state.continuations); }
+  continuation(id: string): DeepReadonly<ControlContinuation> | undefined { this.file.assertCurrent(); return this.state.continuations.find(item => item.id === id); }
   snapshot(): ControlState { this.file.assertCurrent(); return structuredClone(this.state); }
-  session(id: string): ControlSession { this.file.assertCurrent(); return structuredClone(this.findSession(this.state, id)); }
-  /** Copies a session without its projections, which dominate the stored size. */
-  sessionMetadata(id: string): ControlSessionMetadata { this.file.assertCurrent(); return metadataCopy(this.findSession(this.state, id)); }
-  sessionMetadatas(root?: string): ControlSessionMetadata[] {
+  session(id: string): DeepReadonly<ControlSession> { this.file.assertCurrent(); return this.findSession(this.state, id); }
+  sessionMetadata(id: string): DeepReadonly<ControlSessionMetadata> { this.file.assertCurrent(); return this.metadataView(this.findSession(this.state, id)); }
+  sessionMetadatas(root?: string): DeepReadonly<ControlSessionMetadata[]> {
     this.file.assertCurrent();
-    return (root === undefined ? this.state.sessions : this.state.sessions.filter(item => item.root === root)).map(metadataCopy);
+    return (root === undefined ? this.state.sessions : this.state.sessions.filter(item => item.root === root)).map(item => this.metadataView(item));
   }
-  findSessionMetadata(id: string): ControlSessionMetadata | undefined { this.file.assertCurrent(); const item = this.state.sessions.find(item => item.id === id); return item && metadataCopy(item); }
-  interactions(): Interaction[] { this.file.assertCurrent(); return structuredClone(this.state.interactions); }
-  request(id: string): ControlRequest | undefined { this.file.assertCurrent(); const item = this.state.requests.find(item => item.id === id); return item && structuredClone(item); }
+  findSessionMetadata(id: string): DeepReadonly<ControlSessionMetadata> | undefined { this.file.assertCurrent(); const item = lookupSession(this.state, id); return item && this.metadataView(item); }
+  interactions(): DeepReadonly<Interaction[]> { this.file.assertCurrent(); return Object.freeze(this.state.interactions); }
+  request(id: string): DeepReadonly<ControlRequest> | undefined { this.file.assertCurrent(); return this.state.requests.find(item => item.id === id); }
   resource(id: string): ControlResource | undefined { this.file.assertCurrent(); const item = this.state.resources.find(item => item.id === id); return item && { ...item }; }
   resources(root?: string): ControlResource[] {
     this.file.assertCurrent();
     return this.state.resources.filter(item => root === undefined || item.root === root).map(item => ({ ...item }));
   }
   assertCurrent(): void { this.file.assertCurrent(); }
-  createSession(input: Omit<ControlSession, 'revision' | 'updatedAt' | 'activityAt' | 'projections'>): ControlCommit<ControlSession> {
+  createSession(input: DeepReadonly<Omit<ControlSession, 'revision' | 'updatedAt' | 'activityAt' | 'projections'>>): ControlCommit<ControlSession> {
     const now = this.time(this.state.clock);
     const session = parseSchema(ControlSessionSchema, { ...input, revision: 0, updatedAt: now, projections: [] });
     if (session.deletedAt !== undefined) throw new ControlStoreError('invalid_request', 'Only explicit deletion can create a tombstone.');
@@ -118,7 +135,7 @@ export class DaemonControlStore {
       touched.add(session.id); return session;
     });
   }
-  updateSession(id: string, patch: Partial<Pick<ControlSession, 'state' | 'residency' | 'run' | 'policy' | 'title' | 'branch' | 'observedTip' | 'model' | 'thinking' | 'execution' | 'draft'>>): ControlCommit<ControlSession> {
+  updateSession(id: string, patch: DeepReadonly<Partial<Pick<ControlSession, 'state' | 'residency' | 'run' | 'policy' | 'title' | 'branch' | 'observedTip' | 'model' | 'thinking' | 'execution' | 'draft'>>>): ControlCommit<ControlSession> {
     this.file.assertCurrent();
     const old = this.findSession(this.state, id);
     if (old.deletedAt !== undefined) throw new ControlStoreError('not_found', 'Session was deleted.');
@@ -126,7 +143,7 @@ export class DaemonControlStore {
     const next: ControlSession = { ...parseSchema(ControlSessionMetadataSchema, { ...metadata, ...structuredClone(patch) }), projections };
     if (JSON.stringify(old.policy) !== JSON.stringify(next.policy) && next.policy.generation <= old.policy.generation) throw new ControlStoreError('invalid_request', 'A policy change must advance its generation.');
     return this.commit((state, touched, now) => {
-      const at = state.sessions.findIndex(item => item.id === id); state.sessions[at] = next;
+      state.sessions[sessionPositions(state).get(id)!] = next;
       if (next.run.state === 'running' && next.run.id !== old.run.id) this.markActivity(state, id, now);
       touched.add(id); return next;
     });
@@ -197,10 +214,10 @@ export class DaemonControlStore {
     if (session.deletedAt !== undefined) throw new ControlStoreError('not_found', 'Session was deleted.');
     const revision = session.revision + 1; const ceiling = this.transientRevisionCeilings.get(id);
     const next = { ...session, revision };
-    if (revision <= (ceiling ?? session.revision)) { this.state.sessions[this.state.sessions.indexOf(session)] = freeze(next); return revision; }
+    if (revision <= (ceiling ?? session.revision)) { this.state.sessions[sessionPositions(this.state).get(id)!] = freeze(next); return revision; }
     if (!Number.isSafeInteger(revision + 4095)) throw new ControlStoreError('storage_failure', 'Session revision exhausted.');
     // Reserve revisions across crashes without persisting every transient frame.
-    const state = draft(this.state); state.sessions[state.sessions.indexOf(session)] = next;
+    const state = draft(this.state); state.sessions[sessionPositions(state).get(id)!] = next;
     this.transientRevisionCeilings.set(id, revision + 4095);
     try { this.persist(state); }
     catch (error) {
@@ -212,7 +229,7 @@ export class DaemonControlStore {
   }
 
   /** `activity` marks newly observed transcript messages; reconciling existing ones is not activity. */
-  project(id: string, values: readonly ControlProjection[], activity = false): ControlCommit<ControlSession> {
+  project(id: string, values: DeepReadonly<ControlProjection[]>, activity = false): ControlCommit<ControlSession> {
     return this.commit((state, touched, now) => {
       const session = editSession(state, this.findSession(state, id));
       if (session.deletedAt !== undefined) throw new ControlStoreError('not_found', 'Session was deleted.');
@@ -418,17 +435,16 @@ export class DaemonControlStore {
       const plan = recoverControlState(state, now, held);
       for (const id of plan.changedSessions) touched.add(id);
       this.prune(state, now, touched); return plan;
-    }, true); } catch (error) { this.recoveryRequired = true; throw error; }
+    }); } catch (error) { this.recoveryRequired = true; throw error; }
   }
   compact(): ControlCommit<void> { return this.commit((state, touched, now) => this.prune(state, now, touched)); }
-  /** `deep` gives the change a fully editable copy, for changes that update rows in place. */
-  private commit<T>(change: (state: ControlState, touched: Set<string>, now: number) => T, deep = false): ControlCommit<T> {
+  private commit<T>(change: (state: ControlState, touched: Set<string>, now: number) => T): ControlCommit<T> {
     this.file.assertCurrent();
     if (this.recoveryRequired) throw new ControlStoreError('storage_failure', 'Recover the persisted control state before admitting mutations.');
-    const state = deep ? structuredClone(this.state) : draft(this.state); const touched = new Set<string>(); const now = this.time(state.clock);
+    const state = draft(this.state); const touched = new Set<string>(); const now = this.time(state.clock);
     const value = change(state, touched, now); const revisions: Record<string, number> = Object.create(null) as Record<string, number>;
     for (const id of touched) {
-      const session = editSession(state, this.findSession(state, id));
+      const session = edit(state.sessions, this.findSession(state, id));
       session.revision++; session.updatedAt = now; revisions[id] = session.revision;
     }
     state.clock = now;
@@ -437,12 +453,16 @@ export class DaemonControlStore {
   }
   /**
    * Writes the rows whose committed object, data or position changed. Changed rows are validated individually;
-   * cross-row references are rechecked for every row because a change can invalidate rows that refer to it.
+   * cross-row references need a full recheck only when their session lineage or interaction dependencies change.
    * A session whose committed object is unchanged also has unchanged projections, which are not visited.
    */
   private persist(state: ControlState): void {
     const upserts: [ControlTable, ControlRow][] = []; const deletes: [ControlTable, string][] = [];
     const applied: (() => void)[] = []; const replaced = new Set<string>(); const installed: object[] = [];
+    const changed: Pick<ControlState, RowTable> = { sessions: [], requests: [], interactions: [], continuations: [], resources: [] };
+    const ordered = new Set<RowTable>();
+    // Loaded repairs must pass the full walk before committed array order can stand for persisted order.
+    const incremental = !this.forceFullScan && this.initialized && this.persistedState === this.state;
     let ord = this.maxOrd;
     /** `key` indexes `previous`; `storedId` maps it to the database row ID. */
     const visit = (table: ControlTable, key: string, storedId: (key: string) => string, row: object, previous: Map<string, PersistedRow>, last: number, value: () => object): number => {
@@ -469,17 +489,23 @@ export class DaemonControlStore {
       }
     };
     for (const table of ROW_TABLES) {
-      const previous = this.persisted.rows[table]; const present = new Set<string>(); let last = 0;
-      for (const row of state[table] as { id: string }[]) {
+      const previous = this.persisted.rows[table]; const rows = state[table] as { id: string }[];
+      const stable = incremental && previous.size === rows.length && rows.length === this.state[table].length
+        && rows.every((row, at) => row.id === this.state[table][at]!.id);
+      if (stable) ordered.add(table);
+      const present = new Set<string>(); let last = 0;
+      for (const row of rows) {
+        if (previous.get(row.id)?.row !== row) (changed[table] as { id: string }[]).push(row);
+        else if (stable) continue;
+        if (stable) { visit(table, row.id, same, row, previous, 0, () => table === 'sessions' ? this.durableSession(row as ControlSession) : row); continue; }
         if (present.has(row.id)) throw new ControlStoreError('storage_failure', 'Duplicate control identities.');
         present.add(row.id);
         last = visit(table, row.id, same, row, previous, last, () => table === 'sessions' ? this.durableSession(row as ControlSession) : row);
       }
-      sweep(table, previous, present);
+      if (!stable) sweep(table, previous, present);
     }
-    const sessions = new Map(state.sessions.map(session => [session.id, session]));
-    for (const session of state.sessions) {
-      if (this.persisted.rows.sessions.get(session.id)?.row === session) continue;
+    const lookup = (id: string) => lookupSession(state, id);
+    for (const session of changed.sessions) {
       let previous = this.persisted.projections.get(session.id);
       if (!previous) { const created = previous = new Map<string, PersistedRow>(); applied.push(() => this.persisted.projections.set(session.id, created)); }
       const present = new Set<string>(); let last = 0; const storedId = (key: string) => JSON.stringify([session.id, key]);
@@ -489,16 +515,22 @@ export class DaemonControlStore {
       }
       sweep('projections', previous, present, storedId);
     }
-    for (const [id, previous] of this.persisted.projections) if (!sessions.has(id)) {
+    if (!ordered.has('sessions')) for (const [id, previous] of this.persisted.projections) if (!lookup(id)) {
       for (const key of previous.keys()) deletes.push(['projections', JSON.stringify([id, key])]);
       applied.push(() => this.persisted.projections.delete(id));
     }
-    const lookup = (id: string) => sessions.get(id);
-    if (state.requests.some(request => !this.validRequest(state, request, replaced.has(`requests:${request.id}`), lookup))) throw new ControlStoreError('storage_failure', 'Invalid durable request state.');
-    if (state.interactions.some(interaction => !this.validInteraction(state, interaction, replaced.has(`interactions:${interaction.id}`), lookup))) throw new ControlStoreError('storage_failure', 'Interaction scope mismatch.');
-    if (state.continuations.some(item => !this.validContinuation(state, item))) throw new ControlStoreError('storage_failure', 'Continuation lacks a committed winning answer.');
-    if (state.sessions.some(session => !this.validSession(state, session, replaced.has(`sessions:${session.id}`), lookup))) throw new ControlStoreError('storage_failure', 'Session metadata or root lineage is inconsistent.');
-    if (state.resources.some(resource => sessions.get(resource.session)?.root !== resource.root)) throw new ControlStoreError('storage_failure', 'Resource scope mismatch.');
+    const scoped = ordered.has('sessions') && changed.sessions.every(session => {
+      const old = lookupSession(this.state, session.id)!; return session.parent === old.parent && session.root === old.root;
+    });
+    const continuationScoped = scoped && ordered.has('interactions') && changed.interactions.length === 0;
+    const lineage = sessionLineage(lookup);
+    const continuations = continuationScoped ? changed.continuations : state.continuations;
+    const interactions = continuations.length ? new Map(state.interactions.map(item => [item.id, item])) : undefined;
+    if ((scoped ? changed.requests : state.requests).some(request => !this.validRequest(state, request, replaced.has(`requests:${request.id}`), lookup))) throw new ControlStoreError('storage_failure', 'Invalid durable request state.');
+    if ((scoped ? changed.interactions : state.interactions).some(interaction => !this.validInteraction(state, interaction, replaced.has(`interactions:${interaction.id}`), lookup))) throw new ControlStoreError('storage_failure', 'Interaction scope mismatch.');
+    if (continuations.some(item => !this.validContinuation(state, item, lookup, id => interactions!.get(id)))) throw new ControlStoreError('storage_failure', 'Continuation lacks a committed winning answer.');
+    if ((scoped ? changed.sessions : state.sessions).some(session => !this.validSession(state, session, replaced.has(`sessions:${session.id}`), lookup, lineage))) throw new ControlStoreError('storage_failure', 'Session metadata or root lineage is inconsistent.');
+    if ((scoped ? changed.resources : state.resources).some(resource => !this.validResource(state, resource, lookup))) throw new ControlStoreError('storage_failure', 'Resource scope mismatch.');
     // An unchanged state skips the synchronous transaction; its clock advance is never needed below a row's timestamp.
     if (upserts.length || deletes.length || !this.initialized) {
       this.file.write({ meta: { namespace: state.namespace, agentDir: state.agentDir, clock: state.clock }, upserts, deletes });
@@ -507,6 +539,7 @@ export class DaemonControlStore {
     for (const apply of applied) apply();
     this.maxOrd = ord;
     for (const row of installed) freeze(row);
+    this.persistedState = state;
   }
   /** The stored session row: metadata only, with any reserved transient revision ceiling. */
   private durableSession(session: ControlSession): ControlSessionMetadata {
@@ -520,34 +553,53 @@ export class DaemonControlStore {
     if (response.re !== record.id) throw new ControlStoreError('request_conflict', 'Response ID differs from request.');
     return response;
   }
-  private validate(value: unknown): ControlState {
-    const state = parseControlState(value);
+  private validate(state: ControlState, sessions: ReadonlyMap<string, ControlSession>): ControlState {
     for (const key of ['sessions', 'requests', 'interactions', 'continuations', 'resources'] as const) {
       const ids = state[key].map(item => item.id); if (new Set(ids).size !== ids.length) throw new ControlStoreError('storage_failure', 'Duplicate control identities.');
     }
-    if (state.requests.some(request => !this.validRequest(state, request))) throw new ControlStoreError('storage_failure', 'Invalid durable request state.');
-    if (state.interactions.some(interaction => !this.validInteraction(state, interaction))) throw new ControlStoreError('storage_failure', 'Interaction scope mismatch.');
-    if (state.continuations.some(item => !this.validContinuation(state, item))) throw new ControlStoreError('storage_failure', 'Continuation lacks a committed winning answer.');
-    if (state.sessions.some(session => !this.validSession(state, session))) throw new ControlStoreError('storage_failure', 'Session metadata or root lineage is inconsistent.');
-    if (state.resources.some(resource => !this.validResource(state, resource))) throw new ControlStoreError('storage_failure', 'Resource scope mismatch.');
+    const lookup = (id: string) => sessions.get(id); const lineage = sessionLineage(lookup);
+    const interactions = new Map(state.interactions.map(item => [item.id, item]));
+    if (state.requests.some(request => !this.validRequest(state, request, true, lookup))) throw new ControlStoreError('storage_failure', 'Invalid durable request state.');
+    if (state.interactions.some(interaction => !this.validInteraction(state, interaction, true, lookup))) throw new ControlStoreError('storage_failure', 'Interaction scope mismatch.');
+    if (state.continuations.some(item => !this.validContinuation(state, item, lookup, id => interactions.get(id)))) throw new ControlStoreError('storage_failure', 'Continuation lacks a committed winning answer.');
+    if (state.sessions.some(session => !this.validSession(state, session, true, lookup, lineage))) throw new ControlStoreError('storage_failure', 'Session metadata or root lineage is inconsistent.');
+    if (state.resources.some(resource => !this.validResource(state, resource, lookup))) throw new ControlStoreError('storage_failure', 'Resource scope mismatch.');
     return state;
   }
   /** Drops individually inconsistent rows (and the rows that depend on them) from a structurally valid persisted state. */
-  private repair(state: ControlState): ControlState {
-    const unique = <T extends { id: string }>(items: T[]) => items.filter((item, index) => items.findIndex(other => other.id === item.id) === index);
+  private repair(state: ControlState, sessions: Map<string, ControlSession>): ControlState {
+    const unique = <T extends { id: string }>(items: T[]) => { const seen = new Set<string>(); return items.filter(item => { if (seen.has(item.id)) return false; seen.add(item.id); return true; }); };
     state.sessions = unique(state.sessions); state.requests = unique(state.requests); state.interactions = unique(state.interactions);
     state.continuations = unique(state.continuations); state.resources = unique(state.resources);
-    const invalid = new Set(state.sessions.filter(session => !this.validSession(state, session) || !this.usablePersistedPath(session.piPath)).map(session => session.id));
+    for (const session of state.sessions) sessions.set(session.id, session);
+    const lookup = (id: string) => sessions.get(id); const lineage = sessionLineage(lookup);
+    const invalid = new Set(state.sessions.filter(session => !this.validSession(state, session, true, lookup, lineage) || !this.usablePersistedPath(session.piPath)).map(session => session.id));
     const repaired = this.dropSessions(state, invalid);
-    repaired.requests = repaired.requests.filter(request => this.validRequest(repaired, request));
-    repaired.interactions = repaired.interactions.filter(interaction => this.validInteraction(repaired, interaction));
-    repaired.continuations = repaired.continuations.filter(item => this.validContinuation(repaired, item));
-    repaired.resources = repaired.resources.filter(resource => this.validResource(repaired, resource));
+    const retained = new Set(repaired.sessions.map(session => session.id));
+    for (const id of sessions.keys()) if (!retained.has(id)) sessions.delete(id);
+    repaired.requests = repaired.requests.filter(request => this.validRequest(repaired, request, true, lookup));
+    repaired.interactions = repaired.interactions.filter(interaction => this.validInteraction(repaired, interaction, true, lookup));
+    const interactions = new Map(repaired.interactions.map(item => [item.id, item]));
+    repaired.continuations = repaired.continuations.filter(item => this.validContinuation(repaired, item, lookup, id => interactions.get(id)));
+    repaired.resources = repaired.resources.filter(resource => this.validResource(repaired, resource, lookup));
+    const positions = new Map(repaired.sessions.map((session, index) => [session.id, index]));
+    const children = new Map(repaired.sessions.map(session => [session.id, 0]));
+    const activity = (session: ControlSession, at: number) => {
+      const next = { ...session, activityAt: at }; repaired.sessions[positions.get(session.id)!] = next; sessions.set(session.id, next);
+    };
     // Rows from before activity tracking start from their transcript's last write, which `updatedAt` overstates.
     for (const session of repaired.sessions) if (session.activityAt === undefined) {
-      session.activityAt = Math.min(transcriptWrittenAt(session.piPath) ?? session.updatedAt, this.now());
+      activity(session, Math.min(transcriptWrittenAt(session.piPath) ?? session.updatedAt, this.now()));
     }
-    for (const session of repaired.sessions) this.markActivity(repaired, session.id, session.activityAt!);
+    for (const session of repaired.sessions) if (session.parent) children.set(session.parent, children.get(session.parent)! + 1);
+    const pending = repaired.sessions.filter(session => children.get(session.id) === 0).map(session => session.id);
+    for (let index = 0; index < pending.length; index++) {
+      const session = sessions.get(pending[index]!)!; const parent = session.parent === undefined ? undefined : sessions.get(session.parent);
+      if (!parent) continue;
+      if (parent.activityAt! < session.activityAt!) activity(parent, session.activityAt!);
+      const remaining = children.get(parent.id)! - 1; children.set(parent.id, remaining);
+      if (remaining === 0) pending.push(parent.id);
+    }
     return repaired;
   }
   /** Starting a run or recording a transcript message moves listing order for the session and its ancestors. */
@@ -556,7 +608,7 @@ export class DaemonControlStore {
     const visited = new Set<string>();
     for (let current: string | undefined = id; current !== undefined && !visited.has(current);) {
       visited.add(current);
-      const session = state.sessions.find(item => item.id === current);
+      const session = lookupSession(state, current);
       if (!session) return;
       // Ancestors keep their revision: their own state did not change.
       if ((session.activityAt ?? 0) < at) editSession(state, session).activityAt = at;
@@ -573,13 +625,17 @@ export class DaemonControlStore {
   }
   private dropSessions(state: ControlState, ids: ReadonlySet<string>): ControlState {
     const dropped = new Set(ids);
-    for (let changed = dropped.size > 0; changed;) {
-      changed = false;
-      for (const session of state.sessions) {
-        if (!dropped.has(session.id) && (dropped.has(session.root) || session.parent !== undefined && dropped.has(session.parent))) { dropped.add(session.id); changed = true; }
+    if (!dropped.size) return state;
+    const dependents = new Map<string, string[]>();
+    for (const session of state.sessions) for (const id of [session.root, session.parent]) if (id !== undefined) {
+      const rows = dependents.get(id) ?? []; rows.push(session.id); dependents.set(id, rows);
+    }
+    const pending = [...dropped];
+    for (let index = 0; index < pending.length; index++) {
+      for (const id of dependents.get(pending[index]!) ?? []) if (!dropped.has(id)) {
+        dropped.add(id); pending.push(id);
       }
     }
-    if (!dropped.size) return state;
     state.sessions = state.sessions.filter(session => !dropped.has(session.id));
     state.requests = state.requests.filter(request => !request.session || !dropped.has(request.session));
     state.interactions = state.interactions.filter(item => item.scope.kind !== 'session' || !dropped.has(item.scope.session));
@@ -603,16 +659,17 @@ export class DaemonControlStore {
       return interaction.scope.kind !== 'session' || lookup(interaction.scope.session)?.root === interaction.scope.root;
     } catch { return false; }
   }
-  private validContinuation(state: ControlState, item: ControlContinuation): boolean {
-    const interaction = state.interactions.find(candidate => candidate.id === item.interaction);
+  private validContinuation(state: ControlState, item: ControlContinuation, lookup = (id: string) => state.sessions.find(session => session.id === id), interactionLookup = (id: string) => state.interactions.find(interaction => interaction.id === id)): boolean {
+    const interaction = interactionLookup(item.interaction);
     return !!interaction && interaction.state === 'answered' && !!interaction.deferrable && interaction.scope.kind === 'session' && interaction.scope.session === item.session
-      && state.sessions.some(session => session.id === item.session);
+      && lookup(item.session) !== undefined;
   }
-  private validSession(state: ControlState, session: ControlSession, structural = true, lookup = (id: string) => state.sessions.find(item => item.id === id)): boolean {
+  private validSession(state: ControlState, session: ControlSession, structural = true, lookup = (id: string) => state.sessions.find(item => item.id === id), lineage?: (session: ControlSession) => boolean): boolean {
     const execution = session.execution;
     if (execution && (!session.parent || !!execution.completedAt !== !!execution.outcome || execution.completionPending && !execution.completedAt)) return false;
     if (session.deletedAt !== undefined && (session.state !== 'closed' || session.residency !== 'evicted' || session.run.state !== 'idle')) return false;
     if (structural && (session.projections.length > CONTROL_LIMITS.projections || new Set(session.projections.map(item => item.key)).size !== session.projections.length)) return false;
+    if (lineage) return lineage(session);
     const path = new Set<string>();
     let ancestor: ControlSession | undefined = session;
     for (;;) {
@@ -623,8 +680,8 @@ export class DaemonControlStore {
       if (!ancestor) return false;
     }
   }
-  private validResource(state: ControlState, resource: ControlState['resources'][number]): boolean {
-    return state.sessions.find(session => session.id === resource.session)?.root === resource.root;
+  private validResource(state: ControlState, resource: ControlState['resources'][number], lookup = (id: string) => state.sessions.find(session => session.id === id)): boolean {
+    return lookup(resource.session)?.root === resource.root;
   }
   private prune(state: ControlState, now: number, touched: Set<string>): void {
     state.requests = state.requests.filter(item => item.phase !== 'terminal' || item.retainUntil >= now);
@@ -674,8 +731,16 @@ export class DaemonControlStore {
     }
   }
   private findSession(state: ControlState, id: string): ControlSession {
-    const item = state.sessions.find(item => item.id === id);
+    const item = lookupSession(state, id);
     if (!item) throw new ControlStoreError('not_found', 'Session not found.'); return item;
+  }
+  private metadataView(session: ControlSession): DeepReadonly<ControlSessionMetadata> {
+    let view = this.metadataViews.get(session);
+    if (!view) {
+      const { projections: _projections, ...metadata } = session;
+      view = Object.freeze(metadata); this.metadataViews.set(session, view);
+    }
+    return view;
   }
   private findRequest(state: ControlState, id: string): ControlRequest {
     const item = state.requests.find(item => item.id === id.toLowerCase());
@@ -693,13 +758,18 @@ export class DaemonControlStore {
 function emptyRows(): PersistedRows {
   return { rows: Object.fromEntries(ROW_TABLES.map(table => [table, new Map()])) as PersistedRows['rows'], projections: new Map() };
 }
-function storedRows(stored: StoredControl): PersistedRows {
+function storedRows(stored: StoredControl, state: ControlState): PersistedRows {
   const persisted = emptyRows();
-  for (const table of ROW_TABLES) for (const row of stored.rows[table]) persisted.rows[table].set(row.id, { ord: row.ord, data: row.data });
+  for (const table of ROW_TABLES) for (const [index, row] of stored.rows[table].entries()) persisted.rows[table].set(row.id, { ord: row.ord, data: row.data, row: state[table][index]! });
+  const records = new Map<string, ControlSession['projections']>(); const offsets = new Map<string, number>();
+  for (const session of state.sessions) if (!records.has(session.id)) records.set(session.id, session.projections);
+  // Pair by load order so a damaged database ID cannot link a row to another row's payload.
   for (const row of stored.rows.projections) {
     const [session, key] = JSON.parse(row.id) as [string, string];
     const projections = persisted.projections.get(session) ?? new Map<string, PersistedRow>();
-    persisted.projections.set(session, projections.set(key, { ord: row.ord, data: row.data }));
+    const offset = offsets.get(session) ?? 0; const record = records.get(session)?.[offset]; offsets.set(session, offset + 1);
+    persisted.projections.set(session, projections.set(key, { ord: row.ord, data: row.data, ...(record ? { row: record } : {}) }));
+    if (record?.key !== key) { const metadata = persisted.rows.sessions.get(session); if (metadata) delete metadata.row; }
   }
   return persisted;
 }
@@ -712,7 +782,7 @@ function assemble(stored: StoredControl): unknown {
     const projections = new Map<string, unknown[]>();
     for (const row of stored.rows.projections) {
       const [session] = JSON.parse(row.id) as [string, string];
-      projections.set(session, [...projections.get(session) ?? [], JSON.parse(row.data) as unknown]);
+      const records = projections.get(session) ?? []; records.push(JSON.parse(row.data) as unknown); projections.set(session, records);
     }
     const rows = (table: typeof ROW_TABLES[number]) => stored.rows[table].map(row => JSON.parse(row.data) as Record<string, unknown>);
     return { version: 1, namespace: stored.meta.namespace, agentDir: stored.meta.agentDir, clock: stored.meta.clock,
@@ -720,9 +790,40 @@ function assemble(stored: StoredControl): unknown {
       requests: rows('requests'), interactions: rows('interactions'), continuations: rows('continuations'), resources: rows('resources') };
   } catch { return undefined; }
 }
+function sessionLineage(lookup: (id: string) => ControlSession | undefined): (session: ControlSession) => boolean {
+  const checked = new Map<string, boolean>();
+  return session => {
+    const path: string[] = []; const visited = new Set<string>(); let current = session; let valid: boolean;
+    for (;;) {
+      const cached = checked.get(current.id);
+      if (cached !== undefined) { valid = cached; break; }
+      if (visited.has(current.id)) { valid = false; break; }
+      visited.add(current.id); path.push(current.id);
+      if (current.parent === undefined) { valid = current.id === current.root; break; }
+      const parent = lookup(current.parent);
+      if (!parent || parent.root !== current.root) { valid = false; break; }
+      current = parent;
+    }
+    for (const id of path) checked.set(id, valid);
+    return valid;
+  };
+}
 /** Shares every committed row with a commit; `edit` and `editSession` replace a row before it is changed. */
 function draft(state: ControlState): ControlState {
-  return { ...state, sessions: [...state.sessions], requests: [...state.requests], interactions: [...state.interactions], continuations: [...state.continuations], resources: [...state.resources] };
+  const sessions = [...state.sessions]; positions.set(sessions, sessionPositions(state));
+  return { ...state, sessions, requests: [...state.requests], interactions: [...state.interactions], continuations: [...state.continuations], resources: [...state.resources] };
+}
+// Positions survive row replacement, so a draft lookup sees its edited row rather than the committed row.
+const positions = new WeakMap<ControlSession[], Map<string, number>>();
+function sessionPositions(state: ControlState): Map<string, number> {
+  let index = positions.get(state.sessions);
+  if (!index || index.size !== state.sessions.length) {
+    index = new Map(state.sessions.map((session, at) => [session.id, at])); positions.set(state.sessions, index);
+  }
+  return index;
+}
+function lookupSession(state: ControlState, id: string): ControlSession | undefined {
+  const at = sessionPositions(state).get(id); return at === undefined ? undefined : state.sessions[at];
 }
 /** Replaces a committed (frozen) row with an editable shallow copy; nested values stay frozen and must be replaced, not mutated. */
 function edit<T extends object>(rows: T[], row: T): T {
@@ -734,9 +835,9 @@ function editSession(state: ControlState, session: ControlSession): ControlSessi
     if (Object.isFrozen(session.projections)) session.projections = [...session.projections];
     return session;
   }
-  const copy = { ...session, projections: [...session.projections] }; state.sessions[state.sessions.indexOf(session)] = copy; return copy;
+  const copy = { ...session, projections: [...session.projections] }; state.sessions[sessionPositions(state).get(session.id)!] = copy; return copy;
 }
-/** Committed rows are deep-frozen; the table arrays are not, so the store can replace rows outside a commit. */
+/** Committed rows are deep-frozen; session arrays stay mutable so transient revisions can replace rows outside a commit. */
 function freeze<T>(value: T): T {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
     Object.freeze(value);
@@ -746,8 +847,4 @@ function freeze<T>(value: T): T {
 }
 function transcriptWrittenAt(path: string): number | undefined {
   try { return Math.floor(statSync(path).mtimeMs); } catch { return undefined; }
-}
-function metadataCopy(session: ControlSession): ControlSessionMetadata {
-  const { projections: _projections, ...metadata } = session;
-  return structuredClone(metadata);
 }

@@ -8,12 +8,13 @@ import {
   type SessionSnapshot, type TextStreamEvent,
   MESSAGE_DISPLAY_ID, type ActiveMessageDisplay,
 } from '@felan-ai/session-protocol';
-import type { DaemonControlStore } from './control-store.js';
+import type { DaemonControlStore, DeepReadonly } from './control-store.js';
 import type { ControlSessionMetadata } from './control-state.js';
 import type { SessionBinding } from './session-lifecycle-contracts.js';
 import { messageDisplay } from './message-display.js';
 import { sessionTip } from './session-cursor.js';
 import { catalogEntry, plainJson, sanitizeMessage, toolId, toolName, undisplayableMessage } from './message-sanitize.js';
+import { messageSize } from './message-bounds.js';
 import { boundSnapshot, decodeHistoryCursor, encodeHistoryCursor } from './snapshot-bounds.js';
 import type { HeldInput } from './run-hold.js';
 
@@ -285,7 +286,8 @@ export class SessionProjection {
     this.refresh();
     const stored = this.options.store.sessionMetadata(this.id);
     if (!stored.model || !stored.thinking) throw new Error('Session has no selected model; select an available model before attaching.');
-    const history = this.history(undefined, stored.revision);
+    const historyEntryBytes: number[] = [];
+    const history = this.history(undefined, stored.revision, LIMITS.pageEntries, historyEntryBytes);
     return boundSnapshot(trimSnapshotLists({
       session: this.id, root: stored.root, ...(stored.parent ? { parent: stored.parent } : {}),
       revision: stored.revision, cwd: stored.cwd, title: stored.title, state: stored.state, residency: stored.residency,
@@ -294,10 +296,10 @@ export class SessionProjection {
       tools: [...this.tools.values()], presentation: [...this.presentation.values()],
       ...(this.executionsGeneration ? { executionsGeneration: this.executionsGeneration } : {}),
       activeStreams: [...this.streams.values()].map(stream => stream.value), completionOnlyStreams: [...this.completionOnly.values()],
-    }));
+    }), undefined, historyEntryBytes);
   }
 
-  history(cursor?: string, revision = this.options.store.sessionMetadata(this.id).revision, limit: number = LIMITS.pageEntries): SessionSnapshot['history'] {
+  history(cursor?: string, revision = this.options.store.sessionMetadata(this.id).revision, limit: number = LIMITS.pageEntries, entryBytes?: number[]): SessionSnapshot['history'] {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > LIMITS.pageEntries) throw new Error('Invalid history page limit.');
     const branch = this.session.sessionManager.getLeafId() ?? this.id;
     const entries = this.session.sessionManager.getBranch().filter(isMessageEntry);
@@ -316,7 +318,7 @@ export class SessionProjection {
         if (!page.length) throw new Error('A transcript entry exceeds the history page budget.');
         break;
       }
-      page.unshift(message); bytes += size; end--;
+      page.unshift(message); entryBytes?.unshift(size); bytes += size; end--;
     }
     return { revision, branch, entries: page, ...(end ? { cursor: encodeHistoryCursor(this.id, entries[end - 1]!.id) } : {}) };
   }
@@ -606,7 +608,7 @@ export class SessionProjection {
       try { message = sanitizeMessage(project(entry, message), fallback); }
       catch { message = fallback; }
     }
-    const result = { id, liveId, originKey, project, source, message, bytes: Buffer.byteLength(JSON.stringify(message)) };
+    const result = { id, liveId, originKey, project, source, message, bytes: messageSize(message) };
     if (cacheable && result.bytes <= LIMITS.pageBytes) {
       this.messages.set(entry.id, result); this.messagesBytes += result.bytes;
       while (this.messages.size > 2 * LIMITS.pageEntries || this.messagesBytes > LIMITS.pageBytes) {
@@ -704,6 +706,6 @@ function resultText(value: unknown): string {
   if (!value || typeof value !== 'object' || !('content' in value) || !Array.isArray(value.content)) return '';
   return value.content.filter(part => part?.type === 'text' && typeof part.text === 'string').map(part => part.text).join('\n');
 }
-export function profilePolicy(session: ControlSessionMetadata) {
+export function profilePolicy(session: DeepReadonly<ControlSessionMetadata>) {
   return { mode: session.policy.effective, generation: session.policy.generation };
 }

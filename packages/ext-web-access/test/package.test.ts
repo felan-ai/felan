@@ -26,7 +26,7 @@ describe('@felan-ai/ext-web-access package boundary', () => {
       '@mozilla/readability': '0.6.0',
       linkedom: '0.18.15',
       turndown: '7.2.0',
-      typebox: '1.1.38',
+      typebox: '1.3.27',
       undici: '8.12.4',
     });
     expect(notice).toContain('pi-web-access 0.18.0');

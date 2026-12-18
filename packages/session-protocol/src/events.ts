@@ -43,7 +43,7 @@ const changes = [
 export const KNOWN_CHANGE_TYPES = changes.map(schema => schema.properties.type.const);
 export const KnownSessionChangeSchema = Type.Union([...changes]);
 export const UnknownSessionChangeSchema = Type.Object({
-  type: Type.String({ minLength: 1, maxLength: LIMITS.commandBytes, pattern: `^(?!(?:${KNOWN_CHANGE_TYPES.map(name => name.replaceAll('.', '\\.')).join('|')})$).+$` }),
+  type: Type.String({ minLength: 1, maxLength: LIMITS.commandBytes, 'x-maxBytes': LIMITS.commandBytes, pattern: `^(?!(?:${KNOWN_CHANGE_TYPES.map(name => name.replaceAll('.', '\\.')).join('|')})$).+$` }),
 }, { additionalProperties: JsonValueSchema });
 export const SessionChangeSchema = Type.Union([KnownSessionChangeSchema, UnknownSessionChangeSchema]);
 export const SessionEventSchema = Type.Object({ v: Type.Literal(PROTOCOL_VERSION), session: IdSchema, rev: Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }), change: SessionChangeSchema });

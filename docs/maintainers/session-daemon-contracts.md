@@ -24,7 +24,7 @@ new-package bootstrap/trusted-publisher procedure.
 ## Public protocol: `@felan-ai/session-protocol`
 
 Initial version `0.1.0`, ESM, browser-compatible. No Node, Pi, Agent Core,
-filesystem, ACP, platform or renderer imports. Use the existing `typebox@1.1.38`
+filesystem, ACP, platform or renderer imports. Use the existing `typebox@1.3.27`
 schema style (for example, `ext-ask-user`), depending on it directly, not through
 Pi or Agent Core. Include runtime validation, not just schemas. Export types and schemas
 from `src/index.ts`; no daemon implementation in this package.

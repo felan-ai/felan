@@ -1,16 +1,13 @@
-import {
+import type {
   Client,
-  SdkHttpError,
-  SSEClientTransport,
-  StreamableHTTPClientTransport,
-  UnauthorizedError,
-  type CallToolResult,
-  type FetchLike,
-  type ListToolsResult,
-  type OAuthClientProvider,
-  type RequestOptions,
-  type Transport,
+  CallToolResult,
+  FetchLike,
+  ListToolsResult,
+  OAuthClientProvider,
+  RequestOptions,
+  Transport,
 } from '@modelcontextprotocol/client';
+import { loadMcpClient, loadedMcpClient } from './client.js';
 import type {
   McpOAuthSession,
   ResolvedMcpServer,
@@ -157,6 +154,8 @@ export class McpManager {
     connecting = (async () => {
       let connection: McpConnection | undefined;
       try {
+        await loadMcpClient();
+        connectSignal.throwIfAborted();
         const provider = await this.#oauth.providerFor(server, connectSignal);
         connection = await this.#connectionFactory(server, provider, connectSignal, this.#fetch);
         const tools = await fetchAllTools(connection.client, requestOptions(server, connectSignal));
@@ -235,6 +234,7 @@ async function connectMcpServer(
   signal: AbortSignal,
   fetchFn?: FetchLike,
 ): Promise<McpConnection> {
+  const { Client, SSEClientTransport, StreamableHTTPClientTransport } = await loadMcpClient();
   const kinds: Array<'streamable-http' | 'sse'> = server.transport === 'auto'
     ? ['streamable-http', 'sse']
     : [server.transport];
@@ -296,12 +296,16 @@ function requestOptions(server: ResolvedMcpServer, signal?: AbortSignal): Reques
 }
 
 function shouldFallbackToSse(error: unknown): boolean {
-  return error instanceof SdkHttpError && [404, 405, 406, 415].includes(error.status);
+  const client = loadedMcpClient();
+  return client !== undefined && error instanceof client.SdkHttpError && [404, 405, 406, 415].includes(error.status);
 }
 
 function isUnauthorized(error: unknown): boolean {
-  if (error instanceof McpAuthenticationRequiredError || error instanceof UnauthorizedError) return true;
-  if (error instanceof SdkHttpError && error.status === 401) return true;
+  if (error instanceof McpAuthenticationRequiredError) return true;
+  const client = loadedMcpClient();
+  if (client === undefined) return false;
+  if (error instanceof client.UnauthorizedError) return true;
+  if (error instanceof client.SdkHttpError && error.status === 401) return true;
   return false;
 }
 

@@ -2,7 +2,7 @@
 
 Felan's runtime-neutral session protocol v1. This ESM-only package contains
 schemas, inferred types, bounded validation and JSON-line framing. Its sole
-runtime dependency is `typebox@1.1.38`. It imports no Node, Pi, Agent Core, TUI,
+runtime dependency is `typebox@1.3.27`. It imports no Node, Pi, Agent Core, TUI,
 ACP or platform APIs and can run directly in a browser.
 
 0.1.0 was the first public release. 0.2.0 adds the `channel` origin. 0.3.0 adds
@@ -47,6 +47,12 @@ field limits. Union validation selects direct matching branches without skipping
 nested union limits. `JsonValueSchema` marks bounded extension data; its recursive JSON,
 collection, prototype and byte checks run in the parser, not a cyclic TypeBox
 schema. A standalone `Value.Check` is not sufficient for this boundary.
+The parser owns every string length decision. A bounded string carries a UTF-8
+byte limit in `x-maxBytes`; when its `maxLength` is lower than that byte limit,
+the parser counts code points, as JSON Schema and Postgres `char_length` do.
+TypeBox groups code points into visible characters, and that grouping changed
+between TypeBox releases, so no protocol limit relies on it. An array hole fails
+a typed item and becomes `null` only inside `JsonValueSchema` data.
 Specialized parsers additionally check aggregate and cross-field invariants.
 `parseServerEnvelope` requires the outstanding operation for accepted responses:
 the wire deliberately identifies the request using `re`, not a repeated `op`.

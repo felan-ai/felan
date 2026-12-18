@@ -3,7 +3,7 @@ import {
   type ClientEnvelope, type Response,
 } from '@felan-ai/session-protocol';
 import { ControlStoreError, type ControlRequest } from './control-state.js';
-import type { DaemonControlStore } from './control-store.js';
+import type { DaemonControlStore, DeepReadonly } from './control-store.js';
 import { redact } from '../logger.js';
 
 export interface AdmissionOptions {
@@ -102,19 +102,19 @@ export class OrderedAdmission {
     return structuredClone(await result);
   }
 
-  private record(id: string): ControlRequest {
+  private record(id: string): DeepReadonly<ControlRequest> {
     const record = this.store.request(id);
     if (!record) throw new ControlStoreError('storage_failure', 'Admitted request identity is missing.');
     return record;
   }
 
-  private retained(record: ControlRequest): Response {
+  private retained(record: DeepReadonly<ControlRequest>): Response {
     if (record.phase === 'terminal') return this.savedResponse(record);
     return this.store.finishRequest(record.id, record.phase === 'dispatch_intent' ? indeterminate(record.id)
       : failure(record.id, 'unavailable', 'The daemon stopped before this request was dispatched.')).value;
   }
 
-  private savedResponse(record: ControlRequest): Response {
+  private savedResponse(record: DeepReadonly<ControlRequest>): Response {
     const response = parseServerEnvelope(record.response, record.op as ClientEnvelope['op']) as Response;
     if (!('re' in response) || response.re !== record.id) throw new ControlStoreError('storage_failure', 'Stored outcome identity is invalid.');
     return response;

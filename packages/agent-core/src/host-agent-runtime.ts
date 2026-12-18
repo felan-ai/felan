@@ -949,9 +949,13 @@ export function createLocalRuntimeStorage(root: string): AgentRuntimeStorage {
         await rmdir(target);
         return true;
       } catch (error) {
-        if (error instanceof Error && 'code' in error
-          && (error.code === 'ENOENT' || error.code === 'ENOTEMPTY' || error.code === 'EEXIST')) return false;
-        throw error;
+        if (!(error instanceof Error) || !('code' in error)
+          || error.code !== 'ENOENT' && error.code !== 'ENOTEMPTY' && error.code !== 'EEXIST') throw error;
+        // Windows reports a regular file as missing, which would read as an already removed directory.
+        if (error.code === 'ENOENT' && await lstat(target).then(info => !info.isDirectory(), () => false)) {
+          throw Object.assign(new Error(`ENOTDIR: not a directory, rmdir '${target}'`), { code: 'ENOTDIR', syscall: 'rmdir', path: target });
+        }
+        return false;
       }
     },
   };

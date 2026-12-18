@@ -11,6 +11,7 @@ import { listenLocalIpc, type LocalIpcListener } from './ipc.js';
 import type { SessionRegistry } from './registry.js';
 import { assertTargetIdentity, protocolTarget } from './target.js';
 import type { BrokerClient } from './broker.js';
+import type { DeepReadonly } from './control-store.js';
 import type { HostLifecycle, HostMode } from './lifecycle.js';
 import type { HostCompositionInfo } from './host-config.js';
 import { headlessJsonEvent } from './headless-json.js';
@@ -32,9 +33,9 @@ export interface BrokerDispatchPort {
   attached?(attachment: string, session: string): void;
   detached?(attachment: string, session: string): void;
   disconnected?(attachment: string): void;
-  observe?(interaction: Interaction): void;
-  pending?(): Interaction[];
-  canReceive?(attachment: string, interaction: Interaction): boolean;
+  observe?(interaction: DeepReadonly<Interaction>): void;
+  pending?(): DeepReadonly<Interaction[]>;
+  canReceive?(attachment: string, interaction: DeepReadonly<Interaction>): boolean;
 }
 export interface SessionServerOptions {
   registry: SessionRegistry;
@@ -238,7 +239,7 @@ export class SessionServer {
   private invalidateConnections(revisions: Readonly<Record<string, number>>): void {
     const store = this.options.registry.options.store;
     for (const [id, revision] of Object.entries(revisions)) {
-      if (!Number.isSafeInteger(revision) || revision < 0 || store.session(id).revision < revision) throw new Error('Invalidation must name an actual committed revision.');
+      if (!Number.isSafeInteger(revision) || revision < 0 || store.sessionMetadata(id).revision < revision) throw new Error('Invalidation must name an actual committed revision.');
     }
     const close: Connection[] = [];
     for (const connection of this.connections) {
@@ -442,7 +443,7 @@ export class SessionServer {
     for (const interaction of this.options.broker?.pending?.() ?? []) this.sendInteraction(connection, interaction);
   }
 
-  private sendInteraction(connection: Connection, interaction: Interaction): void {
+  private sendInteraction(connection: Connection, interaction: DeepReadonly<Interaction>): void {
     if (connection.closed || !connection.kind
       || !connection.interactionKinds.includes(interaction.request.kind)) return;
     // Session questions reach attached clients through their session projection.
@@ -511,7 +512,7 @@ export class SessionServer {
     }
     await registry.restore(request.session);
     if (connection.closed) return;
-    if (request.params.requirePolicy === 'acp-strict') registry.tightenPolicy(registry.options.store.session(request.session).root);
+    if (request.params.requirePolicy === 'acp-strict') registry.tightenPolicy(registry.options.store.sessionMetadata(request.session).root);
     const binding = await registry.attach(request.session, { principal: this.principal, kind: connection.kind! });
     if (connection.closed) { registry.detach(request.session, binding.attachment); return; }
     connection.attachments.get(request.session)?.detach();

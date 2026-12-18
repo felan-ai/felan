@@ -202,6 +202,15 @@ describe('host storage empty directory contract', () => {
     await expect(storage.readFile('file.bin')).resolves.toEqual(new Uint8Array([6]));
   });
 
+  it('throws for a regular file when rmdir reports it as missing, as Windows does', async () => {
+    const { storage } = await fixture();
+    await storage.writeFile('file.bin', new Uint8Array([6]));
+    vi.spyOn(fs, 'rmdir').mockRejectedValue(Object.assign(new Error('no such file or directory'), { code: 'ENOENT' }));
+    syncBuiltinESMExports();
+    await expect(storage.removeEmptyDirectory!('file.bin')).rejects.toMatchObject({ code: 'ENOTDIR' });
+    await expect(storage.readFile('file.bin')).resolves.toEqual(new Uint8Array([6]));
+  });
+
   it.each([false, true])('never removes a directory through the final symlink, outside storage: %s', async outside => {
     const { root, storage } = await fixture();
     const target = outside ? (await fixture()).root : join(root, 'directory');

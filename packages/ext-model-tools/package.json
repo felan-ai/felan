@@ -1,6 +1,6 @@
 {
   "name": "@felan-ai/ext-model-tools",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Portable classifier and image generation tools for Felan",
   "license": "MIT",
   "type": "module",
@@ -31,7 +31,7 @@
     "prepack": "pnpm build"
   },
   "dependencies": {
-    "typebox": "1.1.38"
+    "typebox": "1.3.27"
   },
   "peerDependencies": {
     "@felan-ai/agent-core": "catalog:agent-core"

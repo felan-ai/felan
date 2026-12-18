@@ -1,4 +1,5 @@
 import { LIMITS, type SessionSnapshot } from '@felan-ai/session-protocol';
+import { jsonStringPrefix } from './message-bounds.js';
 
 // Reserve half the client state cap for live updates and the attach response envelope.
 /** @internal */
@@ -22,9 +23,14 @@ export function decodeHistoryCursor(session: string, cursor: string): string | u
 }
 
 /** Live state may exceed the target budget so attachment can still succeed. */
-export function boundSnapshot(snapshot: SessionSnapshot, budget = SNAPSHOT_BYTE_BUDGET): SessionSnapshot {
+export function boundSnapshot(snapshot: SessionSnapshot, budget = SNAPSHOT_BYTE_BUDGET, historyEntryBytes?: readonly number[]): SessionSnapshot {
   if (!Number.isSafeInteger(budget) || budget < 1) throw new RangeError('Invalid snapshot byte budget.');
-  let size = bytes(snapshot);
+  if (historyEntryBytes && (historyEntryBytes.length !== snapshot.history.entries.length || historyEntryBytes.some(size => !Number.isSafeInteger(size) || size < 0))) {
+    throw new RangeError('Invalid history entry byte sizes.');
+  }
+  let entriesSizes = historyEntryBytes;
+  const knownEntriesBytes = entriesSizes && entriesSizes.reduce((sum, size) => sum + size, 0) + Math.max(0, entriesSizes.length - 1);
+  let size = knownEntriesBytes === undefined ? bytes(snapshot) : bytes({ ...snapshot, history: { ...snapshot.history, entries: [] } }) + knownEntriesBytes;
   if (size <= budget) return snapshot;
   const tools = [...snapshot.tools];
   let history = snapshot.history;
@@ -41,11 +47,12 @@ export function boundSnapshot(snapshot: SessionSnapshot, budget = SNAPSHOT_BYTE_
   }
 
   if (size > budget && history.entries.length) {
-    const outsideHistory = size - bytes(history);
-    let entriesBytes = history.entries.reduce((sum, entry) => sum + bytes(entry), 0) + history.entries.length - 1;
+    entriesSizes ??= history.entries.map(entry => bytes(entry));
+    let entriesBytes = entriesSizes.reduce((sum, size) => sum + size, 0) + history.entries.length - 1;
+    const outsideHistory = size - bytes({ ...history, entries: [] }) - entriesBytes;
     for (let removed = 1; removed <= snapshot.history.entries.length && size > budget; removed++) {
       const dropped = snapshot.history.entries[removed - 1]!;
-      entriesBytes -= bytes(dropped) + (removed < snapshot.history.entries.length ? 1 : 0);
+      entriesBytes -= entriesSizes[removed - 1]! + (removed < snapshot.history.entries.length ? 1 : 0);
       history = { ...snapshot.history, entries: snapshot.history.entries.slice(removed), cursor: encodeHistoryCursor(snapshot.session, dropped.entryId) };
       size = outsideHistory + bytes({ ...history, entries: [] }) + entriesBytes;
     }
@@ -60,17 +67,5 @@ export function boundSnapshot(snapshot: SessionSnapshot, budget = SNAPSHOT_BYTE_
   return { ...snapshot, tools, history };
 }
 
-function encodedPrefix(text: string, budget: number): string {
-  const prefix = (end: number): string => {
-    const last = text.charCodeAt(end - 1);
-    const next = text.charCodeAt(end);
-    return text.slice(0, last >= 0xd800 && last <= 0xdbff && next >= 0xdc00 && next <= 0xdfff ? end - 1 : end);
-  };
-  let low = 0; let high = text.length;
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2);
-    if (bytes(prefix(middle)) - 2 <= budget) low = middle;
-    else high = middle - 1;
-  }
-  return prefix(low);
-}
+/** @internal */
+export function encodedPrefix(text: string, budget: number): string { return jsonStringPrefix(text, budget); }

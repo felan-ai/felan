@@ -362,16 +362,16 @@ export class RegistryProcesses {
 
   private authorizeResource(requester: string, id: string): ControlResource {
     this.options.assertCurrent();
-    const sessions = this.options.store.sessionMetadatas(); const session = sessions.find(item => item.id === requester);
+    const session = this.options.store.findSessionMetadata(requester);
     const row = this.options.store.resource(id);
     if (!session || session.state !== 'open' || !row || row.root !== session.root) throw new Error('Process not found in the authorized session scope.');
-    const creator = sessions.find(item => item.id === row.session);
+    const creator = this.options.store.findSessionMetadata(row.session);
     if (!creator || creator.root !== row.root) throw new Error('Process creator identity is invalid.');
     let ancestor = creator; const seen = new Set<string>();
     while (ancestor.id !== requester && ancestor.parent && !seen.has(ancestor.id)) {
       seen.add(ancestor.id);
-      const parent = sessions.find(item => item.id === ancestor.parent && item.root === row.root);
-      if (!parent) break;
+      const parent = this.options.store.findSessionMetadata(ancestor.parent);
+      if (!parent || parent.root !== row.root) break;
       ancestor = parent;
     }
     if (ancestor.id !== requester) throw new Error('Process belongs to another session lineage.');

@@ -9,13 +9,13 @@ describe('@felan-ai/ext-ask-user package boundary', () => {
     const manifest = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8'));
     expect(manifest).toMatchObject({
       name: '@felan-ai/ext-ask-user',
-      version: '0.16.4',
+      version: '0.16.5',
       type: 'module',
       license: 'MIT',
       engines: { node: '>=22.19.0' },
       dependencies: {
         '@felan-ai/session-protocol': 'workspace:*',
-        typebox: '1.1.38',
+        typebox: '1.3.27',
       },
       peerDependencies: { '@felan-ai/agent-core': 'catalog:agent-core' },
       devDependencies: { '@felan-ai/agent-core': 'workspace:*' },
@@ -45,6 +45,6 @@ describe('@felan-ai/ext-ask-user package boundary', () => {
     expect(notice).toContain('pi-ask-user 0.14.0');
     expect(notice).toContain('2de7e145227f7a527e995e323a50e7ee9bf88b0e');
     expect(notice).toContain('Pi-TUI');
-    expect(notice).toContain('TypeBox 1.1.38');
+    expect(notice).toContain('TypeBox 1.3.27');
   });
 });

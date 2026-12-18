@@ -20,6 +20,19 @@ it('retains extension paths through eviction without a session-specific permissi
   expect(f.opened.at(-1)?.extensionPaths).toEqual(extensionPaths);
 });
 
+it('keeps restored provider inputs detached from committed profile values', async () => {
+  const f = await fixture(); const extensionPaths = [join(f.cwd, 'extension.mjs')];
+  const binding = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, extensionPaths, extensionConfigOverrides: overrides });
+  await f.registry.evictIdle(); const before = f.store.sessionMetadata(binding.sessionId); await f.registry.restore(binding.sessionId);
+  const request = f.opened.at(-1)!;
+  expect(request.extensionPaths).not.toBe(before.profile!.extensionPaths);
+  expect(request.extensionConfigOverrides![0]!.values).not.toBe(before.profile!.extensionConfigOverrides![0]!.values);
+  (request.extensionPaths as string[]).push(join(f.cwd, 'provider.mjs'));
+  (request.extensionConfigOverrides![0]!.values as Record<string, unknown>).fast = false;
+  expect(f.store.sessionMetadata(binding.sessionId).profile).toEqual({ extensionPaths, extensionConfigOverrides: overrides });
+  expect(before.profile).toEqual({ extensionPaths, extensionConfigOverrides: overrides });
+});
+
 it('persists execution children with their root extension paths across a restart', async () => {
   const f = await fixture(); const extensionPaths = [join(f.cwd, 'extension.mjs')];
   const root = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, extensionPaths });

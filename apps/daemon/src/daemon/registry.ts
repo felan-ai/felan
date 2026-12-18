@@ -6,11 +6,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { AgentRuntime, AgentSession, SessionEntry } from '@felan-ai/agent-core';
 import { parseInteraction, parseSchema, type Interaction, type InteractionAnswer, type KnownSessionChange, type OperationParams, type Origin, type Policy, type SessionSnapshot } from '@felan-ai/session-protocol';
 import { RegistryExecutions, ExecutionHost } from './executions.js';
+import { executionSummaryCache } from './execution-summary-cache.js';
 import { syncDescriptor } from './durability.js';
 import type { ExecutionMetadata } from './control-state.js';
 import type { ProcessAdapter } from './process-adapter.js';
 import type { SessionRuntime } from './session-runtime.js';
-import type { ControlCommit, DaemonControlStore } from './control-store.js';
+import type { ControlCommit, DaemonControlStore, DeepReadonly } from './control-store.js';
+import { interactionForProtocol } from './interaction-protocol.js';
 import { ControlStoreError, SessionProfileSchema, type ControlSession, type ControlSessionMetadata, type SessionProfile } from './control-state.js';
 import { assertOwnedFile, DaemonSecurityError } from './native-ownership.js';
 import { LegacySessionIndex, readTranscriptPreview, transcriptHasConversation, transcriptPreview, type LegacySession, type LegacySummary } from './legacy-sessions.js';
@@ -31,14 +33,15 @@ import { installStepHold, RUN_CONTINUED_MESSAGE_TYPE, RUN_CONTINUED_TEXT, type C
 /** @internal */
 export const PROJECTION_CLEANUP_LIMIT_MS = 30_000;
 
-export interface RegistryOpenRequest extends Omit<SessionOpenRequest, 'resources' | 'ownership' | 'services' | 'policy' | 'execution'> {
+export interface RegistryOpenRequest extends Omit<SessionOpenRequest, 'resources' | 'ownership' | 'services' | 'policy' | 'execution' | 'extensionConfigOverrides'> {
   cwd: string;
   sessionDir?: string;
   policy?: SessionExecutionPolicy;
   systemPromptAppend?: string;
   clientRoot?: true;
   providerContext?: unknown;
-  execution?: ExecutionMetadata;
+  execution?: DeepReadonly<ExecutionMetadata>;
+  extensionConfigOverrides?: DeepReadonly<NonNullable<SessionOpenRequest['extensionConfigOverrides']>>;
 }
 export interface RegistryService {
   readonly disposeWhenIdle?: boolean;
@@ -158,6 +161,8 @@ export class SessionRegistry {
       openSession: request => this.runtimeOpening.run({ workerSession: request.worker!.sessionManager.getSessionId() }, () => this.options.lifecycle.openSession(request)),
     });
     this.lossUnsubscribe = options.owner.onLost(error => { this.fence(error); });
+    // The cache watches deletions from the start, so a root deleted before its executions are listed leaves no result text behind.
+    executionSummaryCache(this);
   }
 
   wrapOpeningRuntime(runtime: AgentRuntime, root: string): AgentRuntime {
@@ -480,7 +485,9 @@ export class SessionRegistry {
     if (!this.options.lifecycle.validateConfiguration) throw registryError('unavailable', 'The lifecycle cannot validate session configuration before execution.');
     const resolved = resources ?? await this.options.lifecycle.resolveResources({ cwd: request.cwd, ...(request.sessionDir ? { sessionDir: request.sessionDir } : {}) });
     const services = this.options.services({ request, getExecutionPolicy: () => request.policy ?? { mode: 'host-default', generation: 0 } });
-    await this.options.lifecycle.validateConfiguration(resolved, request.extensionConfigOverrides, packages => services.extensions.configuration(packages));
+    // Lifecycle providers receive mutable config values, never the canonical frozen profile.
+    const overrides = structuredClone(request.extensionConfigOverrides) as NonNullable<SessionOpenRequest['extensionConfigOverrides']>;
+    await this.options.lifecycle.validateConfiguration(resolved, overrides, packages => services.extensions.configuration(packages));
     this.assertAdmission();
   }
 
@@ -671,7 +678,7 @@ export class SessionRegistry {
   }
 
   /** First user message for session listings. Transcripts only grow, so a found preview is cached for the daemon's lifetime. */
-  async preview(session: Pick<ControlSession, 'id' | 'piPath'>): Promise<string> {
+  async preview(session: Readonly<Pick<ControlSession, 'id' | 'piPath'>>): Promise<string> {
     const cached = this.previews.get(session.id);
     if (cached) return cached;
     const live = this.entries.get(session.id)?.binding.runtime.session.sessionManager;
@@ -680,9 +687,9 @@ export class SessionRegistry {
     return preview;
   }
 
-  list(root?: string): ControlSessionMetadata[] { return this.options.store.sessionMetadatas(root).filter(session => session.deletedAt === undefined); }
+  list(root?: string): DeepReadonly<ControlSessionMetadata[]> { return this.options.store.sessionMetadatas(root).filter(session => session.deletedAt === undefined); }
   /** Sessions clients list and count. A draft appears with its first message. */
-  listed(): ControlSessionMetadata[] { return this.list().filter(session => !session.draft); }
+  listed(): DeepReadonly<ControlSessionMetadata[]> { return this.list().filter(session => !session.draft); }
   binding(id: string): SessionBinding | undefined { return this.entries.get(id)?.binding; }
   projection(id: string): SessionProjection { return this.require(id).projection; }
   async refreshModelAvailability(signal: AbortSignal): Promise<void> {
@@ -820,13 +827,13 @@ export class SessionRegistry {
     }
   }
 
-  async resumeInteraction(id: string, answer: InteractionAnswer, continuationId: string, dispatch: () => void): Promise<void> {
+  async resumeInteraction(id: string, answer: DeepReadonly<InteractionAnswer>, continuationId: string, dispatch: () => void): Promise<void> {
     await this.restore(id);
     this.assertDispatch(id);
     const entry = this.require(id);
     const stored = this.options.store.sessionMetadata(id);
     if (this.closing.has(id) || this.copyClaims.has(stored.piPath) || this.running(id)) throw registryError('busy', 'Session is busy.');
-    const continuation = this.options.store.snapshot().continuations.find(item => item.id === continuationId);
+    const continuation = this.options.store.continuation(continuationId);
     if (!continuation || continuation.session !== id || continuation.phase !== 'ready') throw registryError('already_resolved', 'Continuation is no longer ready.');
     const origin: Origin = { kind: 'automation', source: `interaction:${continuation.interaction}` };
     const run = { state: 'running' as const, id: continuationId, origin };
@@ -1314,7 +1321,7 @@ export class SessionRegistry {
       await shutdownStep('session-run', () => { if (this.options.store.sessionMetadata(id).state === 'open') this.options.store.interruptSessionRun(id, run); }, id);
       this.shutdownInterruptions.delete(id);
     }
-    await shutdownStep('registry-pending', () => this.join([...this.lateWriters.values()]));
+    await shutdownStep('registry-pending', () => this.join([...this.lateWriters.values(), executionSummaryCache(this).settle()]));
     this.retainedServices.clear(); this.lossUnsubscribe(); this.listeners.clear();
     // The caller closes the store/profile and releases ownership only after this resolves.
   }
@@ -1347,7 +1354,7 @@ export class SessionRegistry {
 
   private hasWarmChildren(id: string): boolean { return [...this.entries].some(([child, value]) => child !== id && value.binding.rootSessionId === id); }
 
-  private async open(request: RegistryOpenRequest, restored?: ControlSessionMetadata, copySource?: string, reservation?: symbol): Promise<SessionBinding> {
+  private async open(request: RegistryOpenRequest, restored?: DeepReadonly<ControlSessionMetadata>, copySource?: string, reservation?: symbol): Promise<SessionBinding> {
     const resources = await this.options.lifecycle.resolveResources({ cwd: request.cwd, ...(request.sessionDir ? { sessionDir: request.sessionDir } : {}) });
     this.assertAdmission();
     if (request.clientRoot) this.assertClientSessionDirectory(resources);
@@ -1366,7 +1373,8 @@ export class SessionRegistry {
       currentRun: root => {
         const run = this.options.store.findSessionMetadata(root)?.run;
         if (!run?.id || run.state === 'idle' || run.state === 'interrupted') return undefined;
-        return { id: run.id, ...(run.turnId ? { turnId: run.turnId } : {}), ...(run.origin ? { origin: run.origin } : {}) };
+        // Extensions may retain or mutate their current-run origin.
+        return { id: run.id, ...(run.turnId ? { turnId: run.turnId } : {}), ...(run.origin ? { origin: { ...run.origin } } : {}) };
       },
       extensions: {
       configuration: packages => externalServices.extensions.configuration(packages),
@@ -1407,7 +1415,11 @@ export class SessionRegistry {
     } };
     try {
       const { execution = restored?.execution, ...sessionRequest } = request;
+      // Session-runtime providers own mutable copies of stored profile arrays and config values.
       binding = await this.runtimeOpening.run(request.worker ? { workerSession: request.worker.sessionManager.getSessionId() } : {}, () => this.options.lifecycle.openSession({ ...sessionRequest, resources, ownership, policy: initialPolicy, services,
+        ...(sessionRequest.extensionPaths ? { extensionPaths: [...sessionRequest.extensionPaths] } : {}),
+        ...(sessionRequest.allowedTools ? { allowedTools: [...sessionRequest.allowedTools] } : {}),
+        ...(sessionRequest.extensionConfigOverrides ? { extensionConfigOverrides: structuredClone(sessionRequest.extensionConfigOverrides) as NonNullable<SessionOpenRequest['extensionConfigOverrides']> } : {}),
         ...(execution ? { execution: { ...(execution.request.label === undefined ? {} : { label: execution.request.label }) } } : {}),
       }));
       this.assertAdmission();
@@ -1606,7 +1618,8 @@ export class SessionRegistry {
   private extras(id: string): { children: SessionSnapshot['children']; processes: SessionSnapshot['processes']; interactions: SessionSnapshot['interactions'] } {
     const sessions = this.options.store.sessionMetadatas(); const session = this.options.store.sessionMetadata(id);
     return { children: sessions.filter(item => item.parent === id && item.deletedAt === undefined).map(item => ({ session: item.id, parent: id, root: item.root, title: item.title, state: item.state, run: item.run })),
-      processes: this.processes.list(session.root), interactions: this.options.store.interactions().filter(item => item.scope.kind === 'session' && item.scope.session === id && (item.state === 'waiting' || item.state === 'deferred')) };
+      processes: this.processes.list(session.root), interactions: this.options.store.interactions()
+        .filter(item => item.scope.kind === 'session' && item.scope.session === id && (item.state === 'waiting' || item.state === 'deferred')).map(interactionForProtocol) };
   }
   private publish(event: ProjectionOutput): void {
     if ('change' in event && 'interaction' in event.change && (event.change.type === 'interaction.requested' || event.change.type === 'interaction.resolved')) {
@@ -1809,7 +1822,7 @@ export class SessionRegistry {
     if (this.failureSettlement) await this.failureSettlement;
     else {
       const failures: unknown[] = [];
-      await this.join([this.hostWorkers.settle()], failures);
+      await this.join([this.hostWorkers.settle(), executionSummaryCache(this).settle()], failures);
       do { await this.join(this.pendingWriters(), failures); }
       while (this.hasPendingWriters());
       for (const error of this.cancellationFailures) if (!failures.includes(error)) failures.push(error);
@@ -1849,7 +1862,7 @@ export class SessionRegistry {
     if (!failures && errors.length) throw new AggregateError(errors, 'Registry operation failed to settle.');
   }
 }
-function profileOptions(profile: SessionProfile | undefined): Pick<RegistryOpenRequest, 'extensionPaths' | 'allowedTools' | 'extensionConfigOverrides' | 'instructions'> {
+function profileOptions(profile: DeepReadonly<SessionProfile> | undefined): Pick<RegistryOpenRequest, 'extensionPaths' | 'allowedTools' | 'extensionConfigOverrides' | 'instructions'> {
   return { ...(profile?.extensionPaths ? { extensionPaths: profile.extensionPaths } : {}), ...(profile?.allowedTools ? { allowedTools: profile.allowedTools } : {}),
     ...(profile?.extensionConfigOverrides ? { extensionConfigOverrides: profile.extensionConfigOverrides } : {}),
     ...(profile?.instructions ? { instructions: profile.instructions } : {}) };

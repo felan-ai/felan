@@ -723,6 +723,8 @@ the graph on every shared row in the session tree.
 
 `ROW_SCHEMA_VERSION` stays 1. The summary still allows at most 256 tasks, titles
 of at most 200 characters and 800 bytes, and at most 32 prerequisites per task.
+`parseSchema` counts title characters as code points, the unit Postgres
+`char_length` uses.
 
 `PublishedTaskDetailSchema` requires `id` using `IdSchema` and allows these
 optional, nonempty text fields. `PUBLISHED_TASK_TEXT_BYTES` sets their UTF-8

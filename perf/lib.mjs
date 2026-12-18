@@ -47,7 +47,9 @@ export function quantiles(values) {
 export function context(quick, results) {
   return {
     quick,
+    step: '',
     async case(name, fn) {
+      this.step = name;
       try { await fn(); } catch (error) {
         const status = error instanceof Skip || ['ERR_MODULE_NOT_FOUND', 'MODULE_NOT_FOUND'].includes(error.code) ? 'skip' : 'fail';
         results.push({ name, status, reason: error.message });

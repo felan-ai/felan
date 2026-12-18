@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 const files = process.argv.slice(2);
 if (files.length !== 2) throw new Error('Usage: node perf/compare.mjs before.json after.json');
 const [before, after] = files.map(file => JSON.parse(readFileSync(file, 'utf8')));
-if (before.quick !== after.quick || before.profile !== after.profile || JSON.stringify(before.machine) !== JSON.stringify(after.machine)) console.warn('Warning: different machine, runtime, sampling, or profiling configuration.');
+if (before.quick !== after.quick || before.profile !== after.profile || Boolean(before.heapProfile) !== Boolean(after.heapProfile) || JSON.stringify(before.machine) !== JSON.stringify(after.machine)) console.warn('Warning: different machine, runtime, sampling, or profiling configuration.');
 const key = row => `${row.suite}/${row.name}`;
 const previous = new Map(before.results.map(row => [key(row), row]));
 console.table(after.results.map(row => {

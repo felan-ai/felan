@@ -6,7 +6,8 @@ import {
 } from '@felan-ai/session-protocol';
 import type { AdmittedCommand, AdmissionOutcome } from './admission.js';
 import { accepted, commandError } from './commands.js';
-import type { ControlCommit, DaemonControlStore } from './control-store.js';
+import type { ControlCommit, DaemonControlStore, DeepReadonly } from './control-store.js';
+import { interactionForProtocol } from './interaction-protocol.js';
 import { toolId, toolName } from './message-sanitize.js';
 import type { SessionRegistry } from './registry.js';
 
@@ -41,7 +42,7 @@ export interface BrokerOptions {
   ownerPrincipal?: string;
   interactionHoldSeconds?: number;
   publish(interaction: Interaction, revisions: Readonly<Record<string, number>>): void;
-  resume?(session: string, answer: InteractionAnswer, continuationId: string, dispatch: () => void): Promise<void>;
+  resume?(session: string, answer: DeepReadonly<InteractionAnswer>, continuationId: string, dispatch: () => void): Promise<void>;
   committed?(revisions: Readonly<Record<string, number>>): void;
   now?: () => number;
   onError?(error: unknown): void;
@@ -103,7 +104,7 @@ export class InteractionBroker {
       ...(options.authority ? { authority: options.authority } : {}) }));
   }
 
-  canReceive(attachment: string, interaction: Interaction): boolean {
+  canReceive(attachment: string, interaction: DeepReadonly<Interaction>): boolean {
     this.assertUsable();
     const client = this.clients.get(attachment);
     return client !== undefined && this.eligible(client, interaction);
@@ -149,9 +150,9 @@ export class InteractionBroker {
     }
   }
 
-  pending(): Interaction[] {
-    return structuredClone([...this.options.store.interactions(), ...this.transient.values()]
-      .filter(item => item.state === 'waiting' || item.state === 'deferred'));
+  pending(): DeepReadonly<Interaction[]> {
+    return [...this.options.store.interactions(), ...this.transient.values()]
+      .filter(item => item.state === 'waiting' || item.state === 'deferred');
   }
 
   presentationRequest(id: string, attachment: string): Interaction['request'] {
@@ -159,7 +160,8 @@ export class InteractionBroker {
     const item = this.find(id); const client = this.clients.get(attachment);
     if (!client || !this.eligible(client, item)
       || !['waiting', 'deferred'].includes(item.state)) throw commandError('forbidden');
-    return structuredClone(item.request);
+    // The session-runtime provider may mutate the request while preparing an external application.
+    return structuredClone(item.request) as Request;
   }
 
   request(request: Request, scope: Scope, options: BrokerRequestOptions = {}): Promise<BrokerOutcome> {
@@ -170,8 +172,8 @@ export class InteractionBroker {
     if (options.transient && scope.kind !== 'host') throw commandError('invalid_request');
     if (options.transient && options.deferrable) throw commandError('invalid_request');
     const transient = options.transient === true;
-    if (scope.kind === 'session' && this.options.store.session(scope.session).state !== 'open') throw commandError('not_found');
-    const createdAt = Math.max(this.now(), this.options.store.snapshot().clock);
+    if (scope.kind === 'session' && this.options.store.sessionMetadata(scope.session).state !== 'open') throw commandError('not_found');
+    const createdAt = Math.max(this.now(), this.options.store.clock);
     const interaction = parseInteraction({ id: randomUUID(), state: 'waiting', scope, request, createdAt,
       ...(options.deferrable === undefined ? {} : { deferrable: options.deferrable }),
       ...(options.authority ? { authority: options.authority }
@@ -204,14 +206,15 @@ export class InteractionBroker {
     if (command.request.session !== session) throw commandError('forbidden');
     if (item.state !== 'waiting' && item.state !== 'deferred' || item.expiresAt !== undefined && item.expiresAt <= this.now()) throw commandError('already_resolved');
     const answer = command.request.params.answer;
-    if (!('cancelled' in answer)) validateInteractionAnswer(item, answer);
+    if (!('cancelled' in answer)) validateInteractionAnswer(interactionForProtocol(item), answer);
     command.assertDispatch();
     let continuationId: string | undefined;
     if (this.transient.has(item.id)) {
       command.dispatch(() => {
+        const transient = this.transient.get(item.id)!;
         const next: Interaction = 'cancelled' in answer
-          ? { ...item, state: 'cancelled', resolvedAt: Math.max(this.now(), item.createdAt), result: answer }
-          : { ...item, state: 'answered', resolvedAt: Math.max(this.now(), item.createdAt), responder: client.attachment, result: answer };
+          ? { ...transient, state: 'cancelled', resolvedAt: Math.max(this.now(), item.createdAt), result: answer }
+          : { ...transient, state: 'answered', resolvedAt: Math.max(this.now(), item.createdAt), responder: client.attachment, result: answer };
         this.transient.delete(item.id);
         this.publish({ value: next, revisions: {} });
       });
@@ -234,7 +237,7 @@ export class InteractionBroker {
     // Platform-authorized remote commands do not confer local-console authority.
     if (item.state !== 'waiting' && item.state !== 'deferred' || item.expiresAt !== undefined && item.expiresAt <= this.now()) throw commandError('already_resolved');
     const answer = command.request.params.answer;
-    if (!('cancelled' in answer)) validateInteractionAnswer(item, answer);
+    if (!('cancelled' in answer)) validateInteractionAnswer(interactionForProtocol(item), answer);
     command.assertDispatch();
     const continuationId = item.state === 'deferred' && !('cancelled' in answer) ? randomUUID() : undefined;
     this.publish(this.options.store.answerInteraction(command.request.id, answer, continuationId, requester.command));
@@ -243,14 +246,15 @@ export class InteractionBroker {
     return { response: accepted(command.request, {}) };
   }
 
-  observe(interaction: Interaction): void {
+  observe(interaction: DeepReadonly<Interaction>): void {
     this.scheduleExpiry();
     const waiter = this.waiters.get(interaction.id);
     if (!waiter || interaction.state === 'waiting') return;
     this.waiters.delete(interaction.id);
     waiter.cleanup();
     if (interaction.state === 'deferred') waiter.resolve({ state: 'deferred', interactionId: interaction.id });
-    else if (interaction.state === 'answered') waiter.resolve({ state: 'answered', answer: interaction.result });
+    // Extension UI callers own their answer, including select choices and form values.
+    else if (interaction.state === 'answered') waiter.resolve({ state: 'answered', answer: structuredClone(interaction.result) as InteractionAnswer });
     else waiter.resolve({ state: 'cancelled', reason: interaction.result.reason });
   }
 
@@ -259,7 +263,7 @@ export class InteractionBroker {
     this.expire();
     this.deferHeldInteractions();
     this.scheduleExpiry();
-    for (const item of this.options.store.snapshot().continuations) {
+    for (const item of this.options.store.continuations()) {
       if (item.phase === 'ready') this.startContinuation(item.id);
     }
     await Promise.all(this.continuations.values());
@@ -290,8 +294,9 @@ export class InteractionBroker {
     const item = this.find(id);
     if (item.state !== 'waiting' && item.state !== 'deferred') return;
     if (this.transient.has(item.id)) {
+      const transient = this.transient.get(item.id)!;
       this.transient.delete(id);
-      this.publish({ value: { ...item, state: reason === 'timeout' ? 'expired' : 'cancelled',
+      this.publish({ value: { ...transient, state: reason === 'timeout' ? 'expired' : 'cancelled',
         resolvedAt: Math.max(this.now(), item.createdAt), result: { cancelled: true, reason } }, revisions: {} });
     } else this.publish(this.options.store.cancelInteraction(id, reason));
     this.scheduleExpiry();
@@ -314,13 +319,13 @@ export class InteractionBroker {
     } };
   }
 
-  private find(id: string): Interaction {
+  private find(id: string): DeepReadonly<Interaction> {
     const item = this.transient.get(id) ?? this.options.store.interactions().find(item => item.id === id);
     if (!item) throw commandError('not_found');
     return item;
   }
 
-  private eligible(client: BrokerClient, item: Pick<Interaction, 'request' | 'scope' | 'authority'>): boolean {
+  private eligible(client: BrokerClient, item: DeepReadonly<Pick<Interaction, 'request' | 'scope' | 'authority'>>): boolean {
     return client.interactionKinds.includes(item.request.kind)
       && (item.authority !== 'owner' || client.principal === this.ownerPrincipal)
       && (item.scope.kind === 'host' ? item.scope.recipient === undefined || item.scope.recipient === client.attachment : client.sessions.includes(item.scope.session));
@@ -333,13 +338,13 @@ export class InteractionBroker {
 
   private startContinuation(id: string): void {
     if (this.draining || !this.options.resume || this.continuations.has(id)) return;
-    const scheduled = this.options.store.snapshot().continuations.find(item => item.id === id);
+    const scheduled = this.options.store.continuation(id);
     if (!scheduled || scheduled.phase !== 'ready') return;
     const previous = this.continuationLanes.get(scheduled.session) ?? Promise.resolve();
     const work = previous.then(async () => {
       if (this.draining) return;
       this.assertUsable();
-      const item = this.options.store.snapshot().continuations.find(item => item.id === id);
+      const item = this.options.store.continuation(id);
       if (!item || item.phase !== 'ready') return;
       const interaction = this.find(item.interaction);
       if (interaction.state !== 'answered') throw new Error('Continuation has no committed answer.');
@@ -353,7 +358,7 @@ export class InteractionBroker {
         const commit = this.options.store.transitionContinuation(id, 'completed');
         this.options.committed?.(commit.revisions);
       } catch (error) {
-        const phase = this.options.store.snapshot().continuations.find(item => item.id === id)?.phase;
+        const phase = this.options.store.continuation(id)?.phase;
         if (phase === 'ready' && error !== null && typeof error === 'object' && 'code' in error
           && error.code === 'busy') return;
         if (dispatched && phase === 'dispatch_intent') {
@@ -379,7 +384,7 @@ export class InteractionBroker {
     }
   }
 
-  private holdDeadline(item: Interaction): number | undefined {
+  private holdDeadline(item: DeepReadonly<Interaction>): number | undefined {
     return this.options.interactionHoldSeconds !== undefined && item.state === 'waiting'
       && item.deferrable && item.scope.kind === 'session'
       ? item.createdAt + this.options.interactionHoldSeconds * 1_000 : undefined;

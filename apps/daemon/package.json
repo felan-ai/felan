@@ -35,7 +35,7 @@
     "@felan-ai/session-protocol": "workspace:*",
     "@supabase/supabase-js": "2.97.0",
     "koffi": "3.3.2",
-    "typebox": "1.1.38"
+    "typebox": "1.3.27"
   },
   "exports": {
     ".": {

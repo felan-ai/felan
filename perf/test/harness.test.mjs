@@ -5,10 +5,14 @@ import { spawnSync } from 'node:child_process';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { join } from 'node:path';
-import { snapshot, transcript } from '../fixtures.mjs';
+import { snapshot, transcript, restoreSizes, sizedPiTranscript } from '../fixtures.mjs';
 import { context, Skip, quantiles, HERE, ROOT, dependency } from '../lib.mjs';
 import { createIsolation, cleanupIsolation } from '../isolation.mjs';
 import { SQLITE_CASES } from '../bench-daemon.mjs';
+import { writeSizedCorpus } from '../bench-history.mjs';
+import { groupCensus, modulePackage } from '../census.mjs';
+import { groupPhases } from '../phase-report.mjs';
+import { groupAllocations } from '../heap-report.mjs';
 
 test('fixtures are deterministic, varied, and exactly 5 MiB', () => {
   assert.deepEqual(snapshot(), snapshot());
@@ -16,6 +20,89 @@ test('fixtures are deterministic, varied, and exactly 5 MiB', () => {
   assert.equal(Buffer.byteLength(JSON.stringify(snapshot({ large: true }))), 5 * 1024 * 1024);
   const text = JSON.stringify(transcript());
   for (const value of ['中文', '🐈', 'tool_call', 'tool_result', 'thinking']) assert.ok(text.includes(value));
+});
+test('restore fixtures have deterministic exact sizes and four-message Pi turns', () => {
+  assert.deepEqual(restoreSizes(true), [307200, 307200, 307200, 307200, 2097152, 10485760]);
+  assert.deepEqual(restoreSizes(false), [...Array(16).fill(307200), ...Array(6).fill(2097152), ...Array(2).fill(10485760), 31457280]);
+  for (const bytes of new Set(restoreSizes(false))) {
+    const options = { id: 'perf-restore-0', cwd: '/tmp/perf-project', bytes };
+    const fixture = sizedPiTranscript(options);
+    assert.equal(fixture.jsonl, sizedPiTranscript(options).jsonl);
+    assert.equal(Buffer.byteLength(fixture.jsonl), bytes);
+    const [header, ...entries] = fixture.jsonl.trimEnd().split('\n').map(line => JSON.parse(line));
+    assert.equal(header.version, 3); assert.equal(header.type, 'session');
+    assert.equal(header.id, options.id); assert.equal(header.cwd, options.cwd);
+    assert.equal(entries.length, fixture.entries);
+    let toolBytes = 0;
+    for (let i = 0; i < entries.length; i++) {
+      assert.equal(entries[i].parentId, i ? entries[i - 1].id : null);
+      assert.equal(entries[i].message.role, ['user', 'assistant', 'toolResult', 'assistant'][i % 4]);
+      if (i % 4 === 1) assert.deepEqual(entries[i].message.content.map(part => part.type), ['thinking', 'toolCall']);
+      if (i % 4 === 2) {
+        assert.equal(entries[i].message.toolCallId, entries[i - 1].message.content[1].id);
+        toolBytes += Buffer.byteLength(JSON.stringify(entries[i]));
+      }
+    }
+    assert.ok(toolBytes > bytes * 0.8, 'Tool results must carry most of the transcript bytes');
+  }
+  assert.throws(() => sizedPiTranscript({ id: 'small', cwd: '/tmp', bytes: 1 }), /smaller/);
+});
+test('restore corpus uses the isolated daemon agent directory and discoverable Pi layout', async () => {
+  const isolation = createIsolation();
+  try {
+    const rows = writeSizedCorpus(join(isolation.runtime, 'agent'), isolation.env.PROBE_CWD, restoreSizes(true));
+    for (const row of rows) {
+      assert.ok(row.path.startsWith(join(isolation.runtime, 'agent', 'sessions', `--${row.cwd.slice(1).replaceAll('/', '-')}--`) + '/'));
+      const source = readFileSync(row.path);
+      assert.equal(source.length, row.bytes);
+      const header = JSON.parse(source.toString('utf8').split('\n', 1)[0]);
+      assert.equal(header.id, row.id); assert.equal(header.cwd, row.cwd);
+    }
+  } finally { await cleanupIsolation(isolation); }
+});
+test('module census groups packages, deduplicates loads, and cuts off at hello', () => {
+  const urls = ['file:///repo/node_modules/.pnpm/typebox@1.2.0/node_modules/typebox/index.js',
+    'file:///repo/node_modules/.pnpm/typebox@1.1.0/node_modules/typebox/index.js',
+    'file:///repo/node_modules/.pnpm/@sinclair+typebox@0.34.0/node_modules/@sinclair/typebox/index.js'];
+  const entries = urls.map((url, i) => ({ url, bytes: 100 + i, at: 1 }));
+  entries.push({ ...entries[0], at: 2 }, { url: 'node:fs', bytes: 999, at: 0 },
+    { url: 'file:///repo/node_modules/late/index.js', bytes: 999, at: 20 },
+    { url: 'file:///repo/felan/apps/daemon/dist/daemon-host.js', bytes: 40, at: 3 });
+  const census = groupCensus(entries, 10);
+  assert.equal(census.modules, 4); assert.equal(census.bytes, 343);
+  assert.deepEqual(census.typeboxVersions, ['@sinclair/typebox@0.34.0', 'typebox@1.1.0', 'typebox@1.2.0']);
+  assert.deepEqual(census.packages[0], { package: 'typebox', modules: 2, bytes: 201 });
+  assert.equal(modulePackage('file:///root/node_modules/@scope/name/lib/index.js'), '@scope/name');
+  assert.equal(modulePackage('<repo>/packages/agent-core/dist/index.js'), '<repo>/packages/agent-core');
+});
+test('profile reports attribute sanitized frames and clip the CPU window', () => {
+  const frame = (functionName, url = '', lineNumber = 0) => ({ functionName, url, lineNumber, columnNumber: 0, scriptId: '1' });
+  const profile = { nodes: [{ id: 1, callFrame: frame('(root)'), children: [2, 3] },
+    { id: 2, callFrame: frame(''), children: [4] }, { id: 3, callFrame: frame('(garbage collector)') },
+    { id: 4, callFrame: frame('', 'file://<repo>/packages/agent-core/dist/index.js') }], samples: [4, 3], timeDeltas: [1000, 1000] };
+  const phases = groupPhases(profile, 1.5);
+  assert.equal(phases.busy, 1.5);
+  assert.equal(phases.categories.get('garbage collection'), 0.5);
+  assert.equal(phases.packages.get('<repo>/packages/agent-core'), 1);
+  assert.ok(phases.categories.has('module compile'));
+  const allocations = groupAllocations({ head: { callFrame: frame('(root)'), selfSize: 0, children: [
+    { callFrame: frame('allocate', 'file://<repo>/apps/daemon/dist/index.js'), selfSize: 8192, children: [] }] } });
+  assert.equal(allocations.total, 8192);
+  assert.equal(allocations.packages.get('<repo>/apps/daemon'), 8192);
+});
+test('daemon metrics preload ignores clients and only instruments an isolated daemon', async () => {
+  const isolation = createIsolation();
+  try {
+    const env = { ...isolation.env, PERF_DAEMON_PROBE: isolation.root };
+    const args = ['--import', new URL('../daemon-metrics-preload.mjs', import.meta.url).href, '-e', 'console.log("ok")'];
+    const client = spawnSync(process.execPath, args, { env, encoding: 'utf8', timeout: 10000 });
+    assert.equal(client.status, 0, client.stderr);
+    assert.equal(existsSync(join(isolation.root, 'ready.json')), false);
+    const daemon = spawnSync(process.execPath, [...args, '/daemon-host.js', isolation.runtime], { env, encoding: 'utf8', timeout: 10000 });
+    assert.equal(daemon.status, 0, daemon.stderr);
+    const ready = JSON.parse(readFileSync(join(isolation.root, 'ready.json'), 'utf8'));
+    assert.ok(ready.pid > 0); assert.ok(Number.isFinite(ready.timeOrigin));
+  } finally { await cleanupIsolation(isolation); }
 });
 test('per-case failures and skips do not stop later metrics', async () => {
   const rows = []; const ctx = context(true, rows);

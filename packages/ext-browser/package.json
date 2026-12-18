@@ -1,6 +1,6 @@
 {
   "name": "@felan-ai/ext-browser",
-  "version": "0.18.1",
+  "version": "0.18.2",
   "description": "Portable agent-browser tool integration for Felan",
   "license": "MIT",
   "type": "module",
@@ -39,7 +39,7 @@
     "prepack": "pnpm build"
   },
   "dependencies": {
-    "typebox": "1.1.38"
+    "typebox": "1.3.27"
   },
   "peerDependencies": {
     "@felan-ai/agent-core": "catalog:agent-core"

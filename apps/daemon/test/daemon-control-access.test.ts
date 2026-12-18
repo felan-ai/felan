@@ -28,17 +28,17 @@ async function openStore() {
 }
 
 describe('daemon control store access', () => {
-  it('returns session metadata without projections and copies that cannot mutate the store', async () => {
+  it('returns frozen session metadata without projections', async () => {
     const { store } = await openStore();
     const metadata = store.sessionMetadata('s');
     expect(metadata).not.toHaveProperty('projections');
     expect(metadata).toMatchObject({ id: 's', title: 'first' });
-    (metadata as { title: string }).title = 'mutated';
+    expect(() => { (metadata as { title: string }).title = 'mutated'; }).toThrow(TypeError);
     expect(store.session('s').title).toBe('first');
     expect(store.sessionMetadatas().map(item => item.id)).toEqual(['s']);
   });
 
-  it('returns resource and request copies and reports absent identities as undefined', async () => {
+  it('reports absent resource and request identities as undefined', async () => {
     const { store } = await openStore();
     expect(store.resource('missing')).toBeUndefined();
     expect(store.request('missing')).toBeUndefined();

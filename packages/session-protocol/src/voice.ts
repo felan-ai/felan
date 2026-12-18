@@ -53,7 +53,7 @@ export type VoiceLanguage = typeof VOICE_LANGUAGES[number]['id'];
 const languageIds = VOICE_LANGUAGES.map(language => language.id) as [VoiceLanguage, ...VoiceLanguage[]];
 
 export const VoiceConfigSchema = Type.Object({
-  model: Type.Optional(Type.String({ ...text(LIMITS.idBytes * 2 + 1, 3), pattern: `^${modelPart}/${modelPart}(?:/${modelPart})*$` })),
+  model: Type.Optional(Type.String({ ...text(LIMITS.idBytes * 2 + 1, 1), pattern: `^${modelPart}/${modelPart}(?:/${modelPart})*$` })),
   voice: Type.Optional(IdSchema), key: Type.Optional(text(32)),
   updates: Type.Optional(enumOf(['immediate', 'after-you-speak'] as const)),
   language: Type.Optional(enumOf(languageIds)),

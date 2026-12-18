@@ -1,4 +1,4 @@
-import { createServer } from 'node:http';
+import { createServer, Server } from 'node:http';
 import { OAuthError } from '@modelcontextprotocol/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { reserveOAuthCallback } from '../src/providers/mcp/callback-server.js';
@@ -67,12 +67,21 @@ describe('local MCP OAuth callback server', () => {
     const port = await availablePort();
     const uri = `http://127.0.0.1:${port}/callback`;
     const controller = new AbortController();
-    const pending = reserveOAuthCallback(uri, 'z'.repeat(43), controller.signal);
-    controller.abort(new Error('cancel startup'));
-    await expect(pending).rejects.toThrow('cancel startup');
-    const replacement = await reserveOAuthCallback(uri, 'y'.repeat(43), new AbortController().signal);
-    replacement.release();
-    await expect(replacement.wait()).rejects.toThrow('cancelled');
+    const listen = Server.prototype.listen;
+    const listenSpy = vi.spyOn(Server.prototype, 'listen').mockImplementationOnce(function (this: Server, ...args) {
+      this.prependOnceListener('listening', () => controller.abort(new Error('cancel startup')));
+      return Reflect.apply(listen, this, args);
+    });
+    try {
+      const pending = reserveOAuthCallback(uri, 'z'.repeat(43), controller.signal);
+      await expect(pending).rejects.toThrow('cancel startup');
+      expect(listenSpy).toHaveBeenCalledOnce();
+      const replacement = await reserveOAuthCallback(uri, 'y'.repeat(43), new AbortController().signal);
+      replacement.release();
+      await expect(replacement.wait()).rejects.toThrow('cancelled');
+    } finally {
+      listenSpy.mockRestore();
+    }
   });
 
   it('preserves a safe OAuth provider error without echoing callback data', async () => {
@@ -116,6 +125,27 @@ describe('local MCP OAuth callback server', () => {
       && error.message.length <= 1_000
       && !error.message.includes('\u001b')
     ));
+  });
+
+  it.each([
+    ['access_denied', 'access_denied'],
+    ['unsafe error code', 'invalid_request'],
+  ])('preserves OAuthError with a fallback message for provider error %s', async (providerError, expectedCode) => {
+    const port = await availablePort();
+    const state = 'i'.repeat(43);
+    const callback = await reserveOAuthCallback(
+      `http://127.0.0.1:${port}/callback`,
+      state,
+      new AbortController().signal,
+    );
+    const response = await fetch(
+      `http://127.0.0.1:${port}/callback?error=${encodeURIComponent(providerError)}&state=${state}`,
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.text()).toBe(`OAuth authorization failed (${expectedCode}). You can close this window.`);
+    await expect(callback.wait()).rejects.toBeInstanceOf(OAuthError);
+    await expect(callback.wait()).rejects.toMatchObject({ code: expectedCode, message: expectedCode });
   });
 });
 

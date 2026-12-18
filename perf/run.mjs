@@ -6,13 +6,13 @@ import os from 'node:os';
 import { ROOT, HERE } from './lib.mjs';
 import { createIsolation, cleanupIsolation, processesUsing } from './isolation.mjs';
 
-const available = ['protocol', 'daemon', 'history', 'transport', 'fanout', 'e2e', 'tui', 'idle'];
+const available = ['protocol', 'daemon', 'history', 'transport', 'fanout', 'e2e', 'tui', 'idle', 'startup', 'restore'];
 const args = process.argv.slice(2);
 if (args.includes('--help')) {
-  console.log(`Usage: node perf/run.mjs [${available.join('|')}] [--quick] [--profile]\nDefault: all suites. Results: perf/results/. --profile instruments the e2e daemon.`);
+  console.log(`Usage: node perf/run.mjs [${available.join('|')}] [--quick] [--profile] [--heap-profile]\nDefault: all suites. Results: perf/results/. --profile instruments e2e, startup and restore daemons. --heap-profile samples restore allocations.`);
   process.exit(0);
 }
-if (args.some(arg => arg.startsWith('-') && !['--quick', '--profile'].includes(arg))) throw new Error('Unknown option; use --help');
+if (args.some(arg => arg.startsWith('-') && !['--quick', '--profile', '--heap-profile'].includes(arg))) throw new Error('Unknown option; use --help');
 const suites = args.filter(arg => !arg.startsWith('-'));
 if (suites.some(suite => !available.includes(suite))) throw new Error('Unknown suite; use --help');
 if (!suites.length) suites.push(...available);
@@ -22,7 +22,7 @@ const started = new Date().toISOString();
 const id = started.replace(/[:.]/g, '-') + `-${process.pid}`;
 const outdir = join(HERE, 'results');
 mkdirSync(outdir, { recursive: true });
-const report = { format: 1, started, quick, profile: args.includes('--profile'), git: { sha: git('rev-parse', 'HEAD'), dirty: Boolean(git('status', '--porcelain')) },
+const report = { format: 1, started, quick, profile: args.includes('--profile'), heapProfile: args.includes('--heap-profile'), git: { sha: git('rev-parse', 'HEAD'), dirty: Boolean(git('status', '--porcelain')) },
   machine: { platform: os.platform(), release: os.release(), arch: os.arch(), cpus: os.cpus().length, cpu: os.cpus()[0]?.model, memoryBytes: os.totalmem(), node: process.version }, results: [], isolation: [] };
 let active;
 let interrupted = false;
@@ -45,6 +45,11 @@ try {
       env.DPROF_FILE = join(outdir, `${id}-daemon.cpuprofile`);
       env.DPROF_MS = quick ? '1500' : '6000';
     }
+    if (suite === 'startup' || suite === 'restore') {
+      env.PERF_ARTIFACT_PREFIX = join(outdir, id);
+      if (report.profile) env.PERF_CPU = '1';
+      if (report.heapProfile && suite === 'restore') env.PERF_HEAP = '1';
+    }
     const time = performance.now();
     let output = '';
     let timedOut = false;
@@ -66,6 +71,12 @@ try {
       if (timedOut || interrupted || !records.length) records.push({ name: suite, status: 'fail', reason: timedOut ? 'Worker timed out' : interrupted ? 'Interrupted' : `Worker exited ${code}: ${sanitize(output).replaceAll(isolation.root, '<isolated>').trim()}` });
       report.results.push(...records.map(record => ({ suite, ...record })));
       if (code && records.every(record => record.status !== 'fail')) report.results.push({ suite, name: 'worker', status: 'fail', reason: `Worker exited ${code}` });
+      // The isolated root is deleted below, so a failed suite keeps the end of its daemon's log in the report.
+      if (code || records.some(record => record.status === 'fail')) {
+        let log;
+        try { log = readFileSync(join(isolation.runtime, 'runtime', 'stderr.log'), 'utf8'); } catch { /* No daemon started. */ }
+        if (log?.trim()) report.results.push({ suite, name: 'daemon-stderr', status: 'fail', reason: sanitize(log.slice(-2000)).replaceAll(isolation.root, '<isolated>').trim() });
+      }
     } catch (error) { report.results.push({ suite, name: suite, status: 'fail', reason: sanitize(error.message) }); }
     finally {
       clearTimeout(timer); clearTimeout(killTimer); clearTimeout(interruptTimer); active = undefined;

@@ -50,7 +50,7 @@ export class LegacySessionIndex {
   constructor(private readonly owner: Owner) { this.cache = new LegacySummaryCache(owner); }
 
   /** Newest first. Malformed and registered files are skipped; a duplicated ID keeps only its newest file. */
-  async discover(registered: readonly Pick<ControlSession, 'id' | 'piPath'>[], options: { cwd?: string; sessionDir?: string; signal?: AbortSignal } = {}): Promise<LegacySession[]> {
+  async discover(registered: readonly Readonly<Pick<ControlSession, 'id' | 'piPath'>>[], options: { cwd?: string; sessionDir?: string; signal?: AbortSignal } = {}): Promise<LegacySession[]> {
     const { cwd, sessionDir, signal } = options;
     let directories: string[];
     if (sessionDir !== undefined) directories = [sessionDir];

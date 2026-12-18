@@ -1,8 +1,5 @@
-import {
-  OAuthError,
-  SdkHttpError,
-  type CallToolResult,
-} from '@modelcontextprotocol/client';
+import type { CallToolResult } from '@modelcontextprotocol/client';
+import { loadedMcpClient } from './client.js';
 
 const MAX_MODEL_TEXT_CHARACTERS = 50_000;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -191,14 +188,15 @@ function findStructuredDiagnostic(
   if (depth > MAX_ERROR_DEPTH || seen.has(value)) return undefined;
   if ((typeof value === 'object' && value !== null) || typeof value === 'function') seen.add(value);
 
-  if (value instanceof OAuthError) {
+  const client = loadedMcpClient();
+  if (client !== undefined && value instanceof client.OAuthError) {
     const code = safeErrorCode(value.code);
     return {
       category: 'oauth',
       ...(code === undefined ? {} : { code }),
     };
   }
-  if (value instanceof SdkHttpError) {
+  if (client !== undefined && value instanceof client.SdkHttpError) {
     const code = safeErrorCode(value.code);
     return {
       category: 'http',

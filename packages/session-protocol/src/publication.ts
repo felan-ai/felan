@@ -164,7 +164,7 @@ export const HostPairingStartResponseSchema = Type.Object({
 });
 export const HostPairingPollRequestSchema = Type.Object({ deviceCode: DeviceCodeSchema });
 export const HostPairingPollResponseSchema = Type.Object({
-  credential: Type.String({ minLength: 1, maxLength: 512 }),
+  credential: text(512, 1),
   host: Type.Object({ id: UuidSchema, teamId: UuidSchema, userId: UuidSchema }),
 });
 export const HOST_PAIRING_ERROR_CODES = ['authorization_pending', 'slow_down', 'access_denied', 'expired_token', 'unsupported_schema', 'rate_limited'] as const;

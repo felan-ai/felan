@@ -26,6 +26,6 @@ describe('@felan-ai/ext-tasks package boundary', () => {
     expect(license).toContain('MIT License');
     expect(notice).toContain('9571293d422db11de893fa80ed0fc3e39945c657');
     expect(notice).toContain('No source code was copied');
-    expect(notice).toContain('TypeBox 1.1.38');
+    expect(notice).toContain('TypeBox 1.3.27');
   });
 });

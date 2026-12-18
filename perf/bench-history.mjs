@@ -1,11 +1,23 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { built } from './lib.mjs';
-import { generator } from './fixtures.mjs';
+import { generator, sizedPiTranscript } from './fixtures.mjs';
 
 const PAGE = 64;
+
+export function writeSizedCorpus(agentDir, cwd, sizes) {
+  const directory = join(agentDir, 'sessions', `--${cwd.replace(/^[/\\]/u, '').replace(/[/\\:]/gu, '-')}--`);
+  mkdirSync(directory, { recursive: true });
+  return sizes.map((bytes, i) => {
+    const id = `perf-restore-${i}`;
+    const fixture = sizedPiTranscript({ id, cwd, bytes });
+    const path = join(directory, `${id}.jsonl`);
+    writeFileSync(path, fixture.jsonl);
+    return { id, path, cwd, bytes, entries: fixture.entries, turns: fixture.turns };
+  });
+}
 
 function corpus(directory, sessions, entries) {
   const random = generator();

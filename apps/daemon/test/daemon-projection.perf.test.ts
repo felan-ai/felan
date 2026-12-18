@@ -5,6 +5,25 @@ import { assistant, fixture, fixtures, supported } from './fixtures/registry.js'
 afterEach(async () => { for (const cleanup of fixtures.splice(0)) await cleanup(); });
 
 describe.skipIf(!supported)('Pi protocol projection performance', () => {
+  it('benchmarks projecting a history of large tool results', async () => {
+    const f = await fixture(); const b = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' } });
+    const projection = f.registry.projection(b.sessionId); const manager = b.runtime.session.sessionManager;
+    const text = '\u0000\\"漢😀e\u0301'.repeat(32 * 1024);
+    for (let index = 0; index < 48; index++) manager.appendMessage({ role: 'toolResult', toolCallId: `call-${index}`, toolName: 'read',
+      content: [{ type: 'text', text }], timestamp: index, isError: false });
+    const samples: number[] = [];
+    for (let sample = 0; sample < 5; sample++) {
+      let cursor: string | undefined; let entries = 0;
+      const start = performance.now();
+      do { const page = projection.history(cursor); entries += page.entries.length; cursor = page.cursor; } while (cursor);
+      samples.push(performance.now() - start);
+      expect(entries).toBe(48);
+    }
+    samples.sort((a, b) => a - b);
+    console.log(JSON.stringify({ benchmark: 'large-tool-result-history', messages: 48, sourceTextBytes: Buffer.byteLength(text),
+      projectionSamples: samples.length, projectionMedianMs: samples[2], projectionMinMs: samples[0], projectionMaxMs: samples[4] }));
+  }, 60_000);
+
   it('benchmarks attach snapshot validation at five MiB', async () => {
     const f = await fixture(); const b = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' } });
     const projection = f.registry.projection(b.sessionId); const runtime = f.instances.get(b.sessionId)!;

@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { OAuthError } from '@modelcontextprotocol/client';
+import type { OAuthError } from '@modelcontextprotocol/client';
 import type { OAuthCallbackResult, OAuthCallbackReservation } from '@felan-ai/ext-mcp/service';
 
 const DEFAULT_CALLBACK_TIMEOUT_MS = 5 * 60 * 1_000;
@@ -21,6 +21,7 @@ interface ParsedRedirectUri {
 }
 
 const brokers = new Map<string, EndpointBroker>();
+let clientPromise: Promise<typeof import('@modelcontextprotocol/client')> | undefined;
 
 export async function reserveOAuthCallback(
   redirectUri: string,
@@ -32,11 +33,16 @@ export async function reserveOAuthCallback(
   if (!/^[A-Za-z0-9_-]{32,256}$/u.test(state)) throw new Error('OAuth state is invalid');
   if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) throw new Error('OAuth callback timeout must be positive');
   const endpoint = parseRedirectUri(redirectUri);
+  const { OAuthError } = await (clientPromise ??= import('@modelcontextprotocol/client').catch((error: unknown) => {
+    clientPromise = undefined;
+    throw error;
+  }));
+  signal.throwIfAborted();
 
   for (;;) {
     let broker = brokers.get(endpoint.key);
     if (!broker) {
-      broker = new EndpointBroker(endpoint);
+      broker = new EndpointBroker(endpoint, OAuthError);
       brokers.set(endpoint.key, broker);
     }
     await broker.ready;
@@ -49,13 +55,15 @@ class EndpointBroker {
   readonly ready: Promise<void>;
   readonly closed: Promise<void>;
   readonly #endpoint: ParsedRedirectUri;
+  readonly #OAuthError: typeof OAuthError;
   readonly #server: Server;
   readonly #pending = new Map<string, PendingCallback>();
   #accepting = true;
   #resolveClosed!: () => void;
 
-  constructor(endpoint: ParsedRedirectUri) {
+  constructor(endpoint: ParsedRedirectUri, OAuthErrorClass: typeof OAuthError) {
     this.#endpoint = endpoint;
+    this.#OAuthError = OAuthErrorClass;
     this.#server = createServer((request, response) => this.#handle(request, response));
     this.closed = new Promise((resolve) => {
       this.#resolveClosed = resolve;
@@ -157,7 +165,7 @@ class EndpointBroker {
     if (providerError) {
       const errorCode = safeOAuthErrorCode(providerError);
       const description = boundedCallbackValue(url.searchParams.get('error_description'));
-      this.#remove(state, new OAuthError(errorCode, description ?? errorCode));
+      this.#remove(state, new this.#OAuthError(errorCode, description ?? errorCode));
       respond(response, 400, `OAuth authorization failed (${errorCode}). You can close this window.`);
       return;
     }

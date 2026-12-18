@@ -5,6 +5,7 @@ import { availableParallelism } from 'node:os';
 import { SessionsServiceError, type HostSessionsSelector, type SessionRef, type SessionsHistory, type SessionsService } from '@felan-ai/agent-core';
 import { createSessionHistoryBackend, type SessionHistorySource } from '../session-history.js';
 import type { ControlSessionMetadata } from './control-state.js';
+import type { DeepReadonly } from './control-store.js';
 import { guardOwnedPaths } from './persistence.js';
 import type { SessionRegistry } from './registry.js';
 import { createSessionExecutions, type SessionExecutionOperations } from './session-executions.js';
@@ -98,8 +99,8 @@ function createRegistrySessionsHistory(registry: SessionRegistry, current: Sessi
       throw new SessionsServiceError('unavailable');
     }
   };
-  const visible = (stored: ControlSessionMetadata) => selector?.kind !== 'project' || stored.cwd === selector.cwd;
-  const sourceOf = async (stored: ControlSessionMetadata, signal?: AbortSignal): Promise<SessionHistorySource> => {
+  const visible = (stored: DeepReadonly<ControlSessionMetadata>) => selector?.kind !== 'project' || stored.cwd === selector.cwd;
+  const sourceOf = async (stored: DeepReadonly<ControlSessionMetadata>, signal?: AbortSignal): Promise<SessionHistorySource> => {
     signal?.throwIfAborted();
     let bytes: number | undefined;
     let diagnostic: 'inaccessible' | 'oversize' | undefined;
@@ -134,7 +135,7 @@ function createRegistrySessionsHistory(registry: SessionRegistry, current: Sessi
     // A single lookup avoids cloning every listed row; the filters mirror `registry.listed()`.
     refresh: async ({ key, sessionId }, { signal }) => {
       assertHistoryAccess(); signal?.throwIfAborted();
-      let stored: ControlSessionMetadata;
+      let stored: DeepReadonly<ControlSessionMetadata>;
       try { stored = registry.options.store.sessionMetadata(sessionId); } catch { return undefined; }
       return stored.deletedAt === undefined && !stored.draft && stored.piPath === key && visible(stored)
         ? sourceOf(stored, signal) : undefined;

@@ -28,7 +28,7 @@ async function fixture(command = 'echo hi', fail?: Error, projection?: SessionPr
   const registry = {
     binding: () => ({ runtime: { session: { settingsManager: { getShellPath() {}, getShellCommandPrefix() {} } } } }),
     projection: () => ({ setPresentation: publish, refresh }),
-    options: { store: { session: () => ({ run: { id: 'run' } }) } },
+    options: { store: { sessionMetadata: () => ({ run: { id: 'run' } }) } },
     processes: { prepareForeground() {}, startForeground: async () => ({ resourceId: 'resource' }),
       waitForeground: (_session: string, _resource: string, onOutput: (text: string) => void) => {
         output = onOutput;

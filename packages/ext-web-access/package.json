@@ -1,6 +1,6 @@
 {
   "name": "@felan-ai/ext-web-access",
-  "version": "0.17.1",
+  "version": "0.17.2",
   "description": "Secure bounded web search and content access for Felan",
   "license": "MIT",
   "type": "module",
@@ -35,7 +35,7 @@
     "@mozilla/readability": "0.6.0",
     "linkedom": "0.18.15",
     "turndown": "7.2.0",
-    "typebox": "1.1.38",
+    "typebox": "1.3.27",
     "undici": "8.12.4"
   },
   "peerDependencies": {

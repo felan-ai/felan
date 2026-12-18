@@ -27,6 +27,6 @@ describe('@felan-ai/ext-browser package boundary', () => {
     });
     expect(license).toContain('MIT License');
     expect(notice).toContain(`agent-browser ${MANAGED_AGENT_BROWSER_VERSION}`);
-    expect(notice).toContain('TypeBox 1.1.38');
+    expect(notice).toContain('TypeBox 1.3.27');
   });
 });

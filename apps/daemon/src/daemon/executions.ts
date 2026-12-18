@@ -3,7 +3,9 @@ import { readFileSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { CURRENT_SESSION_VERSION, SESSION_EXECUTION_LIMITS, type ModelReference, type SessionExecutionInput, type SessionManager } from '@felan-ai/agent-core';
 import type { ControlSessionMetadata, ExecutionMetadata } from './control-state.js';
+import type { DeepReadonly } from './control-store.js';
 import type { SessionRegistry } from './registry.js';
+import { executionSummaryCache, type ExecutionSummary } from './execution-summary-cache.js';
 import { redact } from '../logger.js';
 
 export interface ExecutionSettings { readonly concurrency?: number; readonly maxDepth?: number }
@@ -24,7 +26,6 @@ export interface ExecutionRecord {
   readonly model?: ModelReference; readonly usage?: { input: number; output: number; cacheRead: number; cacheWrite: number; cacheWrite1h: number; cost: number };
 }
 type Result<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string } };
-interface ExecutionSummary { readonly usage?: NonNullable<ExecutionRecord['usage']>; readonly result?: string }
 interface Job { readonly id: string; readonly controller: AbortController; readonly promise: Promise<void>; cancelling?: Promise<void>; turns: number }
 const synthesis = 'Stop using tools. Summarize the work completed, findings, and any remaining uncertainty in a concise final response.';
 
@@ -77,7 +78,7 @@ export class RegistryExecutions {
   }
   activate(id: string): void { this.closed.delete(id); }
   host(id: string): ExecutionHost { return new ExecutionHost(this, id); }
-  private rows(): ControlSessionMetadata[] { return this.registry.list(this.root).filter(row => row.execution); }
+  private rows(): DeepReadonly<ControlSessionMetadata[]> { return this.registry.list(this.root).filter(row => row.execution); }
   private descendants(id: string): Set<string> {
     const ids = new Set([id]); const rows = this.rows();
     for (let previous = -1; previous !== ids.size;) {
@@ -103,12 +104,12 @@ export class RegistryExecutions {
     this.registry.assertNewWork(); this.registry.assertDispatch(id);
     if (this.closed.has(this.root) || this.closed.has(id)) throw new Error('Execution host is closed.');
   }
-  private direct(parent: string, id: string): ControlSessionMetadata {
+  private direct(parent: string, id: string): DeepReadonly<ControlSessionMetadata> {
     const row = this.rows().find(row => row.id === id && row.parent === parent);
     if (!row) throw Object.assign(new Error('Execution is not a direct child of this session.'), { code: 'not_child' });
     return row;
   }
-  private update(id: string, execution: ExecutionMetadata): void {
+  private update(id: string, execution: DeepReadonly<ExecutionMetadata>): void {
     try {
       const commit = this.registry.options.store.updateSession(id, { execution });
       this.registry.publishCommitted(commit.revisions);
@@ -128,10 +129,10 @@ export class RegistryExecutions {
     return this.serialize(async () => {
       this.checkParent(parent);
       if (signal?.aborted) return failure('invalid_request', 'Execution startup was aborted');
-      let owner = this.registry.options.store.session(parent); let depth = 0;
+      let owner = this.registry.options.store.sessionMetadata(parent); let depth = 0;
       if (owner.execution?.completedAt) return failure('parent_unavailable', 'Parent execution is no longer active');
       if (owner.execution?.request.allowChildren === false) return failure('depth_exceeded', 'Parent does not allow child executions');
-      while (owner.parent) { depth++; owner = this.registry.options.store.session(owner.parent); }
+      while (owner.parent) { depth++; owner = this.registry.options.store.sessionMetadata(owner.parent); }
       if (depth >= this.maxDepth) return failure('depth_exceeded', 'Maximum execution depth reached');
       const models = this.registry.binding(parent)!.runtime.session.modelRuntime;
       const model = request.model ? models.getModel(request.model.provider, request.model.id) : undefined;
@@ -143,17 +144,17 @@ export class RegistryExecutions {
       const { excludedTools, ...input } = structuredClone(request);
       const execution: ExecutionMetadata = { request: { ...input, ...(excludedTools ? { excludedTools: [...excludedTools] } : {}) }, createdAt: new Date().toISOString(), deliveryId: randomUUID(), completionPending: false };
       // A busy child keeps spawning while its root reloads, so fall back to the root's stored location.
-      const stored = this.registry.options.store.session(this.root);
+      const stored = this.registry.options.store.sessionMetadata(this.root);
       const root = this.registry.binding(this.root)?.resources ?? { cwd: stored.cwd, sessionDir: dirname(stored.piPath) };
       const binding = await this.registry.create({ cwd: root.cwd, sessionDir: root.sessionDir, target: { kind: 'new', id: randomUUID() },
         rootSessionId: this.root, parentSessionId: parent, policy: this.registry.getPolicy(parent), extensionPaths: stored.profile?.extensionPaths ?? [], execution,
         systemPromptAppend: request.appendSystemPrompt ?? '', ...(model ? { model } : {}), ...(request.thinking ? { thinkingLevel: request.thinking } : {}) });
-      if (signal?.aborted || this.closed.has(this.root) || this.closed.has(parent) || this.registry.options.store.session(parent).execution?.completedAt) {
+      if (signal?.aborted || this.closed.has(this.root) || this.closed.has(parent) || this.registry.options.store.sessionMetadata(parent).execution?.completedAt) {
         this.finish(binding.sessionId, 'cancelled', { code: 'host_shutdown', message: 'Execution startup was interrupted' });
         return failure('invalid_request', 'Execution startup was aborted');
       }
       this.emit();
-      const record = this.view(this.registry.options.store.session(binding.sessionId));
+      const record = this.view(this.registry.options.store.sessionMetadata(binding.sessionId));
       this.drain();
       return success(record);
     });
@@ -161,11 +162,14 @@ export class RegistryExecutions {
 
   list(parent: string, descendants = false): readonly ExecutionRecord[] {
     const ids = descendants ? this.descendants(parent) : new Set([parent]);
-    return this.rows().filter(row => row.parent && ids.has(row.parent)).map(row => this.view(row)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const records = this.rows().filter(row => row.parent && ids.has(row.parent)).map(row => this.view(row)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    executionSummaryCache(this.registry).schedule();
+    return records;
   }
   async result(parent: string, id: string, options?: { readonly acknowledge?: boolean }): Promise<Result<ExecutionRecord>> {
     try {
       const row = this.direct(parent, id); const result = this.view(row);
+      executionSummaryCache(this.registry).schedule();
       if (options?.acknowledge && row.execution!.completedAt && row.execution!.completionPending) {
         this.parents.get(parent)?.acknowledgeCompletion?.(row.execution!.deliveryId);
         this.update(id, { ...row.execution!, completionPending: false });
@@ -207,7 +211,7 @@ export class RegistryExecutions {
           this.update(id, { request: execution.request, createdAt: execution.createdAt, deliveryId: randomUUID(), completionPending: false, message });
           this.drain();
         }
-        return success(this.view(this.registry.options.store.session(id)));
+        return success(this.view(this.registry.options.store.sessionMetadata(id)));
       } catch (error) { return asFailure(error, 'not_steerable'); }
     });
   }
@@ -268,13 +272,13 @@ export class RegistryExecutions {
   heldTurns(id: string): number | undefined { const job = this.active.get(id); return job ? job.turns + 1 : undefined; }
   /** Finishes a held execution the next daemon could not continue, as a restart does an unheld one, and tells its parent. */
   abandonHeld(id: string): void {
-    const execution = this.registry.options.store.session(id).execution;
+    const execution = this.registry.options.store.sessionMetadata(id).execution;
     if (!execution || execution.completedAt || this.active.has(id)) return;
     this.finish(id, 'cancelled', { code: 'host_shutdown', message: 'Execution was interrupted by daemon restart.' });
     void this.deliver(id);
   }
   private async run(id: string, signal: AbortSignal, resume?: { turns: number; trigger: (steer?: string) => Promise<void> }): Promise<void> {
-    const row = this.registry.options.store.session(id); const execution = row.execution!;
+    const row = this.registry.options.store.sessionMetadata(id); const execution = row.execution!;
     const session = this.registry.binding(id)!.runtime.session;
     const tools = session.getActiveToolNames().filter(name => !execution.request.excludedTools?.includes(name));
     const start = session.sessionManager.getEntries().length;
@@ -316,7 +320,7 @@ export class RegistryExecutions {
       await this.active.get(id)?.cancelling;
       // A held child stays unfinished; the next daemon continues it and delivers its completion then.
       if (this.registry.isHeld(id)) return;
-      if (!this.registry.options.store.session(id).execution!.completedAt) {
+      if (!this.registry.options.store.sessionMetadata(id).execution!.completedAt) {
         const assistant = session.sessionManager.getEntries().slice(start).reverse().find(entry => entry.type === 'message' && entry.message.role === 'assistant');
         if (limit) this.finish(id, 'cancelled', { code: 'turn_limit_reached', message: `Execution reached its ${execution.request.maxTurns} turn limit` });
         else if (assistant?.type !== 'message' || assistant.message.role !== 'assistant') this.finish(id, 'failed', { code: 'internal_error', message: 'Execution completed without an assistant response' });
@@ -326,7 +330,7 @@ export class RegistryExecutions {
         else this.finish(id, 'completed');
       }
     } catch (error) {
-      if (!this.registry.options.store.session(id).execution!.completedAt) this.finish(id, 'failed', { code: 'internal_error', message: 'Execution failed unexpectedly' });
+      if (!this.registry.options.store.sessionMetadata(id).execution!.completedAt) this.finish(id, 'failed', { code: 'internal_error', message: 'Execution failed unexpectedly' });
       // A continued run that fails reads as a restart interruption, not as a run that went on.
       if (resume) this.registry.interruptContinued(id);
       if (this.active.get(id)?.cancelling) this.failures.add(error);
@@ -338,11 +342,11 @@ export class RegistryExecutions {
     await this.deliver(id);
   }
   private finish(id: string, outcome: ExecutionCompletionNotice['status'], error?: ExecutionCompletionNotice['error']): void {
-    const execution = this.registry.options.store.session(id).execution!;
+    const execution = this.registry.options.store.sessionMetadata(id).execution!;
     const { message: _message, ...retained } = execution;
     this.update(id, { ...retained, completedAt: new Date().toISOString(), outcome, ...(error ? { error } : {}), completionPending: execution.request.notifyOnCompletion === true });
   }
-  private view(row: ControlSessionMetadata): ExecutionRecord {
+  private view(row: DeepReadonly<ControlSessionMetadata>): ExecutionRecord {
     const execution = row.execution!;
     let summary: ExecutionSummary = {};
     try {
@@ -350,28 +354,33 @@ export class RegistryExecutions {
       summary = live ? summarize(live.runtime.session.sessionManager.getEntries(), execution) : this.retainedSummary(row);
     } catch {}
     const { usage, result } = summary;
+    // Extension execution ports own their nested model, usage and error records.
     return { executionId: row.id, parentSessionId: row.parent!, rootSessionId: row.root, sessionId: row.id,
       label: execution.request.label ?? 'session', description: execution.request.description, createdAt: execution.createdAt,
       ...(execution.startedAt ? { startedAt: execution.startedAt } : {}), ...(execution.completedAt ? { completedAt: execution.completedAt } : {}),
       status: execution.outcome ?? (execution.startedAt ? 'running' : 'queued'), completionPending: execution.completionPending,
-      ...(row.model ? { model: row.model } : {}), ...(usage ? { usage: { ...usage } } : {}), ...(result === undefined ? {} : { result }), ...(execution.error ? { error: execution.error } : {}) };
+      ...(row.model ? { model: { ...row.model } } : {}), ...(usage ? { usage: { ...usage } } : {}), ...(result === undefined ? {} : { result }), ...(execution.error ? { error: { ...execution.error } } : {}) };
   }
   /**
-   * Every child turn lists the whole tree, so an unloaded child's transcript is parsed once per version. A steer that continues it
-   * appends entries, which changes the size and modification time in the key.
+   * A steer that continues a retained child appends entries, which changes the size and modification time in the key.
    */
-  private retainedSummary(row: ControlSessionMetadata): ExecutionSummary {
+  private retainedSummary(row: DeepReadonly<ControlSessionMetadata>): ExecutionSummary {
     const execution = row.execution!;
     let key: string;
     try {
       const stat = statSync(this.registry.options.owner.assertOwnsPath(row.piPath));
+      if (stat.size > 64 * 1024 * 1024) { this.summaries.delete(row.id); return {}; }
       key = `${stat.size}:${stat.mtimeMs}:${execution.outcome ?? ''}:${execution.completedAt ?? ''}`;
     } catch { this.summaries.delete(row.id); return {}; }
     const cached = this.summaries.get(row.id);
     if (cached?.key === key) return cached.summary;
+    const cache = executionSummaryCache(this.registry);
+    const retained = cache.get(row.piPath, key, row.id);
+    if (retained) { this.summaries.set(row.id, { key, summary: retained }); return retained; }
     let summary: ExecutionSummary = {};
     try { summary = summarize(readEntries(this.registry, row), execution); } catch {}
     this.summaries.set(row.id, { key, summary });
+    cache.set(row.piPath, key, row.id, summary);
     return summary;
   }
   attachParent(parent: string, port: ExecutionParentPort): () => void {
@@ -381,7 +390,7 @@ export class RegistryExecutions {
   }
   private clearRetry(id: string): void { const timer = this.retries.get(id); if (timer) clearTimeout(timer); this.retries.delete(id); }
   private async deliver(id: string): Promise<void> {
-    const row = this.registry.options.store.session(id); const execution = row.execution!;
+    const row = this.registry.options.store.sessionMetadata(id); const execution = row.execution!;
     if (!execution.completionPending || this.closed.has(this.root) || !this.parents.has(row.parent!)) return;
     const existing = this.deliveries.get(id); if (existing) return existing;
     const delivery = (async () => {
@@ -391,9 +400,11 @@ export class RegistryExecutions {
         if (this.registry.holdingRuns && !this.registry.idleForCompletion(row.parent!)) throw new Error('Runs are held.');
         this.registry.assertDispatch(row.parent!);
         const record = this.view(row);
+        executionSummaryCache(this.registry).schedule();
+        // Parent extension code must not receive the store's frozen error record.
         const outcome = await this.parents.get(row.parent!)!.deliverCompletion({ deliveryId: execution.deliveryId, executionId: id, parentSessionId: row.parent!, label: record.label,
-          status: execution.outcome!, ...(record.result === undefined ? {} : { summary: record.result.slice(0, 4000) }), ...(execution.error ? { error: execution.error } : {}) });
-        const current = this.registry.options.store.session(id).execution!;
+          status: execution.outcome!, ...(record.result === undefined ? {} : { summary: record.result.slice(0, 4000) }), ...(execution.error ? { error: { ...execution.error } } : {}) });
+        const current = this.registry.options.store.sessionMetadata(id).execution!;
         if (current.deliveryId !== execution.deliveryId || !current.completionPending) return;
         if (outcome === 'delivered') { this.clearRetry(id); this.update(id, { ...current, completionPending: false }); return; }
       } catch {}
@@ -413,6 +424,7 @@ export class RegistryExecutions {
       if (control === this.control && this.jobs(id).every(job => promises.includes(job.promise))) break;
     }
     if (this.failures.size) throw new AggregateError([...this.failures], 'Execution writers did not settle cleanly.');
+    await executionSummaryCache(this.registry).settle();
   }
   async shutdown(id: string): Promise<void> {
     this.closed.add(id);
@@ -429,7 +441,7 @@ export class RegistryExecutions {
   }
 }
 
-function readEntries(registry: SessionRegistry, row: ControlSessionMetadata): ReturnType<SessionManager['getEntries']> {
+function readEntries(registry: SessionRegistry, row: DeepReadonly<ControlSessionMetadata>): ReturnType<SessionManager['getEntries']> {
   const path = registry.options.owner.assertOwnsPath(row.piPath);
   if (statSync(path).size > 64 * 1024 * 1024) throw new Error('Retained execution exceeds the file bound.');
   const [header, ...entries] = readFileSync(path, 'utf8').split('\n').filter(line => line.trim()).map(line => JSON.parse(line));
@@ -445,7 +457,7 @@ function readEntries(registry: SessionRegistry, row: ControlSessionMetadata): Re
   }
   return entries;
 }
-function summarize(entries: ReturnType<SessionManager['getEntries']>, execution: ExecutionMetadata): ExecutionSummary {
+function summarize(entries: ReturnType<SessionManager['getEntries']>, execution: DeepReadonly<ExecutionMetadata>): ExecutionSummary {
   const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0, cost: 0 };
   let result: string | undefined;
   for (const entry of entries) {

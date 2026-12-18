@@ -1,6 +1,3 @@
-import { Readability } from '@mozilla/readability';
-import { parseHTML } from 'linkedom';
-import TurndownService from 'turndown';
 import { pdfSettings, type WebAccessConfig } from './config.js';
 import { combinedSignal, readResponseBytes } from './http.js';
 import {
@@ -18,6 +15,8 @@ const MAX_LLMS_TXT_RESPONSE_BYTES = 1024 * 1024;
 const MAX_EXTRACTED_CHARACTERS = 750_000;
 const HTTP_TIMEOUT_MS = 30_000;
 const PDF_SIGNATURE = /^%PDF-[0-9]\.[0-9]/u;
+
+let htmlLibraries: ReturnType<typeof importHtmlLibraries> | undefined;
 
 export type LlmsTxtProbeMap = Map<string, Promise<ExtractedContent | undefined>>;
 
@@ -111,7 +110,7 @@ export async function extractContent(
       if (replacement) return replacement;
     }
     if (signal?.aborted) throw signal.reason ?? new Error('Web content fetch was cancelled');
-    return extractHtml(text, responseUrl, contentType || 'text/html');
+    return extractHtml(text, responseUrl, contentType || 'text/html', signal);
   }
   if (isJson(contentType, text)) return extractJson(text, responseUrl, contentType || 'application/json');
   return boundedExtracted({
@@ -285,7 +284,21 @@ export async function fetchWithConcurrency(
   return results;
 }
 
-function extractHtml(html: string, url: URL, contentType: string): ExtractedContent {
+function importHtmlLibraries() {
+  return Promise.all([
+    import('@mozilla/readability'),
+    import('linkedom'),
+    import('turndown'),
+  ]);
+}
+
+async function extractHtml(html: string, url: URL, contentType: string, signal?: AbortSignal): Promise<ExtractedContent> {
+  htmlLibraries ??= importHtmlLibraries().catch((error) => {
+    htmlLibraries = undefined;
+    throw error;
+  });
+  const [{ Readability }, { parseHTML }, { default: TurndownService }] = await htmlLibraries;
+  if (signal?.aborted) throw signal.reason ?? new Error('Web content fetch was cancelled');
   const { document } = parseHTML(html);
   const article = new Readability(document as unknown as Document, { charThreshold: 20 }).parse();
   const turndown = new TurndownService({ codeBlockStyle: 'fenced', headingStyle: 'atx' });
