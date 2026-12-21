@@ -67,7 +67,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/agent-core
       '@felan-ai/daemon':
-        specifier: workspace:0.11.0
+        specifier: workspace:0.11.1
         version: link:../daemon
       '@felan-ai/ext-antigravity':
         specifier: workspace:*
@@ -151,7 +151,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/session-protocol
       '@felan-ai/voice-app':
-        specifier: workspace:0.1.0
+        specifier: workspace:0.1.1
         version: link:../voice
       '@felan-ai/voice-protocol':
         specifier: workspace:*

@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import * as protocol from '../src/index.js';
 
 describe('public package boundary', () => {
-  it('ships a single ESM export and one direct dependency at intended 0.6.0', () => {
+  it('ships a single ESM export and one direct dependency at intended 0.6.1', () => {
     const manifest = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8'));
-    expect(manifest.version).toBe('0.6.0');
+    expect(manifest.version).toBe('0.6.1');
     expect(manifest.type).toBe('module');
     expect(manifest.dependencies).toEqual({ typebox: '1.3.27' });
     expect(Object.keys(manifest.exports)).toEqual(['.']);
