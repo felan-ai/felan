@@ -17,6 +17,7 @@ import { CommandHelp, commandHelp } from './command-help.js';
 import { remoteHistoryInput } from './remote.js';
 import type { OpenBrowser } from './browser.js';
 import type { TerminalVoice } from './voice.js';
+import type { FelanAccount } from '../client/account/index.js';
 
 const WORKING_FRAMES = ['⠐◉ ', '⠈◉ ', ' ◉⠁', ' ◉⠂', ' ◉⠄', '⠠◉ '];
 
@@ -58,6 +59,7 @@ export class DaemonTuiScreen {
     dependencies?(): Promise<boolean>;
     ui?(): Promise<boolean>;
     voice?: TerminalVoice;
+    account?: FelanAccount;
     hasRenderer?(element: Presentation): boolean;
     agents?(id?: string): Promise<void>;
     settings?: () => AgentViewTranscript['settings'];

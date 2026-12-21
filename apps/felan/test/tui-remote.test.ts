@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Operation, OperationParams, RemoteStatus, Response } from '@felan-ai/session-protocol';
+import { FelanAccountError } from '../src/client/account/error.js';
+import { FelanAccount, type PendingSignIn } from '../src/client/account/index.js';
 import { submitTuiInput } from '../src/tui/commands.js';
 import { TuiSessionController } from '../src/tui/controller.js';
 import type { TuiDialogHost } from '../src/tui/dialogs.js';
+import { remoteCompletions, remoteHistoryInput } from '../src/tui/remote.js';
 import { snapshot } from './client-fixtures.js';
 
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
@@ -25,8 +28,13 @@ const status: RemoteStatus = { configured: true, share: 'on-request', state: 'co
   projects: [{ id: 'project', name: 'Example', path: '/fixture' }] };
 const pending: RemoteStatus = { ...status, configured: false, state: 'connecting', pairing };
 const connected: RemoteStatus = { ...status };
+const unpaired: RemoteStatus = { ...status, configured: false, state: 'off' };
+const user = { id: '12345678-1234-1234-1234-123456789abc', email: 'ana@example.com', name: 'Ana' };
+const signInUrl = 'https://app.felan.ai/sign-in?code=PQRS-TVWX';
+const pairingGrant = { grant: 'fixture-pairing-grant', expiresAt: 600_000, teamId: user.id };
 
-function fixture(options: { status?: Partial<RemoteStatus>; operations?: Operation[]; attached?: boolean; failure?: Response; openBrowser?: (url: string) => Promise<unknown> } = {}) {
+function fixture(options: { status?: Partial<RemoteStatus>; operations?: Operation[]; attached?: boolean; failure?: Response;
+  openBrowser?: (url: string) => Promise<unknown>; account?: FelanAccount } = {}) {
   const remote = { ...status, ...options.status };
   const request = vi.fn(async (op: Operation, _params: OperationParams<Operation>) => {
     if (options.failure) return options.failure;
@@ -38,8 +46,22 @@ function fixture(options: { status?: Partial<RemoteStatus>; operations?: Operati
   vi.spyOn(controller, 'snapshot', 'get').mockReturnValue(options.attached === false ? undefined : snapshot());
   const dialogs: TuiDialogHost = { input: vi.fn(async () => undefined), select: vi.fn(async () => undefined), confirm: vi.fn(async () => false) };
   const openBrowser = options.openBrowser ?? vi.fn(async () => undefined);
-  const submit = (text: string) => submitTuiInput(controller, dialogs, text, { cwd: '/wrong-fallback', exit() {}, openBrowser });
-  return { controller, dialogs, request, submit };
+  const submit = (text: string) => submitTuiInput(controller, dialogs, text, { cwd: '/wrong-fallback', exit() {}, openBrowser,
+    ...(options.account ? { account: options.account } : {}) });
+  return { controller, dialogs, request, submit, openBrowser };
+}
+
+function accountFixture(currentUser?: typeof user) {
+  const account = new FelanAccount({ agentDir: '/unused', client: { kind: 'tui', version: 'fixture' } });
+  const pendingSignIn: PendingSignIn = {
+    userCode: 'PQRS-TVWX', verificationUri: 'https://app.felan.ai/sign-in', verificationUriComplete: signInUrl, expiresAt: 600_000,
+    wait: vi.fn(async () => ({ user, pairingGrant })), cancel: vi.fn(),
+  };
+  const current = vi.spyOn(account, 'current').mockResolvedValue(currentUser ? { apiUrl: status.apiUrl, user: currentUser } : undefined);
+  const start = vi.spyOn(account, 'startSignIn').mockResolvedValue(pendingSignIn);
+  const approve = vi.spyOn(account, 'approvePairing').mockResolvedValue({ teamId: user.id });
+  const signOut = vi.spyOn(account, 'signOut').mockResolvedValue(undefined);
+  return { account, pendingSignIn, current, start, approve, signOut };
 }
 
 describe('/remote', () => {
@@ -49,6 +71,7 @@ describe('/remote', () => {
     expect(f.request).toHaveBeenCalledExactlyOnceWith('remote.status', {}, {});
     expect(f.dialogs.select).toHaveBeenCalledWith('Remote stopped · unsupported_schema', expect.arrayContaining([
       { value: 'message', label: 'Update Felan to resume sharing.' },
+      { value: 'sign-in', label: 'Not signed in' },
       { value: 'host', label: 'Host: 12345678 · paired' },
       { value: 'share', label: 'Share: on-request' },
       { value: 'summary', label: '3 pending events · 2 shared sessions' },
@@ -73,7 +96,6 @@ describe('/remote', () => {
   });
 
   it.each([
-    ['/remote logout', { action: 'logout' }],
     ['/remote share all', { action: 'share', share: 'all' }],
     ['/remote share on-request', { action: 'share', share: 'on-request' }],
     ['/remote open', { action: 'open_project', path: '/fixture' }],
@@ -114,15 +136,31 @@ describe('/remote', () => {
     expect(f.controller.notice).toContain('Usage: /remote'); expect(f.request).not.toHaveBeenCalled();
   });
 
-  it.each(['fln_pat_inline', 'https://user:password@example.com', 'file:///tmp/example', 'https://example.com?key=fln_pat_inline', 'https://example.com extra'])('rejects invalid or credential-bearing login URLs (%s)', async url => {
+  it.each(['fln_pat_inline', 'https://user:password@example.com', 'file:///tmp/example', 'https://example.com?key=fln_pat_inline', 'https://example.com extra', '--pair-only fln_pat_inline', '--pair-only --pair-only'])('rejects invalid or credential-bearing login URLs (%s)', async url => {
     const f = fixture(); expect(await f.submit(`/remote login ${url}`)).toBe(false);
-    expect(f.controller.notice).toBe('Usage: /remote login [http(s)://apiUrl]');
+    expect(f.controller.notice).toBe('Usage: /remote login [--pair-only] [http(s)://apiUrl]');
     expect(f.request).not.toHaveBeenCalled(); expect(f.dialogs.input).not.toHaveBeenCalled();
   });
 
   it('surfaces daemon rejections without replacing them with success', async () => {
     const f = fixture({ failure: { v: 1, re: 'request', outcome: 'rejected', error: { code: 'forbidden', message: 'Web-created sessions must remain shared.', retryable: false } } });
     expect(await f.submit('/remote off')).toBe(false); expect(f.controller.notice).toContain('Web-created sessions must remain shared.');
+  });
+
+  it.each([
+    ['/remote login https://example.com', '/remote login'],
+    [' /remote   login --pair-only https://example.com ', '/remote login --pair-only'],
+    ['/remote login --pair-only', '/remote login --pair-only'],
+    ['/remote login --pair-only fln_pat_inline', '/remote login --pair-only'],
+    ['/remote status', '/remote status'],
+  ])('stores only the safe command for %s', (input, history) => {
+    expect(remoteHistoryInput(input)).toBe(history);
+  });
+
+  it('completes login and its pair-only flag', () => {
+    expect(remoteCompletions('logi').map(item => item.value)).toEqual(['login']);
+    expect(remoteCompletions('login ').map(item => item.value)).toEqual(['login --pair-only']);
+    expect(remoteCompletions('login --p').map(item => item.value)).toEqual(['login --pair-only']);
   });
 });
 
@@ -137,6 +175,20 @@ describe('/remote login with browser pairing', () => {
     expect(f.dialogs.input).not.toHaveBeenCalled();
     expect(f.request.mock.calls[0]).toEqual(['remote.configure', { action: 'login', ...(apiUrl ? { apiUrl } : {}) }, {}]);
     expect(f.controller.notice).toBe('Felan login saved · this machine is paired');
+  });
+
+  it('pairs without starting account sign-in when --pair-only is set', async () => {
+    const account = accountFixture();
+    const f = fixture({ attached: false, account: account.account });
+    const apiUrl = 'http://localhost:3000';
+    pairingRequests(f, [{ ...connected, share: 'all' }]); holdPrompt(f.dialogs);
+    const done = f.submit(`/remote login --pair-only ${apiUrl}`);
+    await vi.runAllTimersAsync();
+    expect(await done).toBe(true);
+    expect(account.start).not.toHaveBeenCalled();
+    expect(f.request.mock.calls).toEqual([['remote.configure', { action: 'login', apiUrl }, {}], ['remote.status', {}, {}]]);
+    expect(f.openBrowser).toHaveBeenCalledExactlyOnceWith(pairing.verificationUriComplete);
+    expect(f.controller.notice).toBe('Felan login saved · this machine is paired and shares every session. Use /remote share on-request to share only chosen sessions.');
   });
 
   it('shows the code and URL, opens the verification page, and polls until connected', async () => {
@@ -212,5 +264,184 @@ describe('/remote login with browser pairing', () => {
     expect(f.dialogs.select).toHaveBeenCalledWith('Daemon fixture · ready', expect.arrayContaining([
       { value: 'remote', label: 'Remote: Browser pairing was denied on Felan. Run /remote login to try again.' },
     ]));
+  });
+});
+
+describe('/remote login with account sign-in', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+
+  it('signs in and pairs with one browser open when the user chooses to share', async () => {
+    const account = accountFixture();
+    const f = fixture({ account: account.account });
+    pairingRequests(f, [unpaired, pending, { ...connected, state: 'connecting', share: 'all' }]);
+    holdPrompt(f.dialogs); vi.mocked(f.dialogs.select).mockResolvedValueOnce('yes');
+    const done = f.submit('/remote login');
+    await vi.runAllTimersAsync();
+    expect(await done).toBe(true);
+    expect(f.dialogs.select).toHaveBeenNthCalledWith(1, "Also share this machine's sessions with your other devices?", [
+      { value: 'yes', label: 'Yes, share every session' }, { value: 'no', label: 'No, only see my sessions' },
+    ]);
+    expect(f.dialogs.select).toHaveBeenNthCalledWith(2, `Sign in to Felan\n\nCode: PQRS-TVWX\nOpen: ${signInUrl}`,
+      [{ value: 'cancel', label: 'Cancel sign-in' }], { signal: expect.any(AbortSignal) });
+    expect(f.dialogs.select).toHaveBeenNthCalledWith(3, 'Waiting for Felan to pair this machine',
+      [{ value: 'cancel', label: 'Cancel pairing' }], { signal: expect.any(AbortSignal) });
+    expect(f.openBrowser).toHaveBeenCalledExactlyOnceWith(signInUrl);
+    expect(account.start).toHaveBeenCalledExactlyOnceWith({ apiUrl: status.apiUrl, pairing: true });
+    expect(account.approve).toHaveBeenCalledExactlyOnceWith({ userCode: pairing.userCode, grant: pairingGrant.grant });
+    expect(account.pendingSignIn.cancel).not.toHaveBeenCalled();
+    expect(f.request.mock.calls).toEqual([['remote.status', {}, {}], ['remote.configure', { action: 'login' }, {}], ['remote.status', {}, {}], ['remote.status', {}, {}]]);
+    expect(f.controller.notice).toBe('Signed in as ana@example.com · this machine is paired and shares every session. Use /remote share on-request to share only chosen sessions.');
+    expect(JSON.stringify([...vi.mocked(f.dialogs.select).mock.calls, ...f.controller.notes, ...f.request.mock.calls])).not.toContain(pairingGrant.grant);
+  });
+
+  it('signs in without pairing when the user only wants to see sessions', async () => {
+    const account = accountFixture();
+    vi.mocked(account.pendingSignIn.wait).mockResolvedValue({ user: { id: user.id, name: user.name } });
+    const f = fixture({ account: account.account, status: unpaired });
+    holdPrompt(f.dialogs); vi.mocked(f.dialogs.select).mockResolvedValueOnce('no');
+    expect(await f.submit('/remote login https://custom.example.com:443/')).toBe(true);
+    expect(account.start).toHaveBeenCalledExactlyOnceWith({ apiUrl: 'https://custom.example.com', pairing: false });
+    expect(account.approve).not.toHaveBeenCalled();
+    expect(f.request).toHaveBeenCalledExactlyOnceWith('remote.status', {}, {});
+    expect(f.controller.notice).toBe("Signed in as Ana. This machine's sessions are not shared.");
+  });
+
+  it('does not send sign-in requests over non-local HTTP', async () => {
+    const account = accountFixture(); const f = fixture({ account: account.account, status: unpaired });
+    expect(await f.submit('/remote login http://example.com')).toBe(false);
+    expect(account.start).not.toHaveBeenCalled(); expect(f.request).not.toHaveBeenCalled();
+    expect(f.controller.notice).toBe('The Felan API URL must use HTTPS. HTTP is allowed only for local hosts.');
+  });
+
+  it('does not start daemon pairing if the browser did not grant pairing', async () => {
+    const account = accountFixture(); vi.mocked(account.pendingSignIn.wait).mockResolvedValue({ user });
+    const f = fixture({ account: account.account, status: unpaired });
+    holdPrompt(f.dialogs); vi.mocked(f.dialogs.select).mockResolvedValueOnce('yes');
+    expect(await f.submit('/remote login')).toBe(true);
+    expect(account.start).toHaveBeenCalledExactlyOnceWith({ apiUrl: status.apiUrl, pairing: true });
+    expect(f.request).toHaveBeenCalledExactlyOnceWith('remote.status', {}, {});
+    expect(f.controller.notice).toBe("Signed in as ana@example.com. This machine's sessions are not shared.");
+  });
+
+  it('skips the sharing question if the machine is paired', async () => {
+    const account = accountFixture(); vi.mocked(account.pendingSignIn.wait).mockResolvedValue({ user });
+    const f = fixture({ account: account.account }); holdPrompt(f.dialogs);
+    expect(await f.submit('/remote login')).toBe(true);
+    expect(f.dialogs.select).toHaveBeenCalledTimes(1);
+    expect(account.start).toHaveBeenCalledExactlyOnceWith({ apiUrl: status.apiUrl, pairing: false });
+    expect(f.request).toHaveBeenCalledExactlyOnceWith('remote.status', {}, {});
+    expect(f.controller.notice).toBe('Signed in as ana@example.com · this machine is paired.');
+  });
+
+  it('stops without a browser open if the machine is paired and the account matches its origin', async () => {
+    const account = accountFixture(user); const f = fixture({ account: account.account });
+    expect(await f.submit('/remote login https://app.felan.ai:443/')).toBe(true);
+    expect(account.start).not.toHaveBeenCalled(); expect(f.openBrowser).not.toHaveBeenCalled(); expect(f.dialogs.select).not.toHaveBeenCalled();
+    expect(f.controller.notice).toBe('Already signed in as ana@example.com · this machine is paired.');
+  });
+
+  it.each(['yes', 'no'])('handles unsupported sign-in after the sharing answer %s', async choice => {
+    const account = accountFixture(); account.start.mockRejectedValue(new FelanAccountError('unsupported'));
+    const f = fixture({ account: account.account }); pairingRequests(f, [unpaired, connected]);
+    holdPrompt(f.dialogs); vi.mocked(f.dialogs.select).mockResolvedValueOnce(choice);
+    const done = f.submit('/remote login'); await vi.runAllTimersAsync();
+    expect(await done).toBe(choice === 'yes');
+    const message = 'Felan does not support signing in from this device yet.';
+    if (choice === 'yes') {
+      expect(f.request.mock.calls).toContainEqual(['remote.configure', { action: 'login' }, {}]);
+      expect(f.openBrowser).toHaveBeenCalledExactlyOnceWith(pairing.verificationUriComplete);
+      expect(f.dialogs.select).toHaveBeenLastCalledWith(expect.stringContaining(`${message}\n\nApprove this machine on Felan`),
+        [{ value: 'cancel', label: 'Cancel pairing' }], { signal: expect.any(AbortSignal) });
+    } else {
+      expect(f.request).toHaveBeenCalledExactlyOnceWith('remote.status', {}, {});
+      expect(f.openBrowser).not.toHaveBeenCalled(); expect(f.controller.notice).toBe(message);
+    }
+  });
+
+  it.each([
+    ['denied', 'Felan did not accept the automatic pairing approval, so approve this machine in your browser.'],
+    ['expired', 'The automatic pairing approval expired, so try approving this machine in your browser.'],
+    ['unsupported', 'This Felan server does not support automatic pairing, so approve this machine in your browser.'],
+    ['unavailable', 'Felan could not approve pairing automatically, so approve this machine in your browser.'],
+  ] as const)('falls back to the same daemon code when automatic approval is %s', async (kind, message) => {
+    const account = accountFixture(); account.approve.mockRejectedValue(new FelanAccountError(kind));
+    const f = fixture({ account: account.account }); pairingRequests(f, [unpaired, connected]);
+    holdPrompt(f.dialogs); vi.mocked(f.dialogs.select).mockResolvedValueOnce('yes');
+    const done = f.submit('/remote login'); await vi.runAllTimersAsync();
+    expect(await done).toBe(true);
+    expect(account.approve).toHaveBeenCalledExactlyOnceWith({ userCode: pairing.userCode, grant: pairingGrant.grant });
+    expect(f.request.mock.calls.filter(([op]) => op === 'remote.configure')).toEqual([['remote.configure', { action: 'login' }, {}]]);
+    expect(f.openBrowser).toHaveBeenCalledTimes(2);
+    expect(f.openBrowser).toHaveBeenNthCalledWith(1, signInUrl);
+    expect(f.openBrowser).toHaveBeenNthCalledWith(2, pairing.verificationUriComplete);
+    expect(f.dialogs.select).toHaveBeenLastCalledWith(`${message}\n\nApprove this machine on Felan\n\nCode: ${pairing.userCode}\nOpen: ${pairing.verificationUriComplete}`,
+      [{ value: 'cancel', label: 'Cancel pairing' }], { signal: expect.any(AbortSignal) });
+    expect(f.controller.notice).toBe('Signed in as ana@example.com · this machine is paired.');
+  });
+
+  it('does not start sign-in if the sharing question is dismissed', async () => {
+    const account = accountFixture(); const f = fixture({ account: account.account, status: unpaired });
+    expect(await f.submit('/remote login')).toBe(false);
+    expect(account.start).not.toHaveBeenCalled();
+    expect(f.request).toHaveBeenCalledExactlyOnceWith('remote.status', {}, {});
+    expect(f.controller.notice).toBe('Felan sign-in was cancelled.');
+  });
+
+  it.each(['cancel', undefined])('cancels the pending sign-in with %s and does not pair', async choice => {
+    const account = accountFixture(); vi.mocked(account.pendingSignIn.wait).mockImplementation(() => new Promise(() => {}));
+    const f = fixture({ account: account.account, status: unpaired });
+    vi.mocked(f.dialogs.select).mockResolvedValueOnce('yes').mockResolvedValueOnce(choice);
+    expect(await f.submit('/remote login')).toBe(false);
+    expect(account.pendingSignIn.cancel).toHaveBeenCalledTimes(1);
+    expect(f.request).toHaveBeenCalledExactlyOnceWith('remote.status', {}, {});
+    expect(f.controller.notice).toBe('Felan sign-in was cancelled.');
+  });
+
+  it('cancels daemon pairing while automatic approval is in flight without signing out', async () => {
+    const account = accountFixture();
+    const approving = Promise.withResolvers<void>(); const cancel = Promise.withResolvers<string>();
+    account.approve.mockImplementation(() => { approving.resolve(); return new Promise(() => {}); });
+    const f = fixture({ account: account.account }); pairingRequests(f, [unpaired]); holdPrompt(f.dialogs);
+    vi.mocked(f.dialogs.select).mockResolvedValueOnce('yes').mockImplementationOnce((_title, _choices, options) => new Promise(resolve => {
+      options?.signal?.addEventListener('abort', () => resolve(undefined));
+    })).mockImplementationOnce(() => cancel.promise);
+    const done = f.submit('/remote login');
+    await approving.promise; cancel.resolve('cancel');
+    expect(await done).toBe(false);
+    expect(f.request).toHaveBeenLastCalledWith('remote.configure', { action: 'cancel_pairing' }, {});
+    expect(account.signOut).not.toHaveBeenCalled();
+    expect(f.openBrowser).toHaveBeenCalledExactlyOnceWith(signInUrl);
+    expect(f.controller.notice).toBe('Signed in as ana@example.com. Felan login cancelled.');
+  });
+});
+
+describe('/remote account status and logout', () => {
+  it('shows the signed-in user in remote status without calling the account server', async () => {
+    const account = accountFixture(user); const f = fixture({ account: account.account });
+    expect(await f.submit('/remote status')).toBe(true);
+    expect(f.dialogs.select).toHaveBeenCalledWith('Remote connected', expect.arrayContaining([{ value: 'sign-in', label: 'Signed in as ana@example.com' }]));
+    expect(account.start).not.toHaveBeenCalled();
+  });
+
+  it.each(['keep', 'stop', undefined])('signs out and handles the sharing choice %s', async choice => {
+    const account = accountFixture(user); const f = fixture({ account: account.account });
+    vi.mocked(f.dialogs.select).mockImplementation(async () => {
+      expect(account.signOut).toHaveBeenCalledTimes(1); return choice;
+    });
+    expect(await f.submit('/remote logout')).toBe(true);
+    expect(f.dialogs.select).toHaveBeenCalledExactlyOnceWith("Also stop sharing this machine's sessions?", [
+      { value: 'keep', label: 'Keep sharing this machine' }, { value: 'stop', label: 'Stop sharing and unpair this machine' },
+    ]);
+    expect(f.request.mock.calls).toEqual(choice === 'stop' ? [['remote.status', {}, {}], ['remote.configure', { action: 'logout' }, {}]] : [['remote.status', {}, {}]]);
+    expect(f.controller.notice).toBe(choice === 'stop'
+      ? 'Signed out of Felan. Stopped sharing and unpaired this machine. Already shared history stays on Felan.'
+      : 'Signed out of Felan. This machine remains paired. Its sharing settings are unchanged. Already shared history stays on Felan.');
+  });
+
+  it('says neither is active when not signed in or paired', async () => {
+    const account = accountFixture(); const f = fixture({ account: account.account, status: unpaired });
+    expect(await f.submit('/remote logout')).toBe(true);
+    expect(account.signOut).not.toHaveBeenCalled(); expect(f.dialogs.select).not.toHaveBeenCalled();
+    expect(f.controller.notice).toBe('Not signed in to Felan. This machine is not paired.');
   });
 });

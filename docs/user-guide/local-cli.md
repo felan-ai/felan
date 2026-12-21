@@ -1,8 +1,9 @@
 # Local CLI
 
-`@felan-ai/felan` is the account-free local daemon client for Felan Agent Core.
-It owns CLI, TUI, ACP, headless presentation, and local themes. The daemon owns
-credentials, settings, storage, session/process execution, and lifecycle.
+`@felan-ai/felan` is the local daemon client for Felan Agent Core. Local use does
+not require a Felan account. The client owns CLI, TUI, ACP, headless presentation,
+and local themes. The daemon owns local session execution and storage, model
+credentials, and machine pairing. The client holds the optional Felan sign-in.
 
 ## Native Windows
 
@@ -334,15 +335,56 @@ interruption because their event stream cannot be replayed.
 background processes, which the restored session rediscovers, and ends
 interactive (PTY) ones, as quitting Felan Code did before the daemon.
 
+### Sign in and share sessions
+
+Run `/remote login` in the TUI to sign in to Felan in your browser. Sign-in lets
+you list shared sessions from your other machines and your teams' cloud agents.
+Pairing is separate. It lets this machine publish its sessions to Felan.
+
+If the machine is not paired, `/remote login` asks one question: "Also share
+this machine's sessions with your other devices?" Yes is selected by default.
+Choose No to sign in without sharing. With Yes, approve both sign-in and pairing
+on the same browser page. Choose a team if prompted. If automatic pairing fails,
+the TUI can ask you to approve the machine separately in your browser. If the
+machine is already paired, `/remote login` does not pair it again.
+
+Use `/remote login --pair-only` to pair without signing in or to pair again.
+The TUI shows the pairing code and link. If the server does not support client
+sign-in yet, `/remote login` tells you and falls back to browser pairing only
+if you chose to share.
+
+A newly paired machine shares every session by default unless `host.json`
+sets a different policy. Only sessions already loaded in the daemon start
+uploading when pairing completes. Other sessions upload the next time you open
+them on this machine, if sharing is still enabled for them. The uploads can
+include paths and other sensitive text in messages and tool output. Unless
+`host.json` manages sharing, `/remote share on-request` switches the machine to
+sharing selected sessions. Use `/remote off` to stop sharing a local session.
+Existing per-session choices still apply when the default changes. See
+[sharing rules](../shared-session-daemon/remote-connector.md#sharing)
+and [what Felan uploads](../shared-session-daemon/remote-connector.md#content-and-privacy).
+
+`/remote status` shows the saved sign-in separately from the machine's pairing,
+connection, and sharing mode. `/remote logout` signs you out on this device. If
+the machine is paired, it then asks whether to stop sharing too. Keep sharing
+to leave the pairing and its settings in place, or stop sharing to unpair the
+machine. Neither choice deletes already shared history on Felan.
+
 ### Resume a session
 
 `felan --resume` opens a selection-only picker. It opens on the newest sessions
 of the current directory while older sessions and other folders load in the
-background. Use Tab to switch between the current folder and all local sessions,
-Ctrl+S to change sorting, Ctrl+N to show only named sessions, and Ctrl+P to
-toggle session-file paths. Escape cancels without creating or launching a
-session. `felan --continue` remains the quick path for the most recent session in
-the current directory.
+background. In the TUI, `/resume` and `/sessions` open the same list. Use Tab to
+switch between **Current Folder** and **All**, Ctrl+S to change sorting, Ctrl+N
+to show only named sessions, and Ctrl+P to show or hide session IDs. Escape
+cancels startup selection without creating or launching a session.
+`felan --continue` resumes the most recent session in the current directory.
+
+If you're signed in, **All** lists sessions from other hosts alongside local
+sessions. Only rows from other hosts show a host name. Selecting one shows a
+status message and keeps the picker open. You cannot open, rename, or delete
+those sessions from the picker yet. If Felan cannot load the remote list, you
+can still pick a local session.
 
 A new session appears in the picker once it has a message. A session that is
 never used is discarded after it has been idle for about a minute.

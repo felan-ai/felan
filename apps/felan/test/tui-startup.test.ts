@@ -315,7 +315,7 @@ it('starts browser pairing without a token prompt and keeps the device code out 
   const history = vi.spyOn(AgentRailEditor.prototype, 'addToHistory');
   const f = await fixture({ provider: true, remote: true, pairing: true }); f.start();
   await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
-  f.terminal.input('/remote login'); f.terminal.input('\r');
+  f.terminal.input('/remote login --pair-only'); f.terminal.input('\r');
   await vi.waitFor(() => expect(f.text()).toContain('BCDF-GHJK'));
   expect(f.text()).not.toContain('personal access token');
   expect(f.fake.requests.filter(request => request.op === 'remote.configure')).toMatchObject([{ params: { action: 'login' } }]);
@@ -341,7 +341,7 @@ it('does not retain a mistakenly pasted inline PAT in prompt history', async () 
 it('shows arriving model questions while remote pairing waits for approval', async () => {
   const f = await fixture({ provider: true, remote: true, pairing: true }); f.start();
   await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
-  f.terminal.input('/remote login'); f.terminal.input('\r');
+  f.terminal.input('/remote login --pair-only'); f.terminal.input('\r');
   await vi.waitFor(() => expect(f.text()).toContain('BCDF-GHJK'));
   f.fake.frame({ v: 1, interaction: question });
   await vi.waitFor(() => expect(f.text()).toContain('Model question must wait'));

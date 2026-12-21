@@ -16,14 +16,20 @@ channels.
 
 ## Pair this machine
 
-1. In the TUI, run `/remote login`. The TUI shows a code such as `BCDF-GHJK` and a
-   Felan link, and tries to open the link in a browser.
-2. Sign in to Felan, check the machine name and code, choose the team and approve.
-   The daemon polls Felan and receives this machine's credential once approval
-   is recorded. Cancelling the wait keeps any existing pairing.
-3. Run `/remote status` to inspect the connection, sharing mode, pending events,
-   shared-session count and opened projects.
-4. Share a session with `/remote on`, or choose a host default as described below.
+Run `/remote login` in the TUI to sign in and choose whether to pair this
+machine. When you choose to share, the client uses a one-time grant from the
+browser sign-in to approve the daemon's pairing code. If automatic approval
+fails, approve the code in your browser. The daemon polls Felan for the machine
+credential and never holds the [client sign-in](../reference/client-sign-in.md).
+
+Run `/remote login --pair-only` to pair without signing in to the client or to
+pair a machine again. The TUI shows a pairing code and link. In your browser,
+check the machine name and code, choose the team, and approve. Cancelling a
+pending pairing keeps any existing pairing unless the new approval has already
+arrived, in which case the daemon keeps the new credential.
+
+Run `/remote status` to see the saved client sign-in, pairing state, connection,
+sharing mode, pending events, shared-session count, and opened projects.
 
 A machine is identified by team, user and installation ID. Approving the same
 installation again, for example after the machine was revoked on the web, restores
@@ -35,9 +41,10 @@ using namespace `remote` and key `pat`. Felan's local provider uses the OS keych
 redaction. They are never stored in `host.json` or settings files. Host tokens are
 cached in memory and renewed at `refreshAt`.
 
-`/remote logout` removes the saved credential and stops the connector. It does not
-delete local sessions, the outbox or previously published history. Login and logout
-are daemon-wide for this agent directory, not per TUI attachment.
+`/remote logout` clears the client sign-in first. If the machine is paired, it
+asks whether to stop sharing too. Choosing to unpair removes the saved machine
+credential and stops the connector for every attachment to this daemon. It does
+not delete local sessions, the outbox, or previously published history.
 
 ### Headless team hosts
 
@@ -106,31 +113,43 @@ child execution labels are the subagent definition IDs.
 The default is `https://app.felan.ai`. For local development, use:
 
 ```text
-/remote login http://localhost:3000
+/remote login --pair-only http://localhost:3000
 ```
 
-An explicit URL is saved as `apiUrl` in the connector's settings. Without one,
-the daemon uses its configured API URL, then `FELAN_API_URL` from the daemon's
-environment, then the default. Set environment overrides when starting the
-daemon, not merely when attaching a client to an already running daemon.
+The daemon saves an explicit `apiUrl` in the connector's settings when a
+pairing request starts. A client sign-in on its own does not change this
+setting. Without a saved override, the daemon uses its configured API URL,
+then `FELAN_API_URL` from the daemon's environment, then the default. Set
+environment overrides when starting the daemon, not merely when attaching a
+client to an already running daemon.
 
-HTTPS is required except for loopback HTTP (`localhost`, `127.0.0.1`, `[::1]`).
-URLs with embedded credentials, query strings or fragments are refused. Omitting
-the URL on a later login retains a previously saved override.
+HTTPS is required except for HTTP to `localhost`, `127.0.0.1`, `[::1]`, or
+`host.docker.internal`. URLs with embedded credentials, query strings, or
+fragments are refused. Omitting the URL on a later pairing retains a previously
+saved override.
 
 ## Sharing
 
 | Command | Behavior |
 | --- | --- |
-| `/remote` or `/remote status` | Show connector status; make no sharing change |
-| `/remote share on-request` | Default: share only explicitly enabled local sessions, plus web-created sessions |
+| `/remote` or `/remote status` | Show client sign-in and connector status without changing sharing |
+| `/remote share on-request` | Share only explicitly enabled local sessions, plus web-created sessions |
 | `/remote share all` | Share local sessions by default; explicit per-session opt-outs still apply |
 | `/remote on` | Enable sharing for the attached session's root and its children |
 | `/remote off` | Disable sharing for that root and its children; keep already published history |
 
-Nothing is shared until this machine is paired. Per-root-session choices survive
-restart and take precedence over the host default. Changing sharing from a child
-affects its root and sibling sessions too.
+Nothing is shared until the connector has a machine credential or a team API
+key. When pairing starts without a saved credential, completing it sets the
+host default to `all` unless the `remote` section of `host.json` manages sharing.
+That section takes precedence and leaves the stored default untouched. Pairing
+again with a saved credential keeps the existing default. Per-root-session
+choices survive restart and take precedence over the host default. Changing
+sharing from a child affects its root and sibling sessions too.
+
+With `all`, a fresh pairing starts uploads for eligible sessions already loaded
+in the daemon. Sessions that are not loaded upload the next time they are opened
+on this machine, if still eligible. Pairing does not load or upload the rest of
+the session store.
 
 A first share backfills the session's local history and publishes current state.
 Backfill runs after the projection callback returns; live changes wait in a
@@ -155,9 +174,9 @@ connector does not currently publish a gap marker. This is distinct from
 first-time sharing, which does backfill history.
 
 Web-created sessions are always shared while the connector is configured and
-authorized. `/remote off` is refused for them; use `/remote logout` to stop the
-connector entirely. A terminal publication record cannot be re-enabled with
-`/remote on`.
+authorized. `/remote off` is refused for them. To stop the connector entirely,
+use `/remote logout` and choose to stop sharing and unpair. A terminal
+publication record cannot be re-enabled with `/remote on`.
 
 ## Content and privacy
 
@@ -328,19 +347,19 @@ expire later commands in that same batch. Journaled rows retain replay behavior.
 
 | State | Meaning and action |
 | --- | --- |
-| `off` | This machine is not paired; use `/remote login` to pair it |
-| `connecting` | Browser pairing, token exchange, registration or connection setup is in progress; while pairing, status includes the code and link |
+| `off` | This machine is not paired. Use `/remote login` and choose to share, or use `/remote login --pair-only` |
+| `connecting` | Browser pairing, token exchange, registration, or connection setup is in progress |
 | `connected` | Connector is registered and processing publication/commands; inspect the status message for per-session failures |
 | `offline` | Connection or service is unavailable; retry uses backoff and local work continues. Check the API URL and network |
 | `stopped` | Automatic publication has stopped for an authorization or schema failure; resolve the reason below |
 
 | Stopped reason | Action |
 | --- | --- |
-| `invalid_pat` | The machine credential is unknown, revoked or belongs to another installation. Run `/remote login` and approve this machine in the browser |
+| `invalid_pat` | The machine credential is unknown, revoked, or belongs to another installation. Run `/remote login --pair-only` and approve this machine in the browser |
 | `not_a_member` | Restore the required team membership or pair with an authorized account; the platform may have deleted the old published history |
-| `host_revoked` | The machine was revoked on the web. Run `/remote login` and approve it again; the same host is restored |
-| `pairing_denied` | The pairing request was denied in the browser. Run `/remote login` to try again |
-| `pairing_expired` | The pairing code expired before approval. Run `/remote login` for a new code |
+| `host_revoked` | The machine was revoked on the web. Run `/remote login --pair-only` and approve it again to restore the same host |
+| `pairing_denied` | The pairing request was denied in the browser. Run `/remote login --pair-only` to try again |
+| `pairing_expired` | The pairing code expired before approval. Run `/remote login --pair-only` for a new code |
 | `unsupported_schema` | Update Felan/the daemon to a supported protocol and row schema; status includes supported versions when provided |
 
 The outbox is retained while the connector is stopped. Retention does not grant
@@ -495,7 +514,7 @@ platform checkout:
 pnpm --filter @felan-ai/e2e local:pair-host -- --email <email> --password <password>
 ```
 
-Then run `/remote login http://localhost:3000` and approve the code at
+Then run `/remote login --pair-only http://localhost:3000` and approve the code at
 `http://localhost:3000/pair` as that user. The reset removed the old host row, so
 approval creates a new host; sessions published under the old pairing cannot be
 continued (CR 12). Share new sessions for testing. Live text starts only after a session's
@@ -531,7 +550,7 @@ silent compatibility passes. A skip is not evidence that integration passed.
 
 ## Contract decisions and limits
 
-The host default is `on-request`. After a previously shared session is turned
-off and on, the gap is not uploaded. The deferred omission marker and partial-create
-result, accepted outcome-parsing rules and other contract decisions are tracked in
+After a previously shared session is turned off and on, the gap is not uploaded.
+The deferred omission marker and partial-create result, accepted outcome-parsing
+rules and other contract decisions are tracked in
 [Connector contract change requests](contract-change-requests-felan.md).

@@ -31,6 +31,9 @@ const REMOTE_CAPABILITIES: HostCapabilities = {
   interactionKinds: [...INTERACTION_KINDS],
   features: [...REMOTE_FEATURES],
 };
+const BACKFILL_SLICE_MS = 20;
+const BACKFILL_SLICE_SESSIONS = 8;
+interface BackfillQueue { sessions: Set<string>; timer?: TimerHandle }
 export type ConnectorTokenSource = HostTokenProvider & Pick<HostTokenSource, 'stop' | 'invalidate'>;
 export type ConnectorPairing = Pick<HostPairing, 'start' | 'wait' | 'cancel'>;
 type PairingInfo = NonNullable<RemoteStatus['pairing']>;
@@ -80,6 +83,7 @@ export class RemoteConnector {
   private supported: RemoteStatus['supported'];
   private configured = false;
   private pairing: ConnectorPairing | undefined;
+  private pairingHadCredential = false;
   private pairingStatus: PairingInfo | undefined;
   private pairingGrant: HostPairingPollResponse | undefined;
   private host: string | undefined;
@@ -106,7 +110,7 @@ export class RemoteConnector {
   private readonly text = new RemoteTextSanitizer();
   private readonly indexed = new Set<string>();
   private readonly backfilling = new Set<string>();
-  private readonly backfillScheduled = new Set<string>();
+  private backfills: BackfillQueue | undefined;
   private readonly backfillRetryAt = new Map<string, number>();
   private readonly backfillIssues = new Map<string, string>();
   private readonly buffered = new Map<string, { items: OutboxItem[]; bytes: number }>();
@@ -121,7 +125,6 @@ export class RemoteConnector {
   private readonly taskDetailIssues = new Map<string, string>();
   private readonly taskDetailCache = new Map<string, { tasks: NonNullable<ReturnType<SessionRegistry['taskSnapshot']>>;
     details: ReturnType<typeof publishedTaskDetails>; full: string; encoded: Map<string, string> }>();
-  private outboxErrorsWired = false;
   private readonly blocked = new Map<string, string>();
   private readonly recordingIssues = new Map<string, string>();
   private readonly recordingBlocked = new Set<string>();
@@ -132,6 +135,7 @@ export class RemoteConnector {
     this.capabilities = structuredClone(options.capabilities ?? REMOTE_CAPABILITIES);
     this.store = new RemoteStore(options.database);
     this.outbox = new RemoteOutbox(options.database);
+    this.outbox.setErrorHandler((id, error) => this.recordingFailure(id, error));
     this.lastStatus = { configured: false, share: this.settings().share, state: 'off', apiUrl: this.apiOrigin(), projects: [], pending: 0, sessions: 0 };
     options.owner.assertCurrent();
     const journal = new RemoteCommandJournal(options.database);
@@ -178,7 +182,7 @@ export class RemoteConnector {
 
   async stop(): Promise<void> {
     if (this.stopped) return;
-    this.stopped = true; this.generation++; this.cancelPairing();
+    this.stopped = true; this.generation++; this.clearBackfills(); this.cancelPairing();
     this.unobserve(); this.clearTimers(); this.token?.stop(); this.token = undefined;
     const close = this.disconnect();
     await this.bounded(Promise.allSettled([close, ...this.work]), this.options.shutdownTimeoutMs ?? 2_000).catch(() => {});
@@ -258,7 +262,7 @@ export class RemoteConnector {
         if (params.action === 'logout') {
           await this.bounded(this.options.secretStorage.remove('remote', 'pat'));
           if (this.stopped) throw commandError('unavailable');
-          this.generation++; this.cancelPairing(); this.configured = false; this.token?.stop(); this.token = undefined;
+          this.generation++; this.clearBackfills(); this.cancelPairing(); this.configured = false; this.token?.stop(); this.token = undefined;
           this.clearTimers(); await this.bounded(this.disconnect(), this.options.shutdownTimeoutMs ?? 2_000).catch(() => {});
           this.state = 'off'; this.reason = undefined; this.message = undefined; this.supported = undefined;
         } else {
@@ -288,6 +292,10 @@ export class RemoteConnector {
   }
 
   private async beginLogin(apiUrl: string | undefined): Promise<RemoteStatus> {
+    let hadCredential: boolean;
+    try { hadCredential = Boolean(await this.bounded(this.options.secretStorage.read('remote', 'pat'))); }
+    catch { throw commandError('unavailable', 'Remote credentials are unavailable. Check credential storage and run /remote login again.'); }
+    if (this.stopped) throw commandError('unavailable');
     let pairing: ConnectorPairing | undefined;
     let start: HostPairingStartResponse;
     try {
@@ -305,15 +313,15 @@ export class RemoteConnector {
     }
     if (this.stopped) { pairing.cancel(); throw commandError('unavailable'); }
     if (apiUrl !== undefined) this.store.configure({ apiUrl });
-    this.generation++; this.cancelPairing(); this.token?.stop(); this.token = undefined;
+    this.generation++; this.clearBackfills(); this.cancelPairing(); this.token?.stop(); this.token = undefined;
     this.clearTimers();
     await this.bounded(this.disconnect(), this.options.shutdownTimeoutMs ?? 2_000).catch(() => {});
-    this.beginPairing(pairing, start);
+    this.beginPairing(pairing, start, hadCredential);
     return this.status();
   }
 
-  private beginPairing(pairing: ConnectorPairing, start: HostPairingStartResponse): void {
-    this.pairing = pairing;
+  private beginPairing(pairing: ConnectorPairing, start: HostPairingStartResponse, hadCredential: boolean): void {
+    this.pairing = pairing; this.pairingHadCredential = hadCredential;
     this.pairingStatus = { userCode: start.userCode, verificationUri: start.verificationUri, verificationUriComplete: start.verificationUriComplete, expiresAt: start.expiresAt };
     this.configured = false; this.state = 'connecting'; this.reason = undefined; this.message = undefined; this.supported = undefined; this.attempt = 0;
     this.track(pairing.wait(start).then(
@@ -326,7 +334,11 @@ export class RemoteConnector {
   }
   private async completePairing(pairing: ConnectorPairing, grant: HostPairingPollResponse): Promise<void> {
     if (this.pairing !== pairing || this.stopped) return;
-    this.pairing = undefined; this.pairingStatus = undefined; this.pairingGrant = undefined;
+    const hadCredential = this.pairingHadCredential;
+    this.pairing = undefined; this.pairingHadCredential = false; this.pairingStatus = undefined; this.pairingGrant = undefined;
+    // Persist the default first so shutdown cannot leave a saved credential with the old sharing setting.
+    try { if (!hadCredential && !this.options.remote) this.store.configure({ share: 'all' }); }
+    catch { this.haltPairing('unavailable', 'Remote sharing settings could not be saved. Check local storage and run /remote login again.'); return; }
     try { await this.bounded(this.options.secretStorage.write('remote', 'pat', grant.credential)); }
     catch {
       if (!this.stopped) this.haltPairing('unavailable', 'Remote credentials could not be saved. Run /remote login to retry.');
@@ -337,7 +349,7 @@ export class RemoteConnector {
   }
   private failPairing(pairing: ConnectorPairing, error: unknown): void {
     if (this.pairing !== pairing || this.stopped) return;
-    this.pairing = undefined; this.pairingStatus = undefined;
+    this.pairing = undefined; this.pairingHadCredential = false; this.pairingStatus = undefined;
     if (error instanceof HostPairingFailure && error.kind === 'denied') this.haltPairing('pairing_denied', stoppedMessages.pairing_denied);
     else if (error instanceof HostPairingFailure && error.kind === 'expired') this.haltPairing('pairing_expired', stoppedMessages.pairing_expired);
     else if (error instanceof HostPairingFailure && error.kind === 'unsupported_schema') {
@@ -358,7 +370,7 @@ export class RemoteConnector {
       if (this.configured) this.message = 'Browser pairing was already approved; this machine is paired.';
       return this.status();
     }
-    this.generation++; this.cancelPairing();
+    this.generation++; this.clearBackfills(); this.cancelPairing();
     let pat: string | undefined;
     try { pat = await this.bounded(this.options.secretStorage.read('remote', 'pat')); } catch { pat = undefined; }
     if (this.stopped) throw commandError('unavailable');
@@ -367,7 +379,7 @@ export class RemoteConnector {
     return this.status();
   }
   private cancelPairing(): void {
-    this.pairing?.cancel(); this.pairing = undefined; this.pairingStatus = undefined; this.pairingGrant = undefined;
+    this.pairing?.cancel(); this.pairing = undefined; this.pairingHadCredential = false; this.pairingStatus = undefined; this.pairingGrant = undefined;
   }
   private enqueue(work: () => Promise<void> | void): void {
     const next = this.configureWork.catch(() => {}).then(work);
@@ -414,14 +426,19 @@ export class RemoteConnector {
   private applySharing(previous: SharingInput['share'], next: SharingInput['share']): void {
     if (previous !== next) {
       const rows = this.options.registry.list();
-      const before = new Map(rows.map(row => [row.id, sessionShared({ ...this.sharing(row.id, row.root, previous), configured: true })]));
+      const recorded = next === 'all' ? new Set(this.store.sessions()) : undefined;
+      const before = recorded ? undefined : new Map(rows.map(row => [row.id, sessionShared({ ...this.sharing(row.id, row.root, previous), configured: true })]));
       for (const row of rows) {
-        const shared = sessionShared({ ...this.sharing(row.id, row.root, next), configured: true });
-        if (before.get(row.id) && !shared) this.markUnshared(row.id);
+        // An unrecorded session has no share marker to update. The slice checks eligibility.
+        if (recorded && !recorded.has(row.id)) { this.backfill(row.id, 'deferred'); continue; }
+        const sharing = { ...this.sharing(row.id, row.root, next), configured: true };
+        const shared = sessionShared(sharing);
+        const wasShared = before?.get(row.id) ?? sessionShared({ ...sharing, share: previous });
+        if (wasShared && !shared) this.markUnshared(row.id);
         else if (shared) {
-          const record = this.store.session(row.id);
-          if (!before.get(row.id) && record?.backfilled) this.store.setSession(row.id, { ...record, sharedPending: true, unsharedPending: false });
-          this.safelyBackfill(row.id);
+          const record = sharing.record;
+          if (!wasShared && record?.backfilled) this.store.setSession(row.id, { ...record, sharedPending: true, unsharedPending: false });
+          if (!record?.backfilled) this.backfill(row.id, 'deferred');
         }
       }
       this.wakePublish();
@@ -645,9 +662,6 @@ export class RemoteConnector {
   }
   private safelyBackfill(session: string): void {
     try {
-      if (!this.outboxErrorsWired) {
-        this.outbox.setErrorHandler((id, error) => this.recordingFailure(id, error)); this.outboxErrorsWired = true;
-      }
       if (!this.currentRootId(session)) { this.removeLocalSession(session); return; }
       this.backfill(session);
     } catch (error) { this.recordingFailure(session, error); }
@@ -673,19 +687,39 @@ export class RemoteConnector {
       return;
     }
   }
-  private backfill(session: string): void {
+  private backfill(session: string, eligibility: 'immediate' | 'deferred' = 'immediate'): void {
     if (this.stopped || !this.configured || this.recordingBlocked.has(session) || this.backfilling.has(session)
-      || this.backfillScheduled.has(session) || (this.backfillRetryAt.get(session) ?? 0) > this.clock.now()
+      || this.backfills?.sessions.has(session) || (this.backfillRetryAt.get(session) ?? 0) > this.clock.now()
       || !this.options.registry.binding(session)) return;
-    const sharing = this.sharing(session);
-    if (!sessionShared(sharing) || sharing.record?.backfilled) return;
-    this.backfillScheduled.add(session);
+    if (eligibility === 'immediate') {
+      const sharing = this.sharing(session);
+      if (!sessionShared(sharing) || sharing.record?.backfilled) return;
+    }
+    if (this.backfills) { this.backfills.sessions.add(session); return; }
+    const queue: BackfillQueue = { sessions: new Set([session]) };
+    this.backfills = queue;
+    const generation = this.generation;
+    const run = () => {
+      if (!this.current(generation)) return;
+      const deadline = this.clock.now() + BACKFILL_SLICE_MS;
+      let count = 0;
+      for (const id of queue.sessions) {
+        queue.sessions.delete(id);
+        try { this.performBackfill(id); }
+        catch (error) { this.recordingFailure(id, error); }
+        if (++count >= BACKFILL_SLICE_SESSIONS || this.clock.now() >= deadline) break;
+      }
+      if (!this.current(generation)) return;
+      if (queue.sessions.size) queue.timer = schedule(this.clock, run, 0);
+      else this.backfills = undefined;
+    };
     // Projection observers run mid-refresh; snapshot() must not re-enter that refresh.
-    queueMicrotask(() => {
-      this.backfillScheduled.delete(session);
-      try { this.performBackfill(session); }
-      catch (error) { this.recordingFailure(session, error); }
-    });
+    queueMicrotask(run);
+  }
+  private clearBackfills(): void {
+    if (this.backfills?.timer) this.clock.clearTimeout(this.backfills.timer);
+    this.backfills?.sessions.clear();
+    this.backfills = undefined;
   }
   private performBackfill(session: string): void {
     if (this.stopped || !this.configured || this.recordingBlocked.has(session) || !this.currentRootId(session)

@@ -1,13 +1,15 @@
 import { LIMITS, type Message, type Operation, type OperationParams, type OperationResult, type ResponseFor, type SessionSnapshot } from '@felan-ai/session-protocol';
 import type { DaemonIdentity } from '@felan-ai/session-protocol';
 import type { SessionClient } from '../client/client.js';
+import type { FelanAccount } from '../client/account/index.js';
 import { describeBlocked } from '../client/diagnostics.js';
 import { joinOlderHistory } from '../client/history-join.js';
 import { formatHostBlocked } from '../client/daemon-blocked.js';
-import type { SessionListing } from './session-navigator.js';
+import type { SessionListing, SessionRow } from './session-navigator.js';
 
 type Connection = Pick<SessionClient, 'status' | 'connectionError' | 'reconnection' | 'incompatibleActiveWork' | 'buildMismatch' | 'identity' | 'capabilities' | 'connect' | 'request' | 'attach' | 'retryAttach' | 'detach' | 'readAttachment' | 'getInteractions' | 'subscribe' | 'close'>;
 type SessionSummary = OperationResult<'sessions.list'>['entries'][number];
+type SessionAccount = Pick<FelanAccount, 'current' | 'sessionPages'>;
 const PICKER_FIRST_PAGE = 20;
 const RETAINED_PROMPT_ECHOES = 32;
 /** A client-only line that scrolls with the transcript after its anchor entry, like Pi's chat status lines; never persisted. */
@@ -31,6 +33,10 @@ export interface TuiSessionOptions {
 
 export type SessionEntry = 'new' | 'resume' | 'fork';
 
+export class RemoteSessionListingError extends Error {
+  constructor() { super('Sessions from other machines could not be loaded.'); }
+}
+
 export class TuiSessionController {
   private selected: string | undefined;
   private entered: SessionEntry = 'resume';
@@ -49,6 +55,7 @@ export class TuiSessionController {
   private notificationSession: string | undefined;
   private readonly seenNotifications = new Map<string, string>();
   private hostBlockedNotice = false;
+  private sessionAccount: SessionAccount | undefined;
   notice = '';
 
   constructor(readonly client: Connection) {
@@ -148,12 +155,46 @@ export class TuiSessionController {
     return entries;
   }
 
-  /** The resume picker opens on the current folder's newest sessions; sessions from every folder follow as pages load. */
+  setSessionAccount(account: SessionAccount): void { this.sessionAccount = account; }
+
   async sessionListing(cwd: string): Promise<SessionListing> {
     const pages = this.sessionPages(cwd, PICKER_FIRST_PAGE);
-    const first = await pages.next();
+    const page = await pages.next();
     await pages.return(undefined);
-    return { first: first.done ? [] : first.value, more: this.sessionPages() };
+    const first = page.done ? [] : page.value;
+    return { first, more: this.sessionAccount ? this.pickerPages(first, this.sessionAccount) : this.sessionPages() };
+  }
+
+  private async *pickerPages(first: SessionSummary[], account: SessionAccount): AsyncGenerator<SessionRow[]> {
+    const seen = new Set(first.map(row => row.session.toLowerCase()));
+    for await (const page of this.sessionPages()) {
+      for (const row of page) seen.add(row.session.toLowerCase());
+      yield page;
+    }
+    if (this.closed) return;
+    try {
+      const signIn = await account.current();
+      if (!signIn || this.closed) return;
+      const hostId = await this.localRemoteHostId();
+      if (this.closed) return;
+      for await (const page of account.sessionPages()) {
+        if (this.closed) return;
+        yield page.filter(row => {
+          const id = row.session.toLowerCase();
+          if (row.host.id.toLowerCase() === hostId || seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        });
+      }
+    } catch { throw new RemoteSessionListingError(); }
+  }
+
+  private async localRemoteHostId(): Promise<string | undefined> {
+    if (this.client.status !== 'ready' || !this.client.capabilities?.operations.includes('remote.status')) return;
+    try {
+      const response = await this.client.request('remote.status', {});
+      if (response.outcome === 'accepted') return response.result.host?.id.toLowerCase();
+    } catch { return undefined; }
   }
 
   /** Root sessions, newest first, one page at a time. */

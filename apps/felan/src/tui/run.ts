@@ -22,6 +22,8 @@ import type { OpenBrowser } from './browser.js';
 import { watchDaemonBuildMismatch } from '../client/build-mismatch.js';
 import { getClientAgentDir } from '../client-application.js';
 import { TerminalVoice, type TerminalVoiceControl } from './voice.js';
+import { FelanAccount } from '../client/account/index.js';
+import { FELAN_VERSION } from '../version.js';
 
 const NO_MODEL_NOTICE = 'No model is available. Use /login, then /new. Your input is retained in the editor/history and was not sent.';
 
@@ -88,8 +90,10 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
   let builtins: ReturnType<typeof createTerminalPresenters> | undefined;
   const settings = () => preferences.settings;
   const voice = new TerminalVoice(controller, options.clientConfigDir ?? getClientAgentDir(), () => tui.requestRender(), options.voiceControl);
+  const account = new FelanAccount({ agentDir: options.clientConfigDir ?? getClientAgentDir(), client: { kind: 'tui', version: FELAN_VERSION } });
+  controller.setSessionAccount(account);
   const screen: DaemonTuiScreen = new DaemonTuiScreen(controller, tui, { cwd: options.cwd, openBrowser: options.openBrowser, exit, settings, theme: () => theme, quietStartup: () => preferences.values.quietStartup ?? false, preferences: (): Promise<boolean> => preferences.open(screen.dialogs),
-    voice,
+    voice, account,
     agents: async id => { if (!builtins) throw new Error('Session UI is not ready.'); await builtins.openExecutions(id); },
     login: (provider?: string): Promise<boolean> => setupAction('login', provider), logout: (): Promise<boolean> => setupAction('logout'), dependencies: (): Promise<boolean> => setupAction('dependencies'), toolPresentation: terminalToolPresentation,
     hasRenderer: element => isPowerlinePresentation(element) || ('hint' in element && !!builtins?.presenters.hints.get(element.hint)),

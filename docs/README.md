@@ -74,6 +74,8 @@ to do.
 
 ## Integrate Felan
 
+- [Client sign-in file](reference/client-sign-in.md) documents the shared local
+  sign-in format for client implementers.
 - [`@felan-ai/agent-core`](../packages/agent-core/README.md) — portable runtime
   contracts and Pi session composition.
 - [Extension catalog](reference/extension-catalog.md) — entry points for all

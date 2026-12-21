@@ -154,8 +154,8 @@ export type HostTokenResponse = Static<typeof HostTokenResponseSchema>;
 export type HostTokenError = Static<typeof HostTokenErrorSchema>;
 export type HostTokenClaims = Static<typeof HostTokenClaimsSchema>;
 
-const DeviceCodeSchema = Type.String({ pattern: '^[A-Za-z0-9_-]{32,128}$' });
-const UserCodeSchema = Type.String({ pattern: HOST_PAIRING_USER_CODE_PATTERN });
+export const DeviceCodeSchema = Type.String({ pattern: '^[A-Za-z0-9_-]{32,128}$' });
+export const UserCodeSchema = Type.String({ pattern: HOST_PAIRING_USER_CODE_PATTERN });
 export const HostPairingStartRequestSchema = HostTokenRequestSchema;
 export const HostPairingStartResponseSchema = Type.Object({
   deviceCode: DeviceCodeSchema, userCode: UserCodeSchema,

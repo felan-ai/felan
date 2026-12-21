@@ -1,13 +1,14 @@
 import { homedir } from 'node:os';
 import { Input, Key, fuzzyMatch, getKeybindings, matchesKey, truncateToWidth, visibleWidth, type Component, type Focusable, type Keybinding } from '@earendil-works/pi-tui';
 import type { Theme } from '@earendil-works/pi-coding-agent';
-import type { OperationResult } from '@felan-ai/session-protocol';
+import type { ClientSessionSummary, OperationResult } from '@felan-ai/session-protocol';
 import type { TuiDialogHost, TuiDialogs } from './dialogs.js';
 import { defaultClientTheme } from './theme.js';
 import { uiText } from '../client/ui.js';
+import { RemoteSessionListingError } from './controller.js';
 
 /** @internal */
-export type SessionRow = OperationResult<'sessions.list'>['entries'][number];
+export type SessionRow = OperationResult<'sessions.list'>['entries'][number] | ClientSessionSummary;
 export type NavigationDialogs = TuiDialogHost & Partial<Pick<TuiDialogs, 'custom' | 'viewportHeight' | 'requestRender'>>;
 /** The first page is shown at once; `more` yields the remaining pages while the picker is open. */
 export interface SessionListing { readonly first: readonly SessionRow[]; readonly more: AsyncIterable<readonly SessionRow[]> }
@@ -16,7 +17,7 @@ export type SessionSelection = { session: string; action: 'resume' | 'rename' | 
 const maxVisible = 10;
 // Every rendered line except session rows: spacer, border, spacer, three header lines, spacer, search, spacer, counter, spacer, border.
 const chromeLines = 12;
-const activeStates: Partial<Record<SessionRow['run']['state'], string>> = { running: 'running', waiting: 'waiting for input', cancelling: 'cancelling' };
+const activeStates: Partial<Record<ReturnType<typeof runState>, string>> = { running: 'running', waiting: 'waiting for input', cancelling: 'cancelling' };
 
 /** @internal */
 export class SessionNavigator implements Component, Focusable {
@@ -32,6 +33,7 @@ export class SessionNavigator implements Component, Focusable {
   private selected: string | undefined;
   private offset = 0;
   private status = '';
+  private remoteLoadError = '';
   private deleting: string | undefined;
   private readonly theme: () => Theme;
 
@@ -52,8 +54,11 @@ export class SessionNavigator implements Component, Focusable {
           if (this.closed) break;
           this.add(page); render();
         }
-      } catch {
-        if (!this.closed) this.status = 'Some sessions could not be loaded.';
+      } catch (error) {
+        if (!this.closed) {
+          if (error instanceof RemoteSessionListingError) this.remoteLoadError = error.message;
+          else this.status = 'Some sessions could not be loaded.';
+        }
       } finally { this.loaded = true; render(); }
     })();
   }
@@ -70,9 +75,13 @@ export class SessionNavigator implements Component, Focusable {
 
   private rows(): SessionRow[] {
     const query = this.search.getValue().trim().toLowerCase();
-    return this.sessions.filter(row => (this.scope === 'all' || row.cwd === this.cwd) && (!this.namedOnly || row.title.trim())
-      && sessionMatches(`${row.title} ${row.preview ?? ''} ${row.session} ${row.cwd} ${activeStates[row.run.state] ?? ''}`, query))
-      .sort((a, b) => this.recent ? b.lastActivity - a.lastActivity || a.session.localeCompare(b.session)
+    return this.sessions.filter(row => {
+      const remote = 'host' in row;
+      if (this.scope === 'current' && (remote || row.cwd !== this.cwd) || this.namedOnly && !row.title.trim()) return false;
+      const location = remote ? `${row.directory} ${hostName(row)}` : row.cwd;
+      return sessionMatches(`${row.title} ${remote ? '' : row.preview ?? ''} ${row.session} ${location} ${activeStates[runState(row)] ?? ''}`, query);
+    })
+      .sort((a, b) => this.recent ? lastActivity(b) - lastActivity(a) || a.session.localeCompare(b.session)
         : label(a).localeCompare(label(b)));
   }
 
@@ -110,8 +119,11 @@ export class SessionNavigator implements Component, Focusable {
       return [first, theme.fg('error', truncateToWidth(`Delete session? ${key('tui.select.confirm', 'confirm')} · ${key('tui.select.cancel', 'cancel')}`, width, '…')), ''];
     }
     const separator = theme.fg('muted', ' · ');
-    return [first, truncateToWidth(`${theme.fg('dim', 'tab')}${theme.fg('muted', ' scope')}${separator}${theme.fg('muted', '"phrase" exact')}`, width, '…'),
+    const scopeHint = `${theme.fg('dim', 'tab')}${theme.fg('muted', ' scope')}`;
+    return [first, this.remoteLoadError ? theme.fg('error', truncateToWidth(this.remoteLoadError, width, '…'))
+      : truncateToWidth(`${scopeHint}${separator}${theme.fg('muted', '"phrase" exact')}`, width, '…'),
       truncateToWidth([hint('app.session.toggleSort', 'sort'), hint('app.session.toggleNamedFilter', 'named'),
+        ...(this.remoteLoadError ? [scopeHint] : []),
         ...(this.manage ? [hint('app.session.delete', 'delete')] : []), hint('app.session.togglePath', `path (${this.showPath ? 'on' : 'off'})`),
         ...(this.manage ? [hint('app.session.rename', 'rename')] : [])].join(separator), width, '…')];
   }
@@ -126,12 +138,15 @@ export class SessionNavigator implements Component, Focusable {
 
   private line(row: SessionRow, selected: boolean, width: number): string {
     const theme = this.theme(); const named = !!row.title.trim();
-    const state = activeStates[row.run.state];
-    const right = [this.showPath ? row.session : '', this.scope === 'all' ? shortenPath(uiText(row.cwd).replace(/\s+/gu, ' ')) : '',
-      age(row.lastActivity)].filter(Boolean).join(' ');
-    const rightWidth = visibleWidth(right) + (state ? visibleWidth(state) + 1 : 0);
+    const state = activeStates[runState(row)]; const stateWidth = state ? visibleWidth(state) + 1 : 0;
+    const id = this.showPath ? row.session : ''; const time = age(lastActivity(row));
+    const location = this.scope !== 'all' ? '' : 'host' in row
+      ? truncateToWidth(hostName(row), Math.max(0, width - visibleWidth(id) - visibleWidth(time) - stateWidth - 16), '…')
+      : shortenPath(uiText(row.cwd).replace(/\s+/gu, ' '));
+    const right = [id, location, time].filter(Boolean).join(' ');
+    const rightWidth = visibleWidth(right) + stateWidth;
     const text = truncateToWidth(label(row), Math.max(10, width - 2 - rightWidth - 2), '…');
-    const color = row.session === this.current ? 'accent' : named ? 'warning' : undefined;
+    const color = !('host' in row) && row.session === this.current ? 'accent' : named ? 'warning' : undefined;
     let message = color ? theme.fg(color, text) : text;
     if (selected) message = theme.bold(message);
     const leftPart = `${selected ? theme.fg('accent', '› ') : '  '}${message}`;
@@ -151,14 +166,20 @@ export class SessionNavigator implements Component, Focusable {
     }
     if (keys.matches(data, 'tui.select.cancel')) { this.done(undefined); return; }
     const selected = rows[index];
-    if (keys.matches(data, 'tui.select.confirm')) { if (selected) this.done({ session: selected.session, action: 'resume' }); return; }
-    if (this.manage && keys.matches(data, 'app.session.rename')) {
-      if (selected && selected.session === this.current) this.done({ session: selected.session, action: 'rename' });
-      else this.status = 'Resume this session before renaming it.';
+    const remote = selected && 'host' in selected ? selected : undefined;
+    if (keys.matches(data, 'tui.select.confirm')) {
+      if (remote) this.status = `Sessions on ${hostName(remote)} open in a later Felan version.`;
+      else if (selected) this.done({ session: selected.session, action: 'resume' });
       return;
     }
-    if (this.manage && (keys.matches(data, 'app.session.delete') || keys.matches(data, 'app.session.deleteNoninvasive') && !this.search.getValue())) {
-      if (selected?.session === this.current) this.status = 'Cannot delete the currently active session.';
+    const rename = keys.matches(data, 'app.session.rename');
+    const remove = keys.matches(data, 'app.session.delete') || keys.matches(data, 'app.session.deleteNoninvasive') && !this.search.getValue();
+    if ((this.manage || remote) && (rename || remove)) {
+      if (remote) this.status = 'Sessions from other machines cannot be renamed or deleted here.';
+      else if (rename) {
+        if (selected && selected.session === this.current) this.done({ session: selected.session, action: 'rename' });
+        else this.status = 'Resume this session before renaming it.';
+      } else if (selected?.session === this.current) this.status = 'Cannot delete the currently active session.';
       else if (selected) this.deleting = selected.session;
       return;
     }
@@ -175,8 +196,12 @@ export class SessionNavigator implements Component, Focusable {
   }
 }
 
+function runState(row: SessionRow) { return 'host' in row ? row.runState : row.run.state; }
+function lastActivity(row: SessionRow): number { return 'host' in row ? row.lastActivity ?? row.updatedAt : row.lastActivity; }
+function hostName(row: ClientSessionSummary): string { return uiText(row.host.name).replace(/\s+/gu, ' ').trim() || 'Unknown host'; }
+
 function label(row: SessionRow): string {
-  return uiText(row.title.trim() || row.preview?.trim() || row.session).replace(/\s+/gu, ' ').trim();
+  return uiText(row.title.trim() || ('preview' in row ? row.preview?.trim() : undefined) || row.session).replace(/\s+/gu, ' ').trim();
 }
 
 function shortenPath(path: string): string {

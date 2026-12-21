@@ -230,7 +230,7 @@
         </a>
         <span class="meta">/ Design proposals / System map and build plan</span>
       </div>
-      <div class="row"><span class="tag">Draft 15 · for review</span><button type="button" id="print">Print / PDF</button></div>
+      <div class="row"><span class="tag">Draft 19 · for review</span><button type="button" id="print">Print / PDF</button></div>
     </div>
   </header>
 
@@ -801,13 +801,13 @@
             <tbody>
               <tr><td>The cloud agent starts this repository's daemon with <code>runDaemonProcess</code>, as one team host per team.</td><td>There is one daemon to change. Cloud agents get new daemon features when the platform updates its pinned version.</td></tr>
               <tr><td>A stored row carries the same change object as a live event, with the daemon's revision (<code>packages/session-protocol/src/events.ts</code>, <code>publication.ts</code>). The client's state logic orders events by that revision (<code>apps/felan/src/client/reducer.ts:100</code>).</td><td>One state logic can read the local socket and the stored copy. The stored reader is a second source for it, not a second client (Q11).</td></tr>
-              <tr><td>The machine's sharing default is <code>on-request</code>, and every install has it saved (<code>apps/daemon/src/remote/state.ts:53</code>). Changing it to <code>all</code> uploads the history of every session the daemon knows (<code>apps/daemon/src/remote/connector.ts:414</code>).</td><td>D8 is a small change in the daemon, made when pairing completes. A machine that is already paired keeps its setting. The first upload needs a rate limit (Q13).</td></tr>
+              <tr><td>The machine's sharing default is <code>on-request</code>, and every install has it saved (<code>apps/daemon/src/remote/state.ts:53</code>). Changing it to <code>all</code> uploads the history of every session loaded in the daemon. A session that is not loaded uploads the next time it is opened (<code>apps/daemon/src/remote/connector.ts</code>, <code>backfill</code>).</td><td>D8 is a small change in the daemon, made when pairing completes. A machine that is already paired keeps its setting. The daemon paces the upload so a large store does not stall it (D10).</td></tr>
               <tr><td>Every cloud session is created through the platform, and the connector always stores sessions created that way (<code>apps/daemon/src/remote/sharing.ts:14</code>). The platform's checks on team roles and model permissions, and its audit log, run on that stored command path.</td><td>Clients can already read every cloud session from stored rows, and every command passes those checks. D9 keeps it that way for all clients and all hosts.</td></tr>
               <tr><td>Live text travels on a private channel in chunks of at most 32 KiB. It is not stored and not replayed (<code>docs/shared-session-daemon/remote-connector.md</code>).</td><td>A client on another machine sees text as it is written, with gaps after a disconnect. The finished message always arrives as a stored row.</td></tr>
               <tr><td>Voice call setup accepts one provider, a ChatGPT login, and calls it from the workstation's daemon (<code>apps/felan/src/providers/host-voice.ts</code>). The provider's public API documents the same exchange with an API key. No Felan code uses it.</td><td>D5 needs a second provider path before the platform can set up a call. Try it before step 4 depends on it.</td></tr>
               <tr><td>The client's state logic imports only the session protocol (<code>apps/felan/src/client/reducer.ts</code>). Session IDs are random UUIDs (<code>apps/daemon/src/daemon/executions.ts:148</code>).</td><td>The state logic can move to a browser package unchanged. A session needs its host for display, not to be unique.</td></tr>
               <tr><td><code>SessionClient</code> (734 lines) mixes the state logic with starting and talking to a local daemon.</td><td>Step 3 splits it, so the state logic can be shared with the stored reader.</td></tr>
-              <tr><td>Only browsers can sign in as a user. The REST API accepts team keys and leaves out sessions on personal machines.</td><td>The TUI, voice and a desktop app need a way to act as the user before they can show sessions from other hosts (Q2).</td></tr>
+              <tr><td>Only browsers can sign in as a user. The REST API accepts team keys and leaves out sessions on personal machines.</td><td>The TUI, voice and a desktop app need a way to act as the user before they can show sessions from other hosts (D11).</td></tr>
               <tr><td>On the platform, a workstation record requires a team. Its sessions are already readable by the owner only.</td><td>The plan changes neither (D1).</td></tr>
               <tr><td>The web app is installable on a phone and already sends push notifications. It has no voice or WebRTC code.</td><td>Mobile can start as the web app. Voice on a phone is new work in the web app.</td></tr>
               <tr><td>The platform's web hosting ends each request after a short time, and the platform runs no service that holds long-lived connections. In the daemon, message handling takes no socket (<code>apps/daemon/src/daemon/server.ts</code>, <code>fanout.ts</code>).</td><td>Forwarding would need a new place to run on the platform and a contained change in the daemon. D9 avoids both.</td></tr>
@@ -833,7 +833,7 @@
       <section id="decisions">
         <p class="meta">THE PLAN · 08</p>
         <h2>Decisions made</h2>
-        <p class="sublead">D1 to D6 were accepted on 16 Dec 2026 and D7 on 18 Dec 2026. D8 and D9 were accepted on 21 Dec 2026. They change D2 and D3. D1 was restated the same day: pairing and the web app's lists stay as they are.</p>
+        <p class="sublead">D1 to D6 were accepted on 16 Dec 2026 and D7 on 18 Dec 2026. D8 to D11 were accepted on 21 Dec 2026. They change D2 and D3. D1 was restated the same day: pairing and the web app's lists stay as they are.</p>
         <div class="callout">
           <p><b>D8 and D9 changed the direction of this plan.</b> Until 21 Dec 2026 the plan added a service that forwards live session traffic between a client and a daemon. It now gives every client the mechanism the web app already uses: a stored copy of each session, a notification when the copy changes, and commands through the platform. Pairing a workstation turns that on for every session. The plan no longer adds a service, and it keeps two platform decisions that D1 and D3 would have replaced.</p>
         </div>
@@ -887,14 +887,30 @@
             <h3><span>D8</span>Is sharing on from the moment you pair?</h3>
             <p><span class="rec">ACCEPTED</span>Yes. Pairing a workstation turns sharing on for every session on it. Each session then has a stored copy on Felan that only you can read. Your other devices use that copy, and it stays readable while the workstation is off. You can turn sharing off for one session with <code>/remote off</code>, or set the machine back to sharing on request with <code>/remote share on-request</code>.</p>
             <p class="alt">Not chosen: keep sharing on request, as today. A session then reaches your other devices only after you turn it on at the machine, and you find that out when you are away from it.</p>
-            <p class="chk"><b>What the code does today.</b> The machine default is <code>on-request</code> (<code>apps/daemon/src/remote/state.ts:53</code>). Changing it to <code>all</code> uploads the history of every session the daemon knows, including sessions from before pairing (<code>apps/daemon/src/remote/connector.ts:414</code>). Every existing install already has <code>on-request</code> saved, so the new default is set when pairing completes, and a machine that is already paired keeps its setting. The approval page sends your choice back to the daemon, so a daemon paired through an older platform keeps sharing on request. The copy is reduced, and credentials are removed from it. The connector's own document still warns that paths and sensitive text in messages and tool output can be uploaded. Q13 asks what the pairing page says and whether older sessions are included.</p>
-            <p class="chk"><b>Changes a platform decision.</b> The platform's design made sharing an explicit choice per session. D8 keeps the choice per session and changes its default from off to on. That needs a decision record in both repositories.</p>
+            <p class="chk"><b>What the code does today.</b> The machine default is <code>on-request</code> (<code>apps/daemon/src/remote/state.ts:53</code>). Changing it to <code>all</code> uploads the history of every session loaded in the daemon. Sessions that are not loaded, which after a restart is nearly all of them, upload the next time they are opened at the machine (<code>apps/daemon/src/remote/connector.ts</code>, <code>backfill</code>). Every existing install already has <code>on-request</code> saved, so the new default is set when pairing completes, and a machine that is already paired keeps its setting. The copy is reduced, and credentials are removed from it. The connector's own document still warns that paths and sensitive text in messages and tool output can be uploaded. D10 keeps this upload as it is.</p>
+            <p class="chk"><b>Changes a platform decision.</b> The platform's design made sharing an explicit choice per session. D8 keeps the choice per session and changes its default from off to on. Felan ADR 0056 and felan-platform ADR 0046 record it.</p>
           </li>
           <li>
             <h3><span>D9</span>Does the plan build a forwarding service?</h3>
             <p><span class="rec">ACCEPTED</span>No, not now. Every client on another machine uses what the web app uses: the stored copy, a notification when it changes, and commands through the platform. The TUI, voice and the Mac app get that mechanism too. It works the same for workstations and cloud agents, and it needs no new service.</p>
             <p class="alt">Not chosen: a service that forwards live session protocol messages between a client and a daemon and stores nothing. This plan had it as its largest step until 21 Dec 2026. It would let a client use a session that is not stored on Felan, and give a client on another machine everything a local client has. D8 removes most of the first need. The second can be met in small parts by raising the limits of the stored copy. Both are listed under <a href="#steps">Later, if needed</a>.</p>
             <p class="chk"><b>Was Q12. Accepted on 21 Dec 2026.</b> Codex makes the opposite choice. It relays live traffic and keeps no copy of workstation sessions, so its phone app stops when the host sleeps (<a href="#connections">How Codex does it</a>). Reopen D9 if someone has to use a session from another device without its content on Felan, or if the stored copy cannot be raised far enough for the TUI.</p>
+          </li>
+          <li>
+            <h3><span>D10</span>What does pairing upload?</h3>
+            <p><span class="rec">ACCEPTED</span>What the daemon already does when a machine shares every session. When pairing completes, the daemon sets the machine to <code>all</code>. Sessions loaded in the daemon upload at once. Every other session uploads the next time it is opened at the machine, and from then on it stays current. A machine that is already paired keeps its setting, and <code>/remote share all</code> switches it. After pairing, the TUI says that every session is shared and that <code>/remote share on-request</code> changes it. The pairing page says that the sessions you use on this machine will be stored on Felan, that only you can read the copies, and that credentials are removed. Only the page's wording changes.</p>
+            <p class="alt">Not chosen: the plan's earlier answer. The pairing reply carried a choice back to the daemon, older sessions uploaded newest first at a limited rate with progress in <code>/remote status</code>, and an already paired machine showed a prompt that offered the new default. That adds a contract between the two repositories and an upload scheduler for a cost nobody has measured.</p>
+            <p class="alt">Not chosen: upload every stored session when pairing completes, by reading each history from the session store or by restoring each session in turn. Sessions you last touched before pairing would reach your other devices without being opened first. It needs a read-only history path in the daemon, or a full session runtime per session, and a new measurement. Reopen it if people look for old sessions from their phone and cannot find them.</p>
+            <p class="chk"><b>Was Q13. Accepted on 21 Dec 2026, corrected the same day.</b> The first answer said pairing uploads every session the daemon knows. The measurement in <code>docs/research/remote-first-upload.md</code> showed that the upload covers only loaded sessions, and that preparing it blocked the daemon for 4.6 s with 1,000 loaded sessions and 25.8 s with 5,000. Publication itself is serial and had no failures, so no request rate limit is needed. The daemon now prepares uploads in bounded slices and yields between them. A machine paired through a platform deploy that still shows the old page wording shares every session without the page saying so. The TUI's notice after pairing covers that case.</p>
+          </li>
+          <li>
+            <h3><span>D11</span>How do the TUI, voice and a desktop app sign in as you?</h3>
+            <p><span class="rec">ACCEPTED</span>Each client signs in through the client library, without the daemon, and one command signs you in and pairs the machine. <code>/remote login</code> asks one question: also share this machine's sessions with your other devices? Yes shares every session and is the default. No only signs you in. The browser opens once, and its page lists what you approve: sign Felan in on this device and, with yes, pair this machine and store a copy of the sessions you use on it, which only you can read. With yes, the client then asks the daemon to pair, as today, and approves the daemon's pairing code with its sign-in. The daemon gets its machine credential as it does today and never holds your sign-in. On a machine that is already paired, <code>/remote login</code> only signs you in. <code>/remote logout</code> asks whether to stop sharing this machine too. Seeing sessions from other machines and cloud agents needs only the sign-in. Pairing only shares this machine's sessions. The library stores one sign-in per device, and the TUI and voice share it. The Mac app has its own Swift client, so it reads the same stored sign-in or signs in itself.</p>
+            <p class="alt">Not chosen: sign-in and pairing as two commands, each with its own browser approval. Someone who shares a machine nearly always wants to see their other sessions too.</p>
+            <p class="alt">Not chosen: one approval that issues both credentials at once. It changes both the sign-in and the pairing protocols. Approving the daemon's code with the sign-in leaves pairing as it is.</p>
+            <p class="alt">Not chosen: through the workstation's existing pairing. The daemon asks Felan for a short-lived token for local clients. Its own token already names you for a personal machine and lasts 15 minutes. That is one approval and one stored credential per machine. It puts the local daemon in the path between a client and other hosts: a client cannot open a session on another machine while its daemon is stopped or not paired, and the machine credential has to be able to act as you. This was the recommendation until 21 Dec 2026.</p>
+            <p class="chk"><b>Was Q2. Accepted on 21 Dec 2026.</b> The sign-in can read your sessions, receive their notifications and send commands to them, on every machine. That is more than the machine credential, which covers one machine. On a machine nobody works at, such as a server or a build host, the sign-in adds exposure for no use, so such a machine pairs without it. <code>host.json</code> already manages sharing for a managed install (<code>apps/daemon/src/remote/connector.ts:250</code>), and <code>/remote login</code> gets a flag that pairs without signing in. This fits the platform's pairing decision, which gave the daemon a credential for its machine only and rejected a user session held by the daemon.</p>
+            <p class="chk"><b>Details settled on 21 Dec 2026.</b> With yes, the approval page also asks for the team, as pairing does today, and the client's one-time approval of the daemon's code uses that team. The platform lists one entry per device with its sign-in and its pairing, and revoking the entry removes both. A machine paired without a sign-in shows only its pairing. The sign-in is a short-lived access token with a rotating refresh token, stored in one owner-only file in the agent directory that the TUI, voice and the Mac app read. The file has a version field because two clients read it. Felan ADR 0057 and felan-platform ADR 0047 record D11, and ADR 0047 amends the platform's pairing decision, ADR 0040.</p>
           </li>
         </ul>
       </section>
@@ -993,7 +1009,7 @@
             <tbody>
               <tr><th>Before starting</th><td>Small</td><td>Nothing.</td></tr>
               <tr><th>1. Voice as its own client</th><td>Medium</td><td>Nothing. It can be built alongside step 2. The platform takes it as a version bump, and the Mac app follows it.</td></tr>
-              <tr><th>2. Sign-in and sharing by default</th><td>Medium</td><td>The D8 decision record. Q2 and Q13 settled.</td></tr>
+              <tr><th>2. Sign-in and sharing by default</th><td>Medium</td><td>Nothing. Felan ADRs 0056 and 0057 and felan-platform ADRs 0046 and 0047 record D8, D10 and D11.</td></tr>
               <tr><th>3. Every client opens every session</th><td>Large</td><td>Step 2 for sign-in. Q11 settled. The voice part also needs step 1.</td></tr>
               <tr><th>4. Voice on phone and browser</th><td>Medium</td><td>Step 1 for the speech engine, step 3 for the shared state logic. The API key path for call setup tried (D5). Q5 and Q6 settled.</td></tr>
               <tr><th>5. Desktop app</th><td>Small</td><td>The Mac app exists. Its voice part moves with step 1, and sessions from other hosts need steps 2 and 3.</td></tr>
@@ -1075,21 +1091,24 @@
         <div class="two">
           <div class="card"><h4>FIRST, IN FELAN</h4><ul>
             <li>Schemas for client sign-in, the session list and the device list, in a felan package that the platform imports.</li>
-            <li>The pairing request says that this daemon can share by default, and the pairing reply carries your choice. The daemon sets the machine to share every session only when the reply says so (D8). Paired through an older platform, it keeps sharing on request.</li>
-            <li>Older sessions upload newest first, at a limited rate, and <code>/remote status</code> shows the progress (Q13). Today the daemon starts every upload at once.</li>
-            <li>A machine that is already paired keeps its setting. It shows one prompt that offers the new default.</li>
-            <li>The client library signs in as you and asks Felan for your sessions. The daemon takes no part in either (Q2). If the platform has no sign-in for clients yet, the client says so.</li>
+            <li>When pairing completes, the daemon sets the machine to share every session (D8). Loaded sessions upload at once, as with <code>/remote share all</code> today, and every other session uploads when it is next opened (D10). A machine that is already paired keeps its setting.</li>
+            <li>After pairing, the TUI says that every session is shared and that <code>/remote share on-request</code> changes it.</li>
+            <li>The daemon prepares uploads in bounded slices, so switching to sharing every session does not stall it. The measurement before and after is in <code>docs/research/remote-first-upload.md</code>.</li>
+            <li><code>/remote login</code> signs you in and, if you choose, pairs this machine (D11). It asks whether to share this machine's sessions too. With yes, the client approves the daemon's pairing code with its sign-in, so the browser opens once. A flag pairs without signing in, for a machine nobody works at.</li>
+            <li>The client library stores the sign-in and asks Felan for your sessions. The daemon takes no part in either. If the platform has no sign-in for clients yet, the client says so, and pairing works as today.</li>
+            <li><code>/remote logout</code> signs you out and asks whether to stop sharing this machine too.</li>
             <li>The TUI's session picker shows sessions from other hosts next to local ones, and names the host only for those. Opening them comes with step 3.</li>
           </ul></div>
           <div class="card"><h4>THEN, IN FELAN-PLATFORM</h4><ul>
             <li>Raise the felan versions.</li>
-            <li>Sign-in for a client outside the browser. You approve a code in the browser, and the client gets a token that can read your sessions, receive their notifications and send commands to them (Q2).</li>
-            <li>The pairing page says that every session on the machine will be stored and that only you can read the copies. It offers sharing on request as the other choice, and sends your choice back to the daemon. It shows the choice only to a daemon that asked for it (Q13).</li>
+            <li>Sign-in for a client outside the browser. You approve a code in the browser, and the client gets a token that can read your sessions, receive their notifications and send commands to them (D11). When the client will also pair the machine, the same page shows both grants and the team picker.</li>
+            <li>A call that approves a daemon's pairing code for a signed-in client, so pairing needs no second browser approval (D11).</li>
+            <li>The pairing page says that the sessions you use on this machine will be stored and that only you can read the copies (D10). Only its wording changes.</li>
             <li>A session list for a signed-in client outside the browser. It returns the sessions you can read: those on your workstations and those on your teams' cloud agents. The TUI, voice and the Mac app have no team view, so they show it as one list. The web app keeps its list per team, as today (D1).</li>
-            <li>A list of your signed-in devices, with a way to revoke one.</li>
+            <li>A list of your devices, one entry each with its sign-in and its pairing. Revoking an entry removes both (D11).</li>
           </ul></div>
         </div>
-        <p class="after"><b>After both halves:</b> every session on a machine you pair reaches your other devices without a switch. Every signed-in client lists all your sessions. The web app can open them, as it does today. The TUI and voice can from step 3. The felan release on its own changes nothing a user sees.</p>
+        <p class="after"><b>After both halves:</b> every session you use on a machine you pair reaches your other devices without a switch. Every signed-in client lists all your sessions. The web app can open them, as it does today. The TUI and voice can from step 3. The felan release on its own changes one thing a user sees: a machine paired after it shares every session, and the TUI says so.</p>
 
         <h3>Step 3. Every client opens every session</h3>
         <div class="two">
@@ -1157,14 +1176,9 @@
       <section id="questions">
         <p class="meta">THE PLAN · 11</p>
         <h2>Questions to settle before the step that needs them</h2>
-        <p class="sublead">Q2 and Q13 belong to step 2. Q11 belongs to step 3. Q5 and Q6 belong to step 4. Q3 can wait. Q7 became D7 and Q12 became D9 under <a href="#decisions">Decisions made</a>. Q1, Q4, Q8, Q9 and Q10 were about forwarding. D9 closed them, and they come back only if forwarding is built. The questions keep their numbers.</p>
+        <p class="sublead">Step 2 has no open questions. Q11 belongs to step 3. Q5 and Q6 belong to step 4. Q3 can wait. Q7 became D7, Q12 became D9, Q13 became D10 and Q2 became D11 under <a href="#decisions">Decisions made</a>. Q1, Q4, Q8, Q9 and Q10 were about forwarding. D9 closed them, and they come back only if forwarding is built. The questions keep their numbers.</p>
 
         <ul class="decisions">
-          <li>
-            <h3><span>Q2</span>How do the TUI, voice and a desktop app sign in as you?</h3>
-            <p><span class="rec">RECOMMENDED</span>Each client signs in through the client library, without the daemon. You approve a code in the browser, as pairing does. The library stores one sign-in per device, and the TUI and voice share it. The Mac app has its own Swift client, so it reads the same stored sign-in or signs in itself. A client then reads your sessions the same way on every device, including one whose daemon is stopped, not paired or absent. On a workstation, one browser page can grant both approvals: sign this device's clients in, and pair its daemon as a host. The sign-in is limited to reading your sessions, receiving their notifications and sending commands to them. This fits the platform's pairing decision, which gave the daemon a credential for its machine only and rejected a user session held by the daemon.</p>
-            <p class="alt">Alternative: through the workstation's existing pairing. The daemon asks Felan for a short-lived token for local clients. Its own token already names you for a personal machine and lasts 15 minutes. That is one approval and one stored credential per machine. It puts the local daemon in the path between a client and other hosts: a client cannot open a session on another machine while its daemon is stopped or not paired, and the machine credential has to be able to act as you. This was the recommendation until 21 Dec 2026.</p>
-          </li>
           <li>
             <h3><span>Q3</span>What does Felan keep about a session you turned sharing off for?</h3>
             <p><span class="rec">RECOMMENDED</span>Nothing new. Such a session appears only on its own machine. If it was shared before, the copy that already exists stays and becomes read-only, because turning sharing off deletes nothing.</p>
@@ -1187,11 +1201,6 @@
             <p class="alt">Alternative: Felan answers the session protocol from its stored copy. A client connects to Felan with the session protocol client it already has. Felan answers <code>attach</code> and <code>session.history</code> from the stored rows and turns the ten commands into stored commands. No client needs a reader of its own, including the Mac app. The platform then runs a service that speaks the session protocol and has to keep up with its versions.</p>
             <p class="alt">Alternative: keep the web app's reader where it is and write a second one for the TUI and voice. No code has to move between repositories. The two readers can drift apart.</p>
           </li>
-          <li>
-            <h3><span>Q13</span>What does pairing upload, and what does the pairing page say?</h3>
-            <p><span class="rec">RECOMMENDED</span>Every session on the machine, including ones from before pairing. A session you cannot find from your phone is the failure D8 exists to prevent. The approval page in the browser says that every session on this machine will be stored on Felan, that only you can read the copies, and that the copies are reduced and have credentials removed. It offers sharing on request as the other choice. Older sessions upload newest first, at a limited rate. A machine that is already paired keeps its setting and shows one prompt that offers the new default.</p>
-            <p class="alt">Alternative: share only the sessions that are used after pairing. The first upload is small, and nothing old leaves the machine until someone opens it. A session you last touched before pairing stays invisible on your other devices until you open it at the machine.</p>
-          </li>
         </ul>
       </section>
 
@@ -1203,14 +1212,14 @@
             <colgroup><col style="width:26%"><col style="width:36%"><col style="width:38%"></colgroup>
             <thead><tr><th>Risk</th><th>Why it matters</th><th>What to do</th></tr></thead>
             <tbody>
-              <tr><th>Session content on Felan by default</th><td>After D8, pairing stores a copy of every session on the machine: prompts, replies, and up to 4,096 characters of each tool output. Credentials are removed. Paths and other sensitive text are not.</td><td>Say so on the pairing page (Q13). Keep the switch per session and per machine. Give the admin of an install a default for all workstations. Review what is removed before step 2 ships.</td></tr>
+              <tr><th>Session content on Felan by default</th><td>After D8, pairing stores a copy of every session you use on the machine: prompts, replies, and up to 4,096 characters of each tool output. Credentials are removed. Paths and other sensitive text are not.</td><td>Say so on the pairing page and in the TUI after pairing (D10). Keep the switch per session and per machine. Give the admin of an install a default for all workstations. Review what is removed before step 2 ships.</td></tr>
               <tr><th>Remote control of a workstation</th><td>A session can run shell commands. After step 2, any device signed in as you can send a prompt to any session on a paired machine. Today that needs sharing to be turned on first.</td><td>Short-lived tokens, a list of signed-in devices with revoke, a switch at the machine that refuses commands from other devices and keeps the copy, and a security review before step 2 ships.</td></tr>
-              <tr><th>The first upload is large</th><td>Changing the default starts an upload of every session the daemon knows, all at once.</td><td>Upload newest first at a limited rate, and show progress in <code>/remote status</code> (Q13).</td></tr>
+              <tr><th>Older sessions are missing at first</th><td>A session last used before pairing uploads only when it is next opened at the machine. Looking for it from a phone finds nothing until then.</td><td>Say so in the user guide. Reopen D10's alternative if people report it.</td></tr>
               <tr><th>A client on another machine sees less</th><td>The stored copy leaves out eight change types, cuts tool output and drops images. Someone can mistake the copy for the whole session.</td><td>Mark cut content and unavailable actions in every client. Raise a limit when a real case shows up (<a href="#steps">Later, if needed</a>).</td></tr>
               <tr><th>Notification connections</th><td>Every signed-in client holds a connection to the platform's Realtime service. Its plan limits connections and messages per second. The current numbers were not confirmed for this page.</td><td>Check the limits before step 3. Use one connection per client process, not one per session.</td></tr>
               <tr><th>Releases drift apart</th><td>The cloud agent pins an older daemon than this repository publishes. In an install that a customer runs the gap is larger. The customer applies releases when it chooses, the agent image does not update itself, and engineers install the newest client.</td><td>Keep the change objects additive, and keep the schema version on every stored row. Run each client release against rows written by every customer-run release that Felan still supports.</td></tr>
               <tr><th>Two implementations of each protocol</th><td>TypeScript and Swift each have their own session client and voice control client, and each needs a stored reader. A change has to reach both. The frozen Rust port holds a third copy that no longer follows (D7).</td><td>Publish the schemas and recorded cases with each protocol, and run both clients against them. The session protocol contract of the Rust port is the starting point, and D7 moves it to <code>main</code>. Q11 has an option that removes the second reader.</td></tr>
-              <tr><th>Changing a recorded default</th><td>D8 changes a default that the platform recorded as a deliberate choice. Screens and documents still describe sharing as something you turn on.</td><td>Write the decision record first. Change the pairing page, the <code>/remote</code> help and the connector document in the same release as the default.</td></tr>
+              <tr><th>Changing a recorded default</th><td>D8 changes a default that the platform recorded as a deliberate choice. Screens and documents still describe sharing as something you turn on.</td><td>Felan ADR 0056 and felan-platform ADR 0046 record the change. Change the pairing page, the <code>/remote</code> help and the connector document in the same release as the default.</td></tr>
               <tr><th>Steps 2 and 3 touch two repositories at once</th><td>Sign-in, notifications and the command endpoint each have two sides that must agree.</td><td>Write each contract first and test both sides against recorded messages.</td></tr>
             </tbody>
           </table>
@@ -1254,7 +1263,7 @@
         <h3>Where the plan already fits</h3>
         <ul>
           <li>The daemon opens the connection, so nothing on a workstation or in an agent container listens for connections.</li>
-          <li>Sign-in by approval in the browser (Q2) works with whatever sign-in the install uses.</li>
+          <li>Sign-in by approval in the browser (D11) works with whatever sign-in the install uses.</li>
           <li>The daemon already pairs with any platform address, through <code>/remote login &lt;url&gt;</code> or <code>FELAN_API_URL</code>. It requires HTTPS, so a workstation has to trust the customer's certificate authority.</li>
           <li>Step 1 changes nothing on the platform, so it does not compete with the work on the install.</li>
         </ul>
@@ -1816,7 +1825,7 @@
   </div>
 
   <footer>
-    <div class="wrap meta">Felan AI · System map and build plan · Draft 15</div>
+    <div class="wrap meta">Felan AI · System map and build plan · Draft 19</div>
   </footer>
 
   <script>
