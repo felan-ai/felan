@@ -1,0 +1,51 @@
+{
+  "name": "@felan-ai/voice-app",
+  "version": "0.1.0",
+  "description": "Felan Voice background app: call engine, session tools and voice control server",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/felan-ai/felan.git",
+    "directory": "apps/voice"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "type-check": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "prepack": "pnpm build"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@felan-ai/voice-protocol": "workspace:*",
+    "@felan-ai/session-protocol": "workspace:*",
+    "@felan-ai/voice": "workspace:*",
+    "@felan-ai/ext-ask-user": "workspace:*"
+  },
+  "exports": {
+    "./bootstrap": {
+      "types": "./dist/runtime/bootstrap.d.ts",
+      "import": "./dist/runtime/bootstrap.js"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./dist/client/index.js"
+    },
+    "./version": {
+      "types": "./dist/version.d.ts",
+      "import": "./dist/version.js"
+    }
+  }
+}

@@ -47,6 +47,10 @@
         "scripts/**/*.mjs!"
       ]
     },
+    "apps/voice": {
+      "entry": ["src/runtime/bootstrap.ts!", "src/client/index.ts!", "src/version.ts!", "test/**/*.test.{ts,mts,mjs}"],
+      "project": ["src/**/*.{ts,tsx,mts,mjs}!", "test/**/*.{ts,tsx,mts,mjs}"]
+    },
     "apps/felan": {
       "ignoreDependencies": [
         "@felan-ai/ext-codex",
@@ -59,6 +63,7 @@
       "entry": [
         "src/index.ts!",
         "src/daemon-host.ts!",
+        "src/voice-host.ts!",
         "src/providers/runtime.ts!",
         "src/providers/models.ts!",
         "src/providers/host-models.ts!",
@@ -435,6 +440,18 @@
       ]
     },
     "packages/session-protocol": {
+      "entry": [
+        "src/index.ts!",
+        "test/**/*.test.{ts,mts,mjs}",
+        "scripts/*.mjs!"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,mts,mjs}!",
+        "test/**/*.{ts,tsx,mts,mjs}",
+        "scripts/**/*.mjs!"
+      ]
+    },
+    "packages/voice-protocol": {
       "entry": [
         "src/index.ts!",
         "test/**/*.test.{ts,mts,mjs}",

@@ -1,0 +1,157 @@
+import { createConnection } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
+import { clientHello, commandFrame, encodeVoiceFrame, legacyClientHello, legacyFeatures, parseEngineGreeting, parseEngineHello,
+  parseStatusFrame, sharedFeatures, VOICE_FEATURES, type VoiceFeature } from '@felan-ai/voice-protocol';
+import type { VoiceEngineHandle, VoiceStatus } from '../contracts.js';
+import { checkVoiceDirectory, hasErrorCode, isMissingListener, voiceEndpoint, voiceSocketStat } from '../runtime/endpoint.js';
+import { HANDSHAKE_TIMEOUT_MS, receiveVoiceFrames, sendVoiceFrame, VOICE_BUILD } from '../runtime/protocol.js';
+
+export { ensureVoiceApp, voiceLogPath, type EnsureVoiceAppOptions } from './ensure.js';
+export { terminateVoiceApp } from './lifecycle.js';
+export { VOICE_BUILD } from '../version.js';
+export type { VoiceEngineHandle, VoiceCaption, VoiceChoices, VoiceCommand, VoiceKeyAction, VoiceLanguage, VoiceSessionState,
+  VoiceSessionSummary, VoiceSettings, VoiceSettingsUpdate, VoiceStatus, VoiceUpdateDelivery } from '../contracts.js';
+export { PENDING_UPDATES_NOTICE, voiceKeyLabel } from '../contracts.js';
+export { defaultVoiceKey, configuredVoiceKey, resolveVoiceSettings, voiceSettingsFromConfig } from '../runtime/settings.js';
+export { voiceChoices, voiceLanguageLabel } from '../engine/settings.js';
+
+const STALE_SHUTDOWN_MS = 5_000;
+const RETRY_LEGACY = Symbol('legacy voice engine');
+
+interface VoiceConnection {
+  readonly protocol: 1 | 2;
+  readonly version: string | undefined;
+  readonly build: string | undefined;
+  readonly features: readonly VoiceFeature[];
+}
+
+export interface RemoteVoiceEngine extends VoiceEngineHandle, VoiceConnection {
+  /** Settles when the engine goes away without this handle closing it, after a final `off` status. */
+  readonly lost: Promise<void>;
+}
+
+/**
+ * Connects to this user's engine. An idle engine from another build is shut down and reported as absent, so callers
+ * start a current one; an engine from another build that is in a call is kept until the call ends.
+ * Set replaceStale to false for inspection and explicit lifecycle commands.
+ */
+export async function connectVoiceApp(options: { agentDir: string; timeoutMs?: number; replaceStale?: boolean }): Promise<RemoteVoiceEngine | undefined> {
+  let connection = await connectEngine(options);
+  // Engines from builds before protocol 2 need this fallback. The next release deletes it.
+  if (connection === RETRY_LEGACY) connection = await connectEngine(options, true);
+  if (connection === RETRY_LEGACY) throw new Error('Voice control legacy handshake failed.');
+  const engine = connection;
+  if (!engine || options.replaceStale === false || engine.protocol === 2 && engine.build === VOICE_BUILD || engine.status().phase !== 'off') return engine;
+  engine.dispatch({ type: 'shutdown' });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try { await Promise.race([engine.lost, new Promise<void>(resolve => { timer = setTimeout(resolve, STALE_SHUTDOWN_MS); })]); }
+  finally { clearTimeout(timer); }
+  await engine.close();
+  const deadline = performance.now() + STALE_SHUTDOWN_MS;
+  while (await isVoiceAppListening(options.agentDir)) {
+    if (performance.now() >= deadline) throw new Error('A voice engine from another Felan build did not stop.');
+    await delay(50);
+  }
+  return undefined;
+}
+
+export function isVoiceAppListening(agentDir: string): Promise<boolean> {
+  const { path, directory } = voiceEndpoint(agentDir);
+  if (directory && (!checkVoiceDirectory(directory, false) || !voiceSocketStat(path))) return Promise.resolve(false);
+  return new Promise(resolve => {
+    const socket = createConnection(path);
+    socket.setTimeout(1_000, () => { resolve(true); socket.destroy(); });
+    socket.once('connect', () => { resolve(true); socket.destroy(); });
+    socket.once('error', error => resolve(!isMissingListener(error)));
+  });
+}
+
+export class VoiceProtocolMismatchError extends Error {
+  constructor(readonly supported: readonly number[]) {
+    super(`The running Felan Voice speaks protocol ${supported.join(', ') || 'unknown'}. Run felan voice restart.`);
+  }
+}
+
+async function connectEngine(options: { agentDir: string; timeoutMs?: number }, legacy = false): Promise<RemoteVoiceEngine | typeof RETRY_LEGACY | undefined> {
+  const { path, directory } = voiceEndpoint(options.agentDir);
+  if (directory && (!checkVoiceDirectory(directory, false) || !voiceSocketStat(path))) return undefined;
+
+  return new Promise((resolve, reject) => {
+    let connected = false;
+    let greeting: ReturnType<typeof parseEngineGreeting>;
+    let connection: VoiceConnection | undefined;
+    let failure: Error | undefined;
+    let current: VoiceStatus | undefined;
+    let closing = false;
+    let markLost!: () => void;
+    const lost = new Promise<void>(done => { markLost = done; });
+    const listeners = new Set<(status: VoiceStatus) => void>();
+    const publish = (status: VoiceStatus) => {
+      current = status;
+      for (const listener of [...listeners]) {
+        try { listener(status); } catch { /* Observers must not take down the connection. */ }
+      }
+    };
+    const socket = createConnection(path);
+    const timeoutMs = options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS;
+    const timer = setTimeout(() => socket.destroy(new Error(`Voice control handshake timed out after ${timeoutMs} ms.`)), timeoutMs);
+    const disconnected = new Promise<void>(done => socket.once('close', () => {
+      clearTimeout(timer);
+      if (current && !closing) {
+        publish({ ...current, phase: 'off', mode: 'idle', micMuted: true, error: 'The voice engine stopped.' });
+        markLost();
+      }
+      listeners.clear();
+      if (!current) {
+        if (!legacy && greeting && !connection && (!failure || hasErrorCode(failure, 'ECONNRESET'))) resolve(RETRY_LEGACY);
+        else if (!connected && failure && isMissingListener(failure)) resolve(undefined);
+        else reject(failure ?? new Error('Voice control disconnected before the initial status.'));
+      }
+      done();
+    }));
+
+    socket.once('connect', () => { connected = true; });
+    socket.on('error', error => { failure = error; });
+
+    receiveVoiceFrames(socket, frame => {
+      if (!greeting) {
+        greeting = parseEngineGreeting(frame);
+        if (!greeting) throw new Error('Expected voice control greeting.');
+        sendVoiceFrame(socket, encodeVoiceFrame(legacy ? legacyClientHello() : clientHello(VOICE_FEATURES)));
+        if (legacy) connection = { protocol: 1, version: undefined, build: greeting.build, features: legacyFeatures(greeting.build) };
+        return;
+      }
+      if (!connection) {
+        const hello = parseEngineHello(frame);
+        if (!hello) throw new Error('Expected voice control engine hello (protocol 2).');
+        if ('mismatch' in hello) {
+          socket.destroy(new VoiceProtocolMismatchError(hello.supported));
+          return;
+        }
+        connection = { ...hello, features: sharedFeatures(VOICE_FEATURES, hello.features) };
+        return;
+      }
+      const { protocol, version, build, features } = connection;
+      const status = parseStatusFrame(frame, features);
+      if (!status) throw new Error('Invalid voice control status.');
+      if (!current) {
+        current = status;
+        clearTimeout(timer);
+        resolve({
+          lost,
+          protocol, version, build, features,
+          status: () => current!,
+          onStatus(listener) {
+            if (!socket.destroyed) listeners.add(listener);
+            return () => { listeners.delete(listener); };
+          },
+          dispatch(command) {
+            if (!features.includes('window') && (command.type === 'window' || protocol === 1 && command.type === 'key' && command.action === 'cancel')) return;
+            if (!socket.destroyed) sendVoiceFrame(socket, encodeVoiceFrame(commandFrame(command, features)));
+          },
+          close() { closing = true; socket.end(() => socket.destroy()); return disconnected; },
+        });
+      } else publish(status);
+    });
+  });
+}

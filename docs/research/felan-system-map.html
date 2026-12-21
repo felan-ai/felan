@@ -230,7 +230,7 @@
         </a>
         <span class="meta">/ Design proposals / System map and build plan</span>
       </div>
-      <div class="row"><span class="tag">Draft 4 · for review</span><button type="button" id="print">Print / PDF</button></div>
+      <div class="row"><span class="tag">Draft 15 · for review</span><button type="button" id="print">Print / PDF</button></div>
     </div>
   </header>
 
@@ -268,14 +268,14 @@
 
     <main>
       <section id="summary">
-        <p class="meta">Target, current state and build plan · 16 Dec 2026, revised 18 Dec 2026</p>
+        <p class="meta">Target, current state and build plan · 16 Dec 2026, revised 21 Dec 2026</p>
         <h1>Felan system map and build plan</h1>
         <p class="lead">Where sessions run, how every client connects to them, what exists today, and the order in which to build the rest. One page for all the repositories involved.</p>
 
         <div class="keys">
           <div class="card"><b>Sessions run on hosts</b><span>A host is one of your workstations or a team's cloud agent. Each host runs one session daemon.</span></div>
           <div class="card"><b>You work from clients</b><span>TUI, web, desktop, mobile and voice all show the same sessions, wherever they run. A client names the host only when you need to know it.</span></div>
-          <div class="card"><b>Felan connects them</b><span>A client on the same machine as a daemon connects to it locally. From any other machine it connects through Felan.</span></div>
+          <div class="card"><b>Felan connects them</b><span>A client on the same machine as a daemon connects to it locally. From any other machine it reads Felan's copy of the session and sends commands through Felan.</span></div>
         </div>
 
         <div class="callout">
@@ -291,7 +291,7 @@
             <tbody>
               <tr><th><a href="#model">The target</a></th><td>Users, clients, hosts and sessions. How clients connect. What runs on each machine. Where voice runs.</td></tr>
               <tr><th><a href="#today">Today</a></th><td>How much of the target exists in this repository, on the platform, in the Mac app and in the Rust port.</td></tr>
-              <tr><th><a href="#decisions">The plan</a></th><td>The seven decisions already made and the earlier ones that three of them replace, the order of work, the six steps, the open questions, the risks and a check against installs that a customer runs.</td></tr>
+              <tr><th><a href="#decisions">The plan</a></th><td>The nine decisions, the order of work, the five steps and what is left for later, the open questions, the risks and a check against installs that a customer runs.</td></tr>
               <tr><th><a href="#voice-detail">Step 1 in detail</a></th><td>Voice as its own client: layout, start and stop, protocols, versioning, settings, and the five parts to build.</td></tr>
             </tbody>
           </table>
@@ -381,6 +381,10 @@
               <tr><th>Cloud agent</th><td>A host that Felan runs for a team. Each session gets its own sandbox.</td><td>One team</td></tr>
               <tr><th>Session</th><td>One conversation with an agent. It runs on one host and stays there.</td><td>The host's owner</td></tr>
               <tr><th>Client</th><td>An app you use to see and steer sessions. It acts as you.</td><td></td></tr>
+              <tr><th>Client library</th><td>The code inside every client that signs in as you, lists your sessions and connects to the daemon that runs the one you open.</td><td></td></tr>
+              <tr><th>Connector</th><td>The part of a session daemon that links its own host to Felan. Clients on other machines reach the daemon through it. It knows nothing about other hosts.</td><td></td></tr>
+              <tr><th>Forwarding</th><td>The way this plan does not use. Felan would pass session protocol messages between a client on one machine and a daemon on another, as they are sent, and keep none of them. It is listed under <a href="#steps">Later, if needed</a> (D9).</td><td></td></tr>
+              <tr><th>Stored copy</th><td>How a client reaches a session on another machine. The host's connector saves a reduced copy of each shared session in Felan's database, and pairing shares every session by default (D8). A client reads those rows and sends a command as a row that the daemon picks up. The copy can be read while the host is offline. Only you can read the copy of a session from your workstation. Showing it to teammates is not built.</td><td></td></tr>
             </tbody>
           </table>
         </div>
@@ -389,12 +393,12 @@
       <section id="places">
         <p class="meta">THE TARGET · 03</p>
         <h2>How clients connect to hosts</h2>
-        <p class="sublead">A client on the same machine as a daemon connects to it locally. A client on any other machine connects through the Felan cloud service.</p>
+        <p class="sublead">A client on the same machine as a daemon connects to it locally. A client on any other machine goes through the Felan cloud service, which keeps a copy of each session.</p>
 
         <figure>
           <svg class="map" viewBox="0 0 1160 508" role="img" aria-labelledby="f2-title f2-desc">
             <title id="f2-title">Clients, Felan and hosts</title>
-            <desc id="f2-desc">Clients are on the left, Felan is in the middle and hosts are on the right. A workstation appears on both sides. Its clients connect to its own session daemon over a local socket. All other connections pass through Felan.</desc>
+            <desc id="f2-desc">Clients are on the left, Felan is in the middle and hosts are on the right. A workstation appears on both sides. Its clients connect to its own session daemon over a local socket. All other connections pass through Felan. Every arrow runs from a client to a daemon. No arrow runs from one daemon to another.</desc>
             <text class="label start" x="40" y="24">CLIENTS · THE APPS YOU USE</text>
             <text class="label" x="580" y="24">FELAN · THE CLOUD SERVICE</text>
             <text class="label end" x="1120" y="24">HOSTS · MACHINES THAT RUN SESSIONS</text>
@@ -402,19 +406,20 @@
             <rect class="band" x="24" y="40" width="1112" height="136" rx="14"/>
             <text class="label start" x="40" y="62">YOUR WORKSTATION · YOU USE CLIENTS ON IT, AND IT RUNS SESSIONS</text>
 
-            <path class="line g" d="M360 100H800" marker-start="url(#ag)" marker-end="url(#ag)"/>
-            <path class="line b" d="M360 140H410V236H460" marker-start="url(#ab)" marker-end="url(#ab)"/>
-            <path class="line b" d="M700 236H750V140H800" marker-start="url(#ab)" marker-end="url(#ab)"/>
-            <path class="line b" d="M360 284H460" marker-start="url(#ab)" marker-end="url(#ab)"/>
-            <path class="line b" d="M700 284H800" marker-start="url(#ab)" marker-end="url(#ab)"/>
-            <path class="line b" d="M360 368H460" marker-start="url(#ab)" marker-end="url(#ab)"/>
-            <path class="line b" d="M700 368H800" marker-start="url(#ab)" marker-end="url(#ab)"/>
-            <path class="line b" d="M360 452H460" marker-start="url(#ab)" marker-end="url(#ab)"/>
-            <path class="line b" d="M700 452H800" marker-start="url(#ab)" marker-end="url(#ab)"/>
+            <path class="line g" d="M360 100H800" marker-end="url(#ag)"/>
+            <path class="line b" d="M360 140H410V236H460" marker-end="url(#ab)"/>
+            <path class="line b" d="M700 236H750V140H800" marker-end="url(#ab)"/>
+            <path class="line b" d="M360 284H460" marker-end="url(#ab)"/>
+            <path class="line b" d="M700 284H800" marker-end="url(#ab)"/>
+            <path class="line b" d="M360 368H460" marker-end="url(#ab)"/>
+            <path class="line b" d="M700 368H800" marker-end="url(#ab)"/>
+            <path class="line b" d="M360 452H460" marker-end="url(#ab)"/>
+            <path class="line b" d="M700 452H800" marker-end="url(#ab)"/>
 
             <text class="mono tg" x="580" y="90">local connection · same machine</text>
             <text class="sub" x="580" y="120">works offline, needs no account</text>
-            <text class="mono tb start" x="422" y="201">through Felan</text>
+            <text class="mono tb start" x="422" y="201">to other hosts</text>
+            <text class="mono tb start" x="762" y="201">from clients elsewhere</text>
 
             <rect class="node" x="40" y="76" width="320" height="84" rx="12"/>
             <rect class="inner" x="50" y="88" width="92" height="60" rx="8"/>
@@ -433,11 +438,11 @@
             <rect class="inner" x="476" y="264" width="208" height="40" rx="8"/>
             <text class="t" x="580" y="289">Accounts and teams</text>
             <rect class="inner" x="476" y="316" width="208" height="40" rx="8"/>
-            <text class="t" x="580" y="341">List of your hosts</text>
+            <text class="t" x="580" y="341">Your session list</text>
             <rect class="inner" x="476" y="368" width="208" height="40" rx="8"/>
-            <text class="t" x="580" y="393">Message forwarding</text>
+            <text class="t" x="580" y="393">Stored copies of sessions</text>
             <rect class="inner" x="476" y="420" width="208" height="40" rx="8"/>
-            <text class="t" x="580" y="445">Stored shared sessions</text>
+            <text class="t" x="580" y="445">Commands to hosts</text>
 
             <rect class="node" x="40" y="252" width="320" height="64" rx="12"/>
             <text x="200" y="280">Web app</text><text class="sub" x="200" y="298">any browser, on any machine</text>
@@ -457,7 +462,7 @@
             <span><i class="lg"></i>Local connection: client and daemon on the same machine</span>
             <span><i class="lb"></i>Through Felan: client and daemon on different machines</span>
           </div>
-          <figcaption>Figure 2. The workstation appears on both sides because you use clients on it and it runs sessions. Its clients connect to its own daemon locally. They connect to every other host through Felan, and clients on other machines connect to this workstation the same way.</figcaption>
+          <figcaption>Figure 2. The workstation appears on both sides because you use clients on it and it runs sessions. Its clients connect to its own daemon locally. They reach sessions on every other host through Felan, and clients on other machines reach this workstation's sessions the same way. Felan keeps a copy of each session and hands commands to its host. Every arrow starts at a client and points to the daemon it uses. A daemon serves its own sessions and never contacts another host.</figcaption>
         </figure>
 
         <h3>Rules this design follows</h3>
@@ -465,12 +470,14 @@
           <li><b>A session runs on one host.</b> That host's daemon owns the session's state, files, tools and model logins. Nothing else does.</li>
           <li><b>There is one kind of daemon.</b> A workstation and a cloud agent run the same session daemon with different settings. ADR 0025 already decided this.</li>
           <li><b>Clients do not run sessions.</b> A client shows sessions and sends commands. Closing it stops nothing.</li>
-          <li><b>Every client shows the same sessions, and you do not manage hosts.</b> The list is a list of sessions. A client names the host in four cases: you start a session and it could run in more than one place, a session's host is offline, two sessions would otherwise look the same, and the settings page where you pair or remove a machine.</li>
-          <li><b>A client connects to one session at a time, wherever it runs.</b> The TUI opens a session. If the session runs on this machine the TUI uses the local socket. If it runs elsewhere the TUI connects through Felan. You do the same thing in both cases.</li>
-          <li><b>The commands are the same on both kinds of connection.</b> A client talks to the daemon on its own machine over a local socket, and to every other host through Felan. List, read, prompt, steer, answer and cancel behave the same either way.</li>
-          <li><b>Felan forwards messages, and the daemon decides what to allow.</b> Felan knows who you are, which hosts you may use and whether they are online. It forwards commands and events between your clients and those hosts. Each daemon still checks every command, and it accepts a few answers only at the machine itself.</li>
-          <li><b>The daemon opens the connection to Felan.</b> Felan never connects in to a host. Nothing on your workstation listens for connections from the internet.</li>
-          <li><b>Everything works in an install that a customer runs.</b> Each platform part ships in the install and needs no service that Felan runs. The install's admin can turn off voice and remote use of workstations. See <a href="#selfhost">Customer-run installs</a>.</li>
+          <li><b>A daemon knows only its own host.</b> It holds its own sessions. It holds no list of other hosts or of their sessions, and it never connects to another daemon. A client does not go through its local daemon to reach another host. On each machine, the client library is the only part that knows about more than one host.</li>
+          <li><b>Every client shows the same sessions, and you do not manage hosts.</b> The list is a list of sessions. A client names the host in four cases: you start a session and it could run in more than one place, a session's host is offline, two sessions would otherwise look the same, and the settings page where you pair or remove a machine. In the web app, a workstation's sessions show under the team it is paired with (D1).</li>
+          <li><b>A client connects to one session at a time, wherever it runs.</b> The TUI opens a session. If the session runs on this machine the TUI uses the local socket. If it runs elsewhere the TUI reads Felan's copy of it and sends commands through Felan. You do the same thing in both cases.</li>
+          <li><b>One protocol on every wire.</b> A session's data has one shape: change objects ordered by revision. A client gets the state so far and then follows the changes. That is the same over the local socket and from Felan's stored copy. App code makes the same calls to the client library in both cases, and the library picks the wire. The local socket takes every command. The stored copy takes ten of them, and none while the host is offline.</li>
+          <li><b>Pairing shares every session by default.</b> Once a workstation is paired, each session on it has a stored copy on Felan that only you can read. Your other devices use that copy, and it stays readable while the workstation is off. You can turn sharing off for one session or for the machine (D8).</li>
+          <li><b>Felan keeps the copy and hands on commands, and the daemon decides what to allow.</b> Felan knows who you are, which sessions you may read and which hosts are online. It stores each session's copy, tells your clients when it changes, and hands a command to the host after checking it. Each daemon still checks every command, and it accepts a few answers only at the machine itself. Felan does not pass live traffic between a client and a daemon (D9).</li>
+          <li><b>The daemon opens the connection to Felan.</b> Felan never connects in to a host. Nothing on your workstation listens for connections from the internet. The part of the daemon that opens it is the connector. It lets Felan reach this daemon, and it carries this host's sessions only.</li>
+          <li><b>Everything works in an install that a customer runs.</b> Each platform part ships in the install and needs no service that Felan runs. The install's admin can turn off voice, set the sharing default for all workstations, and refuse commands to them from other devices. See <a href="#selfhost">Customer-run installs</a>.</li>
         </ol>
       </section>
 
@@ -482,7 +489,7 @@
         <figure>
           <svg class="map" viewBox="0 0 1160 622" role="img" aria-labelledby="f3-title f3-desc">
             <title id="f3-title">Components on a workstation, a phone or browser, and a cloud agent</title>
-            <desc id="f3-desc">A workstation runs clients and a session daemon. A phone or browser runs only clients. A cloud agent runs only a session daemon. Client libraries and connectors both connect to Felan. On a workstation the client library also connects locally to the session daemon.</desc>
+            <desc id="f3-desc">A workstation runs clients and a session daemon. A phone or browser runs only clients. A cloud agent runs only a session daemon. The client library in each client connects through Felan to hosts on other machines. The connector is part of each session daemon, and clients on other machines reach that daemon through it. On a workstation the client library also connects locally to the session daemon. No line joins two daemons.</desc>
             <text class="label" x="266" y="22">WORKSTATION</text>
             <text class="sub" x="266" y="42">you use clients here, and it runs sessions</text>
             <text class="label" x="612" y="22">PHONE OR BROWSER</text>
@@ -503,14 +510,16 @@
             <rect class="empty" x="454" y="400" width="316" height="206" rx="12"/>
             <rect class="node" x="800" y="400" width="316" height="206" rx="12"/>
 
-            <path class="line b" d="M266 240V294" marker-start="url(#ab)" marker-end="url(#ab)"/>
-            <path class="line b" d="M612 240V294" marker-start="url(#ab)" marker-end="url(#ab)"/>
-            <path class="line b" d="M364 358V414" marker-start="url(#ab)" marker-end="url(#ab)"/>
-            <path class="line b" d="M1056 358V414" marker-start="url(#ab)" marker-end="url(#ab)"/>
-            <path class="line g" d="M122 216H84V440H122" marker-start="url(#ag)" marker-end="url(#ag)"/>
+            <path class="line b" d="M266 240V294" marker-end="url(#ab)"/>
+            <path class="line b" d="M612 240V294" marker-end="url(#ab)"/>
+            <path class="line b" d="M350 358V414" marker-end="url(#ab)"/>
+            <path class="line b" d="M1042 358V414" marker-end="url(#ab)"/>
+            <path class="line g" d="M122 216H84V440H122" marker-end="url(#ag)"/>
             <text class="mono tg start" x="12" y="276">local</text>
-            <text class="mono tb start" x="278" y="278">through Felan</text>
-            <text class="mono tb start" x="624" y="278">through Felan</text>
+            <text class="mono tb start" x="278" y="278">to other hosts</text>
+            <text class="mono tb start" x="624" y="278">to every host</text>
+            <text class="mono tb start" x="362" y="384">from clients elsewhere</text>
+            <text class="mono tb end" x="1030" y="384">from clients</text>
 
             <rect class="inner" x="122" y="72" width="137" height="46" rx="8"/>
             <text x="190.5" y="100">TUI</text>
@@ -537,16 +546,16 @@
             <rect class="inner" x="120" y="306" width="236" height="40" rx="8"/>
             <text class="t" x="238" y="331">Accounts and teams</text>
             <rect class="inner" x="368" y="306" width="236" height="40" rx="8"/>
-            <text class="t" x="486" y="331">List of your hosts</text>
+            <text class="t" x="486" y="331">Your session list</text>
             <rect class="inner" x="616" y="306" width="236" height="40" rx="8"/>
-            <text class="t" x="734" y="331">Message forwarding</text>
+            <text class="t" x="734" y="331">Stored copies of sessions</text>
             <rect class="inner" x="864" y="306" width="236" height="40" rx="8"/>
-            <text class="t" x="982" y="331">Stored shared sessions</text>
+            <text class="t" x="982" y="331">Commands to hosts</text>
 
-            <rect class="blk" x="122" y="414" width="184" height="52" rx="8"/>
-            <text x="214" y="436">Session daemon</text><text class="sub" x="214" y="453">owns the sessions</text>
-            <rect class="inner" x="318" y="414" width="92" height="52" rx="8"/>
-            <text class="t" x="364" y="436">Connector</text><text class="sub" x="364" y="453">to Felan</text>
+            <rect class="blk" x="122" y="414" width="288" height="52" rx="8"/>
+            <text x="208" y="436">Session daemon</text><text class="sub" x="208" y="453">owns this host's sessions</text>
+            <rect class="inner" x="298" y="421" width="104" height="38" rx="6"/>
+            <text class="t" x="350" y="437">Connector</text><text class="sub" x="350" y="452">link to Felan</text>
             <rect class="inner" x="122" y="478" width="137" height="52" rx="8"/>
             <text class="t" x="190.5" y="500">Agent runtime</text><text class="sub" x="190.5" y="517">agent + extensions</text>
             <rect class="inner" x="273" y="478" width="137" height="52" rx="8"/>
@@ -558,10 +567,10 @@
             <text class="sub" x="612" y="510">a phone or browser has no daemon,</text>
             <text class="sub" x="612" y="527">so it runs no sessions</text>
 
-            <rect class="blk" x="814" y="414" width="184" height="52" rx="8"/>
-            <text x="906" y="436">Session daemon</text><text class="sub" x="906" y="453">owns the sessions</text>
-            <rect class="inner" x="1010" y="414" width="92" height="52" rx="8"/>
-            <text class="t" x="1056" y="436">Connector</text><text class="sub" x="1056" y="453">to Felan</text>
+            <rect class="blk" x="814" y="414" width="288" height="52" rx="8"/>
+            <text x="900" y="436">Session daemon</text><text class="sub" x="900" y="453">owns this host's sessions</text>
+            <rect class="inner" x="990" y="421" width="104" height="38" rx="6"/>
+            <text class="t" x="1042" y="437">Connector</text><text class="sub" x="1042" y="452">link to Felan</text>
             <rect class="inner" x="814" y="478" width="137" height="52" rx="8"/>
             <text class="t" x="882.5" y="500">Agent runtime</text><text class="sub" x="882.5" y="517">agent + extensions</text>
             <rect class="inner" x="965" y="478" width="137" height="52" rx="8"/>
@@ -573,9 +582,25 @@
             <span><i class="lg"></i>Local connection, same machine</span>
             <span><i class="lb"></i>Through Felan</span>
           </div>
-          <figcaption>Figure 3. A workstation runs clients and a daemon, so its clients connect both locally and through Felan. A phone or browser runs only clients. A cloud agent runs only a daemon. Voice is highlighted because it always runs with the clients. A dashed box is an empty slot, not a component.</figcaption>
+          <figcaption>Figure 3. A workstation runs clients and a daemon, so its clients connect both locally and through Felan. A phone or browser runs only clients. A cloud agent runs only a daemon. Voice is highlighted because it always runs with the clients. A dashed box is an empty slot, not a component. Every arrow starts at a client and points to the daemon it uses. The connector is drawn inside the session daemon because it is part of it.</figcaption>
         </figure>
 
+        <h3>Who knows about other hosts</h3>
+        <p>Two parts on a workstation connect to Felan, and they do opposite jobs. The client library is how a client reaches hosts on other machines. The connector is how clients on other machines reach this daemon. The connector is part of the daemon because Felan never connects in to a host, so the daemon has to open that connection itself.</p>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:22%"><col style="width:40%"><col style="width:38%"></colgroup>
+            <thead><tr><th>Part</th><th>Knows</th><th>Does not know</th></tr></thead>
+            <tbody>
+              <tr><th>Session daemon, with its connector</th><td>Its own sessions, its own host identity and the Felan address it is paired with.</td><td>Other hosts, other daemons and the sessions that run on them. It never asks Felan for any of these.</td></tr>
+              <tr><th>Client library</th><td>Your sign-in, your sessions on every host, and the way to each one: the local socket on this machine, Felan for every other host.</td><td>How a session runs. It shows sessions and owns none.</td></tr>
+              <tr><th>Felan</th><td>Who you are, which sessions you may read, which hosts are online, and a stored copy of every shared session.</td><td>The content of a session you turned sharing off for (Q3).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Today's code already works this way. The connector makes six platform calls. It registers its own host and reports that it is alive, publishes its own session events and tasks, and claims and completes the commands queued for it (<code>apps/daemon/src/remote/platform.ts</code>). It listens on the channel of its own host and sends live text on the channels of its own sessions. No call lists hosts or reads another host's sessions. This plan adds nothing to the connector except the new sharing default (D8).</p>
+
+        <h3>Where each component runs</h3>
         <div class="tablewrap">
           <table>
             <colgroup><col style="width:20%"><col style="width:20%"><col style="width:34%"><col style="width:26%"></colgroup>
@@ -584,15 +609,15 @@
               <tr><th>Session daemon</th><td>Every host</td><td><code>apps/daemon</code></td><td><span class="st ok">Built</span></td></tr>
               <tr><th>Agent runtime</th><td>Every host, inside the daemon</td><td><code>packages/agent-core</code>, <code>packages/ext-*</code></td><td><span class="st ok">Built</span></td></tr>
               <tr><th>Model logins and host settings</th><td>Every host</td><td><code>apps/felan/src/providers</code> on a workstation. The cloud supplies its own provider package.</td><td><span class="st ok">Built</span></td></tr>
-              <tr><th>Connector</th><td>Every host, inside the daemon</td><td><code>apps/daemon/src/remote</code></td><td><span class="st part">Partly</span> Shared sessions only</td></tr>
+              <tr><th>Connector</th><td>Every host. It is part of the daemon and serves that host only.</td><td><code>apps/daemon/src/remote</code></td><td><span class="st ok">Built</span> Shares on request today. D8 makes every session the default.</td></tr>
               <tr><th>Voice call setup</th><td>A host that holds a login</td><td><code>host.voice.*</code> in <code>apps/felan/src/providers/host-voice.ts</code></td><td><span class="st ok">Built</span> On workstations</td></tr>
-              <tr><th>Client library</th><td>Every client</td><td><code>apps/felan/src/client</code></td><td><span class="st part">Partly</span> Local connections only, not a shared package</td></tr>
+              <tr><th>Client library</th><td>Every client. It is the only part that connects to other hosts.</td><td><code>apps/felan/src/client</code></td><td><span class="st part">Partly</span> Local connections only, not a shared package</td></tr>
               <tr><th>TUI, ACP, headless</th><td>Workstation</td><td><code>apps/felan</code></td><td><span class="st ok">Built</span></td></tr>
               <tr><th>Voice</th><td>Any device with a mic</td><td><code>apps/felan/src/voice</code>, <code>packages/voice</code></td><td><span class="st part">Partly</span> Workstation, local sessions only</td></tr>
               <tr><th>Desktop app</th><td>Workstation</td><td>The <code>felan-mac</code> repository: a macOS menu bar app with its own Swift code for the daemon socket and the voice control socket. A panel for Omarchy on Linux is in another repository, which was not read for this page.</td><td><span class="st part">Partly</span> Local sessions and voice. No sessions from other hosts.</td></tr>
               <tr><th>Web app</th><td>Browser</td><td>Felan platform, in another repository</td><td><span class="st ok">Built</span> One team at a time</td></tr>
-              <tr><th>Mobile app</th><td>Phone</td><td>The web app, installed on the phone. The platform has an active design for its phone layout and already sends push notifications.</td><td><span class="st part">Partly</span> No voice, shared sessions only</td></tr>
-              <tr><th>Accounts, host list, message forwarding, stored shared sessions</th><td>Felan</td><td>Felan platform, in another repository</td><td><span class="st part">Partly</span> See <a href="#today">What exists today</a></td></tr>
+              <tr><th>Mobile app</th><td>Phone</td><td>The web app, installed on the phone. The platform has an active design for its phone layout and already sends push notifications.</td><td><span class="st part">Partly</span> No voice</td></tr>
+              <tr><th>Accounts, session list, stored copies, commands</th><td>Felan</td><td>Felan platform, in another repository</td><td><span class="st part">Partly</span> See <a href="#today">What exists today</a></td></tr>
             </tbody>
           </table>
         </div>
@@ -601,7 +626,7 @@
       <section id="connections">
         <p class="meta">THE TARGET · 05</p>
         <h2>The six kinds of connection</h2>
-        <p class="sublead">The first two carry the same commands. One is local and the other goes through Felan.</p>
+        <p class="sublead">The first two carry the same data. One is local. The other goes through Felan, which keeps a copy of the session.</p>
 
         <div class="tablewrap">
           <table>
@@ -609,14 +634,75 @@
             <thead><tr><th>Connection</th><th>Between</th><th>Carries</th><th>Today</th></tr></thead>
             <tbody>
               <tr><th>Session protocol, local</th><td>A client and the daemon on the same machine</td><td>Every session command and event</td><td><span class="st ok">Built</span> Unix socket or named pipe, <code>packages/session-protocol</code></td></tr>
-              <tr><th>Session protocol, through Felan</th><td>A client and a host on another machine</td><td>The same commands and events</td><td><span class="st none">Not built</span> The web reads stored rows instead</td></tr>
-              <tr><th>Daemon to Felan</th><td>A host's connector and Felan</td><td>Pairing, online status, forwarded commands and events, stored shared sessions</td><td><span class="st part">Partly</span> Stored shared sessions and queued commands</td></tr>
-              <tr><th>Felan API</th><td>A client and Felan</td><td>Sign-in, your teams, your host list, team settings</td><td><span class="st part">Partly</span> REST per team, no list of all your hosts</td></tr>
+              <tr><th>Stored copy and commands</th><td>A client and Felan, for a session on another machine</td><td>The same change objects, read from stored rows. A notification when a row arrives, live text, and ten commands.</td><td><span class="st part">Partly</span> Built for the web app. The TUI, voice and the Mac app cannot use it yet.</td></tr>
+              <tr><th>Daemon to Felan</th><td>A host's connector and Felan</td><td>For this host only: pairing, online status, the changes and live text of its shared sessions, and the commands Felan hands it</td><td><span class="st ok">Built</span> Shares on request today. D8 changes the default.</td></tr>
+              <tr><th>Felan API</th><td>A client and Felan</td><td>Sign-in, your teams, your session list, team settings</td><td><span class="st part">Partly</span> REST per team with team keys, sign-in from a browser only</td></tr>
               <tr><th>Voice audio</th><td>The device and the model provider</td><td>Microphone and speaker audio over WebRTC</td><td><span class="st ok">Built</span></td></tr>
               <tr><th>Voice control</th><td>Voice and its front ends on the same device</td><td>Start, stop, status and captions for the TUI panel or a menu bar</td><td><span class="st ok">Built</span> Inside <code>@felan-ai/felan</code></td></tr>
             </tbody>
           </table>
         </div>
+
+        <h3>One protocol, two wires</h3>
+        <p>The stored copy and the live stream already carry the same data. A live event is <code>{ session, rev, change }</code>. A stored row is <code>{ session, seq, rev, change }</code> with the same <code>change</code> object (<code>packages/session-protocol/src/events.ts</code>, <code>publication.ts</code>). The client's state logic already orders events by <code>rev</code> (<code>apps/felan/src/client/reducer.ts:100</code>). What differs is policy: which change types are stored, and how much content each one keeps.</p>
+        <p>So a client does not need two implementations to read a session. It needs one state logic and a source for each wire. Local sessions are the first case of this and need no change. Over the local socket a client already gets the state so far from <code>attach</code> and <code>session.history</code>, and then follows live changes by <code>rev</code>.</p>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:18%"><col style="width:20%"><col style="width:22%"><col style="width:20%"><col style="width:20%"></colgroup>
+            <thead><tr><th>Where the session is</th><th>Wire</th><th>State so far</th><th>Live changes</th><th>Commands</th></tr></thead>
+            <tbody>
+              <tr><th>This machine</th><td>Local socket. Built.</td><td>The daemon's snapshot and history pages.</td><td>Yes.</td><td>All.</td></tr>
+              <tr><th>Another machine</th><td>Felan's stored rows. Built for the web app.</td><td>The stored copy, replayed in order.</td><td>A notification for each new row, and live text, while the host is online.</td><td>Ten while the host is online. None while it is offline.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>The client library reads the stored copy and then follows the notifications. If the host is offline the copy stays readable, nothing new arrives, and commands are refused. Q11 asks where the stored reader lives.</p>
+        <p class="note">The stored copy is the same history written as changes. On a first share, the connector turns each history page into <code>message.completed</code> changes and keeps the daemon's <code>rev</code> on every row (<code>apps/daemon/src/remote/connector.ts:715</code>, <code>content.ts:131</code>).</p>
+
+        <h3>What forwarding would add</h3>
+        <p>This plan uses the stored copy for every client on another machine (D9). Forwarding is the alternative it sets aside. Felan would pass live session protocol messages between a client and a daemon and keep none of them. The table shows what each one gives, so the choice can be made again later.</p>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:18%"><col style="width:42%"><col style="width:40%"></colgroup>
+            <thead><tr><th></th><th>Stored copy</th><th>Forwarding</th></tr></thead>
+            <tbody>
+              <tr><th>Exists</th><td>Today. The web app uses it.</td><td>No. Not planned (D9).</td></tr>
+              <tr><th>New infrastructure</th><td>None.</td><td>A service that holds long-lived connections. The platform runs none today.</td></tr>
+              <tr><th>Sessions it reaches</th><td>Every cloud session, and every session on a paired workstation unless you turned sharing off for it (D8).</td><td>Every session on the host.</td></tr>
+              <tr><th>What Felan keeps</th><td>A reduced copy of the session.</td><td>Nothing.</td></tr>
+              <tr><th>While the host is offline</th><td>You can read the copy. A command is not run, and it expires.</td><td>Nothing works.</td></tr>
+              <tr><th>Content</th><td>Tool output is cut at 4,096 characters. Images are left out. Forks and branches are not represented. A change over 1 MiB is skipped.</td><td>What a local client gets. That is capped too: tool output at 64 KiB, with a <code>truncated</code> flag. Images are inline.</td></tr>
+              <tr><th>Live text</th><td>Best effort. Text sent during a disconnect is lost and not replayed. The finished message arrives as a stored row.</td><td>The daemon sends the current state when a client attaches.</td></tr>
+              <tr><th>Commands</th><td>Ten: create, prompt, steer, follow up, cancel, answer, set model, set thinking, invoke a command and compact.</td><td>Every session command, except the few that stay at the machine.</td></tr>
+              <tr><th>Who checks a command</th><td>The platform checks and records it, then the daemon checks it.</td><td>The daemon. The platform does not see it.</td></tr>
+              <tr><th>Event format</th><td>The session protocol's change objects, one per row, with a sequence number. 10 of the 18 change types are stored.</td><td>The same change objects. All 18 types.</td></tr>
+              <tr><th>Client code</th><td>A stored reader that feeds the client's existing state logic, and a way to send the ten commands.</td><td>The session protocol client that local connections already use.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>The stored copy is the only way to read a session while its host is offline. It is enough for a phone screen and for voice, which need to list, read, prompt, steer and answer. A TUI on another machine gets the reduced content and the ten commands. Forwarding would give it everything a local client has, and it would reach a session that is not stored on Felan. Neither is needed now. Both are listed under <a href="#steps">Later, if needed</a>.</p>
+        <p class="note">Sources: <code>docs/shared-session-daemon/remote-connector.md</code> for the content limits and live text, and <code>apps/daemon/src/remote/connector.ts:30</code> for the ten operations. The connector document still lists six of them.</p>
+
+        <h3>How Codex does it</h3>
+        <p>Codex uses one data shape for every source, as Felan does. It makes the opposite choice on the wire. Its source was read at commit <code>e783d554bf</code> of 13 Dec 2026.</p>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:22%"><col style="width:42%"><col style="width:36%"></colgroup>
+            <thead><tr><th></th><th>Codex</th><th>Felan</th></tr></thead>
+            <tbody>
+              <tr><th>One shape for live and saved data</th><td>Yes. Live notifications and saved history both use <code>ThreadItemPayload</code>.</td><td>Yes. Both use the session protocol's change objects.</td></tr>
+              <tr><th>Clients get all the data</th><td>No. Live command output is capped at 1 MiB, saved history at 64 KiB, and the catch-up after a reconnect at 20,000 characters.</td><td>No. Live tool output is capped at 64 KiB, and the stored copy at 4,096 characters.</td></tr>
+              <tr><th>Large content on request</th><td>Yes. A history request can leave out outputs and images, and the client fetches one later by item ID (<code>deferOutput</code>, <code>deferImages</code>, <code>thread/items/read</code>).</td><td>No. A client cannot ask for the part that was cut.</td></tr>
+              <tr><th>History in pages</th><td>25 turns or items by default, 100 at most.</td><td>Up to 256 entries and 12 MiB per page.</td></tr>
+              <tr><th>A client on another machine</th><td>The workstation connects out to a relay at OpenAI. The same protocol travels inside an envelope with sequence numbers and acknowledgements. A message over 150 KiB is split. Unacknowledged messages are sent again after a reconnect.</td><td>It reads the stored copy and sends commands through the platform. There is no relay (D9).</td></tr>
+              <tr><th>Sessions that run in the vendor's cloud</th><td>A separate service. An adapter in the client turns its events into the same notifications, so the screens are shared.</td><td>The cloud agent runs the same daemon, so the events are already the same.</td></tr>
+              <tr><th>A copy of workstation sessions in the cloud</th><td>None in the open source tree. OpenAI's documentation says the host has to be awake and online, and that remote access stops until it is.</td><td>Yes. Every session on a paired workstation, by default (D8).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Codex relays live traffic and keeps no copy, so its phone app stops when the host sleeps. This plan keeps a copy and has no relay, so a phone can read a session while the workstation is off and gets a reduced view of it. One thing is still worth taking from Codex: small events with large content fetched on request. Felan lacks that. With it, a client that needs the full output of one tool call would ask the host for it, and the stored copy could stay small.</p>
+        <p class="note">Codex sources: <code>codex-rs/app-server-protocol/src/protocol/v2/item.rs</code> and <code>thread.rs</code>, <code>live_thread_projection.rs:20</code>, <code>codex-rs/rollout/src/policy.rs:25</code>, <code>codex-rs/app-server-transport/src/transport/remote_control/</code>, <code>codex-rs/app-server-client/src/cloud_backend/events.rs</code> and <code>codex-rs/app-server/README.md</code>. The phone and desktop apps are not open source, so the client end of the relay was not read. OpenAI's announcement says the relay keeps active session state in step across your signed-in devices, and its help centre describes a setting called local work sync. Neither was found in the source tree.</p>
+        <p class="note">No connection runs between two daemons. A client on another machine talks to Felan only. Felan reaches a daemon over that daemon's own "Daemon to Felan" link.</p>
         <p class="note">Voice control stays on one device. It lets several front ends, such as the TUI panel and a menu bar, show and steer the one voice client that runs there. Step 1 gives it its own package, the voice protocol.</p>
       </section>
 
@@ -673,7 +759,7 @@
               <tr><th>A mic and a speaker</th><td>The device</td><td>The same</td></tr>
               <tr><th>The speech engine</th><td>The voice client itself</td><td>The same engine, built for that platform (D4)</td></tr>
               <tr><th>Your sessions</th><td>The client library, locally and through Felan</td><td>The client library, through Felan</td></tr>
-              <tr><th>A login to open the call</th><td>The session daemon on this workstation</td><td>Felan, or one of your workstations through Felan (D5)</td></tr>
+              <tr><th>A login to open the call</th><td>The session daemon on this workstation</td><td>Felan (D5)</td></tr>
             </tbody>
           </table>
         </div>
@@ -682,13 +768,13 @@
         <p>The hotkey and the spoken conversation should outlive any one terminal window. That is the only reason voice runs in the background on a workstation. It is a packaging choice, and it does not make voice a server. On a phone, voice is part of the mobile app. On a Mac, the desktop app can hold it later (D6).</p>
 
         <h3>Felan does not need a voice server</h3>
-        <p>Every client can connect to every host, so the speech engine runs inside each client. Felan runs no speech engine. The only voice work on Felan is call setup for devices away from your desk (D5).</p>
+        <p>Every client can reach every session, so the speech engine runs inside each client. Felan runs no speech engine. The only voice work on Felan is call setup for devices away from your desk (D5).</p>
       </section>
 
       <section id="today">
         <p class="meta">TODAY · 07</p>
         <h2>What exists today</h2>
-        <p class="sublead">The daemon and local connections exist. Connecting through Felan exists in a different form, and only the web app uses it.</p>
+        <p class="sublead">The daemon and local connections exist. The stored copy and commands through Felan exist too, and only the web app uses them.</p>
         <h3>Compared with the target</h3>
         <div class="tablewrap">
           <table>
@@ -697,11 +783,11 @@
             <tbody>
               <tr><th>One daemon per host</th><td>Built on workstations. The same daemon also runs headless as a team host with a team API key.</td><td>None for the daemon. A cloud agent has one virtual machine per team that runs the daemon, and one per root session where that session's tools run. The team machine pauses after 15 minutes without activity, and a submitted command starts it again.</td></tr>
               <tr><th>Local connection</th><td>Built. TUI, ACP, headless, voice and the status bar use it.</td><td>None.</td></tr>
-              <tr><th>Connecting through Felan</th><td>The connector uploads shared sessions as stored rows and claims queued commands. Live text is best effort with no replay.</td><td>It is a different API from the session protocol. The repository holds a sketch in which Felan forwards session protocol messages. Nobody adopted or built it.</td></tr>
-              <tr><th>Using your own workstation from another device</th><td>Only sessions you share with <code>/remote on</code> or <code>/remote share all</code> reach Felan.</td><td>The target lets the owner use every session without Felan storing it (D2).</td></tr>
-              <tr><th>One list of sessions</th><td>Pairing binds a machine to a team, a user and an installation. The web composer picks "cloud or machine" for a new session. The dashboard and the REST API show one team at a time.</td><td>No single list of sessions across your workstations and teams (D1).</td></tr>
-              <tr><th>Workstation clients using other hosts</th><td>Not built. <code>localConnector</code> is the only transport in <code>apps/felan/src/client/transport.ts</code>.</td><td>The client library needs a second way to connect, through Felan (D3).</td></tr>
-              <tr><th>Mobile</th><td>The web app can be installed on a phone and sends push notifications.</td><td>Voice, and sessions you have not shared.</td></tr>
+              <tr><th>Stored copy and commands</th><td>The connector uploads shared sessions as stored rows and claims queued commands. Live text is best effort with no replay. The rows carry the session protocol's change objects.</td><td>Only the web app can read the rows and send commands. The TUI, voice and the Mac app have no code for either (step 3).</td></tr>
+              <tr><th>Sharing</th><td>Off until you turn it on. Only sessions you share with <code>/remote on</code> or <code>/remote share all</code> reach Felan.</td><td>On for every session from the moment you pair (D8, step 2).</td></tr>
+              <tr><th>One list of sessions</th><td>Pairing binds a machine to a team, a user and an installation. The web composer picks "cloud or machine" for a new session. The dashboard and the REST API show one team at a time.</td><td>The web app lists sessions per team, and that stays (D1). The TUI, voice and the Mac app have no list of sessions from other hosts (step 2).</td></tr>
+              <tr><th>Workstation clients using other hosts</th><td>Not built. <code>localConnector</code> is the only transport in <code>apps/felan/src/client/transport.ts</code>.</td><td>The client library needs a second source, the stored copy, and a way to send commands through the platform (D9, step 3).</td></tr>
+              <tr><th>Mobile</th><td>The web app can be installed on a phone and sends push notifications.</td><td>Voice (step 4).</td></tr>
               <tr><th>Voice</th><td>Runs on a workstation inside <code>@felan-ai/felan</code> and sees that machine's sessions.</td><td>Its own package, sessions from other hosts, and later other devices.</td></tr>
             </tbody>
           </table>
@@ -714,17 +800,17 @@
             <thead><tr><th>Finding</th><th>What it means for the plan</th></tr></thead>
             <tbody>
               <tr><td>The cloud agent starts this repository's daemon with <code>runDaemonProcess</code>, as one team host per team.</td><td>There is one daemon to change. Cloud agents get new daemon features when the platform updates its pinned version.</td></tr>
-              <tr><td>Every cloud session is created through the platform, and the connector always stores sessions created that way (<code>apps/daemon/src/remote/sharing.ts:14</code>). The platform's checks on team roles and model permissions, and its audit log, run on that stored command path.</td><td>Clients can already read every cloud session from stored rows. Forwarding adds less for cloud agents than for workstations, and it would bypass those checks (Q8).</td></tr>
-              <tr><td>Voice call setup accepts one provider, a ChatGPT login, and calls it from the workstation's daemon (<code>apps/felan/src/providers/host-voice.ts</code>). The provider's public API documents the same exchange with an API key. No Felan code uses it.</td><td>D5 needs a second provider path before the platform can set up a call. Try it before step 5 depends on it.</td></tr>
-              <tr><td>The client's state logic imports only the session protocol (<code>apps/felan/src/client/reducer.ts</code>). Session IDs are random UUIDs (<code>apps/daemon/src/daemon/executions.ts:148</code>).</td><td>The state logic can move to a browser package unchanged. A session needs its host for routing, not to be unique.</td></tr>
-              <tr><td>In the daemon, message handling takes no socket. Only the connection object holds one, and the fan-out writes to an interface (<code>apps/daemon/src/daemon/server.ts</code>, <code>fanout.ts</code>).</td><td>Accepting a client that is not on a local socket is a contained change.</td></tr>
-              <tr><td>The connector only uploads rows and claims queued commands (<code>apps/daemon/src/remote</code>). Nothing carries protocol messages in both directions.</td><td>Forwarding is a new connection, built next to the existing upload path.</td></tr>
-              <tr><td>The platform's web hosting ends each request after a short time. The platform runs no service that holds long-lived connections.</td><td>Forwarding needs a new place to run. This is the main new piece of infrastructure (Q1).</td></tr>
-              <tr><td>On the platform, a workstation record requires a team. Its sessions are already readable by the owner only.</td><td>D1 is a data migration. The access rule for D2 already exists.</td></tr>
+              <tr><td>A stored row carries the same change object as a live event, with the daemon's revision (<code>packages/session-protocol/src/events.ts</code>, <code>publication.ts</code>). The client's state logic orders events by that revision (<code>apps/felan/src/client/reducer.ts:100</code>).</td><td>One state logic can read the local socket and the stored copy. The stored reader is a second source for it, not a second client (Q11).</td></tr>
+              <tr><td>The machine's sharing default is <code>on-request</code>, and every install has it saved (<code>apps/daemon/src/remote/state.ts:53</code>). Changing it to <code>all</code> uploads the history of every session the daemon knows (<code>apps/daemon/src/remote/connector.ts:414</code>).</td><td>D8 is a small change in the daemon, made when pairing completes. A machine that is already paired keeps its setting. The first upload needs a rate limit (Q13).</td></tr>
+              <tr><td>Every cloud session is created through the platform, and the connector always stores sessions created that way (<code>apps/daemon/src/remote/sharing.ts:14</code>). The platform's checks on team roles and model permissions, and its audit log, run on that stored command path.</td><td>Clients can already read every cloud session from stored rows, and every command passes those checks. D9 keeps it that way for all clients and all hosts.</td></tr>
+              <tr><td>Live text travels on a private channel in chunks of at most 32 KiB. It is not stored and not replayed (<code>docs/shared-session-daemon/remote-connector.md</code>).</td><td>A client on another machine sees text as it is written, with gaps after a disconnect. The finished message always arrives as a stored row.</td></tr>
+              <tr><td>Voice call setup accepts one provider, a ChatGPT login, and calls it from the workstation's daemon (<code>apps/felan/src/providers/host-voice.ts</code>). The provider's public API documents the same exchange with an API key. No Felan code uses it.</td><td>D5 needs a second provider path before the platform can set up a call. Try it before step 4 depends on it.</td></tr>
+              <tr><td>The client's state logic imports only the session protocol (<code>apps/felan/src/client/reducer.ts</code>). Session IDs are random UUIDs (<code>apps/daemon/src/daemon/executions.ts:148</code>).</td><td>The state logic can move to a browser package unchanged. A session needs its host for display, not to be unique.</td></tr>
+              <tr><td><code>SessionClient</code> (734 lines) mixes the state logic with starting and talking to a local daemon.</td><td>Step 3 splits it, so the state logic can be shared with the stored reader.</td></tr>
               <tr><td>Only browsers can sign in as a user. The REST API accepts team keys and leaves out sessions on personal machines.</td><td>The TUI, voice and a desktop app need a way to act as the user before they can show sessions from other hosts (Q2).</td></tr>
+              <tr><td>On the platform, a workstation record requires a team. Its sessions are already readable by the owner only.</td><td>The plan changes neither (D1).</td></tr>
               <tr><td>The web app is installable on a phone and already sends push notifications. It has no voice or WebRTC code.</td><td>Mobile can start as the web app. Voice on a phone is new work in the web app.</td></tr>
-              <tr><td>The session protocol is additive within version 1 (ADR 0046). A client and a daemon from different releases can attach.</td><td>Remote clients on other releases need tests, not a redesign.</td></tr>
-              <tr><td>The protocol has no host identifier. <code>SessionClient</code> (734 lines) mixes protocol logic with starting a local daemon.</td><td>Step 3 adds a host identity to the hello reply and splits the client before it can be shared.</td></tr>
+              <tr><td>The platform's web hosting ends each request after a short time, and the platform runs no service that holds long-lived connections. In the daemon, message handling takes no socket (<code>apps/daemon/src/daemon/server.ts</code>, <code>fanout.ts</code>).</td><td>Forwarding would need a new place to run on the platform and a contained change in the daemon. D9 avoids both.</td></tr>
             </tbody>
           </table>
         </div>
@@ -736,9 +822,9 @@
             <colgroup><col style="width:18%"><col style="width:44%"><col style="width:38%"></colgroup>
             <thead><tr><th>Where</th><th>What it is today</th><th>What it means for the plan</th></tr></thead>
             <tbody>
-              <tr><th>Mac app<br><code>felan-mac</code></th><td>A macOS menu bar app in Swift, first committed on 15 Dec 2026. It lists local sessions and controls voice. It has its own code for the daemon's local socket and for voice control protocol 1. It starts voice with <code>felan voice --background</code>, and it reports focus for as long as it is connected, so the talk key works in every app while it runs.</td><td>The desktop client exists, so step 6 is smaller than first written. Step 1 changes the voice handshake and the start command, and both would break this app unless they stay compatible. It is the second maintained implementation of both protocols, next to TypeScript. The Rust port is a third, and it is frozen (D7).</td></tr>
+              <tr><th>Mac app<br><code>felan-mac</code></th><td>A macOS menu bar app in Swift, first committed on 15 Dec 2026. It lists local sessions and controls voice. It has its own code for the daemon's local socket and for voice control protocol 1. It starts voice with <code>felan voice --background</code>, and it reports focus for as long as it is connected, so the talk key works in every app while it runs.</td><td>The desktop client exists, so step 5 is small. Step 1 changes the voice handshake and the start command, and both would break this app unless they stay compatible. It is the second maintained implementation of both protocols, next to TypeScript, and it will need its own stored reader (Q11). The Rust port is a third, and it is frozen (D7).</td></tr>
               <tr><th>Rust port<br>branch <code>feat/rust-port</code></th><td>A port of the daemon, the session client, the TUI, the connector and all of voice. Voice is five crates: protocol, engine, sessions, media and runtime. Its aim was to replace the local agent first and the cloud daemon later. It followed <code>main</code> through periodic syncs until 18 Dec 2026. It is frozen at <code>d84fc7b9</code> (D7). It has no cloud providers, does not run on Windows and has no published release.</td><td>Every step in this repository is built in TypeScript only (D7). The five voice crates already draw the boundaries that step 1 proposes for TypeScript, so step 1 should use the same ones. Three things move from the port to <code>main</code>: the fixes for the 20 defects it found in the TypeScript code, the session protocol JSON Schema with its recorded cases, and the performance comparison tooling.</td></tr>
-              <tr><th>Platform designs</th><td>The platform's shared daemon design recorded three decisions as confirmed: a personal machine belongs to one team, remote clients read a stored copy and never attach to the daemon, and sharing is an explicit choice per session. Its web app design has every screen read a local copy that stored rows keep current. That design is partly built.</td><td>D1, D2 and D3 replace the first two, which was confirmed on 17 Dec 2026. They need superseding records on the platform. The web app keeps its stored copy, so step 4 adds forwarding next to it and does not replace it.</td></tr>
+              <tr><th>Platform designs</th><td>The platform's shared daemon design recorded three decisions as confirmed: a personal machine belongs to one team, remote clients read a stored copy and never attach to the daemon, and sharing is an explicit choice per session. Its web app design has every screen read a local copy that stored rows keep current. That design is partly built.</td><td>The plan keeps the first two: D1 keeps the team at pairing, and D9 drops forwarding. D8 changes the third. Sharing stays a choice per session, and its default becomes on. That needs a decision record on the platform. The web app keeps its stored copy as it is.</td></tr>
             </tbody>
           </table>
         </div>
@@ -747,9 +833,9 @@
       <section id="decisions">
         <p class="meta">THE PLAN · 08</p>
         <h2>Decisions made</h2>
-        <p class="sublead">D1 to D6 were accepted on 16 Dec 2026. D1 to D3 shape the whole product. D4 to D6 only affect voice. On 17 Dec 2026, D1 to D3 were confirmed in the knowledge that they replace earlier platform decisions. D7 was accepted on 18 Dec 2026. It was Q7, and it settles which codebase every step is built in.</p>
+        <p class="sublead">D1 to D6 were accepted on 16 Dec 2026 and D7 on 18 Dec 2026. D8 and D9 were accepted on 21 Dec 2026. They change D2 and D3. D1 was restated the same day: pairing and the web app's lists stay as they are.</p>
         <div class="callout">
-          <p><b>D1, D2 and D3 replace earlier platform decisions.</b> The platform's shared daemon design recorded the opposite choices as confirmed. Those choices were made in a different context: one team per machine, the web app as the only remote client, and no voice or desktop client. Each decision below says what it replaces and what the earlier reason was, so the new decision records can answer it.</p>
+          <p><b>D8 and D9 changed the direction of this plan.</b> Until 21 Dec 2026 the plan added a service that forwards live session traffic between a client and a daemon. It now gives every client the mechanism the web app already uses: a stored copy of each session, a notification when the copy changes, and commands through the platform. Pairing a workstation turns that on for every session. The plan no longer adds a service, and it keeps two platform decisions that D1 and D3 would have replaced.</p>
         </div>
         <div class="callout warn">
           <p><b>D5 still needs a trial.</b> It depends on a provider path that Felan does not have yet.</p>
@@ -757,22 +843,23 @@
 
         <ul class="decisions">
           <li>
-            <h3><span>D1</span>Who owns a workstation</h3>
-            <p><span class="rec">ACCEPTED</span>A workstation belongs to you. A team comes in only when you share a session with it.</p>
-            <p class="alt">Not chosen: keep today's pairing, which binds a machine to one team. The workstation then appears under that team only, and a second team needs a second pairing.</p>
-            <p class="chk"><b>Replaces a platform decision. Confirmed on 17 Dec 2026.</b> The platform's design says a personal machine belongs to one team, and it rejected user-owned sessions with no team. Its reason was that sessions, storage, retention and API keys are keyed by team. D1 keeps that for stored sessions, because a session gets a team when you share it. Two things do change. The pairing and the machine credential name one team today. And one workstation could share different sessions with different teams, which the earlier design rejected for its first version. In an install that a customer runs, pairing and connecting also require current membership of the install's team (<a href="#selfhost">Customer-run installs</a>).</p>
+            <h3><span>D1</span>Where a workstation's sessions show, and which team stores them</h3>
+            <p><span class="rec">ACCEPTED</span>Leave it as it is. A workstation pairs with one team. You choose the team when you pair, if you belong to more than one, and the platform's pairing page already asks only in that case. That team stores the copies, and the web app shows the workstation's sessions under that team, as it does today. Only you can read them. Confirmed on 21 Dec 2026.</p>
+            <p class="alt">Not chosen: show a workstation's sessions in every team's view of the web app. It would spare someone in two teams from remembering which team a machine is paired with. It is not worth building now.</p>
+            <p class="alt">Set aside: a workstation with no team at all, which was the answer from 16 Dec 2026. On the platform, stored sessions, storage, retention and API keys are all keyed by team, so taking the team away is a data migration. Both are listed under <a href="#steps">Later, if needed</a>.</p>
+            <p class="chk"><b>What the team decides.</b> It does not decide who sees a session. It is the account that stores the copy, and the platform's design fixes three things about that. Retention follows the plan of the team named at pairing. You can read the copies only while you are a member of that team, and leaving it deletes your stored history there. Your sessions stay on the machine. A machine publishes to one team at a time, and changing the team affects new sessions only. In an install that a customer runs, removing a member from the team still cuts off their machines.</p>
           </li>
           <li>
             <h3><span>D2</span>Is using your own workstation remotely separate from sharing it?</h3>
-            <p><span class="rec">ACCEPTED</span>Yes. After pairing, you can use every session on your workstation from your other clients. Felan forwards the traffic and stores nothing. Sharing a session with a team stays a choice per session and keeps the stored copy.</p>
-            <p class="alt">Not chosen: keep one switch. Your phone then sees only the sessions you shared, and every shared session is stored on Felan.</p>
-            <p class="chk"><b>Extends a platform decision. Confirmed on 17 Dec 2026.</b> The platform's design made sharing an explicit choice per session and listed sharing personal sessions with teammates as out of scope. D2 keeps both. It adds a second kind of access, the owner's own, which the earlier design did not consider.</p>
+            <p><span class="rec">CHANGED</span>No. Using a session from another device means sharing it. Sharing stores a copy on Felan that only you can read, and pairing turns it on for every session (D8). Showing a workstation session to teammates is not built, and this plan does not add it.</p>
+            <p class="alt">The answer from 16 Dec 2026 was yes: Felan would forward the traffic and store nothing, and sharing would stay a separate choice per session. D9 dropped forwarding on 21 Dec 2026, so one mechanism is left.</p>
+            <p class="chk"><b>Follows the platform's design.</b> There, a session reaches other devices only through its stored copy. D2 no longer adds a second kind of access.</p>
           </li>
           <li>
             <h3><span>D3</span>Should clients on other machines use the session protocol too?</h3>
-            <p><span class="rec">ACCEPTED</span>Yes. Felan forwards session protocol messages between a client and a daemon, and the client library gains a second way to connect. Keep the stored rows for shared sessions and for hosts that are offline.</p>
-            <p class="alt">Not chosen: keep two APIs, the session protocol locally and stored rows remotely. Every client feature then needs two implementations, and the TUI, desktop app and voice cannot use other hosts without a second client.</p>
-            <p class="chk"><b>Replaces a platform decision. Confirmed on 17 Dec 2026.</b> The platform's design says remote clients never attach to the daemon. They read the stored copy and send commands as stored rows. Its reason was that a stored row is the acknowledgement and the source for replay. With forwarding, the daemon's own store does that job, as it does for local clients, so the host has to be online. The stored path also carries the platform's checks on each command and its audit log. A forwarded connection passes neither. That is acceptable when an owner uses their own workstation. For a team's cloud agent it is an open question (Q8).</p>
+            <p><span class="rec">CHANGED</span>They use its data and not its connection. A client on another machine reads the stored copy, which holds the session protocol's change objects, and sends commands through the platform. One state logic in the client library reads both the local socket and the stored copy (Q11). Felan does not forward session protocol messages (D9).</p>
+            <p class="alt">The answer from 16 Dec 2026 was that Felan forwards session protocol messages and the client library gains a second connection. Its main reason was that the stored copy would need a second implementation in every client. That reason did not hold: a stored row carries the same change object as a live event (<a href="#connections">One protocol, two wires</a>).</p>
+            <p class="chk"><b>Keeps a platform decision.</b> The platform's design says remote clients never attach to the daemon. They read the stored copy and send commands as stored rows, because a stored row is the acknowledgement and the source for replay. Every command also passes the platform's checks and its audit log.</p>
           </li>
           <li>
             <h3><span>D4</span>Where the speech engine runs on a phone or in a browser</h3>
@@ -783,7 +870,7 @@
             <h3><span>D5</span>Whose login opens a call away from your desk</h3>
             <p><span class="rec">ACCEPTED</span>Felan offers call setup with a team key or a plan. At your desk the workstation's own login stays the default.</p>
             <p class="alt">Not chosen: send call setup through Felan to one of your workstations. It costs nothing extra and works only while that workstation is online.</p>
-            <p class="chk"><b>Depends on code that does not exist.</b> Call setup today accepts one provider, a ChatGPT login, and runs on the workstation's daemon. The provider's public API documents the same offer and answer exchange with an API key, for the same model family. Felan has no code for that path, and nobody has tried whether the delegation mode Felan uses works with an API key. The option not chosen is the only one that works with today's code, once step 3 exists. Try the API key path before step 5 depends on it. An install that a customer runs can use only the team key option, pointed at the provider that customer approved.</p>
+            <p class="chk"><b>Depends on code that does not exist.</b> Call setup today accepts one provider, a ChatGPT login, and runs on the workstation's daemon. The provider's public API documents the same offer and answer exchange with an API key, for the same model family. Felan has no code for that path, and nobody has tried whether the delegation mode Felan uses works with an API key. The option not chosen would need a new command that reaches the workstation's daemon. Try the API key path before step 4 depends on it. An install that a customer runs can use only the team key option, pointed at the provider that customer approved.</p>
           </li>
           <li>
             <h3><span>D6</span>Voice and the desktop app on a workstation</h3>
@@ -793,8 +880,21 @@
           <li>
             <h3><span>D7</span>Which codebase gets the daemon and client work</h3>
             <p><span class="rec">ACCEPTED</span>TypeScript, for every step. The Rust port is frozen at <code>d84fc7b9</code> on <code>feat/rust-port</code>. It no longer syncs with <code>main</code>, and no step of this plan is ported to it. Three things move from the port to <code>main</code>: the fixes for the 20 defects it found in the TypeScript code, the session protocol JSON Schema with its recorded cases, and the performance comparison tooling. A separate time-boxed effort cuts the TypeScript daemon's startup time and idle memory, guided by profiles.</p>
-            <p class="alt">Not chosen: build step 1 in TypeScript, let the Rust port follow, and decide step 3 when it starts. That was the recommendation while this was Q7. Every step is then built twice for as long as both builds ship, and step 3 is the largest step. The Rust build cannot replace the TypeScript one during the first customer-run install: the cloud agent and the web app use the TypeScript packages, and the port has no cloud providers, does not run on Windows and has no published release.</p>
+            <p class="alt">Not chosen: build step 1 in TypeScript, let the Rust port follow, and decide the later steps when they start. That was the recommendation while this was Q7. Every step is then built twice for as long as both builds ship. The Rust build cannot replace the TypeScript one during the first customer-run install: the cloud agent and the web app use the TypeScript packages, and the port has no cloud providers, does not run on Windows and has no published release.</p>
             <p class="chk"><b>Was Q7. Accepted on 18 Dec 2026.</b> The port matches the TypeScript build in its recorded comparisons on macOS. Its ledger lists 183 defects of its own in 16 days, all found by those comparisons, and no provider has run against a real account yet. The two daemon load incidents seen on a real workstation were fixed by caching in the TypeScript daemon (<code>b644dff8</code>, <code>b8d5446e</code>). Reopen the port on a measured case where the daemon limits cost, such as sessions per cloud host or a customer that asks for a smaller footprint, or if the dependency on Pi becomes a liability. A restart begins with a week of daily use of the trial build against real providers.</p>
+          </li>
+          <li>
+            <h3><span>D8</span>Is sharing on from the moment you pair?</h3>
+            <p><span class="rec">ACCEPTED</span>Yes. Pairing a workstation turns sharing on for every session on it. Each session then has a stored copy on Felan that only you can read. Your other devices use that copy, and it stays readable while the workstation is off. You can turn sharing off for one session with <code>/remote off</code>, or set the machine back to sharing on request with <code>/remote share on-request</code>.</p>
+            <p class="alt">Not chosen: keep sharing on request, as today. A session then reaches your other devices only after you turn it on at the machine, and you find that out when you are away from it.</p>
+            <p class="chk"><b>What the code does today.</b> The machine default is <code>on-request</code> (<code>apps/daemon/src/remote/state.ts:53</code>). Changing it to <code>all</code> uploads the history of every session the daemon knows, including sessions from before pairing (<code>apps/daemon/src/remote/connector.ts:414</code>). Every existing install already has <code>on-request</code> saved, so the new default is set when pairing completes, and a machine that is already paired keeps its setting. The approval page sends your choice back to the daemon, so a daemon paired through an older platform keeps sharing on request. The copy is reduced, and credentials are removed from it. The connector's own document still warns that paths and sensitive text in messages and tool output can be uploaded. Q13 asks what the pairing page says and whether older sessions are included.</p>
+            <p class="chk"><b>Changes a platform decision.</b> The platform's design made sharing an explicit choice per session. D8 keeps the choice per session and changes its default from off to on. That needs a decision record in both repositories.</p>
+          </li>
+          <li>
+            <h3><span>D9</span>Does the plan build a forwarding service?</h3>
+            <p><span class="rec">ACCEPTED</span>No, not now. Every client on another machine uses what the web app uses: the stored copy, a notification when it changes, and commands through the platform. The TUI, voice and the Mac app get that mechanism too. It works the same for workstations and cloud agents, and it needs no new service.</p>
+            <p class="alt">Not chosen: a service that forwards live session protocol messages between a client and a daemon and stores nothing. This plan had it as its largest step until 21 Dec 2026. It would let a client use a session that is not stored on Felan, and give a client on another machine everything a local client has. D8 removes most of the first need. The second can be met in small parts by raising the limits of the stored copy. Both are listed under <a href="#steps">Later, if needed</a>.</p>
+            <p class="chk"><b>Was Q12. Accepted on 21 Dec 2026.</b> Codex makes the opposite choice. It relays live traffic and keeps no copy of workstation sessions, so its phone app stops when the host sleeps (<a href="#connections">How Codex does it</a>). Reopen D9 if someone has to use a session from another device without its content on Felan, or if the stored copy cannot be raised far enough for the TUI.</p>
           </li>
         </ul>
       </section>
@@ -802,81 +902,88 @@
       <section id="order">
         <p class="meta">THE PLAN · 09</p>
         <h2>Order of work</h2>
-        <p class="sublead">Columns are steps, in order. Rows show where the work happens. Step 1 runs alongside steps 2 and 3 because it needs nothing from the platform.</p>
+        <p class="sublead">Each column is one step. In every step the felan repository releases first. The platform then raises its felan package versions and builds its half. The two never have to release at the same moment.</p>
 
         <figure>
-          <svg class="map" viewBox="0 0 1160 452" role="img" aria-labelledby="p1-title p1-desc">
-            <title id="p1-title">Steps by repository</title>
-            <desc id="p1-desc">Step 1, voice as its own client, happens in the felan repository alongside steps 2 and 3. Step 2 is sign-in and one session list. Step 3 is message forwarding. Step 4 is every client opening every session. Step 5 is voice on phone and browser. Steps 2 to 5 have work in both repositories.</desc>
+          <svg class="map" viewBox="0 0 1160 392" role="img" aria-labelledby="p1-title p1-desc">
+            <title id="p1-title">Steps by repository, in release order</title>
+            <desc id="p1-desc">Four columns, one per step. In each column the felan repository's work is on top and releases first. An arrow points down to the platform's work, which follows once the platform raises its felan package versions. Step 1 is voice as its own client, and the platform only raises versions. Step 2 is sign-in and sharing by default. Step 3 is every client opening every session through the stored copy. Step 4 is voice on phone and browser. A last row says what a user can do after both halves of a step have shipped.</desc>
 
-            <text class="label" x="260" y="22">STEP 2</text>
-            <text class="t" x="260" y="42">Sign-in and one session list</text>
-            <text class="label" x="516" y="22">STEP 3</text>
-            <text class="t" x="516" y="42">Message forwarding</text>
-            <text class="label" x="772" y="22">STEP 4</text>
+            <text class="label" x="260" y="22">STEP 1</text>
+            <text class="t" x="260" y="42">Voice as its own client</text>
+            <text class="label" x="516" y="22">STEP 2</text>
+            <text class="t" x="516" y="42">Sign-in and sharing by default</text>
+            <text class="label" x="772" y="22">STEP 3</text>
             <text class="t" x="772" y="42">Every client, every session</text>
-            <text class="label" x="1028" y="22">STEP 5</text>
+            <text class="label" x="1028" y="22">STEP 4</text>
             <text class="t" x="1028" y="42">Voice on phone and browser</text>
 
-            <text class="label start" x="12" y="94">FELAN</text>
-            <text class="label start" x="12" y="110">VOICE</text>
-            <text class="label start" x="12" y="194">FELAN</text>
-            <text class="label start" x="12" y="210">DAEMON, TUI</text>
-            <text class="label start" x="12" y="302">FELAN</text>
-            <text class="label start" x="12" y="318">PLATFORM</text>
-            <text class="label start" x="12" y="398">AFTER</text>
-            <text class="label start" x="12" y="414">THIS STEP</text>
+            <text class="label start" x="12" y="108">FELAN</text>
+            <text class="label start" x="12" y="124">FIRST</text>
+            <text class="label start" x="12" y="252">PLATFORM</text>
+            <text class="label start" x="12" y="268">SECOND</text>
+            <text class="label start" x="12" y="356">AFTER</text>
+            <text class="label start" x="12" y="372">BOTH</text>
 
-            <rect class="accent" x="140" y="60" width="496" height="76" rx="10"/>
-            <text x="388" y="88">Step 1 · Voice as its own client</text>
-            <text class="sub" x="388" y="108">own package and version · sessions named by host</text>
-            <text class="sub" x="388" y="124">runs alongside steps 2 and 3</text>
-            <rect class="node" x="652" y="60" width="240" height="76" rx="10"/>
-            <text class="t" x="772" y="92">Voice opens any session</text>
-            <text class="sub" x="772" y="112">through the session client library</text>
-            <rect class="node" x="908" y="60" width="240" height="76" rx="10"/>
-            <text class="t" x="1028" y="92">Speech engine for browsers</text>
-            <text class="sub" x="1028" y="112">published as a package</text>
+            <rect class="accent" x="140" y="60" width="240" height="108" rx="10"/>
+            <text class="t" x="260" y="88">Voice app and voice protocol</text>
+            <text class="sub" x="260" y="110">its own package and version</text>
+            <text class="sub" x="260" y="127">voice leaves the session protocol</text>
+            <text class="sub" x="260" y="144">can be built alongside step 2</text>
+            <rect class="node" x="396" y="60" width="240" height="108" rx="10"/>
+            <text class="t" x="516" y="88">Contracts, daemon and TUI</text>
+            <text class="sub" x="516" y="110">schemas for sign-in and the list</text>
+            <text class="sub" x="516" y="127">daemon shares if pairing says so</text>
+            <text class="sub" x="516" y="144">the TUI signs in as you</text>
+            <rect class="node" x="652" y="60" width="240" height="108" rx="10"/>
+            <text class="t" x="772" y="88">Stored reader</text>
+            <text class="sub" x="772" y="110">one state logic, two sources</text>
+            <text class="sub" x="772" y="127">TUI and voice open any session</text>
+            <text class="sub" x="772" y="144">schema for a client's command</text>
+            <rect class="node" x="908" y="60" width="240" height="108" rx="10"/>
+            <text class="t" x="1028" y="88">Speech engine for browsers</text>
+            <text class="sub" x="1028" y="110">published as a package</text>
+            <text class="sub" x="1028" y="127">audio contract for a browser</text>
 
-            <rect class="node" x="140" y="152" width="240" height="92" rx="10"/>
-            <text class="t" x="260" y="184">Pair without a team</text>
-            <text class="sub" x="260" y="206">the TUI signs in as you</text>
-            <rect class="node" x="396" y="152" width="240" height="92" rx="10"/>
-            <text class="t" x="516" y="182">Forwarded connections</text>
-            <text class="sub" x="516" y="204">daemon accepts remote clients</text>
-            <text class="sub" x="516" y="221">shared session client library</text>
-            <rect class="node" x="652" y="152" width="240" height="92" rx="10"/>
-            <text class="t" x="772" y="184">TUI opens any session</text>
-            <text class="sub" x="772" y="206">on any host you have access to</text>
+            <path class="line m" d="M260 170V202" marker-end="url(#am)"/>
+            <text class="mono quiet start" x="274" y="191">version bump</text>
+            <path class="line m" d="M516 170V202" marker-end="url(#am)"/>
+            <text class="mono quiet start" x="530" y="191">version bump</text>
+            <path class="line m" d="M772 170V202" marker-end="url(#am)"/>
+            <text class="mono quiet start" x="786" y="191">version bump</text>
+            <path class="line m" d="M1028 170V202" marker-end="url(#am)"/>
+            <text class="mono quiet start" x="1042" y="191">version bump</text>
 
-            <rect class="node" x="140" y="260" width="240" height="92" rx="10"/>
-            <text class="t" x="260" y="290">Workstations belong to users</text>
-            <text class="sub" x="260" y="312">host list API</text>
-            <text class="sub" x="260" y="329">sign-in for clients outside the browser</text>
-            <rect class="node" x="396" y="260" width="240" height="92" rx="10"/>
-            <text class="t" x="516" y="290">Forwarding service</text>
-            <text class="sub" x="516" y="312">checks access, stores nothing</text>
-            <text class="sub" x="516" y="329">workstations first (Q8)</text>
-            <rect class="node" x="652" y="260" width="240" height="92" rx="10"/>
-            <text class="t" x="772" y="290">Web app adds forwarding</text>
-            <text class="sub" x="772" y="312">one session list across teams</text>
-            <text class="sub" x="772" y="329">its stored copy stays</text>
-            <rect class="node" x="908" y="260" width="240" height="92" rx="10"/>
-            <text class="t" x="1028" y="290">Voice in the web app</text>
-            <text class="sub" x="1028" y="312">call setup with a team key or plan</text>
-            <text class="sub" x="1028" y="329">works in a phone browser</text>
+            <rect class="node dashed" x="140" y="204" width="240" height="108" rx="10"/>
+            <text class="t" x="260" y="232">Versions only</text>
+            <text class="sub" x="260" y="254">the platform has no voice code</text>
+            <text class="sub" x="260" y="271">taken with its next upgrade</text>
+            <rect class="node" x="396" y="204" width="240" height="108" rx="10"/>
+            <text class="t" x="516" y="232">Sign-in and session list</text>
+            <text class="sub" x="516" y="254">sign-in for clients, device list</text>
+            <text class="sub" x="516" y="271">session list for those clients</text>
+            <text class="sub" x="516" y="288">pairing page offers the choice</text>
+            <rect class="node" x="652" y="204" width="240" height="108" rx="10"/>
+            <text class="t" x="772" y="232">Commands from any client</text>
+            <text class="sub" x="772" y="254">same checks and audit log</text>
+            <text class="sub" x="772" y="271">notifications for signed-in clients</text>
+            <text class="sub" x="772" y="288">web app can adopt the state logic</text>
+            <rect class="node" x="908" y="204" width="240" height="108" rx="10"/>
+            <text class="t" x="1028" y="232">Voice in the web app</text>
+            <text class="sub" x="1028" y="254">call setup with a team key or plan</text>
+            <text class="sub" x="1028" y="271">works in a phone browser</text>
 
-            <path class="line m" d="M140 370H1148" style="stroke-width:1"/>
-            <text class="sub tg" x="260" y="396">one list of your</text>
-            <text class="sub tg" x="260" y="413">shared sessions</text>
-            <text class="sub tg" x="516" y="396">use a workstation's sessions</text>
-            <text class="sub tg" x="516" y="413">from another machine</text>
-            <text class="sub tg" x="772" y="396">web app, TUI and voice</text>
-            <text class="sub tg" x="772" y="413">show the same sessions</text>
-            <text class="sub tg" x="1028" y="396">talk to your sessions</text>
-            <text class="sub tg" x="1028" y="413">from your phone</text>
+            <path class="line m" d="M140 330H1148" style="stroke-width:1"/>
+            <text class="sub tg" x="260" y="356">voice works as today,</text>
+            <text class="sub tg" x="260" y="373">and versions on its own</text>
+            <text class="sub tg" x="516" y="356">sessions shared from pairing,</text>
+            <text class="sub tg" x="516" y="373">listed in every client</text>
+            <text class="sub tg" x="772" y="356">open and steer any session</text>
+            <text class="sub tg" x="772" y="373">from the TUI and by voice</text>
+            <text class="sub tg" x="1028" y="356">talk to your sessions</text>
+            <text class="sub tg" x="1028" y="373">from your phone</text>
           </svg>
-          <figcaption>Figure 1. Step 6, the desktop app, is not drawn. The Mac app already exists. Its voice part changes with step 1, and it can show sessions from other hosts after step 3. Work in the same column is built and released together, because the two repositories meet at a shared contract in that step.</figcaption>
+          <figcaption>Figure 1. An arrow means that felan publishes its packages and the platform then raises the versions it pins. A step's result reaches users when its platform half deploys. Step 1 needs nothing from step 2, so the two can be built at the same time. The dashed box has no code change. Step 5, the desktop app, and the work under <a href="#steps">Later, if needed</a> are not drawn.</figcaption>
         </figure>
 
         <div class="tablewrap">
@@ -885,152 +992,183 @@
             <thead><tr><th>Step</th><th>Size</th><th>Needs</th></tr></thead>
             <tbody>
               <tr><th>Before starting</th><td>Small</td><td>Nothing.</td></tr>
-              <tr><th>1. Voice as its own client</th><td>Medium</td><td>Nothing. Runs alongside steps 2 and 3. The Mac app follows it.</td></tr>
-              <tr><th>2. Sign-in and one session list</th><td>Medium</td><td>The D1 decision record. Q2 and Q3 settled.</td></tr>
-              <tr><th>3. Message forwarding</th><td>Large</td><td>Step 2 for sign-in. The D2 and D3 decision records. Q1, Q4, Q8 and Q9 settled.</td></tr>
-              <tr><th>4. Every client opens every session</th><td>Large</td><td>Step 3. The voice part also needs step 1.</td></tr>
-              <tr><th>5. Voice on phone and browser</th><td>Medium</td><td>Step 1 for the speech engine, step 4 for the web app's session client. The API key path for call setup tried (D5). Q5 and Q6 settled.</td></tr>
-              <tr><th>6. Desktop app</th><td>Small</td><td>The Mac app exists. Its voice part moves with step 1, and sessions from other hosts need step 3.</td></tr>
+              <tr><th>1. Voice as its own client</th><td>Medium</td><td>Nothing. It can be built alongside step 2. The platform takes it as a version bump, and the Mac app follows it.</td></tr>
+              <tr><th>2. Sign-in and sharing by default</th><td>Medium</td><td>The D8 decision record. Q2 and Q13 settled.</td></tr>
+              <tr><th>3. Every client opens every session</th><td>Large</td><td>Step 2 for sign-in. Q11 settled. The voice part also needs step 1.</td></tr>
+              <tr><th>4. Voice on phone and browser</th><td>Medium</td><td>Step 1 for the speech engine, step 3 for the shared state logic. The API key path for call setup tried (D5). Q5 and Q6 settled.</td></tr>
+              <tr><th>5. Desktop app</th><td>Small</td><td>The Mac app exists. Its voice part moves with step 1, and sessions from other hosts need steps 2 and 3.</td></tr>
+              <tr><th>Later, if needed</th><td>Varies</td><td>Not scheduled. Each item names what would start it.</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="note">Sizes compare the steps with each other. They are not time estimates.</p>
+        <p class="note">Sizes compare the steps with each other. They are not time estimates. Step 3 is now the largest step. The forwarding step it replaces was larger and added a service.</p>
+
+        <h3>How the two repositories release</h3>
+        <p>Felan goes first, and the platform follows. The two repositories already work this way. The contract between a daemon and the platform is in the felan repository, in <code>packages/session-protocol/src/publication.ts</code>. The platform imports that package in 93 files and pins exact versions of it and of the daemon. It last raised its felan versions on 3 Dec and 18 Dec 2026. Today it pins the current releases, session protocol 0.5.4 and daemon 0.10.5, so nothing needs catching up before step 1.</p>
+        <p>Felan publishes to npm, and people install a new CLI when they choose. The platform deploys on its own schedule. So for a while after every release the two are on different versions. Two rules keep that safe.</p>
+        <div class="two">
+          <div class="card"><h4>A FELAN RELEASE WORKS WITH THE PLATFORM AS DEPLOYED</h4><ul>
+            <li>Someone can install the new CLI before the platform has raised its versions.</li>
+            <li>A client feature that needs a new platform API checks for it first. Without it, the client says that this Felan install does not support the feature yet.</li>
+            <li>A daemon sends something new only when the platform asked for it.</li>
+            <li>The same checks cover an install that a customer runs on an older release.</li>
+          </ul></div>
+          <div class="card"><h4>A PLATFORM DEPLOY WORKS WITH THE FELAN RELEASE BEFORE IT</h4><ul>
+            <li>Older daemons and clients stay in use after a deploy.</li>
+            <li>The platform already does this for stored rows. It accepts the current row version and the one before it (<code>apps/web/lib/hosts/schema-support.ts</code>). It answers any other version with the list it supports, and the daemon then stops sharing and says so.</li>
+            <li>A new field in a request or a reply is optional.</li>
+          </ul></div>
+        </div>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:24%"><col style="width:28%"><col style="width:48%"></colgroup>
+            <thead><tr><th>What crosses between them</th><th>In this plan</th><th>How it ships</th></tr></thead>
+            <tbody>
+              <tr><th>A felan package that the platform imports</th><td>The session protocol (step 1), the session state logic (step 3), the speech engine (step 4).</td><td>Felan publishes. The platform raises the version and adapts its code.</td></tr>
+              <tr><th>A platform API that a felan client calls</th><td>Client sign-in and the session list (step 2). Commands from a client (step 3).</td><td>The request and reply schemas go in a felan package, as the daemon's already do. Felan publishes the schemas and the client together. The platform imports the schemas, builds the API and deploys. The feature starts working at that deploy.</td></tr>
+              <tr><th>Something a daemon sends to the platform</th><td>The sharing choice at pairing (step 2). More change types in the stored copy (Later).</td><td>A new optional field is safe in both directions, because the pairing parsers drop a field they do not know (<code>packages/session-protocol/src/schema.ts</code>). A new operation name or change type is not, because the schema fixes those lists. For those, felan publishes the schema, the platform deploys it, and a later felan release starts sending.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout">
+          <p><b>Recommended for steps 2 and 3: try the two halves together before felan releases.</b> Felan publishes a contract before the platform has built against it. A mistake found afterwards costs a breaking release of the package and of everything that depends on it. Build the platform half on a branch against packed, unreleased felan packages, which the release guide already allows for local verification. Cut the felan release once the two work together. The releases still go out in order.</p>
+        </div>
       </section>
 
       <section id="steps">
         <p class="meta">THE PLAN · 10</p>
         <h2>The steps</h2>
-        <p class="sublead">Each step lists the work in each repository and what a user can do when it ships.</p>
+        <p class="sublead">Each step lists the felan work first and the platform work second, in the order they release. The result at the end of a step arrives when its platform half deploys.</p>
 
         <h3>Before starting</h3>
         <div class="two">
           <div class="card"><h4>IN FELAN</h4><ul>
-            <li>Write decision records for D1, D2 and D3: who owns a workstation, remote use versus sharing, and the session protocol for clients on other machines.</li>
+            <li>Write decision records for D8 and D9: sharing on by default after pairing, and the stored copy as the way every client reaches a session on another machine.</li>
             <li>Try voice call setup with an API key, so D5 rests on a path that works.</li>
             <li>Settle the <a href="#questions">open questions</a>.</li>
+            <li>Correct <code>docs/shared-session-daemon/remote-connector.md</code>. It lists six remote operations, and the code advertises ten.</li>
           </ul></div>
           <div class="card"><h4>IN FELAN-PLATFORM</h4><ul>
-            <li>Record the same decisions as records that supersede the earlier ones. State the earlier reason in each and why it no longer decides the matter.</li>
-            <li>List what relied on the earlier choices: the machine credential, the pairing page, retention by team and the command checks.</li>
-            <li>Update the cloud agent and the web app to the current daemon and session protocol releases. Both repositories then start from the same protocol.</li>
+            <li>Record D8 next to the earlier decision that made sharing a choice per session. D1 and D9 keep the platform's other two decisions, so they need no new record.</li>
+            <li>Check the Realtime plan's limits on connections and messages against one connection per signed-in client.</li>
           </ul></div>
         </div>
+        <p class="note">The platform already pins the current felan releases, so it has no versions to catch up on first.</p>
 
         <h3>Step 1. Voice as its own client</h3>
         <div class="two">
-          <div class="card"><h4>IN FELAN</h4><ul>
+          <div class="card"><h4>FIRST, IN FELAN</h4><ul>
             <li>A voice app package with its own version and background process. It keeps <code>felan voice start|stop|status</code>. Its name does not say "daemon".</li>
             <li>A voice protocol package with named features. Voice settings and the language list leave the session protocol.</li>
             <li>The speech engine identifies a session by host and session ID. This machine is the only host for now.</li>
-            <li>The speech engine keeps Node-only code out, checked by a test, so step 5 can publish it as a package for the web app.</li>
+            <li>The speech engine keeps Node-only code out, checked by a test, so step 4 can publish it as a package for the web app.</li>
           </ul></div>
-          <div class="card"><h4>IN OTHER REPOSITORIES</h4><ul>
-            <li>Platform: nothing.</li>
+          <div class="card"><h4>THEN, IN OTHER REPOSITORIES</h4><ul>
+            <li>Platform: raise the felan versions at its next upgrade. It uses no voice types from the session protocol, so this step changes no platform code.</li>
             <li>Mac app: adopt the new voice handshake and the start command. Until it has, the voice app keeps accepting the protocol 1 hello and <code>felan voice --background</code>.</li>
             <li>Rust port: nothing. It is frozen (D7). The new package boundaries match its five voice crates.</li>
           </ul></div>
         </div>
         <p class="after"><b>After this step:</b> voice behaves as it does today. A voice change no longer releases the session protocol and its seven dependents. The detail starts at <a href="#voice-detail">Step 1 in detail</a>.</p>
 
-        <h3>Step 2. Sign-in and one session list</h3>
+        <h3>Step 2. Sign-in and sharing by default</h3>
         <div class="two">
-          <div class="card"><h4>IN FELAN</h4><ul>
-            <li><code>/remote login</code> pairs a workstation without choosing a team. <code>/remote on</code> asks which team to share a session with.</li>
-            <li>The connector registers the workstation as owned by a user.</li>
-            <li>The TUI signs in as you. Its session picker shows shared sessions from other hosts next to local ones, and names the host only for those. Opening them comes with step 3.</li>
+          <div class="card"><h4>FIRST, IN FELAN</h4><ul>
+            <li>Schemas for client sign-in, the session list and the device list, in a felan package that the platform imports.</li>
+            <li>The pairing request says that this daemon can share by default, and the pairing reply carries your choice. The daemon sets the machine to share every session only when the reply says so (D8). Paired through an older platform, it keeps sharing on request.</li>
+            <li>Older sessions upload newest first, at a limited rate, and <code>/remote status</code> shows the progress (Q13). Today the daemon starts every upload at once.</li>
+            <li>A machine that is already paired keeps its setting. It shows one prompt that offers the new default.</li>
+            <li>The client library signs in as you and asks Felan for your sessions. The daemon takes no part in either (Q2). If the platform has no sign-in for clients yet, the client says so.</li>
+            <li>The TUI's session picker shows sessions from other hosts next to local ones, and names the host only for those. Opening them comes with step 3.</li>
           </ul></div>
-          <div class="card"><h4>IN FELAN-PLATFORM</h4><ul>
-            <li>A workstation record no longer requires a team. Existing workstations move to their owner. A team is recorded on a session only when you share it (D1). The schema change takes two releases: add the owner first, then drop the team requirement.</li>
-            <li>Pairing in the browser stops asking for a team.</li>
-            <li>A "my hosts" API for a signed-in user. It returns your workstations and the cloud agent of each of your teams, with online status and supported features.</li>
-            <li>A way for a client outside the browser to act as the user (Q2).</li>
-            <li>One session list across your teams and machines in the web app. The list of machines stays in settings, where you pair and remove them.</li>
+          <div class="card"><h4>THEN, IN FELAN-PLATFORM</h4><ul>
+            <li>Raise the felan versions.</li>
+            <li>Sign-in for a client outside the browser. You approve a code in the browser, and the client gets a token that can read your sessions, receive their notifications and send commands to them (Q2).</li>
+            <li>The pairing page says that every session on the machine will be stored and that only you can read the copies. It offers sharing on request as the other choice, and sends your choice back to the daemon. It shows the choice only to a daemon that asked for it (Q13).</li>
+            <li>A session list for a signed-in client outside the browser. It returns the sessions you can read: those on your workstations and those on your teams' cloud agents. The TUI, voice and the Mac app have no team view, so they show it as one list. The web app keeps its list per team, as today (D1).</li>
+            <li>A list of your signed-in devices, with a way to revoke one.</li>
           </ul></div>
         </div>
-        <p class="after"><b>After this step:</b> every signed-in client shows your shared sessions from all your teams and machines in one list. Sessions on another machine that you have not shared do not appear yet.</p>
+        <p class="after"><b>After both halves:</b> every session on a machine you pair reaches your other devices without a switch. Every signed-in client lists all your sessions. The web app can open them, as it does today. The TUI and voice can from step 3. The felan release on its own changes nothing a user sees.</p>
 
-        <h3>Step 3. Message forwarding</h3>
+        <h3>Step 3. Every client opens every session</h3>
         <div class="two">
-          <div class="card"><h4>IN FELAN</h4><ul>
-            <li>Daemon: a client connection no longer has to be a local socket. The connector keeps one outbound connection to the forwarding service and creates a client connection for each remote client.</li>
-            <li>Daemon: rules for what a forwarded connection may do (Q4), and client kinds for web, mobile, desktop and voice.</li>
-            <li>Session protocol: the hello reply names the host and lists features, as the voice handshake does. Tests show that a client can attach to the daemon of every customer-run release that Felan still supports.</li>
-            <li>Session client library: split <code>SessionClient</code> into the protocol part and the part that starts a local daemon. Publish the protocol part as a package for Node and browsers, with two ways to connect. App code asks the library for a session, and the library picks the connection. The Mac app's Swift client needs the same second connection if it is to open remote sessions.</li>
-            <li>TUI: open and use a session on another host.</li>
+          <div class="card"><h4>FIRST, IN FELAN</h4><ul>
+            <li>Client library: split <code>SessionClient</code> into the state logic and the part that starts and talks to a local daemon. Publish the state logic as a package for Node and browsers.</li>
+            <li>Client library: a stored reader. It reads a session's stored rows, follows the notification for each new row and the live text, and feeds the same state logic (Q11).</li>
+            <li>The schema for a command sent with a signed-in client's token, next to the command schemas the platform already imports. The library sends the ten commands through the platform. If the platform does not accept them yet, the session opens for reading only.</li>
+            <li>App code asks the library for a session, and the library picks the source: the local socket for a session on this machine, the stored reader for any other.</li>
+            <li>TUI: open a session on another host. It marks content that was cut and the actions that only work at the session's own machine.</li>
+            <li>Voice: its session tools use the client library for every session. It names the host only when two sessions could be confused or a host is offline.</li>
           </ul></div>
-          <div class="card"><h4>IN FELAN-PLATFORM</h4><ul>
-            <li>A forwarding service. The daemon and the client each open a connection to it. It checks who they are and passes session protocol messages between them. It stores nothing (Q1). It runs as one container, so an install that a customer runs can include it.</li>
-            <li>A switch for an install's admin that turns remote use of workstations off, and a record of each connection without its content.</li>
-            <li>Access rule: only the owner may connect to a workstation. Cloud agents are left out until Q8 is settled.</li>
-            <li>Online status comes from the daemon's open connection.</li>
-            <li>If Q8 extends forwarding to cloud agents: repeat the team role checks and the audit log for forwarded commands, start the paused team machine on connect, confirm that the machine can reach the forwarding service through its provider's network allow list, and update the cloud agent to a daemon release that supports forwarding.</li>
+          <div class="card"><h4>THEN, IN FELAN-PLATFORM</h4><ul>
+            <li>Raise the felan versions.</li>
+            <li>Commands from a signed-in client's token, with the same checks and audit log as commands from the web app.</li>
+            <li>Notifications and live text for those tokens, on the channels the web app uses.</li>
+            <li>Optional: the web app moves to the shared state logic, so one implementation reads stored rows everywhere.</li>
           </ul></div>
         </div>
-        <p class="after"><b>After this step:</b> from a second machine, the TUI can use any session on your workstation, shared or not (D2, D3). Cloud sessions follow when Q8 is settled.</p>
+        <p class="after"><b>After both halves:</b> from any machine, the TUI and voice can read and steer any of your sessions, on a workstation or on a cloud agent. They can read one while its host is offline.</p>
 
-        <h3>Step 4. Every client opens every session</h3>
+        <h3>Step 4. Voice on phone and in the browser</h3>
         <div class="two">
-          <div class="card"><h4>IN FELAN</h4><ul>
-            <li>Voice lists sessions from all your hosts through the session client library. It names the host only when two sessions could be confused or a host is offline.</li>
-            <li>TUI: the session picker opens any session, local or remote, and marks the actions that only work on the local machine.</li>
-          </ul></div>
-          <div class="card"><h4>IN FELAN-PLATFORM</h4><ul>
-            <li>The web app keeps its local copy of stored rows for shared and cloud sessions, as its current design says. It adds forwarding for the sessions on your own workstation that you have not shared.</li>
-            <li>Stored rows stay for shared sessions, history, search and hosts that are offline.</li>
-            <li>The session list and the home page cover all your teams and workstations.</li>
-            <li>Cloud sessions in the TUI and voice: through forwarding or through a reader for stored rows, as Q8 decides.</li>
-          </ul></div>
-        </div>
-        <p class="after"><b>After this step:</b> the web app, a phone browser, the TUI and voice show the same sessions.</p>
-
-        <h3>Step 5. Voice on phone and in the browser</h3>
-        <div class="two">
-          <div class="card"><h4>IN FELAN</h4><ul>
+          <div class="card"><h4>FIRST, IN FELAN</h4><ul>
             <li>Publish the speech engine package for browsers.</li>
             <li>Define the audio contract a browser has to implement. It is the same contract the native helper implements today.</li>
           </ul></div>
-          <div class="card"><h4>IN FELAN-PLATFORM</h4><ul>
+          <div class="card"><h4>THEN, IN FELAN-PLATFORM</h4><ul>
+            <li>Add the speech engine package to the web app.</li>
             <li>Call setup that uses a team key or a plan, charged through the existing usage accounting (D5, Q5). This needs a provider path that uses an API key, which nobody has tried yet. The provider address is a setting. An install that a customer runs has voice off until its admin turns it on.</li>
-            <li>Browser audio and the speech engine inside the web app (D4).</li>
+            <li>Browser audio and the speech engine inside the web app (D4). The engine reads sessions through the web app's stored copy.</li>
             <li>A push notification when a session needs you. Push already exists.</li>
           </ul></div>
         </div>
-        <p class="after"><b>After this step:</b> you can talk to all your sessions from your phone.</p>
+        <p class="after"><b>After both halves:</b> you can talk to all your sessions from your phone. While a workstation is off, voice can read its sessions to you and cannot send them commands.</p>
 
-        <h3>Step 6. Desktop app</h3>
-        <p>The Mac app exists in the <code>felan-mac</code> repository. It shows local sessions and controls voice through the voice control socket. Three things remain.</p>
+        <h3>Step 5. Desktop app</h3>
+        <p>The Mac app exists in the <code>felan-mac</code> repository. It shows local sessions and controls voice through the voice control socket. Four things remain.</p>
         <ul>
           <li>With step 1: move to the new voice handshake and start command.</li>
-          <li>After step 3: sign in as you and show sessions from other hosts. Its session client is Swift, so it needs its own second connection or a shared library it can call.</li>
+          <li>After step 2: sign in as you and list sessions from other hosts.</li>
+          <li>After step 3: open them. Its session client is Swift, so it needs its own stored reader, unless Q11 lets Felan answer the session protocol from its stored copy.</li>
           <li>Later, and optional: hold the voice client inside the app, which leaves one Felan app running in the background (D6).</li>
         </ul>
+
+        <h3>Later, if needed</h3>
+        <p>None of this is scheduled. Each item is independent, and each names the case that would start it. The first five make the stored copy fuller. They are small next to a forwarding service, and they keep the platform's checks on every command.</p>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:22%"><col style="width:44%"><col style="width:34%"></colgroup>
+            <thead><tr><th>Work</th><th>What it adds</th><th>Build it when</th></tr></thead>
+            <tbody>
+              <tr><th>More change types in the stored copy</th><td>Branches and forks, presentation changes, catalogs and policies on other machines. The connector leaves these out today. Eight of the 18 change types are not stored.</td><td>The TUI on another machine misses one of them often enough to matter.</td></tr>
+              <tr><th>Higher content limits</th><td>Tool output beyond 4,096 characters, and images.</td><td>Cut output hides what people need to read.</td></tr>
+              <tr><th>Full output on request</th><td>A command that fetches the full output of one tool call, or one image, from the host. Codex works this way. The stored copy stays small.</td><td>Raising the limits would store too much.</td></tr>
+              <tr><th>More commands</th><td>Commands beyond the ten, such as forking a session. Each one passes the platform's checks.</td><td>A client on another machine needs one.</td></tr>
+              <tr><th>Replay of live text</th><td>Live text survives a disconnect or a late join. Today the finished message arrives as a stored row.</td><td>Gaps in streaming text show up in daily use.</td></tr>
+              <tr><th>A forwarding service</th><td>A client uses a session from another device with no copy on Felan, and gets everything a local client has. It is a new always-on service, and its commands skip the platform's checks.</td><td>Someone has to keep a session off Felan and still use it from another device (D9).</td></tr>
+              <tr><th>Workstation sessions in every team's view</th><td>The web app shows your workstations' sessions whichever team you are looking at. It changes the list only.</td><td>People in several teams lose track of where a machine is paired (D1).</td></tr>
+              <tr><th>A workstation with no team</th><td>Copies that belong to you and not to a team. They would survive leaving a team, and a machine would not have to name one at pairing. It is a data migration over two releases, and D1 set it aside.</td><td>Someone loses history by leaving a team, or people with no team want to pair a machine.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section id="questions">
         <p class="meta">THE PLAN · 11</p>
         <h2>Questions to settle before the step that needs them</h2>
-        <p class="sublead">Q1, Q4, Q8 and Q9 belong to step 3. Q7 was settled on 18 Dec 2026 and is now D7 under <a href="#decisions">Decisions made</a>. The other questions keep their numbers.</p>
+        <p class="sublead">Q2 and Q13 belong to step 2. Q11 belongs to step 3. Q5 and Q6 belong to step 4. Q3 can wait. Q7 became D7 and Q12 became D9 under <a href="#decisions">Decisions made</a>. Q1, Q4, Q8, Q9 and Q10 were about forwarding. D9 closed them, and they come back only if forwarding is built. The questions keep their numbers.</p>
 
         <ul class="decisions">
           <li>
-            <h3><span>Q1</span>Where does message forwarding run?</h3>
-            <p><span class="rec">RECOMMENDED</span>A small separate service that holds WebSocket connections. The session protocol expects messages in order with none lost, and sends pages of up to 12 MiB. A plain connection gives that without extra work. This repository's transport benchmark already measures WebSocket next to the Unix socket: 39.7 µs against 12.5 µs per local round trip, and 50,000 text deltas in 11.3 ms when batched (<code>perf/baseline-bca187a.md</code>). What a trial still has to show is the cost over a real network. The service has to run as one container with no stored state, so that an install a customer runs can include it.</p>
-            <p class="alt">Alternative: send the messages over the realtime broadcast channels the platform already uses. It needs no new service. It does need chunking, ordering and recovery from lost messages built on top. Its published limit per message is 256 KB on the smallest plan and 3,000 KB on paid plans, against pages of 12 MiB. An earlier platform decision rejected plain WebSocket for its message transport because it has no replay. Here the daemon replays on every attach, so that reason does not apply.</p>
-          </li>
-          <li>
             <h3><span>Q2</span>How do the TUI, voice and a desktop app sign in as you?</h3>
-            <p><span class="rec">RECOMMENDED</span>Through the workstation's existing pairing. The daemon already holds a credential tied to you, and it can ask Felan for a short-lived token for local clients. A machine with no daemon uses a code that you approve in the browser, as pairing does. The daemon's token already names you for a personal machine and lasts 15 minutes. The platform's pairing decision rejected reusing your Felan sign-in on the machine, so the token a client gets this way must be limited to listing your sessions and connecting to your own hosts.</p>
-            <p class="alt">Alternative: every client signs in on its own. That means one more sign-in per client and one more credential to store per client.</p>
+            <p><span class="rec">RECOMMENDED</span>Each client signs in through the client library, without the daemon. You approve a code in the browser, as pairing does. The library stores one sign-in per device, and the TUI and voice share it. The Mac app has its own Swift client, so it reads the same stored sign-in or signs in itself. A client then reads your sessions the same way on every device, including one whose daemon is stopped, not paired or absent. On a workstation, one browser page can grant both approvals: sign this device's clients in, and pair its daemon as a host. The sign-in is limited to reading your sessions, receiving their notifications and sending commands to them. This fits the platform's pairing decision, which gave the daemon a credential for its machine only and rejected a user session held by the daemon.</p>
+            <p class="alt">Alternative: through the workstation's existing pairing. The daemon asks Felan for a short-lived token for local clients. Its own token already names you for a personal machine and lasts 15 minutes. That is one approval and one stored credential per machine. It puts the local daemon in the path between a client and other hosts: a client cannot open a session on another machine while its daemon is stopped or not paired, and the machine credential has to be able to act as you. This was the recommendation until 21 Dec 2026.</p>
           </li>
           <li>
-            <h3><span>Q3</span>Does Felan keep a list of your unshared sessions?</h3>
-            <p><span class="rec">RECOMMENDED</span>No. Felan stores nothing about an unshared session. An offline workstation shows as offline, and a client can show the list it last saw. Because clients show sessions and not hosts, this answer has a visible cost: a client asks each online workstation for its sessions when it opens the list, and a session on an offline workstation is missing on a device that never saw it.</p>
-            <p class="alt">Alternative: store titles and status only. Offline workstations then show their sessions everywhere, and Felan holds session titles you did not share.</p>
-          </li>
-          <li>
-            <h3><span>Q4</span>What may a forwarded connection do on your workstation?</h3>
-            <p><span class="rec">RECOMMENDED</span>Everything a local client can do inside a session. It may not stop or restart the daemon, change logins or host settings, approve installs or trust a folder. Those stay at the machine. Add a local switch that turns remote use off. Add a second switch for the admin of an install that a customer runs, and keep a record of each connection without its content.</p>
-            <p class="alt">Alternative: keep today's ten remote operations and add only reading. That is safer and leaves remote clients without features such as forking a session.</p>
+            <h3><span>Q3</span>What does Felan keep about a session you turned sharing off for?</h3>
+            <p><span class="rec">RECOMMENDED</span>Nothing new. Such a session appears only on its own machine. If it was shared before, the copy that already exists stays and becomes read-only, because turning sharing off deletes nothing.</p>
+            <p class="alt">Alternative: store its title and status, so every device lists it and shows that it is not shared. Felan then holds titles of sessions you chose not to share.</p>
           </li>
           <li>
             <h3><span>Q5</span>Who performs voice call setup away from your desk?</h3>
@@ -1043,14 +1181,16 @@
             <p class="alt">Alternative: a native app. It allows a lock-screen call and a hardware push-to-talk button, and it is a new codebase.</p>
           </li>
           <li>
-            <h3><span>Q8</span>Does forwarding reach cloud agents, or only workstations?</h3>
-            <p><span class="rec">RECOMMENDED</span>Workstations first. Decide cloud agents after step 3 ships. Every cloud session is already stored, so clients can read it today, and the platform's team role checks and audit log run on the stored command path. Until the decision, voice reaches cloud sessions through the stored path, which offers the operations voice needs: list, read, prompt, steer and answer. In an install that a customer runs this is a requirement. Its audit record names who approved each plan, and the stored path is what carries that name.</p>
-            <p class="alt">Alternative: forward to every host from the start. Clients then have one way to open any remote session. The forwarding service or the cloud daemon has to repeat the team role checks and the audit log. In the hosted service the team's machine pauses after 15 minutes without activity and has to start on connect. In an install that a customer runs, Felan's own code decides when it stops. Its provider restricts outbound network access, and an earlier platform decision dropped a message service because the machines could not reach it.</p>
+            <h3><span>Q11</span>Where does the stored reader live?</h3>
+            <p>One state logic reads both the local socket and the stored copy (D3). This question is about where the code that reads stored rows runs.</p>
+            <p><span class="rec">RECOMMENDED</span>In the client library. It gets a second source, the stored rows, that feeds the state logic it already has. The TUI and voice use it, and the web app can move to it. The Mac app has its own Swift client and needs its own reader. Nothing new runs on the platform.</p>
+            <p class="alt">Alternative: Felan answers the session protocol from its stored copy. A client connects to Felan with the session protocol client it already has. Felan answers <code>attach</code> and <code>session.history</code> from the stored rows and turns the ten commands into stored commands. No client needs a reader of its own, including the Mac app. The platform then runs a service that speaks the session protocol and has to keep up with its versions.</p>
+            <p class="alt">Alternative: keep the web app's reader where it is and write a second one for the TUI and voice. No code has to move between repositories. The two readers can drift apart.</p>
           </li>
           <li>
-            <h3><span>Q9</span>What entitles remote use of a workstation?</h3>
-            <p><span class="rec">RECOMMENDED</span>Membership of at least one team whose plan includes it. In an install that a customer runs, the licence. Every entitlement today belongs to a team's plan, and D1 takes the team off the workstation, so the forwarding service needs a rule of its own. An expired licence stops forwarded commands and keeps reading, as it does for agent runs.</p>
-            <p class="alt">Alternative: remote use of your own workstation is free for every account. That is simple. Felan then carries forwarding traffic for accounts that pay nothing.</p>
+            <h3><span>Q13</span>What does pairing upload, and what does the pairing page say?</h3>
+            <p><span class="rec">RECOMMENDED</span>Every session on the machine, including ones from before pairing. A session you cannot find from your phone is the failure D8 exists to prevent. The approval page in the browser says that every session on this machine will be stored on Felan, that only you can read the copies, and that the copies are reduced and have credentials removed. It offers sharing on request as the other choice. Older sessions upload newest first, at a limited rate. A machine that is already paired keeps its setting and shows one prompt that offers the new default.</p>
+            <p class="alt">Alternative: share only the sessions that are used after pairing. The first upload is small, and nothing old leaves the machine until someone opens it. A session you last touched before pairing stays invisible on your other devices until you open it at the machine.</p>
           </li>
         </ul>
       </section>
@@ -1063,13 +1203,15 @@
             <colgroup><col style="width:26%"><col style="width:36%"><col style="width:38%"></colgroup>
             <thead><tr><th>Risk</th><th>Why it matters</th><th>What to do</th></tr></thead>
             <tbody>
-              <tr><th>Remote control of a workstation</th><td>A session can run shell commands. After step 3, any device signed in as you can drive one.</td><td>Short-lived tokens, a list of signed-in devices with revoke, the local off switch from Q4, and a security review before step 3 ships.</td></tr>
-              <tr><th>Two ways to read a session</th><td>Stored rows and forwarding both exist from step 3 on. Clients could disagree about a session.</td><td>State the rule once: forwarding for live use, stored rows for shared history, search and offline hosts.</td></tr>
-              <tr><th>Releases drift apart</th><td>The cloud agent pins an older daemon than this repository publishes, and a remote client cannot restart a daemon to match. In an install that a customer runs the gap is larger. The customer applies releases when it chooses, the agent image does not update itself, and engineers install the newest client.</td><td>Keep the protocol additive. Let both sides list features in the hello, for the session protocol as for voice. Run each client release against the daemon of every customer-run release that Felan still supports, not only one release in each direction.</td></tr>
-              <tr><th>A cloud agent pauses under a client</th><td>In the hosted service the team's machine pauses after 15 minutes without activity, and only a submitted command starts it. An open forwarded connection would not keep it awake, so it could pause while a client is attached.</td><td>Applies only if Q8 extends forwarding to cloud agents. Treat a pause as the host going offline: the client keeps its last view, and the next command starts the machine.</td></tr>
-              <tr><th>Two implementations of each protocol</th><td>TypeScript and Swift each have their own session client and voice control client. A wire change has to reach both. The frozen Rust port holds a third copy that no longer follows (D7).</td><td>Publish the schemas and recorded cases with each protocol, and run both clients against them. The session protocol contract of the Rust port is the starting point, and D7 moves it to <code>main</code>.</td></tr>
-              <tr><th>Replacing recorded decisions</th><td>D1 to D3 replace choices the platform made in a different context. Code and other documents still rely on the old ones.</td><td>Write the superseding records first. List what relied on the old choice: the machine credential, the pairing page, retention by team, and the command checks.</td></tr>
-              <tr><th>Step 3 touches two repositories at once</th><td>The forwarding contract has two sides that must agree.</td><td>Write the contract first and test both sides against recorded messages.</td></tr>
+              <tr><th>Session content on Felan by default</th><td>After D8, pairing stores a copy of every session on the machine: prompts, replies, and up to 4,096 characters of each tool output. Credentials are removed. Paths and other sensitive text are not.</td><td>Say so on the pairing page (Q13). Keep the switch per session and per machine. Give the admin of an install a default for all workstations. Review what is removed before step 2 ships.</td></tr>
+              <tr><th>Remote control of a workstation</th><td>A session can run shell commands. After step 2, any device signed in as you can send a prompt to any session on a paired machine. Today that needs sharing to be turned on first.</td><td>Short-lived tokens, a list of signed-in devices with revoke, a switch at the machine that refuses commands from other devices and keeps the copy, and a security review before step 2 ships.</td></tr>
+              <tr><th>The first upload is large</th><td>Changing the default starts an upload of every session the daemon knows, all at once.</td><td>Upload newest first at a limited rate, and show progress in <code>/remote status</code> (Q13).</td></tr>
+              <tr><th>A client on another machine sees less</th><td>The stored copy leaves out eight change types, cuts tool output and drops images. Someone can mistake the copy for the whole session.</td><td>Mark cut content and unavailable actions in every client. Raise a limit when a real case shows up (<a href="#steps">Later, if needed</a>).</td></tr>
+              <tr><th>Notification connections</th><td>Every signed-in client holds a connection to the platform's Realtime service. Its plan limits connections and messages per second. The current numbers were not confirmed for this page.</td><td>Check the limits before step 3. Use one connection per client process, not one per session.</td></tr>
+              <tr><th>Releases drift apart</th><td>The cloud agent pins an older daemon than this repository publishes. In an install that a customer runs the gap is larger. The customer applies releases when it chooses, the agent image does not update itself, and engineers install the newest client.</td><td>Keep the change objects additive, and keep the schema version on every stored row. Run each client release against rows written by every customer-run release that Felan still supports.</td></tr>
+              <tr><th>Two implementations of each protocol</th><td>TypeScript and Swift each have their own session client and voice control client, and each needs a stored reader. A change has to reach both. The frozen Rust port holds a third copy that no longer follows (D7).</td><td>Publish the schemas and recorded cases with each protocol, and run both clients against them. The session protocol contract of the Rust port is the starting point, and D7 moves it to <code>main</code>. Q11 has an option that removes the second reader.</td></tr>
+              <tr><th>Changing a recorded default</th><td>D8 changes a default that the platform recorded as a deliberate choice. Screens and documents still describe sharing as something you turn on.</td><td>Write the decision record first. Change the pairing page, the <code>/remote</code> help and the connector document in the same release as the default.</td></tr>
+              <tr><th>Steps 2 and 3 touch two repositories at once</th><td>Sign-in, notifications and the command endpoint each have two sides that must agree.</td><td>Write each contract first and test both sides against recorded messages.</td></tr>
             </tbody>
           </table>
         </div>
@@ -1082,7 +1224,7 @@
         <p class="sublead">Felan also runs as an install that a customer operates inside its own network. The first one is being prepared now. This section checks the plan against it.</p>
 
         <div class="callout">
-          <p><b>Result.</b> The target design does not conflict with an install that a customer runs. The plan as first written needed eight changes to stay compatible, and none of them undoes D1 to D6. Voice needs the most care, because it is the only part of this plan that sends session content out of the customer's network. Three parts of the plan leave an install better off than it is today.</p>
+          <p><b>Result.</b> The plan fits an install that a customer runs, and D9 made the fit simpler. The plan adds no service to the install and changes no existing table. Four changes are needed to stay compatible. Voice needs the most care, because it is the only part of this plan that sends session content out of the customer's network. Three parts of the plan leave an install better off than it is today.</p>
         </div>
 
         <h3>What such an install fixes</h3>
@@ -1091,13 +1233,13 @@
             <colgroup><col style="width:50%"><col style="width:50%"></colgroup>
             <thead><tr><th>Fixed by the install</th><th>Effect on this plan</th></tr></thead>
             <tbody>
-              <tr><td>The whole platform runs in the customer's network, and nothing in it can be reached from the internet.</td><td>Each platform part this plan adds has to ship in the install and work without any service that Felan runs. Phones and laptops reach it only from inside that network.</td></tr>
+              <tr><td>The whole platform runs in the customer's network, and nothing in it can be reached from the internet.</td><td>Each platform part this plan adds has to ship in the install and work without any service that Felan runs. Phones and laptops reach it only from inside that network. The stored copies stay inside that network too.</td></tr>
               <tr><td>Code, tickets and transcripts leave the network only for the model provider the customer approved, with the customer's own keys.</td><td>Voice sends audio and session content to a speech model. Today that is one provider, reached with a personal login.</td></tr>
-              <tr><td>The customer decides when to apply a release. Felan supports the current release and the one before. The agent image pins its daemon version and does not update itself.</td><td>A client can be months newer or older than the platform and the cloud daemon it talks to.</td></tr>
-              <tr><td>Every agent run has an audit record inside the install, and every approval names the approver.</td><td>Commands to a team's cloud agent have to carry the user's name and leave a record.</td></tr>
-              <tr><td>One team holds all users. An admin removes a leaver from that team.</td><td>D1 takes the team off the workstation. Today the team is what cuts off a leaver.</td></tr>
-              <tr><td>A signed licence key replaces plans and billing.</td><td>Every entitlement today belongs to a team's plan. The plan did not say what entitles remote use of a workstation.</td></tr>
-              <tr><td>A rollback deploys the previous release again, so each schema change has to work with the previous release.</td><td>D1 changes who owns a machine in the database.</td></tr>
+              <tr><td>The customer decides when to apply a release. Felan supports the current release and the one before. The agent image pins its daemon version and does not update itself.</td><td>A client can be months newer or older than the platform and the cloud daemon whose rows it reads.</td></tr>
+              <tr><td>Every agent run has an audit record inside the install, and every approval names the approver.</td><td>Commands to a team's cloud agent have to carry the user's name and leave a record. They do, because every command goes through the platform (D9).</td></tr>
+              <tr><td>One team holds all users. An admin removes a leaver from that team.</td><td>D1 keeps the team at pairing, so removing a member still cuts off their machines.</td></tr>
+              <tr><td>A signed licence key replaces plans and billing.</td><td>Sharing and commands stay under the team, so the licence covers them as it covers agent runs.</td></tr>
+              <tr><td>A rollback deploys the previous release again, so each schema change has to work with the previous release.</td><td>The plan changes no existing table. The new tables for client sign-in have to follow the same rule.</td></tr>
             </tbody>
           </table>
         </div>
@@ -1105,14 +1247,13 @@
         <h3>Where the plan helps an install</h3>
         <ul>
           <li><b>Fewer daemon versions to test.</b> Today a change to a voice setting releases eight packages, and the session daemon is one of them. After step 1 it releases three, and the daemon is not among them. The agent image in an install pins the daemon, so fewer daemon releases means fewer versions to qualify.</li>
-          <li><b>A handshake that copes with old and new versions.</b> Step 1 adds a handshake in which each side lists the features it supports. Used for the session protocol in step 3, it lets a client and a daemon that are months apart agree on what both can do.</li>
-          <li><b>Approvals from where engineers work.</b> After steps 2 and 4 an engineer can read a cloud agent's plan, then approve or steer it from the terminal, the Mac app or by voice, inside the network. Each command still carries their name, because it goes through the stored path (Q8).</li>
+          <li><b>No new service to run.</b> Every client uses the database, the Realtime service and the web API that the install already has. Nothing is added to deploy, monitor or upgrade.</li>
+          <li><b>Approvals from where engineers work.</b> After step 3 an engineer can read a cloud agent's plan, then approve or steer it from the terminal, the Mac app or by voice, inside the network. Each command still carries their name, because it goes through the platform (D9).</li>
         </ul>
 
         <h3>Where the plan already fits</h3>
         <ul>
           <li>The daemon opens the connection, so nothing on a workstation or in an agent container listens for connections.</li>
-          <li>The forwarding service stores nothing. It has no database tables and no disk, upgrades without a migration, and rolls back by deploying the old version.</li>
           <li>Sign-in by approval in the browser (Q2) works with whatever sign-in the install uses.</li>
           <li>The daemon already pairs with any platform address, through <code>/remote login &lt;url&gt;</code> or <code>FELAN_API_URL</code>. It requires HTTPS, so a workstation has to trust the customer's certificate authority.</li>
           <li>Step 1 changes nothing on the platform, so it does not compete with the work on the install.</li>
@@ -1124,20 +1265,17 @@
             <colgroup><col style="width:17%"><col style="width:40%"><col style="width:43%"></colgroup>
             <thead><tr><th>Part</th><th>Problem in an install</th><th>Change</th></tr></thead>
             <tbody>
-              <tr><th>Voice<br>steps 1 and 5, D5</th><td>Call setup accepts one provider through a personal login, so session content would go to a provider the customer did not approve. An organisation has no way to turn voice off on its workstations. The host policy covers folder trust and dependency installs only (<code>apps/felan/src/host.json</code>).</td><td>Add a host policy entry that turns voice off. In an install, voice stays off until the admin turns it on. Call setup takes the provider address and key that the install configures, and D5's plan option does not exist there. Try the API key path against an address that is a setting. Record the cost of each call next to the cost of agent runs. Nobody has checked whether the providers such customers approve offer a speech model that fits.</td></tr>
-              <tr><th>Version gap<br>step 3, D3</th><td>The risk table asked for a test across one release in each direction. An install can be two monthly releases behind, with a pinned daemon, while engineers install the newest client.</td><td>List features in the session protocol hello and in the forwarding handshake. Run each client release against the daemon of every customer-run release that Felan still supports.</td></tr>
-              <tr><th>Leavers<br>D1</th><td>Today a person reads the records of their paired machine only while they are a member of its team. With D1 as written, an account removed from the team would still own its workstations and could still connect to them through the install.</td><td>In an install, pairing, listing and connecting require current membership of the install's team. Removing a member revokes their machines and their client tokens.</td></tr>
-              <tr><th>Forwarding service<br>step 3, Q1</th><td>The install runs every service itself and uses no hosted ones. Its auth services must accept the tokens Felan signs, which the install work tests first.</td><td>One container with no stored state and no dependency on a hosted service. It checks tokens with the install's own signing key. The reverse proxy can serve it under the web app's address, so it needs no new name or certificate.</td></tr>
-              <tr><th>Remote use of workstations<br>D2, Q4</th><td>Pairing makes every session on a workstation reachable from the owner's other devices. The plan had a switch on the machine. An install's admin had none, and nothing recorded who connected.</td><td>A switch for the install's admin that turns remote use off for all workstations. A record of each connection: who, which workstation and when, without content.</td></tr>
-              <tr><th>Entitlement<br>Q9</th><td>The licence gates agent runs for the team. A workstation has no team under D1, so nothing gates forwarding.</td><td>Settle Q9. In an install the licence decides.</td></tr>
-              <tr><th>Schema<br>step 2, D1</th><td>A machine record requires a team today. If one release drops that requirement, a rollback to the previous release meets records it cannot read.</td><td>Add the owner in one release and drop the team requirement in the next.</td></tr>
-              <tr><th>Push<br>step 5</th><td>Push delivery calls three hosts on the internet that browser vendors run. An install that blocks them has no push.</td><td>Push cannot be the only signal that a session needs you. The session list in every client shows it too.</td></tr>
+              <tr><th>Voice<br>steps 1 and 4, D5</th><td>Call setup accepts one provider through a personal login, so session content would go to a provider the customer did not approve. An organisation has no way to turn voice off on its workstations. The host policy covers folder trust and dependency installs only (<code>apps/felan/src/host.json</code>).</td><td>Add a host policy entry that turns voice off. In an install, voice stays off until the admin turns it on. Call setup takes the provider address and key that the install configures, and D5's plan option does not exist there. Try the API key path against an address that is a setting. Record the cost of each call next to the cost of agent runs. Nobody has checked whether the providers such customers approve offer a speech model that fits.</td></tr>
+              <tr><th>Sharing by default<br>step 2, D8</th><td>Pairing stores every session of a workstation on the install and lets the owner's other devices send commands to it. The admin has no say in that default, and an organisation may not want workstation sessions stored centrally.</td><td>A setting for the install's admin that fixes the sharing default for all workstations, and a second one that refuses commands to workstations from other devices. The platform's audit log already records each command.</td></tr>
+              <tr><th>Version gap<br>step 3</th><td>An install can be two monthly releases behind, with a pinned daemon, while engineers install the newest client. The client then reads rows written by an older daemon through an older platform.</td><td>Keep the schema version on every stored row. Run each client release against rows written by every customer-run release that Felan still supports.</td></tr>
+              <tr><th>Push<br>step 4</th><td>Push delivery calls three hosts on the internet that browser vendors run. An install that blocks them has no push.</td><td>Push cannot be the only signal that a session needs you. The session list in every client shows it too.</td></tr>
             </tbody>
           </table>
         </div>
+        <p class="note">An earlier draft listed four more rows here: a forwarding service to deploy, an entitlement rule for it, a rule for members who leave, and a schema change in two releases. They belonged to forwarding and to a workstation with no team. D9 and D1 removed them.</p>
 
         <h3>Order of work next to the install</h3>
-        <p>The first install release is built in the same weeks as steps 1 to 3. Step 1 changes nothing on the platform and can proceed. Steps 2 and 3 change pairing and add a service. The recommendation is to keep both out of the first install release, which already changes sign-up, agent execution and licensing, and to ship them to an install only when it asks for remote use of workstations.</p>
+        <p>The first install release is built in the same weeks as steps 1 to 3. Step 1 changes nothing on the platform and can proceed. Steps 2 and 3 add sign-in for clients, change the pairing default and add a command endpoint. They add no service and change no existing table. The recommendation is still to keep them out of the first install release, which already changes sign-up, agent execution and licensing, and to ship them to an install when it asks for them.</p>
       </section>
 
       <section id="voice-detail">
@@ -1448,11 +1586,14 @@
         <p class="meta">STEP 1 IN DETAIL · 19</p>
         <h2>Each protocol changes on its own</h2>
         <h3>Voice handshake</h3>
-        <pre><code><span class="c">front end</span>  {"type":"hello","protocol":2,"features":["window","settings"]}
+        <pre><code><span class="c">voice app</span>  {"type":"hello","protocol":1,"build":"0.1.0+1765900000-window"}   <span class="c"># greeting, unchanged</span>
+<span class="c">front end</span>  {"type":"hello","protocol":2,"features":["window","settings"]}
 <span class="c">voice app</span>  {"type":"hello","protocol":2,"version":"0.1.0","build":"0.1.0+1765900000",
-            "features":["window","settings","language"]}
-<span class="c">voice app</span>  {"type":"mismatch","supported":[2]}   <span class="c"># sent instead when the front end's major is unknown</span></code></pre>
+            "features":["window","settings","language","updates"]}
+<span class="c">voice app</span>  {"type":"mismatch","supported":[1,2]}   <span class="c"># sent instead when the front end's major is unknown</span></code></pre>
         <ol>
+          <li>The voice app speaks first, and its first frame stays the protocol 1 hello. The Mac app waits for that frame and requires <code>protocol: 1</code> in it (<code>VoiceWire.swift</code>, <code>checkHello</code>). A protocol 1 front end answers with a protocol 1 hello and gets today's frames. A protocol 2 front end answers with its features, and the voice app replies with its own hello.</li>
+          <li>An engine from an earlier build sends the same greeting and closes the connection when it reads a protocol 2 hello. A new front end that sees this reconnects over protocol 1 and stops that engine when it is idle. The release after step 1 deletes that path.</li>
           <li><code>protocol</code> is the wire major. It changes only for a breaking change, such as removing a command or changing what a field means. With different majors, both sides refuse and the CLI suggests <code>felan voice restart</code>.</li>
           <li>Additive changes add a feature name. Both sides list what they support and use only the features they share. The voice app leaves out status fields for features the front end didn't list, so parsers can stay strict. This replaces the <code>-window</code> suffix check.</li>
           <li><code>build</code> decides replacement only. A front end replaces a voice app from another build only when no call runs, and never reads features from the build.</li>
@@ -1500,7 +1641,7 @@
         <ul>
           <li>The voice app stores settings in <code>&lt;agentDir&gt;/voice/settings.json</code>, owner-only. Front ends read them from <code>status.settings</code> and <code>status.choices</code>, and change them with the <code>settings</code> command. Both exist in the control protocol today.</li>
           <li><code>/voice setup</code> in the TUI moves from <code>config.get</code>, <code>config.set</code> and <code>host.voice.models</code> to the voice protocol. Opening setup starts the voice app if it isn't running.</li>
-          <li>Migration runs in two steps. First, the voice app copies the <code>voice</code> value from the session daemon's global config when <code>settings.json</code> is missing. Later, session-protocol 0.6.0 removes the <code>voice</code> config key.</li>
+          <li>The voice app copies the old <code>voice</code> value once, when <code>settings.json</code> is missing. Felan's voice host reads it straight from Felan's global settings file and hands it over. It does not ask the session daemon through <code>config.get</code>, because session-protocol 0.6.0 removes the <code>voice</code> config key, and M3 and M4 may ship in the same release.</li>
         </ul>
         <div class="callout warn">
           <p><b>Checked.</b> A stored <code>voice</code> key does no harm once the schema drops it. The provider reads the settings file as a plain record and copies known keys one by one (<code>apps/felan/src/providers/configuration.ts:70</code>), so a key that nothing reads is ignored. What does break is an older client that still sends <code>voice</code> in <code>config.set</code>, because <code>ConfigValuesSchema</code> rejects unknown keys. That is the expected effect of the 0.6.0 change.</p>
@@ -1515,12 +1656,12 @@
         <ol class="milestones">
           <li>
             <b>M1 · Voice protocol package</b>
-            <p>Create <code>packages/voice-protocol</code>. Move the wire types from <code>voice/contracts.ts</code> and the framing and parsers from <code>voice/control/protocol.ts</code>. Copy <code>VOICE_LANGUAGES</code>; session-protocol keeps its copy until M4. Add the protocol 2 handshake with features and a JSON Schema export. A new front end that meets a protocol 1 engine stops it when idle; M2 deletes that path. The voice app keeps answering a protocol 1 hello with today's frames until the Mac app has moved to protocol 2, because the Mac app has its own Swift copy of the handshake (<code>VoiceWire.swift</code>).</p>
+            <p>Create <code>packages/voice-protocol</code>. Move the wire types from <code>voice/contracts.ts</code> and the framing and parsers from <code>voice/control/protocol.ts</code>. Copy <code>VOICE_LANGUAGES</code>; session-protocol keeps its copy until M4. Add the protocol 2 handshake with features and a JSON Schema export. A new front end that meets a protocol 1 engine stops it when idle; the release after step 1 deletes that path. The voice app keeps its protocol 1 greeting and answers a protocol 1 hello with today's frames until the Mac app has moved to protocol 2, because the Mac app has its own Swift copy of the handshake (<code>VoiceWire.swift</code>).</p>
             <p class="rel">Releases: voice-protocol 0.1.0 (npm bootstrap per docs/releasing.md), felan. ADRs land here.</p>
           </li>
           <li>
             <b>M2 · Voice app</b>
-            <p>Create <code>apps/voice</code>. Move the engine, session tools, control server, ownership and endpoint code, settings, audio and key adapters. Export <code>./bootstrap</code> and <code>./client</code>, like <code>@felan-ai/daemon</code>. Add <code>@felan-ai/felan/voice-host</code>, the readiness pipe, the run-until-stopped lifetime and the <code>felan voice</code> subcommands. Keep <code>felan voice --background</code> as another way to run <code>felan voice start</code>, because the Mac app starts voice with it. Name the folders inside <code>apps/voice</code> after the boundaries the Rust port's crates drew: engine, sessions, media and runtime. The engine identifies a session by host and session ID, with this machine as the only host. A test keeps Node-only code out of <code>engine/</code> and <code>sessions/</code>, so step 5 can publish them as a package for the web app. Today those folders have one <code>node:util</code> import, ten uses of <code>Buffer.byteLength</code>, one of <code>process.platform</code> and one of <code>process.cwd()</code>. Move engine tests to <code>apps/voice/test</code>; TUI and terminal tests stay in felan.</p>
+            <p>Create <code>apps/voice</code>. Move the engine, session tools, control server, ownership and endpoint code, settings, audio and key adapters. Export <code>./bootstrap</code> and <code>./client</code>, like <code>@felan-ai/daemon</code>. Add <code>@felan-ai/felan/voice-host</code>, the readiness pipe, the run-until-stopped lifetime and the <code>felan voice</code> subcommands. Keep <code>felan voice --background</code> as another way to run <code>felan voice start</code>, because the Mac app starts voice with it. Name the folders inside <code>apps/voice</code> after the boundaries the Rust port's crates drew: engine, sessions, media and runtime. The engine identifies a session by host and session ID, with this machine as the only host. A test keeps Node-only code out of <code>engine/</code> and <code>sessions/</code>, so step 4 can publish them as a package for the web app. Today those folders have one <code>node:util</code> import, ten uses of <code>Buffer.byteLength</code>, one of <code>process.platform</code> and one of <code>process.cwd()</code>. Move engine tests to <code>apps/voice/test</code>; TUI and terminal tests stay in felan.</p>
             <p class="rel">Releases: voice-app 0.1.0 (npm bootstrap), felan. User docs updated.</p>
           </li>
           <li>
@@ -1675,7 +1816,7 @@
   </div>
 
   <footer>
-    <div class="wrap meta">Felan AI · System map and build plan · Draft 4</div>
+    <div class="wrap meta">Felan AI · System map and build plan · Draft 15</div>
   </footer>
 
   <script>

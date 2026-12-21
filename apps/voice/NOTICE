@@ -1,0 +1,6 @@
+@felan-ai/voice-app
+Copyright (c) 2026 Felan contributors
+
+The native audio helper is supplied by @felan-ai/voice. Its package includes
+its upstream license files and platform-specific third-party notices.
+Dependencies retain their upstream licensing terms.

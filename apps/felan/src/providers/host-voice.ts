@@ -32,7 +32,7 @@ export function createHostVoice(options: {
     },
     async connect(params, signal) {
       if (params.provider !== PROVIDER || params.model !== MODEL) throw new Error('Unknown voice model');
-      if (params.voice !== undefined && !VOICES.includes(params.voice)) throw new Error('Unknown GPT-Live voice.');
+      if (Object.hasOwn(params.session, 'model')) throw new Error('Voice session must not set model; use the connect model field.');
 
       const deadline = AbortSignal.timeout(options.timeoutMs ?? 20_000);
       const requestSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
@@ -65,13 +65,8 @@ export function createHostVoice(options: {
         response = await (options.fetch ?? globalThis.fetch)(`${baseUrl}/realtime/calls?intent=quicksilver&architecture=avas`, {
           method: 'POST', headers, redirect: 'manual', signal: requestSignal,
           body: JSON.stringify({ sdp: params.offer, session: {
-            model: MODEL, instructions: params.instructions,
-            ...(params.voice ? { audio: { output: { voice: params.voice } } } : {}),
-            ...(params.initialItems?.length ? { initial_items: params.initialItems.map(item => ({
-              type: 'message', role: item.role,
-              content: [{ type: item.role === 'user' ? 'input_text' : 'output_text', text: item.text }],
-            })) } : {}),
-            delegation: { type: 'client', ack_filler: true },
+            // Keep the model first to preserve the serialized provider request.
+            model: MODEL, ...params.session,
           } }),
         });
       } catch { throw failure('GPT-Live call failed.'); }

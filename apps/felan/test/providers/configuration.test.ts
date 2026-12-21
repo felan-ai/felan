@@ -7,6 +7,7 @@ import { DaemonConfiguration } from '../../src/providers/configuration.js';
 import { builtinExtensionPackages, resolveConfiguredExtensionPackages } from '../../src/providers/extensions.js';
 import { loadLocalExtensionConfigDefinitions } from '../../src/providers/extensions.js';
 import { createLocalSettingsManager, getClassifierModelSetting, getFelanSettings } from '../../src/providers/settings.js';
+import { readLegacyVoiceSettings } from '../../src/providers/legacy-voice-settings.js';
 
 const paths: string[] = [];
 afterEach(async () => { await Promise.all(paths.splice(0).map(path => rm(path, { recursive: true, force: true }))); });
@@ -30,7 +31,7 @@ it('lets host.json narrow builtinExtensions settings but never lets settings wid
 it('exposes built-in fields only as generic noncredential extension values', async () => {
   const agentDir = await fixture(); const definitions = await configuredDefinitions();
   const globalFields = ['scopedModels', 'defaultModel', 'defaultThinking', 'classifierModel', 'builtinExtensions', 'extensionConfig', 'codemode',
-    'imageAutoResize', 'blockImages', 'autoCompact', 'skillCommands', 'steeringMode', 'followUpMode', 'transport', 'httpIdleTimeoutMs', 'cacheWarming', 'modelThinkingLevels', 'voice'];
+    'imageAutoResize', 'blockImages', 'autoCompact', 'skillCommands', 'steeringMode', 'followUpMode', 'transport', 'httpIdleTimeoutMs', 'cacheWarming', 'modelThinkingLevels'];
   const result = await new DaemonConfiguration({ agentDir, definitions, assertCurrent() {} }).get('global');
   expect(Object.keys(ConfigValuesSchema.properties).sort()).toEqual(globalFields.sort());
   expect(result.writable).toBe(true);
@@ -78,30 +79,34 @@ it('uses the same normalized classifier reference for writes and reads', async (
   expect(getClassifierModelSetting(createLocalSettingsManager(agentDir, agentDir))).toBe('openrouter/typesafe/jev-1.13');
 });
 
-it('round-trips voice configuration through global settings, preserves it on unrelated writes, and clears it with an empty object', async () => {
+it.each([
+  { model: 'openai-codex/gpt-live-1.1-codex', voice: 'cove', key: 'f8', language: 'bg', updates: 'after-you-speak' },
+  { future: ['raw', null, 1] },
+])('ignores stored voice settings, applies known keys and preserves raw legacy data on unrelated writes: %j', async voice => {
   const agentDir = await fixture(); const path = join(agentDir, 'settings.json');
   const options = { agentDir, definitions: [], assertCurrent() {} };
   const config = new DaemonConfiguration(options);
-  const voice = { model: 'openai-codex/gpt-live-1.1-codex', voice: 'cove', key: 'f8' };
-  await config.set('global', { voice });
+  const stored = { voice, enableSkillCommands: true, transport: 'websocket', defaultProvider: 'offline', defaultModel: 'test',
+    felanClassifier: { model: 'offline/classifier' }, unknown: { retained: true } };
+  await writeFile(path, JSON.stringify(stored), { mode: 0o600 });
+  const loaded = await config.get('global');
+  expect(loaded.values).toMatchObject({ skillCommands: true, transport: 'websocket', defaultModel: 'offline/test', classifierModel: 'offline/classifier' });
+  expect(loaded.values).not.toHaveProperty('voice');
   await config.set('global', { skillCommands: false });
-  expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({ voice, enableSkillCommands: false });
-  expect((await new DaemonConfiguration(options).get('global')).values.voice).toEqual(voice);
-
-  await config.set('global', { voice: { model: voice.model } });
-  expect((await config.get('global')).values.voice).toEqual({ model: voice.model });
-  await config.set('global', { voice: {} });
-  expect((await config.get('global')).values).not.toHaveProperty('voice');
-  expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({ enableSkillCommands: false });
+  expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({ ...stored, enableSkillCommands: false });
+  expect((await new DaemonConfiguration(options).get('global')).values).toMatchObject({ skillCommands: false, transport: 'websocket' });
+  expect(await readLegacyVoiceSettings(agentDir)).toEqual(voice);
 });
 
-it('rejects voice writes in non-global scopes without changing the settings file', async () => {
+it('rejects legacy voice writes without changing the settings file', async () => {
   const agentDir = await fixture(); const config = new DaemonConfiguration({ agentDir, definitions: [], assertCurrent() {} });
   const values = { voice: { key: 'f8' } };
+  expect(() => config.prepare('global', values)).toThrow('Schema validation failed');
+  await expect(config.set('global', values)).rejects.toThrow('Schema validation failed');
   for (const scope of ['session', 'project'] as const) {
-    expect(() => config.prepare(scope, values)).toThrow('Voice uses global configuration.');
-    await expect(config.set(scope, values)).rejects.toThrow('Voice uses global configuration.');
+    expect(() => config.prepare(scope, values)).toThrow('This configuration scope is read-only');
+    await expect(config.set(scope, values)).rejects.toThrow('This configuration scope is read-only');
   }
-  expect(() => config.sessionOverrides(values)).toThrow('Voice uses global configuration.');
+  expect(() => config.sessionOverrides(values)).toThrow('Schema validation failed');
   expect(await readFile(join(agentDir, 'settings.json'), 'utf8')).toBe('{}');
 });

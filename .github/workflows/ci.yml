@@ -33,10 +33,10 @@ jobs:
             run: pnpm test -- --project @felan-ai/daemon --reporter=default --reporter=github-actions
           - name: test felan
             os: ubuntu-latest
-            run: pnpm test -- --project @felan-ai/felan --reporter=default --reporter=github-actions
+            run: pnpm test -- --project @felan-ai/felan --project @felan-ai/voice-app --reporter=default --reporter=github-actions
           - name: test packages
             os: ubuntu-latest
-            run: pnpm test -- --project '@felan-ai/ext-*' --project @felan-ai/agent-core --project @felan-ai/session-protocol --project @felan-ai/voice --reporter=default --reporter=github-actions
+            run: pnpm test -- --project '@felan-ai/ext-*' --project @felan-ai/agent-core --project @felan-ai/session-protocol --project @felan-ai/voice-protocol --project @felan-ai/voice --reporter=default --reporter=github-actions
           # Build compiles every workspace with the same sources and options as type-check.
           - name: packed install
             os: ubuntu-latest
@@ -51,10 +51,10 @@ jobs:
             run: scripts/test-isolated.sh pnpm test -- --project @felan-ai/daemon --testTimeout=30000 --reporter=default --reporter=github-actions
           - name: test felan
             os: windows-latest
-            run: scripts/test-isolated.sh pnpm test -- --project @felan-ai/felan --testTimeout=30000 --reporter=default --reporter=github-actions
+            run: scripts/test-isolated.sh pnpm test -- --project @felan-ai/felan --project @felan-ai/voice-app --testTimeout=30000 --reporter=default --reporter=github-actions
           - name: test packages
             os: windows-latest
-            run: scripts/test-isolated.sh pnpm test -- --project '@felan-ai/ext-*' --project @felan-ai/agent-core --project @felan-ai/session-protocol --project @felan-ai/voice --testTimeout=30000 --reporter=default --reporter=github-actions
+            run: scripts/test-isolated.sh pnpm test -- --project '@felan-ai/ext-*' --project @felan-ai/agent-core --project @felan-ai/session-protocol --project @felan-ai/voice-protocol --project @felan-ai/voice --testTimeout=30000 --reporter=default --reporter=github-actions
           - name: packed install
             os: windows-latest
             run: scripts/test-isolated.sh bash -c 'pnpm check:licenses && pnpm pack:all && pnpm test:packed-bin && pnpm test:dist'

@@ -1,0 +1,29 @@
+{
+  "name": "@felan-ai/voice-protocol",
+  "version": "0.1.0",
+  "description": "Browser-compatible Felan voice control contracts, negotiation and framing",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/felan-ai/felan.git",
+    "directory": "packages/voice-protocol"
+  },
+  "files": ["dist", "LICENSE", "NOTICE", "README.md"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./schema.json": {
+      "types": "./dist/voice-protocol.schema.d.ts",
+      "import": "./dist/voice-protocol.schema.json",
+      "default": "./dist/voice-protocol.schema.json"
+    }
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/write-schema.mjs",
+    "type-check": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "prepack": "pnpm build"
+  },
+  "dependencies": { "typebox": "1.3.27" },
+  "publishConfig": { "access": "public", "provenance": true }
+}

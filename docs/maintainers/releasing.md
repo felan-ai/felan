@@ -74,6 +74,40 @@ the dependency order defined by `scripts/package-paths.mjs`. Stable versions use
 the `latest` tag and prereleases use `next`. Reruns skip versions already
 published by a partially successful attempt. Releases require no Git tag.
 
+## Voice client release prerequisites
+
+The voice client split adds two public packages. Complete the
+[new-package bootstrap](#bootstrap-a-new-npm-package) separately for each one
+before CI publishes its intended version:
+
+| Package | Path | `package_slug` | `release_version` |
+| --- | --- | --- | --- |
+| `@felan-ai/voice-protocol` | `packages/voice-protocol` | `voice-protocol` | `0.1.0` |
+| `@felan-ai/voice-app` | `apps/voice` | `voice-app` | `0.1.0` |
+
+Manually publish only `0.0.0` with the `bootstrap` tag, then configure npm to
+trust `felan-ai/felan`'s `release.yml` workflow and `npm` environment. CI publishes
+`0.1.0`; local verification does not create either package on npm.
+
+This migration releases `@felan-ai/session-protocol` 0.6.0,
+`@felan-ai/daemon` 0.11.0 and `@felan-ai/felan` 0.45.0. It also requires patch
+releases of `@felan-ai/agent-core`, `@felan-ai/ext-ask-user`,
+`@felan-ai/ext-fusion`, `@felan-ai/ext-prompt-history` and
+`@felan-ai/ext-background-bash` for their changed exact dependency pins.
+Session-protocol removes the `voice` config key, `VoiceConfigSchema`,
+`VoiceConfig`, `VOICE_LANGUAGES` and `VoiceLanguage`. Voice languages now belong
+to voice-protocol. `host.voice.connect` replaces its typed call fields with one
+`session` JSON object, bounded to 64 KiB encoded. The session wire version stays
+at 1. See [ADR 0054](../decisions/0054-run-felan-voice-as-its-own-background-client.md)
+and [ADR 0055](../decisions/0055-version-the-voice-protocol-separately.md).
+
+Publish in the dependency order in `scripts/package-paths.mjs`. It places
+voice-protocol before the native `@felan-ai/voice` helper, then the daemon,
+voice-app and Felan. Felan pins voice-app exactly with `workspace:0.1.0`, which
+packs as `0.1.0`, just as it pins the daemon. A voice-app version change requires
+a Felan release. A session-protocol version change also requires a voice-app
+release because its `workspace:*` dependency packs as an exact version.
+
 ## Story 1 release prerequisites
 
 The services migration targets

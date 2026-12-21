@@ -1,7 +1,7 @@
 import { isKeyRelease, isKeyRepeat, matchesKey, parseKey, ProcessTerminal, TuiAltScreen, type Component, type KeyId, type Terminal, type TerminalColors } from '@earendil-works/pi-tui';
 import { ClientThemes } from '../../tui/theme-config.js';
 import { themedClientTerminal } from '../../tui/theme.js';
-import { defaultVoiceKey, type VoiceEngineHandle } from '../contracts.js';
+import { defaultVoiceKey, type VoiceEngineHandle } from '@felan-ai/voice-app/client';
 import { DISABLE_FOCUS_REPORTING, ENABLE_FOCUS_REPORTING, observeTerminalFocus, terminalFocus } from '../terminal-focus.js';
 import { renderVoice } from './view.js';
 

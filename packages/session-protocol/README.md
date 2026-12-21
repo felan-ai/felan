@@ -93,6 +93,7 @@ wire string so clients can handle future codes with a generic fallback.
   `host.subscriptions` (plan usage of signed-in subscriptions; offered only when
   the host provides it).
 - Session binding/lifetime: `attach`, `detach`, `close`.
+- Voice broker: `host.voice.models`, `host.voice.connect`, `host.voice.route`.
 - Execution: `prompt`, `steer`, `follow_up`, `cancel`, `set_model`,
   `set_thinking`, `compact`, `fork`, `command.invoke`, `interaction.answer`,
   `ui.action`, `shell.execute`, `session.reload`.
@@ -125,6 +126,12 @@ handles it without a run or queue item. The schema still accepts `waiting` for
 compatibility.
 
 Missing handlers reject explicitly. Detach is not cancel, close or host stop.
+
+`host.voice.connect` takes `{ provider, model, offer, session }`. The voice app
+builds `session` as a JSON object of at most 64 KiB encoded as UTF-8. The broker
+owns credentials and the upstream model, and rejects a top-level `session.model`.
+The protocol does not validate provider-specific session fields. Voice settings
+belong to the voice app and are not part of `ConfigValuesSchema`.
 
 ## Generic UI elements
 

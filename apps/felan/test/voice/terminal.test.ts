@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { backgroundAnsi, parseColor, setKittyProtocolActive, stripTerminalSequences, TuiAltScreen, visibleWidth, type Terminal } from '@earendil-works/pi-tui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bundledClientThemes, defaultClientTheme, systemClientTheme } from '../../src/tui/theme.js';
-import type { VoiceCommand, VoiceEngineHandle, VoiceStatus } from '../../src/voice/contracts.js';
+import type { VoiceCommand, VoiceEngineHandle, VoiceStatus } from '@felan-ai/voice-app/client';
 import { runVoiceTerminal } from '../../src/voice/terminal/index.js';
 import { renderVoice } from '../../src/voice/terminal/view.js';
 

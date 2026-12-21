@@ -47,15 +47,33 @@ reconnecting in Ns · /reconnect to retry now` and retries automatically with
 backoff until the daemon is back. Automatic retries never start a daemon;
 `/reconnect` retries immediately and starts one if none is running.
 
-## Felan Voice (experimental)
+## Felan Voice, experimental
 
 Felan Voice lets you talk with GPT-Live while working in a Felan session.
 Run `/login` and sign in to OpenAI Codex first. Voice then uses **GPT-Live**
 on your Codex login. Run `/voice setup` to change the model, voice, or session
 update timing, or to set the key for `felan voice`. Setup does not ask for API keys.
 
-- Run `/voice` in the TUI to start a call for the current session. Run `/voice stop`
-  to end it. Closing the TUI leaves the call running.
+| Command | Purpose |
+| --- | --- |
+| `/voice` | Start a call for the current TUI session |
+| `/voice stop` | End the call without stopping the voice app |
+| `/voice setup` | Start the app if needed and change its settings |
+| `felan voice [--call] [--focus <session-id>]` | Open the terminal front end; optionally start a call or select a session |
+| `felan voice start` | Start the voice app in the background |
+| `felan voice status [--json]` | Report state, version, build and protocol without starting the app |
+| `felan voice stop [--force]` | End any call and stop the app |
+| `felan voice restart [--force]` | Restart the app, waiting for a call to end unless `--force` applies |
+| `felan voice logs` | Print the last 200 background log lines without starting the app |
+| `felan voice foreground` | Run the app in this terminal for diagnostics; stop an existing app first |
+
+`--background` opens no voice screen and still accepts `--call` and `--focus`,
+even when the app is already running. Every CLI voice command accepts
+`--daemon-runtime <dir>` with an absolute path for an isolated daemon. See the
+[local CLI guide](local-cli.md#voice) for settings, log paths and force-stop limits.
+
+Closing the terminal front end or TUI leaves the app and any call running.
+
 - The voice key works in `felan voice` only. Hold it to talk or double-tap it for a call.
   The default is right Option (`right ⌥`) on macOS and `F8` on Linux and Windows.
   Right Option only acts while the voice terminal is focused. Felan takes priority
@@ -64,16 +82,13 @@ update timing, or to set the key for `felan voice`. Setup does not ask for API k
 - In `felan voice`, hold-to-talk with terminal shortcuts like `F8` requires the kitty
   keyboard protocol. Without it, press once to start talking and again to stop.
   In tmux, add `set -g focus-events on` to `~/.tmux.conf` to report focus changes.
-- Run `felan voice [--background] [--call] [--focus <id>]` for the standalone
-  voice client. Use `--background` to run without the voice screen, `--call`
-  to start a call immediately, and `--focus <id>` to select a Felan session.
-  If Voice is already running, omit `--background` to apply `--call` or `--focus`.
 
-Calls and push-to-talk share one conversation while the voice engine runs.
+Calls and push-to-talk share one conversation in memory. The app stays running
+until `felan voice stop`, so idle breaks keep the conversation. Stopping or
+restarting the app loses it.
 At the start of a new connection, GPT-Live gets a session overview, the latest
 request and answer in the focused session, and the earlier conversation as
-history. The engine keeps the conversation only in memory and loses it when it
-exits.
+history.
 
 Work you start by voice stays tied to the request that started it. While the
 session works, GPT-Live gets its progress as silent context, and it speaks the

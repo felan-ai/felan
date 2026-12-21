@@ -267,8 +267,12 @@ The connector advertises these operations:
 | `prompt` | Submit a prompt through daemon admission |
 | `steer` | Steer through the normal session operation |
 | `follow_up` | Queue a follow-up during an active run; start a new prompt turn when idle (`{ status: 'handled' }`) |
+| `command.invoke` | Invoke a cataloged skill command through daemon admission; extension commands are unavailable remotely |
 | `cancel` | Cancel the current run, optionally matching a run ID |
 | `interaction.answer` | Answer an eligible session interaction through the broker; first valid answer wins |
+| `set_model` | Select an available model using the host's credentials |
+| `set_thinking` | Set the session's thinking level |
+| `compact` | Start summary compaction with optional instructions |
 
 Commands other than create require a shared session. An `automation_source`
 produces `{ kind: 'automation', source }` provenance. Otherwise a claimed row

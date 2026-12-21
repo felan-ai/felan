@@ -55,7 +55,7 @@ export const commandParams = {
   'host.setup.read': { jobId: 'setup' }, 'host.setup.answer': { jobId: 'setup', promptId: 'input', text: 'synthetic' },
   'host.setup.cancel': { jobId: 'setup' }, 'host.setup.open_link': { jobId: 'setup', index: 0 },
   'host.open_interaction': { interactionId: 'question' }, 'host.subscriptions': {},
-  'host.voice.models': {}, 'host.voice.connect': { provider: 'openai-codex', model: 'gpt-live-1.1-codex', offer: 'v=0\r\n', instructions: 'Speak briefly.', voice: 'alloy' },
+  'host.voice.models': {}, 'host.voice.connect': { provider: 'openai-codex', model: 'gpt-live-1.1-codex', offer: 'v=0\r\n', session: { instructions: 'Speak briefly.', audio: { output: { voice: 'alloy' } } } },
   'host.voice.route': { provider: 'openai-codex', instructions: 'List sessions on request.',
     tools: [{ type: 'function', name: 'list_sessions', description: 'List sessions.', parameters: { type: 'object', properties: {} } }],
     input: [{ type: 'message', role: 'user', text: 'Which sessions are active?' }] },

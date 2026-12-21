@@ -297,7 +297,7 @@ it('advertises and serves host subscription usage only when the host provides it
 });
 
 const voiceConnect = { provider: 'openai-codex', model: 'gpt-live-1.1-codex', offer: 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n',
-  instructions: 'Speak briefly.', voice: 'alloy' };
+  session: { instructions: 'Speak briefly.', audio: { output: { voice: 'alloy' } } } };
 const voiceRoute = { provider: voiceConnect.provider, instructions: 'Offer session tools.', tools: [],
   input: [{ type: 'message', role: 'user', text: 'Which sessions are active?' }] } satisfies OperationParams<'host.voice.route'>;
 
@@ -386,16 +386,17 @@ it.each([
   await f.server.settleCommands();
 });
 
-it('passes voice settings through host configuration and rejects updates outside global scope', async () => {
+it('rejects legacy voice settings in every configuration scope', async () => {
   const f = await fixture(); const peer = await f.raw(); await peer.exchange(headlessHello(f));
   const values = { voice: { model: `${voiceConnect.provider}/${voiceConnect.model}`, voice: 'alloy', key: 'f8' } };
   const update = { v: 1, op: 'config.set' };
-  expect(await peer.exchange({ ...update, id: newRequestId(), params: { scope: 'global', values } })).toMatchObject({ outcome: 'accepted' });
-  expect(await peer.exchange({ v: 1, id: 'config', op: 'config.get', params: { scope: 'global' } })).toMatchObject({ outcome: 'accepted', result: { values } });
-  for (const scope of ['project', 'session']) {
+  for (const scope of ['global', 'project', 'session']) {
     expect(await peer.exchange({ ...update, id: newRequestId(), ...(scope === 'session' ? { session: f.root.sessionId } : {}), params: { scope, values } }))
-      .toMatchObject({ outcome: 'rejected', error: { code: 'invalid_request', message: 'Voice uses global configuration' } });
+      .toMatchObject({ outcome: 'rejected', error: { code: 'invalid_request' } });
   }
+  const config = await peer.exchange({ v: 1, id: 'config', op: 'config.get', params: { scope: 'global' } });
+  expect(config).toMatchObject({ outcome: 'accepted' });
+  expect(config.result.values).not.toHaveProperty('voice');
 });
 
 function supportedRequests(f: Awaited<ReturnType<typeof fixture>>): Array<{ op: Operation; session?: string; params: Record<string, unknown> }> {

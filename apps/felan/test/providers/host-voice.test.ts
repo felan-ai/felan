@@ -1,6 +1,8 @@
-import { parseOperationResult, type HostVoiceConnectParams, type HostVoiceRouteParams } from '@felan-ai/session-protocol';
+import { readFile } from 'node:fs/promises';
+import { HostVoiceConnectParamsSchema, parseOperationResult, parseSchema, type HostVoiceConnectParams, type HostVoiceRouteParams } from '@felan-ai/session-protocol';
 import { expect, it, vi } from 'vitest';
 import { createHostVoice } from '../../src/providers/host-voice.js';
+import { providerSession } from '../../../voice/src/engine/provider-session.js';
 
 const PROVIDER = 'openai-codex';
 const MODEL = 'gpt-live-1.1-codex';
@@ -12,7 +14,7 @@ const INVALID_ANSWER = 'GPT-Live returned an invalid answer';
 const ROUTER_FAILED = 'The voice router could not answer.';
 const ANSWER = 'v=0\r\ns=Codex voice answer\r\n';
 const params: HostVoiceConnectParams = {
-  provider: PROVIDER, model: MODEL, offer: 'v=0\r\ns=voice offer\r\n', instructions: 'Speak clearly.',
+  provider: PROVIDER, model: MODEL, offer: 'v=0\r\ns=voice offer\r\n', session: providerSession({ instructions: 'Speak clearly.' }),
 };
 const routeParams: HostVoiceRouteParams = {
   provider: PROVIDER, instructions: 'Find the right session.', tools: [
@@ -49,6 +51,16 @@ async function expectSafeError(result: Promise<unknown>, message: string): Promi
   await expect(result).rejects.not.toThrow('synthetic-private-header');
 }
 
+it('matches the captured Codex connect request bytes', async () => {
+  const { host, fetch } = fixture();
+  await host.connect(parseSchema(HostVoiceConnectParamsSchema, { ...params, session: providerSession({ instructions: 'Speak clearly.', voice: 'cove', initialItems: [
+    { role: 'user', text: 'Which session is active?' },
+    { role: 'assistant', text: 'The project session is active.' },
+  ] }) }));
+  const captured = await readFile(new URL('../../../voice/test/fixtures/codex-connect-request.json', import.meta.url), 'utf8');
+  expect(fetch.mock.calls[0]?.[1]?.body).toBe(captured.trimEnd());
+});
+
 it('advertises GPT-Live and its Codex v3 voices, with a login hint when signed out', async () => {
   const { host, models, fetch } = fixture();
   models.isUsingSubscription.mockReturnValueOnce(false);
@@ -73,7 +85,8 @@ it('posts a Codex WebRTC offer with client delegation without looking up a route
     'x-provider': 'forwarded', 'x-unused': null, Authorization: 'stale', originator: 'stale',
     'OpenAI-Alpha': 'stale', 'ChatGPT-Account-Id': 'stale', 'content-type': 'text/plain',
   } } });
-  const result = await host.connect({ ...params, voice: 'cove' });
+  const session = providerSession({ instructions: 'Speak clearly.', voice: 'cove' });
+  const result = await host.connect({ ...params, session });
   expect(parseOperationResult('host.voice.connect', result)).toEqual({ answer: ANSWER });
   expect(fetch).toHaveBeenCalledTimes(1);
   const [url, init] = fetch.mock.calls[0]!;
@@ -86,10 +99,7 @@ it('posts a Codex WebRTC offer with client delegation without looking up a route
     'chatgpt-account-id': ACCOUNT_ID, originator: 'felan', 'openai-alpha': 'quicksilver=v2',
     'content-type': 'application/json', 'x-provider': 'forwarded',
   });
-  expect(JSON.parse(String(init?.body))).toEqual({ sdp: params.offer, session: {
-    model: MODEL, instructions: params.instructions, audio: { output: { voice: 'cove' } },
-    delegation: { type: 'client', ack_filler: true },
-  } });
+  expect(JSON.parse(String(init?.body))).toEqual({ sdp: params.offer, session: { ...session, model: MODEL } });
 });
 
 it('uses the default Codex endpoint and omits the audio override without a voice', async () => {
@@ -99,31 +109,24 @@ it('uses the default Codex endpoint and omits the audio override without a voice
   expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)).session).not.toHaveProperty('audio');
 });
 
-it('posts initial conversation items in order with role-specific Codex content types', async () => {
+it('forwards the session JSON without interpreting provider fields', async () => {
   const { host, fetch } = fixture();
-  await host.connect({ ...params, initialItems: [
-    { role: 'user', text: 'Which session is active?' },
-    { role: 'assistant', text: 'The project session is active.' },
-    { role: 'user', text: 'Open it.' },
-  ] });
-  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({ sdp: params.offer, session: {
-    model: MODEL, instructions: params.instructions,
-    initial_items: [
-      { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Which session is active?' }] },
-      { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'The project session is active.' }] },
-      { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Open it.' }] },
-    ],
-    delegation: { type: 'client', ack_filler: true },
-  } });
+  const session = { custom: { future: [true, null, 2] }, audio: { output: { voice: 'future-voice' } } };
+  await host.connect({ ...params, session });
+  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({ sdp: params.offer, session: { ...session, model: MODEL } });
+  expect(session).not.toHaveProperty('model');
 });
 
-it.each([
-  { label: 'missing', connectParams: params },
-  { label: 'empty', connectParams: { ...params, initialItems: [] } },
-])('omits initial_items when initialItems is $label', async ({ connectParams }) => {
+it('enforces the encoded session limit at the protocol boundary before calling the broker', async () => {
   const { host, fetch } = fixture();
-  await host.connect(connectParams);
-  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)).session).not.toHaveProperty('initial_items');
+  const overhead = Buffer.byteLength(JSON.stringify({ value: '' }));
+  const value = 'é'.repeat((65_536 - overhead) / 2);
+  const input = { ...params, session: { value } };
+  expect(Buffer.byteLength(JSON.stringify(input.session))).toBe(65_536);
+  await host.connect(parseSchema(HostVoiceConnectParamsSchema, input));
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(() => parseSchema(HostVoiceConnectParamsSchema, { ...params, session: { value: `${value}x` } })).toThrow('Encoded field limit exceeded');
+  expect(fetch).toHaveBeenCalledOnce();
 });
 
 it('completes one router step with grouped history, paired tool results, and JSON tools', async () => {
@@ -206,11 +209,17 @@ it.each([
   expect(models.completeSimple.mock.calls[0]?.[0]).toBe(catalog.find(item => item.id === router));
 });
 
-it('rejects unknown models and voices before resolving credentials', async () => {
+it('rejects unknown providers and models before resolving credentials', async () => {
   const { host, models, fetch } = fixture();
   await expectSafeError(host.connect({ ...params, provider: 'openai' }), 'Unknown voice model');
   await expectSafeError(host.connect({ ...params, model: 'gpt-live-1.1' }), 'Unknown voice model');
-  await expectSafeError(host.connect({ ...params, voice: 'alloy' }), 'Unknown GPT-Live voice.');
+  expect(fetch).not.toHaveBeenCalled();
+  expect(models.getAuth).not.toHaveBeenCalled();
+});
+
+it.each([MODEL, 'different-model', '', null])('rejects a top-level session model %j before resolving credentials', async model => {
+  const { host, models, fetch } = fixture();
+  await expectSafeError(host.connect({ ...params, session: { model } }), 'Voice session must not set model; use the connect model field.');
   expect(fetch).not.toHaveBeenCalled();
   expect(models.getAuth).not.toHaveBeenCalled();
 });

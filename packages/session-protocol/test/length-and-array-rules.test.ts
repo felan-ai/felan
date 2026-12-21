@@ -2,7 +2,7 @@ import { Type } from 'typebox';
 import { describe, expect, it } from 'vitest';
 import * as protocol from '../src/index.js';
 import {
-  JsonValueSchema, LIMITS, PublishedTaskSchema, VoiceConfigSchema,
+  JsonValueSchema, LIMITS, PublishedTaskSchema,
   parseClientEnvelope, parseHostPairingPollResponse, parseOperationResult, parseSchema, parseSessionEvent, parseStoredEventRow,
 } from '../src/index.js';
 
@@ -40,10 +40,6 @@ describe('string length rules', () => {
     for (const title of rejected) expect(() => parseSchema(PublishedTaskSchema, task(title))).toThrow(invalid);
   });
 
-  it('takes the shape of a voice model from its pattern alone', () => {
-    for (const model of ['a/b', `a/${selector}`, `${heart}/${heart}`]) expect(parseSchema(VoiceConfigSchema, { model }).model).toBe(model);
-    for (const model of ['a', 'a/', '/b', 'a b/c']) expect(() => parseSchema(VoiceConfigSchema, { model })).toThrow(invalid);
-  });
 });
 
 describe('arrays with holes', () => {

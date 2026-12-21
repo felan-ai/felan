@@ -74,6 +74,7 @@ update             Update a global npm installation of Felan Code
 savings            Show persisted estimated API-equivalent savings without starting a model session
 acp                 Serve Agent Client Protocol v1 over stdio
 acp login           Configure model-provider credentials in a finite terminal flow
+voice [command]     Open, inspect, start or stop Felan Voice
 daemon <action>     Manage the persistent local daemon
 -h, --help         Show help
 -v, --version      Print the Felan Code version
@@ -467,22 +468,56 @@ check. The daemon can still install add-ons under its host policy.
 
 ### Voice
 
-Run `felan voice` to open the standalone voice client. Hold right Option
-(`right ⌥`) on macOS or `F8` on Linux and Windows to talk. Double-tap to start a
-call. The key works in `felan voice` only. Use `/voice setup` in the TUI to change
-it. Use `/voice` and `/voice stop` to start and end calls in the TUI.
+Run `felan voice` to open the terminal front end. It starts the separate voice
+app in the background if needed. Run `/login` in the TUI and sign in to OpenAI
+Codex before your first call.
+
+| Command | Behavior |
+| --- | --- |
+| `felan voice [--call] [--focus <session-id>]` | Open the terminal front end; `--call` starts a call and `--focus` selects a session |
+| `felan voice start` | Start the voice app in the background without opening the terminal front end |
+| `felan voice status [--json]` | Report the app's state, version, build and protocol without starting it |
+| `felan voice stop [--force]` | End any call and stop the app |
+| `felan voice restart [--force]` | Restart the app; wait for a call to end unless `--force` applies |
+| `felan voice logs` | Print the last 200 lines of the background app's log without starting it |
+| `felan voice foreground` | Run the voice app in this terminal for diagnostics; stop an existing app first |
+
+`--background` keeps `felan voice` from opening the terminal front end. It can
+still apply `--call` and `--focus` when the app is already running. All commands
+accept `--daemon-runtime <dir>` with an absolute path for an isolated daemon.
+On POSIX, `--force` also permits signaling the owned voice lock PID when the
+control connection fails. Windows has no PID fallback.
+
+The background app keeps running until `felan voice stop`. Closing the terminal
+front end or TUI does not stop it or end a call. `/voice stop` ends only the
+call. Calls and push-to-talk share a conversation that survives idle breaks.
+The app keeps it in memory only, so stopping or restarting it loses the
+conversation. Opening Voice after an update replaces a different build only
+when no call is running.
+
+The background log is `<agentDir>/logs/voice.log`, normally
+`~/.felan/logs/voice.log`. Settings live in `<agentDir>/voice/settings.json`,
+normally `~/.felan/voice/settings.json`. `FELAN_AGENT_DIR` changes the agent
+directory. With `--daemon-runtime <dir>`, both paths use `<dir>/client` instead.
+When the voice settings file is missing, Felan copies valid values from the
+legacy `voice` key in its global settings file once, without changing that
+file. `/voice setup` still changes voice settings and starts the app if needed.
+
+Hold right Option, `right ⌥`, on macOS or `F8` on Linux and Windows to talk.
+Double-tap to start a call. The key works in `felan voice` only. Use `/voice setup`
+in the TUI to change it. Use `/voice` and `/voice stop` to start and end calls in
+the TUI.
 
 Right Option only acts while the voice terminal is focused. Felan takes priority
 over other dictation apps on a best-effort basis. Grant your terminal app one-time
 access in System Settings → Privacy & Security → Accessibility. In tmux, add
 `set -g focus-events on` to `~/.tmux.conf`.
 
-Calls and push-to-talk share one conversation for as long as the voice engine
-runs. It keeps the conversation in memory only. A new connection gets a session
-overview, the focused session's latest request and answer, and the earlier
-conversation. Voice speaks the result of work you started by voice when the run
-finishes, and questions that block a session. Runs started in Felan reach the
-call as silent context. Felan labels session updates separately from your
+A new connection gets a session overview, the focused session's latest request
+and answer, and the earlier conversation. Voice speaks the result of work you
+started by voice when the run finishes, and questions that block a session.
+Runs started in Felan reach the call as silent context. Felan labels session
+updates separately from your
 speech. Spoken updates play when the call is idle by default. Use **Session
 updates** in `/voice setup` to wait until you next finish speaking instead.
 Messages that Voice sends to a session end with a `<voice_call>` note that asks

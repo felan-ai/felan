@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ConfigValuesSchema, LIMITS, OPERATION_CATALOG, ProtocolValidationError, parseClientEnvelope, parseOperationResult, parseSchema, VOICE_LANGUAGES } from '../src/index.js';
+import { ConfigValuesSchema, HostVoiceConnectParamsSchema, LIMITS, OPERATION_CATALOG, ProtocolValidationError, parseClientEnvelope, parseOperationResult, parseSchema, utf8Bytes } from '../src/index.js';
 import { commandParams, request, results } from './fixtures.js';
 
 const connect = commandParams['host.voice.connect'];
@@ -32,31 +32,34 @@ it('bounds models and voices and rejects unexpected credential fields', () => {
   expect(() => parseOperationResult('host.voice.connect', { answer: 'v=0', token: 'synthetic' })).toThrowError(ProtocolValidationError);
 });
 
-it('bounds SDP and instructions in UTF-8 and validates required connect fields', () => {
+it('bounds SDP in UTF-8 and validates required connect fields', () => {
   const sdp = 'é'.repeat(32_768);
-  const params = { ...connect, offer: sdp, instructions: 'i'.repeat(16_384) };
+  const params = { ...connect, offer: sdp, session: {} };
   expect(parseConnect(params).params).toEqual(params);
   expect(parseOperationResult('host.voice.connect', { answer: sdp })).toEqual({ answer: sdp });
-  const { voice: _, ...noVoice } = connect;
-  expect(parseConnect(noVoice).params).toEqual(noVoice);
+  const { session: _, ...noSession } = connect;
   for (const invalid of [{ ...connect, offer: '' }, { ...connect, offer: `${sdp}é` }, { ...connect, provider: '' }, { ...connect, model: '' }, { ...connect, voice: '' },
-    { ...connect, instructions: 'i'.repeat(16_385) }, { ...connect, delegation: { instructions: '', tools: [] } }]) {
+    noSession, { ...connect, instructions: 'Speak briefly.' }, { ...connect, initialItems: [] }, { ...connect, delegation: { instructions: '', tools: [] } }]) {
     expect(() => parseConnect(invalid)).toThrowError(ProtocolValidationError);
   }
   for (const answer of ['', `${sdp}é`]) expect(() => parseOperationResult('host.voice.connect', { answer })).toThrowError(ProtocolValidationError);
 });
 
-it('bounds initial voice history in UTF-8 and rejects invalid roles, empty text, and extra fields', () => {
-  const text = 'é'.repeat(1024);
-  const user = { role: 'user', text };
-  const assistant = { role: 'assistant', text: 'Ready.' };
-  for (const initialItems of [[], [user, assistant], Array(48).fill(assistant)]) {
-    const params = { ...connect, initialItems };
+it('accepts a provider-defined JSON session object up to 64 KiB encoded', () => {
+  const overhead = utf8Bytes(JSON.stringify({ data: '' }));
+  const text = `${'é'.repeat(Math.floor((65_536 - overhead) / 2))}${'x'.repeat((65_536 - overhead) % 2)}`;
+  const exact = { data: text };
+  expect(utf8Bytes(JSON.stringify(exact))).toBe(65_536);
+  for (const session of [{}, exact, { arbitrary: { nested: [null, true, 1, 'text'] }, instructions: 'i'.repeat(16_385), voice: 'provider-defined' }]) {
+    const params = { ...connect, session };
     expect(parseConnect(params).params).toEqual(params);
+    expect(parseSchema(HostVoiceConnectParamsSchema, params)).toEqual(params);
   }
-  for (const initialItems of [[{ ...user, role: 'system' }], [{ ...user, text: '' }], [{ ...user, text: `${text}x` }],
-    Array(49).fill(assistant), [{ ...assistant, secret: 'synthetic' }]]) {
-    expect(() => parseConnect({ ...connect, initialItems })).toThrowError(ProtocolValidationError);
+  const cycle: Record<string, unknown> = {}; cycle.self = cycle;
+  for (const session of [null, [], 'text', 1, true, { data: `${text}x` }, { data: '"'.repeat(32_768) },
+    { invalid: NaN }, { invalid: undefined }, { invalid: () => {} }, cycle]) {
+    expect(() => parseConnect({ ...connect, session })).toThrowError(ProtocolValidationError);
+    expect(() => parseSchema(HostVoiceConnectParamsSchema, { ...connect, session })).toThrowError(ProtocolValidationError);
   }
 });
 
@@ -100,22 +103,10 @@ it('bounds voice router history and results and rejects unexpected fields', () =
   }
 });
 
-it('validates optional voice settings and restricts writes to global configuration', () => {
+it('rejects legacy voice settings in every configuration scope', () => {
   const values = { voice: { model: 'openai-codex/gpt-live-1.1-codex', voice: 'alloy', key: 'f8' } };
-  expect(parseSchema(ConfigValuesSchema, { voice: { model: 'provider/family/model' } })).toEqual({ voice: { model: 'provider/family/model' } });
-  for (const updates of ['immediate', 'after-you-speak']) {
-    const configured = { voice: { ...values.voice, updates } };
-    expect(parseClientEnvelope(request('config.set', { scope: 'global', values: configured })).params).toEqual({ scope: 'global', values: configured });
-    expect(parseOperationResult('config.get', { writable: true, values: configured })).toEqual({ writable: true, values: configured });
-  }
-  for (const { id: language } of VOICE_LANGUAGES) {
-    expect(parseSchema(ConfigValuesSchema, { voice: { language } })).toEqual({ voice: { language } });
-  }
-  for (const scope of ['session', 'project']) expect(() => parseClientEnvelope(request('config.set', { scope, values }))).toThrowError(/Voice uses global configuration/u);
-  expect(() => parseClientEnvelope(request('sessions.create', { cwd: '/fixture', config: values }))).toThrowError(/Voice uses global configuration/u);
-  for (const voice of [{ model: 'model' }, { model: '/model' }, { model: 'provider/' }, { model: 'provider//model' }, { model: ' provider/model' },
-    { model: `provider/${'x'.repeat(LIMITS.idBytes * 2)}` }, { voice: '' }, { key: 'k'.repeat(33) },
-    { updates: 'later' }, { updates: null }, { updates: true }, { language: 'Bulgarian' }, { language: '' }, { language: null }, { secret: 'synthetic' }]) {
-    expect(() => parseSchema(ConfigValuesSchema, { voice })).toThrowError(ProtocolValidationError);
-  }
+  expect(() => parseSchema(ConfigValuesSchema, values)).toThrowError(ProtocolValidationError);
+  expect(() => parseOperationResult('config.get', { writable: true, values })).toThrowError(ProtocolValidationError);
+  for (const scope of ['global', 'session', 'project']) expect(() => parseClientEnvelope(request('config.set', { scope, values }))).toThrowError(ProtocolValidationError);
+  expect(() => parseClientEnvelope(request('sessions.create', { cwd: '/fixture', config: values }))).toThrowError(ProtocolValidationError);
 });

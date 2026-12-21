@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DAEMON_COMMANDS, suggestCommand, suggestTopLevelCommand } from '../src/cli-command-suggestions.js';
+import { DAEMON_COMMANDS, VOICE_COMMANDS, suggestCommand, suggestTopLevelCommand } from '../src/cli-command-suggestions.js';
 import { runCli } from '../src/cli-main.js';
 import { runDaemonCommand } from '../src/daemon-command.js';
 
@@ -25,6 +25,11 @@ describe('command suggestions', () => {
     expect(suggestTopLevelCommand(['voic', '--focus'])).toBeUndefined();
     expect(suggestTopLevelCommand(['voice', '--call'])).toBeUndefined();
     expect(suggestTopLevelCommand(['voice', 'my', 'concerns'])).toBeUndefined();
+    expect(suggestTopLevelCommand(['voic', 'status', '--json'])).toBe('voice');
+    expect(suggestTopLevelCommand(['vocie', 'restart', '--force', '--daemon-runtime', '/tmp/voice'])).toBe('voice');
+    expect(suggestTopLevelCommand(['voic', 'start', '--call'])).toBeUndefined();
+    expect(suggestTopLevelCommand(['voic', 'status', '--force'])).toBeUndefined();
+    expect(suggestCommand('strat', VOICE_COMMANDS)).toBe('start');
   });
 
   it('does not guess between equally close candidates or suggest short commands', () => {

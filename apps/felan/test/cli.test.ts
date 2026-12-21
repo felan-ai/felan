@@ -109,18 +109,27 @@ describe('felan CLI', () => {
     const writeOutput = vi.fn();
     const launchVoice = vi.fn();
     expect(await runCli(['--help'], { writeOutput, launchVoice })).toBe(0);
-    expect(writeOutput).toHaveBeenLastCalledWith(expect.stringContaining('voice [options]'));
+    expect(writeOutput).toHaveBeenLastCalledWith(expect.stringContaining('voice [command]'));
     expect(await runCli(['voice', '-h'], { writeOutput, launchVoice })).toBe(0);
-    expect(writeOutput).toHaveBeenLastCalledWith('Usage: felan voice [--background] [--call] [--focus <session-id>]');
+    expect(writeOutput).toHaveBeenLastCalledWith(expect.stringContaining('felan voice status [--json]'));
+    expect(writeOutput).toHaveBeenLastCalledWith(expect.stringContaining('felan voice stop|restart [--force]'));
     expect(launchVoice).not.toHaveBeenCalled();
   });
 
   it.each([['--focus'], ['--focus', '--call'], ['--focus', 'one', '--focus', 'two'], ['--call', '--call'],
-    ['--background', '--background'], ['--daemon-runtime', 'relative'], ['--unknown'], ['session']])('rejects invalid voice arguments %j before launch', async (...args) => {
+    ['--background', '--background'], ['--daemon-runtime', 'relative'], ['--unknown']])('rejects invalid voice arguments %j before launch', async (...args) => {
     const writeError = vi.fn();
     const launchVoice = vi.fn();
     expect(await runCli(['voice', ...args], { writeError, launchVoice })).toBe(1);
-    expect(writeError).toHaveBeenCalledExactlyOnceWith('Usage: felan voice [--background] [--call] [--focus <session-id>]');
+    expect(writeError).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Usage: felan voice'));
+    expect(launchVoice).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unknown voice subcommand before launching a front end', async () => {
+    const writeError = vi.fn();
+    const launchVoice = vi.fn();
+    expect(await runCli(['voice', 'strat'], { writeError, launchVoice })).toBe(1);
+    expect(writeError).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Did you mean: felan voice start?'));
     expect(launchVoice).not.toHaveBeenCalled();
   });
 

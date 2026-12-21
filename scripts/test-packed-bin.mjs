@@ -42,7 +42,6 @@ const sourcePackages = packagePaths.map((packagePath) => JSON.parse(
   readFileSync(resolve(root, packagePath, 'package.json'), 'utf8'),
 ));
 const sourcePackagesByName = new Map(sourcePackages.map((manifest) => [manifest.name, manifest]));
-const packageNames = sourcePackages.map(({ name }) => name);
 const agentCoreVersion = sourcePackagesByName.get('@felan-ai/agent-core').version;
 const [agentCoreMajor, agentCoreMinor, agentCorePatch] = agentCoreVersion.split('.').map(Number);
 const felanVersion = sourcePackagesByName.get('@felan-ai/felan').version;
@@ -121,8 +120,9 @@ try {
   writeFileSync(runtimeSmoke, `
       import { readFile } from 'node:fs/promises';
       import { join } from 'node:path';
-      const packageNames = ${JSON.stringify(packageNames)};
-      await Promise.all(packageNames.map((name) => import(name)));
+      const entrypoints = ${JSON.stringify(sourcePackages.flatMap(({ name, exports }) => exports && !Object.hasOwn(exports, '.')
+        ? Object.keys(exports).map(entry => name + entry.slice(1)) : [name]))};
+      await Promise.all(entrypoints.map((name) => import(name)));
       const agentCore = await import('@felan-ai/agent-core');
       if (typeof agentCore.createPiClassifier !== 'function' || typeof agentCore.createLogger !== 'function') throw new Error('agent-core is missing classifier or logger exports');
       for (const name of ['createJevClassifier', 'JEV_PROVIDERS', 'JevClientError', 'createJevClient', 'OPENROUTER_DECISIONS_URL', 'TYPESAFE_SYSTEMONE_URL', 'resolveJevTransport']) {

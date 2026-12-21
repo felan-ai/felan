@@ -1,15 +1,15 @@
 import { type AutocompleteItem, type KeyId } from '@earendil-works/pi-tui';
-import { VOICE_LANGUAGES, type VoiceConfig, type VoiceModel } from '@felan-ai/session-protocol';
-import { defaultVoiceKey, PENDING_UPDATES_NOTICE, voiceKeyLabel, voiceSettingsFromConfig, type VoiceStatus } from '../voice/contracts.js';
-import { connectVoiceControl, ensureVoiceEngine, type RemoteVoiceEngine } from '../voice/control/index.js';
-import { resolveVoiceSettings } from '../voice/settings.js';
+import { VOICE_LANGUAGES } from '@felan-ai/voice-protocol';
+import { connectVoiceApp, defaultVoiceKey, ensureVoiceApp, PENDING_UPDATES_NOTICE,
+  voiceKeyLabel, type RemoteVoiceEngine, type VoiceChoices, type VoiceSettingsUpdate, type VoiceStatus } from '@felan-ai/voice-app/client';
+import { resolveInstalledVoiceHostEntrypoint } from '../voice-entrypoint.js';
 import type { TuiSessionController } from './controller.js';
 import type { TuiDialogHost } from './dialogs.js';
 import { isClientKey } from './keybindings.js';
 
 const unsupported = 'This Felan daemon has no voice support. Update Felan.';
 const functionKeys = ['f8', 'f9', 'f10', 'f12'];
-const modelRef = (model: VoiceModel) => `${model.provider}/${model.id}`;
+const STATUS_TIMEOUT_MS = 10_000;
 
 export function voiceCompletions(prefix: string): AutocompleteItem[] {
   return ['setup', 'stop'].filter(value => value.startsWith(prefix)).map(value => ({ value, label: value }));
@@ -31,9 +31,9 @@ function statusSegment(status: VoiceStatus): string {
 }
 
 export interface TerminalVoiceControl {
-  connect?: typeof connectVoiceControl;
-  ensure?: typeof ensureVoiceEngine;
-  /** `felan voice` arguments that select this client's daemon. */
+  connect?: typeof connectVoiceApp;
+  ensure?: typeof ensureVoiceApp;
+  /** Voice host arguments that select this client's daemon. */
   args?: readonly string[];
 }
 
@@ -44,7 +44,7 @@ export class TerminalVoice {
   private engine: RemoteVoiceEngine | undefined;
   private connecting: Promise<RemoteVoiceEngine | undefined> | undefined;
   private ensuring: Promise<RemoteVoiceEngine | undefined> | undefined;
-  private readingConfig: Promise<VoiceConfig | undefined> | undefined;
+  private readonly statusWaiters = new Set<() => void>();
   private readonly unsubscribeController;
   private unsubscribeStatus: (() => void) | undefined;
   private focusedSession: string | undefined;
@@ -54,8 +54,8 @@ export class TerminalVoice {
 
   constructor(private readonly controller: TuiSessionController, private readonly agentDir: string,
     private readonly requestRender: () => void, control: TerminalVoiceControl = {}) {
-    this.connectControl = control.connect ?? connectVoiceControl;
-    this.ensureEngine = control.ensure ?? ensureVoiceEngine;
+    this.connectControl = control.connect ?? connectVoiceApp;
+    this.ensureEngine = control.ensure ?? ensureVoiceApp;
     this.engineArgs = control.args ?? [];
     this.unsubscribeController = controller.subscribe(() => this.focusSession());
   }
@@ -75,11 +75,15 @@ export class TerminalVoice {
     if (argument && argument !== 'setup') { this.controller.setNotice('Usage: /voice [setup|stop]'); return false; }
     if (!this.supported) { this.controller.setNotice(unsupported); return false; }
     if (argument === 'setup') return this.setup(dialogs);
-    const config = await this.readConfig();
-    if (!config || this.closed || !await this.usable(config)) return false;
     if (!this.controller.sessionId) { this.controller.setNotice('No session is attached. Use /new or /sessions.'); return false; }
     const engine = await this.ensure();
     if (!engine || this.closed) return false;
+    const status = await this.waitForChoices(engine);
+    if (!status || this.closed) return false;
+    if (!status.settings && !status.choices?.models.some(model => model.available)) {
+      this.controller.setNotice(status.error ?? status.notice ?? status.choices?.models.find(model => model.reason)?.reason ?? 'No voice models are available.');
+      return false;
+    }
     this.focusSession(true);
     engine.dispatch({ type: 'call.start' });
     return true;
@@ -87,25 +91,30 @@ export class TerminalVoice {
 
   async close(): Promise<void> {
     this.closed = true;
+    for (const cancel of this.statusWaiters) cancel();
     this.unsubscribeController(); this.unsubscribeStatus?.();
     const engine = this.engine; this.engine = undefined; this.segment = '';
     await engine?.close();
   }
 
   private async setup(dialogs: TuiDialogHost): Promise<boolean> {
-    const response = await this.controller.perform('host.voice.models', {});
-    if (response.outcome !== 'accepted') return false;
-    const { models } = response.result;
+    const engine = await this.ensure();
+    if (!engine || this.closed) return false;
+    if (!engine.features.includes('settings')) { this.controller.setNotice('This voice app cannot change settings. Update Felan.'); return false; }
+    const status = await this.waitForChoices(engine);
+    if (!status || this.closed) return false;
+    let { models } = status.choices!;
     if (!models.length) { this.controller.setNotice('No voice models are available.'); return false; }
-    const current = await this.readConfig();
-    if (!current || this.closed) return false;
+    const current = { ...status.settings, model: status.settings ? `${status.settings.provider}/${status.settings.model}` : undefined };
     let selected = current.model;
-    let model: VoiceModel | undefined;
-    const choices = models.map(candidate => ({ value: modelRef(candidate), label: `${candidate.label} · ${candidate.id} — ${candidate.login} · ${candidate.available ? 'signed in' : 'not signed in'} · ${candidate.billing === 'plan' ? 'plan usage' : 'API billing'}`,
-      ...(candidate.reason ? { description: candidate.reason } : {}) }));
+    let model: VoiceChoices['models'][number] | undefined;
     while (!this.closed) {
+      models = engine.status().choices?.models ?? models;
+      const choices = models.map(candidate => ({ value: candidate.model, label: candidate.label,
+        ...(candidate.reason ? { description: candidate.reason } : {}) }));
       selected = await dialogs.select('Voice setup', choices, selected ? { initialValue: selected } : {});
-      model = models.find(candidate => modelRef(candidate) === selected);
+      models = engine.status().choices?.models ?? models;
+      model = models.find(candidate => candidate.model === selected);
       if (!model) return false;
       if (model.available) break;
       this.controller.setNotice(model.reason ?? 'This voice model is unavailable. Check /login.');
@@ -115,7 +124,7 @@ export class TerminalVoice {
       { initialValue: selected === current.model ? current.voice ?? '' : '' });
     if (voice === undefined) return false;
     const language = await dialogs.select('Language', [{ value: '', label: 'Auto (match the language I speak)' },
-      ...VOICE_LANGUAGES.map(({ id, label }) => ({ value: id, label }))], { initialValue: current.language ?? '' });
+      ...status.choices!.languages.map(({ id, label }) => ({ value: id, label }))], { initialValue: current.language ?? '' });
     if (language === undefined) return false;
     const initialKey = parseVoiceKey(current.key ?? '') ?? defaultVoiceKey();
     const keyChoices = process.platform === 'darwin' ? ['right-option', ...functionKeys] : functionKeys;
@@ -141,31 +150,41 @@ export class TerminalVoice {
     if ((updates !== 'immediate' && updates !== 'after-you-speak') || this.closed) return false;
     const languageId = VOICE_LANGUAGES.find(candidate => candidate.id === language)?.id;
     const modelChanged = current.model !== selected || current.voice !== (voice || undefined) || current.language !== languageId;
-    const engine = modelChanged ? await this.connectExisting() : undefined;
-    const nextCall = engine?.status().mode === 'call';
+    const nextCall = modelChanged && engine.status().mode === 'call';
     if (nextCall && !await dialogs.confirm('Save voice settings?', 'Changes apply to the next call.')) return false;
     if (this.closed) return false;
-    const config: VoiceConfig = { model: selected, ...(voice ? { voice } : {}), ...(languageId ? { language: languageId } : {}), key, updates };
-    if ((await this.controller.perform('config.set', { scope: 'global', values: { voice: config } })).outcome !== 'accepted') return false;
-    this.controller.setNotice(nextCall ? 'Voice settings saved for the next call.' : 'Voice settings saved.');
+    const settings: VoiceSettingsUpdate = { model: selected, voice: voice || null, language: languageId ?? null, key, updates };
+    const confirmation = this.waitForStatus(engine, next => next.notice === 'Could not save voice settings.' || !!next.notice?.startsWith('Voice settings saved')
+      && next.settings?.provider + '/' + next.settings?.model === selected && next.settings?.voice === (voice || undefined)
+      && next.settings?.language === languageId && next.settings?.key === key && next.settings?.updates === updates, false);
+    engine.dispatch({ type: 'settings', settings });
+    const saved = await confirmation;
+    if (this.closed) return false;
+    if (!saved) { this.controller.setNotice('Timed out waiting for the voice app to save settings.'); return false; }
+    if (saved.notice === 'Could not save voice settings.') { this.controller.setNotice(saved.error ?? saved.notice); return false; }
+    this.controller.setNotice(saved.notice ?? (nextCall ? 'Voice settings saved for the next call.' : 'Voice settings saved.'));
     return true;
   }
 
-  /** A saved model, or else any model the daemon can use; otherwise says why voice can't start. */
-  private async usable(config: VoiceConfig): Promise<boolean> {
-    if (voiceSettingsFromConfig(config)) return true;
-    const response = await this.controller.perform('host.voice.models', {});
-    if (response.outcome !== 'accepted' || this.closed) return false;
-    try { resolveVoiceSettings(config, response.result.models); }
-    catch (error) { this.controller.setNotice(error instanceof Error ? error.message : String(error)); return false; }
-    return true;
+  private async waitForChoices(engine: RemoteVoiceEngine): Promise<VoiceStatus | undefined> {
+    const status = await this.waitForStatus(engine, status => status.choices !== undefined);
+    if (!status && !this.closed) this.controller.setNotice(engine.status().error ?? engine.status().notice ?? 'Timed out waiting for voice setup choices.');
+    return status;
   }
 
-  private readConfig(): Promise<VoiceConfig | undefined> {
-    return this.readingConfig ??= this.controller.perform('config.get', { scope: 'global' }).then(response => {
-      if (response.outcome !== 'accepted') return undefined;
-      return response.result.values.voice ?? {};
-    }).finally(() => { this.readingConfig = undefined; });
+  private waitForStatus(engine: RemoteVoiceEngine, accepts: (status: VoiceStatus) => boolean, current = true): Promise<VoiceStatus | undefined> {
+    if (this.closed) return Promise.resolve(undefined);
+    if (current && accepts(engine.status())) return Promise.resolve(engine.status());
+    return new Promise(resolve => {
+      const finish = (status?: VoiceStatus) => {
+        clearTimeout(timer); unsubscribe(); this.statusWaiters.delete(cancel); resolve(status);
+      };
+      const cancel = () => finish();
+      const timer = setTimeout(cancel, STATUS_TIMEOUT_MS);
+      const unsubscribe = engine.onStatus(status => { if (accepts(status)) finish(status); });
+      this.statusWaiters.add(cancel);
+      if (current && accepts(engine.status())) finish(engine.status());
+    });
   }
 
   private connectExisting(): Promise<RemoteVoiceEngine | undefined> {
@@ -179,7 +198,8 @@ export class TerminalVoice {
     return this.ensuring ??= (async () => {
       const existing = await this.connecting?.catch(() => undefined);
       if (this.closed || existing) return existing;
-      return this.adopt(await this.ensureEngine({ agentDir: this.agentDir, ...this.engineArgs.length ? { args: this.engineArgs } : {} }));
+      return this.adopt(await this.ensureEngine({ agentDir: this.agentDir, entrypoint: resolveInstalledVoiceHostEntrypoint(),
+        ...this.engineArgs.length ? { args: this.engineArgs } : {} }));
     })().finally(() => { this.ensuring = undefined; });
   }
 
@@ -192,6 +212,7 @@ export class TerminalVoice {
     this.updateStatus(engine.status());
     void engine.lost.then(() => {
       if (this.engine !== engine) return;
+      for (const cancel of this.statusWaiters) cancel();
       unsubscribe();
       this.engine = undefined;
       this.focusedSession = undefined;

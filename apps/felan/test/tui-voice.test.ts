@@ -2,7 +2,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stripTerminalSequences, TuiAltScreen, type Terminal } from '@earendil-works/pi-tui';
-import type { Operation, OperationParams, VoiceConfig, VoiceModel } from '@felan-ai/session-protocol';
+import type { Operation, OperationParams, VoiceModel } from '@felan-ai/session-protocol';
+import type { ensureVoiceApp, RemoteVoiceEngine, VoiceCommand, VoiceSettingsUpdate, VoiceStatus } from '@felan-ai/voice-app/client';
+import { defaultVoiceKey, voiceChoices } from '@felan-ai/voice-app/client';
+import { VOICE_FEATURES } from '@felan-ai/voice-protocol';
 import { afterEach, expect, it, vi } from 'vitest';
 import { identityFor } from '../../daemon/src/daemon/target.js';
 import { SessionClient } from '../src/client/client.js';
@@ -11,8 +14,7 @@ import { TuiSessionController } from '../src/tui/controller.js';
 import type { TuiDialogHost } from '../src/tui/dialogs.js';
 import { runDaemonTerminal } from '../src/tui/run.js';
 import { TerminalVoice } from '../src/tui/voice.js';
-import type { VoiceCommand, VoiceStatus } from '../src/voice/contracts.js';
-import type { ensureVoiceEngine, RemoteVoiceEngine } from '../src/voice/control/index.js';
+import { resolveInstalledVoiceHostEntrypoint } from '../src/voice-entrypoint.js';
 import { FakeTransport, snapshot } from './client-fixtures.js';
 
 const model: VoiceModel = { provider: 'openai-codex', id: 'gpt-live-1.1-codex', label: 'GPT-Live', login: 'Codex · ChatGPT login',
@@ -25,20 +27,34 @@ const platform = process.platform;
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
+  vi.useRealTimers();
   Object.defineProperty(process, 'platform', { value: platform });
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
 function engineFixture(initial: Partial<VoiceStatus> = {}) {
-  let status: VoiceStatus = { phase: 'off', mode: 'idle', micMuted: true, sessions: [], captions: [], ...initial };
+  let status: VoiceStatus = { phase: 'off', mode: 'idle', micMuted: true, sessions: [], captions: [],
+    settings: { provider: model.provider, model: model.id, key: defaultVoiceKey(), updates: 'immediate' }, choices: voiceChoices([model]), ...initial };
   const listeners = new Set<(status: VoiceStatus) => void>();
   const lost = Promise.withResolvers<void>();
   const engine = {
     lost: lost.promise,
+    protocol: 2,
+    version: 'test',
     build: 'test',
+    features: VOICE_FEATURES,
     status: () => status,
     onStatus: (listener: (status: VoiceStatus) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
-    dispatch: vi.fn((_command: VoiceCommand) => {}),
+    dispatch: vi.fn((command: VoiceCommand) => {
+      if (command.type !== 'settings') return;
+      const { model: selected, voice, language, ...rest } = command.settings;
+      const [provider, ...id] = (selected ?? modelId).split('/');
+      const next = { ...status.settings!, ...rest, provider: provider!, model: id.join('/'),
+        voice: voice === null ? undefined : voice ?? status.settings?.voice,
+        language: language === null ? undefined : language ?? status.settings?.language };
+      const reconnect = status.settings?.model !== next.model || status.settings?.voice !== next.voice || status.settings?.language !== next.language;
+      update({ settings: next, notice: status.mode === 'call' && reconnect ? 'Voice settings saved for the next call.' : 'Voice settings saved.', error: undefined });
+    }),
     close: vi.fn(async () => {}),
   } satisfies RemoteVoiceEngine;
   const update = (next: Partial<VoiceStatus>) => {
@@ -48,27 +64,30 @@ function engineFixture(initial: Partial<VoiceStatus> = {}) {
   return { engine, update, lose() { update({ phase: 'off', mode: 'idle', error: 'The voice engine stopped.' }); lost.resolve(); } };
 }
 
-function fixture(options: { config?: VoiceConfig; model?: VoiceModel; supported?: boolean; connected?: Partial<VoiceStatus>; args?: string[] } = {}) {
+function fixture(options: { config?: VoiceSettingsUpdate; model?: VoiceModel; supported?: boolean; connected?: Partial<VoiceStatus>; args?: string[] } = {}) {
   const modelOps: Operation[] = options.supported === false ? [] : ['host.voice.models'];
-  let saved = options.config;
-  const request = vi.fn(async (op: Operation, params: OperationParams<Operation>, _options: object) => {
-    if (op === 'config.set') saved = (params as OperationParams<'config.set'>).values.voice;
+  const request = vi.fn(async (op: Operation, _params: OperationParams<Operation>, _options: object) => {
     return { outcome: 'accepted', result: op === 'host.voice.models' ? { models: [options.model ?? model] }
-      : op === 'config.get' ? { writable: true, values: saved ? { voice: saved } : {} } : {} };
+      : op === 'config.get' ? { writable: true, values: {} } : {} };
   });
   const controller = new TuiSessionController({ status: 'ready', capabilities: { operations: ['config.get', 'config.set', ...modelOps] },
     subscribe: () => () => {}, request, readAttachment: () => undefined, close() {} } as unknown as ConstructorParameters<typeof TuiSessionController>[0]);
   const session = vi.spyOn(controller, 'sessionId', 'get').mockReturnValue('session');
-  const { engine, update, lose } = engineFixture(options.connected);
+  const selectedModel = options.model ?? model;
+  const { engine, update, lose } = engineFixture({ choices: voiceChoices([selectedModel]),
+    settings: selectedModel.available ? { provider: selectedModel.provider, model: selectedModel.id,
+      key: options.config?.key ?? defaultVoiceKey(), updates: options.config?.updates ?? 'immediate',
+      ...(options.config?.voice ? { voice: options.config.voice } : {}), ...(options.config?.language ? { language: options.config.language } : {}) } : undefined,
+    ...(!selectedModel.available ? { notice: reason } : {}), ...options.connected });
   const connect = vi.fn(async () => options.connected ? engine : undefined);
-  const ensure = vi.fn(async (_options: Parameters<typeof ensureVoiceEngine>[0]): Promise<RemoteVoiceEngine> => engine);
+  const ensure = vi.fn(async (_options: Parameters<typeof ensureVoiceApp>[0]): Promise<RemoteVoiceEngine> => engine);
   const voice = new TerminalVoice(controller, '/fixture', () => {}, { connect, ensure, ...options.args ? { args: options.args } : {} });
   const dialogs = { input: vi.fn<TuiDialogHost['input']>(async () => undefined), select: vi.fn<TuiDialogHost['select']>(async () => undefined),
     confirm: vi.fn<TuiDialogHost['confirm']>(async () => false) };
   const submit = (text: string) => submitTuiInput(controller, dialogs, text, { cwd: '/fixture', exit() {}, openBrowser, voice });
   const select = (...values: (string | undefined)[]) => { for (const value of values) dialogs.select.mockResolvedValueOnce(value); };
-  const saves = () => request.mock.calls.filter(([op]) => op === 'config.set');
-  cleanups.push(async () => { await voice.close(); await controller.dispose(); });
+  const saves = () => engine.dispatch.mock.calls.flat().filter(command => command.type === 'settings');
+  cleanups.push(async () => { expect(request).not.toHaveBeenCalled(); await voice.close(); await controller.dispose(); });
   return { controller, session, engine, update, lose, connect, ensure, voice, dialogs, submit, select, saves, request };
 }
 
@@ -79,7 +98,7 @@ it('advertises /voice and completes setup and stop', async () => {
   expect(await command?.getArgumentCompletions?.('st')).toEqual([{ value: 'stop', label: 'stop' }]);
 });
 
-it('saves setup globally without starting voice, using provider defaults', async () => {
+it('starts the voice app and saves setup through its protocol, using provider defaults', async () => {
   Object.defineProperty(process, 'platform', { value: 'linux' });
   const f = fixture();
   f.select(modelId, '', '', 'f8', 'immediate');
@@ -93,11 +112,11 @@ it('saves setup globally without starting voice, using provider defaults', async
     { value: 'immediate', label: 'Speak right away (default)' },
     { value: 'after-you-speak', label: 'Wait until I next speak' },
   ], { initialValue: 'immediate' }]);
-  expect(f.saves()).toEqual([['config.set', { scope: 'global', values: { voice: { ...config, updates: 'immediate' } } }, {}]]);
-  expect(f.ensure).not.toHaveBeenCalled();
+  expect(f.saves()).toEqual([{ type: 'settings', settings: { ...config, voice: null, language: null, updates: 'immediate' } }]);
+  expect(f.ensure).toHaveBeenCalledOnce();
 });
 
-it('offers Right Option first on macOS, accepts its custom spelling, and saves it without starting voice', async () => {
+it('offers Right Option first on macOS, accepts its custom spelling, and saves it through the voice app', async () => {
   Object.defineProperty(process, 'platform', { value: 'darwin' });
   const f = fixture({ connected: {} });
   f.select(modelId, '', '', 'custom', 'immediate');
@@ -107,8 +126,8 @@ it('offers Right Option first on macOS, accepts its custom spelling, and saves i
     { value: 'right-option', label: 'Right Option (⌥)' }, { value: 'f8', label: 'F8' }, { value: 'f9', label: 'F9' },
     { value: 'f10', label: 'F10' }, { value: 'f12', label: 'F12' }, { value: 'custom', label: 'Custom…' },
   ], { initialValue: 'right-option' }]);
-  expect(f.saves()[0]?.[1]).toMatchObject({ values: { voice: { key: 'right-option' } } });
-  expect(f.ensure).not.toHaveBeenCalled();
+  expect(f.saves()[0]).toMatchObject({ settings: { key: 'right-option' } });
+  expect(f.ensure).toHaveBeenCalledOnce();
 });
 
 it('rejects Right Option as a custom key outside macOS', async () => {
@@ -118,7 +137,7 @@ it('rejects Right Option as a custom key outside macOS', async () => {
   f.dialogs.input.mockResolvedValueOnce('right-option').mockResolvedValueOnce('f9');
   expect(await f.submit('/voice setup')).toBe(true);
   expect(f.dialogs.input).toHaveBeenCalledTimes(2);
-  expect(f.saves()[0]?.[1]).toMatchObject({ values: { voice: { key: 'f9' } } });
+  expect(f.saves()[0]).toMatchObject({ settings: { key: 'f9' } });
 });
 
 it('keeps setup open on an unavailable login and never asks for credentials', async () => {
@@ -147,6 +166,94 @@ it('explains that setup requires a daemon with voice support', async () => {
   expect(await f.submit('/voice setup')).toBe(false);
   expect(f.controller.notice).toBe('This Felan daemon has no voice support. Update Felan.');
   expect(f.request).not.toHaveBeenCalled();
+  expect(f.ensure).not.toHaveBeenCalled();
+});
+
+it('waits for protocol choices before opening setup', async () => {
+  const f = fixture({ connected: { choices: undefined } });
+  const submitting = f.submit('/voice setup');
+  await vi.waitFor(() => expect(f.ensure).toHaveBeenCalledOnce());
+  expect(f.dialogs.select).not.toHaveBeenCalled();
+  f.select(undefined);
+  f.update({ choices: voiceChoices([model]) });
+  expect(await submitting).toBe(false);
+  expect(f.dialogs.select).toHaveBeenCalledOnce();
+});
+
+it('times out with a clear message when the voice app never publishes choices', async () => {
+  vi.useFakeTimers();
+  const f = fixture({ connected: { choices: undefined } });
+  const submitting = f.submit('/voice setup');
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(await submitting).toBe(false);
+  expect(f.controller.notice).toBe('Timed out waiting for voice setup choices.');
+  expect(f.dialogs.select).not.toHaveBeenCalled();
+});
+
+it('confirms setup only after a new status reports the saved settings', async () => {
+  const f = fixture({ config });
+  f.engine.dispatch.mockImplementation(() => {});
+  f.select(modelId, '', '', 'f9', 'immediate');
+  let finished = false;
+  const submitting = f.submit('/voice setup').then(result => { finished = true; return result; });
+  await vi.waitFor(() => expect(f.saves()).toHaveLength(1));
+  expect(finished).toBe(false);
+  f.update({ phase: 'off' });
+  expect(finished).toBe(false);
+  f.update({ settings: { ...f.engine.status().settings!, key: 'f9' }, notice: 'Voice settings saved.' });
+  expect(await submitting).toBe(true);
+  expect(f.controller.notice).toBe('Voice settings saved.');
+});
+
+it('shows the engine error instead of claiming rejected settings were saved', async () => {
+  const f = fixture();
+  f.engine.dispatch.mockImplementation(() => { f.update({ notice: 'Could not save voice settings.', error: 'Could not save voice settings.' }); });
+  f.select(modelId, '', '', 'f8', 'immediate');
+  expect(await f.submit('/voice setup')).toBe(false);
+  expect(f.controller.notice).toBe('Could not save voice settings.');
+});
+
+it('uses the settings result rather than an unrelated call error to confirm a save', async () => {
+  const f = fixture({ config, connected: { error: 'Call failed.', notice: 'Accessibility permission needed.' } });
+  f.engine.dispatch.mockImplementation(() => {});
+  f.select(modelId, '', '', 'f9', 'immediate');
+  let finished = false;
+  const submitting = f.submit('/voice setup').then(result => { finished = true; return result; });
+  await vi.waitFor(() => expect(f.saves()).toHaveLength(1));
+  f.update({ phase: 'off' });
+  expect(finished).toBe(false);
+  f.update({ settings: { ...f.engine.status().settings!, key: 'f9' }, notice: 'Voice settings saved.' });
+  expect(await submitting).toBe(true);
+  expect(f.controller.notice).toBe('Voice settings saved.');
+});
+
+it('uses refreshed availability when a login completes while the model dialog is open', async () => {
+  const f = fixture({ model: { ...model, available: false, reason } });
+  f.dialogs.select.mockImplementationOnce(async () => { f.update({ choices: voiceChoices([model]) }); return modelId; });
+  f.select('', '', 'f8', 'immediate');
+  expect(await f.submit('/voice setup')).toBe(true);
+  expect(f.dialogs.select).toHaveBeenCalledTimes(5);
+  expect(f.saves()).toHaveLength(1);
+});
+
+it('times out instead of claiming settings were saved without confirmation', async () => {
+  vi.useFakeTimers();
+  const f = fixture();
+  f.engine.dispatch.mockImplementation(() => {});
+  f.select(modelId, '', '', 'f8', 'immediate');
+  const submitting = f.submit('/voice setup');
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(await submitting).toBe(false);
+  expect(f.controller.notice).toBe('Timed out waiting for the voice app to save settings.');
+});
+
+it('cancels a pending setup wait when the TUI closes', async () => {
+  const f = fixture({ connected: { choices: undefined } });
+  const submitting = f.submit('/voice setup');
+  await vi.waitFor(() => expect(f.ensure).toHaveBeenCalledOnce());
+  await f.voice.close();
+  expect(await submitting).toBe(false);
+  expect(f.dialogs.select).not.toHaveBeenCalled();
 });
 
 it('starts the first /voice with an available model without setup', async () => {
@@ -163,14 +270,14 @@ it('explains why /voice cannot start when no model is available', async () => {
   expect(await f.submit('/voice')).toBe(false);
   expect(f.controller.notice).toBe(reason);
   expect(f.dialogs.select).not.toHaveBeenCalled();
-  expect(f.ensure).not.toHaveBeenCalled();
+  expect(f.ensure).toHaveBeenCalledOnce();
 });
 
 it('focuses and starts /voice with a saved model without opening setup', async () => {
   const f = fixture({ config });
   expect(await f.submit('/voice')).toBe(true);
   expect(f.dialogs.select).not.toHaveBeenCalled();
-  expect(f.ensure).toHaveBeenCalledExactlyOnceWith({ agentDir: '/fixture' });
+  expect(f.ensure).toHaveBeenCalledExactlyOnceWith({ agentDir: '/fixture', entrypoint: resolveInstalledVoiceHostEntrypoint() });
   expect(f.engine.dispatch.mock.calls.flat()).toEqual([{ type: 'focus', session: 'session' }, { type: 'call.start' }]);
 });
 
@@ -185,7 +292,7 @@ it('requires confirmation to change the model or voice during a call', async () 
   expect(await f.submit('/voice setup')).toBe(true);
   expect(f.saves()).toHaveLength(1);
   expect(f.controller.notice).toBe('Voice settings saved for the next call.');
-  expect(f.engine.dispatch).not.toHaveBeenCalled();
+  expect(f.engine.dispatch.mock.calls.flat().every(command => command.type === 'settings')).toBe(true);
 });
 
 it('offers Auto and the languages, and asks before changing the language during a call', async () => {
@@ -194,7 +301,7 @@ it('offers Auto and the languages, and asks before changing the language during 
   f.dialogs.confirm.mockResolvedValueOnce(true);
   expect(await f.submit('/voice setup')).toBe(true);
   expect(f.dialogs.confirm).toHaveBeenCalledOnce();
-  expect(f.saves()).toEqual([['config.set', { scope: 'global', values: { voice: { ...config, language: 'bg', updates: 'immediate' } } }, {}]]);
+  expect(f.saves()).toEqual([{ type: 'settings', settings: { ...config, voice: null, language: 'bg', updates: 'immediate' } }]);
   const languageStep = f.dialogs.select.mock.calls[2]!;
   expect(languageStep[0]).toBe('Language');
   expect(languageStep[1][0]).toEqual({ value: '', label: 'Auto (match the language I speak)' });
@@ -206,9 +313,9 @@ it('saves an update-only change during a call without confirmation and preselect
   f.select(modelId, '', '', 'f8', 'after-you-speak');
   expect(await f.submit('/voice setup')).toBe(true);
   expect(f.dialogs.confirm).not.toHaveBeenCalled();
-  expect(f.saves()).toEqual([['config.set', { scope: 'global', values: { voice: { ...config, updates: 'after-you-speak' } } }, {}]]);
+  expect(f.saves()).toEqual([{ type: 'settings', settings: { ...config, voice: null, language: null, updates: 'after-you-speak' } }]);
   expect(f.controller.notice).toBe('Voice settings saved.');
-  expect(f.engine.dispatch).not.toHaveBeenCalled();
+  expect(f.engine.dispatch.mock.calls.flat().every(command => command.type === 'settings')).toBe(true);
 
   f.select(modelId, '', '', 'f8', undefined);
   expect(await f.submit('/voice setup')).toBe(false);
@@ -236,7 +343,7 @@ it('drops a lost engine and starts a new one with the daemon arguments on the ne
   expect(notice).toHaveBeenCalledWith('The voice engine stopped.');
   expect(f.ensure).toHaveBeenCalledOnce();
   expect(await f.submit('/voice')).toBe(true);
-  expect(f.ensure).toHaveBeenLastCalledWith({ agentDir: '/fixture', args: ['--daemon-runtime', '/runtime'] });
+  expect(f.ensure).toHaveBeenLastCalledWith({ agentDir: '/fixture', entrypoint: resolveInstalledVoiceHostEntrypoint(), args: ['--daemon-runtime', '/runtime'] });
   expect(f.ensure).toHaveBeenCalledTimes(2);
 });
 
@@ -246,8 +353,8 @@ it('re-prompts for an invalid custom key and saves the new key', async () => {
   f.dialogs.input.mockResolvedValueOnce('ctrl+ctrl+f8').mockResolvedValueOnce(' Ctrl+X ');
   expect(await f.submit('/voice setup')).toBe(true);
   expect(f.dialogs.input).toHaveBeenCalledTimes(2);
-  expect(f.saves()).toEqual([['config.set', { scope: 'global', values: { voice: { ...config, key: 'ctrl+x', updates: 'immediate' } } }, {}]]);
-  expect(f.ensure).not.toHaveBeenCalled();
+  expect(f.saves()).toEqual([{ type: 'settings', settings: { ...config, key: 'ctrl+x', voice: null, language: null, updates: 'immediate' } }]);
+  expect(f.ensure).toHaveBeenCalledOnce();
 });
 
 it('hands focus to another TUI session and reports each status error once while present', async () => {
@@ -319,7 +426,7 @@ it.each(['right-option', 'f8'])('ignores a saved %s voice key and only connects 
 
   input('/voice'); input('\r');
   await vi.waitFor(() => expect(text()).toContain('voice · listening'));
-  expect(ensure).toHaveBeenCalledExactlyOnceWith({ agentDir: cwd });
+  expect(ensure).toHaveBeenCalledExactlyOnceWith({ agentDir: cwd, entrypoint: resolveInstalledVoiceHostEntrypoint() });
   expect(write).not.toHaveBeenCalledWith('\x1b[?1004h');
   input(data);
   update({ phase: 'speaking' });

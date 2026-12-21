@@ -1,7 +1,7 @@
 import type { Theme, ThemeColor } from '@earendil-works/pi-coding-agent';
 import { stripTerminalSequences, truncateToWidth, visibleWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import { uiText } from '../../client/ui.js';
-import { defaultVoiceKey, voiceKeyLabel, type VoiceSettings, type VoiceStatus } from '../contracts.js';
+import { defaultVoiceKey, voiceKeyLabel, type VoiceSettings, type VoiceStatus } from '@felan-ai/voice-app/client';
 
 const sessionState = {
   waiting: { glyph: '●', color: 'warning', label: 'needs you' },
