@@ -28,6 +28,12 @@ const daemon = vi.mocked(createDaemonClient);
 let agentDir: string;
 const io = { writeOutput: vi.fn(), writeError: vi.fn() };
 
+async function onPosix<T>(run: () => Promise<T>): Promise<T> {
+  const descriptor = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  if (process.platform === 'win32') Object.defineProperty(process, 'platform', { ...descriptor, value: 'linux' });
+  try { return await run(); } finally { Object.defineProperty(process, 'platform', descriptor); }
+}
+
 function engine(initial: Partial<VoiceStatus> = {}, build = VOICE_BUILD) {
   let status: VoiceStatus = { phase: 'off', mode: 'idle', micMuted: true, sessions: [], captions: [], ...initial };
   const listeners = new Set<(status: VoiceStatus) => void>();
@@ -218,7 +224,7 @@ describe('voice lifetime', () => {
   it('uses the checked lock PID fallback after a forced protocol mismatch', async () => {
     connect.mockRejectedValueOnce(new VoiceProtocolMismatchError([3]));
     terminate.mockReturnValueOnce(424242);
-    expect(await runVoiceCommand(['stop', '--force'], io)).toBe(0);
+    expect(await onPosix(() => runVoiceCommand(['stop', '--force'], io))).toBe(0);
     expect(terminate).toHaveBeenCalledExactlyOnceWith(agentDir);
     expect(io.writeOutput).toHaveBeenCalledExactlyOnceWith('Felan Voice stopped.');
   });
@@ -233,7 +239,7 @@ describe('voice lifetime', () => {
   it('uses the checked lock PID after a failed handshake', async () => {
     connect.mockRejectedValueOnce(new Error('Invalid voice control frame.'));
     terminate.mockReturnValueOnce(424242);
-    expect(await runVoiceCommand(['stop'], io)).toBe(0);
+    expect(await onPosix(() => runVoiceCommand(['stop'], io))).toBe(0);
     expect(terminate).toHaveBeenCalledExactlyOnceWith(agentDir);
   });
 

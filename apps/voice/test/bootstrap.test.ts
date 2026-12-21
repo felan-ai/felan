@@ -71,7 +71,7 @@ async function start(client = new Daemon(), beforeReady?: (agentDir: string) => 
   const running = runVoiceApp({ agentDir, host, log, signal: abort.signal, onReady: ready });
   cleanup.push(async () => { abort.abort(); await running; });
   await beforeReady?.(agentDir);
-  await listening;
+  await Promise.race([listening, running.then(() => { throw new Error('Voice app stopped before it was ready.'); })]);
   const remote = (await connectVoiceApp({ agentDir }))!;
   cleanup.push(() => remote.close());
   return { client, agentDir, host, abort, running, remote, log };
@@ -247,7 +247,8 @@ describe('voice app bootstrap', () => {
 
   it('only injects the native key monitor on macOS and sanitizes log lines', async () => {
     const platform = process.platform;
-    Object.defineProperty(process, 'platform', { value: 'linux' });
+    // Windows and Linux are already non-macOS; faking Linux on Windows would pick the Unix socket endpoint.
+    if (platform === 'darwin') Object.defineProperty(process, 'platform', { value: 'linux' });
     const daemon = new Daemon();
     daemon.modelsError = new Error('\u001b[31mNo voice\u001b[0m\n\u0000available');
     const create = vi.spyOn(engine, 'createVoiceEngine');

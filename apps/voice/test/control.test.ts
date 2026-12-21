@@ -805,10 +805,13 @@ describe('ensureVoiceApp', () => {
     const f = await fixture();
     const channel = new PassThrough();
     const child = Object.assign(new EventEmitter(), { stdio: [null, null, null, channel], unref: vi.fn() });
-    vi.mocked(spawn).mockReturnValueOnce(child as unknown as ReturnType<typeof spawn>);
+    const spawned = Promise.withResolvers<void>();
+    vi.mocked(spawn).mockImplementationOnce(() => { spawned.resolve(); return child as unknown as ReturnType<typeof spawn>; });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const pending = expect(ensureVoiceApp({ agentDir: f.agentDir, entrypoint: 'fixture.js' }))
       .rejects.toThrow(`Felan Voice did not become ready within 10000 ms. See ${join(f.agentDir, 'logs', 'voice.log')}.`);
+    // The probe for an existing app is real I/O on a Windows pipe, so the readiness timer starts only after spawn.
+    await spawned.promise;
     await vi.advanceTimersByTimeAsync(10_000);
     await pending;
     expect(channel.destroyed).toBe(true);
