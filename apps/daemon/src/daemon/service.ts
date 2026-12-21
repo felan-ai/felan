@@ -63,6 +63,8 @@ export async function startDaemonService(target: DaemonTarget, options: {
     await store.ownPersistedRoots();
     const homeDir = target.kind === 'isolated' ? dirname(owner.target.runtimeDirectory) : undefined;
     const sessionRuntime = loadedProviders.services.get(SESSION_RUNTIME_SERVICE)!;
+    const secretStorage = target.kind === 'isolated' && sessionRuntime.isolateSecretStorage
+      ? sessionRuntime.isolateSecretStorage(sessionRuntime.secretStorage) : sessionRuntime.secretStorage;
     const modelRuntimes = new WeakSet<ModelRuntime>();
     const makeModels = async (agentDir: string): Promise<ModelRuntime> => {
       const models = await (options.createModelRuntime ? options.createModelRuntime(agentDir) : sessionRuntime.createModelRuntime(agentDir));
@@ -74,7 +76,7 @@ export async function startDaemonService(target: DaemonTarget, options: {
     sessionLifecycle = createSessionLifecycle({ composition: sessionRuntime,
       agentDir: owner.target.agentDir, ...(homeDir ? { homeDir } : {}),
       createModelRuntime: makeModels, deferActivation: true, configuration: () => host.configuration,
-      secretStorage: sessionRuntime.secretStorage,
+      secretStorage,
       runtimeDependencies: { install: (request, options) => runtimeDependencies ? runtimeDependencies.install(request, options)
         : Promise.resolve({ status: 'unavailable', message: 'Dependency installation is unavailable.' }),
         installing: request => runtimeDependencies?.installing?.(request) ?? Promise.resolve(false) },
@@ -178,7 +180,7 @@ export async function startDaemonService(target: DaemonTarget, options: {
       } });
     const liveServer = server;
     try {
-      connector = new RemoteConnector({ database: liveStore.database, registry: liveRegistry, server: liveServer, secretStorage: sessionRuntime.secretStorage, owner,
+      connector = new RemoteConnector({ database: liveStore.database, registry: liveRegistry, server: liveServer, secretStorage, owner,
         ...(hostConfig.config.remote ? { remote: hostConfig.config.remote } : {}) });
       liveServer.setRemote(connector);
     } catch { sink.write('stderr', 'Remote connector storage is unavailable; local sessions remain available.'); }

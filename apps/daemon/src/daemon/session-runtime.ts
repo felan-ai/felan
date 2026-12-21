@@ -60,6 +60,8 @@ export interface SessionRuntime {
   readonly toolPolicy?: SessionToolPolicy;
   createModelRuntime(agentDir: string): Promise<ModelRuntime>;
   readonly secretStorage: ProviderSecretStorage;
+  /** Returns the storage an isolated daemon uses in place of `storage`; an OS-wide credential store must not be shared with test daemons. */
+  isolateSecretStorage?(storage: ProviderSecretStorage): ProviderSecretStorage;
   createHostServices(request: HostServicesRequest): Promise<HostServices>;
   readonly processAdapter?: ProcessAdapter;
   /** Root runs are already admitted while waiting; abort must reject, and the returned release runs on settlement. */

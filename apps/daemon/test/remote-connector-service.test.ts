@@ -10,6 +10,7 @@ import { ControlDatabase } from '../src/daemon/persistence.js';
 import { DaemonControlStore } from '../src/daemon/control-store.js';
 import { RemoteConnector } from '../src/remote/connector.js';
 import { offlineModel } from './fixtures/registry.js';
+import * as sessionRuntimeFixture from './fixtures/session-runtime.js';
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); vi.restoreAllMocks(); });
@@ -24,6 +25,12 @@ it.each([false, true])('starts and stops the local daemon with remote storage un
     { id: 'felan.session-runtime', major: 1, use: '@felan-ai/test-manager/provider' },
   ], extensions: [] }));
   if (brokenStorage) vi.spyOn(ControlDatabase.prototype, 'record').mockImplementation(() => { throw new Error('remote records unavailable'); });
+  const runtime = sessionRuntimeFixture.createTestSessionRuntime();
+  const nativeRead = vi.fn(async () => undefined);
+  const isolatedRead = vi.fn(async () => undefined);
+  const nativeStorage = { ...runtime.secretStorage, read: nativeRead };
+  const isolateSecretStorage = vi.fn(() => ({ ...runtime.secretStorage, read: isolatedRead }));
+  vi.spyOn(sessionRuntimeFixture, 'createTestSessionRuntime').mockReturnValue({ ...runtime, secretStorage: nativeStorage, isolateSecretStorage });
   await owner.release();
   const order: string[] = [];
   const stop = RemoteConnector.prototype.stop; const close = DaemonControlStore.prototype.close;
@@ -39,6 +46,11 @@ it.each([false, true])('starts and stops the local daemon with remote storage un
   cleanups.push(async () => { if (service.lifecycle.state !== 'stopped') { await service.requestStop('stop', 'force'); await service.stopped; } });
   expect(service.lifecycle.state).toBe('ready');
   await service.requestStop('stop', 'force'); expect(await service.stopped).toBe('stop');
-  if (!brokenStorage) expect(order.indexOf('connector')).toBeLessThan(order.lastIndexOf('store'));
+  expect(isolateSecretStorage).toHaveBeenCalledExactlyOnceWith(nativeStorage);
+  expect(nativeRead).not.toHaveBeenCalled();
+  if (!brokenStorage) {
+    expect(isolatedRead).toHaveBeenCalledExactlyOnceWith('remote', 'pat');
+    expect(order.indexOf('connector')).toBeLessThan(order.lastIndexOf('store'));
+  }
   else expect(await readFile(join(service.owner.target.runtimeDirectory, 'stderr.log'), 'utf8')).toContain('Remote connector storage is unavailable');
 });

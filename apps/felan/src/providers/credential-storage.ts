@@ -8,6 +8,18 @@ interface SecretEntry {
 
 type CreateSecretEntry = (service: string, account: string) => Promise<SecretEntry>;
 
+export function createInMemoryDaemonSecretStorage(): ProviderSecretStorage {
+  const values = new Map<string, string>();
+  return createDaemonSecretStorage(async (service, account) => {
+    const address = `${service}:${account}`;
+    return {
+      async getPassword() { return values.get(address); },
+      async setPassword(value) { values.set(address, value); },
+      async deleteCredential() { values.delete(address); },
+    };
+  });
+}
+
 export function createDaemonSecretStorage(createEntry: CreateSecretEntry = async (service, account) => {
   const { AsyncEntry } = await import('@napi-rs/keyring');
   return new AsyncEntry(service, account);

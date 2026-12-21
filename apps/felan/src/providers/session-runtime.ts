@@ -1,4 +1,4 @@
-import { createDaemonSecretStorage } from './credential-storage.js';
+import { createDaemonSecretStorage, createInMemoryDaemonSecretStorage } from './credential-storage.js';
 import { DaemonConfiguration } from './configuration.js';
 import { createRootPreparation } from './project-trust.js';
 import { HostSetupManager } from './setup/manager.js';
@@ -61,10 +61,13 @@ export function createLocalSessionRuntime(options: {
     approvalExemptTools: Object.freeze([...(options.approvalExemptTools ?? [])]),
     trustedInlinePaths: Object.freeze(['<inline:@felan-ai/agent-core/runtime-tools>']),
   });
+  const secretStorage = createDaemonSecretStorage();
   return {
     toolPolicy,
     createModelRuntime: agentDir => createLocalModelRuntime(agentDir, undefined, initializeProcess),
-    secretStorage: createDaemonSecretStorage(),
+    secretStorage,
+    // A host that substitutes its own storage keeps it; only the OS keyring is shared by every daemon of this user.
+    isolateSecretStorage: storage => storage === secretStorage ? createInMemoryDaemonSecretStorage() : storage,
     async createHostServices(request) {
       const { agentDir, homeDir, runtime, models, assertCurrent } = request;
       const readSettings = () => readDaemonGlobalSettings(agentDir, assertCurrent);

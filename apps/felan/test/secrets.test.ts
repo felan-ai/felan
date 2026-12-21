@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createDaemonSecretStorage } from '../src/providers/credential-storage.js';
+import { createDaemonSecretStorage, createInMemoryDaemonSecretStorage } from '../src/providers/credential-storage.js';
+import { createLocalSessionRuntime } from '../src/providers/session-runtime.js';
 
 function fixture() {
   const entries = new Map<string, string>();
@@ -15,6 +16,25 @@ function fixture() {
 }
 
 describe('daemon credential storage', () => {
+  it('keeps isolated credentials in separate stores and removes them without the native keyring', async () => {
+    const first = createInMemoryDaemonSecretStorage();
+    const second = createInMemoryDaemonSecretStorage();
+    await first.write('remote', 'pat', 'first-fixture');
+    await second.write('remote', 'pat', 'second-fixture');
+    expect(await first.read('remote', 'pat')).toBe('first-fixture');
+    await first.remove('remote', 'pat');
+    expect(await first.read('remote', 'pat')).toBeUndefined();
+    expect(await second.read('remote', 'pat')).toBe('second-fixture');
+  });
+
+  it('gives isolated daemons their own store only in place of the shared keyring storage', () => {
+    const runtime = createLocalSessionRuntime({ runtimeService: { create: () => { throw new Error('unused'); } } });
+    const isolated = runtime.isolateSecretStorage!(runtime.secretStorage);
+    expect(isolated).not.toBe(runtime.secretStorage);
+    const hosted = createInMemoryDaemonSecretStorage();
+    expect(runtime.isolateSecretStorage!(hosted)).toBe(hosted);
+  });
+
   it('preserves existing MCP keyring identities and payloads without wrapping stored values', async () => {
     const f = fixture();
     const account = `sha256-${'a'.repeat(64)}`;
