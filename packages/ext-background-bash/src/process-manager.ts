@@ -474,7 +474,8 @@ export class BackgroundBashManager {
     if (result.code !== 0 && inspected?.processGroupId === pid) {
       result = await this.#sendSignal(pid, signal);
     }
-    if (result.code !== 0) {
+    // On Git Bash a group signal can end the runner and still fail on a member that was already exiting.
+    if (result.code !== 0 && await this.#isProcessAlive(pid)) {
       throw new Error(result.stderr || `Unable to send ${signal} to background process ${id}`);
     }
 

@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { inspect } from 'node:util';
 import { HostAgentRuntime, type AgentRuntimeStorage } from '@felan-ai/agent-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FOREGROUND_MAX_BYTES, FOREGROUND_MAX_LINES, runForegroundCommand } from '../src/foreground.js';
@@ -137,8 +138,10 @@ describe('runForegroundCommand', () => {
     }, { timeout: 10_000, interval: 20 });
     controller.abort();
 
-    await expect(result).rejects.toThrow('Command cancelled');
-    expect(await jobFiles(storage, runtime.cwd)).toEqual([]);
+    const error = await result.catch((cause: unknown) => cause);
+    expect(error).toMatchObject({ message: 'Command cancelled' });
+    // The cause says which cleanup step failed, so it goes into the failure message.
+    expect(await jobFiles(storage, runtime.cwd), inspect(error)).toEqual([]);
     expect((await runtime.shell(`kill -0 ${pid} 2>/dev/null`, { shellFlavor: 'posix' })).code).not.toBe(0);
   }, SIGKILL_TEST_TIMEOUT_MS);
 

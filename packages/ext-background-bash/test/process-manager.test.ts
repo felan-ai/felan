@@ -470,6 +470,36 @@ ${script}`, options));
     }
   }, INTEGRATION_TEST_TIMEOUT_MS);
 
+  it('reports a kill when group signaling ends the process but returns an error', async () => {
+    const { manager, runtime, observedRuntime } = await createManager();
+    const job = await manager.start('exec sleep 30');
+    trackJob(manager, job.meta.id);
+    const shell = observedRuntime.shell.bind(observedRuntime);
+    vi.spyOn(observedRuntime, 'shell').mockImplementation(async (command, options) => {
+      const result = await shell(command, options);
+      if (command !== `kill -KILL -${job.meta.pid}`) return result;
+      await waitForProcessExit(runtime, job.meta.pid!);
+      return { code: 1, stdout: '', stderr: 'A group member was already exiting', killed: false };
+    });
+
+    const stopped = await manager.stop(job.meta.id, 'SIGKILL');
+
+    expect(stopped.status).toMatchObject({ status: 'killed', signal: 'SIGKILL' });
+  }, INTEGRATION_TEST_TIMEOUT_MS);
+
+  it('rejects a stop whose signals fail while the process is still running', async () => {
+    const { manager, observedRuntime } = await createManager();
+    const job = await manager.start('exec sleep 30');
+    trackJob(manager, job.meta.id);
+    const shell = observedRuntime.shell.bind(observedRuntime);
+    const probe = vi.spyOn(observedRuntime, 'shell').mockImplementation((command, options) => command.startsWith('kill -TERM ')
+      ? Promise.resolve({ code: 1, stdout: '', stderr: 'Signaling denied', killed: false }) : shell(command, options));
+
+    await expect(manager.stop(job.meta.id, 'SIGTERM')).rejects.toThrow('Signaling denied');
+    probe.mockRestore();
+    expect((await manager.get(job.meta.id)).status.status).toBe('running');
+  }, INTEGRATION_TEST_TIMEOUT_MS);
+
   it('keeps the runner verifiable for a SIGKILL after its command ignored SIGTERM', async () => {
     const { manager, runtime } = await createManager();
     const job = await manager.start("trap '' TERM; printf '%s' \"$$\" > ignoring.pid; while :; do sleep 0.05; done");
