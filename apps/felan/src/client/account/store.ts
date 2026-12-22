@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { lstat, mkdir, open, readFile, realpath, rename, rm } from 'node:fs/promises';
+import { lstat, mkdir, open, readFile, realpath, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Type, type Static } from 'typebox';
 import type { LocalFileLock } from '@felan-ai/daemon/provider';
 import { ClientSignInGrantSchema, parseSchema } from '@felan-ai/session-protocol';
+import { replaceFile } from '../../file-replace.js';
 import { apiOrigin } from './api.js';
 import { FelanAccountError } from './error.js';
 
@@ -52,7 +53,7 @@ export class AccountStore {
       } finally { await lock.release(); }
     } catch (error) {
       if (error instanceof FelanAccountError) throw error;
-      throw new FelanAccountError('unavailable');
+      throw new FelanAccountError('unavailable', (error as NodeJS.ErrnoException | undefined)?.code);
     }
   }
 
@@ -64,9 +65,10 @@ export class AccountStore {
       const handle = await open(temporary, 'wx', 0o600);
       try { await handle.writeFile(`${data}\n`, 'utf8'); }
       finally { await handle.close(); }
-      lock.throwIfCompromised();
-      if (signal?.aborted) throw new FelanAccountError('cancelled');
-      await rename(temporary, path);
+      await replaceFile(temporary, path, { beforeRename: () => {
+        lock.throwIfCompromised();
+        if (signal?.aborted) throw new FelanAccountError('cancelled');
+      } });
     } finally { await rm(temporary, { force: true }).catch(() => {}); }
   }
 }

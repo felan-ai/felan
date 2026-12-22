@@ -10,7 +10,7 @@ import { remoteRegistration } from './client-fixtures.js';
 
 vi.mock('node:fs/promises', async importOriginal => {
   const actual = await importOriginal<typeof import('node:fs/promises')>();
-  return { ...actual, open: vi.fn(actual.open) };
+  return { ...actual, open: vi.fn(actual.open), rename: vi.fn(actual.rename) };
 });
 
 const roots: string[] = [];
@@ -263,6 +263,28 @@ it('lets two account instances refresh concurrently without spending the token t
   await new Promise<void>(resolve => setImmediate(resolve)); release();
   await Promise.all([first, second]); expect(f.calls(CLIENT_API_PATHS.token)).toHaveLength(1);
   expect(f.calls(CLIENT_API_PATHS.devices)).toHaveLength(2);
+});
+
+it('keeps the rotated token when Windows refuses to replace the file while another client reads it', async () => {
+  const f = await fixture({ seed: true, expiresIn: 1 });
+  const descriptor = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  // Only the replacement behaves like Windows; the rest of the refresh runs on the real platform.
+  vi.mocked(fs.rename).mockClear().mockImplementationOnce(async () => {
+    Object.defineProperty(process, 'platform', { ...descriptor, value: 'win32' });
+    throw Object.assign(new Error('sharing violation'), { code: 'EPERM' });
+  });
+  try { expect(await f.account.devices()).toHaveLength(1); }
+  finally { Object.defineProperty(process, 'platform', descriptor); }
+  expect(vi.mocked(fs.rename).mock.calls.filter(([, target]) => target === f.path)).toHaveLength(2);
+  expect((await f.read()).signIn).toMatchObject({ accessToken: 'rotated-access-secret', refreshToken: 'rotated-refresh-secret' });
+  expect(await readdir(f.agentDir)).toEqual(['sign-in.json']);
+});
+
+it('reports the system error code when the sign-in file cannot be saved', async () => {
+  const f = await fixture({ seed: true, expiresIn: 1 });
+  vi.mocked(fs.rename).mockRejectedValueOnce(Object.assign(new Error(refreshToken), { code: 'ENOSPC' }));
+  const failure = await f.account.devices().catch(value => value);
+  expect(failure).toMatchObject({ kind: 'unavailable', code: 'ENOSPC' }); expect(String(failure)).not.toContain(refreshToken);
 });
 
 it('removes the sign-in after invalid_grant and keeps the device identity', async () => {

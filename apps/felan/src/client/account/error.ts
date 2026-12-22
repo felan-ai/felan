@@ -12,7 +12,8 @@ const messages: Record<FelanAccountErrorKind, string> = {
 };
 
 export class FelanAccountError extends Error {
-  constructor(readonly kind: FelanAccountErrorKind) {
+  /** `code` is the system error code behind a failed sign-in file operation. The error itself can hold tokens. */
+  constructor(readonly kind: FelanAccountErrorKind, readonly code?: string) {
     super(messages[kind]);
     this.name = 'FelanAccountError';
   }
