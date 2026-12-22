@@ -1,4 +1,5 @@
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parseClientEnvelope, type OperationParams } from '@felan-ai/session-protocol';
 import { describe, expect, it, vi } from 'vitest';
 import { identityFor } from '../../daemon/src/daemon/target.js';
@@ -65,7 +66,7 @@ describe('SessionClient.tightenPolicy', () => {
 
   it('preserves stream suffixes and resets native event sequence at the attach reply', async () => {
     const fake = new FakeTransport();
-    const client = new SessionClient({ target: { kind: 'isolated', directory: tmpdir(), namespaceId: 'live-refresh' },
+    const client = new SessionClient({ target: { kind: 'isolated', directory: join(tmpdir(), 'felan-live-refresh'), namespaceId: 'live-refresh' },
       clientVersion: 'fixture', kind: 'acp', capabilities: ['native.events'], connector: fake.connector, reconnectAttempts: 0 });
     const native = (sequence: number, phase: string) => fake.frame({ v: 1, session: 'session', presentationEvent: { sequence, data: { phase } } });
     const observe = vi.fn(); client.subscribePresentation(observe);
