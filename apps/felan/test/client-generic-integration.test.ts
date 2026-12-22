@@ -10,7 +10,6 @@ import { ClientInteractionPresenters, type InteractionPresenterUi } from '../src
 import { TuiSessionController } from '../src/tui/controller.js';
 import { TERMINAL_INTERACTION_KINDS, TERMINAL_UI_CAPABILITIES, TerminalInteractions } from '../src/tui/interactions.js';
 import { AcpSessionRegistry } from '../src/acp/session-registry.js';
-import { ACP_UI_CAPABILITIES } from '../src/acp/protocol-interactions.js';
 import { runDaemonFelan } from '../src/client-application.js';
 import { FakeTransport, snapshot } from './client-fixtures.js';
 import askUser from '../../../packages/ext-ask-user/src/extension.js';
@@ -80,18 +79,19 @@ it('the production TUI creation path offers generic capabilities without launchi
   expect(f.offered[0]?.interactionKinds).toContain('form');
 });
 
-it.each([true, false])('ACP negotiates actual elicitation support (%s) and renders a no-hint document', async supportsForms => {
+it.each([true, false])('ACP negotiates actual elicitation support (%s) without negotiating or rendering Felan UI', async supportsForms => {
   const f = await wire(); f.state({ presentation: [document] });
   const registry = new AcpSessionRegistry({ createClient: f.createClient }); cleanup.push(() => registry.dispose());
   registry.initialize(supportsForms ? { elicitation: { form: {} } } : {});
   const notify = vi.fn(async () => {}); const request = vi.fn(async () => ({ action: 'decline' }));
   await registry.loadSession({ sessionId: 'session', cwd: f.directory, mcpServers: [] }, { notify, request } as unknown as AgentContext);
   const hello = f.fake.requests.find(request => request.op === 'hello')!;
-  expect(hello.params).toMatchObject({ capabilities: supportsForms ? [...ACP_UI_CAPABILITIES]
-    : ACP_UI_CAPABILITIES.filter(value => value !== 'ui.action') });
+  expect(hello.params).toMatchObject({ capabilities: [] });
   expect(f.offered[0]?.interactionKinds?.includes('form')).toBe(supportsForms);
   expect(f.fake.requests.find(request => request.op === 'attach')?.params).toMatchObject({ requirePolicy: 'acp-strict' });
-  await vi.waitFor(() => expect(JSON.stringify(notify.mock.calls)).toContain('Full report, not a fallback'));
+  f.presentation({ ...document, revision: 2 } as Presentation);
+  await vi.waitFor(() => expect(f.clients[0]?.getAttachment('session')?.state).toMatchObject({ snapshot: { presentation: [{ revision: 2 }] } }));
+  expect(notify.mock.calls).toEqual([[expect.anything(), { sessionId: 'session', update: { sessionUpdate: 'session_info_update', title: 'fixture' } }]]);
   expect(request).not.toHaveBeenCalled();
 });
 
@@ -285,12 +285,12 @@ it.each(['ask-user', 'prewalk'] as const)('renders the same hinted %s form richl
   const editor = await wire(); editor.state({ interactions: [interaction] });
   const registry = new AcpSessionRegistry({ createClient: editor.createClient }); cleanup.push(() => registry.dispose());
   registry.initialize({ elicitation: { form: {} } });
-  const request = vi.fn().mockResolvedValueOnce({ action: 'accept', content: { choice: expected.actionId } })
-    .mockResolvedValueOnce({ action: 'accept', content: expected.values });
+  const request = vi.fn(async () => ({ action: 'accept', content: expected.values as Record<string, unknown> }))
+    .mockResolvedValueOnce({ action: 'accept', content: feature === 'ask-user' ? { q1: 'First' } : { choice: expected.actionId } });
   await registry.loadSession({ sessionId: 'session', cwd: editor.directory, mcpServers: [] },
     { request, notify: vi.fn(async () => {}) } as unknown as AgentContext);
   await vi.waitFor(() => expect(editor.fake.requests.find(request => request.op === 'interaction.answer')?.params).toMatchObject({ answer: expected }));
-  expect(request).toHaveBeenCalledTimes(2);
+  expect(request).toHaveBeenCalledTimes(feature === 'ask-user' ? 1 : 2);
   reply({ state: 'answered', answer: expected as Extract<UiRequestResult, { state: 'answered' }>['answer'] });
   expect(await work).toMatchObject(feature === 'ask-user'
     ? { status: 'answered', answers: [{ questionId: 'q1', response: { selections: ['First'] } }] }

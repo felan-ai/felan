@@ -3,13 +3,16 @@ import { isAbsolute, resolve } from 'node:path';
 import { readMessageDisplay, type SessionSnapshot } from '@felan-ai/session-protocol';
 import { watchDaemonBuildMismatch } from '../client/build-mismatch.js';
 import type { SessionClient } from '../client/client.js';
+import { listExecutions } from '../client/executions.js';
 import { accepted, createDaemonClient, daemonRestartRecovery, DaemonRequestError, readCurrentDaemonHistory, readDaemonHistory, waitForDaemonRun, type DaemonClientOptions } from './daemon-session.js';
-import { ACP_UI_CAPABILITIES, AcpProtocolInteractions } from './protocol-interactions.js';
+import { AcpProtocolInteractions } from './protocol-interactions.js';
 import { AcpProtocolUpdates } from './protocol-updates.js';
 import { AcpToolCallIdRegistry, prepareAcpPrompt, sanitizeAcpErrorMessage } from './session-updates.js';
 
 export interface AcpSessionRegistryOptions extends DaemonClientOptions {
   readonly writeDiagnostic?: (message: string) => void;
+  /** Runs tools without ACP permission requests, as the TUI does. */
+  readonly autoApprove?: boolean;
 }
 
 interface ActiveAcpSession {
@@ -17,6 +20,10 @@ interface ActiveAcpSession {
   readonly updates: AcpProtocolUpdates;
   readonly interactions: AcpProtocolInteractions;
   readonly lifetime: AbortController;
+  /** Running subagents attached so their approvals reach this client. */
+  readonly subagents: Set<string>;
+  executionsGeneration?: string;
+  following: boolean;
   ready: boolean;
   activePrompt?: Promise<PromptResponse>;
   runId?: string;
@@ -50,7 +57,7 @@ export class AcpSessionRegistry {
     return this.#track(async () => {
       const cwd = validateSessionRequest(params);
       const daemon = await this.#connect();
-      const { sessionId } = accepted(await daemon.request('sessions.create', { cwd, requirePolicy: 'acp-strict' }));
+      const { sessionId } = accepted(await daemon.request('sessions.create', { cwd, ...this.#policy() }));
       await this.#attach(sessionId, cwd, client);
       return { sessionId };
     });
@@ -70,8 +77,7 @@ export class AcpSessionRegistry {
     this.#assertOpen();
     if (!this.#client) {
       this.#client = await createDaemonClient(this.options, 'acp', this.#supportsForms
-        ? ['tool_approval', 'select', 'confirm', 'input', 'editor', 'form', 'dependency'] : ['tool_approval'],
-        this.#supportsForms ? [...ACP_UI_CAPABILITIES] : ACP_UI_CAPABILITIES.filter(capability => capability !== 'ui.action'));
+        ? ['tool_approval', 'select', 'confirm', 'input', 'editor', 'form', 'dependency'] : ['tool_approval']);
       this.#stopBuildMismatchWatch = watchDaemonBuildMismatch(this.#client,
         daemonRestartRecovery(this.options.daemonRuntime), message => this.#writeDiagnostic(message));
       this.#unsubscribe = this.#client.subscribe(() => this.#observe());
@@ -86,16 +92,18 @@ export class AcpSessionRegistry {
     const daemon = this.#client!;
     let active: ActiveAcpSession | undefined;
     try {
-      const { snapshot } = accepted(await daemon.attach(sessionId, { requirePolicy: 'acp-strict' }));
+      for (const other of this.#sessions.values()) await this.#leaveSubagent(other, sessionId);
+      const { snapshot } = accepted(await daemon.attach(sessionId, this.#policy()));
       this.#assertOpen();
       if (!pathsEqual(snapshot.cwd, cwd)) throw RequestError.invalidParams({ sessionId, cwd }, 'Session cwd does not match the persisted session');
       const ids = new AcpToolCallIdRegistry();
       const lifetime = new AbortController();
       const updates = new AcpProtocolUpdates(sessionId, cwd, client, ids, () => !lifetime.signal.aborted && !this.#disposed);
-      active = { sessionId, updates, lifetime, ready: false, cancelRequested: false,
+      active = { sessionId, updates, lifetime, ready: false, cancelRequested: false, subagents: new Set(), following: false,
         interactions: new AcpProtocolInteractions(daemon, sessionId, client, updates, this.#supportsForms,
           error => this.#writeDiagnostic(sanitizeAcpErrorMessage(error)),
-          () => [...this.#sessions.values()].find(session => session.ready && !session.lifetime.signal.aborted)?.sessionId === sessionId) };
+          () => [...this.#sessions.values()].find(session => session.ready && !session.lifetime.signal.aborted)?.sessionId === sessionId,
+          session => this.#sessions.get(sessionId)?.subagents.has(session) === true) };
       this.#sessions.set(sessionId, active);
       await updates.replay(await readDaemonHistory(daemon, sessionId, snapshot));
       if (lifetime.signal.aborted) throw new Error('Session detached while loading');
@@ -114,8 +122,40 @@ export class AcpSessionRegistry {
       if (!active.ready || active.lifetime.signal.aborted) continue;
       const attachment = this.#client?.getAttachment(active.sessionId);
       if (attachment?.state.status === 'live' && attachment.state.snapshot) active.updates.observe(attachment.state.snapshot);
+      if (!this.options.autoApprove) void this.#followSubagents(active);
       active.interactions.reconcile();
     }
+  }
+
+  #policy(): { requirePolicy?: 'acp-strict' } { return this.options.autoApprove ? {} : { requirePolicy: 'acp-strict' }; }
+
+  /** The daemon delivers a session's approvals only to clients attached to it. */
+  async #followSubagents(active: ActiveAcpSession): Promise<void> {
+    const daemon = this.#client!;
+    if (active.following || !daemon.capabilities?.operations.includes('executions.list')) return;
+    active.following = true;
+    try {
+      while (!active.lifetime.signal.aborted && daemon.status === 'ready') {
+        const generation = daemon.readAttachment(active.sessionId)?.state.snapshot?.executionsGeneration;
+        if (generation === undefined || generation === active.executionsGeneration) return;
+        active.executionsGeneration = generation;
+        const running = new Set((await listExecutions(daemon, active.sessionId)).flatMap(row => row.state === 'running' && row.session ? [row.session.id] : []));
+        for (const session of active.subagents) if (!running.has(session)) await this.#leaveSubagent(active, session);
+        for (const session of running) {
+          if (active.lifetime.signal.aborted) return;
+          if (daemon.readAttachment(session) || this.#reserved.has(session)) continue;
+          active.subagents.add(session);
+          try { accepted(await daemon.attach(session)); }
+          catch (error) { active.subagents.delete(session); throw error; }
+          if (active.lifetime.signal.aborted) await this.#leaveSubagent(active, session);
+        }
+      }
+    } catch (error) { if (!active.lifetime.signal.aborted) this.#writeDiagnostic(sanitizeAcpErrorMessage(error)); }
+    finally { active.following = false; }
+  }
+
+  async #leaveSubagent(active: ActiveAcpSession, session: string): Promise<void> {
+    if (active.subagents.delete(session) && !this.#disposed && this.#client?.readAttachment(session)) await this.#client.detach(session);
   }
 
   async prompt(params: PromptRequest, _client: AgentContext): Promise<PromptResponse> {
@@ -160,7 +200,11 @@ export class AcpSessionRegistry {
     this.#sessions.delete(params.sessionId);
     active.lifetime.abort(); active.interactions.close();
     this.#observe();
-    return this.#track(async () => { accepted(await this.#client!.detach(params.sessionId)); return {}; });
+    return this.#track(async () => {
+      for (const session of active.subagents) await this.#leaveSubagent(active, session);
+      accepted(await this.#client!.detach(params.sessionId));
+      return {};
+    });
   }
 
   dispose(): Promise<void> {

@@ -220,7 +220,7 @@ export function clientRoute(kind: 'tui' | 'acp', initial: Source, capabilities: 
   const refresh = () => { for (const listener of listeners) listener(); acp?.reconcile(); };
   acp?.reconcile();
   if ('kind' in source && (source.kind === 'status' || !source.actions.length)) terminal?.showElement(source.id);
-  return { dialogs, pending, report, send, displays, request, ui, acpRequest,
+  return { dialogs, pending, report, displays, request, ui,
     answer(plan: Plan, index = dialogs.length - 1) { dialogs[index]!.reply(plan); },
     update(value: Source) { source = withoutHint(value); refresh(); },
     connection(value: boolean) { connected = value; refresh(); },

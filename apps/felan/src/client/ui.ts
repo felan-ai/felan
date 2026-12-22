@@ -12,11 +12,14 @@ export const GENERIC_UI_CAPABILITIES = ['ui.document', 'ui.view', 'ui.progress',
 const MAX_DIALOG_TEXT = 1_000;
 const MAX_DIALOG_LINES = 16;
 
-export interface GenericUiDriver {
+export interface UiFormDriver {
   choose(message: string, options: readonly { id: string; label: string }[], signal: AbortSignal): Promise<string | undefined>;
   /** Asks a short plain-text question with its actions in one dialog; drivers without it use `choose`. */
   decide?(title: string, message: string, options: readonly { id: string; label: string }[], signal: AbortSignal): Promise<string | undefined>;
   fields(message: string, input: UiInput, signal: AbortSignal): Promise<UiValues | undefined>;
+}
+
+export interface GenericUiDriver extends UiFormDriver {
   display(message: string, signal: AbortSignal): Promise<void>;
 }
 
@@ -82,7 +85,7 @@ export function presentationText(value: UiPresentation): string {
   }
 }
 
-export async function presentUiForm(value: UiForm, driver: GenericUiDriver, signal: AbortSignal, hints?: UiHintRenderers): Promise<UiFormAnswer | undefined> {
+export async function presentUiForm(value: UiForm, driver: UiFormDriver, signal: AbortSignal, hints?: UiHintRenderers): Promise<UiFormAnswer | undefined> {
   const form = parseUiForm(value);
   if (signal.aborted) return undefined;
   const renderer = hints?.get(form.hint)?.form;

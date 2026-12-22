@@ -13,7 +13,7 @@ export interface CliDependencies {
   readonly writeError?: (line: string) => void;
   readonly launch?: (options: RunDaemonFelanOptions) => Promise<void>;
   readonly launchHeadless?: (options: RunLocalFelanHeadlessOptions) => Promise<number>;
-  readonly launchAcp?: (options?: { agentDir?: string; daemonRuntime?: string }) => Promise<number>;
+  readonly launchAcp?: (options?: { agentDir?: string; daemonRuntime?: string; autoApprove?: boolean }) => Promise<number>;
   readonly launchAcpLogin?: (options?: { agentDir?: string; daemonRuntime?: string }) => Promise<number>;
   readonly launchVoice?: (options: RunVoiceOptions) => Promise<number>;
   readonly launchDaemon?: (args: readonly string[]) => Promise<number>;
@@ -38,6 +38,7 @@ Options:
   update --check [--json]  Check for a newer release without installing it
   savings            Show persisted estimated API-equivalent savings
   acp [login]        Serve Agent Client Protocol v1 or authenticate in a terminal
+                     --auto-approve runs tools without asking the ACP client
   voice [command]    Open, inspect, start or stop Felan Voice (see felan voice --help)
   daemon [command]   Start, inspect, stop or restart the local daemon
   -h, --help         Show this help
@@ -79,15 +80,23 @@ export async function runCli(args: readonly string[], dependencies: CliDependenc
   }
 
   if (args[0] === 'acp') {
-    const login = args[1] === 'login';
-    const rest = args.slice(login ? 2 : 1);
-    const usage = login ? 'Usage: felan acp login' : 'Usage: felan acp [login]';
-    if (rest.length === 1 && (rest[0] === '-h' || rest[0] === '--help')) { writeOutput(usage); return 0; }
-    if (rest.length && (rest.length !== 2 || rest[0] !== '--daemon-runtime' || !isAbsolute(rest[1]!))) {
-      writeError(usage); return 1;
+    // ACP clients append `login` to the arguments they were configured with, so it may follow the options.
+    const rest = args.slice(1);
+    const login = rest.includes('login');
+    const usage = login ? 'Usage: felan acp login' : 'Usage: felan acp [--auto-approve] [login]';
+    let autoApprove = false;
+    let daemonRuntime: string | undefined;
+    for (let index = 0; index < rest.length; index++) {
+      const argument = rest[index]!;
+      if (argument === '-h' || argument === '--help') { writeOutput(usage); return 0; }
+      if (argument === 'login') continue;
+      if (argument === '--auto-approve') { autoApprove = true; continue; }
+      const value = rest[++index];
+      if (argument !== '--daemon-runtime' || daemonRuntime !== undefined || !value || !isAbsolute(value)) { writeError(usage); return 1; }
+      daemonRuntime = value;
     }
     const { getClientAgentDir } = await import('./client-application.js');
-    const options = { agentDir: getClientAgentDir(), ...(rest[1] ? { daemonRuntime: rest[1] } : {}) };
+    const options = { agentDir: getClientAgentDir(), ...(daemonRuntime ? { daemonRuntime } : {}) };
     if (login) {
       const launchAcpLogin = dependencies.launchAcpLogin ?? (async (options?: { agentDir?: string; daemonRuntime?: string }) => {
         const { runLocalFelanAcpLogin } = await import('./acp/login.js');
@@ -96,11 +105,11 @@ export async function runCli(args: readonly string[], dependencies: CliDependenc
       });
       return launchAcpLogin(options);
     }
-    const launchAcp = dependencies.launchAcp ?? (async (options?: { agentDir?: string; daemonRuntime?: string }) => {
+    const launchAcp = dependencies.launchAcp ?? (async (options?: { agentDir?: string; daemonRuntime?: string; autoApprove?: boolean }) => {
       const { runLocalFelanAcp } = await import('./acp/server.js');
       return runLocalFelanAcp(options);
     });
-    return launchAcp(options);
+    return launchAcp({ ...options, ...(autoApprove ? { autoApprove } : {}) });
   }
 
   if (args[0] === 'voice') {

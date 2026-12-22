@@ -43,9 +43,9 @@ function historyFixture(text = 'Read the complete historical prompt without runn
       startedAt: '2026-01-01T00:00:00.000Z', entries }),
   } satisfies SessionsHistory;
 }
-async function action(kind: 'tui' | 'acp', row: ReturnType<typeof extensionFixture>['elements'][number],
+async function action(row: ReturnType<typeof extensionFixture>['elements'][number],
   plan: Parameters<ReturnType<typeof clientRoute>['answer']>[0]) {
-  const client = route(kind, row.value);
+  const client = route('tui', row.value);
   await vi.waitFor(() => expect(client.dialogs).toHaveLength(1)); client.answer(plan);
   await vi.waitFor(() => expect(client.pending).toHaveLength(1));
   const sent = client.pending[0]!.params;
@@ -54,7 +54,7 @@ async function action(kind: 'tui' | 'acp', row: ReturnType<typeof extensionFixtu
   return sent;
 }
 
-describe.each(['tui', 'acp'] as const)('migrated extension defaults through no-hint %s clients', kind => {
+describe.each(['tui', 'acp'] as const)('migrated extension forms through no-hint %s clients', kind => {
   it('answers a real ask-user wizard only after a broker response, retaining option identities and comments', async () => {
     const h = fixture(); await h.install(askUser);
     let settled = false;
@@ -122,7 +122,9 @@ describe.each(['tui', 'acp'] as const)('migrated extension defaults through no-h
     await client.accept(params => commitForm(row, params));
     expect(await work).toEqual({ action: 'Provide feedback', feedback: 'Add cancellation coverage.' });
   });
+});
 
+describe('migrated extension presentation through the no-hint TUI client', () => {
   it('pages, queries and reads the default Tasks view; only declared actions mutate task state', async () => {
     const h = fixture(); await h.install(tasks);
     for (let i = 0; i < 25; i++) await h.tool('TaskCreate', { title: `Task ${i}`, description: `Complete detail ${i}` });
@@ -131,25 +133,25 @@ describe.each(['tui', 'acp'] as const)('migrated extension defaults through no-h
     let row = h.elements.at(-1)!;
     expect(row.value.hint).toBeUndefined();
     expect(row.value).toMatchObject({ kind: 'view', items: expect.any(Array) });
-    await action(kind, row, { actionId: 'next' });
+    await action(row, { actionId: 'next' });
     expect(row.value).toMatchObject({ items: expect.any(Array) });
     if (row.value.kind !== 'view') throw new Error('Expected tasks view.');
     expect(row.value.items).toHaveLength(5);
-    await action(kind, row, { actionId: 'filter', values: { filter: 'all', search: 'Task 24' } });
+    await action(row, { actionId: 'filter', values: { filter: 'all', search: 'Task 24' } });
     if (row.value.kind !== 'view') throw new Error('Expected filtered tasks.');
     expect(row.value.items).toHaveLength(1);
     const id = row.value.items[0]!.id;
-    const sent = await action(kind, row, { actionId: 'detail', itemId: id });
+    const sent = await action(row, { actionId: 'detail', itemId: id });
     expect(sent).toMatchObject({ actionId: 'detail', itemId: id, values: {} });
     row = h.elements.at(-1)!;
     expect(row.value).toMatchObject({ kind: 'document', markdown: expect.stringContaining('Complete detail 24') });
-    await action(kind, row, { actionId: 'back' });
+    await action(row, { actionId: 'back' });
     row = h.elements.at(-1)!;
-    await action(kind, row, { actionId: 'create', values: { title: 'Created explicitly through UI' } });
+    await action(row, { actionId: 'create', values: { title: 'Created explicitly through UI' } });
     expect((await h.tool('TaskList', { view: 'all', limit: 100 }))).toMatchObject({ details: {
       tasks: expect.arrayContaining([expect.objectContaining({ title: 'Created explicitly through UI' })]),
     } });
-    await action(kind, h.elements.at(-1)!, { actionId: 'close' }); await work;
+    await action(h.elements.at(-1)!, { actionId: 'close' }); await work;
   });
 
   it('opens the default ContextView document and closes only through its canonical action', async () => {
@@ -158,7 +160,7 @@ describe.each(['tui', 'acp'] as const)('migrated extension defaults through no-h
     await vi.waitFor(() => expect(h.elements).toHaveLength(1));
     const row = h.elements[0]!;
     expect(row.value).toMatchObject({ kind: 'document', title: 'Context usage', markdown: expect.stringContaining('Used: 5 / 8.2k') });
-    const sent = await action(kind, row, { actionId: 'close' });
+    const sent = await action(row, { actionId: 'close' });
     expect(sent).toMatchObject({ elementId: row.value.id, revision: 1, actionId: 'close', outcome: 'cancel', values: {} });
     await work; expect(row.closed).toBe(true);
   });
@@ -169,11 +171,9 @@ describe.each(['tui', 'acp'] as const)('migrated extension defaults through no-h
     await vi.waitFor(() => expect(h.statuses.length).toBeGreaterThan(0));
     for (const source of [h.elements[0]!.value, h.statuses[0]!]) {
       expect(parseUiPresentation(source)).toEqual(source); expect(source.hint).toBeUndefined();
-      const client = route(kind, source);
-      await vi.waitFor(() => expect(kind === 'tui' ? vi.mocked(client.ui.custom).mock.calls.length : client.send.mock.calls.length).toBeGreaterThan(0));
-      const rendered = kind === 'tui' ? client.displays.join('\n')
-        : client.send.mock.calls.map(([update]) => update.content.text).join('\n').replace(/\\([\\`*_{}\[\]()#+.!|~\-])/gu, '$1');
-      expect(rendered).toContain(source.kind === 'status' ? source.key : 'fixture-model');
+      const client = route('tui', source);
+      await vi.waitFor(() => expect(client.ui.custom).toHaveBeenCalled());
+      expect(client.displays.join('\n')).toContain(source.kind === 'status' ? source.key : 'fixture-model');
       expect(client.pending).toHaveLength(0);
       await client.dispose();
     }
@@ -192,25 +192,25 @@ describe.each(['tui', 'acp'] as const)('migrated extension defaults through no-h
     const row = h.elements[0]!;
     await vi.waitFor(() => { if (row.value.kind !== 'view') throw new Error('Expected view'); expect(row.value.items).toHaveLength(1); });
     expect(history.list).not.toHaveBeenCalled();
-    await action(kind, row, { actionId: 'search', values: { query: 'historical', scope: 'project' } });
+    await action(row, { actionId: 'search', values: { query: 'historical', scope: 'project' } });
     await vi.waitFor(() => expect(history.history).toHaveBeenCalled());
     await vi.waitFor(() => { if (row.value.kind !== 'view') throw new Error('Expected view'); expect(row.value.items).toHaveLength(1); });
     expect(history.history.mock.calls[0]?.[1]?.at).toEqual({ sessionId: 'archived', revision: 'history-1', branch: 'entry' });
     if (row.value.kind !== 'view') throw new Error('Expected view');
-    await action(kind, row, { actionId: 'detail', itemId: row.value.items[0]!.id });
+    await action(row, { actionId: 'detail', itemId: row.value.items[0]!.id });
     const detail = h.elements.at(-1)!;
     expect(detail.value).toMatchObject({ kind: 'document', markdown: expect.stringContaining('complete historical prompt') });
     let text = detail.value.kind === 'document' ? detail.value.markdown : '';
     let pages = 1;
     while (detail.value.kind !== 'status' && detail.value.actions.some(action => action.id === 'next')) {
-      await action(kind, detail, { actionId: 'next' }); pages++;
+      await action(detail, { actionId: 'next' }); pages++;
       if (detail.value.kind !== 'document') throw new Error('Expected full prompt document.');
       text += detail.value.markdown;
     }
     expect(pages).toBeGreaterThan(1); expect(text.match(/界/gu)).toHaveLength(9000);
     expect(h.context.executeTool).not.toHaveBeenCalled();
     expect(history).not.toHaveProperty('create'); expect(history).not.toHaveProperty('steer');
-    await action(kind, detail, { actionId: 'close' });
+    await action(detail, { actionId: 'close' });
   });
 
   it('generates default Insights from read-only Sessions without checkpoints and displays the actual report', async () => {
@@ -225,9 +225,9 @@ describe.each(['tui', 'acp'] as const)('migrated extension defaults through no-h
     const source = h.elements[0]!.value;
     expect(source).toMatchObject({ kind: 'document', markdown: expect.any(String) });
     expect(source.hint).toBeUndefined();
-    const client = route(kind, source);
+    const client = route('tui', source);
     await vi.waitFor(() => expect(client.dialogs).toHaveLength(1));
-    expect(kind === 'tui' ? client.displays.join('\n') : JSON.stringify(client.acpRequest.mock.calls)).toContain('Felan Code Insights Report');
+    expect(client.displays.join('\n')).toContain('Felan Code Insights Report');
     expect(h.storage.writeFile).toHaveBeenCalled();
     expect(history).not.toHaveProperty('create'); expect(history).not.toHaveProperty('steer');
     client.answer({ actionId: 'close' });
@@ -237,12 +237,12 @@ describe.each(['tui', 'acp'] as const)('migrated extension defaults through no-h
   });
 });
 
-it.each(['tui', 'acp'] as const)('fences stale and disconnected real task dialogs before %s dispatch', async kind => {
+it('fences stale and disconnected real task dialogs before TUI dispatch', async () => {
   const h = fixture(); await h.install(tasks); await h.tool('TaskCreate', { title: 'Original task' });
   const work = h.command('tasks'); await vi.waitFor(() => expect(h.elements).toHaveLength(1));
-  const row = h.elements[0]!; const original = structuredClone(row.value); const client = route(kind, original);
+  const row = h.elements[0]!; const original = structuredClone(row.value); const client = route('tui', original);
   await vi.waitFor(() => expect(client.dialogs).toHaveLength(1));
-  await action(kind, row, { actionId: 'filter', values: { filter: 'all', search: 'Original' } });
+  await action(row, { actionId: 'filter', values: { filter: 'all', search: 'Original' } });
   client.update(row.value);
   await vi.waitFor(() => expect(client.dialogs).toHaveLength(2));
   expect(client.dialogs[0]!.signal.aborted).toBe(true);
@@ -253,25 +253,14 @@ it.each(['tui', 'acp'] as const)('fences stale and disconnected real task dialog
   expect(() => validateUiAction(current, { elementId: original.id, revision: 'revision' in original ? original.revision : 0,
     actionId: 'refresh', outcome: 'submit', values: {} })).toThrow();
   client.connection(false);
-  if (kind === 'tui') {
-    expect(client.dialogs[1]!.signal.aborted).toBe(false);
-    client.connection(true);
-    client.answer({ actionId: 'refresh' }, 1);
-    await vi.waitFor(() => expect(client.pending).toHaveLength(1));
-    await client.accept(params => commitAction(row, params));
-    expect(client.pending[0]).toMatchObject({ params: { actionId: 'refresh' } });
-    await h.emit('session_shutdown');
-    await Promise.allSettled([work]);
-    return;
-  } else {
-    await vi.waitFor(() => expect(client.dialogs[1]!.signal.aborted).toBe(true));
-    client.answer({ actionId: 'refresh' }, 1); client.connection(true);
-    await vi.waitFor(() => expect(client.dialogs).toHaveLength(3));
-    client.answer({ actionId: 'close' }, 2);
-  }
+  expect(client.dialogs[1]!.signal.aborted).toBe(false);
+  client.connection(true);
+  client.answer({ actionId: 'refresh' }, 1);
   await vi.waitFor(() => expect(client.pending).toHaveLength(1));
-  await client.accept(params => commitAction(row, params)); await work;
-  expect(client.pending[0]).toMatchObject({ params: { actionId: 'close', revision: 'revision' in row.value ? row.value.revision : 0 } });
+  await client.accept(params => commitAction(row, params));
+  expect(client.pending[0]).toMatchObject({ params: { actionId: 'refresh' } });
+  await h.emit('session_shutdown');
+  await Promise.allSettled([work]);
 });
 
 it.each(['tui', 'acp'] as const)('does not turn unnegotiated generic form support into %s answers', async kind => {

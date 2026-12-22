@@ -102,25 +102,6 @@ describe('ACP generic protocol UI', () => {
     expect(cancel.daemonRequest.mock.calls[0]).toMatchObject(['interaction.answer', { answer: { actionId: 'cancel', values: {}, outcome: 'cancel' } }, { session: 'session' }]);
   });
 
-  it('exposes query, row actions and paging through elicitation instead of a fallback line', async () => {
-    const f = fixture();
-    const view: UiView = { id: 'view', kind: 'view', revision: 2, title: 'Records', fallback: 'Records',
-      fields: [{ id: 'name', label: 'Name', valueKind: 'text' }], items: [{ id: 'row', values: { name: 'Actual row' }, fallback: 'row' }],
-      actions: [{ id: 'query', label: 'Search', target: 'element', outcome: 'submit', input: form.input },
-        { id: 'open', label: 'Open', target: 'item', outcome: 'submit' }, { id: 'next', label: 'Next', target: 'element', outcome: 'submit' }],
-      query: { actionId: 'query', values: { value: 'Current' } }, paging: { nextActionId: 'next' } };
-    f.elements([view]);
-    f.request.mockResolvedValueOnce({ action: 'accept', content: { choice: '1' } });
-    f.handler.reconcile(); await vi.waitFor(() => expect(f.daemonRequest).toHaveBeenCalledOnce());
-    expect(f.request.mock.calls[0]?.[1]).toMatchObject({ message: expect.stringContaining('Actual row'),
-      requestedSchema: { properties: { choice: { oneOf: expect.arrayContaining([{ const: '1', title: 'Open — row' }]) } } } });
-    expect(f.daemonRequest).toHaveBeenCalledWith('ui.action', { elementId: 'view', revision: 2, actionId: 'open', itemId: 'row', outcome: 'submit', values: {} }, { session: 'session' });
-    f.elements([{ ...view, revision: 3 }]);
-    f.request.mockResolvedValueOnce({ action: 'accept', content: { choice: '0' } }).mockResolvedValueOnce({ action: 'accept', content: { value: 'New query' } });
-    f.handler.reconcile(); await vi.waitFor(() => expect(f.daemonRequest).toHaveBeenCalledTimes(2));
-    expect(f.request.mock.calls[2]?.[1]).toMatchObject({ requestedSchema: { properties: { value: { default: 'Current' } } } });
-  });
-
   it('rejects malformed answers and fences stale/disconnected elicitation replies', async () => {
     const malformed = fixture(); malformed.form();
     malformed.request.mockResolvedValueOnce({ action: 'accept', content: { choice: 'send' } }).mockResolvedValueOnce({ action: 'accept', content: {} });
@@ -138,29 +119,22 @@ describe('ACP generic protocol UI', () => {
     f.handler.reconcile(); await vi.waitFor(() => expect(f.daemonRequest).toHaveBeenCalledOnce());
   });
 
-  it('does not offer controls without negotiated capabilities, but displays real read-only content', async () => {
-    const f = fixture(false, false);
-    f.elements([{ id: 'doc', kind: 'document', revision: 1, title: 'Report', markdown: 'Detailed report', fallback: 'Short fallback',
-      actions: [{ id: 'run', label: 'Run action', target: 'element', outcome: 'submit' }] }]);
-    f.handler.reconcile(); await vi.waitFor(() => expect(f.send).toHaveBeenCalled());
-    expect(f.send).toHaveBeenCalledWith(expect.objectContaining({ content: { type: 'text', text: expect.stringContaining('Detailed report') } }));
-    expect(f.send).toHaveBeenCalledWith(expect.objectContaining({ content: { type: 'text', text: expect.stringContaining('Controls unavailable') } }));
-    expect(f.request).not.toHaveBeenCalled(); expect(f.daemonRequest).not.toHaveBeenCalled();
-  });
-
-  it('invalidates an elicitation dialog when its element revision changes', async () => {
+  it('keeps Felan presentation elements out of the ACP conversation', async () => {
     const f = fixture();
-    let finish!: (value: { action: string; content: Record<string, unknown> }) => void;
-    f.request.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-    const doc = { id: 'doc', kind: 'document' as const, revision: 1, title: 'Report', markdown: 'Old report', fallback: 'Report',
-      actions: [{ id: 'close', label: 'Close', target: 'element' as const, outcome: 'cancel' as const }] };
-    f.elements([doc]); f.handler.reconcile();
-    await vi.waitFor(() => expect(f.request).toHaveBeenCalledOnce());
-    f.elements([{ ...doc, revision: 2, markdown: 'New report', actions: [] }]); f.handler.reconcile();
-    expect((f.request.mock.calls[0]?.[2] as { cancellationSignal: AbortSignal }).cancellationSignal.aborted).toBe(true);
-    finish({ action: 'accept', content: { choice: '0' } });
-    await vi.waitFor(() => expect(f.send).toHaveBeenCalled());
-    expect(f.daemonRequest).not.toHaveBeenCalled();
+    const action = { id: 'run', label: 'Run action', target: 'element' as const, outcome: 'submit' as const };
+    f.elements([
+      { id: 'status', kind: 'status', key: 'cost', value: { kind: 'text', text: 'Footer' } },
+      { id: 'progress', kind: 'progress', revision: 1, label: 'Indexing', state: 'running', actions: [], fallback: 'Indexing' },
+      { id: 'document', kind: 'document', revision: 1, title: 'Report', markdown: 'Report', actions: [action], fallback: 'Report' },
+      { id: 'view', kind: 'view', revision: 1, title: 'Powerline', fields: [], items: [], actions: [action], fallback: 'Powerline' },
+    ]);
+    f.form();
+    f.request.mockResolvedValueOnce({ action: 'accept', content: { choice: 'cancel' } });
+    f.handler.reconcile();
+    await vi.waitFor(() => expect(f.daemonRequest).toHaveBeenCalledOnce());
+    expect(f.daemonRequest).toHaveBeenCalledWith('interaction.answer', expect.anything(), { session: 'session' });
+    expect(f.request).toHaveBeenCalledOnce();
+    expect(f.send).not.toHaveBeenCalled(); expect(f.report).not.toHaveBeenCalled();
   });
 
   it('maps enum identities, multi-selection bounds and zero-field schemas using supported ACP fields', () => {

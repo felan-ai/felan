@@ -922,8 +922,7 @@ They never reach the daemon. Disable the extension with
 `builtinExtensions.powerline: false` to stop collection and publication.
 
 The `felan.powerline@3.0.0` hint carries structured values and semantic color roles,
-not rendered text or terminal layout. ACP and headless clients retain the generic
-plain-data fallback. Collection and publication do not require a TUI attachment.
+not rendered text or terminal layout. ACP clients do not receive it. Collection and publication do not require a TUI attachment.
 
 ### Extension configuration
 

@@ -136,7 +136,8 @@ The implemented agent surface is:
 ACP sessions attach to daemon-owned sessions. Loading replays the complete
 current branch before the load request succeeds. Prompt turns accept ACP's
 baseline `text` and `resource_link` blocks. Felan Code streams ordered user,
-assistant, thought, and tool lifecycle updates. Unsupported prompt block types fail before the model runs.
+assistant, thought, and tool lifecycle updates. It reports the session title and
+later renames through `session_info_update`. Unsupported prompt block types fail before the model runs.
 
 ACP attaches with the daemon's strict policy. It applies to the session tree
 immediately; running tool calls keep the approvals they already had, and the
@@ -146,15 +147,24 @@ interactions, stop session work, or replay interrupted work.
 
 If the client advertises form elicitation, Pi extension `select`, `confirm`,
 `input`, and `editor` requests are mapped to ACP forms. This enables
-`ask_user` and Prewalk plan review. Without that capability, dialog UI is
+`ask_user`, shown as one form per request, and Prewalk plan review. Without that capability, dialog UI is
 reported as unavailable rather than silently accepted.
+
+Felan-specific presentation has no ACP equivalent, so ACP clients do not receive
+it. This covers the powerline and other status items, progress, documents and
+interactive views.
 
 Known mutating, process, network, and other external-action tools request ACP
 permission before execution. Unknown tool names are gated conservatively; known
 read-only and internal tools can proceed. Felan Code offers only `allow once`
 and `reject once`. The daemon durably owns approvals; rejection, malformed
-responses, cancellation, or client failure blocks the call. The same
-owning-session channel gates local subagent actions.
+responses, cancellation, or client failure blocks the call. Requests from running
+subagents reach the same ACP session, titled `Subagent: <tool>`.
+
+Start the server with `felan acp --auto-approve` to run tools without permission
+requests, as the TUI does. Commands and edits then run without asking. The option
+applies only to that server process. Sessions another ACP client has attached
+without it still ask.
 
 #### Authentication
 

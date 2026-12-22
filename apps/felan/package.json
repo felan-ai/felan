@@ -1,6 +1,6 @@
 {
   "name": "@felan-ai/felan",
-  "version": "0.46.0",
+  "version": "0.47.0",
   "description": "Felan Code: an open-source, model-portable coding agent built for cost-efficient, verifiable software work",
   "keywords": [
     "ai",

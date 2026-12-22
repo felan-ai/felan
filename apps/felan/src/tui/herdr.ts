@@ -1,5 +1,6 @@
 import net, { type Socket } from 'node:net';
 import type { Execution, Interaction, SessionSnapshot } from '@felan-ai/session-protocol';
+import { listExecutions } from '../client/executions.js';
 import type { SessionEntry, TuiSessionController } from './controller.js';
 
 const HERDR_SOURCE = 'herdr:felan';
@@ -72,7 +73,7 @@ export function reportHerdrPane(controller: TuiSessionController, pane: HerdrPan
     try {
       for (let current = target(); current && current.key !== loaded && !closed; current = target()) {
         loaded = current.key;
-        try { executions = { session: current.session, rows: await listExecutions(controller, current.session) }; }
+        try { executions = { session: current.session, rows: await listExecutions(controller.client, current.session) }; }
         catch { if (executions?.session !== current.session) executions = { session: current.session, rows: [] }; }
         report();
       }
@@ -81,19 +82,6 @@ export function reportHerdrPane(controller: TuiSessionController, pane: HerdrPan
   const unsubscribe = controller.subscribe(() => { report(); void refresh(); });
   report(); void refresh();
   return () => { closed = true; unsubscribe(); };
-}
-
-async function listExecutions(controller: TuiSessionController, session: string): Promise<Execution[]> {
-  const rows: Execution[] = []; const cursors = new Set<string>(); let cursor: string | undefined;
-  do {
-    const response = await controller.client.request('executions.list', { includeDescendants: true, limit: 100, ...(cursor === undefined ? {} : { cursor }) }, { session });
-    if (response.outcome !== 'accepted') throw new Error(response.error.message);
-    rows.push(...response.result.items);
-    cursor = response.result.nextCursor;
-    if (cursor !== undefined && (cursors.has(cursor) || rows.length > 4096)) throw new Error('Execution catalog did not advance.');
-    if (cursor !== undefined) cursors.add(cursor);
-  } while (cursor !== undefined);
-  return rows;
 }
 
 /**

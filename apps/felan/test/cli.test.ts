@@ -66,6 +66,18 @@ describe('felan CLI', () => {
     expect(launched).toBe(false);
   });
 
+  it('accepts ACP auto-approval and a login argument appended by the client', async () => {
+    const launchAcp = vi.fn(async () => 0); const launchAcpLogin = vi.fn(async () => 0); const writeError = vi.fn();
+    expect(await runCli(['acp', '--auto-approve'], { launchAcp })).toBe(0);
+    expect(launchAcp).toHaveBeenCalledExactlyOnceWith({ agentDir: expect.any(String), autoApprove: true });
+    expect(await runCli(['acp', '--auto-approve', '--daemon-runtime', '/tmp/isolated', 'login'], { launchAcp, launchAcpLogin })).toBe(0);
+    expect(launchAcpLogin).toHaveBeenCalledExactlyOnceWith({ agentDir: expect.any(String), daemonRuntime: '/tmp/isolated' });
+    for (const invalid of [['--daemon-runtime'], ['--daemon-runtime', 'relative'], ['--unknown']]) {
+      expect(await runCli(['acp', ...invalid], { launchAcp, writeError })).toBe(1);
+    }
+    expect(launchAcp).toHaveBeenCalledOnce(); expect(writeError).toHaveBeenCalledTimes(3);
+  });
+
   it('keeps ACP after -- as a prompt and rejects it as a headless output mode', async () => {
     const launches: RunDaemonFelanOptions[] = [];
     const errors: string[] = [];
@@ -154,8 +166,8 @@ describe('felan CLI', () => {
       launchAcp: async () => { launched = true; return 0; },
     })).toBe(1);
 
-    expect(output).toEqual(['Usage: felan acp [login]']);
-    expect(errors).toEqual(['Usage: felan acp [login]']);
+    expect(output).toEqual(['Usage: felan acp [--auto-approve] [login]']);
+    expect(errors).toEqual(['Usage: felan acp [--auto-approve] [login]']);
     expect(launched).toBe(false);
   });
 

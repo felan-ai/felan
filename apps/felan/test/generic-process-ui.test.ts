@@ -57,15 +57,15 @@ async function fixture(count = 20) {
   return { ...h, shell, list, query, tail, write, stop, shutdown };
 }
 
-function route(kind: 'tui' | 'acp', row: ReturnType<typeof extensionFixture>['elements'][number]) {
-  const client = clientRoute(kind, row.value);
+function route(row: ReturnType<typeof extensionFixture>['elements'][number]) {
+  const client = clientRoute('tui', row.value);
   cleanups.push(() => client.dispose());
   return client;
 }
 
-async function action(kind: 'tui' | 'acp', row: ReturnType<typeof extensionFixture>['elements'][number],
+async function action(row: ReturnType<typeof extensionFixture>['elements'][number],
   plan: Parameters<ReturnType<typeof clientRoute>['answer']>[0]) {
-  const client = route(kind, row);
+  const client = route(row);
   await vi.waitFor(() => expect(client.dialogs).toHaveLength(1));
   client.answer(plan);
   await vi.waitFor(() => expect(client.pending).toHaveLength(1));
@@ -75,7 +75,7 @@ async function action(kind: 'tui' | 'acp', row: ReturnType<typeof extensionFixtu
   return sent;
 }
 
-describe.each(['tui', 'acp'] as const)('default Background Bash through a no-hint %s client', kind => {
+describe('default Background Bash through the no-hint TUI client', () => {
   it('pages real process rows and output using only generic view/document actions', async () => {
     const h = await fixture();
     expect(h.context.hasUI).toBe(false);
@@ -95,38 +95,38 @@ describe.each(['tui', 'acp'] as const)('default Background Bash through a no-hin
     const wire = JSON.stringify(list.value);
     expect(wire).toContain('Unicode λ');
     for (const secret of ['private-token', 'private-workspace', 'private-log', 'creatorPid', 'presenter', '"hint"']) expect(wire).not.toContain(secret);
-    await action(kind, list, { actionId: 'history' });
+    await action(list, { actionId: 'history' });
     expect(h.query).toHaveBeenCalledTimes(2);
     expect(h.query).toHaveBeenLastCalledWith({ limit: 10 });
     expect(list.value.title).toContain('Process history');
     expect(list.value.paging).toEqual({ nextActionId: 'next' });
-    await action(kind, list, { actionId: 'next' });
+    await action(list, { actionId: 'next' });
     if (list.value.kind !== 'view') throw new Error('Expected process list.');
     expect(h.query).toHaveBeenLastCalledWith({ limit: 10, cursor: 'job-11' });
     expect(list.value.items.map(item => item.id)).toEqual(Array.from({ length: 10 }, (_, index) => `job-${10 - index}`));
     expect(list.value.paging).toEqual({ previousActionId: 'previous' });
-    await action(kind, list, { actionId: 'previous' });
+    await action(list, { actionId: 'previous' });
     expect(h.query).toHaveBeenLastCalledWith({ limit: 10 });
-    await action(kind, list, { actionId: 'next' });
+    await action(list, { actionId: 'next' });
     const output = `first line\n${'x'.repeat(60_000)}\nlast line`;
     const chunks = splitProcessLog(output);
     h.tail.mockResolvedValue(output);
-    await action(kind, list, { actionId: 'read', itemId: 'job-1' });
+    await action(list, { actionId: 'read', itemId: 'job-1' });
     const document = h.elements.at(-1)!;
     expect(document.value).toMatchObject({ kind: 'document', fallback: expect.stringContaining(`page ${chunks.length} of ${chunks.length}`),
       markdown: expect.stringContaining('last line') });
-    for (let index = chunks.length - 2; index >= 0; index--) await action(kind, document, { actionId: 'previous-output' });
+    for (let index = chunks.length - 2; index >= 0; index--) await action(document, { actionId: 'previous-output' });
     expect(document.value).toMatchObject({ markdown: expect.stringContaining('first line') });
     expect(h.tail).toHaveBeenCalledOnce();
     expect(h.tail).toHaveBeenCalledWith('job-1', 2000);
-    await action(kind, document, { actionId: 'list' });
+    await action(document, { actionId: 'list' });
     expect(document.closed).toBe(true);
-    await action(kind, list, { actionId: 'recent' });
+    await action(list, { actionId: 'recent' });
     expect(list.value.title).toContain('Recent processes');
     expect(list.value.paging).toBeUndefined();
     expect(h.query).toHaveBeenLastCalledWith({ limit: 10 });
     expect(h.list).not.toHaveBeenCalled();
-    await action(kind, list, { actionId: 'close' });
+    await action(list, { actionId: 'close' });
     await vi.waitFor(() => expect(list.closed).toBe(true));
   });
 
@@ -135,7 +135,7 @@ describe.each(['tui', 'acp'] as const)('default Background Bash through a no-hin
     const list = h.elements[0]!;
     if (list.value.kind !== 'view') throw new Error('Expected process list.');
     expect(list.value.query).toEqual({ actionId: 'search', values: { query: '' } });
-    const client = route(kind, list);
+    const client = route(list);
     await vi.waitFor(() => expect(client.dialogs).toHaveLength(1));
     client.answer({ actionId: 'search', values: { query: "  UNICODE λ 1'  " } });
     await vi.waitFor(() => expect(client.pending).toHaveLength(1));
@@ -148,17 +148,17 @@ describe.each(['tui', 'acp'] as const)('default Background Bash through a no-hin
     expect(list.value.fallback).toContain('100 records scanned');
     expect(list.value.fallback).toContain('No matches in this batch; more history remains.');
     expect(list.value.actions.find(item => item.id === 'next')?.label).toBe('Continue scanning');
-    await action(kind, list, { actionId: 'next' });
+    await action(list, { actionId: 'next' });
     expect(h.query).toHaveBeenCalledTimes(3);
     expect(h.query).toHaveBeenLastCalledWith({ limit: 10, cursor: 'job-21', search: "UNICODE λ 1'" });
     expect(list.value.items.map(item => item.id)).toEqual(['job-1']);
     expect(list.value.fallback).toContain('120 records scanned');
     expect(list.value.paging).toEqual({ previousActionId: 'previous' });
-    await action(kind, list, { actionId: 'search', values: { query: '' } });
+    await action(list, { actionId: 'search', values: { query: '' } });
     expect(h.query).toHaveBeenLastCalledWith({ limit: 10 });
     expect(list.value.title).toContain('Process history');
     expect(list.value.items[0]?.id).toBe('job-120');
-    await action(kind, list, { actionId: 'recent' });
+    await action(list, { actionId: 'recent' });
     expect(list.value.query).toEqual({ actionId: 'search', values: { query: '' } });
     expect(list.value.paging).toBeUndefined();
     expect(h.list).not.toHaveBeenCalled();
@@ -166,10 +166,10 @@ describe.each(['tui', 'acp'] as const)('default Background Bash through a no-hin
 
   it('forwards exact stdin and a single stop only after canonical client-action admission', async () => {
     const h = await fixture();
-    await action(kind, h.elements[0]!, { actionId: 'read', itemId: 'job-20' });
+    await action(h.elements[0]!, { actionId: 'read', itemId: 'job-20' });
     const document = h.elements.at(-1)!;
     const stdin = '\u0003exact text\n';
-    const client = route(kind, document);
+    const client = route(document);
     await vi.waitFor(() => expect(client.dialogs).toHaveLength(1));
     client.answer({ actionId: 'write', values: { chars: stdin } });
     await vi.waitFor(() => expect(client.pending).toHaveLength(1));
@@ -178,7 +178,7 @@ describe.each(['tui', 'acp'] as const)('default Background Bash through a no-hin
     expect(h.write).toHaveBeenCalledExactlyOnceWith('job-20', stdin);
     expect(h.query).toHaveBeenCalledWith({ limit: 10, search: 'job-20' });
     await client.dispose();
-    const stale = await action(kind, document, { actionId: 'stop' });
+    const stale = await action(document, { actionId: 'stop' });
     expect(h.stop).toHaveBeenCalledExactlyOnceWith('job-20', 'SIGTERM');
     if (document.value.kind !== 'document') throw new Error('Expected process output.');
     expect(document.value.actions.some(item => ['stop', 'kill', 'write'].includes(item.id))).toBe(false);
@@ -188,9 +188,9 @@ describe.each(['tui', 'acp'] as const)('default Background Bash through a no-hin
 
   it('does not signal after rejected admission or shutdown, and closes all published elements', async () => {
     const h = await fixture();
-    await action(kind, h.elements[0]!, { actionId: 'read', itemId: 'job-20' });
+    await action(h.elements[0]!, { actionId: 'read', itemId: 'job-20' });
     const document = h.elements.at(-1)!;
-    const client = route(kind, document);
+    const client = route(document);
     await vi.waitFor(() => expect(client.dialogs).toHaveLength(1));
     client.answer({ actionId: 'kill' });
     await vi.waitFor(() => expect(client.pending).toHaveLength(1));
@@ -208,7 +208,7 @@ describe.each(['tui', 'acp'] as const)('default Background Bash through a no-hin
   it.each([false, true])('reopens after semantic close with changed process data: %s', async changed => {
     const h = await fixture();
     const first = h.elements[0]!;
-    await action(kind, first, { actionId: 'close' });
+    await action(first, { actionId: 'close' });
     await vi.waitFor(() => expect(first.closed).toBe(true));
     if (changed) await h.stop('job-20', 'SIGTERM');
     await h.command('processes');
@@ -218,16 +218,16 @@ describe.each(['tui', 'acp'] as const)('default Background Bash through a no-hin
     expect(reopened.value.kind).toBe('view');
     if (reopened.value.kind !== 'view') throw new Error('Expected process list.');
     expect(reopened.value.items[0]?.values.status).toBe(changed ? 'killed' : 'running');
-    await action(kind, reopened, { actionId: 'close' });
+    await action(reopened, { actionId: 'close' });
     await vi.waitFor(() => expect(reopened.closed).toBe(true));
   });
 
   it('preserves process data without offering controls when action capability is absent', async () => {
     const h = await fixture();
-    const client = clientRoute(kind, h.elements[0]!.value, ['ui.view', 'ui.document']);
+    const client = clientRoute('tui', h.elements[0]!.value, ['ui.view', 'ui.document']);
     cleanups.push(() => client.dispose());
-    await vi.waitFor(() => expect(client.displays.length + client.send.mock.calls.length).toBeGreaterThan(0));
-    expect(JSON.stringify([client.displays, client.send.mock.calls])).toContain('Unicode λ');
+    await vi.waitFor(() => expect(client.displays.length).toBeGreaterThan(0));
+    expect(client.displays.join('\n')).toContain('Unicode λ');
     expect(client.dialogs).toHaveLength(0);
     expect(client.pending).toHaveLength(0);
     expect(h.tail).not.toHaveBeenCalled();

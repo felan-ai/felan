@@ -6,6 +6,7 @@ export class AcpProtocolUpdates {
   readonly #messages = new Set<string>();
   readonly #streams = new Map<string, { message: string; kind: 'assistant' | 'thinking'; text: string }>();
   readonly #tools = new Map<string, string>();
+  #title = '';
   #tail = Promise.resolve();
   #failure: unknown;
 
@@ -25,6 +26,10 @@ export class AcpProtocolUpdates {
   }
 
   observe(snapshot: SessionSnapshot): void {
+    if (snapshot.title !== this.#title) {
+      this.#title = snapshot.title;
+      this.send({ sessionUpdate: 'session_info_update', title: snapshot.title || null });
+    }
     for (const message of snapshot.history.entries) this.message(message);
     for (const stream of snapshot.activeStreams) {
       if (this.#messages.has(stream.message)) continue;

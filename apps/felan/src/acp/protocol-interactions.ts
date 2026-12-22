@@ -1,11 +1,10 @@
 import { methods, type AgentContext, type ElicitationSchema, type ElicitationPropertySchema, type RequestPermissionResponse } from '@agentclientprotocol/sdk';
-import { validateInteractionAnswer, validateUiAction, type Interaction, type InteractionAnswer, type UiInput, type UiPresentation, type UiValues } from '@felan-ai/session-protocol';
+import { validateInteractionAnswer, type Interaction, type InteractionAnswer, type UiInput, type UiValues } from '@felan-ai/session-protocol';
 import type { SessionClient } from '../client/client.js';
-import { GENERIC_UI_CAPABILITIES, presentUiElement, presentUiForm, presentationText, uiCapability, uiText, type GenericUiDriver } from '../client/ui.js';
+import { presentUiForm, uiText, type UiFormDriver } from '../client/ui.js';
+import { elicitAskUser } from './ask-user.js';
 import { accepted } from './daemon-session.js';
 import type { AcpProtocolUpdates } from './protocol-updates.js';
-
-export const ACP_UI_CAPABILITIES = GENERIC_UI_CAPABILITIES;
 
 /** @internal */
 export function genericElicitationSchema(input: UiInput): ElicitationSchema {
@@ -26,9 +25,6 @@ export function genericElicitationSchema(input: UiInput): ElicitationSchema {
 export class AcpProtocolInteractions {
   readonly #pending = new Map<string, AbortController>();
   readonly #attempted = new Set<string>();
-  readonly #elements = new Map<string, { fingerprint: string; controller: AbortController }>();
-  readonly #seenElements = new Map<string, string>();
-  readonly #displayed = new Map<string, string>();
   readonly #submitting = new Set<AbortController>();
   #closed = false;
   #detached = 0;
@@ -41,6 +37,7 @@ export class AcpProtocolInteractions {
     readonly supportsForms: boolean,
     readonly report: (error: unknown) => void,
     readonly handlesHostInteractions: () => boolean = () => true,
+    readonly handlesSubagent: (session: string) => boolean = () => false,
   ) {}
 
   reconcile(): void {
@@ -50,17 +47,13 @@ export class AcpProtocolInteractions {
       for (const [id, controller] of this.#pending) {
         if (!this.#submitting.has(controller)) { controller.abort(); this.#pending.delete(id); }
       }
-      for (const [id, value] of this.#elements) {
-        if (!this.#submitting.has(value.controller)) { value.controller.abort(); this.#elements.delete(id); }
-      }
-      this.#attempted.clear(); this.#seenElements.clear(); this.#displayed.clear();
+      this.#attempted.clear();
       for (const id of this.#pending.keys()) this.#attempted.add(id);
-      for (const [id, value] of this.#elements) this.#seenElements.set(id, value.fingerprint);
       return;
     }
     const capabilities = this.daemon.capabilities;
     const interactions = this.daemon.getInteractions({ includeSessions: true }).filter(item =>
-      (item.scope.kind === 'host' ? this.handlesHostInteractions() : item.scope.session === this.session)
+      (item.scope.kind === 'host' ? this.handlesHostInteractions() : item.scope.session === this.session || this.handlesSubagent(item.scope.session))
       && capabilities?.interactionKinds.includes(item.request.kind));
     const waiting = new Set(interactions.map(item => item.id));
     for (const [id, controller] of this.#pending) if (!waiting.has(id) && !this.#submitting.has(controller)) { controller.abort(); this.#pending.delete(id); }
@@ -73,15 +66,12 @@ export class AcpProtocolInteractions {
       void this.answer(interaction, controller).catch(error => { if (!controller.signal.aborted) this.report(error); })
         .finally(() => { if (this.#pending.get(interaction.id) === controller) this.#pending.delete(interaction.id); this.reconcile(); });
     }
-    this.reconcileElements(attachment.state.snapshot?.presentation ?? []);
   }
 
   close(): void {
     this.#closed = true;
     for (const controller of this.#pending.values()) controller.abort();
     this.#pending.clear(); this.#attempted.clear();
-    for (const value of this.#elements.values()) value.controller.abort();
-    this.#elements.clear(); this.#seenElements.clear(); this.#displayed.clear();
   }
 
   private async answer(interaction: Interaction, controller: AbortController): Promise<void> {
@@ -89,9 +79,10 @@ export class AcpProtocolInteractions {
     const request = interaction.request;
     let answer: InteractionAnswer | { cancelled: true; reason: 'user' } | undefined;
     if (request.kind === 'tool_approval') {
+      const title = interaction.scope.kind === 'session' && interaction.scope.session !== this.session ? `Subagent: ${request.toolName}` : request.toolName;
       const response = await this.race(this.client.request<RequestPermissionResponse>(methods.client.session.requestPermission, {
         sessionId: this.session,
-        toolCall: { toolCallId: this.updates.toolId(request.toolCallId), title: request.toolName, kind: 'other', status: 'pending',
+        toolCall: { toolCallId: this.updates.toolId(request.toolCallId), title, kind: 'other', status: 'pending',
           content: [{ type: 'content', content: { type: 'text', text: request.summary } }] },
         options: request.options.map(option => ({ optionId: option.id, name: option.title,
           kind: /^(allow|approve)/u.test(option.id) ? 'allow_once' as const : 'reject_once' as const })),
@@ -100,7 +91,8 @@ export class AcpProtocolInteractions {
       else if (response?.outcome.outcome === 'cancelled') answer = { cancelled: true, reason: 'user' };
     } else if (this.supportsForms) {
       if (request.kind === 'form') {
-        const result = await presentUiForm(request.form, this.genericDriver(), signal);
+        const asked = await elicitAskUser(request.form, (message, schema) => this.elicit(message, schema, signal));
+        const result = asked === undefined ? await presentUiForm(request.form, this.formDriver(), signal) : asked;
         if (result) answer = result;
         else if (!signal.aborted) answer = { cancelled: true, reason: 'user' };
       } else if (request.kind === 'select') {
@@ -135,7 +127,7 @@ export class AcpProtocolInteractions {
     finally { this.#submitting.delete(controller); }
   }
 
-  private genericDriver(): GenericUiDriver {
+  private formDriver(): UiFormDriver {
     return {
       choose: async (message, options, signal) => {
         const result = await this.elicit(message, { type: 'object', properties: {
@@ -150,54 +142,7 @@ export class AcpProtocolInteractions {
         const result = await this.elicit(message, genericElicitationSchema(input), signal);
         return result ? result as UiValues : undefined;
       },
-      display: async message => { this.updates.send({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `${message}\n` } }); await this.updates.flush(); },
     };
-  }
-
-  private reconcileElements(values: readonly unknown[]): void {
-    const presentations = values.filter((item): item is UiPresentation => typeof item === 'object' && item !== null && 'kind' in item
-      && ['document', 'view', 'progress', 'status'].includes(String(item.kind)));
-    for (const [id, value] of this.#elements) {
-      if (!this.#submitting.has(value.controller) && !presentations.some(element => element.id === id && JSON.stringify(element) === value.fingerprint)) {
-        value.controller.abort(); this.#elements.delete(id);
-      }
-    }
-    for (const id of this.#seenElements.keys()) if (!presentations.some(element => element.id === id)) this.#seenElements.delete(id);
-    for (const id of this.#displayed.keys()) if (!presentations.some(element => element.id === id)) this.#displayed.delete(id);
-    for (const element of presentations) {
-      const fingerprint = JSON.stringify(element);
-      if (this.#seenElements.get(element.id) === fingerprint || this.#elements.has(element.id) || this.#pending.size + this.#elements.size >= 32 || this.#detached >= 128) continue;
-      const passive = element.kind === 'status' || !element.actions.length ? presentationText(element) : undefined;
-      if (passive !== undefined && this.#displayed.get(element.id) === passive) {
-        this.#seenElements.set(element.id, fingerprint); continue;
-      }
-      this.#seenElements.set(element.id, fingerprint);
-      const controller = new AbortController();
-      this.#elements.set(element.id, { fingerprint, controller });
-      const signal = controller.signal;
-      void (async () => {
-        const driver = this.genericDriver();
-        const capabilities = this.daemon.capabilities;
-        const interactive = this.supportsForms && capabilities?.capabilities?.includes(uiCapability(element))
-          && capabilities.capabilities.includes('ui.action') && capabilities.operations.includes('ui.action');
-        if (element.kind === 'status') {
-          await driver.display(passive!, signal);
-          if (!signal.aborted) this.#displayed.set(element.id, passive!);
-          return;
-        }
-        const action = await presentUiElement(element, driver, signal, Boolean(interactive));
-        if (passive !== undefined && !signal.aborted) this.#displayed.set(element.id, passive);
-        if (!action || signal.aborted || this.#closed || this.daemon.status !== 'ready') return;
-        const current = this.daemon.getAttachment(this.session)?.state;
-        const source = current?.status === 'live' ? current.snapshot?.presentation.find(item => item.id === element.id && item.kind === element.kind) : undefined;
-        if (!source || !('revision' in source) || source.revision !== element.revision) return;
-        validateUiAction(element, action);
-        this.#submitting.add(controller);
-        try { accepted(await this.daemon.request('ui.action', action, { session: this.session })); }
-        finally { this.#submitting.delete(controller); }
-      })().catch(error => { if (!signal.aborted && !this.#closed) this.report(error); })
-        .finally(() => { if (this.#elements.get(element.id)?.controller === controller) this.#elements.delete(element.id); this.reconcile(); });
-    }
   }
 
   private async elicit(message: string, requestedSchema: ElicitationSchema, signal: AbortSignal): Promise<Record<string, unknown> | null | undefined> {

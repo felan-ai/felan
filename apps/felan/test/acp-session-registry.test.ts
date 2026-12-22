@@ -66,6 +66,21 @@ describe('daemon ACP sessions', () => {
     await expect(f.sessions.loadSession({ ...request(f.cwd), sessionId }, f.editor)).rejects.toThrow('already active');
   });
 
+  it('reports the session title once per change through session_info_update', async () => {
+    const f = await fixture();
+    const { sessionId } = await f.sessions.newSession(request(f.cwd), f.editor);
+    const titles = () => f.updates.flatMap(({ update }) => update.sessionUpdate === 'session_info_update' ? [update.title] : []);
+    expect(titles()).toEqual([]);
+    await f.clients[0]!.request('session.rename', { name: 'Fix the footer' }, { session: sessionId });
+    await vi.waitFor(() => expect(titles()).toEqual(['Fix the footer']));
+    await f.sessions.prompt({ sessionId, prompt: [{ type: 'text', text: 'hello' }] }, f.editor);
+    expect(titles()).toEqual(['Fix the footer']);
+    await f.sessions.closeSession({ sessionId });
+    f.updates.length = 0;
+    await f.sessions.loadSession({ ...request(f.cwd), sessionId }, f.editor);
+    expect(titles()).toEqual(['Fix the footer']);
+  });
+
   it('rejects additional roots, relative paths, mismatched cwd, and unsupported prompt types', async () => {
     const f = await fixture();
     await expect(f.sessions.newSession(request('relative'), f.editor)).rejects.toThrow('absolute');
@@ -116,6 +131,41 @@ describe('daemon ACP sessions', () => {
     stream.resolve();
     await vi.waitFor(() => expect(f.store.session(f.root.sessionId).run.state).toBe('idle'));
     expect(await f.sessions.prompt({ sessionId: f.root.sessionId, prompt: [{ type: 'text', text: 'now' }] }, f.editor)).toEqual({ stopReason: 'end_turn' });
+  });
+
+  it('keeps host defaults for created and loaded sessions when tools are auto-approved', async () => {
+    const f = await fixture();
+    const registry = new AcpSessionRegistry({ createClient: f.createClient, autoApprove: true }); cleanups.push(() => registry.dispose());
+    registry.initialize({ elicitation: { form: {} } });
+    const { sessionId } = await registry.newSession(request(f.cwd), f.editor);
+    await registry.loadSession({ ...request(f.cwd), sessionId: f.root.sessionId }, f.editor);
+    expect(f.store.session(sessionId).policy.effective).toBe('host-default');
+    expect(f.store.session(f.root.sessionId).policy.effective).toBe('host-default');
+  });
+
+  it('forwards approvals of running subagents at any depth and detaches once they finish', async () => {
+    const stream = gate(); const f = await fixture({ onStream: () => stream.promise }); cleanups.push(async () => stream.resolve());
+    const root = f.root.sessionId;
+    await f.sessions.loadSession({ ...request(f.cwd), sessionId: root }, f.editor);
+    const spawn = async (parent: string) => {
+      const spawned = await f.registry.executionHost(parent).spawnSession({ prompt: 'work', description: 'work', notifyOnCompletion: false });
+      if (!spawned.ok) throw new Error(spawned.error.message);
+      const { sessionId } = spawned.value;
+      await vi.waitFor(() => expect(f.store.session(sessionId!).run.state).toBe('running'));
+      return sessionId!;
+    };
+    const child = await spawn(root); const grandchild = await spawn(child);
+    for (const session of [child, grandchild]) {
+      await expect(f.broker.request({ kind: 'tool_approval', toolCallId: `tool-${session}`, toolName: 'bash', summary: 'Needs permission',
+        options: [{ id: 'allow-once', title: 'Allow once' }, { id: 'reject-once', title: 'Reject' }] },
+      { kind: 'session', session, root })).resolves.toEqual({ state: 'answered', answer: { kind: 'tool_approval', optionId: 'allow-once' } });
+    }
+    expect(f.editor.request).toHaveBeenCalledTimes(2);
+    expect(f.editor.request).toHaveBeenLastCalledWith(methods.client.session.requestPermission,
+      expect.objectContaining({ sessionId: root, toolCall: expect.objectContaining({ title: 'Subagent: bash' }) }), expect.anything());
+    stream.resolve();
+    await vi.waitFor(() => expect([child, grandchild].map(session => f.clients[0]!.getAttachment(session))).toEqual([undefined, undefined]));
+    expect(f.store.session(root).policy.effective).toBe('acp-strict');
   });
 
   it('preserves pending approvals across EOF and lets a TUI resolve them', async () => {

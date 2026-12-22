@@ -403,7 +403,8 @@ state or model-visible events.
 
 ## ACP policy transition and interaction contract
 
-ACP-created sessions start `acp-strict`. Attaching with
+ACP-created sessions start `acp-strict`, unless the client runs with
+`--auto-approve` and omits `requirePolicy`. Attaching with
 `requirePolicy:'acp-strict'` attaches and replays immediately, even busy, and
 tightens the open root tree to strict policy at once; there is no pending state.
 Running tool calls keep the approvals they already had; later tool calls use the
