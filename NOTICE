@@ -77,7 +77,7 @@ same project under the MIT License. The bundled codemode dependency uses
 quickjs-wasi from https://github.com/vercel-labs/quickjs-wasi under the
 MIT License.
 
-The local application uses @agentclientprotocol/sdk 1.4.0 from
+The local application uses @agentclientprotocol/sdk 2.15.0 from
 https://github.com/agentclientprotocol/typescript-sdk, licensed under the
 Apache License 2.0. Copyright 2025 Zed Industries, Inc. and contributors.
 

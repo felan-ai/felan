@@ -78,6 +78,7 @@ interface Pending {
   promise: Promise<Response>;
   internal: boolean;
   localAttachmentId: string | undefined;
+  liveAttachGeneration?: number;
 }
 const LIVENESS_OPERATIONS = new Set<Operation>(['hello', 'host.status']);
 const failure = (id: string, outcome: 'rejected' | 'indeterminate', code: string, message: string): Response =>
@@ -342,7 +343,7 @@ export class SessionClient {
     return this.exchange(op, params, options.session, options.id, false);
   }
 
-  private exchange<O extends Operation>(op: O, params: OperationParams<O>, session?: string, suppliedId?: string, internal = false): Promise<ResponseFor<O>> {
+  private exchange<O extends Operation>(op: O, params: OperationParams<O>, session?: string, suppliedId?: string, internal = false, liveAttachGeneration?: number): Promise<ResponseFor<O>> {
     const id = OPERATION_CATALOG[op].mutation ? (suppliedId ?? newRequestId()).toLowerCase() : suppliedId ?? randomUUID();
     const previous = this.records.get(id);
     const envelope = parseClientEnvelope({ v: 1, id, op, params, ...(session === undefined ? {} : { session }) });
@@ -364,7 +365,8 @@ export class SessionClient {
     let resolve!: (response: Response) => void;
     const promise = new Promise<Response>(done => { resolve = done; });
     const record: Pending = { envelope, payload, bytes, attempts: 0, resolve, promise, internal,
-      localAttachmentId: session === undefined ? undefined : this.attachments.get(session)?.id };
+      localAttachmentId: session === undefined ? undefined : this.attachments.get(session)?.id,
+      ...(liveAttachGeneration === undefined ? {} : { liveAttachGeneration }) };
     this.records.set(id, record); this.transmit(record); this.emit();
     return promise as Promise<ResponseFor<O>>;
   }
@@ -441,8 +443,18 @@ export class SessionClient {
       const message = parseServerEnvelope(value, record?.envelope.op);
       if ('re' in message) {
         if (!record) throw new Error('Uncorrelated response');
-        if (message.outcome === 'accepted' && record.envelope.op === 'attach' &&
-            (message.result as OperationResult<'attach'>).snapshot.session !== record.envelope.session) throw new Error('Attachment session mismatch');
+        if (message.outcome === 'accepted' && record.envelope.op === 'attach') {
+          const result = message.result as OperationResult<'attach'>;
+          if (result.snapshot.session !== record.envelope.session) throw new Error('Attachment session mismatch');
+          if (!record.response && record.liveAttachGeneration !== undefined) {
+            const current = this.attachments.get(record.envelope.session);
+            if (current && current.id === record.localAttachmentId) {
+              // Updates for the new binding can arrive in the same batch as the reply.
+              this.presentationSequences.delete(current.session);
+              this.installAttachment(current, result, record.liveAttachGeneration);
+            }
+          }
+        }
         if (record.response) return;
         if (message.outcome !== 'accepted' && message.error.code === 'resync_required' && record.envelope.session &&
             record.localAttachmentId === this.attachments.get(record.envelope.session)?.id) this.resync(record.envelope.session, record.envelope.op);
@@ -507,6 +519,14 @@ export class SessionClient {
     this.emit(); return response;
   }
 
+  async tightenPolicy(session: string): Promise<ResponseFor<'attach'>> {
+    if (this.connectionState !== 'ready') throw new Error('Connect before tightening policy');
+    const attachment = this.attachments.get(session);
+    if (!attachment || attachment.state.status !== 'live') throw new Error('No live attachment to tighten policy');
+    this.attachments.set(session, { ...attachment, requirePolicy: 'acp-strict' });
+    return this.restore(session, 'attach', { liveRefresh: true });
+  }
+
   async retryAttach(session: string): Promise<ResponseFor<'attach'>> {
     if (this.connectionState !== 'ready') throw new Error('Connect before retrying an attachment');
     const attachment = this.attachments.get(session);
@@ -517,8 +537,8 @@ export class SessionClient {
     return this.restore(session, 'retry');
   }
 
-  private async restore(session: string, trigger: AttachTrigger): Promise<ResponseFor<'attach'>> {
-    this.presentationSequences.delete(session);
+  private async restore(session: string, trigger: AttachTrigger, { liveRefresh = false } = {}): Promise<ResponseFor<'attach'>> {
+    if (!liveRefresh) this.presentationSequences.delete(session);
     const attachment = this.attachments.get(session)!;
     const epoch = this.epoch;
     const bufferGeneration = attachment.state.bufferGeneration;
@@ -526,22 +546,23 @@ export class SessionClient {
     const started = Date.now();
     const response = await this.exchange('attach', { expected: this.pinned!,
       ...(attachment.requirePolicy ? { requirePolicy: attachment.requirePolicy } : {}),
-      ...(attachment.sessionDir !== undefined ? { sessionDir: attachment.sessionDir } : {}) }, session, undefined, true);
+      ...(attachment.sessionDir !== undefined ? { sessionDir: attachment.sessionDir } : {}) }, session, undefined, true, liveRefresh ? bufferGeneration : undefined);
     this.diagnoseAttach(session, trigger, response, Date.now() - started);
-    if (this.closed || epoch !== this.epoch || this.attachments.get(session)?.id !== attachment.id) return response;
+    const current = this.attachments.get(session);
+    if (this.closed || epoch !== this.epoch || current?.id !== attachment.id) return response;
     if (response.outcome === 'accepted') {
-      const current = this.attachments.get(session);
-      if (current) {
-        const state = reduceSession(current.state, { type: 'snapshot', snapshot: response.result.snapshot, bufferGeneration });
-        this.store({ ...current, binding: response.result.attachmentId, state, ...(state.status === 'live' ? { liveSince: Date.now() } : {}) }, { snapshot: true });
-      }
+      if (!liveRefresh) this.installAttachment(current, response.result, bufferGeneration);
       this.recover(session);
-    } else {
-      const current = this.attachments.get(session);
-      if (current) this.store({ ...current, state: { ...current.state, status: 'blocked' } },
+    } else if (!liveRefresh) {
+      this.store({ ...current, state: { ...current.state, status: 'blocked' } },
         { failure: { kind: 'attach_failed', outcome: response.outcome, code: response.error.code, message: diagnosticText(response.error.message) } });
     }
     return response;
+  }
+
+  private installAttachment(current: AttachmentState, { snapshot, attachmentId }: OperationResult<'attach'>, bufferGeneration: number): void {
+    const state = reduceSession(current.state, { type: 'snapshot', snapshot, bufferGeneration });
+    this.store({ ...current, binding: attachmentId, state, ...(state.status === 'live' ? { liveSince: Date.now() } : {}) }, { snapshot: true });
   }
 
   async detach(session: string): Promise<ResponseFor<'detach'>> {

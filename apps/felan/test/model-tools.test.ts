@@ -19,7 +19,7 @@ import {
   type Model,
   type ToolDefinition,
 } from '@felan-ai/agent-core';
-import { client, methods } from '@agentclientprotocol/sdk';
+import { client, methods } from '@agentclientprotocol/sdk/unstable';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   builtinExtensionPackages,

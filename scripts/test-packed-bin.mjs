@@ -1295,9 +1295,9 @@ function assertPackedFelanExtensionDependencies() {
 function assertPackedFelanAcpPackage() {
   const packageRoot = join(installDir, 'node_modules', '@felan-ai', 'felan');
   const manifest = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8'));
-  if (manifest.dependencies?.['@agentclientprotocol/sdk'] !== '1.4.0') {
+  if (manifest.dependencies?.['@agentclientprotocol/sdk'] !== '2.15.0') {
     throw new Error(
-      `Packed TUI ACP SDK dependency is ${manifest.dependencies?.['@agentclientprotocol/sdk']}, expected 1.4.0`,
+      `Packed TUI ACP SDK dependency is ${manifest.dependencies?.['@agentclientprotocol/sdk']}, expected 2.15.0`,
     );
   }
   for (const file of [

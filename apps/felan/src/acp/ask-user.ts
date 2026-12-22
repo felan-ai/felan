@@ -1,4 +1,4 @@
-import type { ElicitationPropertySchema, ElicitationSchema } from '@agentclientprotocol/sdk';
+import type { ElicitationPropertySchema, ElicitationSchema } from '@agentclientprotocol/sdk/unstable';
 import { encodeAskUserFormAnswer, readAskUserForm, type AskUserQuestion, type AskUserQuestionAnswer } from '@felan-ai/ext-ask-user/data';
 import type { UiForm, UiFormAnswer } from '@felan-ai/session-protocol';
 import { uiText } from '../client/ui.js';

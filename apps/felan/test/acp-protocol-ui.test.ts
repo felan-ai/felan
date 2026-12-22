@@ -1,8 +1,11 @@
-import type { AgentContext } from '@agentclientprotocol/sdk';
+import type { AgentContext } from '@agentclientprotocol/sdk/unstable';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseInteraction, type Interaction, type Presentation, type UiForm, type UiView } from '@felan-ai/session-protocol';
+import { readClientSupport } from '../src/acp/client-support.js';
+import type { AcpOutbox } from '../src/acp/outbox.js';
 import { AcpProtocolInteractions, genericElicitationSchema } from '../src/acp/protocol-interactions.js';
-import type { AcpProtocolUpdates } from '../src/acp/protocol-updates.js';
+import { AcpProtocolUpdates } from '../src/acp/protocol-updates.js';
+import { AcpToolCallIdRegistry } from '../src/acp/session-updates.js';
 import type { SessionClient } from '../src/client/client.js';
 import { GENERIC_UI_CAPABILITIES } from '../src/client/ui.js';
 import { snapshot } from './client-fixtures.js';
@@ -26,7 +29,7 @@ function fixture(supportsForms = true, negotiated = true, handlesHostInteraction
     getAttachment: () => ({ state: { status: revisionState, snapshot: { ...snapshot(), presentation } } }), request: daemonRequest,
   } as unknown as SessionClient;
   const handler = new AcpProtocolInteractions(daemon, 'session', { request } as unknown as AgentContext,
-    { send, flush: async () => {}, toolId: (id: string) => id } as unknown as AcpProtocolUpdates, supportsForms, report, handlesHostInteractions);
+    { send, flush: async () => {}, toolId: (id: string) => id, pendingCall: async () => undefined } as unknown as AcpProtocolUpdates, supportsForms, report, handlesHostInteractions);
   disposals.push(() => handler.close());
   return { handler, request, daemonRequest, send, report,
     interactions: (values: Interaction[]) => { interactions = values; },
@@ -37,6 +40,26 @@ function fixture(supportsForms = true, negotiated = true, handlesHostInteraction
 }
 
 describe('ACP generic protocol UI', () => {
+  it('shows the command behind an approval that arrives before its call, and falls back to the tool name', async () => {
+    const f = fixture();
+    const updates = new AcpProtocolUpdates('session', '/workspace', { send: () => {}, flush: async () => {} } as unknown as AcpOutbox,
+      new AcpToolCallIdRegistry(), readClientSupport({}));
+    const handler = new AcpProtocolInteractions(f.handler.daemon, 'session', { request: f.request } as unknown as AgentContext, updates, false, f.report);
+    disposals.push(() => handler.close());
+    f.request.mockImplementation(async () => ({ outcome: { outcome: 'selected', optionId: 'reject' } }) as never);
+    f.interactions(['call', 'unknown'].map(toolCallId => parseInteraction({ id: `approve-${toolCallId}`, createdAt: Date.now(), state: 'waiting',
+      scope: { kind: 'session', session: 'session', root: 'session' },
+      request: { kind: 'tool_approval', toolCallId, toolName: 'bash', summary: 'bash\ncommand: rm -rf build', options: [{ id: 'reject', title: 'Reject' }] } })));
+    handler.reconcile();
+    updates.observe({ ...snapshot(), history: { ...snapshot().history, entries: [{ id: 'message', entryId: 'message', role: 'assistant', timestamp: 1,
+      content: [{ type: 'tool_call', id: 'call', name: 'bash', arguments: { command: 'rm -rf build' } }] }] } });
+    await vi.waitFor(() => expect(f.request).toHaveBeenCalledTimes(2), { timeout: 10_000 });
+    const calls = f.request.mock.calls.map(([, params]) => (params as { toolCall: Record<string, unknown> }).toolCall);
+    expect(calls[0]).toMatchObject({ toolCallId: updates.toolId('call'), title: expect.stringContaining('rm -rf build'), kind: 'execute',
+      name: 'bash', rawInput: { command: 'rm -rf build' }, status: 'pending' });
+    expect(calls[1]).toMatchObject({ toolCallId: updates.toolId('unknown'), title: 'bash', kind: 'other', status: 'pending' });
+  });
+
   it('answers broker-authorized host forms without adding a session scope', async () => {
     const f = fixture();
     f.interactions([parseInteraction({ id: 'host-form', createdAt: Date.now(), state: 'waiting', scope: { kind: 'host' },

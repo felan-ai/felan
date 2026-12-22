@@ -1,4 +1,4 @@
-import { client, methods } from '@agentclientprotocol/sdk';
+import { client, methods } from '@agentclientprotocol/sdk/unstable';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AcpSessionRegistry } from '../src/acp/session-registry.js';
 import { createFelanAcpService } from '../src/acp/server.js';
@@ -36,7 +36,8 @@ describe('daemon ACP sessions', () => {
     await client({ name: 'test' }).connectWith(service.app, async connection => {
       const initialized = await connection.request(methods.agent.initialize, { protocolVersion: 1,
         clientCapabilities: { auth: { terminal: true } } });
-      expect(initialized.agentCapabilities).toEqual({ loadSession: true, sessionCapabilities: { close: {} } });
+      expect(initialized.agentCapabilities).toEqual({ loadSession: true, promptCapabilities: { image: true, embeddedContext: true },
+        sessionCapabilities: { close: {}, list: {}, delete: {}, resume: {}, fork: {}, title: {} }, auth: { status: {} } });
       expect(initialized.authMethods?.[0]?.id).toBe('felan-terminal-login');
     });
   });
@@ -78,7 +79,8 @@ describe('daemon ACP sessions', () => {
     await f.sessions.closeSession({ sessionId });
     f.updates.length = 0;
     await f.sessions.loadSession({ ...request(f.cwd), sessionId }, f.editor);
-    expect(titles()).toEqual(['Fix the footer']);
+    expect(titles()).toEqual([]);
+    await vi.waitFor(() => expect(titles()).toEqual(['Fix the footer']), { timeout: 5000 });
   });
 
   it('rejects additional roots, relative paths, mismatched cwd, and unsupported prompt types', async () => {
@@ -163,6 +165,11 @@ describe('daemon ACP sessions', () => {
     expect(f.editor.request).toHaveBeenCalledTimes(2);
     expect(f.editor.request).toHaveBeenLastCalledWith(methods.client.session.requestPermission,
       expect.objectContaining({ sessionId: root, toolCall: expect.objectContaining({ title: 'Subagent: bash' }) }), expect.anything());
+    await f.sessions.setMode({ sessionId: root, modeId: 'auto' });
+    await expect(f.broker.request({ kind: 'tool_approval', toolCallId: 'auto-child-tool', toolName: 'bash', summary: 'Needs permission',
+      options: [{ id: 'reject-once', title: 'Reject' }, { id: 'allow-once', title: 'Allow once' }] },
+    { kind: 'session', session: grandchild, root })).resolves.toEqual({ state: 'answered', answer: { kind: 'tool_approval', optionId: 'allow-once' } });
+    expect(f.editor.request).toHaveBeenCalledTimes(2);
     stream.resolve();
     await vi.waitFor(() => expect([child, grandchild].map(session => f.clients[0]!.getAttachment(session))).toEqual([undefined, undefined]));
     expect(f.store.session(root).policy.effective).toBe('acp-strict');
@@ -175,7 +182,8 @@ describe('daemon ACP sessions', () => {
     const waiting = f.broker.request({ kind: 'tool_approval', toolCallId: 'tool', toolName: 'external-read', summary: 'Needs permission',
       options: [{ id: 'allow-once', title: 'Allow once' }, { id: 'reject-once', title: 'Reject' }] },
     { kind: 'session', session: f.root.sessionId, root: f.root.sessionId });
-    await vi.waitFor(() => expect(f.editor.request).toHaveBeenCalled());
+    // No message holds this call, so the request goes out after the wait for one.
+    await vi.waitFor(() => expect(f.editor.request).toHaveBeenCalled(), { timeout: 10_000 });
     const id = f.broker.pending()[0]!.id;
     await f.sessions.dispose();
     expect(f.broker.pending()[0]?.id).toBe(id);

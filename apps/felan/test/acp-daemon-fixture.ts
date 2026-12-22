@@ -1,14 +1,15 @@
 import { DAEMON_VERSION } from '@felan-ai/daemon';
-import type { AgentContext, SessionNotification } from '@agentclientprotocol/sdk';
+import type { AgentContext, SessionNotification } from '@agentclientprotocol/sdk/unstable';
 import { vi } from 'vitest';
 import { SessionClient, type SessionClientOptions } from '../src/client/client.js';
 import { resolveClientHostComposition } from '../src/daemon-entrypoint.js';
 import { InteractionBroker } from '../../daemon/src/daemon/broker.js';
+import type { HostSetup } from '../../daemon/src/daemon/host-services.js';
 import { DaemonConfiguration } from '../src/providers/configuration.js';
 import { SessionServer } from '../../daemon/src/daemon/server.js';
 import { serverFixture } from '../../daemon/test/fixtures/server.js';
 
-export async function acpDaemonFixture(options: Parameters<typeof serverFixture>[0] = {}) {
+export async function acpDaemonFixture(options: Parameters<typeof serverFixture>[0] = {}, setup?: HostSetup) {
   const fixture = await serverFixture({ now: Date.now, ...options });
   const target = { kind: 'isolated' as const, directory: fixture.directory, namespaceId: fixture.owner.target.namespaceId, storeRoots: [fixture.directory] };
   const composition = await resolveClientHostComposition(target);
@@ -16,7 +17,8 @@ export async function acpDaemonFixture(options: Parameters<typeof serverFixture>
     resume: async (_session, _answer, _id, dispatch) => { dispatch(); },
     publish: (interaction, revisions) => fixture.registry.publishInteraction(interaction, revisions) });
   const configuration = new DaemonConfiguration({ agentDir: fixture.owner.target.agentDir, definitions: options.configDefinitions ?? [], assertCurrent: () => fixture.registry.assertAdmission() });
-  const createServer = () => new SessionServer({ registry: fixture.registry, configuration, models: fixture.root.runtime.session.modelRuntime, version: DAEMON_VERSION, broker, composition });
+  const createServer = () => new SessionServer({ registry: fixture.registry, configuration, models: fixture.root.runtime.session.modelRuntime, version: DAEMON_VERSION, broker, composition,
+    ...(setup ? { setup } : {}) });
   const server = createServer();
   const servers = [server];
   await server.start();

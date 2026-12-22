@@ -7,7 +7,7 @@ import {
   parseInteraction, parseUiForm, parseUiPresentation, validateUiAction, validateUiFormAnswer,
   type Interaction, type UiActionRequest, type UiForm, type UiInput, type UiPresentation, type UiValues,
 } from '@felan-ai/session-protocol';
-import type { AgentContext } from '@agentclientprotocol/sdk';
+import type { AgentContext } from '@agentclientprotocol/sdk/unstable';
 import { vi } from 'vitest';
 import { ClientInteractionPresenters, type InteractionPresenterUi } from '../src/client/presenters.js';
 import type { SessionClient } from '../src/client/client.js';

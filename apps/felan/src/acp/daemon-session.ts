@@ -43,11 +43,12 @@ export function accepted<T>(response: { outcome: 'accepted'; result: T } | { out
   return response.result;
 }
 
-export async function readDaemonHistory(client: SessionClient, session: string, snapshot: SessionSnapshot): Promise<Message[]> {
+export async function readDaemonHistory(client: SessionClient, session: string, snapshot: SessionSnapshot, signal?: AbortSignal): Promise<Message[]> {
   let entries = [...snapshot.history.entries];
   let cursor = snapshot.history.cursor;
   const seen = new Set<string>();
   while (cursor) {
+    signal?.throwIfAborted();
     if (seen.has(cursor)) throw new Error('Session history cursor repeated');
     seen.add(cursor);
     const page = accepted(await client.request('session.history', { revision: snapshot.history.revision, branch: snapshot.history.branch, cursor, limit: LIMITS.pageEntries }, { session }));
@@ -92,7 +93,7 @@ export async function readCurrentDaemonHistory(client: SessionClient, session: s
     if (response.outcome !== 'accepted' && response.error.code === 'resync_required') continue;
     const history = accepted(response);
     const current = { ...snapshot, revision: history.revision, branch: history.branch, history };
-    try { return { snapshot: current, messages: await readDaemonHistory(client, session, current) }; }
+    try { return { snapshot: current, messages: await readDaemonHistory(client, session, current, signal) }; }
     catch (error) { if (!(error instanceof DaemonRequestError) || error.code !== 'resync_required') throw error; }
   }
   throw new Error('Session changed repeatedly while reading completed history');

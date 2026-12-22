@@ -7,7 +7,7 @@ import {
   type ToolCallContent,
   type ToolCallLocation,
   type ToolKind,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import {
   sessionEntryToContextMessages,
   type AgentSessionEvent,
@@ -26,11 +26,6 @@ import {
 } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
-const MAX_PROMPT_BLOCKS = 128;
-const MAX_PROMPT_SERIALIZED_BYTES = 512 * 1024;
-const MAX_PROMPT_BLOCK_BYTES = 64 * 1024;
-const MAX_PROMPT_BYTES = 256 * 1024;
-const MAX_RESOURCE_FIELD_BYTES = 16 * 1024;
 const MAX_ASSISTANT_TURN_BYTES = 1024 * 1024;
 const MAX_TURN_UPDATES = 10_000;
 const MAX_TURN_TOOL_CALLS = 1_024;
@@ -72,11 +67,6 @@ const SENSITIVE_KEYS = new Set([
 
 type SupportedPromptBlock = Extract<ContentBlock, { type: 'text' | 'resource_link' }>;
 
-export interface PreparedAcpPrompt {
-  readonly text: string;
-  readonly blocks: readonly SupportedPromptBlock[];
-}
-
 interface AcpPromptUpdateStreamOptions {
   readonly sessionId: string;
   readonly cwd: string;
@@ -103,88 +93,6 @@ interface FileSnapshot {
 interface ToolOutput {
   readonly content: ToolCallContent[];
   readonly rawOutput?: unknown;
-}
-
-export function prepareAcpPrompt(content: readonly ContentBlock[]): PreparedAcpPrompt {
-  let serializedBytes: number;
-  try {
-    serializedBytes = Buffer.byteLength(JSON.stringify(content));
-  } catch {
-    throw RequestError.invalidParams(undefined, 'Prompt content must be serializable');
-  }
-  if (serializedBytes > MAX_PROMPT_SERIALIZED_BYTES) {
-    throw RequestError.invalidParams(
-      { maxBytes: MAX_PROMPT_SERIALIZED_BYTES },
-      'Prompt payload exceeds the maximum encoded size',
-    );
-  }
-  if (content.length > MAX_PROMPT_BLOCKS) {
-    throw RequestError.invalidParams(
-      { maxBlocks: MAX_PROMPT_BLOCKS },
-      'Prompt contains too many content blocks',
-    );
-  }
-
-  const blocks: SupportedPromptBlock[] = [];
-  const modelParts: string[] = [];
-  let totalBytes = 0;
-  for (const part of content) {
-    if (part.type === 'text') {
-      assertBoundedText(part.text, MAX_PROMPT_BLOCK_BYTES, 'Prompt text block');
-      assertNoNul(part.text, 'Prompt text block');
-      blocks.push({ type: 'text', text: part.text });
-      modelParts.push(part.text);
-      totalBytes += Buffer.byteLength(part.text);
-    } else if (part.type === 'resource_link') {
-      const name = boundedResourceField(part.name, 'Resource name');
-      const uri = boundedResourceField(part.uri, 'Resource URI');
-      const description = part.description === undefined || part.description === null
-        ? undefined
-        : boundedResourceField(part.description, 'Resource description');
-      const title = part.title === undefined || part.title === null
-        ? undefined
-        : boundedResourceField(part.title, 'Resource title');
-      const mimeType = part.mimeType === undefined || part.mimeType === null
-        ? undefined
-        : boundedResourceField(part.mimeType, 'Resource MIME type');
-      const safe: SupportedPromptBlock = {
-        type: 'resource_link',
-        name,
-        uri,
-        ...(description === undefined ? {} : { description }),
-        ...(title === undefined ? {} : { title }),
-        ...(mimeType === undefined ? {} : { mimeType }),
-        ...(typeof part.size === 'number' && Number.isSafeInteger(part.size) && part.size >= 0
-          ? { size: part.size }
-          : {}),
-      };
-      blocks.push(safe);
-      const modelText = formatResourceLink(safe);
-      modelParts.push(modelText);
-      totalBytes += Buffer.byteLength(modelText);
-    } else {
-      throw RequestError.invalidParams(
-        { contentType: part.type },
-        `Unsupported prompt content type: ${part.type}`,
-      );
-    }
-    if (totalBytes > MAX_PROMPT_BYTES) {
-      throw RequestError.invalidParams(
-        { maxBytes: MAX_PROMPT_BYTES },
-        'Prompt exceeds the maximum encoded size',
-      );
-    }
-  }
-
-  const text = modelParts.join('\n').trim();
-  if (!text) throw RequestError.invalidParams(undefined, 'Prompt must contain text or a resource link');
-  if (Buffer.byteLength(text) > MAX_PROMPT_BYTES) {
-    throw RequestError.invalidParams(
-      { maxBytes: MAX_PROMPT_BYTES },
-      'Prompt exceeds the maximum encoded size',
-    );
-  }
-  return { text, blocks };
 }
 
 export class AcpToolCallIdRegistry {
@@ -749,34 +657,6 @@ async function notifyReplayUpdate(
     );
   }
   await notifyIfActive(sessionId, update, client, isActive);
-}
-
-function formatResourceLink(link: SupportedPromptBlock & { type: 'resource_link' }): string {
-  return [
-    `Resource link: ${link.name}`,
-    `URI: ${link.uri}`,
-    ...(link.description === undefined || link.description === null
-      ? []
-      : [`Description: ${link.description}`]),
-  ].join('\n');
-}
-
-function boundedResourceField(value: string, label: string): string {
-  assertNoNul(value, label);
-  assertBoundedText(value, MAX_RESOURCE_FIELD_BYTES, label);
-  return value;
-}
-
-function assertNoNul(value: string, label: string): void {
-  if (value.includes('\0')) {
-    throw RequestError.invalidParams(undefined, `${label} must not contain NUL bytes`);
-  }
-}
-
-function assertBoundedText(value: string, maxBytes: number, label: string): void {
-  if (Buffer.byteLength(value) > maxBytes) {
-    throw RequestError.invalidParams({ maxBytes }, `${label} exceeds the maximum encoded size`);
-  }
 }
 
 function isRedactedThinking(

@@ -64,7 +64,7 @@ The terminal application uses @earendil-works/pi-coding-agent and
 licensed under the MIT License.
 Copyright (c) 2025 Mario Zechner.
 
-This package uses @agentclientprotocol/sdk 1.4.0 from
+This package uses @agentclientprotocol/sdk 2.15.0 from
 https://github.com/agentclientprotocol/typescript-sdk, licensed under the
 Apache License 2.0. Copyright 2025 Zed Industries, Inc. and contributors.
 

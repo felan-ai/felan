@@ -1,4 +1,4 @@
-import { ndJsonStream, type Stream } from '@agentclientprotocol/sdk';
+import { ndJsonStream, type Stream } from '@agentclientprotocol/sdk/unstable';
 import { Readable, type Writable } from 'node:stream';
 
 export interface AcpStdioOptions {

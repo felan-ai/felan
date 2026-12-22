@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { gate } from '../../daemon/test/fixtures/server.js';
 import { accepted, waitForDaemonRun } from '../src/acp/daemon-session.js';
+import { AcpSessionRegistry } from '../src/acp/session-registry.js';
 import { acpDaemonFixture } from './acp-daemon-fixture.js';
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -24,4 +25,17 @@ it('waits for an ACP run across failed automatic reconnect attempts until the re
   expect((await finished).run.state).toBe('idle');
   expect(statuses.filter(status => status === 'connecting').length).toBeGreaterThanOrEqual(3);
   expect(statuses).not.toContain('blocked');
+});
+
+it('holds an ACP prompt sent while the daemon restarts until the session is attached again', async () => {
+  const f = await acpDaemonFixture(); cleanups.push(() => f.dispose());
+  const registry = new AcpSessionRegistry({ createClient: options => f.createClient({ ...options, reconnectDelayMs: 20 }) }); cleanups.push(() => registry.dispose());
+  registry.initialize({});
+  const { sessionId } = await registry.newSession({ cwd: f.cwd, mcpServers: [] }, f.editor);
+  f.server.close();
+  await vi.waitFor(() => expect(f.clients[0]!.status).not.toBe('ready'));
+  const prompt = registry.prompt({ sessionId, prompt: [{ type: 'text', text: 'sent during restart' }] }, f.editor);
+  await f.restartServer();
+  await expect(prompt).resolves.toEqual({ stopReason: 'end_turn' });
+  expect(JSON.stringify(f.updates)).toContain('sent during restart');
 });

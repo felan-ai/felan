@@ -148,7 +148,7 @@ record. Do not smuggle built-ins through an unrestricted generic `command.invoke
 | `sessions.create` | Absolute cwd, optional configured sessionDir, model/thinking/config overrides and validated explicit extension paths from local clients only. -> session ID. No creation source or per-session external-extension flag. Host settings apply to every new root; children inherit root paths. Only the creating TUI prompts for project trust; other creators load only already-trusted project folders. The root is a draft until its first user, assistant or shell message; a draft with no conversation is discarded when idle (ADR 0040). Resolve trust/setup before side effects; acquire actual-root locks first. See ADR 0043. |
 | `attach` | Session ID; optional `requirePolicy:'acp-strict'` for ACP. -> attachment binding + snapshot. Unregistered IDs return `not_found`. Attaching to a registered busy session is allowed. |
 | `detach` | Attachment ID -> remove only that binding. EOF is the same operation without a required ack. |
-| `close` | Session ID -> settle the session's foreground work, child sessions and PTYs; retain history and independent detached-job records, then close. Detached jobs are not implicitly killed. Not ACP `session/close`, which maps to detach. |
+| `close` | Session ID -> settle the session's foreground work, child sessions and PTYs; retain history and independent detached-job records, then close. Detached jobs are not implicitly killed. ACP `session/close` instead detaches without cancelling the run. This deliberately differs from the [ACP requirement to cancel ongoing work](https://agentclientprotocol.com/protocol/v1/session-setup#closing-a-session). |
 | `prompt`, `steer`, `follow_up` | Text + typed text/image/resource attachments; origin assigned/validated by adapter. Prompt starts only while idle; steering/follow-up preserve Pi queue semantics. Rejected busy gives retryable typed error, never silently forks. |
 | `cancel` | Run ID (optional current-run selector resolved under admission) -> abort that run's active foreground operation and related waits. Already-spawned child sessions and detached jobs require their existing explicit cancellation/stop operations; see the lifetime table in the baseline. Does not delete session or detach other clients. |
 | `set_model`, `set_thinking` | Provider/model ID or thinking enum `off|minimal|low|medium|high|xhigh|max`; validated against session model scope. Accepted during an active run, as in Pi. |
@@ -403,20 +403,28 @@ state or model-visible events.
 
 ## ACP policy transition and interaction contract
 
-ACP-created sessions start `acp-strict`, unless the client runs with
-`--auto-approve` and omits `requirePolicy`. Attaching with
-`requirePolicy:'acp-strict'` attaches and replays immediately, even busy, and
-tightens the open root tree to strict policy at once; there is no pending state.
-Running tool calls keep the approvals they already had; later tool calls use the
-new policy. When the last ACP attachment in the tree detaches, the tree relaxes
-to `host-default`. Restore/fork/clone/child inherit the current policy.
+ACP requests `acp-strict` on create and attach by default. Attaching with
+`requirePolicy: 'acp-strict'` tightens the open session tree even during a run.
+Running tool calls keep the approvals they already had. When the last ACP
+attachment in the tree detaches, the daemon returns it to `host-default`.
+Restore, fork and clone keep the source policy. Child sessions inherit the
+root's policy.
 
-Move the safe-tool list from `acp/interactions.ts` to daemon policy without
-broadening it. A safe name is exempt only if the registered implementation has
-trusted built-in provenance; an external replacement called `read` is not safe.
-Unsafe tools generate broker approvals before effects. Any eligible attached TUI
-may answer; ACP uses existing requestPermission/elicitation translations. Editor
-EOF only withdraws that responder; no deny-and-abort and no approval-by-absence.
+Auto on a strict attachment answers session tool approvals in the ACP client
+adapter when the daemon offers an allow option. The daemon keeps `acp-strict` and
+still owns the approval. Ask turns off automatic answers. If the tree uses
+`host-default`, switching to Ask re-attaches with `requirePolicy: 'acp-strict'`
+and waits for the strict snapshot before reporting Ask. The `--auto-approve`
+launch flag instead omits `requirePolicy` on create and attach. It does not
+relax an existing strict policy.
+
+The daemon exempts a tool only if its name is on the approval exemption list
+and its implementation matches the registered trusted built-in. An external
+replacement called `read` still requires approval under `acp-strict`. The
+daemon's broker handles approvals before tool calls run. An eligible attached
+TUI can answer, and ACP maps approvals to `session/request_permission` and
+supported forms to `elicitation/create`. Editor EOF withdraws the ACP responder
+without answering pending interactions or cancelling the run.
 
 ### Pre-daemon session files
 

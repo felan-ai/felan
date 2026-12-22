@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AgentContext } from '@agentclientprotocol/sdk';
+import type { AgentContext } from '@agentclientprotocol/sdk/unstable';
 import { afterEach, expect, it, vi } from 'vitest';
 import { identityFor } from '../../daemon/src/daemon/target.js';
 import { parseInteraction, type ClientEnvelope, type Interaction, type Presentation, type SessionSnapshot } from '@felan-ai/session-protocol';
@@ -79,19 +79,24 @@ it('the production TUI creation path offers generic capabilities without launchi
   expect(f.offered[0]?.interactionKinds).toContain('form');
 });
 
-it.each([true, false])('ACP negotiates actual elicitation support (%s) without negotiating or rendering Felan UI', async supportsForms => {
+it.each([true, false])('ACP negotiates actual elicitation support (%s) without rendering or acting on Felan UI', async supportsForms => {
   const f = await wire(); f.state({ presentation: [document] });
   const registry = new AcpSessionRegistry({ createClient: f.createClient }); cleanup.push(() => registry.dispose());
   registry.initialize(supportsForms ? { elicitation: { form: {} } } : {});
   const notify = vi.fn(async () => {}); const request = vi.fn(async () => ({ action: 'decline' }));
   await registry.loadSession({ sessionId: 'session', cwd: f.directory, mcpServers: [] }, { notify, request } as unknown as AgentContext);
   const hello = f.fake.requests.find(request => request.op === 'hello')!;
-  expect(hello.params).toMatchObject({ capabilities: [] });
+  // Only dismisses a view that an ACP command opened; it renders none.
+  expect(hello.params).toMatchObject({ capabilities: ['ui.action'] });
   expect(f.offered[0]?.interactionKinds?.includes('form')).toBe(supportsForms);
   expect(f.fake.requests.find(request => request.op === 'attach')?.params).toMatchObject({ requirePolicy: 'acp-strict' });
-  f.presentation({ ...document, revision: 2 } as Presentation);
+  f.presentation({ ...document, revision: 2, actions: [{ id: 'close', label: 'Close', target: 'element', outcome: 'cancel' }] } as Presentation);
   await vi.waitFor(() => expect(f.clients[0]?.getAttachment('session')?.state).toMatchObject({ snapshot: { presentation: [{ revision: 2 }] } }));
-  expect(notify.mock.calls).toEqual([[expect.anything(), { sessionId: 'session', update: { sessionUpdate: 'session_info_update', title: 'fixture' } }]]);
+  await vi.waitFor(() => expect(notify.mock.calls).toEqual([
+    [expect.anything(), { sessionId: 'session', update: { sessionUpdate: 'session_info_update', title: 'fixture' } }],
+    [expect.anything(), { sessionId: 'session', update: { sessionUpdate: 'available_commands_update', availableCommands: [expect.objectContaining({ name: 'compact' })] } }],
+  ]));
+  expect(f.fake.requests.filter(request => request.op === 'ui.action')).toEqual([]);
   expect(request).not.toHaveBeenCalled();
 });
 

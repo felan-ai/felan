@@ -119,59 +119,28 @@ Or run the published package without a global install:
 npx --yes @felan-ai/felan acp
 ```
 
-The server uses newline-delimited JSON over stdin/stdout. Stdout is guarded and
-contains ACP frames only; diagnostics and startup failures use stderr. Do not
-wrap the command with anything that prints banners or logs to stdout.
-ACP clients receive the machine name `felan` and display title `Felan Code`.
+In an ACP client such as Zed or Tern, use the actions your client offers to
+browse and reopen Felan sessions, copy them, rename them or delete them. Pick a
+model and, where available, a thinking level. Attach images or text files to a
+prompt, or type a slash command such as `/compact` to summarize older context.
+Your client may also show Felan's task list as a plan.
 
-The implemented agent surface is:
+Use Ask to review commands and edits before they run. Choose Auto to let Felan
+approve tool requests for you. To open sessions in Auto, start the server with
+`felan acp --auto-approve`. The option applies only to that server process.
+Questions from `ask_user` and Prewalk plan reviews appear as forms if your client
+supports them.
 
-- `initialize`;
-- `session/new` and `session/load`;
-- `session/prompt`, with `session/cancel` notifications;
-- `session/close`; and
-- client-bound `session/update`, `session/request_permission`, and
-  `elicitation/create` calls when needed.
+Closing the editor does not cancel an active run. Use your client's cancel action
+to stop it instead.
 
-ACP sessions attach to daemon-owned sessions. Loading replays the complete
-current branch before the load request succeeds. Prompt turns accept ACP's
-baseline `text` and `resource_link` blocks. Felan Code streams ordered user,
-assistant, thought, and tool lifecycle updates. It reports the session title and
-later renames through `session_info_update`. Unsupported prompt block types fail before the model runs.
-
-ACP attaches with the daemon's strict policy. It applies to the session tree
-immediately; running tool calls keep the approvals they already had, and the
-tree returns to host defaults when the last ACP client detaches. EOF detaches
-only the ACP attachment. It does not answer pending
-interactions, stop session work, or replay interrupted work.
-
-If the client advertises form elicitation, Pi extension `select`, `confirm`,
-`input`, and `editor` requests are mapped to ACP forms. This enables
-`ask_user`, shown as one form per request, and Prewalk plan review. Without that capability, dialog UI is
-reported as unavailable rather than silently accepted.
-
-Felan-specific presentation has no ACP equivalent, so ACP clients do not receive
-it. This covers the powerline and other status items, progress, documents and
-interactive views.
-
-Known mutating, process, network, and other external-action tools request ACP
-permission before execution. Unknown tool names are gated conservatively; known
-read-only and internal tools can proceed. Felan Code offers only `allow once`
-and `reject once`. The daemon durably owns approvals; rejection, malformed
-responses, cancellation, or client failure blocks the call. Requests from running
-subagents reach the same ACP session, titled `Subagent: <tool>`.
-
-Start the server with `felan acp --auto-approve` to run tools without permission
-requests, as the TUI does. Commands and edits then run without asking. The option
-applies only to that server process. Sessions another ACP client has attached
-without it still ask.
+If you wrap the server command, send logs and banners to stderr. The client
+reads protocol messages from stdout.
 
 #### Authentication
 
-When a client advertises ACP terminal-auth support, initialization includes a
-terminal method that appends `login` to the configured `felan acp` command.
-The client launches that separate interactive process and reconnects after it
-exits successfully. The same flow can be started manually:
+If your ACP client offers terminal login, select it. You can also start the
+same login in a terminal:
 
 ```sh
 felan acp login
@@ -183,17 +152,10 @@ When the client launches Felan Code through `npx`, the equivalent command is:
 npx --yes @felan-ai/felan acp login
 ```
 
-Choose one of the configurable provider/authentication methods. The command
-supports API-key prompts, OAuth URLs, device codes, provider choices, and
-manual authorization codes. Secret and manual-code input is not echoed or
-included in diagnostics. Exit status `0` means `ModelRuntime.login` persisted
-the credential in `$FELAN_AGENT_DIR/auth.json` (`~/.felan/auth.json` by
-default) and synchronized local model state. Treat that file as sensitive; do
-not commit or share it. Cancellation, signals, storage/synchronization
-failures, and provider failures are non-zero.
-Unauthenticated session creation returns ACP's typed `Authentication required`
-error (`-32000`). Zed or another ACP client should reconnect and retry after a
-successful terminal login.
+Choose a provider and follow its login prompts. Exit status `0` means the
+credential is saved in `$FELAN_AGENT_DIR/auth.json`, which defaults to
+`~/.felan/auth.json`. Do not commit or share that file. Reconnect your ACP client
+after a successful login.
 
 #### Zed custom-agent configuration
 
@@ -214,42 +176,20 @@ external agent to Zed's `settings.json`:
 ```
 
 For an on-demand package launch, configure `"command": "npx"` with
-`"args": ["--yes", "@felan-ai/felan", "acp"]`. ACP clients append the
-advertised `["login"]` arguments for the separate terminal-auth process, so
-the resulting command is `npx --yes @felan-ai/felan acp login`.
+`"args": ["--yes", "@felan-ai/felan", "acp"]`.
 
-You can use an absolute `command` path instead when Zed does not inherit the
-same `PATH`. Zed's own model credentials are not Felan Code credentials. Complete
-Felan Code's terminal login when prompted, then open a new external-agent
-connection.
+Use an absolute `command` path if Zed does not inherit the same `PATH`.
+Zed's own model credentials are separate from Felan Code's.
 
 #### MCP behavior
 
-Felan Code accepts and ignores MCP definitions in ACP `session/new` and
-`session/load`. This keeps clients such as Zed compatible when they attach
-project MCP configuration, without launching client-provided executables or
-using client-provided URLs, headers, or credentials.
-
-Felan Code's configured MCP extension remains separate. Configure it through
-`$FELAN_AGENT_DIR/mcp.json`; it supports explicit OAuth-only Streamable HTTP
-with SSE fallback and its own credential store.
+To configure MCP servers for Felan Code, see
+[Remote MCP](web-mcp-and-browser.md#remote-mcp).
 
 #### Security boundary and non-goals
 
-ACP runs in the local host with the current user's filesystem, process, and
-network permissions. It is not an OS sandbox.
-
-The native server intentionally does not provide:
-
-- a remote HTTP/WebSocket ACP listener;
-- `authenticate` for the advertised terminal method, logout, session
-  list/delete/fork/resume, session modes, or config-option methods;
-- additional workspace roots;
-- image, audio, or embedded-resource prompt blocks;
-- session-provided MCP servers or tools;
-- direct injection of remote MCP tools, resources, prompts, sampling, Apps, or
-  scripting; or
-- an OS sandbox.
+The daemon runs with your local user permissions, outside a sandbox. See the
+[ACP README section](../../apps/felan/README.md#native-acp-v1) for protocol limits.
 
 ### Daemon lifecycle
 

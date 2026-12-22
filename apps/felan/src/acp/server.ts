@@ -3,7 +3,7 @@ import {
   agent,
   methods,
   type AgentApp,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import { FELAN_VERSION } from '../version.js';
 import {
   AcpSessionRegistry,
@@ -54,7 +54,9 @@ export function createFelanAcpService(options: AcpSessionRegistryOptions = {}): 
           : PROTOCOL_VERSION,
         agentCapabilities: {
           loadSession: true,
-          sessionCapabilities: { close: {} },
+          promptCapabilities: { image: true, embeddedContext: true },
+          sessionCapabilities: { close: {}, list: {}, delete: {}, resume: {}, fork: {}, title: {} },
+          auth: { status: {} },
         },
         ...(supportsTerminalAuth
           ? { authMethods: [ACP_TERMINAL_AUTH_METHOD] }
@@ -66,8 +68,16 @@ export function createFelanAcpService(options: AcpSessionRegistryOptions = {}): 
         },
       };
     })
+    .onRequest(methods.agent.auth.status, () => sessions.authStatus())
     .onRequest(methods.agent.session.new, ({ params, client }) => sessions.newSession(params, client))
-    .onRequest(methods.agent.session.load, async ({ params, client }) => sessions.loadSession(params, client))
+    .onRequest(methods.agent.session.load, ({ params, client }) => sessions.loadSession(params, client))
+    .onRequest(methods.agent.session.resume, ({ params, client }) => sessions.resumeSession(params, client))
+    .onRequest(methods.agent.session.fork, ({ params, client }) => sessions.forkSession(params, client))
+    .onRequest(methods.agent.session.list, ({ params }) => sessions.listSessions(params))
+    .onRequest(methods.agent.session.delete, ({ params }) => sessions.deleteSession(params.sessionId))
+    .onRequest(methods.agent.session.setTitle, ({ params }) => sessions.setTitle(params))
+    .onRequest(methods.agent.session.setMode, ({ params }) => sessions.setMode(params))
+    .onRequest(methods.agent.session.setConfigOption, ({ params }) => sessions.setConfigOption(params))
     .onRequest(methods.agent.session.close, ({ params }) => sessions.closeSession(params))
     .onRequest(methods.agent.session.prompt, ({ params, client }) => sessions.prompt(params, client))
     .onNotification(methods.agent.session.cancel, ({ params }) => sessions.cancel(params.sessionId));

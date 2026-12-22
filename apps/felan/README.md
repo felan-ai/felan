@@ -256,17 +256,55 @@ npx --yes @felan-ai/felan acp
 
 `felan acp` serves stable ACP v1 over newline-delimited JSON on stdio. Stdout
 is reserved for protocol frames; diagnostics go to stderr. ACP clients receive
-the machine name `felan` and display title `Felan Code`. Each ACP attachment is a daemon client and can create, load, prompt, cancel, and
-detach from Felan Code sessions. Felan Code accepts baseline text and resource-link
-prompt blocks, replays the current persisted branch on load, and streams user,
-assistant, thought, and tool-call updates. ACP uses strict daemon policy: it
-applies to the session tree immediately (running tool calls keep the approvals
-they already had) and returns to host defaults when the last ACP client detaches.
-EOF detaches without answering pending interactions or stopping session work.
+the machine name `felan` and display title `Felan Code`.
 
-When the client advertises terminal authentication, Felan Code offers a terminal
-method that appends `login` to the configured `felan acp` invocation. Run the
-same flow manually with:
+Clients can create sessions, list local root sessions, and rename or delete
+sessions. They can filter the list by working directory. Loading replays the
+current saved branch. Resuming attaches without replaying it. Forking copies a
+session in the same working directory and does not accept a history position.
+Felan streams user messages, assistant replies, thinking and tool calls. Clients
+can cancel the current run or detach and leave it running. Closing the connection
+leaves pending approvals and questions unanswered.
+
+Clients can select the model, thinking level when the model offers a choice, and
+approval mode. Ask is the default. It prompts before commands, edits and other
+gated tool calls, including tools Felan does not recognize. Known read-only and
+internal tools run without a prompt. Ask covers the whole session tree until the
+last ACP client detaches. Approvals are not a sandbox.
+
+Auto answers tool approvals for that session when the daemon offers an allow
+option. It does not auto-answer forms. Start the server with
+`felan acp --auto-approve` to create or attach without requiring strict policy.
+Sessions that use the daemon's default policy open in Auto. The flag does not
+relax an already strict session.
+
+Felan lists slash commands for skills, extension commands and `/compact`.
+`/compact` can take optional summarization instructions. If a command opens a
+Felan-only view and waits for it to close, Felan closes the view for the ACP
+client when the view offers a cancel action. If the command produces no visible
+output, Felan reports `/<command> has no output to show in this client.`
+
+Prompts accept text, resource links, embedded text files and PNG, JPEG, GIF or
+WebP images. Felan tries to resize images when their combined base64 size exceeds
+2 MiB. It rejects the prompt if the images cannot fit or the input exceeds 32 MiB
+of base64 image data. Felan uses a `file:` link instead of embedded file text if
+the text exceeds 64 KiB or there is room for the link but not the text within
+the 256 KiB prompt text budget.
+
+Felan reports context use in tokens, the context window size and session cost in
+USD when those figures are available. It sends its task list as a plan. Clients
+that support compaction updates can see progress and the resulting summary.
+Clients that support notices can receive Felan notifications.
+
+Clients that support subagent sessions can see subagents that run while the
+root session is open. Each child has its own transcript and approval requests.
+The client can cancel a running child without cancelling the parent. Clients
+without subagent support receive child approval requests on the parent session.
+
+Clients can check login status and see which providers have credentials without
+opening a session. When the client advertises terminal authentication, Felan Code
+offers a terminal method that appends `login` to the configured `felan acp`
+invocation. Run the same flow manually with:
 
 ```sh
 felan acp login
@@ -278,13 +316,11 @@ When the client launches Felan Code through `npx`, the equivalent command is:
 npx --yes @felan-ai/felan acp login
 ```
 
-The finite login process supports configurable API-key and OAuth provider
-methods, hides secret and manual-code input, and saves credentials through the
-daemon-owned credential store at `$FELAN_AGENT_DIR/auth.json` (`~/.felan/auth.json`
-by default). Do not commit or share that file. Secrets use the ephemeral setup
-answer path, never durable interaction answers or session transcripts. An ACP
-client should reconnect after successful terminal authentication. Form-capable
-clients also receive `ask_user` and Prewalk review as ACP elicitations.
+The terminal login supports API keys and OAuth. It hides secret and manual-code
+input. The daemon saves credentials in `$FELAN_AGENT_DIR/auth.json`, which
+defaults to `~/.felan/auth.json`. Do not commit or share that file. Reconnect after
+successful terminal authentication. Clients with form support can also show
+`ask_user` and Prewalk plan reviews.
 
 ### Zed custom agent
 
@@ -313,18 +349,16 @@ Zed and Felan Code do not share provider credentials automatically. If Felan Cod
 authentication, select its terminal login method or run `felan acp login`, then
 start a new external-agent connection.
 
-ACP action safety is daemon-owned. Known mutation, process, network, and unknown
-tools request `allow once` or `reject once`; known read-only/internal tools can
-proceed. Approvals are durable daemon state, not a sandbox. MCP definitions
-supplied in ACP `session/new` or `session/load` are accepted for client
-compatibility and ignored. Configure Felan Code's separate OAuth-only remote HTTP
-MCP gateway through `mcp.json` instead.
-
-Current non-goals include remote ACP transports, additional workspace roots,
-image/audio/embedded-resource prompt blocks, session modes and config options,
-and all session-provided MCP servers. ACP does not launch client-provided MCP
-processes or expose client-provided MCP tools, resources, prompts, sampling,
-Apps, or scripting.
+Felan does not use editor-run file system or terminal methods. The daemon runs
+its own tools and keeps working after the editor closes. Felan ignores MCP server
+definitions from the client and uses the daemon's MCP configuration instead.
+Felan uses one working directory per session and builds its own system prompt.
+It rejects additional directories and client-supplied system prompts. Felan does
+not implement `logout` because that would sign out every Felan client. Terminal
+login runs in a separate process instead of calling `authenticate`. Felan rejects
+audio and embedded binary files because the daemon has no prompt input types for
+them. The server has no remote listener. `session/fork` is the only unstable ACP
+method it implements.
 
 `felan --resume` opens a selection-only session picker. Press Tab to switch
 between the current folder and all local sessions, Ctrl+S to change sorting,

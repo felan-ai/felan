@@ -1,7 +1,7 @@
 import {
   type AgentContext,
   type SessionNotification,
-} from '@agentclientprotocol/sdk';
+} from '@agentclientprotocol/sdk/unstable';
 import {
   SessionManager,
   type AgentSessionEvent,
@@ -14,7 +14,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AcpPromptUpdateStream,
   AcpToolCallIdRegistry,
-  prepareAcpPrompt,
   replayAcpSessionEntries,
   sanitizeAcpErrorMessage,
 } from '../src/acp/session-updates.js';
@@ -26,50 +25,6 @@ afterEach(async () => {
 });
 
 describe('ACP session updates', () => {
-  it('preserves supported prompt block order and rejects unsupported or oversized input', () => {
-    const prepared = prepareAcpPrompt([
-      { type: 'text', text: 'first' },
-      {
-        type: 'resource_link',
-        name: 'Guide',
-        uri: 'file:///workspace/GUIDE.md',
-        description: 'Project guide',
-        _meta: { ignored: true },
-      },
-      { type: 'text', text: 'last' },
-    ]);
-
-    expect(prepared.blocks).toEqual([
-      { type: 'text', text: 'first' },
-      {
-        type: 'resource_link',
-        name: 'Guide',
-        uri: 'file:///workspace/GUIDE.md',
-        description: 'Project guide',
-      },
-      { type: 'text', text: 'last' },
-    ]);
-    expect(prepared.text).toBe([
-      'first',
-      'Resource link: Guide\nURI: file:///workspace/GUIDE.md\nDescription: Project guide',
-      'last',
-    ].join('\n'));
-    expect(() => prepareAcpPrompt([{
-      type: 'image',
-      data: 'AA==',
-      mimeType: 'image/png',
-    }])).toThrow('Unsupported prompt content type: image');
-    expect(() => prepareAcpPrompt([{
-      type: 'text',
-      text: '€'.repeat(22_000),
-    }])).toThrow('Prompt text block exceeds the maximum encoded size');
-    expect(() => prepareAcpPrompt([{
-      type: 'text',
-      text: 'small',
-      _meta: { padding: 'x'.repeat(600 * 1024) },
-    }])).toThrow('Prompt payload exceeds the maximum encoded size');
-  });
-
   it('streams ordered text and thought deltas without duplicating finalized content', async () => {
     const harness = updateHarness();
     const turn = createTurn(harness.context);
