@@ -83,8 +83,8 @@ describe('remote publication content', () => {
     expect(Buffer.byteLength(JSON.stringify(change))).toBeLessThanOrEqual(PUBLICATION_LIMITS.changeBytes);
     expect(original.message.content[0]).toEqual({ type: 'text', text: '\0'.repeat(400_000) });
   });
-  it('redacts provider keys, PATs, JWTs and Bearer headers in text, thinking, results and nested argument leaves', () => {
-    const secrets = ['sk-secret123456789', 'fln_pat_test123456789', 'bzy_team_test123456789', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.signature', 'Bearer abc123456789'];
+  it('redacts provider keys, PATs, client sign-in tokens, JWTs and Bearer headers in text, thinking, results and nested argument leaves', () => {
+    const secrets = ['sk-secret123456789', 'fln_pat_test123456789', 'bzy_team_test123456789', 'fca_synthetic0123456789abcdefghijklmnopqrstuvwx', 'fcr_synthetic0123456789abcdefghijklmnopqrstuvwx', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.signature', 'Bearer abc123456789'];
     const text = secrets.join(' ');
     const change = publishableChange({ type: 'message.completed', message: {
       id: 'm', entryId: 'e', role: 'assistant', timestamp: 1,

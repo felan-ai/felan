@@ -287,7 +287,8 @@ interactive (PTY) ones, as quitting Felan Code did before the daemon.
 
 ### Sign in and share sessions
 
-Run `/remote login` in the TUI to sign in to Felan in your browser. Sign-in lets
+Run `/remote login` in the TUI to sign in to Felan in your browser. The browser
+page asks for the code that the TUI shows before you can approve. Sign-in lets
 you list shared sessions from your other devices and your teams' cloud agents.
 Sharing this device lets its sessions appear on your other devices.
 

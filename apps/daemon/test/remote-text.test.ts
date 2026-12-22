@@ -32,6 +32,7 @@ const tokens = [
   'fln_pat_synthetic_0123456789abcdefghijklmnopqrstuvwxyz',
   'sk-proj-synthetic_0123456789abcdefghijklmnopqrstuvwxyz',
   'ghp_0123456789abcdefghijklmnopqrstuvwxyzABCD',
+  'fca_synthetic0123456789abcdefghijklmnopqrstuvwx', 'fcr_synthetic-0123456789_abcdefghijklmnopqrstuv',
   'xox' + 'b-1234567890-1234567890-syntheticabcdefghijklmnop',
 ];
 
@@ -59,7 +60,7 @@ describe('RemoteTextSanitizer', () => {
     expect(sanitizer.push(delta('more!', 11))).toMatchObject({ text: '****!', stream: { offset: 11 } });
   });
 
-  it.each(['fln_pat_', 'bzy_team_', 'sk-1234567', 'pk-1234567', 'rk-1234567', 'ghp_1234567', 'github_pat_1234567', 'xoxb-1234567', 'AKIA1234567', 'AIza1234567890123456789', 'eyJ1234567.a.b', 'eyJ12345678.a', 'eyJ12345678.a.'])('preserves incomplete nonsecrets: %s', text => {
+  it.each(['fln_pat_', 'bzy_team_', 'sk-1234567', 'pk-1234567', 'rk-1234567', 'ghp_1234567', 'github_pat_1234567', 'xoxb-1234567', 'AKIA1234567', 'AIza1234567890123456789', 'fca_1234567890123456789', 'fcr_count', 'eyJ1234567.a.b', 'eyJ12345678.a', 'eyJ12345678.a.'])('preserves incomplete nonsecrets: %s', text => {
     expect(sanitize(Array.from(text)).map(event => event.text).join('')).toBe(text);
     expect(sanitize(Array.from(`${text}!`)).map(event => event.text).join('')).toBe(`${text}!`);
   });

@@ -6,6 +6,8 @@ const patterns = [
   { prefix: 'fln_pat_', minimum: 1 },
   { prefix: 'bzy_team_', minimum: 1 },
   { prefix: 'AIza', minimum: 20 },
+  { prefix: 'fca_', minimum: 20 },
+  { prefix: 'fcr_', minimum: 20 },
   ...['sk-', 'pk-', 'rk-', 'ghp_', 'gho_', 'ghu_', 'ghs_', 'ghr_', 'github_pat_', 'xoxb-', 'xoxa-', 'xoxp-', 'xoxr-', 'AKIA'].map(prefix => ({ prefix, minimum: 8 })),
 ];
 interface Stream {

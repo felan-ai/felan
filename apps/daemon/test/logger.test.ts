@@ -46,4 +46,10 @@ describe('redact', () => {
     for (const secret of ['k-secret', 'a-secret', 'b-secret', google, daytona, 'admin:pa55']) expect(value).not.toContain(secret);
     expect(value).toContain('q=1'); expect(value).toContain('postgres://[redacted]@db.example.test/x');
   });
+
+  it('masks bare client sign-in tokens and leaves short identifiers with the same prefix', async () => {
+    const { redact } = await import('../src/logger.js');
+    const access = `fca_${'a1B2-c3_'.repeat(5)}abc`; const refresh = `fcr_${'a1B2-c3_'.repeat(5)}abc`;
+    expect(redact(`${access}\n${refresh} fcr_count`)).toBe('[redacted]\n[redacted] fcr_count');
+  });
 });
