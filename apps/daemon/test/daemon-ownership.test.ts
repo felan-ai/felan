@@ -133,12 +133,14 @@ describe.skipIf(!supported)('kernel-backed daemon ownership', { timeout: 30_000 
   });
 
   it.skipIf(windows)('propagates an unexpected kernel error from an advisory POSIX claim probe', async () => {
-    const owner = await acquire(await target()); const input = await target();
+    // An owner in this process checks its own locks every 25 ms and could take the failure meant for the probe.
+    const owner = start(await target()); expect(JSON.parse(await owner.line()).ready).toBeDefined();
+    const input = await target();
     const error = new nativeOwnership.DaemonSecurityError('native_failure', 'synthetic flock failure');
     const probe = vi.spyOn(nativeOwnership, 'lockStillHeld').mockImplementationOnce(() => { throw error; });
     try { await expect(acquireDaemonOwnership(input)).rejects.toBe(error); expect(probe).toHaveBeenCalledOnce(); }
     finally { probe.mockRestore(); }
-    owner.assertCurrent();
+    owner.child.stdin.write('check\n'); expect(await owner.line()).toBe('current');
   });
 
   it.runIf(windows).each(['{', ' '.repeat(4_097), JSON.stringify({ version: 1, obsolete: true })])('removes a private stale endpoint without parsing it during ownership acquisition', async source => {
