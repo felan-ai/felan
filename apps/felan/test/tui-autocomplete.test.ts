@@ -91,7 +91,7 @@ it('completes remote commands and share modes without suggesting credentials', a
   const provider = createCommandAutocomplete(controller); const options = { signal: new AbortController().signal };
   expect((await provider.getSuggestions(['/remo'], 0, 5, options))?.items).toContainEqual(expect.objectContaining({ value: 'remote' }));
   expect((await provider.getSuggestions(['/remote '], 0, 8, options))?.items.map(item => item.value)).toEqual([
-    'status', 'on', 'off', 'login', 'logout', 'share all', 'share on-request', 'open', 'close',
+    'status', 'on', 'off', 'login', 'logout', 'devices', 'share all', 'share on-request', 'open', 'close',
   ]);
   const suggestions = await provider.getSuggestions(['/remote share o'], 0, 15, options);
   expect(suggestions?.items).toEqual([{ value: 'share on-request', label: 'share on-request' }]);

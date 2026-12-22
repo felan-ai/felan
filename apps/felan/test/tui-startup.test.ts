@@ -340,12 +340,12 @@ it('signs in and shares through one approval without retaining the machine crede
   const f = await fixture({ provider: true, remote: true }); f.start();
   await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
   f.terminal.input(`/remote login ${apiUrl}/`); f.terminal.input('\r');
-  await vi.waitFor(() => expect(f.text()).toContain('Also share this machine'));
+  await vi.waitFor(() => expect(f.text()).toContain('Also share this device'));
   f.terminal.input('\r');
   await vi.waitFor(() => expect(f.text()).toContain(userCode));
   expect(f.openBrowser).toHaveBeenCalledExactlyOnceWith(`${apiUrl}/connect?code=${userCode}`);
   f.approveSignIn();
-  await vi.waitFor(() => expect(f.controller.notice).toContain('Signed in as fixture@example.com · this machine is paired'), { timeout: 5_000 });
+  await vi.waitFor(() => expect(f.controller.notice).toContain('Signed in as fixture@example.com · this device is paired'), { timeout: 5_000 });
   expect(f.fetcher).toHaveBeenCalledTimes(2);
   expect(f.fetcher).toHaveBeenNthCalledWith(1, `${apiUrl}${CLIENT_API_PATHS.signInStart}`, expect.objectContaining({ body: expect.any(String) }));
   expect(JSON.parse(String(f.fetcher!.mock.calls[0]?.[1]?.body))).toMatchObject({ machine: remoteRegistration });
@@ -378,7 +378,7 @@ it('shows arriving model questions while remote sign-in waits for approval', asy
   const f = await fixture({ provider: true, remote: true }); f.start();
   await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
   f.terminal.input('/remote login'); f.terminal.input('\r');
-  await vi.waitFor(() => expect(f.text()).toContain('Also share this machine'));
+  await vi.waitFor(() => expect(f.text()).toContain('Also share this device'));
   f.terminal.input('\r');
   await vi.waitFor(() => expect(f.text()).toContain(userCode));
   f.fake.frame({ v: 1, interaction: question });

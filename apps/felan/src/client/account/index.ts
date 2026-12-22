@@ -93,9 +93,20 @@ export class FelanAccount {
     return parsed(parseClientDevicesPage, response.body).devices;
   }
 
-  async revokeDevice(id: string): Promise<void> {
+  async deviceId(): Promise<string | undefined> {
+    return (await this.#store.read())?.device.id;
+  }
+
+  async clearSignIn(): Promise<void> {
+    await this.#store.locked(async (file, lock) => {
+      await this.#store.write({ version: 1, device: file.device }, lock);
+    });
+  }
+
+  async revokeDevice(id: string, options: { ignoreNotFound?: boolean } = {}): Promise<void> {
     const path = parsed(clientDevicePath, id);
     const response = await this.#authenticated(path, { method: 'DELETE' });
+    if (options.ignoreNotFound && response.status === 404) return;
     this.#check(response, 204);
   }
 

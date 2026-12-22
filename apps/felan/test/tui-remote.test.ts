@@ -23,8 +23,8 @@ const user = { id: '12345678-1234-1234-1234-123456789abc', email: 'ana@example.c
 const signInUrl = 'https://app.felan.ai/connect?code=PQRS-TVWX';
 const machine = { credential: 'fln_pat_fixture_machine', host: { id: status.host!.id, teamId: user.id } };
 const connecting: RemoteStatus = { ...status, state: 'connecting', share: 'all' };
-const notShared = "This machine's sessions are not shared.";
-const differentServer = 'This machine is paired with a different Felan server.';
+const notShared = "This device's sessions are not shared.";
+const differentServer = 'This device is paired with a different Felan server.';
 
 function fixture(options: { status?: Partial<RemoteStatus>; configuredStatus?: RemoteStatus; operations?: Operation[]; attached?: boolean; failure?: Response;
   openBrowser?: (url: string) => Promise<unknown>; account?: FelanAccount } = {}) {
@@ -54,7 +54,11 @@ function accountFixture(currentUser?: typeof user, apiUrl = status.apiUrl) {
   const current = vi.spyOn(account, 'current').mockResolvedValue(currentUser ? { apiUrl, user: currentUser } : undefined);
   const start = vi.spyOn(account, 'startSignIn').mockResolvedValue(pendingSignIn);
   const signOut = vi.spyOn(account, 'signOut').mockResolvedValue(undefined);
-  return { account, pendingSignIn, current, start, signOut };
+  const clearSignIn = vi.spyOn(account, 'clearSignIn').mockResolvedValue(undefined);
+  const deviceId = vi.spyOn(account, 'deviceId').mockResolvedValue('22345678-1234-1234-1234-123456789abc');
+  const revoke = vi.spyOn(account, 'revokeDevice').mockResolvedValue(undefined);
+  const devices = vi.spyOn(account, 'devices').mockResolvedValue([]);
+  return { account, pendingSignIn, current, start, signOut, clearSignIn, deviceId, revoke, devices };
 }
 
 describe('/remote', () => {
@@ -163,7 +167,7 @@ describe('/remote login', () => {
     holdPrompt(f.dialogs); vi.mocked(f.dialogs.select).mockResolvedValueOnce('yes');
     expect(await f.submit(`/remote login ${apiUrl}/`)).toBe(true);
     expect(f.dialogs.select).toHaveBeenCalledTimes(2);
-    expect(f.dialogs.select).toHaveBeenNthCalledWith(1, "Also share this machine's sessions with your other devices?", [
+    expect(f.dialogs.select).toHaveBeenNthCalledWith(1, "Also share this device's sessions with your other devices?", [
       { value: 'yes', label: 'Yes, share every session' }, { value: 'no', label: 'No, only see my sessions' },
     ]);
     expect(f.dialogs.select).toHaveBeenNthCalledWith(2, `Sign in to Felan\n\nCode: PQRS-TVWX\nOpen: ${signInUrl}`,
@@ -172,7 +176,7 @@ describe('/remote login', () => {
     expect(account.start).toHaveBeenCalledExactlyOnceWith({ apiUrl, machine: remoteRegistration });
     expect(account.pendingSignIn.cancel).not.toHaveBeenCalled();
     expect(f.request.mock.calls).toEqual([['remote.status', {}, {}], ['remote.configure', { action: 'login', apiUrl, credential: machine.credential }, {}]]);
-    expect(f.controller.notice).toBe('Signed in as ana@example.com · this machine is paired and shares every session. Use /remote share on-request to share only chosen sessions.');
+    expect(f.controller.notice).toBe('Signed in as ana@example.com · this device is paired and shares every session. Use /remote share on-request to share only chosen sessions.');
     expect(JSON.stringify([...vi.mocked(f.dialogs.select).mock.calls, ...f.controller.notes])).not.toContain(machine.credential);
   });
 
@@ -213,7 +217,7 @@ describe('/remote login', () => {
     else f.request.mockRejectedValueOnce(new Error(machine.credential));
     expect(await f.submit('/remote login')).toBe(false);
     expect(account.signOut).not.toHaveBeenCalled();
-    expect(f.controller.notice).toBe('Signed in as ana@example.com. Could not share this machine. Run /remote login again.');
+    expect(f.controller.notice).toBe('Signed in as ana@example.com. Could not share this device. Run /remote login again.');
     expect(JSON.stringify(f.controller.notes)).not.toContain(machine.credential);
   });
 
@@ -235,13 +239,13 @@ describe('/remote login', () => {
     expect(f.dialogs.select).toHaveBeenCalledTimes(1);
     expect(account.start).toHaveBeenCalledExactlyOnceWith({ apiUrl: status.apiUrl });
     expect(f.request).toHaveBeenCalledExactlyOnceWith('remote.status', {}, {});
-    expect(f.controller.notice).toBe('Signed in as ana@example.com · this machine is paired.');
+    expect(f.controller.notice).toBe('Signed in as ana@example.com · this device is paired.');
   });
 
   it.each([
-    [{}, ' · this machine is paired.'],
-    [{ state: 'stopped', reason: 'unsupported_schema' }, ' · this machine is paired.'],
-    [{ state: 'offline', reason: 'unavailable' }, ' · this machine is paired.'],
+    [{}, ' · this device is paired.'],
+    [{ state: 'stopped', reason: 'unsupported_schema' }, ' · this device is paired.'],
+    [{ state: 'offline', reason: 'unavailable' }, ' · this device is paired.'],
     [{ apiUrl: 'https://other.example.com' }, `. ${differentServer}`],
   ] as const)('uses the existing sign-in when the machine is still paired: %j', async (remote, suffix) => {
     const account = accountFixture(user); const f = fixture({ account: account.account, status: remote });
@@ -264,10 +268,10 @@ describe('/remote login', () => {
     const f = fixture({ account: account.account, status: { state: 'stopped', reason }, configuredStatus: { ...status, state: 'connecting' } });
     holdPrompt(f.dialogs); vi.mocked(f.dialogs.select).mockResolvedValueOnce('yes');
     expect(await f.submit('/remote login')).toBe(true);
-    expect(f.dialogs.select).toHaveBeenNthCalledWith(1, "Also share this machine's sessions with your other devices?", expect.any(Array));
+    expect(f.dialogs.select).toHaveBeenNthCalledWith(1, "Also share this device's sessions with your other devices?", expect.any(Array));
     expect(account.start).toHaveBeenCalledExactlyOnceWith({ apiUrl: status.apiUrl, machine: remoteRegistration });
     expect(f.request.mock.calls).toEqual([['remote.status', {}, {}], ['remote.configure', { action: 'login', apiUrl: status.apiUrl, credential: machine.credential }, {}]]);
-    expect(f.controller.notice).toBe('Signed in as ana@example.com · this machine is paired.');
+    expect(f.controller.notice).toBe('Signed in as ana@example.com · this device is paired.');
   });
 
   it('signs in only when the user declines to share a stopped machine with a revoked credential', async () => {
@@ -307,7 +311,7 @@ describe('/remote login', () => {
     const f = fixture({ account: account.account, openBrowser: vi.fn(() => { throw new Error('no browser'); }) }); holdPrompt(f.dialogs);
     expect(await f.submit('/remote login')).toBe(true);
     expect(f.dialogs.select).toHaveBeenCalledWith(expect.stringContaining(`Code: PQRS-TVWX\nOpen: ${signInUrl}`), expect.anything(), expect.anything());
-    expect(f.controller.notice).toBe('Signed in as ana@example.com · this machine is paired.');
+    expect(f.controller.notice).toBe('Signed in as ana@example.com · this device is paired.');
   });
 
   it('does not start sign-in if the sharing question is dismissed', async () => {
@@ -339,35 +343,148 @@ describe('/remote account status and logout', () => {
 
   it('still reports a stopped machine as configured and offers to unpair it on logout', async () => {
     const account = accountFixture(user);
-    const f = fixture({ account: account.account, status: { state: 'stopped', reason: 'host_revoked', message: 'Felan revoked this machine.' } });
+    const f = fixture({ account: account.account, status: { state: 'stopped', reason: 'host_revoked', message: 'Felan revoked this device.' } });
     expect(await f.submit('/remote status')).toBe(true);
     expect(f.dialogs.select).toHaveBeenCalledWith('Remote stopped · host_revoked', expect.arrayContaining([
-      { value: 'message', label: 'Felan revoked this machine.' }, { value: 'host', label: 'Host: 12345678 · paired' },
+      { value: 'message', label: 'Felan revoked this device.' }, { value: 'host', label: 'Host: 12345678 · paired' },
     ]));
     vi.mocked(f.dialogs.select).mockResolvedValueOnce('stop');
     expect(await f.submit('/remote logout')).toBe(true);
     expect(f.request).toHaveBeenLastCalledWith('remote.configure', { action: 'logout' }, {});
   });
 
-  it.each(['keep', 'stop', undefined])('signs out and handles the sharing choice %s', async choice => {
+  it.each(['keep', 'stop', undefined])('handles the sharing choice %s before changing the sign-in', async choice => {
     const account = accountFixture(user); const f = fixture({ account: account.account });
     vi.mocked(f.dialogs.select).mockImplementation(async () => {
-      expect(account.signOut).toHaveBeenCalledTimes(1); return choice;
+      expect(account.signOut).not.toHaveBeenCalled(); expect(account.revoke).not.toHaveBeenCalled(); return choice;
     });
-    expect(await f.submit('/remote logout')).toBe(true);
-    expect(f.dialogs.select).toHaveBeenCalledExactlyOnceWith("Also stop sharing this machine's sessions?", [
-      { value: 'keep', label: 'Keep sharing this machine' }, { value: 'stop', label: 'Stop sharing and unpair this machine' },
+    expect(await f.submit('/remote logout')).toBe(choice !== undefined);
+    expect(f.dialogs.select).toHaveBeenCalledExactlyOnceWith("Also stop sharing this device's sessions?", [
+      { value: 'keep', label: 'Keep sharing this device' }, { value: 'stop', label: 'Stop sharing and unpair this device' },
     ]);
-    expect(f.request.mock.calls).toEqual(choice === 'stop' ? [['remote.status', {}, {}], ['remote.configure', { action: 'logout' }, {}]] : [['remote.status', {}, {}]]);
-    expect(f.controller.notice).toBe(choice === 'stop'
-      ? 'Signed out of Felan. Stopped sharing and unpaired this machine. Already shared history stays on Felan.'
-      : 'Signed out of Felan. This machine remains paired. Its sharing settings are unchanged. Already shared history stays on Felan.');
+    expect(account.signOut).toHaveBeenCalledTimes(choice === 'keep' ? 1 : 0);
+    expect(account.clearSignIn).toHaveBeenCalledTimes(choice === 'stop' ? 1 : 0);
+    if (choice === 'stop') {
+      expect(account.revoke.mock.calls).toEqual([[status.host!.id, { ignoreNotFound: true }], ['22345678-1234-1234-1234-123456789abc']]);
+      expect(account.revoke.mock.invocationCallOrder[1]).toBeLessThan(account.clearSignIn.mock.invocationCallOrder[0]!);
+      expect(account.clearSignIn.mock.invocationCallOrder[0]).toBeLessThan(f.request.mock.invocationCallOrder[1]!);
+      expect(f.controller.notice).toContain('Stopped sharing and unpaired this device.');
+    } else expect(f.request).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['host', 'device', 'unsigned'])('unpairs and warns if platform removal fails: %s', async failure => {
+    const account = accountFixture(failure === 'unsigned' ? undefined : user); const f = fixture({ account: account.account });
+    if (failure === 'host') account.revoke.mockRejectedValueOnce(new Error('offline'));
+    if (failure === 'device') account.revoke.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('offline'));
+    vi.mocked(f.dialogs.select).mockResolvedValueOnce('stop');
+    expect(await f.submit('/remote logout')).toBe(true);
+    expect(f.request).toHaveBeenLastCalledWith('remote.configure', { action: 'logout' }, {});
+    expect(account.revoke).toHaveBeenCalledTimes(failure === 'unsigned' ? 0 : 2);
+    expect(account.clearSignIn).toHaveBeenCalledTimes(failure === 'unsigned' ? 0 : 1);
+    expect(f.controller.notice).toContain('Could not remove this device on Felan. Remove it under Settings > Account > Devices.');
+  });
+
+  it.each([true, false])('removes only the sign-in when the daemon has no host id, and warns unless the platform links them (linked=%s)', async linked => {
+    const account = accountFixture(user); const f = fixture({ account: account.account, status: { host: undefined } });
+    const id = '22345678-1234-1234-1234-123456789abc';
+    account.devices.mockResolvedValue([{ id, name: 'Laptop', current: true,
+      ...(linked ? { pairing: { host: { id: '32345678-1234-1234-1234-123456789abc', name: 'Laptop', teamId: '42345678-1234-1234-1234-123456789abc' }, pairedAt: 1 } } : {}) }]);
+    vi.mocked(f.dialogs.select).mockResolvedValueOnce('stop');
+    expect(await f.submit('/remote logout')).toBe(true);
+    expect(account.revoke).toHaveBeenCalledExactlyOnceWith(id);
+    expect(f.controller.notice.includes('Could not remove this device on Felan.')).toBe(!linked);
+  });
+
+  it('does not ask one server to remove a device that is paired with another, and says so', async () => {
+    const account = accountFixture(user, 'https://other.felan.example'); const f = fixture({ account: account.account });
+    vi.mocked(f.dialogs.select).mockResolvedValueOnce('stop');
+    expect(await f.submit('/remote logout')).toBe(true);
+    expect(account.revoke).toHaveBeenCalledExactlyOnceWith('22345678-1234-1234-1234-123456789abc');
+    expect(account.devices).not.toHaveBeenCalled();
+    expect(f.request).toHaveBeenLastCalledWith('remote.configure', { action: 'logout' }, {});
+    expect(f.controller.notice).toBe(`Signed out of Felan. Stopped sharing and unpaired this device. Already shared history stays on Felan. Could not remove this device on Felan. Remove it under Settings > Account > Devices.`);
+  });
+
+  it('reports a local cleanup failure after unpairing', async () => {
+    const account = accountFixture(user); account.clearSignIn.mockRejectedValue(new Error('disk'));
+    const f = fixture({ account: account.account }); vi.mocked(f.dialogs.select).mockResolvedValueOnce('stop');
+    expect(await f.submit('/remote logout')).toBe(false);
+    expect(f.request).toHaveBeenLastCalledWith('remote.configure', { action: 'logout' }, {});
+    expect(f.controller.notice).toContain('Could not clear the local Felan sign-in.');
+  });
+
+  it('signs out without a question when not paired', async () => {
+    const account = accountFixture(user); const f = fixture({ account: account.account, status: unpaired });
+    expect(await f.submit('/remote logout')).toBe(true);
+    expect(account.signOut).toHaveBeenCalledOnce(); expect(f.dialogs.select).not.toHaveBeenCalled();
   });
 
   it('says neither is active when not signed in or paired', async () => {
     const account = accountFixture(); const f = fixture({ account: account.account, status: unpaired });
     expect(await f.submit('/remote logout')).toBe(true);
     expect(account.signOut).not.toHaveBeenCalled(); expect(f.dialogs.select).not.toHaveBeenCalled();
-    expect(f.controller.notice).toBe('Not signed in to Felan. This machine is not paired.');
+    expect(f.controller.notice).toBe('Not signed in to Felan. This device is not paired.');
+  });
+});
+
+
+describe('/remote devices', () => {
+  const currentId = '22345678-1234-1234-1234-123456789abc';
+  const otherId = '32345678-1234-1234-1234-123456789abc';
+  const entries = [
+    { id: currentId, name: 'Laptop', current: true, signIn: { client: 'tui' as const, createdAt: 1 },
+      pairing: { host: { id: status.host!.id, name: 'Laptop', teamId: user.id }, pairedAt: 1 } },
+    { id: otherId, name: 'Desktop', current: false },
+  ];
+  it('asks the user to sign in', async () => {
+    const account = accountFixture(); const f = fixture({ account: account.account });
+    expect(await f.submit('/remote devices')).toBe(false);
+    expect(f.controller.notice).toBe('Sign in with /remote login to see your devices.');
+    expect(account.devices).not.toHaveBeenCalled();
+  });
+  it('lists the device details and permits cancellation', async () => {
+    const account = accountFixture(user); account.devices.mockResolvedValue(entries);
+    const f = fixture({ account: account.account });
+    expect(await f.submit('/remote devices')).toBe(false);
+    expect(f.dialogs.select).toHaveBeenCalledWith('Devices', [
+      { value: currentId, label: 'Laptop · this device · tui · shares sessions' }, { value: otherId, label: 'Desktop' },
+    ]);
+    expect(account.revoke).not.toHaveBeenCalled();
+  });
+  it.each([currentId, otherId])('confirms and removes device %s', async id => {
+    const account = accountFixture(user); account.devices.mockResolvedValue(entries);
+    const f = fixture({ account: account.account });
+    vi.mocked(f.dialogs.select).mockResolvedValueOnce(id).mockResolvedValueOnce('remove');
+    vi.mocked(f.dialogs.confirm).mockResolvedValueOnce(true);
+    expect(await f.submit('/remote devices')).toBe(true);
+    if (id === currentId) {
+      expect(account.revoke.mock.calls).toEqual([[status.host!.id, { ignoreNotFound: true }], [currentId]]);
+      expect(account.clearSignIn).toHaveBeenCalledOnce();
+      expect(f.request).toHaveBeenLastCalledWith('remote.configure', { action: 'logout' }, {});
+    } else {
+      expect(account.revoke).toHaveBeenCalledExactlyOnceWith(otherId);
+      expect(account.clearSignIn).not.toHaveBeenCalled(); expect(f.request).not.toHaveBeenCalled();
+    }
+  });
+  it('reports local sign-out without claiming removal when an unpaired current device cannot be removed', async () => {
+    const account = accountFixture(user); account.devices.mockResolvedValue(entries);
+    account.revoke.mockRejectedValue(new Error('offline'));
+    const f = fixture({ account: account.account, status: unpaired });
+    vi.mocked(f.dialogs.select).mockResolvedValueOnce(currentId).mockResolvedValueOnce('remove');
+    vi.mocked(f.dialogs.confirm).mockResolvedValueOnce(true);
+    expect(await f.submit('/remote devices')).toBe(true);
+    expect(account.clearSignIn).toHaveBeenCalledOnce();
+    expect(account.revoke).toHaveBeenCalledExactlyOnceWith(currentId);
+    expect(f.controller.notice).toBe('Signed out of Felan. Could not remove this device on Felan. Remove it under Settings > Account > Devices.');
+    expect(f.request).toHaveBeenCalledExactlyOnceWith('remote.status', {}, {});
+  });
+  it('does not remove a device without confirmation', async () => {
+    const account = accountFixture(user); account.devices.mockResolvedValue(entries); const f = fixture({ account: account.account });
+    vi.mocked(f.dialogs.select).mockResolvedValueOnce(otherId).mockResolvedValueOnce('remove');
+    expect(await f.submit('/remote devices')).toBe(false); expect(account.revoke).not.toHaveBeenCalled();
+  });
+  it('reports account failures', async () => {
+    const account = accountFixture(user); account.devices.mockRejectedValue(new Error('offline')); const f = fixture({ account: account.account });
+    expect(await f.submit('/remote devices')).toBe(false); expect(f.controller.notice).toBe('Could not load or remove devices on Felan.');
   });
 });

@@ -175,7 +175,7 @@ export class SessionNavigator implements Component, Focusable {
     const rename = keys.matches(data, 'app.session.rename');
     const remove = keys.matches(data, 'app.session.delete') || keys.matches(data, 'app.session.deleteNoninvasive') && !this.search.getValue();
     if ((this.manage || remote) && (rename || remove)) {
-      if (remote) this.status = 'Sessions from other machines cannot be renamed or deleted here.';
+      if (remote) this.status = 'Sessions from other devices cannot be renamed or deleted here.';
       else if (rename) {
         if (selected && selected.session === this.current) this.done({ session: selected.session, action: 'rename' });
         else this.status = 'Resume this session before renaming it.';

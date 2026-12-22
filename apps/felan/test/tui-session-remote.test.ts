@@ -117,7 +117,7 @@ it.each([true, false])('keeps the picker open when opening, renaming or deleting
   expect(text(picker)).toContain('Sessions on Build desk open in a later Felan version.');
   for (const key of ['\x12', '\x04']) {
     picker.handleInput(key);
-    expect(text(picker)).toContain('Sessions from other machines cannot be renamed or deleted here.');
+    expect(text(picker)).toContain('Sessions from other devices cannot be renamed or deleted here.');
     expect(text(picker)).not.toContain('Delete session?');
   }
   expect(done).not.toHaveBeenCalled();
@@ -142,7 +142,7 @@ it.each(['signed_out', 'unsupported', 'unavailable'] satisfies FelanAccountError
   const picker = new SessionNavigator(listing.first, cwd, undefined, done);
   picker.follow(listing.more, () => {});
   expect(text(picker)).toContain('Local task');
-  const failure = 'Sessions from other machines could not be loaded.';
+  const failure = 'Sessions from other devices could not be loaded.';
   await vi.waitFor(() => expect(text(picker)).toContain(failure), { timeout: 5000 });
   expect(text(picker)).not.toContain('loading');
   picker.handleInput('\t');

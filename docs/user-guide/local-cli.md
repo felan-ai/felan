@@ -3,7 +3,7 @@
 `@felan-ai/felan` is the local daemon client for Felan Agent Core. Local use does
 not require a Felan account. The client owns CLI, TUI, ACP, headless presentation,
 and local themes. The daemon owns local session execution and storage, model
-credentials, and machine pairing. The client holds the optional Felan sign-in.
+credentials, and device pairing. The client holds the optional Felan sign-in.
 
 ## Native Windows
 
@@ -288,37 +288,49 @@ interactive (PTY) ones, as quitting Felan Code did before the daemon.
 ### Sign in and share sessions
 
 Run `/remote login` in the TUI to sign in to Felan in your browser. Sign-in lets
-you list shared sessions from your other machines and your teams' cloud agents.
-Sharing this machine lets its sessions appear on your other devices.
+you list shared sessions from your other devices and your teams' cloud agents.
+Sharing this device lets its sessions appear on your other devices.
 
-If the machine is not paired, `/remote login` asks: "Also share this machine's
+If the device is not paired, `/remote login` asks: "Also share this device's
 sessions with your other devices?" Yes is selected by default. Choose No to sign
 in without sharing. With Yes, choose a team and approve once in your browser.
-You can uncheck sharing there and still sign in. If the machine is already
+You can uncheck sharing there and still sign in. If the device is already
 paired, `/remote login` does not pair it again unless Felan has stopped
-accepting the machine's credential. In that case, choose to share it again.
+accepting the device's credential. In that case, choose to share it again.
 
-To share a machine where nobody works, sign in, choose to share it, then run
-`/remote logout` and choose **Keep sharing this machine**. For a headless team
+To share a device where nobody works, sign in, choose to share it, then run
+`/remote logout` and choose **Keep sharing this device**. For a headless team
 host, [configure sharing in `host.json` and supply a team API key through the
 credential-storage provider](../shared-session-daemon/remote-connector.md#headless-team-hosts).
 
-A newly paired machine shares every session by default unless `host.json`
+A newly paired device shares every session by default unless `host.json`
 sets a different policy. Only sessions already loaded in the daemon start
 uploading when pairing completes. Other sessions upload the next time you open
-them on this machine, if sharing is still enabled for them. The uploads can
+them on this device, if sharing is still enabled for them. The uploads can
 include paths and other sensitive text in messages and tool output. Unless
-`host.json` manages sharing, `/remote share on-request` switches the machine to
+`host.json` manages sharing, `/remote share on-request` switches the device to
 sharing selected sessions. Use `/remote off` to stop sharing a local session.
 Existing per-session choices still apply when the default changes. See
 [sharing rules](../shared-session-daemon/remote-connector.md#sharing)
 and [what Felan uploads](../shared-session-daemon/remote-connector.md#content-and-privacy).
 
-`/remote status` shows the saved sign-in separately from the machine's pairing,
-connection, and sharing mode. `/remote logout` signs you out on this device. If
-the machine is paired, it then asks whether to stop sharing too. Keep sharing
-to leave the pairing and its settings in place, or stop sharing to unpair the
-machine. Neither choice deletes already shared history on Felan.
+`/remote status` shows the saved sign-in separately from the device's pairing,
+connection, and sharing mode. Sessions already shared with another team or
+server do not share with this one. They resume sharing when you reconnect to
+their original host. Felan sends their current state, but it does not replay
+history from the time they were not shared.
+
+If the device is paired, `/remote logout` asks whether to stop sharing before
+it signs you out. Choose **Keep sharing this device** to leave the pairing and
+settings in place. Choose **Stop sharing and unpair this device** to remove the
+device from Felan and remove the local pairing. If Felan cannot remove the
+device, the command still unpairs it locally and asks you to remove it under
+**Settings > Account > Devices**. Neither choice deletes shared history.
+
+Run `/remote devices` while signed in to see your devices. The list identifies
+this device, the client associated with each sign-in, and devices that share
+sessions. Select a device, choose **Remove device**, and confirm. Removing this
+device also signs you out locally and stops sharing its sessions.
 
 ### Resume a session
 

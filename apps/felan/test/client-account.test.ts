@@ -349,6 +349,17 @@ it('lists and revokes devices with Bearer authentication', async () => {
   await expect(f.account.revokeDevice('../other')).rejects.toMatchObject({ kind: 'unavailable' });
 });
 
+it('accepts a missing host only when requested and clears local sign-in without a sign-out request', async () => {
+  const f = await fixture({ seed: true });
+  f.handle(url => url.pathname === `${CLIENT_API_PATHS.devices}/${hostId}` ? error('not_found', 404) : undefined);
+  await expect(f.account.revokeDevice(hostId)).rejects.toMatchObject({ kind: 'unavailable' });
+  await f.account.revokeDevice(hostId, { ignoreNotFound: true });
+  expect(await f.account.deviceId()).toBe(deviceId);
+  await f.account.clearSignIn();
+  expect(await f.read()).toEqual({ version: 1, device: { id: deviceId } });
+  expect(f.calls(CLIENT_API_PATHS.signOut)).toHaveLength(0);
+});
+
 it.each([false, true])('signs out locally, keeps the device id and never refreshes (network fails: %s)', async fails => {
   const f = await fixture({ seed: true, expiresIn: 1 });
   if (fails) f.handle(() => { throw new Error(refreshToken); });

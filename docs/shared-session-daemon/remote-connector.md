@@ -43,10 +43,14 @@ using namespace `remote` and key `pat`. Felan's local provider uses the OS keych
 redaction. They are never stored in `host.json` or settings files. Host tokens are
 cached in memory and renewed at `refreshAt`.
 
-`/remote logout` clears the client sign-in first. If the daemon has a machine
-credential, it asks whether to stop sharing too. Choosing to stop sharing removes
-the saved machine credential and stops the connector for every attachment to this daemon. It does
-not delete local sessions, the outbox, or previously published history.
+If the daemon is paired, `/remote logout` asks whether to stop sharing before
+it changes the sign-in. Keeping sharing signs the client out without changing
+the daemon. Stopping sharing uses the access token to remove the daemon's host
+entry when known, then removes the client's device entry. The client clears the
+local sign-in without calling the sign-out endpoint. It removes the daemon's
+saved credential and stops the connector even if platform removal fails. The
+TUI warns if the user still needs to remove the device in Felan settings. This
+does not delete local sessions, the outbox, or previously published history.
 
 ### Headless team hosts
 
@@ -366,17 +370,22 @@ In the `invalid_pat`, `host_revoked` and `not_a_member` states the saved
 credential no longer works, so `/remote login` treats the machine as not shared
 and asks whether to share it again, even when you are already signed in.
 
-The outbox is retained while the connector is stopped. Retention does not grant
-a new host permission to upload old entries. Previously published sessions are
-bound to their publishing host. Re-approving the same installation restores the
-same host, so its retained entries resume. If a different host ever publishes them
-(for example after a platform database reset), the connector marks old-host sessions
-terminal `forbidden` and drops their outboxes.
+The connector keeps the outbox while it is stopped. Previously published
+sessions belong to the host that first attempted their publication. The
+connector remembers the host of its last connection. A session that belongs to
+another host is not shared: the connector records and publishes nothing for it
+and keeps its record and outbox. Status reports how many such sessions exist
+and leaves them out of the shared and pending counts. When their host connects
+again, publication resumes at the next sequence. If the title, run state or
+model changed in between, the connector records the current values once. It
+does not replay messages from that interval. A daemon that has not connected
+since this was introduced knows no host and treats no session as belonging to
+another one.
 
-When the web deletes a session or retention produces a tombstone, publication
-becomes terminal `deleted` and that session's outbox is dropped. The local session
-is not deleted. `/remote status` reports terminal and blocked sessions in its
-message; other sessions can continue publishing.
+If the platform returns `forbidden` or `session_deleted`, the connector marks
+the session terminal and drops its outbox. The local session stays intact.
+`/remote status` reports terminal and blocked sessions for the current host.
+Other sessions can continue publishing.
 
 A non-retryable publication error quarantines only that session's uploads.
 Non-platform HTTP 400/404/413/422 and database
@@ -404,7 +413,9 @@ and remote record. If any upload was attempted, the connector retains the record
 and sequence until it can send `shared: false`, then drops pending uploads and
 removes the local record. The remote history is not deleted; it becomes read-only.
 An upload already in flight can still finish. Terminal remote records need no
-unshare and are removed immediately on local deletion.
+unshare and are removed immediately on local deletion. A deleted session that
+belongs to another host keeps its pending unshare until that host connects
+again.
 
 ## Persistence
 
@@ -416,6 +427,7 @@ normally `$FELAN_AGENT_DIR`, default `~/.felan`.
 | Table / record kind | Contents |
 | --- | --- |
 | `remote_records` / settings | Stable installation ID, sharing default, opened projects and optional `apiUrl`; no credential |
+| `remote_records` / publication host | Host ID of the last connection, used to tell which sessions belong to another host |
 | `remote_records` / sessions | Sharing choices, backfill state, pending index updates, durable upload intent, publishing host ID, confirmed `indexedHostId` and terminal state |
 | `remote_outbox` | Pending published changes, keyed by `(session, seq)`, with encoded byte sizes |
 | `remote_records` / outbox cursor | Acknowledgement/high-water cursor and permanent drop flag |
@@ -516,8 +528,8 @@ an existing team. If this machine still has a credential from before the reset,
 run `/remote logout` and choose to stop sharing. Then run
 `/remote login http://localhost:3000` and choose to share this machine when you
 approve at `http://localhost:3000/connect`. The reset removed the old host row,
-so approval creates a new host. Sessions published
-under the old host cannot be continued (CR 12). Share new sessions for testing.
+so approval creates a new host. The connector skips sessions that belong to
+the old host. Share new sessions for testing.
 Live text starts only after a session's first successful publish, including a
 zero-event publish.
 

@@ -34,7 +34,7 @@ export interface TuiSessionOptions {
 export type SessionEntry = 'new' | 'resume' | 'fork';
 
 export class RemoteSessionListingError extends Error {
-  constructor() { super('Sessions from other machines could not be loaded.'); }
+  constructor() { super('Sessions from other devices could not be loaded.'); }
 }
 
 export class TuiSessionController {

@@ -42,9 +42,12 @@ does not keep it. The daemon stores it and connects.
 The daemon no longer runs a pairing flow and never holds the sign-in. It
 reports its registration in `remote.status` so the client can send it.
 
-On a machine that is already paired, `/remote login` only signs you in.
-`/remote logout` signs you out and asks whether to stop sharing this machine
-too, which removes the machine credential as logout does today.
+On a device that is already paired, `/remote login` only signs you in.
+`/remote logout` asks whether to stop sharing before it signs you out. Keeping
+sharing only signs you out. Stopping sharing removes the pairing and the client
+sign-in on the platform before the client clears the local sign-in and unpairs
+the daemon. If platform removal fails or there is no sign-in, the client still
+unpairs the daemon and tells the user to remove the device in Felan settings.
 
 There is no way to pair without signing in. To share a machine nobody works
 at, sign in with sharing, then run `/remote logout` and keep the machine

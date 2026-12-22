@@ -58,6 +58,12 @@ If the refresh endpoint returns `invalid_grant`, the TypeScript client removes
 `signIn` and keeps `device`. Sign-out also removes `signIn`, even if the request
 to revoke the sign-in on Felan fails. It does not unpair the daemon.
 
+When `/remote logout` stops sharing, the client uses the device endpoint to
+revoke the daemon's host entry, if known, before revoking its own device entry.
+It then clears `signIn` under the same lock without calling the sign-out
+endpoint. It also clears the local sign-in and unpairs the daemon if those
+platform requests fail.
+
 ## Platform endpoints
 
 The client talks directly to the Felan API origin and sends request bodies as
@@ -73,7 +79,7 @@ for `CLIENT_API_PATHS`, request and response schemas, and validation rules.
 | `POST /api/v1/clients/sign-out` | Revoke the sign-in. Send the refresh token in the body |
 | `GET /api/v1/me/sessions` | List sessions with `limit` and `cursor` pagination. Bearer access token |
 | `GET /api/v1/me/devices` | List devices. Bearer access token |
-| `DELETE /api/v1/me/devices/{id}` | Revoke a device. Bearer access token |
+| `DELETE /api/v1/me/devices/{id}` | Revoke a device by device ID or daemon host ID. Bearer access token |
 
 A client hands a machine credential from the poll reply to its daemon with
 `remote.configure { action: 'login', apiUrl, credential }` over the local socket
