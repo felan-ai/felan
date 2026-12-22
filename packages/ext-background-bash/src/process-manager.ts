@@ -48,6 +48,11 @@ const LAUNCH_UNSUPPORTED_EXIT = 64;
 const PROCESS_STATUS_GRACE_MS = 5_000;
 const STOP_PROCESS_WAIT_MS = 5_000;
 const RUNNER_MARKER_MAX_AGE_SECONDS = 3;
+/**
+ * How long a stop keeps trying to verify a process that is still alive. A healthy runner is verifiable within a second
+ * of its launch, so this only bounds a stalled machine; giving up sooner reports a running process as gone.
+ */
+const STOP_VERIFY_WAIT_MS = 20_000;
 const UNATTACHED_PROCESS_ERROR = 'Process is not attached to a live root session; its exit status is unavailable.';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -442,7 +447,7 @@ export class BackgroundBashManager {
     const pid = job.status.pid ?? job.meta.pid;
     const inspection = pid
       ? await this.#inspectForStop(job, pid)
-      : { job, inspected: undefined };
+      : { job, inspected: undefined, alive: false };
     job = inspection.job;
     if (isTerminalStatus(job.status.status)) return job;
     const inspected = inspection.inspected;
@@ -454,7 +459,10 @@ export class BackgroundBashManager {
         ...(pid === undefined ? {} : { pid }),
         exitCode: null,
         signal: null,
-        error: pid ? 'Process is no longer alive.' : 'No process id was recorded.',
+        error: !pid ? 'No process id was recorded.'
+          : inspection.alive
+            ? `Process ${pid} is running, but it was not verified as this job's runner within ${STOP_VERIFY_WAIT_MS / 1_000} seconds, so it was not signalled.`
+            : 'Process is no longer alive.',
       });
       if (!unknown) throw new Error(`Background process not found: ${id}`);
       return unknown;
@@ -560,18 +568,24 @@ export class BackgroundBashManager {
     return await this.#inspectJobProcess(job, pid) !== undefined;
   }
 
+  /** `alive` reports a process that outlived the wait without ever passing the identity check. */
   async #inspectForStop(
     job: BackgroundBashJob,
     pid: number,
-  ): Promise<{ job: BackgroundBashJob; inspected?: { processGroupId: number } }> {
+  ): Promise<{ job: BackgroundBashJob; inspected?: { processGroupId: number }; alive: boolean }> {
     let latest = job;
-    const deadline = Date.now() + PROCESS_STATUS_GRACE_MS;
+    const started = Date.now();
     while (true) {
       latest = await this.#store.readJob(job.meta.id) ?? latest;
-      if (isTerminalStatus(latest.status.status)) return { job: latest };
+      if (isTerminalStatus(latest.status.status)) return { job: latest, alive: false };
       const inspected = await this.#inspectJobProcess(latest, pid);
-      if (inspected) return { job: latest, inspected };
-      if (Date.now() >= deadline) return { job: latest };
+      if (inspected) return { job: latest, inspected, alive: true };
+      const waited = Date.now() - started;
+      if (waited >= PROCESS_STATUS_GRACE_MS) {
+        // A runner that has not started or has not written its heartbeat yet fails the check while it is alive.
+        if (!await this.#isProcessAlive(pid)) return { job: latest, alive: false };
+        if (waited >= STOP_VERIFY_WAIT_MS) return { job: latest, alive: true };
+      }
       await sleep(50);
     }
   }

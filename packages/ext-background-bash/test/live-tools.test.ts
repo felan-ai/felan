@@ -25,6 +25,8 @@ import { PROCESS_LIST_RESULT_BYTES } from '../src/list-result.js';
 
 const TEST_TIMEOUT_MS = 45_000;
 const OPERATION_TIMEOUT_MS = 5_000;
+/** Teardown finishes well under a second on a healthy machine; this only bounds a stall. Windows runners pause for seconds at random. */
+const CLEANUP_TIMEOUT_MS = 20_000;
 const RESPONSIVE_TIMEOUT_MS = 2_000;
 const FOREGROUND_TIMEOUT_SECONDS = 20;
 const UNICODE_INPUT = 'Здравей, 世界 🐈\n';
@@ -537,10 +539,10 @@ describe('registered Background Bash tools with live host processes', () => {
   }, TEST_TIMEOUT_MS);
 });
 
-// A failed removal means something still wrote into the fixture after shutdown, so name what it left behind.
+// A failed or stalled removal means something still held or wrote into the fixture after shutdown, so name what is left.
 async function removeReportingLeftovers(root: string): Promise<void> {
   try {
-    await rm(root, { recursive: true, force: true });
+    await within(rm(root, { recursive: true, force: true }), CLEANUP_TIMEOUT_MS, 'temporary directory cleanup');
   } catch (error) {
     const entries = await readdir(root, { recursive: true }).catch(() => []);
     const leftovers = await Promise.all(entries.map(async entry => {
@@ -600,14 +602,18 @@ async function withLiveTools(run: (fixture: LiveFixture) => Promise<void>): Prom
       },
       { label: 'PTY cleanup', run: () => owned?.shutdown() ?? Promise.resolve() },
       { label: 'pending tool cleanup', run: () => Promise.allSettled([...pending]) },
-      { label: 'temporary directory cleanup', run: () => removeReportingLeftovers(root) },
     ];
     for (const operation of cleanup) {
       try {
-        await within(operation.run(), OPERATION_TIMEOUT_MS, operation.label);
+        await within(operation.run(), CLEANUP_TIMEOUT_MS, operation.label);
       } catch (error) {
         errors.push(error);
       }
+    }
+    try {
+      await removeReportingLeftovers(root);
+    } catch (error) {
+      errors.push(error);
     }
   }
   if (errors.length === 1) throw errors[0];

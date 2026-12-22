@@ -186,7 +186,8 @@ ${script}`, options));
 
     const stopped = await manager.stop(started.meta.id, 'SIGTERM');
 
-    expect(stopped.status).toMatchObject({ status: 'killed', signal: 'SIGTERM' });
+    // The whole status goes into the failure message, because its error says what the stop saw.
+    expect(stopped.status, JSON.stringify(stopped.status)).toMatchObject({ status: 'killed', signal: 'SIGTERM' });
   }, INTEGRATION_TEST_TIMEOUT_MS);
 
   it('keeps shared live PTYs running after the detached process identity grace period', async () => {
@@ -387,6 +388,65 @@ ${script}`, options));
     const finished = await manager.wait(job.meta.id, 0);
     expect(finished.job.status).toMatchObject({ status: 'killed', signal: 'SIGTERM' });
     expect((await manager.get(job.meta.id)).status).toEqual(finished.job.status);
+  });
+
+  describe('a stop that cannot verify the process at once', () => {
+    // Each inspection takes two seconds of the mocked clock, so the waits finish without real delays.
+    async function unverifiedJob(inspect: (elapsedMs: number, job: { runnerPath: string; processToken?: string }) => string | undefined) {
+      const { manager, runtime, observedRuntime } = await createManager();
+      const store = new BackgroundBashJobStore(runtime, runtime.storage('session'));
+      const job = (await store.updatePid((await store.createJob('command')).meta.id, 424242, 424242))!;
+      const state = { alive: true, signals: [] as string[], inspections: 0 };
+      let clock = job.meta.startedAt;
+      vi.spyOn(Date, 'now').mockImplementation(() => clock);
+      vi.spyOn(observedRuntime, 'shell').mockImplementation(async command => {
+        const reply = (code: number, stdout = '') => ({ code, stdout, stderr: '', killed: false });
+        if (command.startsWith('ps -o pgid=')) {
+          clock += 2_000;
+          state.inspections++;
+          const line = state.alive ? inspect(clock - job.meta.startedAt, job.meta) : undefined;
+          return line === undefined ? reply(1) : reply(0, line);
+        }
+        if (command === "kill -0 '424242' 2>/dev/null") return reply(state.alive ? 0 : 1);
+        if (!/^kill -(?:TERM|KILL) -?424242$/u.test(command)) throw new Error(`Unexpected process command: ${command}`);
+        state.signals.push(command);
+        state.alive = false;
+        return reply(0);
+      });
+      return { manager, id: job.meta.id, state };
+    }
+
+    it('keeps trying while the process is alive and signals the runner once it is verified', async () => {
+      const { manager, id, state } = await unverifiedJob((elapsedMs, job) =>
+        elapsedMs < 8_000 ? '424242 /usr/bin/nohup' : `424242 sh ${job.runnerPath} ${job.processToken}`);
+
+      const stopped = await manager.stop(id, 'SIGTERM');
+
+      expect(stopped.status).toMatchObject({ status: 'killed', signal: 'SIGTERM' });
+      expect(state.signals).toEqual(['kill -TERM -424242']);
+    });
+
+    it('reports a live process it never verified as running and does not signal it', async () => {
+      const { manager, id, state } = await unverifiedJob(() => '424242 /usr/bin/sh');
+
+      const stopped = await manager.stop(id, 'SIGTERM');
+
+      expect(stopped.status).toMatchObject({ status: 'unknown', signal: null });
+      expect(stopped.status.error).toBe("Process 424242 is running, but it was not verified as this job's runner within 20 seconds, so it was not signalled.");
+      expect(state.signals).toEqual([]);
+      expect(state.inspections).toBe(10);
+    });
+
+    it('reports a process that is gone after the five second grace period', async () => {
+      const { manager, id, state } = await unverifiedJob(() => undefined);
+      state.alive = false;
+
+      const stopped = await manager.stop(id, 'SIGTERM');
+
+      expect(stopped.status).toMatchObject({ status: 'unknown', signal: null, error: 'Process is no longer alive.' });
+      expect(state.signals).toEqual([]);
+      expect(state.inspections).toBe(3);
+    });
   });
 
   it.each(SIGNAL_TEST_SHELLS)('falls back to a positive PID signal when group signaling fails ($label)', async ({ executable }) => {
