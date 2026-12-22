@@ -141,9 +141,9 @@ export class RemoteOutbox {
     for (const [id, cursor] of this.storedCursors(true)) if (!cursor.dropped && cursor.lastSeq > cursor.acked) ids.push(id);
     return ids.sort();
   }
-  pendingCount(): number {
+  pendingCount(skip?: (session: string) => boolean): number {
     let count = 0;
-    for (const [, cursor] of this.storedCursors()) if (!cursor.dropped) count += cursor.lastSeq - cursor.acked;
+    for (const [id, cursor] of this.storedCursors()) if (!cursor.dropped && !skip?.(id)) count += cursor.lastSeq - cursor.acked;
     return count;
   }
   private *storedCursors(tolerateErrors = false): Generator<[string, CachedCursor]> {

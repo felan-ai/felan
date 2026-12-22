@@ -828,7 +828,8 @@ describe('RemoteConnector publication', () => {
     f.token.host = hostB; await f.login('fln_pat_replacement'); await f.clock.tick(0);
     expect(f.connector.status().host?.id).toBe(hostB);
     const record = f.connector.store.session(f.id);
-    expect(record).toMatchObject({ hostId: hostA, terminal: 'forbidden' });
+    expect(record).toMatchObject({ hostId: hostA, uploadAttempted: true });
+    expect(record?.terminal).toBeUndefined();
     expect(record?.indexedHostId).toBeUndefined();
     release(); await f.clock.tick(0);
     expect(f.connector.store.session(f.id)).toEqual(record); expect(acknowledge).not.toHaveBeenCalled();
@@ -932,12 +933,84 @@ describe('RemoteConnector publication', () => {
     expect(() => f.change()).not.toThrow(); await f.clock.tick(); expect(f.platform.publish).toHaveBeenCalledTimes(1);
   });
 
-  it('fences the old published copy when a new credential belongs to a different host', async () => {
+  it('leaves the sessions of another host and their outboxes alone and resumes them on the original host', async () => {
     const f = await fixture(); f.connector.setShared(f.id, true); await f.clock.tick();
+    const second = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
+    f.connector.setShared(second.sessionId, true); await f.clock.tick();
+    const acked = f.connector.outbox.acked(f.id);
+    f.change('pending on host A'); f.connector.outbox.flush();
+    const database = f.store.database;
+    const queued = () => [f.id, second.sessionId].map(id => ({ cursor: database.record('outbox_cursor', id), pending: database.outbox(id) }));
+    const before = queued(); const records = [f.id, second.sessionId].map(id => f.connector.store.session(id));
+    expect(f.connector.status().pending).toBe(1);
+    f.platform.publish.mockClear();
+
     f.token.host = hostB; await f.login('fln_pat_replacement');
-    expect(f.connector.status().host?.id).toBe(hostB); expect(f.connector.store.session(f.id)).toMatchObject({ terminal: 'forbidden', hostId: hostA });
-    expect(f.connector.outbox.pendingCount()).toBe(0); f.change(); await f.clock.tick();
-    expect(f.platform.publish).toHaveBeenCalledTimes(1);
+    expect(f.connector.status()).toMatchObject({ host: { id: hostB }, sessions: 0, pending: 0,
+      message: '2 sessions were shared from another team or server and are not shared here.' });
+    expect(f.connector.isShared(f.id)).toBe(false);
+    expect(() => f.connector.setShared(f.id, false)).toThrow('This session was shared from another team or server and cannot be shared here.');
+    f.registry.projection(f.id).publish({ type: 'message.completed', message: {
+      id: 'foreign-message', entryId: 'foreign-entry', role: 'assistant', timestamp: now, content: [{ type: 'text', text: 'not uploaded' }],
+    } });
+    f.change('current title on host B');
+    await f.clock.tick(100);
+    expect(f.platform.publish).not.toHaveBeenCalled();
+    expect(queued()).toEqual(before);
+    expect(f.connector.store.session(f.id)).toEqual({ ...records[0], stateRecorded: false });
+    expect(f.connector.store.session(second.sessionId)).toEqual(records[1]);
+
+    const other = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
+    f.connector.setShared(other.sessionId, true); await f.clock.tick();
+    expect(f.platform.publish).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ session: other.sessionId, shared: true }), expect.any(Array));
+    expect(f.connector.store.session(other.sessionId)?.indexedHostId).toBe(hostB);
+    expect(f.connector.status()).toMatchObject({ sessions: 1, pending: 0 });
+
+    f.platform.publish.mockClear();
+    await f.restart();
+    expect(f.platform.publish).not.toHaveBeenCalled();
+    expect(queued()).toEqual(before);
+
+    f.token.host = hostA; await f.restart();
+    expect(f.connector.status()).toMatchObject({ host: { id: hostA }, sessions: 2, pending: 0,
+      message: '1 session was shared from another team or server and is not shared here.' });
+    expect(f.platform.publish.mock.calls.some(([session]) => session.session === other.sessionId)).toBe(false);
+    const events = f.platform.publish.mock.calls.filter(([session]) => session.session === f.id).flatMap(([, batch]) => batch);
+    expect(events.map(event => event.seq)).toEqual([1, 2, 3, 4].map(offset => acked + offset));
+    expect(events.map(event => event.change)).toEqual([
+      expect.objectContaining({ type: 'metadata.updated', title: 'pending on host A' }),
+      expect.objectContaining({ type: 'model.updated' }),
+      expect.objectContaining({ type: 'run.updated' }),
+      expect.objectContaining({ type: 'metadata.updated', title: 'current title on host B' }),
+    ]);
+    expect(f.platform.publish.mock.calls.some(([session]) => session.session === second.sessionId)).toBe(false);
+    f.change('back on host A'); await f.clock.tick();
+    expect(f.platform.publications.at(-1)?.events[0]).toMatchObject({ seq: acked + 5, change: { title: 'back on host A' } });
+  });
+
+  it('keeps recording and sharing controls for its own sessions before the first connection after a restart', async () => {
+    const f = await fixture(); f.connector.setShared(f.id, true); await f.clock.tick();
+    const acked = f.connector.outbox.acked(f.id); const connect = f.connector['options'].connect;
+    await f.restart({ connect: async () => { throw new PlatformError('retry', 'offline'); } });
+    expect(f.connector.status().host).toBeUndefined();
+    expect(f.connector.isShared(f.id)).toBe(true);
+    f.change('changed while offline'); f.connector.outbox.flush();
+    expect(f.connector.status()).toMatchObject({ sessions: 1, pending: 1 });
+    expect(f.connector.status().message ?? '').not.toContain('another team or server');
+    expect(() => f.connector.setShared(f.id, true)).not.toThrow();
+    f.platform.publish.mockClear();
+    await f.restart({ connect });
+    const events = f.platform.publish.mock.calls.filter(([session]) => session.session === f.id).flatMap(([, batch]) => batch);
+    expect(events[0]).toMatchObject({ seq: acked + 1, change: { type: 'metadata.updated', title: 'changed while offline' } });
+  });
+
+  it('treats no session as belonging to another host until a daemon from before host tracking connects', async () => {
+    const f = await fixture(); f.connector.setShared(f.id, true); await f.clock.tick();
+    f.store.database.transaction(() => f.store.database.deleteRecord('publication_host', 'current'));
+    f.token.host = hostB; await f.restart({ connect: async () => { throw new PlatformError('retry', 'offline'); } });
+    expect(f.connector.isShared(f.id)).toBe(true);
+    expect(f.connector.store.session(f.id)).toMatchObject({ hostId: hostA });
+    expect(f.connector.store.session(f.id)?.terminal).toBeUndefined();
   });
 
   it('isolates recorder failures from registry listeners and local session work', async () => {

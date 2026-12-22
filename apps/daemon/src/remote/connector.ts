@@ -119,11 +119,14 @@ export class RemoteConnector {
   private readonly recordingIssues = new Map<string, string>();
   private readonly recordingBlocked = new Set<string>();
   private readonly rootIds = new Map<string, string>();
+  /** The host of the last connection. Sessions published under another host are left alone until that host connects again. */
+  private boundHost: string | undefined;
 
   constructor(private readonly options: RemoteConnectorOptions) {
     this.clock = options.clock ?? systemClock;
     this.capabilities = structuredClone(options.capabilities ?? REMOTE_CAPABILITIES);
     this.store = new RemoteStore(options.database);
+    this.boundHost = this.store.lastConnectedHost();
     this.outbox = new RemoteOutbox(options.database);
     this.outbox.setErrorHandler((id, error) => this.recordingFailure(id, error));
     this.lastStatus = { configured: false, share: this.settings().share, state: 'off', registration: this.hostTokenRegistration(), apiUrl: this.apiOrigin(), projects: [], pending: 0, sessions: 0 };
@@ -200,9 +203,11 @@ export class RemoteConnector {
     const settings = this.settings();
     const issues: string[] = [];
     const omissions: string[] = [];
+    let foreign = 0;
     for (const id of this.store.sessions()) {
       const record = this.store.session(id);
       if (record?.terminal) issues.push(`${id}: ${record.terminal}`);
+      else if (this.configured && this.foreign(record)) foreign++;
       if (record?.skippedChanges) omissions.push(`${id}: ${record.skippedChanges} changes could not be published`);
     }
     for (const [id, reason] of this.blocked) issues.push(`${id}: ${reason}`);
@@ -214,13 +219,15 @@ export class RemoteConnector {
       this.rootIds.set(row.id, row.root);
       if (this.configured && sessionShared(this.sharing(row.id, row.root, settings.share))) sessions++;
     }
-    const message = [this.message, issues.length ? `${issues.length} session issue(s). ${issues.slice(0, 3).join('; ')}` : undefined,
+    const foreignMessage = foreign === 1 ? '1 session was shared from another team or server and is not shared here.'
+      : foreign ? `${foreign} sessions were shared from another team or server and are not shared here.` : undefined;
+    const message = [this.message, foreignMessage, issues.length ? `${issues.length} session issue(s). ${issues.slice(0, 3).join('; ')}` : undefined,
       ...omissions.slice(0, 3)].filter(Boolean).join(' ');
     this.lastStatus = parseRemoteStatus({ configured: this.configured, share: settings.share, state: this.state,
       ...(this.reason ? { reason: this.reason } : {}), ...(message ? { message: redact(message) } : {}),
       registration: this.hostTokenRegistration(), ...(this.host ? { host: { id: this.host } } : {}), apiUrl: this.apiOrigin(),
       projects: settings.projects.map(project => ({ id: project.id, name: redact(project.name), path: redact(project.path) })),
-      pending: this.outbox.pendingCount(), sessions,
+      pending: this.outbox.pendingCount(id => this.foreign(this.store.session(id))), sessions,
       ...(this.supported ? { supported: this.supported } : {}) });
     return structuredClone(this.lastStatus);
   }
@@ -311,6 +318,9 @@ export class RemoteConnector {
     if (!root) throw commandError('not_found');
     const children = this.options.registry.list().filter(row => row.root === root);
     const share = this.settings().share;
+    if (this.foreign(this.store.session(session)) || this.foreign(this.store.session(root))) {
+      throw commandError('forbidden', 'This session was shared from another team or server and cannot be shared here.');
+    }
     const before = new Map(children.map(row => [row.id, sessionShared(this.sharing(row.id, root, share))]));
     let transition;
     try { transition = setSessionSharing(this.sharing(session, root, share), shared); }
@@ -320,6 +330,7 @@ export class RemoteConnector {
       if (!shared && before.get(child.id)) this.markUnshared(child.id);
       if (shared) {
         const record = this.store.session(child.id);
+        if (this.foreign(record)) continue;
         if (record?.backfilled) this.store.setSession(child.id, { ...record, unsharedPending: false, sharedPending: true });
         this.safelyBackfill(child.id);
       }
@@ -352,6 +363,7 @@ export class RemoteConnector {
         // An unrecorded session has no share marker to update. The slice checks eligibility.
         if (recorded && !recorded.has(row.id)) { this.backfill(row.id, 'deferred'); continue; }
         const sharing = { ...this.sharing(row.id, row.root, next), configured: true };
+        if (this.foreign(sharing.record) || this.foreign(sharing.rootRecord)) continue;
         const shared = sessionShared(sharing);
         const wasShared = before?.get(row.id) ?? sessionShared({ ...sharing, share: previous });
         if (wasShared && !shared) this.markUnshared(row.id);
@@ -368,7 +380,16 @@ export class RemoteConnector {
   private sharing(session: string, root = this.rootId(session), share = this.settings().share): SharingInput {
     const record = this.store.session(session);
     const rootRecord = root && root !== session ? this.store.session(root) : undefined;
-    return { configured: this.configured, share, ...(record ? { record } : {}), ...(rootRecord ? { rootRecord } : {}) };
+    return { configured: this.configured && !this.foreign(record) && !this.foreign(rootRecord), share,
+      ...(record ? { record } : {}), ...(rootRecord ? { rootRecord } : {}) };
+  }
+  /**
+   * Whether the session was published under a host other than the one last connected. Such a session is not shared
+   * and its record and outbox are kept, so publishing resumes when its host connects again. Before the first
+   * connection no host is known and nothing is foreign.
+   */
+  private foreign(record: RemoteSessionRecord | undefined): boolean {
+    return record?.hostId !== undefined && this.boundHost !== undefined && record.hostId !== this.boundHost;
   }
   private record(session: string, share?: SharingInput['share']): RemoteSessionRecord {
     return this.store.session(session) ?? { shared: (share ?? this.settings().share) === 'all', explicit: false, origin: 'local', backfilled: false, unsharedPending: false };
@@ -471,9 +492,14 @@ export class RemoteConnector {
         this.rememberHostIdentity(info);
         const host = info.host.id;
         this.host = host;
-        this.fenceRepairedSessions(host);
         await this.register(platform);
         if (!this.current(generation)) { await this.bounded(platform.close()).catch(() => {}); return; }
+        if (this.boundHost !== host) {
+          const returning = this.boundHost !== undefined;
+          this.store.setLastConnectedHost(host); this.boundHost = host;
+          // State changed while another host was connected was marked unrecorded; record it now that this host is back.
+          if (returning) this.recordStates();
+        }
         for (const id of this.store.sessions()) {
           const record = this.store.session(id)!;
           if (!record.terminal && record.indexedHostId === host) {
@@ -493,12 +519,6 @@ export class RemoteConnector {
     })();
     this.track(work);
   }
-  private fenceRepairedSessions(host: string): void {
-    for (const id of this.store.sessions()) {
-      const record = this.store.session(id)!;
-      if (!record.terminal && record.hostId && record.hostId !== host) this.terminate(id, 'forbidden');
-    }
-  }
   private heartbeat(platform: ConnectorPlatform): void {
     this.heartbeatTimer = schedule(this.clock, () => {
       this.heartbeatTimer = undefined;
@@ -516,7 +536,8 @@ export class RemoteConnector {
   private observe(event: ProjectionOutput): void {
     try {
       const stateChange = 'change' in event && (event.change.type === 'run.updated' || event.change.type === 'metadata.updated' || event.change.type === 'model.updated');
-      if (stateChange && !this.stopped && (!this.configured || this.recordingBlocked.has(event.session))) this.markStateUnrecorded(event.session);
+      if (stateChange && !this.stopped && (!this.configured || this.recordingBlocked.has(event.session)
+        || this.foreign(this.store.session(event.session)))) this.markStateUnrecorded(event.session);
       if (this.stopped || !this.configured || !('change' in event) && (!this.platform || this.state !== 'connected')) return;
       // Skills and processes are published as current values on the session row, never as events.
       if ('change' in event && (event.change.type === 'catalog.updated' || event.change.type === 'process.updated' || event.change.type === 'tasks.updated')) { this.markRowChanged(event.session); return; }
@@ -756,7 +777,7 @@ export class RemoteConnector {
         for (const id of ids) {
           if (this.platform !== platform || this.stopped) return;
           const record = this.store.session(id);
-          if (this.blocked.has(id) && !record?.unsharedPending || record?.terminal) continue;
+          if (this.blocked.has(id) && !record?.unsharedPending || record?.terminal || this.foreign(record)) continue;
           try {
             if (await this.publishSession(platform, id)) this.publishAgain = true;
           } catch (error) {
@@ -793,7 +814,7 @@ export class RemoteConnector {
     }
     if (this.platform === platform && !this.stopped) {
       const record = this.record(id);
-      if (record.hostId && this.host && record.hostId !== this.host) { this.terminate(id, 'forbidden'); return false; }
+      if (this.foreign(record)) return false;
       const shared = this.isShared(id);
       if (!shared && !record.unsharedPending) return false;
       const pending = shared ? this.outbox.pending(id) : [];
@@ -827,7 +848,6 @@ export class RemoteConnector {
         const current = this.record(id);
         const next = { ...current, ...(host ? { hostId: host, indexedHostId: host } : {}), ...(!shared && !this.isShared(id) ? { unsharedPending: false } : {}), ...(shared && this.isShared(id) ? { sharedPending: false } : {}) };
         if (next.hostId !== current.hostId || next.indexedHostId !== current.indexedHostId || next.unsharedPending !== current.unsharedPending || next.sharedPending !== current.sharedPending) this.store.setSession(id, next);
-        if (host && this.host && host !== this.host) { this.terminate(id, 'forbidden'); return false; }
         this.indexed.add(id);
         if (shared) this.publishedResources.set(id, resources);
         else if (id === currentRow.root) this.clearTaskDetails(id);

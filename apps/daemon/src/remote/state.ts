@@ -74,6 +74,12 @@ export class RemoteStore {
     this.configure({ projects: [...current.projects, project] }); return structuredClone(project);
   }
   removeProject(id: string): void { this.configure({ projects: this.settings().projects.filter(project => project.id !== id) }); }
+  // Kept outside the settings record: a daemon from before this value existed rejects unknown settings keys.
+  lastConnectedHost(): string | undefined { return this.load('publication_host', 'current', raw => parseSchema(uuid, raw)); }
+  setLastConnectedHost(host: string): void {
+    const value = parseSchema(uuid, host);
+    storage(() => this.database.transaction(() => this.database.putRecord('publication_host', 'current', JSON.stringify(value))));
+  }
   session(session: string): RemoteSessionRecord | undefined {
     storage(() => this.database.assertCurrent());
     const id = remoteSessionId(session);
