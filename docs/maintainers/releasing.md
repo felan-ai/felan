@@ -41,7 +41,7 @@ workflow stores no npm credential.
    for example after a dependency release; bump that package so it republishes
    with current pins. CI runs it on every pull request and main push. Run `verify` through
    `scripts/test-isolated.sh` to isolate HOME, agent directories and TMPDIR.
-   It builds, type-checks,
+   It checks for unused exports, builds, type-checks,
    tests, packs, clean-installs, imports every public package, checks exact
    workspace dependency versions, constructs a runtime, and runs the `felan`
    binary without credentials.
