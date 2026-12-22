@@ -59,7 +59,7 @@ describe('runtime-backed coding tools', () => {
     );
 
     expect(result.content).toEqual(expect.arrayContaining([
-      { type: 'text', text: expect.stringContaining('Read image file [image/png]') },
+      { type: 'text', text: expect.stringContaining('Read image file image.png [image/png]') },
       { type: 'image', mimeType: 'image/png', data: expect.any(String) },
     ]));
   });
