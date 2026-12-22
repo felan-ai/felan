@@ -4,8 +4,8 @@ The daemon's remote connector publishes selected local sessions to Felan and
 accepts platform-authorized commands. Personal hosts require the token's owner;
 team hosts accept any requester or no requester. Local session execution and
 persistence remain in the daemon; losing the connection does not stop local
-work. The connector exchanges a browser-paired machine credential or a team API key for a
-scoped host token and communicates with the platform through RPCs and private Realtime
+work. The connector exchanges a machine credential or a team API key for a scoped
+host token. It communicates with the platform through RPCs and private Realtime
 channels.
 
 - Publishes a session index and a bounded, chronological copy of shared history.
@@ -14,26 +14,28 @@ channels.
   through normal daemon admission.
 - Keeps a durable outbox and command journal for disconnects and restarts.
 
-## Pair this machine
+## Share this machine
 
-Run `/remote login` in the TUI to sign in and choose whether to pair this
-machine. When you choose to share, the client uses a one-time grant from the
-browser sign-in to approve the daemon's pairing code. If automatic approval
-fails, approve the code in your browser. The daemon polls Felan for the machine
-credential and never holds the [client sign-in](../reference/client-sign-in.md).
+Run `/remote login` in the TUI to [sign in](../reference/client-sign-in.md).
+Choose to share this machine if you want its sessions on your other devices.
+The client includes the daemon's registration in the sign-in request. At
+`/connect`, check the machine name and code, choose a team, and approve once.
+You can uncheck sharing there and still sign in. The daemon does not open a
+browser, poll for approval, or hold the client sign-in tokens.
 
-Run `/remote login --pair-only` to pair without signing in to the client or to
-pair a machine again. The TUI shows a pairing code and link. In your browser,
-check the machine name and code, choose the team, and approve. Cancelling a
-pending pairing keeps any existing pairing unless the new approval has already
-arrived, in which case the daemon keeps the new credential.
+When Felan issues a machine credential, the client sends it to the daemon over
+its local socket and does not keep it. The daemon saves the sharing default
+when needed, saves the API URL, and stores the credential before it replaces
+any previous connection and starts the host token exchange.
 
-Run `/remote status` to see the saved client sign-in, pairing state, connection,
-sharing mode, pending events, shared-session count, and opened projects.
+Run `/remote status` to see the saved client sign-in, connection, sharing mode,
+pending events, shared-session count, and opened projects. The daemon's
+`remote.status` response includes the installation ID, machine name, daemon
+version, protocol, and row schema version. It does not include credentials.
 
-A machine is identified by team, user and installation ID. Approving the same
-installation again, for example after the machine was revoked on the web, restores
-the same host and rotates its credential, so shared sessions keep publishing.
+Felan identifies a machine by team, user, and installation ID. Approving the
+same installation again, for example after revoking the machine on the web,
+restores the same host and rotates its credential.
 
 The daemon stores the machine credential through its credential-storage provider,
 using namespace `remote` and key `pat`. Felan's local provider uses the OS keychain
@@ -41,9 +43,9 @@ using namespace `remote` and key `pat`. Felan's local provider uses the OS keych
 redaction. They are never stored in `host.json` or settings files. Host tokens are
 cached in memory and renewed at `refreshAt`.
 
-`/remote logout` clears the client sign-in first. If the machine is paired, it
-asks whether to stop sharing too. Choosing to unpair removes the saved machine
-credential and stops the connector for every attachment to this daemon. It does
+`/remote logout` clears the client sign-in first. If the daemon has a machine
+credential, it asks whether to stop sharing too. Choosing to stop sharing removes
+the saved machine credential and stops the connector for every attachment to this daemon. It does
 not delete local sessions, the outbox, or previously published history.
 
 ### Headless team hosts
@@ -113,11 +115,11 @@ child execution labels are the subagent definition IDs.
 The default is `https://app.felan.ai`. For local development, use:
 
 ```text
-/remote login --pair-only http://localhost:3000
+/remote login http://localhost:3000
 ```
 
-The daemon saves an explicit `apiUrl` in the connector's settings when a
-pairing request starts. A client sign-in on its own does not change this
+The daemon saves the `apiUrl` in the connector's settings when the client hands
+it a machine credential. A client sign-in on its own does not change this
 setting. Without a saved override, the daemon uses its configured API URL,
 then `FELAN_API_URL` from the daemon's environment, then the default. Set
 environment overrides when starting the daemon, not merely when attaching a
@@ -125,8 +127,8 @@ client to an already running daemon.
 
 HTTPS is required except for HTTP to `localhost`, `127.0.0.1`, `[::1]`, or
 `host.docker.internal`. URLs with embedded credentials, query strings, or
-fragments are refused. Omitting the URL on a later pairing retains a previously
-saved override.
+fragments are refused. Omitting the URL from `/remote login` uses the daemon
+API origin reported by `remote.status`.
 
 ## Sharing
 
@@ -139,16 +141,16 @@ saved override.
 | `/remote off` | Disable sharing for that root and its children; keep already published history |
 
 Nothing is shared until the connector has a machine credential or a team API
-key. When pairing starts without a saved credential, completing it sets the
-host default to `all` unless the `remote` section of `host.json` manages sharing.
-That section takes precedence and leaves the stored default untouched. Pairing
-again with a saved credential keeps the existing default. Per-root-session
+key. If the daemon has no saved credential, it sets the host default to `all`
+before saving the new one. The `remote` section of `host.json` takes precedence
+and leaves the stored default untouched. Replacing a saved credential keeps the
+existing default. Per-root-session
 choices survive restart and take precedence over the host default. Changing
 sharing from a child affects its root and sibling sessions too.
 
-With `all`, a fresh pairing starts uploads for eligible sessions already loaded
+With `all`, a fresh login starts uploads for eligible sessions already loaded
 in the daemon. Sessions that are not loaded upload the next time they are opened
-on this machine, if still eligible. Pairing does not load or upload the rest of
+on this machine, if still eligible. Login does not load or upload the rest of
 the session store.
 
 A first share backfills the session's local history and publishes current state.
@@ -175,7 +177,7 @@ first-time sharing, which does backfill history.
 
 Web-created sessions are always shared while the connector is configured and
 authorized. `/remote off` is refused for them. To stop the connector entirely,
-use `/remote logout` and choose to stop sharing and unpair. A terminal
+use `/remote logout` and choose to stop sharing. A terminal
 publication record cannot be re-enabled with `/remote on`.
 
 ## Content and privacy
@@ -347,20 +349,22 @@ expire later commands in that same batch. Journaled rows retain replay behavior.
 
 | State | Meaning and action |
 | --- | --- |
-| `off` | This machine is not paired. Use `/remote login` and choose to share, or use `/remote login --pair-only` |
-| `connecting` | Browser pairing, token exchange, registration, or connection setup is in progress |
+| `off` | The connector is off. Run `/remote login` and choose to share this machine |
+| `connecting` | Host token exchange, registration, or connection setup is in progress |
 | `connected` | Connector is registered and processing publication/commands; inspect the status message for per-session failures |
 | `offline` | Connection or service is unavailable; retry uses backoff and local work continues. Check the API URL and network |
 | `stopped` | Automatic publication has stopped for an authorization or schema failure; resolve the reason below |
 
 | Stopped reason | Action |
 | --- | --- |
-| `invalid_pat` | The machine credential is unknown, revoked, or belongs to another installation. Run `/remote login --pair-only` and approve this machine in the browser |
-| `not_a_member` | Restore the required team membership or pair with an authorized account; the platform may have deleted the old published history |
-| `host_revoked` | The machine was revoked on the web. Run `/remote login --pair-only` and approve it again to restore the same host |
-| `pairing_denied` | The pairing request was denied in the browser. Run `/remote login --pair-only` to try again |
-| `pairing_expired` | The pairing code expired before approval. Run `/remote login --pair-only` for a new code |
+| `invalid_pat` | The machine credential is unknown, revoked, or belongs to another installation. Run `/remote login` and choose to share this machine |
+| `not_a_member` | Restore the required team membership or sign in with an authorized account; the platform may have deleted the old published history |
+| `host_revoked` | The machine was revoked on the web. Run `/remote login` and share this machine again to restore the same host |
 | `unsupported_schema` | Update Felan/the daemon to a supported protocol and row schema; status includes supported versions when provided |
+
+In the `invalid_pat`, `host_revoked` and `not_a_member` states the saved
+credential no longer works, so `/remote login` treats the machine as not shared
+and asks whether to share it again, even when you are already signed in.
 
 The outbox is retained while the connector is stopped. Retention does not grant
 a new host permission to upload old entries. Previously published sessions are
@@ -463,7 +467,7 @@ reordered web-visible changes around the loss boundary remain possible.
 Platform tombstones prevent late retries from recreating deleted history. The
 local terminal record and permanent outbox drop prevent reuse of that session's
 publication sequence. Preserve the settings, session records and outboxes
-together; copying an outbox to a different pairing does not transfer authority.
+together; copying an outbox to a different host does not transfer authority.
 
 If control state is corrupt or disappears after initialization, the database is
 rebuilt empty and remembers that loss across restarts. Installation identity,
@@ -507,18 +511,15 @@ platform migrations and `supabase/signing_keys.json`. It never starts, stops,
 resets or migrates Supabase. A local web API is needed for token-endpoint tests;
 RPC/Realtime tests can run without it.
 
-After a local Supabase database reset, recreate the approving account from the
-platform checkout:
-
-```sh
-pnpm --filter @felan-ai/e2e local:pair-host -- --email <email> --password <password>
-```
-
-Then run `/remote login --pair-only http://localhost:3000` and approve the code at
-`http://localhost:3000/pair` as that user. The reset removed the old host row, so
-approval creates a new host; sessions published under the old pairing cannot be
-continued (CR 12). Share new sessions for testing. Live text starts only after a session's
-first successful publish, including a zero-event publish.
+After a local Supabase database reset, use a local Felan account with access to
+an existing team. If this machine still has a credential from before the reset,
+run `/remote logout` and choose to stop sharing. Then run
+`/remote login http://localhost:3000` and choose to share this machine when you
+approve at `http://localhost:3000/connect`. The reset removed the old host row,
+so approval creates a new host. Sessions published
+under the old host cannot be continued (CR 12). Share new sessions for testing.
+Live text starts only after a session's first successful publish, including a
+zero-event publish.
 
 ```sh
 scripts/test-isolated.sh env \
@@ -535,8 +536,8 @@ through read-only `supabase status`, or accepts `SUPABASE_PUBLISHABLE_KEY` or
 `SUPABASE_ANON_KEY` passed the same way. Supabase and API URLs must be loopback.
 
 `test/support/remote-supabase.ts` creates and cleans up disposable fixture users,
-teams, machine credentials and hosts, binding each credential to one host as browser
-pairing does. It hashes the complete credential with SHA-256 into a
+teams, machine credentials and hosts, binding each credential to one host as client
+sign-in does. It hashes the complete credential with SHA-256 into a
 lowercase hexadecimal `key_hash`, sets `scope: 'personal'` and
 `encrypted_key: null`, and retains plaintext only in test memory. Using the local
 ES256 signing key, it signs short-lived service-role tokens for fixture setup and

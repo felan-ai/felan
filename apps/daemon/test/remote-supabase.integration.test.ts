@@ -2,7 +2,8 @@ import { closeRemoteDatabases, openRemoteDatabase } from './remote-database.js';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-  PUBLISHED_CHANGE_TYPES, PUBLICATION_LIMITS, ROW_SCHEMA_VERSION, TextStreamEventSchema,
+  CLIENT_API_PATHS, PROTOCOL_VERSION, PUBLISHED_CHANGE_TYPES, PUBLICATION_LIMITS, ROW_SCHEMA_VERSION, TextStreamEventSchema,
+  parseClientSignInGrant, parseClientSignInStartResponse,
   parseHostRegistration, parseHostTokenClaims, parseHostTokenResponse, parsePublishedEvent, parsePublishedSession,
   parseRealtimeNotification, parseRemoteCommand, parseRemoteCommandOutcome, parseSchema,
   type KnownSessionChange, type PublishedSession, type TextStreamEvent,
@@ -13,8 +14,7 @@ import { RemoteCommandExecutor, type RemoteCommandDependencies } from '../src/re
 import { publishableChange, publishedEvent, publishedSession } from '../src/remote/content.js';
 import { RemoteOutbox } from '../src/remote/outbox.js';
 import { PlatformError, parsePlatformError, type PlatformClient } from '../src/remote/platform.js';
-import { HostPairing } from '../src/remote/pairing.js';
-import { HostTokenSource } from '../src/remote/token.js';
+import { HostTokenSource, hostTokenRegistration } from '../src/remote/token.js';
 import {
   SupabaseFixtures, assertDatabase, probeSupabase, probeTokenEndpoint, registration, uuidV7, waitFor,
   type TestConnection, type TestOwner,
@@ -311,7 +311,7 @@ describe.skipIf(Boolean(endpointReason))(`local host-token endpoint${endpointRea
   let fixtures: SupabaseFixtures;
   let owner: TestOwner;
   const sources: HostTokenSource[] = [];
-  const source = (pat: string, installId = randomUUID()) => {
+  const source = (pat: string, installId: string = randomUUID()) => {
     const result = new HostTokenSource({ apiUrl: fixtures.environment.apiUrl, pat, installId, name: registration.name, daemonVersion: registration.daemonVersion, requestTimeoutMs: 8_000 });
     sources.push(result); return result;
   };
@@ -321,7 +321,7 @@ describe.skipIf(Boolean(endpointReason))(`local host-token endpoint${endpointRea
   }, 30_000);
   afterAll(async () => { for (const value of sources) value.stop(); await fixtures?.cleanup(); }, 30_000);
 
-  it('exchanges a paired machine credential through real HostTokenSource and parses its response and claims', async () => {
+  it('exchanges a machine credential through real HostTokenSource and parses its response and claims', async () => {
     const [host] = owner.hosts;
     const value = source(host.credential, host.installId);
     const token = await value.token();
@@ -352,28 +352,42 @@ describe.skipIf(Boolean(endpointReason))(`local host-token endpoint${endpointRea
     await expect(source(host.credential, host.installId).token()).rejects.toMatchObject({ name: 'HostTokenExchangeError', kind: 'invalid_pat' });
   });
 
-  it('pairs through the browser flow and restores the same machine after revocation', async () => {
-    const installId = randomUUID();
-    const pair = async () => {
-      const pairing = new HostPairing({ apiUrl: fixtures.environment.apiUrl, installId, name: registration.name, daemonVersion: registration.daemonVersion, requestTimeoutMs: 8_000 });
-      const started = await pairing.start();
-      expect(new URL(started.verificationUriComplete).searchParams.get('code')).toBe(started.userCode);
-      // Stands in for the signed-in user approving the code at /pair.
-      assertDatabase(await fixtures.environment.admin.from('host_pairings').update({
+  it('exchanges a credential from client sign-in and restores the same machine after revocation', async () => {
+    const installId = randomUUID(); const deviceId = randomUUID();
+    const post = (path: string, value: unknown) => fetch(`${fixtures.environment.apiUrl}${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value),
+      signal: AbortSignal.timeout(8_000), redirect: 'error',
+    });
+    const signIn = async () => {
+      const start = await post(CLIENT_API_PATHS.signInStart, {
+        protocol: PROTOCOL_VERSION, device: { id: deviceId, name: registration.name }, client: { kind: 'tui', version: 'test' },
+        machine: hostTokenRegistration({ installId, name: registration.name, daemonVersion: registration.daemonVersion }),
+      });
+      expect(start.status).toBe(200);
+      const started = parseClientSignInStartResponse(await start.json());
+      const link = new URL(started.verificationUriComplete);
+      expect(link.pathname).toBe('/connect'); expect(link.searchParams.get('code')).toBe(started.userCode);
+      // The signed-in user's browser would make this decision at /connect.
+      assertDatabase(await fixtures.environment.admin.from('client_sign_in_requests').update({
         status: 'approved', team_id: owner.teamId, user_id: owner.userId, decided_at: new Date().toISOString(),
-      }).eq('user_code', started.userCode).eq('status', 'pending'), 'approve pairing');
-      return pairing.wait(started);
+      }).eq('user_code', started.userCode).eq('status', 'pending').select('id').single(), 'approve client sign-in with machine');
+      const poll = await post(CLIENT_API_PATHS.signInPoll, { deviceCode: started.deviceCode });
+      expect(poll.status).toBe(200);
+      const { user, device, machine } = parseClientSignInGrant(await poll.json());
+      expect(user.id).toBe(owner.userId); expect(device.id).toBe(deviceId);
+      if (!machine) throw new Error('Approved sign-in did not issue a machine credential.');
+      expect(machine.host.teamId).toBe(owner.teamId);
+      return machine;
     };
-    const first = await pair();
-    expect(first.host).toMatchObject({ teamId: owner.teamId, userId: owner.userId });
+    const first = await signIn();
     const exchanged = source(first.credential, installId);
     await exchanged.token();
-    expect(exchanged.current()!.host.id).toBe(first.host.id);
+    expect(exchanged.current()!.host).toEqual({ ...first.host, userId: owner.userId });
 
     assertDatabase(await fixtures.environment.admin.from('hosts').update({ revoked_at: new Date().toISOString() }).eq('id', first.host.id), 'revoke machine');
     await expect(source(first.credential, installId).token()).rejects.toMatchObject({ name: 'HostTokenExchangeError', kind: 'host_revoked' });
 
-    const second = await pair();
+    const second = await signIn();
     expect(second.host.id).toBe(first.host.id);
     expect(second.credential).not.toBe(first.credential);
     const restored = source(second.credential, installId);

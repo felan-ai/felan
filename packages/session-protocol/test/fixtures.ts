@@ -1,4 +1,4 @@
-import { OPERATION_CATALOG, type Operation, type RemoteStatus, type SessionSnapshot } from '../src/index.js';
+import { OPERATION_CATALOG, PROTOCOL_VERSION, ROW_SCHEMA_VERSION, type Operation, type RemoteStatus, type SessionSnapshot } from '../src/index.js';
 
 export const now = 1_800_000_000_000;
 export function requestId(time = now): string {
@@ -31,6 +31,8 @@ export const snapshot: SessionSnapshot = {
 };
 export const remoteStatus: RemoteStatus = {
   configured: false, share: 'on-request', state: 'off', apiUrl: 'https://app.felan.ai', projects: [], pending: 0, sessions: 0,
+  registration: { installId: '5b1f7c2e-3d4a-4b5c-8d6e-7f8091a2b3c4', name: 'Fixture', daemonVersion: '0.1.0',
+    protocol: PROTOCOL_VERSION, rowSchemaVersion: ROW_SCHEMA_VERSION },
 };
 export const commandParams = {
   hello: { clientVersion: '0.1.0', protocol: 1, kind: 'tui', interactionKinds: ['confirm'], target: { kind: 'production' } },

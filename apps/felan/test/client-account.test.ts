@@ -3,9 +3,10 @@ import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { CLIENT_API_PATHS, LIMITS } from '@felan-ai/session-protocol';
+import { CLIENT_API_PATHS, LIMITS, type ClientSignInGrant } from '@felan-ai/session-protocol';
 import { FelanAccount } from '../src/client/account/index.js';
 import { FelanAccountError } from '../src/client/account/error.js';
+import { remoteRegistration } from './client-fixtures.js';
 
 vi.mock('node:fs/promises', async importOriginal => {
   const actual = await importOriginal<typeof import('node:fs/promises')>();
@@ -25,7 +26,8 @@ const teamId = '32345678-1234-1234-1234-123456789abc';
 const hostId = '42345678-1234-1234-1234-123456789abc';
 const accessToken = 'synthetic-access-secret';
 const refreshToken = 'synthetic-refresh-secret';
-const pairingGrant = 'synthetic-pairing-secret';
+const credential = 'fln_pat_synthetic_machine_credential';
+const machine = { credential, host: { id: hostId, teamId } };
 const deviceCode = 'd'.repeat(43);
 const client = { kind: 'tui', version: 'fixture' } as const;
 const session = { session: '52345678-1234-1234-1234-123456789abc', host: { id: hostId, name: 'Workstation', kind: 'workstation', teamId },
@@ -35,7 +37,7 @@ function reply(body: unknown, status = 200, headers?: HeadersInit): Response {
   return new Response(status === 204 ? null : JSON.stringify(body), { status, headers });
 }
 function error(code: string, status = 400, headers?: HeadersInit): Response {
-  return reply({ code, message: `${accessToken} ${refreshToken} ${pairingGrant} ${deviceCode}` }, status, headers);
+  return reply({ code, message: `${accessToken} ${refreshToken} ${credential} ${deviceCode}` }, status, headers);
 }
 function body(init?: RequestInit): Record<string, any> { return JSON.parse(String(init?.body)); }
 
@@ -45,8 +47,7 @@ async function fixture(options: { seed?: boolean; expiresIn?: number; timeoutMs?
   const clock = { value: 1_800_000_000_000 };
   const start = { deviceCode, userCode: 'BCDF-GHJK', verificationUri: `${origin}/sign-in`,
     verificationUriComplete: `${origin}/sign-in?code=BCDF-GHJK`, interval: 1, expiresAt: clock.value + 120_000 };
-  const grant = { accessToken, refreshToken, expiresAt: clock.value + 3_600_000, user, device: { id: deviceId },
-    pairing: { grant: pairingGrant, teamId, expiresAt: clock.value + 120_000 } };
+  const grant: ClientSignInGrant = { accessToken, refreshToken, expiresAt: clock.value + 3_600_000, user, device: { id: deviceId } };
   const stored = { version: 1, device: { id: deviceId }, signIn: { apiUrl: origin, user, accessToken, refreshToken,
     expiresAt: clock.value + (options.expiresIn ?? 3_600_000) } };
   if (options.seed) { await mkdir(agentDir, { mode: 0o700 }); await writeFile(path, JSON.stringify(stored), { mode: 0o600 }); }
@@ -60,7 +61,6 @@ async function fixture(options: { seed?: boolean; expiresIn?: number; timeoutMs?
     if (url.pathname === CLIENT_API_PATHS.token) return reply({ accessToken: 'rotated-access-secret', refreshToken: 'rotated-refresh-secret', expiresAt: clock.value + 3_600_000 });
     if (url.pathname === CLIENT_API_PATHS.sessions) return reply({ sessions: [session] });
     if (url.pathname === CLIENT_API_PATHS.devices && init?.method === 'GET') return reply({ devices: [{ id: deviceId, name: 'Fixture', current: true, signIn: { client: 'tui', createdAt: clock.value } }] });
-    if (url.pathname === CLIENT_API_PATHS.pairingApprove) return reply({ host: { teamId } });
     return reply(undefined, 204);
   });
   const accountOptions = { agentDir, client, deviceName: 'Fixture', fetch: fetcher, now: () => clock.value,
@@ -74,24 +74,24 @@ async function fixture(options: { seed?: boolean; expiresIn?: number; timeoutMs?
   };
 }
 
-it('starts and polls sign-in, stores version 1 privately and keeps the pairing grant in memory', async () => {
-  const f = await fixture();
+it('requests machine sharing, returns the credential in memory and stores only account data privately', async () => {
+  const f = await fixture(); f.grant.machine = machine;
   expect(await f.account.current()).toBeUndefined(); expect(f.fetcher).not.toHaveBeenCalled();
-  const pending = await f.account.startSignIn({ apiUrl: `${origin}/`, pairing: true });
+  const pending = await f.account.startSignIn({ apiUrl: `${origin}/`, machine: remoteRegistration });
   expect(pending).toMatchObject({ userCode: f.start.userCode, verificationUri: f.start.verificationUri,
     verificationUriComplete: f.start.verificationUriComplete, expiresAt: f.start.expiresAt });
   expect(JSON.stringify(pending)).not.toContain(deviceCode);
   const request = body(f.calls(CLIENT_API_PATHS.signInStart)[0]![1]);
-  expect(request).toMatchObject({ protocol: 1, device: { name: 'Fixture' }, client, pairing: true });
+  expect(request).toMatchObject({ protocol: 1, device: { name: 'Fixture' }, client, machine: remoteRegistration });
   expect(request.device.id).toMatch(/^[a-f\d-]{36}$/u);
   vi.useFakeTimers(); const waiting = pending.wait(); expect(pending.wait()).toBe(waiting);
   await f.tick(999); expect(f.calls(CLIENT_API_PATHS.signInPoll)).toHaveLength(0);
   await f.tick(1);
-  expect(await waiting).toEqual({ user, pairingGrant: f.grant.pairing });
+  expect(await waiting).toEqual({ user, machine });
   expect(body(f.calls(CLIENT_API_PATHS.signInPoll)[0]![1])).toEqual({ deviceCode });
   const file = await f.read();
   expect(file).toEqual({ version: 1, device: { id: request.device.id }, signIn: { apiUrl: origin, user, accessToken, refreshToken, expiresAt: f.grant.expiresAt } });
-  expect(JSON.stringify(file)).not.toContain(pairingGrant); expect(JSON.stringify(file)).not.toContain(deviceCode);
+  expect(JSON.stringify(file)).not.toContain(credential); expect(JSON.stringify(file)).not.toContain(deviceCode);
   if (process.platform !== 'win32') {
     expect((await stat(f.path)).mode & 0o777).toBe(0o600);
     expect((await stat(f.agentDir)).mode & 0o777).toBe(0o700);
@@ -99,6 +99,23 @@ it('starts and polls sign-in, stores version 1 privately and keeps the pairing g
   expect(await readdir(f.agentDir)).toEqual(['sign-in.json']);
   f.fetcher.mockClear();
   expect(await f.other().current()).toEqual({ apiUrl: origin, user }); expect(f.fetcher).not.toHaveBeenCalled();
+});
+
+it('starts sign-in without registration and returns only the user when sharing is not requested', async () => {
+  const f = await fixture();
+  const pending = await f.account.startSignIn({ apiUrl: origin });
+  expect(body(f.calls(CLIENT_API_PATHS.signInStart)[0]![1])).not.toHaveProperty('machine');
+  vi.useFakeTimers(); const waiting = pending.wait(); await f.tick(1_000);
+  expect(await waiting).toEqual({ user }); expect(await f.account.current()).toEqual({ apiUrl: origin, user });
+});
+
+it('rejects a machine credential when sharing was not requested', async () => {
+  const f = await fixture({ seed: true }); f.grant.machine = machine;
+  const pending = await f.account.startSignIn({ apiUrl: origin });
+  vi.useFakeTimers(); const result = pending.wait().catch(value => value); await f.tick(1_000);
+  const failure = await result;
+  expect(failure).toMatchObject({ kind: 'unavailable' }); expect(String(failure)).not.toContain(credential);
+  expect(await f.read()).toEqual(f.stored);
 });
 
 it('keeps the interval for pending, adds five seconds for slow_down and honors capped Retry-After', async () => {
@@ -111,7 +128,7 @@ it('keeps the interval for pending, adds five seconds for slow_down and honors c
     if (poll === 3) return error('authorization_pending', 400, { 'Retry-After': '8' });
     if (poll === 4) return error('rate_limited', 429, { 'Retry-After': '120' });
   });
-  const pending = await f.account.startSignIn({ apiUrl: origin, pairing: true });
+  const pending = await f.account.startSignIn({ apiUrl: origin });
   vi.useFakeTimers(); const waiting = pending.wait();
   await f.tick(1_000); expect(poll).toBe(1);
   await f.tick(999); expect(poll).toBe(1);
@@ -121,7 +138,7 @@ it('keeps the interval for pending, adds five seconds for slow_down and honors c
   await f.tick(7_999); expect(poll).toBe(3);
   await f.tick(1); expect(poll).toBe(4);
   await f.tick(59_999); expect(poll).toBe(4);
-  await f.tick(1); expect(await waiting).toEqual({ user, pairingGrant: f.grant.pairing });
+  await f.tick(1); expect(await waiting).toEqual({ user });
 });
 
 it('honors an HTTP-date Retry-After and retries transport and server failures until success', async () => {
@@ -133,7 +150,7 @@ it('honors an HTTP-date Retry-After and retries transport and server failures un
     if (poll === 2) throw new Error(refreshToken);
     if (poll === 3) return reply('server failure', 503);
   });
-  const pending = await f.account.startSignIn({ apiUrl: origin, pairing: true });
+  const pending = await f.account.startSignIn({ apiUrl: origin });
   vi.useFakeTimers(); const waiting = pending.wait();
   await f.tick(1_000); expect(poll).toBe(1);
   await f.tick(3_999); expect(poll).toBe(1);
@@ -145,7 +162,7 @@ it('honors an HTTP-date Retry-After and retries transport and server failures un
 it('adds five seconds for slow_down on HTTP 429 without Retry-After', async () => {
   const f = await fixture(); let poll = 0;
   f.handle(url => url.pathname === CLIENT_API_PATHS.signInPoll && ++poll === 1 ? error('slow_down', 429) : undefined);
-  const pending = await f.account.startSignIn({ apiUrl: origin, pairing: true });
+  const pending = await f.account.startSignIn({ apiUrl: origin });
   vi.useFakeTimers(); const waiting = pending.wait();
   await f.tick(1_000); expect(poll).toBe(1);
   await f.tick(5_999); expect(poll).toBe(1);
@@ -155,11 +172,11 @@ it('adds five seconds for slow_down on HTTP 429 without Retry-After', async () =
 it.each([['access_denied', 'denied'], ['expired_token', 'expired'], ['unsupported_schema', 'update_required']] as const)(
   'maps a %s poll error without exposing server text', async (code, kind) => {
     const f = await fixture(); f.handle(url => url.pathname === CLIENT_API_PATHS.signInPoll ? error(code) : undefined);
-    const pending = await f.account.startSignIn({ apiUrl: origin, pairing: true });
+    const pending = await f.account.startSignIn({ apiUrl: origin });
     vi.useFakeTimers(); const result = pending.wait().catch(value => value);
     await f.tick(1_000); const failure = await result;
     expect(failure).toBeInstanceOf(FelanAccountError); expect(failure.kind).toBe(kind);
-    for (const secret of [accessToken, refreshToken, pairingGrant, deviceCode]) expect(String(failure)).not.toContain(secret);
+    for (const secret of [accessToken, refreshToken, credential, deviceCode]) expect(String(failure)).not.toContain(secret);
     expect(await f.account.current()).toBeUndefined();
   },
 );
@@ -167,7 +184,7 @@ it.each([['access_denied', 'denied'], ['expired_token', 'expired'], ['unsupporte
 it('expires locally without polling past expiresAt', async () => {
   const f = await fixture(); f.start.expiresAt = f.clock.value + 1_500;
   f.handle(url => url.pathname === CLIENT_API_PATHS.signInPoll ? error('authorization_pending') : undefined);
-  const pending = await f.account.startSignIn({ apiUrl: origin, pairing: true });
+  const pending = await f.account.startSignIn({ apiUrl: origin });
   vi.useFakeTimers(); const result = pending.wait().catch(value => value);
   await f.tick(1_000); await f.tick(500);
   expect(await result).toMatchObject({ kind: 'expired' }); expect(f.calls(CLIENT_API_PATHS.signInPoll)).toHaveLength(1);
@@ -175,11 +192,18 @@ it('expires locally without polling past expiresAt', async () => {
 
 it.each([404, 405, 501, 426])('maps sign-in start HTTP %i even without a JSON error', async status => {
   const f = await fixture(); f.handle(() => new Response('unimplemented', { status }));
-  await expect(f.account.startSignIn({ apiUrl: origin, pairing: false })).rejects.toMatchObject({ kind: status === 426 ? 'update_required' : 'unsupported' });
+  await expect(f.account.startSignIn({ apiUrl: origin })).rejects.toMatchObject({ kind: status === 426 ? 'update_required' : 'unsupported' });
+});
+
+it.each([404, 405, 501, 426])('maps sign-in poll HTTP %i even without a JSON error', async status => {
+  const f = await fixture(); f.handle(url => url.pathname === CLIENT_API_PATHS.signInPoll ? new Response('unimplemented', { status }) : undefined);
+  const pending = await f.account.startSignIn({ apiUrl: origin });
+  vi.useFakeTimers(); const result = pending.wait().catch(value => value); await f.tick(1_000);
+  expect(await result).toMatchObject({ kind: status === 426 ? 'update_required' : 'unsupported' });
 });
 
 it('cancels a pending delay before polling', async () => {
-  const f = await fixture(); const pending = await f.account.startSignIn({ apiUrl: origin, pairing: true });
+  const f = await fixture(); const pending = await f.account.startSignIn({ apiUrl: origin });
   vi.useFakeTimers(); const result = pending.wait().catch(value => value); pending.cancel();
   expect(await result).toMatchObject({ kind: 'cancelled' });
   await f.tick(10_000); expect(f.calls(CLIENT_API_PATHS.signInPoll)).toHaveLength(0);
@@ -188,14 +212,14 @@ it('cancels a pending delay before polling', async () => {
 it('cancels an in-flight poll even when fetch ignores its abort signal', async () => {
   const f = await fixture();
   f.handle(url => url.pathname === CLIENT_API_PATHS.signInPoll ? new Promise<Response>(() => {}) : undefined);
-  const pending = await f.account.startSignIn({ apiUrl: origin, pairing: true });
+  const pending = await f.account.startSignIn({ apiUrl: origin });
   vi.useFakeTimers(); const result = pending.wait().catch(value => value);
   await f.tick(1_000); pending.cancel(); expect(await result).toMatchObject({ kind: 'cancelled' });
   expect(await f.account.current()).toBeUndefined();
 });
 
 it('does not commit a sign-in cancelled while the temporary file is being written', async () => {
-  const f = await fixture(); const pending = await f.account.startSignIn({ apiUrl: origin, pairing: true });
+  const f = await fixture(); const pending = await f.account.startSignIn({ apiUrl: origin });
   let entered!: () => void; const writing = new Promise<void>(resolve => { entered = resolve; });
   let release!: () => void; const released = new Promise<void>(resolve => { release = resolve; });
   const { open: originalOpen } = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
@@ -296,22 +320,11 @@ it('ends session pagination when the cursor is absent', async () => {
   expect(pages).toEqual([[session]]); expect(f.calls(CLIENT_API_PATHS.sessions)).toHaveLength(1);
 });
 
-it('lists and revokes devices and approves pairing with Bearer authentication', async () => {
+it('lists and revokes devices with Bearer authentication', async () => {
   const f = await fixture({ seed: true }); expect(await f.account.devices()).toMatchObject([{ id: deviceId, current: true }]);
   await f.account.revokeDevice(deviceId);
   expect(f.calls(`${CLIENT_API_PATHS.devices}/${deviceId}`)[0]![1]).toMatchObject({ method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } });
-  expect(await f.account.approvePairing({ userCode: 'BCDF-GHJK', grant: pairingGrant })).toEqual({ teamId });
-  const approval = f.calls(CLIENT_API_PATHS.pairingApprove)[0]![1];
-  expect(body(approval)).toEqual({ userCode: 'BCDF-GHJK', grant: pairingGrant });
-  expect(approval?.headers).toMatchObject({ Authorization: `Bearer ${accessToken}` });
   await expect(f.account.revokeDevice('../other')).rejects.toMatchObject({ kind: 'unavailable' });
-});
-
-it.each(['invalid_grant', 'not_found', 'expired_token', 'rate_limited'])( 'maps pairing approval error %s without exposing the grant', async code => {
-  const f = await fixture({ seed: true }); f.handle(url => url.pathname === CLIENT_API_PATHS.pairingApprove ? error(code) : undefined);
-  const failure = await f.account.approvePairing({ userCode: 'BCDF-GHJK', grant: pairingGrant }).catch(value => value);
-  expect(failure.kind).toBe(code === 'expired_token' ? 'expired' : code === 'rate_limited' ? 'rate_limited' : 'denied');
-  expect(String(failure)).not.toContain(pairingGrant);
 });
 
 it.each([false, true])('signs out locally, keeps the device id and never refreshes (network fails: %s)', async fails => {
@@ -321,7 +334,7 @@ it.each([false, true])('signs out locally, keeps the device id and never refresh
   expect(body(f.calls(CLIENT_API_PATHS.signOut)[0]![1])).toEqual({ refreshToken });
   expect(await f.read()).toEqual({ version: 1, device: { id: deviceId } });
   expect(await f.account.current()).toBeUndefined();
-  f.handle(() => undefined); await f.account.startSignIn({ apiUrl: origin, pairing: false });
+  f.handle(() => undefined); await f.account.startSignIn({ apiUrl: origin });
   expect(body(f.calls(CLIENT_API_PATHS.signInStart)[0]![1]).device.id).toBe(deviceId);
 });
 
@@ -334,11 +347,11 @@ it('bounds sign-out even when fetch never settles and removes the tokens', async
   expect(await f.read()).toEqual({ version: 1, device: { id: deviceId } });
 });
 
-it.each(['{broken', JSON.stringify({ version: 2, device: { id: deviceId } }), JSON.stringify({ version: 1, device: { id: deviceId }, pairing: pairingGrant })])(
+it.each(['{broken', JSON.stringify({ version: 2, device: { id: deviceId } }), JSON.stringify({ version: 1, device: { id: deviceId }, machine: credential })])(
   'treats a corrupt or unsupported file as signed out and replaces it on the next sign-in', async contents => {
     const f = await fixture({ seed: true }); await writeFile(f.path, contents);
     expect(await f.account.current()).toBeUndefined(); expect(f.fetcher).not.toHaveBeenCalled();
-    const pending = await f.account.startSignIn({ apiUrl: origin, pairing: true });
+    const pending = await f.account.startSignIn({ apiUrl: origin });
     vi.useFakeTimers(); const waiting = pending.wait(); await f.tick(1_000); await waiting;
     expect(await f.account.current()).toEqual({ apiUrl: origin, user });
     expect((await f.read()).version).toBe(1);
@@ -361,7 +374,7 @@ it.each(['top', 'device', 'signIn', 'user', 'origin'])('strictly validates the s
 it.each(['https://name:secret@example.test', 'https://example.test/path', 'https://example.test?token=secret', 'https://example.test#secret',
   'file:///tmp/private', 'https://example.test\\@other.test', ' https://example.test', 'https://fln_pat_secret.test'])(
   'rejects a non-origin or unsafe API URL %s without exposing it', async apiUrl => {
-    const f = await fixture(); const failure = await f.account.startSignIn({ apiUrl, pairing: false }).catch(value => value);
+    const f = await fixture(); const failure = await f.account.startSignIn({ apiUrl }).catch(value => value);
     expect(failure).toBeInstanceOf(FelanAccountError); expect(String(failure)).not.toContain('secret'); expect(f.fetcher).not.toHaveBeenCalled();
   },
 );
@@ -373,20 +386,20 @@ it('uses JSON, forbids redirects, bounds response-body reads and hides transport
   vi.useFakeTimers(); const result = f.account.devices().catch(value => value); await sending;
   await f.tick(250); expect(await result).toMatchObject({ kind: 'unavailable' });
   expect(f.fetcher.mock.calls[0]![1]).toMatchObject({ redirect: 'error', headers: { Accept: 'application/json' }, signal: expect.any(AbortSignal) });
-  f.handle(() => { throw new Error(`${accessToken} ${refreshToken} ${pairingGrant}`); });
+  f.handle(() => { throw new Error(`${accessToken} ${refreshToken} ${credential}`); });
   const failure = await f.account.devices().catch(value => value);
-  for (const secret of [accessToken, refreshToken, pairingGrant]) expect(String(failure)).not.toContain(secret);
+  for (const secret of [accessToken, refreshToken, credential]) expect(String(failure)).not.toContain(secret);
 });
 
 it('rejects malformed success payloads without exposing secrets or replacing a valid sign-in', async () => {
   const f = await fixture({ seed: true }); f.handle(() => reply({ secret: accessToken, message: refreshToken }));
   await expect(f.account.devices()).rejects.toMatchObject({ kind: 'unavailable' });
-  await expect(f.account.startSignIn({ apiUrl: origin, pairing: false })).rejects.toMatchObject({ kind: 'unavailable' });
+  await expect(f.account.startSignIn({ apiUrl: origin })).rejects.toMatchObject({ kind: 'unavailable' });
   expect(await f.read()).toEqual(f.stored);
 });
 
 it('does not store a grant issued for another device', async () => {
-  const f = await fixture(); const pending = await f.account.startSignIn({ apiUrl: origin, pairing: true }); f.grant.device.id = hostId;
+  const f = await fixture(); const pending = await f.account.startSignIn({ apiUrl: origin }); f.grant.device.id = hostId;
   vi.useFakeTimers(); const result = pending.wait().catch(value => value); await f.tick(1_000);
   expect(await result).toMatchObject({ kind: 'unavailable' }); expect(await f.account.current()).toBeUndefined();
 });

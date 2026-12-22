@@ -1,16 +1,16 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ScrollView, TuiAltScreen, stripTerminalSequences, type ProgramStatus, type Terminal } from '@earendil-works/pi-tui';
 import { identityFor } from '../../daemon/src/daemon/target.js';
-import type { Interaction, Operation, SetupJob } from '@felan-ai/session-protocol';
+import { CLIENT_API_PATHS, type ClientSignInStartRequest, type Interaction, type Operation, type RemoteStatus, type SetupJob } from '@felan-ai/session-protocol';
 import { SessionClient } from '../src/client/client.js';
 import { TuiSessionController } from '../src/tui/controller.js';
 import type { TuiPreferencesUpdate } from '../src/tui/preferences-schema.js';
 import { runDaemonTerminal } from '../src/tui/run.js';
 import { TERMINAL_INTERACTION_KINDS } from '../src/tui/interactions.js';
-import { FakeTransport, snapshot } from './client-fixtures.js';
+import { FakeTransport, remoteRegistration, snapshot } from './client-fixtures.js';
 import { checkForFelanUpdate, detectFelanInstallation, felanUpdateCommand } from '../src/update.js';
 import { AgentRailEditor } from '../src/subagents/agent-navigator.js';
 
@@ -23,9 +23,17 @@ beforeEach(() => {
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); vi.restoreAllMocks(); });
+const deviceCode = 'd'.repeat(43);
+const userCode = 'BCDF-GHJK';
+const credential = 'fln_pat_fixture_startup_machine';
+const hostId = '12345678-1234-1234-1234-123456789abc';
+const machine = { credential, host: { id: hostId, teamId: '22345678-1234-1234-1234-123456789abc' } };
+const user = { id: '32345678-1234-1234-1234-123456789abc', email: 'fixture@example.com' };
+const remoteStatus: RemoteStatus = { configured: false, share: 'on-request', state: 'off', apiUrl: 'https://app.felan.ai',
+  registration: remoteRegistration, projects: [], pending: 0, sessions: 0 };
 const question: Interaction = { id: 'model-question', scope: { kind: 'host' }, createdAt: 1, state: 'waiting', request: { kind: 'input', title: 'Model question must wait' } };
 
-async function fixture(options: { provider?: boolean; statusAvailable?: boolean; createError?: boolean; askBeforeAttach?: boolean; dependencies?: boolean; blocked?: boolean; loginFailure?: boolean; catalogGate?: Promise<void>; preferences?: TuiPreferencesUpdate; incompatibleWork?: number; compositionMismatch?: boolean; buildMismatch?: 'version' | 'composition'; remote?: boolean; pairing?: boolean; remoteNeed?: string } = {}) {
+async function fixture(options: { provider?: boolean; statusAvailable?: boolean; createError?: boolean; askBeforeAttach?: boolean; dependencies?: boolean; blocked?: boolean; loginFailure?: boolean; catalogGate?: Promise<void>; preferences?: TuiPreferencesUpdate; incompatibleWork?: number; compositionMismatch?: boolean; buildMismatch?: 'version' | 'composition'; remote?: boolean; remoteNeed?: string } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'tui-startup-')); const fake = new FakeTransport();
   await mkdir(join(directory, 'tui'));
   await writeFile(join(directory, 'tui/settings.json'), JSON.stringify({ showImages: false, ...options.preferences }));
@@ -43,6 +51,22 @@ async function fixture(options: { provider?: boolean; statusAvailable?: boolean;
   const terminal = new TestTerminal(); const tui = new TuiAltScreen(terminal); const abort = new AbortController();
   let loggedIn = options.provider ?? false; let cancelled = false;
   const openBrowser = vi.fn(async (_url: string) => undefined);
+  let signIn: ClientSignInStartRequest | undefined;
+  const approved = Promise.withResolvers<void>();
+  const fetcher = options.remote && vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = new URL(String(input));
+    const expiresAt = Date.now() + 120_000;
+    if (url.pathname === CLIENT_API_PATHS.signInStart) {
+      signIn = JSON.parse(String(init?.body)) as ClientSignInStartRequest;
+      return Response.json({ deviceCode, userCode, verificationUri: `${url.origin}/connect`,
+        verificationUriComplete: `${url.origin}/connect?code=${userCode}`, interval: 1, expiresAt });
+    }
+    if (url.pathname === CLIENT_API_PATHS.signInPoll && signIn) {
+      await approved.promise;
+      return Response.json({ device: { id: signIn.device.id }, user, machine, accessToken: 'fixture-access-token', refreshToken: 'fixture-refresh-token', expiresAt });
+    }
+    return new Response(null, { status: 404 });
+  });
   const waiting: SetupJob = { id: 'login-job', kind: 'login', state: 'waiting', message: 'Waiting for credentials',
     prompt: { id: 'key', kind: 'input', message: 'Secret API key', secret: true } };
   fake.onSend = (request, connection) => {
@@ -76,20 +100,19 @@ async function fixture(options: { provider?: boolean; statusAvailable?: boolean;
       case 'host.setup.read': fake.reply(request, cancelled ? { id: 'login-job', kind: 'login', state: 'cancelled', message: 'Cancelled' } : loggedIn ? { id: 'login-job', kind: 'login', state: 'completed', message: 'Done' } : waiting, connection); break;
       case 'host.setup.answer': loggedIn = true; fake.reply(request, {}, connection); break;
       case 'prompt': fake.reply(request, { runId: 'run' }, connection); break;
+      case 'remote.status': fake.reply(request, remoteStatus, connection); break;
       case 'remote.configure': {
-        const action = (request.params as { action?: string }).action;
-        const pairingStatus = { configured: false, share: 'on-request', state: 'connecting', apiUrl: 'https://app.felan.ai', projects: [], pending: 0, sessions: 0,
-          pairing: { userCode: 'BCDF-GHJK', verificationUri: 'https://app.felan.ai/pair', verificationUriComplete: 'https://app.felan.ai/pair?code=BCDF-GHJK', expiresAt: Date.now() + 600_000 } };
-        const connected = { configured: true, share: 'on-request', state: 'connected', apiUrl: 'https://app.felan.ai', projects: [], pending: 0, sessions: 0 };
-        fake.reply(request, options.pairing && action === 'login' ? pairingStatus : action === 'logout' ? { ...connected, configured: false, state: 'off' } : connected, connection);
+        if (request.params.action === 'login') fake.reply(request, { ...remoteStatus, configured: true, state: 'connecting',
+          share: 'all', apiUrl: request.params.apiUrl, host: { id: hostId } }, connection);
+        else fake.reply(request, remoteStatus, connection);
         break;
       }
       default: fake.reply(request, {}, connection);
     }
   };
   let running: Promise<void> | undefined;
-  cleanups.push(async () => { abort.abort(); if (running) await running.catch(() => {}); await controller.dispose(); await rm(directory, { recursive: true, force: true }); });
-  return { client, controller, terminal, tui, fake, abort,
+  cleanups.push(async () => { abort.abort(); if (running) await running.catch(() => {}); approved.resolve(); await controller.dispose(); await rm(directory, { recursive: true, force: true }); });
+  return { client, controller, terminal, tui, fake, abort, directory, fetcher, openBrowser, approveSignIn: approved.resolve,
     replaceDaemon(version: string) { daemonVersion = version; identity = identityFor(client.target, version); fake.lose(); },
     start(extra: Partial<Parameters<typeof runDaemonTerminal>[1]> = {}) {
       running = runDaemonTerminal(controller, { cwd: directory, clientConfigDir: directory, terminal, createTui: () => tui, signal: abort.signal, openBrowser, ...extra });
@@ -311,20 +334,33 @@ it('keeps remote warnings alongside provider setup when startup is deferred', as
   expect(f.fake.requests.some(request => request.op === 'sessions.create')).toBe(false);
 });
 
-it('starts browser pairing without a token prompt and keeps the device code out of history and retained client state', async () => {
+it('signs in and shares through one approval without retaining the machine credential in the client', async () => {
   const history = vi.spyOn(AgentRailEditor.prototype, 'addToHistory');
-  const f = await fixture({ provider: true, remote: true, pairing: true }); f.start();
+  const apiUrl = 'https://custom.felan.test';
+  const f = await fixture({ provider: true, remote: true }); f.start();
   await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
-  f.terminal.input('/remote login --pair-only'); f.terminal.input('\r');
-  await vi.waitFor(() => expect(f.text()).toContain('BCDF-GHJK'));
-  expect(f.text()).not.toContain('personal access token');
-  expect(f.fake.requests.filter(request => request.op === 'remote.configure')).toMatchObject([{ params: { action: 'login' } }]);
-  f.terminal.input('\x1b');
-  await vi.waitFor(() => expect(f.controller.notice).toMatch(/^Felan login cancelled/u));
-  expect(f.fake.requests.filter(request => request.op === 'remote.configure').at(-1)).toMatchObject({ params: { action: 'cancel_pairing' } });
-  expect(JSON.stringify(history.mock.calls)).not.toContain('BCDF-GHJK');
-  expect(JSON.stringify([...(Reflect.get(f.client, 'records') as Map<string, unknown>).values()])).not.toContain('device-code');
-  expect(f.text()).not.toContain('BCDF-GHJK');
+  f.terminal.input(`/remote login ${apiUrl}/`); f.terminal.input('\r');
+  await vi.waitFor(() => expect(f.text()).toContain('Also share this machine'));
+  f.terminal.input('\r');
+  await vi.waitFor(() => expect(f.text()).toContain(userCode));
+  expect(f.openBrowser).toHaveBeenCalledExactlyOnceWith(`${apiUrl}/connect?code=${userCode}`);
+  f.approveSignIn();
+  await vi.waitFor(() => expect(f.controller.notice).toContain('Signed in as fixture@example.com · this machine is paired'), { timeout: 5_000 });
+  expect(f.fetcher).toHaveBeenCalledTimes(2);
+  expect(f.fetcher).toHaveBeenNthCalledWith(1, `${apiUrl}${CLIENT_API_PATHS.signInStart}`, expect.objectContaining({ body: expect.any(String) }));
+  expect(JSON.parse(String(f.fetcher!.mock.calls[0]?.[1]?.body))).toMatchObject({ machine: remoteRegistration });
+  expect(f.fetcher).toHaveBeenNthCalledWith(2, `${apiUrl}${CLIENT_API_PATHS.signInPoll}`, expect.objectContaining({ body: JSON.stringify({ deviceCode }) }));
+  expect(f.fake.requests.filter(request => request.op === 'remote.configure')).toMatchObject([{ params: { action: 'login', apiUrl, credential } }]);
+  const stored = await readFile(join(f.directory, 'sign-in.json'), 'utf8');
+  expect(JSON.parse(stored).signIn).toMatchObject({ apiUrl, user });
+  expect(history.mock.calls).toContainEqual(['/remote login']);
+  const historyText = JSON.stringify(history.mock.calls);
+  expect(historyText).not.toContain(apiUrl); expect(historyText).not.toContain(userCode);
+  for (const text of [stored, historyText, JSON.stringify(f.controller.notes), f.text(),
+    JSON.stringify([...(Reflect.get(f.client, 'records') as Map<string, unknown>).values()])]) {
+    expect(text).not.toContain(credential); expect(text).not.toContain(deviceCode);
+  }
+  expect(f.text()).not.toContain(userCode);
 });
 
 it('does not retain a mistakenly pasted inline PAT in prompt history', async () => {
@@ -338,14 +374,17 @@ it('does not retain a mistakenly pasted inline PAT in prompt history', async () 
   expect(JSON.stringify(f.controller.notes)).not.toContain(token); expect(f.text()).not.toContain(token);
 });
 
-it('shows arriving model questions while remote pairing waits for approval', async () => {
-  const f = await fixture({ provider: true, remote: true, pairing: true }); f.start();
+it('shows arriving model questions while remote sign-in waits for approval', async () => {
+  const f = await fixture({ provider: true, remote: true }); f.start();
   await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
-  f.terminal.input('/remote login --pair-only'); f.terminal.input('\r');
-  await vi.waitFor(() => expect(f.text()).toContain('BCDF-GHJK'));
+  f.terminal.input('/remote login'); f.terminal.input('\r');
+  await vi.waitFor(() => expect(f.text()).toContain('Also share this machine'));
+  f.terminal.input('\r');
+  await vi.waitFor(() => expect(f.text()).toContain(userCode));
   f.fake.frame({ v: 1, interaction: question });
   await vi.waitFor(() => expect(f.text()).toContain('Model question must wait'));
-  expect(f.text()).toContain('Cancel pairing');
+  expect(f.text()).toContain('Cancel sign-in');
+  expect(f.fake.requests.some(request => request.op === 'remote.configure')).toBe(false);
 });
 
 class TestTerminal implements Terminal {

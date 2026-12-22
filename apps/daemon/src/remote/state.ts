@@ -54,9 +54,12 @@ export class RemoteStore {
     if (!loaded) storage(() => database.transaction(() => database.putRecord('settings', 'settings', JSON.stringify({ version: 1, settings: this.settingsValue }))));
   }
   settings(): RemoteSettings { storage(() => this.database.assertCurrent()); return structuredClone(this.settingsValue); }
-  configure(patch: Partial<Omit<RemoteSettings, 'installId'>>): RemoteSettings {
-    const parsed = parseSchema(settingsPatch, patch);
-    const next = this.validateSettings({ ...this.settings(), ...parsed });
+  configure(patch: Partial<Omit<RemoteSettings, 'installId' | 'apiUrl'>> & { apiUrl?: string | undefined }): RemoteSettings {
+    const { apiUrl, ...rest } = patch;
+    const parsed = parseSchema(settingsPatch, apiUrl === undefined ? rest : patch);
+    const settings = { ...this.settings(), ...parsed };
+    if (Object.hasOwn(patch, 'apiUrl') && apiUrl === undefined) delete settings.apiUrl;
+    const next = this.validateSettings(settings);
     if (parsed.projects) next.projects = next.projects.map(project => ({ ...project, path: canonicalProjectPath(project.path) }));
     this.validateSettings(next);
     storage(() => this.database.transaction(() => this.database.putRecord('settings', 'settings', JSON.stringify({ version: 1, settings: next }))));

@@ -339,19 +339,19 @@ interactive (PTY) ones, as quitting Felan Code did before the daemon.
 
 Run `/remote login` in the TUI to sign in to Felan in your browser. Sign-in lets
 you list shared sessions from your other machines and your teams' cloud agents.
-Pairing is separate. It lets this machine publish its sessions to Felan.
+Sharing this machine lets its sessions appear on your other devices.
 
-If the machine is not paired, `/remote login` asks one question: "Also share
-this machine's sessions with your other devices?" Yes is selected by default.
-Choose No to sign in without sharing. With Yes, approve both sign-in and pairing
-on the same browser page. Choose a team if prompted. If automatic pairing fails,
-the TUI can ask you to approve the machine separately in your browser. If the
-machine is already paired, `/remote login` does not pair it again.
+If the machine is not paired, `/remote login` asks: "Also share this machine's
+sessions with your other devices?" Yes is selected by default. Choose No to sign
+in without sharing. With Yes, choose a team and approve once in your browser.
+You can uncheck sharing there and still sign in. If the machine is already
+paired, `/remote login` does not pair it again unless Felan has stopped
+accepting the machine's credential. In that case, choose to share it again.
 
-Use `/remote login --pair-only` to pair without signing in or to pair again.
-The TUI shows the pairing code and link. If the server does not support client
-sign-in yet, `/remote login` tells you and falls back to browser pairing only
-if you chose to share.
+To share a machine where nobody works, sign in, choose to share it, then run
+`/remote logout` and choose **Keep sharing this machine**. For a headless team
+host, [configure sharing in `host.json` and supply a team API key through the
+credential-storage provider](../shared-session-daemon/remote-connector.md#headless-team-hosts).
 
 A newly paired machine shares every session by default unless `host.json`
 sets a different policy. Only sessions already loaded in the daemon start

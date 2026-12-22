@@ -59,7 +59,7 @@ export class DaemonTuiScreen {
     dependencies?(): Promise<boolean>;
     ui?(): Promise<boolean>;
     voice?: TerminalVoice;
-    account?: FelanAccount;
+    account: FelanAccount;
     hasRenderer?(element: Presentation): boolean;
     agents?(id?: string): Promise<void>;
     settings?: () => AgentViewTranscript['settings'];

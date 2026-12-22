@@ -1,11 +1,11 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
-  LIMITS, OriginSchema, PUBLICATION_LIMITS, PUBLISHED_TASK_TEXT_BYTES, PUBLISHED_TOOL_OUTPUT_CHARACTERS, ProtocolValidationError, PublishedTaskDetailSchema, REMOTE_FEATURES, RemoteCommandRowSchema, RemoteOperationSchema, parseClientEnvelope, parseHostPairingError, parseHostPairingPollRequest, parseHostPairingPollResponse, parseHostPairingStartRequest, parseHostPairingStartResponse,
-  parseHostRegistration, parseHostTokenClaims, parseHostTokenResponse, parseOperationResult, parsePublishedEvent,
+  LIMITS, OriginSchema, PUBLICATION_LIMITS, PUBLISHED_TASK_TEXT_BYTES, PUBLISHED_TOOL_OUTPUT_CHARACTERS, ProtocolValidationError, PublishedTaskDetailSchema, REMOTE_FEATURES, RemoteCommandRowSchema, RemoteOperationSchema, parseClientEnvelope,
+  parseHostRegistration, parseHostTokenClaims, parseHostTokenRequest, parseHostTokenResponse, parseOperationResult, parsePublishedEvent,
   parsePublishedSession, parsePublishedTaskDetails, parseRealtimeNotification, parseRemoteCommand, parseRemoteCommandOutcome, parseSchema, parseServerEnvelope, utf8Bytes,
   type HostTokenClaims, type HostTokenResponse, type OperationParams, type PublishedTaskDetail, type PublishedTaskDetails, type RemoteCommand, type RemoteCommandRow,
 } from '../src/index.js';
-import { commandParams, tool } from './fixtures.js';
+import { commandParams, remoteStatus, tool } from './fixtures.js';
 
 const session = '0199e6a4-8c1a-7c3e-9b1d-2f4a5b6c7d8e';
 const host = '5b1f7c2e-3d4a-4b5c-8d6e-7f8091a2b3c4';
@@ -307,6 +307,13 @@ describe('realtime and tokens', () => {
     expect(parseRealtimeNotification({ event: 'events', payload: { seq: 3 } })).toEqual({ event: 'events', payload: { seq: 3 } });
     expect(() => parseRealtimeNotification({ event: 'text', payload: {} })).toThrow();
   });
+  it('validates the host registration used in a token request', () => {
+    const request = remoteStatus.registration;
+    expect(parseHostTokenRequest(request)).toEqual(request);
+    expect(parseHostTokenRequest({ ...request, futureField: true })).toEqual(request);
+    expect(() => parseHostTokenRequest({ ...request, installId: 'not-a-uuid' })).toThrow();
+    expect(() => parseHostTokenRequest({ ...request, protocol: 2 })).toThrow();
+  });
   it('requires host token subjects and at most 15 minutes of lifetime with or without a user', () => {
     for (const felan of [{ kind: 'host' as const, host_id: host, team_id: host, user_id: session }, { kind: 'host' as const, host_id: host, team_id: host }]) {
       const claims: HostTokenClaims = { iss: 'https://felan.ai', aud: 'authenticated', role: 'authenticated', sub: host, iat: 100, exp: 1000, felan };
@@ -325,42 +332,5 @@ describe('realtime and tokens', () => {
       expect(() => parseHostTokenResponse({ ...response, refreshAt: 11 })).toThrow(/refresh/);
       expect(() => parseHostTokenResponse({ ...response, host: { ...response.host, userId: null } })).toThrow();
     }
-  });
-});
-
-describe('browser pairing', () => {
-  const deviceCode = 'd'.repeat(43);
-  const start = { deviceCode, userCode: 'BCDF-GHJK', verificationUri: 'https://app.felan.ai/pair',
-    verificationUriComplete: 'https://app.felan.ai/pair?code=BCDF-GHJK', interval: 5, expiresAt: 1_000 };
-
-  it('starts with the same registration fields as the token exchange', () => {
-    const request = { installId: host, name: 'MacBook', daemonVersion: '0.4.0', protocol: 1, rowSchemaVersion: 1 };
-    expect(parseHostPairingStartRequest(request)).toEqual(request);
-    expect(() => parseHostPairingStartRequest({ ...request, installId: 'not-a-uuid' })).toThrow();
-    expect(() => parseHostPairingStartRequest({ ...request, protocol: 2 })).toThrow();
-  });
-  it('accepts a start response with readable user codes and same-origin verification URIs', () => {
-    expect(parseHostPairingStartResponse(start)).toEqual(start);
-    for (const fields of [
-      { userCode: 'ABCD-EFGH' }, { userCode: 'bcdf-ghjk' }, { userCode: 'BCDFGHJK' }, { deviceCode: 'short' }, { deviceCode: 'd'.repeat(42) + '.' },
-      { interval: 0 }, { interval: 61 }, { verificationUri: 'ftp://app.felan.ai/pair' },
-      { verificationUri: 'https://user:secret@app.felan.ai/pair' }, { verificationUriComplete: 'https://evil.example/pair?code=BCDF-GHJK' },
-    ]) expect(() => parseHostPairingStartResponse({ ...start, ...fields })).toThrow();
-  });
-  it('polls by device code and returns a credential bound to a personal host', () => {
-    expect(parseHostPairingPollRequest({ deviceCode })).toEqual({ deviceCode });
-    expect(() => parseHostPairingPollRequest({ deviceCode: '' })).toThrow();
-    const response = { credential: 'fln_pat_secret', host: { id: host, teamId: host, userId: host } };
-    expect(parseHostPairingPollResponse(response)).toEqual(response);
-    expect(() => parseHostPairingPollResponse({ ...response, host: { id: host, teamId: host } })).toThrow();
-    expect(() => parseHostPairingPollResponse({ ...response, credential: '' })).toThrow();
-  });
-  it('accepts only the bounded pairing error codes', () => {
-    for (const code of ['authorization_pending', 'slow_down', 'access_denied', 'expired_token', 'unsupported_schema', 'rate_limited']) {
-      expect(parseHostPairingError({ code, message: 'm' }).code).toBe(code);
-    }
-    expect(parseHostPairingError({ code: 'unsupported_schema', message: 'm', supported: { protocol: [1], rowSchemaVersion: [1] } }).supported)
-      .toEqual({ protocol: [1], rowSchemaVersion: [1] });
-    expect(() => parseHostPairingError({ code: 'invalid_pat', message: 'm' })).toThrow();
   });
 });

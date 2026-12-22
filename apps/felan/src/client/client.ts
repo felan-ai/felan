@@ -347,7 +347,8 @@ export class SessionClient {
     const previous = this.records.get(id);
     const envelope = parseClientEnvelope({ v: 1, id, op, params, ...(session === undefined ? {} : { session }) });
     const canonical = canonicalRequestPayload(envelope);
-    const payload = op === 'host.setup.answer' ? createHash('sha256').update(canonical).digest('hex') : canonical;
+    const sensitive = envelope.op === 'host.setup.answer' || envelope.op === 'remote.configure' && envelope.params.action === 'login';
+    const payload = sensitive ? createHash('sha256').update(canonical).digest('hex') : canonical;
     if (previous) {
       if (previous.payload !== payload) return Promise.resolve(failure(id, 'rejected', 'request_conflict', 'Request ID already names a different command') as ResponseFor<O>);
       return previous.promise as Promise<ResponseFor<O>>;
@@ -397,6 +398,8 @@ export class SessionClient {
       record.envelope = { ...record.envelope, params: { ...record.envelope.params, text: '' } };
       record.bytes = encodeFrame(record.envelope).byteLength;
     } else if (record.envelope.op === 'remote.configure' && record.envelope.params.action === 'login') {
+      record.envelope = { ...record.envelope, params: { ...record.envelope.params, credential: '' } };
+      record.bytes = encodeFrame(record.envelope).byteLength;
       response = JSON.parse(JSON.stringify(response, (_key, value: unknown) => typeof value === 'string'
         ? value.replace(/fln_pat_[A-Za-z0-9_-]+/gu, '[redacted]') : value)) as Response;
     }

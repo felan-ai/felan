@@ -1,7 +1,7 @@
 import { hostname } from 'node:os';
 import {
   PROTOCOL_VERSION, ROW_SCHEMA_VERSION, parseHostTokenRequest, parseHostTokenResponse, parseSchema,
-  HostTokenErrorSchema, type HostTokenError, type HostTokenResponse,
+  HostTokenErrorSchema, type HostTokenError, type HostTokenRequest, type HostTokenResponse,
 } from '@felan-ai/session-protocol';
 import { redact } from '../logger.js';
 import { retryDelay, schedule, systemClock, type RemoteClock, type RetryOptions, type TimerHandle } from './backoff.js';
@@ -44,7 +44,7 @@ export interface HostTokenSourceOptions extends RetryOptions {
 // alias for the host when the daemon runs in a local development container.
 export const PLAIN_HTTP_API_HOSTS: readonly string[] = ['localhost', '127.0.0.1', '[::1]', 'host.docker.internal'];
 
-export function endpoint(value: string): string {
+function endpoint(value: string): string {
   try {
     const url = new URL(value);
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error();
@@ -55,7 +55,7 @@ export function endpoint(value: string): string {
   }
 }
 
-export function hostName(value: string): string {
+function hostName(value: string): string {
   let result = '';
   let bytes = 0;
   for (const point of value) {
@@ -67,7 +67,12 @@ export function hostName(value: string): string {
   return result;
 }
 
-export function retryAfter(value: string | null, now: number, cap: number): number | undefined {
+export function hostTokenRegistration(options: Pick<HostTokenSourceOptions, 'installId' | 'name' | 'daemonVersion'>): HostTokenRequest {
+  return { installId: options.installId, name: hostName(options.name ?? hostname()), daemonVersion: options.daemonVersion,
+    protocol: PROTOCOL_VERSION, rowSchemaVersion: ROW_SCHEMA_VERSION };
+}
+
+function retryAfter(value: string | null, now: number, cap: number): number | undefined {
   if (!value) return undefined;
   const seconds = /^\d+(?:\.\d+)?$/u.test(value.trim()) ? Number(value) : NaN;
   const delay = Number.isFinite(seconds) ? seconds * 1_000 : Date.parse(value) - now;
@@ -170,10 +175,7 @@ export class HostTokenSource implements HostTokenProvider {
     try {
       let request;
       try {
-        request = parseHostTokenRequest({
-          installId: this.#options.installId, name: hostName(this.#options.name ?? hostname()),
-          daemonVersion: this.#options.daemonVersion, protocol: PROTOCOL_VERSION, rowSchemaVersion: ROW_SCHEMA_VERSION,
-        });
+        request = parseHostTokenRequest(hostTokenRegistration(this.#options));
       } catch { throw new HostTokenExchangeError('unavailable', 'Invalid host token request.'); }
       const response = await (this.#options.fetch ?? fetch)(`${this.#url}/api/v1/hosts/token`, {
         method: 'POST', headers: { Authorization: `Bearer ${this.#options.pat}`, 'Content-Type': 'application/json' },

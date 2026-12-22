@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { JsonLineDecoder, PUBLICATION_LIMITS, encodeFrame, parsePublishedEvent, parsePublishedSession, type HostRegistration, type PublishedEvent, type PublishedSession, type RemoteCommandOutcome, type TextStreamEvent } from '@felan-ai/session-protocol';
+import { JsonLineDecoder, PROTOCOL_VERSION, PUBLICATION_LIMITS, ROW_SCHEMA_VERSION, encodeFrame, parsePublishedEvent, parsePublishedSession, type HostRegistration, type PublishedEvent, type PublishedSession, type RemoteCommandOutcome, type TextStreamEvent } from '@felan-ai/session-protocol';
 import { join } from 'node:path';
 import type { Process } from '@felan-ai/session-protocol';
 import { RemoteConnector, type ConnectorPlatform, type ConnectorTokenSource, type RemoteConnectorOptions } from '../src/remote/connector.js';
 import type { LoadedSkill, ProjectionOutput } from '../src/daemon/projection.js';
 import { HostTokenExchangeError, type HostTokenInfo } from '../src/remote/token.js';
-import { HostPairingFailure } from '../src/remote/pairing.js';
 import { PlatformError, parsePlatformError, type ClaimedCommand } from '../src/remote/platform.js';
 import type { RemoteClock, TimerHandle } from '../src/remote/backoff.js';
 import { connectLocalIpc } from '../src/daemon/ipc.js';
@@ -14,7 +13,6 @@ import { SessionServer } from '../src/daemon/server.js';
 import { TestHostConfiguration } from './fixtures/host-services.js';
 import { serverFixture, startedSession, requestId, now } from './fixtures/server.js';
 import { offlineModel } from './fixtures/registry.js';
-import { FakePairing } from './fixtures/remote-pairing.js';
 import { RemoteStorageError } from '../src/remote/state.js';
 import { RemoteOutbox, RemoteOutboxCapacityError } from '../src/remote/outbox.js';
 import { OrderedAdmission } from '../src/daemon/admission.js';
@@ -25,6 +23,7 @@ const hostA = '019a0000-0000-7000-8000-000000000001';
 const hostB = '019a0000-0000-7000-8000-000000000002';
 const user = '019a0000-0000-7000-8000-000000000003';
 const pat = 'fln_pat_connector_fixture_secret';
+const apiUrl = 'https://api.example.test';
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { vi.restoreAllMocks(); for (const dispose of cleanups.splice(0).reverse()) await dispose(); });
 
@@ -84,7 +83,7 @@ function largeTasks() {
   return Array.from({ length: 200 }, (_, index) => ({ id: `T-${String(index).padStart(6, '0')}`, title: 'Task', status: 'pending' as const, blockedBy: [], notes: '記'.repeat(8000) }));
 }
 
-async function fixture(options: { configured?: boolean; credential?: string; token?: Token; pairing?: FakePairing; platform?: Platform; connector?: Partial<RemoteConnectorOptions>; wired?: boolean;
+async function fixture(options: { configured?: boolean; credential?: string; token?: Token; platform?: Platform; connector?: Partial<RemoteConnectorOptions>; wired?: boolean;
   session?: Pick<NonNullable<Parameters<typeof serverFixture>[0]>, 'skill' | 'extension'> } = {}) {
   const f = await serverFixture(options.session); const clock = new Clock();
   startedSession(f.root);
@@ -93,10 +92,10 @@ async function fixture(options: { configured?: boolean; credential?: string; tok
   const server = new SessionServer({ registry: f.registry, configuration, models: f.root.runtime.session.modelRuntime, version: 'test', setupNeeds: () => connector?.setupNeeds() ?? [] });
   let secret: string | undefined = options.configured === false ? undefined : options.credential ?? pat;
   const secrets = { read: vi.fn(async () => secret), write: vi.fn(async (_n: string, _k: string, value: string) => { secret = value; }), remove: vi.fn(async () => { secret = undefined; }) };
-  const token = options.token ?? new Token(); const platform = options.platform ?? new Platform(); const pairing = options.pairing ?? new FakePairing();
+  const token = options.token ?? new Token(); const platform = options.platform ?? new Platform();
   const connectorOptions: RemoteConnectorOptions = { database: f.store.database, registry: f.registry, server, secretStorage: secrets, owner: f.owner,
     clock, heartbeatMs: 100, requestTimeoutMs: 1000, shutdownTimeoutMs: 10,
-    tokenSource: () => token, pairingSource: () => pairing, connect: async source => { await source.token(); return platform; }, ...options.connector };
+    apiUrl, tokenSource: () => token, connect: async source => { await source.token(); return platform; }, ...options.connector };
   connector = new RemoteConnector(connectorOptions); if (options.wired !== false) server.setRemote(connector);
   cleanups.push(async () => { await connector.stop(); server.close(); await f.dispose(); });
   connector.start(); await clock.tick();
@@ -105,8 +104,11 @@ async function fixture(options: { configured?: boolean; credential?: string; tok
     f.root.runtime.session.setSessionName(title);
     return f.registry.projection(id).publish({ type: 'metadata.updated', title, state: 'open', residency: 'warm' }, { title });
   };
-  return { ...f, id, clock, server, token, platform, pairing, secrets, change,
-    async approve(credential?: string) { pairing.approve(credential); await clock.tick(); },
+  return { ...f, id, clock, server, token, platform, secrets, change,
+    async login(credential = pat) {
+      const status = await connector.configure({ action: 'login', apiUrl, credential });
+      await clock.tick(); return status;
+    },
     get connector() { return connector; },
     async restart(overrides: Partial<RemoteConnectorOptions> = {}) { await connector.stop(); Object.assign(connectorOptions, overrides); connector = new RemoteConnector(connectorOptions); server.setRemote(connector); connector.start(); await clock.tick(); await clock.tick(); },
   };
@@ -191,8 +193,8 @@ describe('RemoteConnector publication', () => {
     const f = await fixture({ configured: false }); f.connector.setShared(f.id, true); f.change(); await f.clock.tick();
     expect(f.token.token).not.toHaveBeenCalled(); expect(f.connector.outbox.pendingCount()).toBe(0);
     expect(f.connector.store.session(f.id)).toMatchObject({ shared: true, backfilled: false });
-    expect(await f.connector.configure({ action: 'login' })).toMatchObject({ configured: false, state: 'connecting' });
-    await f.approve(); expect(f.connector.status()).toMatchObject({ configured: true, state: 'connected' });
+    expect(await f.login()).toMatchObject({ configured: true });
+    expect(f.connector.status()).toMatchObject({ configured: true, state: 'connected' });
     expect(f.platform.publications.length).toBeGreaterThan(0);
   });
 
@@ -796,9 +798,9 @@ describe('RemoteConnector publication', () => {
     expect(f.connector.store.session(f.id)?.indexedHostId).toBe(hostA);
   });
 
-  it('keeps indexing session-scoped and clears it when re-pairing to another host', async () => {
+  it('keeps indexing session-scoped and clears it when logging in to another host', async () => {
     const f = await fixture(); f.connector.setShared(f.id, true); await f.clock.tick(0);
-    f.token.host = hostB; await f.connector.configure({ action: 'login' }); await f.approve('fln_pat_repaired'); await f.clock.tick(0);
+    f.token.host = hostB; await f.login('fln_pat_replacement'); await f.clock.tick(0);
     const emit = (f.registry as unknown as { publish(value: TextStreamEvent): void }).publish.bind(f.registry);
     const event: TextStreamEvent = { v: 1, session: f.id, stream: { id: 'old-host', message: 'm', kind: 'text', offset: 0 }, text: 'hello ' };
     emit(event); expect(f.platform.realtime.sendText).not.toHaveBeenCalled();
@@ -816,14 +818,14 @@ describe('RemoteConnector publication', () => {
     expect(f.platform.realtime.sendText).toHaveBeenLastCalledWith(expect.objectContaining({ session: other.sessionId }));
   });
 
-  it('ignores a successful old-host publish response that arrives after re-pairing', async () => {
+  it('ignores a successful old-host publish response that arrives after login to another host', async () => {
     const f = await fixture(); const publish = f.platform.publish.getMockImplementation()!; let release!: () => void;
     f.platform.publish.mockImplementationOnce(async (session, events) => {
       await new Promise<void>(resolve => { release = resolve; }); return publish(session, events);
     });
     const acknowledge = vi.spyOn(f.connector.outbox, 'acknowledge');
     f.connector.setShared(f.id, true); await f.clock.tick(0);
-    f.token.host = hostB; await f.connector.configure({ action: 'login' }); await f.approve('fln_pat_repaired'); await f.clock.tick(0);
+    f.token.host = hostB; await f.login('fln_pat_replacement'); await f.clock.tick(0);
     expect(f.connector.status().host?.id).toBe(hostB);
     const record = f.connector.store.session(f.id);
     expect(record).toMatchObject({ hostId: hostA, terminal: 'forbidden' });
@@ -930,9 +932,9 @@ describe('RemoteConnector publication', () => {
     expect(() => f.change()).not.toThrow(); await f.clock.tick(); expect(f.platform.publish).toHaveBeenCalledTimes(1);
   });
 
-  it('fences the old published copy when a new PAT pairs a different host', async () => {
+  it('fences the old published copy when a new credential belongs to a different host', async () => {
     const f = await fixture(); f.connector.setShared(f.id, true); await f.clock.tick();
-    f.token.host = hostB; await f.connector.configure({ action: 'login' }); await f.approve('fln_pat_repaired');
+    f.token.host = hostB; await f.login('fln_pat_replacement');
     expect(f.connector.status().host?.id).toBe(hostB); expect(f.connector.store.session(f.id)).toMatchObject({ terminal: 'forbidden', hostId: hostA });
     expect(f.connector.outbox.pendingCount()).toBe(0); f.change(); await f.clock.tick();
     expect(f.platform.publish).toHaveBeenCalledTimes(1);
@@ -972,7 +974,7 @@ describe('RemoteConnector publication', () => {
     await f.connector.configure({ action: 'logout' }); f.change('while logged out');
     expect(f.connector.store.session(f.id)?.stateRecorded).toBe(false);
     f.platform.publications.length = 0;
-    await f.connector.configure({ action: 'login' }); await f.approve(); await f.clock.tick();
+    await f.login(); await f.clock.tick();
     const titles = f.platform.publications.flatMap(row => row.events).filter(event => event.change.type === 'metadata.updated').map(event => event.change.title);
     expect(titles).toEqual(['while logged out']);
   });
@@ -1075,7 +1077,7 @@ describe('RemoteConnector connection and commands', () => {
     expect(f.registry.projection(f.id).presentations()).toContainEqual(expect.objectContaining({ id: 'remote-stopped', kind: 'notification', level: 'warning' }));
     if (reason === 'unsupported_schema') expect(f.connector.status().supported).toEqual({ protocol: [1], rowSchemaVersion: [2] });
     expect(JSON.stringify(f.connector.status())).not.toContain(pat); await f.clock.tick(10000); expect(f.connector.status().state).toBe('stopped');
-    token.failure = undefined; await f.connector.configure({ action: 'login' }); await f.approve();
+    token.failure = undefined; await f.login();
     expect(f.connector.status()).toMatchObject({ state: 'connected', pending: 0 });
   });
 
@@ -1150,15 +1152,19 @@ describe('RemoteConnector connection and commands', () => {
     expect(f.platform.close).toHaveBeenCalled();
   });
 
-  it('never stores credentials, device codes or host tokens in state files, errors or status', async () => {
+  it('does not expose the machine credential or host token in settings, errors or status', async () => {
     const f = await fixture({ configured: false }); f.secrets.write.mockRejectedValueOnce(new Error(pat));
-    await f.connector.configure({ action: 'login', apiUrl: 'https://app.example.test/base' }); await f.clock.tick();
-    expect(f.connector.status().apiUrl).toBe('https://app.example.test');
-    expect(JSON.stringify(f.connector.status())).not.toContain('device-code-secret');
-    await f.approve(pat);
-    expect(f.connector.status()).toMatchObject({ state: 'stopped', reason: 'unavailable', configured: false });
+    const params = { action: 'login', apiUrl: 'https://app.example.test/base', credential: pat } as const;
+    await expect(f.connector.configure(params)).rejects.toMatchObject({
+      code: 'unavailable', message: 'Remote credentials could not be saved. Run /remote login to retry.',
+    });
+    expect(f.connector.status()).toMatchObject({ apiUrl: 'https://app.example.test', state: 'off', configured: false });
+    await f.connector.configure(params); await f.clock.tick();
     const settings = f.store.database.record('settings', 'settings')!;
-    expect(settings).not.toContain(pat); expect(JSON.stringify(f.connector.status())).not.toContain(pat); expect(settings).not.toContain('host-token-not-for-status');
+    const status = JSON.stringify(f.connector.status());
+    for (const secret of [pat, 'host-token-not-for-status']) {
+      expect(settings).not.toContain(secret); expect(status).not.toContain(secret);
+    }
   });
 });
 
@@ -1188,8 +1194,17 @@ it('advertises remote operations only when wired, handles host ops without admis
   f.server.setRemote(f.connector); const client = await wire(f);
   expect(client.hello.result.operations).toEqual(expect.arrayContaining(['remote.status', 'remote.configure', 'session.remote']));
   expect(await client.request('remote.status')).toMatchObject({ outcome: 'accepted', result: { configured: false, state: 'off' } });
-  const response = await client.request('remote.configure', { action: 'login' });
-  expect(response.outcome).toBe('accepted'); expect(JSON.stringify(response)).not.toContain(pat);
+  const malformedCredential = 'invalid-wire-credential';
+  const invalid = await client.request('remote.configure', { action: 'login', apiUrl, credential: malformedCredential });
+  expect(invalid).toMatchObject({ outcome: 'rejected', error: { code: 'invalid_request' } });
+  expect(JSON.stringify(invalid)).not.toContain(malformedCredential);
+  expect(f.secrets.write).not.toHaveBeenCalled();
+  expect(f.store.request(invalid.re)).toBeUndefined();
+  const response = await client.request('remote.configure', { action: 'login', apiUrl, credential: pat });
+  expect(response).toMatchObject({ outcome: 'accepted', result: { configured: true, registration: { installId: f.connector.store.settings().installId } } });
+  expect(JSON.stringify(response)).not.toContain(pat);
+  expect(f.secrets.write).toHaveBeenCalledExactlyOnceWith('remote', 'pat', pat);
+  expect(f.store.request(response.re)).toBeUndefined();
   expect(f.store.snapshot().requests).toHaveLength(0);
   await client.request('attach', { expected: f.owner.identity }, f.id);
   const result = await client.request('session.remote', { shared: true }, f.id);
@@ -1503,7 +1518,7 @@ it('retains supported row schema versions from an RPC and clears stopped present
   expect(f.token.invalidate).not.toHaveBeenCalled();
   expect(f.registry.projection(f.id).presentations().some(item => item.id === 'remote-stopped')).toBe(true);
   f.token.failure = undefined;
-  await f.connector.configure({ action: 'login' }); await f.approve();
+  await f.login();
   expect(f.registry.projection(f.id).presentations().some(item => item.id === 'remote-stopped')).toBe(false);
   f.registry.projection(f.id).setPresentation({ id: 'remote-stopped', kind: 'notification', level: 'warning', text: 'Stale warning' });
   await f.clock.tick(100);
@@ -1721,107 +1736,66 @@ it('flushes the buffered outbox tail before stopping', async () => {
   expect(new RemoteOutbox(f.store.database).pending(f.id)).toEqual(entries);
 });
 
-describe('RemoteConnector browser pairing', () => {
-  it('shows the pairing code, approves into the stored credential and connects through the token source', async () => {
+describe('RemoteConnector credential login', () => {
+  it('advertises the host token registration before login and uses the same values to connect', async () => {
+    const token = new Token(); const tokenSource = vi.fn<NonNullable<RemoteConnectorOptions['tokenSource']>>(() => token);
+    const f = await fixture({ configured: false, connector: { name: `${'a'.repeat(127)}éz`, daemonVersion: 'test-version', tokenSource } });
+    const registration = { installId: f.connector.store.settings().installId, name: 'a'.repeat(127), daemonVersion: 'test-version',
+      protocol: PROTOCOL_VERSION, rowSchemaVersion: ROW_SCHEMA_VERSION };
+    expect(f.connector.status()).toMatchObject({ configured: false, registration });
+    expect(await f.login()).toMatchObject({ configured: true, registration });
+    expect(f.secrets.write).toHaveBeenCalledExactlyOnceWith('remote', 'pat', pat);
+    expect(tokenSource).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ pat, apiUrl, installId: registration.installId,
+      name: registration.name, daemonVersion: registration.daemonVersion }));
+    expect(f.connector.status()).toMatchObject({ configured: true, state: 'connected', host: { id: hostA }, registration });
+  });
+
+  it('keeps the existing connection until the replacement credential is saved', async () => {
+    const previousToken = new Token(); const nextToken = new Token(); const previousPlatform = new Platform(); const nextPlatform = new Platform();
+    const tokenSource = vi.fn<NonNullable<RemoteConnectorOptions['tokenSource']>>(() => nextToken).mockReturnValueOnce(previousToken);
+    const connect = vi.fn(async (source: ConnectorTokenSource) => { await source.token(); return source === previousToken ? previousPlatform : nextPlatform; });
+    const f = await fixture({ connector: { tokenSource, connect } });
+    const credential = 'fln_pat_replacement'; const nextUrl = 'https://new.example.test';
+    const write = f.secrets.write.getMockImplementation()!; let release!: () => void;
+    f.secrets.write.mockImplementationOnce(async (...args) => { await new Promise<void>(resolve => { release = resolve; }); await write(...args); });
+    const login = f.connector.configure({ action: 'login', apiUrl: nextUrl, credential }); await f.clock.tick();
+    expect(f.connector.store.settings().apiUrl).toBe(nextUrl);
+    expect(previousToken.stop).not.toHaveBeenCalled(); expect(previousPlatform.close).not.toHaveBeenCalled();
+    expect(connect).toHaveBeenCalledExactlyOnceWith(previousToken);
+    release(); await login; await f.clock.tick();
+    expect(previousToken.stop).toHaveBeenCalledOnce(); expect(previousPlatform.close).toHaveBeenCalledOnce();
+    expect(tokenSource).toHaveBeenLastCalledWith(expect.objectContaining({ pat: credential, apiUrl: nextUrl }));
+    expect(connect).toHaveBeenLastCalledWith(nextToken); expect(nextPlatform.register).toHaveBeenCalledOnce();
+    expect(f.connector.status()).toMatchObject({ configured: true, state: 'connected', apiUrl: nextUrl });
+  });
+
+  it('serializes competing login requests and connects with the last saved credential', async () => {
     const token = new Token(); const tokenSource = vi.fn(() => token);
-    const f = await fixture({ configured: false, token, connector: { tokenSource } });
-    expect(await f.connector.configure({ action: 'login', apiUrl: 'https://app.example.test' })).toMatchObject({
-      configured: false, state: 'connecting', pairing: { userCode: 'BCDF-GHJK', verificationUri: 'https://app.felan.ai/pair', verificationUriComplete: 'https://app.felan.ai/pair?code=BCDF-GHJK' },
-    });
-    expect(JSON.stringify(f.connector.status())).not.toContain('device-code-secret');
-    expect(f.secrets.write).not.toHaveBeenCalled(); expect(tokenSource).not.toHaveBeenCalled();
-    await f.approve('fln_pat_approved');
-    expect(f.secrets.write).toHaveBeenCalledWith('remote', 'pat', 'fln_pat_approved');
-    expect(tokenSource).toHaveBeenCalledWith(expect.objectContaining({ pat: 'fln_pat_approved' }));
+    const f = await fixture({ configured: false, connector: { tokenSource } });
+    const write = f.secrets.write.getMockImplementation()!; let release!: () => void;
+    f.secrets.write.mockImplementationOnce(async (...args) => { await new Promise<void>(resolve => { release = resolve; }); await write(...args); });
+    const first = f.connector.configure({ action: 'login', apiUrl, credential: pat });
+    const second = f.connector.configure({ action: 'login', apiUrl, credential: 'fln_pat_second' });
+    await f.clock.tick(); expect(f.secrets.write).toHaveBeenCalledExactlyOnceWith('remote', 'pat', pat);
+    release(); await Promise.all([first, second]); await f.clock.tick();
+    expect(f.secrets.write).toHaveBeenLastCalledWith('remote', 'pat', 'fln_pat_second');
+    expect(tokenSource).toHaveBeenLastCalledWith(expect.objectContaining({ pat: 'fln_pat_second' }));
     expect(f.connector.status()).toMatchObject({ configured: true, state: 'connected' });
-    expect(f.connector.status().pairing).toBeUndefined();
   });
 
-  it.each([
-    ['denied', 'pairing_denied', 'deny'],
-    ['expired', 'pairing_expired', 'expire'],
-  ] as const)('stops when pairing is %s and keeps the previously stored credential', async (_outcome, reason, outcome) => {
-    const f = await fixture();
-    await f.connector.configure({ action: 'login' });
-    f.pairing[outcome](); await f.clock.tick();
-    expect(f.connector.status()).toMatchObject({ configured: false, state: 'stopped', reason });
-    expect(f.connector.status().pairing).toBeUndefined();
-    expect(f.connector.setupNeeds()).toEqual([{ code: 'remote', message: expect.stringContaining('/remote login') }]);
-    expect(f.secrets.write).not.toHaveBeenCalled(); expect(f.secrets.remove).not.toHaveBeenCalled();
-  });
-
-  it('cancels an in-flight pairing on logout and ignores a late approval', async () => {
+  it('waits for a pending login before removing the credential on logout', async () => {
     const f = await fixture({ configured: false });
-    await f.connector.configure({ action: 'login' });
-    expect(await f.connector.configure({ action: 'logout' })).toMatchObject({ configured: false, state: 'off' });
-    expect(f.pairing.cancel).toHaveBeenCalled(); expect(f.connector.status().pairing).toBeUndefined();
-    await f.approve(); expect(f.secrets.write).not.toHaveBeenCalled(); expect(f.connector.status()).toMatchObject({ configured: false, state: 'off' });
+    const write = f.secrets.write.getMockImplementation()!; let release!: () => void;
+    f.secrets.write.mockImplementationOnce(async (...args) => { await new Promise<void>(resolve => { release = resolve; }); await write(...args); });
+    const login = f.connector.configure({ action: 'login', apiUrl, credential: pat });
+    const logout = f.connector.configure({ action: 'logout' }); await f.clock.tick();
+    expect(f.secrets.write).toHaveBeenCalledOnce(); expect(f.secrets.remove).not.toHaveBeenCalled();
+    release(); await login;
+    expect(await logout).toMatchObject({ configured: false, state: 'off' });
+    expect(f.secrets.remove).toHaveBeenCalledExactlyOnceWith('remote', 'pat'); expect(await f.secrets.read()).toBeUndefined();
   });
 
-  it('cancelling a re-login keeps the existing pairing and ignores a late approval', async () => {
-    const token = new Token(); const tokenSource = vi.fn(() => token);
-    const f = await fixture({ token, connector: { tokenSource } });
-    expect(f.connector.status()).toMatchObject({ configured: true, state: 'connected' });
-    await f.connector.configure({ action: 'login' });
-    expect(await f.connector.configure({ action: 'cancel_pairing' })).toMatchObject({ configured: true });
-    expect(f.pairing.cancel).toHaveBeenCalled(); expect(f.connector.status().pairing).toBeUndefined();
-    await f.clock.tick();
-    expect(f.connector.status()).toMatchObject({ configured: true, state: 'connected' });
-    expect(tokenSource).toHaveBeenLastCalledWith(expect.objectContaining({ pat }));
-    await f.approve('fln_pat_late');
-    expect(f.secrets.write).not.toHaveBeenCalled(); expect(f.secrets.remove).not.toHaveBeenCalled();
-  });
-
-  it('keeps a grant that arrived before cancel because the platform already rotated the credential', async () => {
-    const token = new Token(); const tokenSource = vi.fn(() => token);
-    const f = await fixture({ token, connector: { tokenSource } });
-    await f.connector.configure({ action: 'login' });
-    f.pairing.approve('fln_pat_rotated');
-    const status = await f.connector.configure({ action: 'cancel_pairing' });
-    expect(status).toMatchObject({ configured: true, message: expect.stringContaining('already approved') });
-    expect(f.secrets.write).toHaveBeenCalledExactlyOnceWith('remote', 'pat', 'fln_pat_rotated');
-    expect(tokenSource).toHaveBeenLastCalledWith(expect.objectContaining({ pat: 'fln_pat_rotated' }));
-    expect(f.pairing.cancel).not.toHaveBeenCalled();
-    await f.clock.tick();
-    expect(f.connector.status()).toMatchObject({ configured: true, state: 'connected' });
-    expect(f.connector.status().message).toBeUndefined();
-  });
-
-  it('cancelling a first pairing turns remote off, and cancelling without a pairing changes nothing', async () => {
-    const f = await fixture({ configured: false });
-    expect(await f.connector.configure({ action: 'cancel_pairing' })).toMatchObject({ configured: false, state: 'off' });
-    expect(f.pairing.cancel).not.toHaveBeenCalled();
-    await f.connector.configure({ action: 'login' });
-    expect(await f.connector.configure({ action: 'cancel_pairing' })).toMatchObject({ configured: false, state: 'off' });
-    expect(f.connector.status().pairing).toBeUndefined(); expect(f.secrets.remove).not.toHaveBeenCalled();
-  });
-
-  it('cancels an in-flight pairing when the connector stops', async () => {
-    const f = await fixture({ configured: false });
-    await f.connector.configure({ action: 'login' }); await f.connector.stop();
-    expect(f.pairing.cancel).toHaveBeenCalled();
-  });
-
-  it('cancels the previous pairing when a new login starts and ignores its approval', async () => {
-    const pairings: FakePairing[] = [];
-    const f = await fixture({ configured: false, connector: { pairingSource: () => { const pairing = new FakePairing(); pairings.push(pairing); return pairing; } } });
-    await f.connector.configure({ action: 'login' }); await f.connector.configure({ action: 'login' });
-    expect(pairings[0]!.cancel).toHaveBeenCalled(); expect(pairings[1]!.cancel).not.toHaveBeenCalled();
-    pairings[0]!.approve('fln_pat_stale'); await f.clock.tick();
-    expect(f.secrets.write).not.toHaveBeenCalled();
-    pairings[1]!.approve('fln_pat_current'); await f.clock.tick();
-    expect(f.secrets.write).toHaveBeenCalledWith('remote', 'pat', 'fln_pat_current');
-    expect(f.connector.status()).toMatchObject({ configured: true, state: 'connected' });
-  });
-
-  it('rejects login with a clear message when pairing cannot start on this daemon version', async () => {
-    const pairing = new FakePairing(); pairing.start.mockRejectedValueOnce(new HostPairingFailure('unsupported_schema', 'unsupported'));
-    const f = await fixture({ configured: false, pairing });
-    await expect(f.connector.configure({ action: 'login' })).rejects.toMatchObject({ code: 'unavailable', message: expect.stringContaining('Update Felan') });
-    expect(f.connector.status()).toMatchObject({ configured: false, state: 'off' }); expect(f.connector.status().pairing).toBeUndefined();
-  });
-
-  it('re-pairs after host_revoked through a new approval', async () => {
+  it('resumes sharing after host_revoked with a replacement credential', async () => {
     const token = new Token(); const f = await fixture({ token });
     token.failure = new HostTokenExchangeError('host_revoked', pat);
     f.platform.publish.mockRejectedValueOnce(new PlatformError('revoked', pat));
@@ -1829,8 +1803,7 @@ describe('RemoteConnector browser pairing', () => {
     expect(f.connector.status()).toMatchObject({ state: 'stopped', reason: 'host_revoked' });
     expect(f.connector.setupNeeds()).toEqual([{ code: 'remote', message: expect.stringContaining('/remote login') }]);
     token.failure = undefined;
-    expect(await f.connector.configure({ action: 'login' })).toMatchObject({ state: 'connecting', pairing: { userCode: 'BCDF-GHJK' } });
-    await f.approve('fln_pat_replacement');
+    await f.login('fln_pat_replacement');
     expect(f.secrets.write).toHaveBeenLastCalledWith('remote', 'pat', 'fln_pat_replacement');
     expect(f.connector.status()).toMatchObject({ configured: true, state: 'connected', pending: 0 });
   });

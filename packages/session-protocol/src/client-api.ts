@@ -1,7 +1,8 @@
 import { Type, type Static } from 'typebox';
 import { LIMITS, PROTOCOL_VERSION, ProtocolValidationError } from './limits.js';
 import { CounterSchema, DiagnosticTextSchema, enumOf, parseSchema, text } from './schema.js';
-import { DeviceCodeSchema, HOST_PAIRING_ERROR_CODES, HostPairingStartResponseSchema, UserCodeSchema, parseHostPairingStartResponse } from './publication.js';
+import { HostTokenRequestSchema } from './host-token-request.js';
+import { MachineCredentialSchema } from './remote.js';
 
 export const CLIENT_API_PATHS = Object.freeze({
   signInStart: '/api/v1/clients/sign-ins',
@@ -11,8 +12,13 @@ export const CLIENT_API_PATHS = Object.freeze({
   sessions: '/api/v1/me/sessions',
   devices: '/api/v1/me/devices',
   device: '/api/v1/me/devices/{id}',
-  pairingApprove: '/api/v1/hosts/pairings/approve',
 });
+
+// RFC 8628-style user codes: consonants only, so codes are easy to read aloud and cannot spell words.
+export const CLIENT_SIGN_IN_USER_CODE_PATTERN = '^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$';
+export const CLIENT_SIGN_IN_ERROR_CODES = ['authorization_pending', 'slow_down', 'access_denied', 'expired_token', 'unsupported_schema', 'rate_limited'] as const;
+export const DeviceCodeSchema = Type.String({ pattern: '^[A-Za-z0-9_-]{32,128}$' });
+export const UserCodeSchema = Type.String({ pattern: CLIENT_SIGN_IN_USER_CODE_PATTERN });
 
 const UuidSchema = Type.String({ minLength: 36, maxLength: 36, pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' });
 const SignInClientKindSchema = enumOf(['tui', 'voice', 'desktop'] as const);
@@ -26,9 +32,14 @@ export function clientDevicePath(id: string): string {
 
 export const ClientSignInStartRequestSchema = Type.Object({
   protocol: Type.Literal(PROTOCOL_VERSION), device: Type.Object({ id: UuidSchema, name: text(128, 1) }),
-  client: Type.Object({ kind: SignInClientKindSchema, version: text(128, 1) }), pairing: Type.Boolean(),
+  client: Type.Object({ kind: SignInClientKindSchema, version: text(128, 1) }),
+  machine: Type.Optional(HostTokenRequestSchema),
 });
-export const ClientSignInStartResponseSchema = HostPairingStartResponseSchema;
+export const ClientSignInStartResponseSchema = Type.Object({
+  deviceCode: DeviceCodeSchema, userCode: UserCodeSchema,
+  verificationUri: text(2048, 1), verificationUriComplete: text(2048, 1),
+  interval: Type.Integer({ minimum: 1, maximum: 60 }), expiresAt: CounterSchema,
+});
 export const ClientSignInPollRequestSchema = Type.Object({ deviceCode: DeviceCodeSchema });
 export const ClientTokenRefreshRequestSchema = Type.Object({ refreshToken: RefreshTokenSchema });
 export const ClientTokenResponseSchema = Type.Object({
@@ -38,9 +49,14 @@ export const ClientSignInGrantSchema = Type.Object({
   ...ClientTokenResponseSchema.properties,
   user: Type.Object({ id: UuidSchema, email: Type.Optional(text(320, 1)), name: Type.Optional(text(256, 1)) }),
   device: Type.Object({ id: UuidSchema }),
-  pairing: Type.Optional(Type.Object({ grant: text(512, 1), teamId: UuidSchema, expiresAt: CounterSchema })),
+  machine: Type.Optional(Type.Object({
+    credential: MachineCredentialSchema, host: Type.Object({ id: UuidSchema, teamId: UuidSchema }),
+  })),
 });
-export const ClientSignInErrorSchema = Type.Object({ code: enumOf(HOST_PAIRING_ERROR_CODES), message: DiagnosticTextSchema });
+export const ClientSignInErrorSchema = Type.Object({
+  code: enumOf(CLIENT_SIGN_IN_ERROR_CODES), message: DiagnosticTextSchema,
+  supported: Type.Optional(Type.Object({ protocol: Type.Array(CounterSchema), rowSchemaVersion: Type.Array(CounterSchema) })),
+});
 export const ClientTokenErrorSchema = Type.Object({ code: enumOf(['invalid_grant', 'rate_limited'] as const), message: DiagnosticTextSchema });
 export const ClientSignOutRequestSchema = Type.Object({ refreshToken: RefreshTokenSchema });
 export const ClientApiErrorSchema = Type.Object({
@@ -71,12 +87,6 @@ export const ClientDeviceSchema = Type.Object({
 });
 export const ClientDevicesPageSchema = Type.Object({ devices: Type.Array(ClientDeviceSchema, { maxItems: 256 }) });
 
-export const HostPairingApproveRequestSchema = Type.Object({ userCode: UserCodeSchema, grant: text(512, 1) });
-export const HostPairingApproveResponseSchema = Type.Object({ host: Type.Object({ teamId: UuidSchema }) });
-export const HostPairingApproveErrorSchema = Type.Object({
-  code: enumOf(['invalid_grant', 'not_found', 'expired_token', 'rate_limited', 'unauthorized'] as const), message: DiagnosticTextSchema,
-});
-
 export type ClientSignInStartRequest = Static<typeof ClientSignInStartRequestSchema>;
 export type ClientSignInStartResponse = Static<typeof ClientSignInStartResponseSchema>;
 export type ClientSignInPollRequest = Static<typeof ClientSignInPollRequestSchema>;
@@ -92,16 +102,27 @@ export type ClientSessionSummary = Static<typeof ClientSessionSummarySchema>;
 export type ClientSessionsPage = Static<typeof ClientSessionsPageSchema>;
 export type ClientDevice = Static<typeof ClientDeviceSchema>;
 export type ClientDevicesPage = Static<typeof ClientDevicesPageSchema>;
-export type HostPairingApproveRequest = Static<typeof HostPairingApproveRequestSchema>;
-export type HostPairingApproveResponse = Static<typeof HostPairingApproveResponseSchema>;
-export type HostPairingApproveError = Static<typeof HostPairingApproveErrorSchema>;
 
 export function parseClientSignInStartRequest(value: unknown): ClientSignInStartRequest {
   return parseSchema(ClientSignInStartRequestSchema, value);
 }
 
+function validateVerificationUri(value: string): void {
+  let url: URL;
+  try { url = new URL(value); } catch { throw new ProtocolValidationError('invalid_request', 'Invalid verification URI'); }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash) {
+    throw new ProtocolValidationError('invalid_request', 'Invalid verification URI');
+  }
+}
+
 export function parseClientSignInStartResponse(value: unknown): ClientSignInStartResponse {
-  return parseHostPairingStartResponse(value);
+  const response = parseSchema(ClientSignInStartResponseSchema, value);
+  validateVerificationUri(response.verificationUri);
+  validateVerificationUri(response.verificationUriComplete);
+  if (new URL(response.verificationUri).origin !== new URL(response.verificationUriComplete).origin) {
+    throw new ProtocolValidationError('invalid_request', 'Verification URIs must share an origin');
+  }
+  return response;
 }
 
 export function parseClientSignInPollRequest(value: unknown): ClientSignInPollRequest {
@@ -172,16 +193,4 @@ export function parseClientDevicesPage(value: unknown): ClientDevicesPage {
   }
   for (const device of page.devices) validateClientDevice(device);
   return page;
-}
-
-export function parseHostPairingApproveRequest(value: unknown): HostPairingApproveRequest {
-  return parseSchema(HostPairingApproveRequestSchema, value);
-}
-
-export function parseHostPairingApproveResponse(value: unknown): HostPairingApproveResponse {
-  return parseSchema(HostPairingApproveResponseSchema, value);
-}
-
-export function parseHostPairingApproveError(value: unknown): HostPairingApproveError {
-  return parseSchema(HostPairingApproveErrorSchema, value);
 }

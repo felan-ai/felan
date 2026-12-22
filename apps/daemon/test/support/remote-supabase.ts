@@ -204,7 +204,7 @@ export class SupabaseFixtures {
     return { teamId, userId, hosts: [first, second] };
   }
 
-  // Browser pairing issues one credential per machine; seed that binding directly instead of approving in a browser.
+  // Seed the same one-credential-per-host binding that client sign-in creates.
   async host(owner: Pick<TestOwner, 'teamId' | 'userId'>): Promise<TestHost> {
     // Matches felan-platform's documented SHA-256 API-key storage; plaintext is never persisted.
     const credential = `fln_pat_${randomBytes(16).toString('hex')}`;
@@ -289,15 +289,18 @@ export class SupabaseFixtures {
       if (error) failures.push(`auth user cleanup (${error.status}: ${error.code ?? 'unknown'}: ${error.message})`);
     }
     if (this.#teams.length) {
-      for (const table of ['teams', 'team_members', 'team_invitations', 'api_keys', 'hosts', 'host_pairings', 'host_sessions', 'session_events', 'session_commands', 'session_tombstones']) {
+      for (const table of ['teams', 'team_members', 'team_invitations', 'api_keys', 'hosts', 'client_sign_in_requests', 'host_sessions', 'session_events', 'session_commands', 'session_tombstones']) {
         const { count, error } = await this.environment.admin.from(table).select('*', { count: 'exact', head: true })
           .in(table === 'teams' ? 'id' : 'team_id', this.#teams);
         if (error || count !== 0) failures.push(`${table} cleanup verification`);
       }
     }
     if (this.#users.length) {
-      const { count, error } = await this.environment.admin.from('profiles').select('*', { count: 'exact', head: true }).in('id', this.#users);
-      if (error || count !== 0) failures.push('profile cleanup verification');
+      for (const table of ['profiles', 'client_sign_in_requests', 'client_sign_ins']) {
+        const { count, error } = await this.environment.admin.from(table).select('*', { count: 'exact', head: true })
+          .in(table === 'profiles' ? 'id' : 'user_id', this.#users);
+        if (error || count !== 0) failures.push(`${table} cleanup verification`);
+      }
     }
     if (failures.length) throw new Error(`Connector fixture cleanup failed: ${failures.join(', ')}`);
   }

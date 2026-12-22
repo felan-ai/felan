@@ -5,6 +5,7 @@ import { FelanAccountError, type FelanAccountErrorKind } from '../src/client/acc
 import { TuiSessionController } from '../src/tui/controller.js';
 import { createClientKeybindings } from '../src/tui/keybindings.js';
 import { SessionNavigator, type SessionListing } from '../src/tui/session-navigator.js';
+import { remoteRegistration } from './client-fixtures.js';
 
 beforeEach(() => setKeybindings(createClientKeybindings()));
 
@@ -26,7 +27,7 @@ const remote = (overrides: Partial<ClientSessionSummary> = {}): ClientSessionSum
 
 function fixture(options: { signedIn?: boolean; hostLookup?: 'unsupported' | 'offline' } = {}) {
   const status: RemoteStatus = { configured: true, share: 'all', state: 'connected', host: { id: localHost },
-    apiUrl: 'https://app.felan.ai', projects: [], pending: 0, sessions: 0 };
+    registration: remoteRegistration, apiUrl: 'https://app.felan.ai', projects: [], pending: 0, sessions: 0 };
   const request = vi.fn(async (op: Operation, params: { cwd?: string; cursor?: string }) => {
     if (op === 'remote.status') {
       if (options.hostLookup === 'offline') throw new Error('Daemon disconnected.');

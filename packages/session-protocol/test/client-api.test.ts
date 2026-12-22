@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import * as protocol from '../src/index.js';
+import { remoteStatus } from './fixtures.js';
 
 const sessionId = '0199e6a4-8c1a-7c3e-9b1d-2f4a5b6c7d8e';
 const hostId = '5b1f7c2e-3d4a-4b5c-8d6e-7f8091a2b3c4';
@@ -9,16 +10,19 @@ const userId = '8b1f7c2e-3d4a-4b5c-8d6e-7f8091a2b3c4';
 const uuid = (index: number) => `00000000-0000-0000-0000-${index.toString(16).padStart(12, '0')}`;
 const startRequest: protocol.ClientSignInStartRequest = {
   protocol: protocol.PROTOCOL_VERSION, device: { id: deviceId, name: 'MacBook' },
-  client: { kind: 'tui', version: '0.1.0' }, pairing: true,
+  client: { kind: 'tui', version: '0.1.0' },
 };
 const startResponse: protocol.ClientSignInStartResponse = {
-  deviceCode: 'd'.repeat(43), userCode: 'BCDF-GHJK', verificationUri: 'https://app.felan.ai/sign-in',
-  verificationUriComplete: 'https://app.felan.ai/sign-in?code=BCDF-GHJK', interval: 5, expiresAt: 1_700_000_000_000,
+  deviceCode: 'd'.repeat(43), userCode: 'BCDF-GHJK', verificationUri: 'https://app.felan.ai/connect',
+  verificationUriComplete: 'https://app.felan.ai/connect?code=BCDF-GHJK', interval: 5, expiresAt: 1_700_000_000_000,
 };
 const pollRequest: protocol.ClientSignInPollRequest = { deviceCode: startResponse.deviceCode };
 const tokenRequest: protocol.ClientTokenRefreshRequest = { refreshToken: 'test-refresh-token' };
 const tokenResponse: protocol.ClientTokenResponse = { accessToken: 'test-access-token', expiresAt: 1_700_000_000_000, ...tokenRequest };
 const grant: protocol.ClientSignInGrant = { ...tokenResponse, user: { id: userId }, device: { id: deviceId } };
+const machine: NonNullable<protocol.ClientSignInGrant['machine']> = {
+  credential: 'fln_pat_SYNTHETIC_SECRET', host: { id: hostId, teamId },
+};
 const signInError: protocol.ClientSignInError = { code: 'authorization_pending', message: 'Approval is pending.' };
 const tokenError: protocol.ClientTokenError = { code: 'invalid_grant', message: 'Sign in again.' };
 const signOutRequest: protocol.ClientSignOutRequest = tokenRequest;
@@ -35,16 +39,13 @@ const pairing: NonNullable<protocol.ClientDevice['pairing']> = {
   host: { id: hostId, name: 'MacBook', teamId }, pairedAt: 1_700_000_000_000,
 };
 const devicesPage: protocol.ClientDevicesPage = { devices: [device] };
-const approveRequest: protocol.HostPairingApproveRequest = { userCode: startResponse.userCode, grant: 'test-pairing-grant' };
-const approveResponse: protocol.HostPairingApproveResponse = { host: { teamId } };
-const approveError: protocol.HostPairingApproveError = { code: 'not_found', message: 'No pending pairing.' };
 
 describe('client API paths', () => {
   it('exports frozen origin-relative paths and a validated device path', () => {
     expect(protocol.CLIENT_API_PATHS).toEqual({
       signInStart: '/api/v1/clients/sign-ins', signInPoll: '/api/v1/clients/sign-ins/poll', token: '/api/v1/clients/tokens',
       signOut: '/api/v1/clients/sign-out', sessions: '/api/v1/me/sessions', devices: '/api/v1/me/devices',
-      device: '/api/v1/me/devices/{id}', pairingApprove: '/api/v1/hosts/pairings/approve',
+      device: '/api/v1/me/devices/{id}',
     });
     expect(Object.isFrozen(protocol.CLIENT_API_PATHS)).toBe(true);
     for (const id of [deviceId, deviceId.toUpperCase()]) expect(protocol.clientDevicePath(id)).toBe(`/api/v1/me/devices/${id}`);
@@ -70,9 +71,6 @@ describe('client API boundary exports', () => {
     ['ClientSessionsPage', protocol.ClientSessionsPageSchema, protocol.parseClientSessionsPage, sessionsPage],
     ['ClientDevice', protocol.ClientDeviceSchema, protocol.parseClientDevice, device],
     ['ClientDevicesPage', protocol.ClientDevicesPageSchema, protocol.parseClientDevicesPage, devicesPage],
-    ['HostPairingApproveRequest', protocol.HostPairingApproveRequestSchema, protocol.parseHostPairingApproveRequest, approveRequest],
-    ['HostPairingApproveResponse', protocol.HostPairingApproveResponseSchema, protocol.parseHostPairingApproveResponse, approveResponse],
-    ['HostPairingApproveError', protocol.HostPairingApproveErrorSchema, protocol.parseHostPairingApproveError, approveError],
   ] as const)('parses valid %s data and rejects malformed JSON', (_name, schema, parse, value) => {
     expect(protocol.parseSchema(schema, value)).toEqual(value);
     const additive = { ...value, futureField: true };
@@ -85,68 +83,73 @@ describe('client API boundary exports', () => {
 });
 
 describe('client sign-in device flow', () => {
-  it('accepts each client kind and an explicit pairing choice', () => {
+  it('accepts each client kind with or without machine registration', () => {
     for (const kind of ['tui', 'voice', 'desktop'] as const) {
-      for (const pairing of [true, false]) {
-        const request = { ...startRequest, client: { ...startRequest.client, kind }, pairing };
-        expect(protocol.parseClientSignInStartRequest(request)).toEqual(request);
-      }
+      const request = { ...startRequest, client: { ...startRequest.client, kind } };
+      expect(protocol.parseClientSignInStartRequest(request)).toEqual(request);
+      const sharing = { ...request, machine: remoteStatus.registration };
+      expect(protocol.parseClientSignInStartRequest(sharing)).toEqual(sharing);
     }
     for (const fields of [
       { protocol: 2 }, { device: { id: 'invalid', name: 'MacBook' } }, { device: { id: deviceId, name: '' } },
       { device: { id: deviceId, name: 'é'.repeat(65) } }, { client: { kind: 'acp', version: '1' } },
-      { client: { kind: 'tui', version: '' } }, { client: { kind: 'tui', version: 'v'.repeat(129) } }, { pairing: 'true' },
+      { client: { kind: 'tui', version: '' } }, { client: { kind: 'tui', version: 'v'.repeat(129) } },
+      { machine: null }, { machine: {} }, { machine: { ...remoteStatus.registration, installId: 'invalid' } },
+      { machine: { ...remoteStatus.registration, name: 'é'.repeat(65) } }, { machine: { ...remoteStatus.registration, daemonVersion: '' } },
+      { machine: { ...remoteStatus.registration, protocol: 2 } }, { machine: { ...remoteStatus.registration, rowSchemaVersion: -1 } },
     ]) expect(() => protocol.parseClientSignInStartRequest({ ...startRequest, ...fields })).toThrow();
-    const { pairing: _, ...missingChoice } = startRequest;
-    expect(() => protocol.parseClientSignInStartRequest(missingChoice)).toThrow();
+    expect(protocol.parseClientSignInStartRequest({ ...startRequest, pairing: true })).toEqual(startRequest);
   });
 
-  it('shares the host start schema and all verification URI validation', () => {
-    expect(protocol.ClientSignInStartResponseSchema).toBe(protocol.HostPairingStartResponseSchema);
-    expect(protocol.ClientSignInPollRequestSchema.properties.deviceCode).toBe(protocol.DeviceCodeSchema);
-    expect(protocol.HostPairingApproveRequestSchema.properties.userCode).toBe(protocol.UserCodeSchema);
+  it('validates device and user codes and same-origin HTTP verification URIs', () => {
+    expect(protocol.ClientSignInStartResponseSchema.properties.deviceCode).toBe(protocol.DeviceCodeSchema);
+    expect(protocol.ClientSignInStartResponseSchema.properties.userCode).toBe(protocol.UserCodeSchema);
+    expect(protocol.UserCodeSchema).toMatchObject({ pattern: protocol.CLIENT_SIGN_IN_USER_CODE_PATTERN });
     for (const interval of [1, 60]) {
       const response = { ...startResponse, interval, verificationUri: 'http://localhost:3000/start', verificationUriComplete: 'http://localhost:3000/approve?code=BCDF-GHJK' };
-      expect(protocol.parseClientSignInStartResponse(response)).toEqual(protocol.parseHostPairingStartResponse(response));
+      expect(protocol.parseClientSignInStartResponse(response)).toEqual(response);
     }
     for (const fields of [
       { deviceCode: 'short' }, { deviceCode: 'd'.repeat(129) }, { deviceCode: 'd'.repeat(32) + '.' },
       { userCode: 'ABCD-EFGH' }, { userCode: 'bcdf-ghjk' }, { userCode: 'BCDFGHJK' },
       { interval: 0 }, { interval: 61 }, { interval: 1.5 }, { expiresAt: -1 }, { expiresAt: Number.MAX_SAFE_INTEGER + 1 },
-      { verificationUriComplete: 'https://other.example/sign-in' }, { verificationUriComplete: 'http://app.felan.ai/sign-in' },
-      { verificationUriComplete: 'https://app.felan.ai:8443/sign-in' },
+      { verificationUri: '' }, { verificationUriComplete: '' }, { verificationUriComplete: 'https://other.example/connect' }, { verificationUriComplete: 'http://app.felan.ai/connect' },
+      { verificationUriComplete: 'https://app.felan.ai:8443/connect' },
     ]) {
       const response = { ...startResponse, ...fields };
       expect(() => protocol.parseClientSignInStartResponse(response)).toThrow();
-      expect(() => protocol.parseHostPairingStartResponse(response)).toThrow();
     }
     for (const field of ['verificationUri', 'verificationUriComplete']) {
-      for (const uri of ['not a URL', '/sign-in', 'ftp://app.felan.ai/sign-in', 'https://user:password@app.felan.ai/sign-in', 'https://app.felan.ai/sign-in#code', 'https://app.felan.ai/' + 'x'.repeat(2048)]) {
+      for (const uri of ['not a URL', '/connect', 'ftp://app.felan.ai/connect', 'https://user:password@app.felan.ai/connect', 'https://app.felan.ai/connect#code', 'https://app.felan.ai/' + 'x'.repeat(2048)]) {
         expect(() => protocol.parseClientSignInStartResponse({ ...startResponse, [field]: uri })).toThrow();
-        expect(() => protocol.parseHostPairingStartResponse({ ...startResponse, [field]: uri })).toThrow();
       }
     }
   });
 
-  it('uses the host device-code pattern when polling', () => {
+  it('uses the sign-in device-code pattern when polling', () => {
+    expect(protocol.ClientSignInPollRequestSchema.properties.deviceCode).toBe(protocol.DeviceCodeSchema);
     for (const deviceCode of ['d'.repeat(32), 'a_0-'.repeat(32)]) {
       expect(protocol.parseClientSignInPollRequest({ deviceCode })).toEqual({ deviceCode });
-      expect(protocol.parseHostPairingPollRequest({ deviceCode })).toEqual({ deviceCode });
     }
     for (const deviceCode of ['', 'd'.repeat(31), 'd'.repeat(129), 'a'.repeat(32) + '!']) {
       expect(() => protocol.parseClientSignInPollRequest({ deviceCode })).toThrow();
     }
   });
 
-  it('accepts optional identity details and a one-time pairing grant', () => {
-    const response = { ...grant, user: { id: userId, email: 'user@example.com', name: 'User' }, pairing: { grant: 'test-pairing-grant', teamId, expiresAt: 1 } };
+  it('accepts optional identity details and a machine credential bound to a host and team', () => {
+    const response = { ...grant, user: { id: userId, email: 'user@example.com', name: 'User' }, machine };
     expect(protocol.parseClientSignInGrant(response)).toEqual(response);
     for (const fields of [
       { user: { id: 'invalid' } }, { user: { id: userId, email: '' } }, { user: { id: userId, email: 'é'.repeat(161) } },
       { user: { id: userId, name: '' } }, { user: { id: userId, name: 'é'.repeat(129) } }, { device: { id: 'invalid' } },
-      { pairing: { grant: '', teamId, expiresAt: 1 } }, { pairing: { grant: 'x'.repeat(513), teamId, expiresAt: 1 } },
-      { pairing: { grant: 'x', teamId: 'invalid', expiresAt: 1 } }, { pairing: { grant: 'x', teamId, expiresAt: -1 } },
+      { machine: null }, { machine: { host: machine.host } }, { machine: { credential: machine.credential } },
+      { machine: { ...machine, credential: '' } }, { machine: { ...machine, credential: 'test-token' } },
+      { machine: { ...machine, credential: 'fln_pat_' + 'a'.repeat(505) } },
+      { machine: { ...machine, host: { id: 'invalid', teamId } } }, { machine: { ...machine, host: { id: hostId, teamId: 'invalid' } } },
     ]) expect(() => protocol.parseClientSignInGrant({ ...grant, ...fields })).toThrow();
+    expect(protocol.parseClientSignInGrant({
+      ...response, machine: { ...machine, extra: true, host: { ...machine.host, userId } }, pairing: { grant: 'old-grant', teamId, expiresAt: 1 },
+    })).toEqual(response);
   });
 });
 
@@ -172,11 +175,20 @@ describe('client tokens', () => {
 });
 
 describe('client API errors', () => {
+  it('includes optional supported protocol and row schema versions in sign-in errors', () => {
+    expect(protocol.CLIENT_SIGN_IN_ERROR_CODES).toEqual(['authorization_pending', 'slow_down', 'access_denied', 'expired_token', 'unsupported_schema', 'rate_limited']);
+    const error = { code: 'unsupported_schema', message: 'Update required.' };
+    const supported = { protocol: [1], rowSchemaVersion: [1, 2] };
+    expect(protocol.parseClientSignInError({ ...error, supported })).toEqual({ ...error, supported });
+    for (const invalid of [{}, { protocol: [1] }, { protocol: [-1], rowSchemaVersion: [1] },
+      { protocol: [1], rowSchemaVersion: [1.5] }]) {
+      expect(() => protocol.parseClientSignInError({ ...error, supported: invalid })).toThrow(protocol.ProtocolValidationError);
+    }
+  });
   it.each([
     [protocol.parseClientSignInError, ['authorization_pending', 'slow_down', 'access_denied', 'expired_token', 'unsupported_schema', 'rate_limited']],
     [protocol.parseClientTokenError, ['invalid_grant', 'rate_limited']],
     [protocol.parseClientApiError, ['unauthorized', 'forbidden', 'not_found', 'invalid_request', 'rate_limited', 'unavailable']],
-    [protocol.parseHostPairingApproveError, ['invalid_grant', 'not_found', 'expired_token', 'rate_limited', 'unauthorized']],
   ] as const)('accepts only declared codes and bounded diagnostic text for %s', (parse, codes) => {
     for (const code of codes) {
       expect(parse({ code, message: '' })).toEqual({ code, message: '' });
@@ -276,16 +288,5 @@ describe('client devices', () => {
     for (const id of [device.id, device.id.toUpperCase()]) {
       expect(() => protocol.parseClientDevicesPage({ devices: [device, { ...device, id, current: false }] })).toThrow(/Duplicate client device/);
     }
-  });
-});
-
-describe('host pairing approval', () => {
-  it('requires a valid user code, bounded grant and UUID team', () => {
-    expect(protocol.parseHostPairingApproveRequest({ ...approveRequest, grant: 'é'.repeat(256) }).grant).toHaveLength(256);
-    for (const fields of [{ userCode: 'ABCD-EFGH' }, { userCode: 'bcdf-ghjk' }, { grant: '' }, { grant: 'x'.repeat(513) }, { grant: 'é'.repeat(257) }]) {
-      expect(() => protocol.parseHostPairingApproveRequest({ ...approveRequest, ...fields })).toThrow();
-    }
-    expect(() => protocol.parseHostPairingApproveResponse({ host: {} })).toThrow();
-    expect(() => protocol.parseHostPairingApproveResponse({ host: { teamId: 'invalid' } })).toThrow();
   });
 });

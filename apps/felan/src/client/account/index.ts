@@ -3,9 +3,8 @@ import {
   CLIENT_API_PATHS, LIMITS, PROTOCOL_VERSION, clientDevicePath, parseClientApiError, parseClientDevicesPage,
   parseClientSessionsPage, parseClientSignInError, parseClientSignInGrant, parseClientSignInPollRequest,
   parseClientSignInStartRequest, parseClientSignInStartResponse, parseClientSignOutRequest, parseClientTokenError,
-  parseClientTokenRefreshRequest, parseClientTokenResponse, parseHostPairingApproveError, parseHostPairingApproveRequest,
-  parseHostPairingApproveResponse, type ClientDevice, type ClientSessionSummary, type ClientSignInGrant,
-  type ClientSignInStartRequest, type ClientSignInStartResponse,
+  parseClientTokenRefreshRequest, parseClientTokenResponse, type ClientDevice, type ClientSessionSummary, type ClientSignInGrant,
+  type ClientSignInStartRequest, type ClientSignInStartResponse, type HostTokenRequest,
 } from '@felan-ai/session-protocol';
 import { AccountApi, apiOrigin, parsed, retryAfter, type AccountResponse } from './api.js';
 import { FelanAccountError } from './error.js';
@@ -20,7 +19,8 @@ export interface FelanAccountOptions {
   requestTimeoutMs?: number;
 }
 
-type SignInResult = { user: ClientSignInGrant['user']; pairingGrant?: NonNullable<ClientSignInGrant['pairing']> };
+type SignInResult = Pick<ClientSignInGrant, 'user' | 'machine'>;
+const unsupportedSignInStatuses = [404, 405, 501];
 
 export interface PendingSignIn {
   readonly userCode: string;
@@ -47,17 +47,17 @@ export class FelanAccount {
     return signIn ? { apiUrl: signIn.apiUrl, user: signIn.user } : undefined;
   }
 
-  async startSignIn(options: { apiUrl: string; pairing: boolean }): Promise<PendingSignIn> {
+  async startSignIn(options: { apiUrl: string; machine?: HostTokenRequest }): Promise<PendingSignIn> {
     const apiUrl = apiOrigin(options.apiUrl);
     const device = await this.#store.locked(async file => file.device);
     const body = parsed(parseClientSignInStartRequest, {
       protocol: PROTOCOL_VERSION, device: { id: device.id, name: this.options.deviceName ?? hostname() },
-      client: this.options.client, pairing: options.pairing,
+      client: this.options.client, ...(options.machine ? { machine: options.machine } : {}),
     });
     const response = await this.#api.send(apiUrl, CLIENT_API_PATHS.signInStart, { method: 'POST', body });
     if (response.status !== 200) {
       const code = errorCode(parseClientSignInError, response.body);
-      throw new FelanAccountError([404, 405, 501].includes(response.status) ? 'unsupported'
+      throw new FelanAccountError(unsupportedSignInStatuses.includes(response.status) ? 'unsupported'
         : response.status === 426 || code === 'unsupported_schema' ? 'update_required'
           : response.status === 429 || code === 'rate_limited' ? 'rate_limited' : code === 'access_denied' ? 'denied' : 'unavailable');
     }
@@ -67,19 +67,9 @@ export class FelanAccount {
     let waiting: Promise<SignInResult> | undefined;
     return {
       userCode: start.userCode, verificationUri: start.verificationUri, verificationUriComplete: start.verificationUriComplete, expiresAt: start.expiresAt,
-      wait: () => waiting ??= this.#wait(apiUrl, device.id, options.pairing, start, controller.signal),
+      wait: () => waiting ??= this.#wait(apiUrl, device.id, body.machine !== undefined, start, controller.signal),
       cancel: () => controller.abort(),
     };
-  }
-
-  async approvePairing(options: { userCode: string; grant: string }): Promise<{ teamId: string }> {
-    const body = parsed(parseHostPairingApproveRequest, options);
-    const response = await this.#authenticated(CLIENT_API_PATHS.pairingApprove, { method: 'POST', body });
-    if (response.status === 200) return parsed(parseHostPairingApproveResponse, response.body).host;
-    const code = errorCode(parseHostPairingApproveError, response.body);
-    throw new FelanAccountError(response.status === 426 ? 'update_required' : response.status === 429 || code === 'rate_limited' ? 'rate_limited'
-      : code === 'expired_token' ? 'expired' : response.status === 401 || code === 'unauthorized' ? 'signed_out'
-        : code === 'invalid_grant' || code === 'not_found' ? 'denied' : 'unavailable');
   }
 
   async *sessionPages(): AsyncGenerator<ClientSessionSummary[]> {
@@ -122,7 +112,7 @@ export class FelanAccount {
     });
   }
 
-  async #wait(apiUrl: string, deviceId: string, pairing: boolean, start: ClientSignInStartResponse, signal: AbortSignal): Promise<SignInResult> {
+  async #wait(apiUrl: string, deviceId: string, requestedMachine: boolean, start: ClientSignInStartResponse, signal: AbortSignal): Promise<SignInResult> {
     let interval = start.interval * 1_000;
     let delay = interval;
     for (;;) {
@@ -144,7 +134,7 @@ export class FelanAccount {
       if (this.#now() >= start.expiresAt) throw new FelanAccountError('expired');
       if (response.status === 200) {
         const grant = parsed(parseClientSignInGrant, response.body);
-        if (grant.device.id !== deviceId || grant.expiresAt <= this.#now() || grant.pairing && !pairing) throw new FelanAccountError('unavailable');
+        if (grant.device.id !== deviceId || grant.expiresAt <= this.#now() || grant.machine && !requestedMachine) throw new FelanAccountError('unavailable');
         await this.#store.locked(async (file, lock) => {
           if (signal.aborted) throw new FelanAccountError('cancelled');
           if (file.device.id !== deviceId) throw new FelanAccountError('unavailable');
@@ -152,9 +142,10 @@ export class FelanAccount {
             apiUrl, user: grant.user, accessToken: grant.accessToken, expiresAt: grant.expiresAt, refreshToken: grant.refreshToken,
           } }, lock, signal);
         });
-        return { user: grant.user, ...(grant.pairing ? { pairingGrant: grant.pairing } : {}) };
+        return { user: grant.user, ...(grant.machine ? { machine: grant.machine } : {}) };
       }
       const code = errorCode(parseClientSignInError, response.body);
+      if (unsupportedSignInStatuses.includes(response.status)) throw new FelanAccountError('unsupported');
       if (response.status === 426) throw new FelanAccountError('update_required');
       const retry = retryAfter(response.headers, this.#now());
       if (response.status < 500) {

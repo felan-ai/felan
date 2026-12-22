@@ -26,8 +26,8 @@ event loop for 4.6 s and 25.8 s.
 
 ## Decision
 
-When pairing completes on a machine that had no machine credential, the daemon
-sets the machine to `share: all`. Sessions loaded in the daemon upload at once
+When the daemon receives a machine credential and had none before, it sets the
+machine to `share: all`. Sessions loaded in the daemon upload at once
 through the existing path. Every other session uploads the next time it is
 opened at the machine and stays current from then on. A `share` value in
 `host.json` still takes precedence.
@@ -39,8 +39,9 @@ After pairing, the TUI says that every session on this machine is shared and
 that `/remote share on-request` changes it. `/remote off` still stops sharing
 one session.
 
-The pairing request and reply do not change. The daemon decides the default,
-and the platform's pairing page only describes it (felan-platform ADR 0046).
+The daemon decides the default, and the platform's approval page only
+describes it (felan-platform ADR 0046). The reply that carries the machine
+credential says nothing about sharing.
 
 The daemon prepares uploads in bounded slices and yields to the event loop
 between them, so a large store cannot stall it. It adds no request rate limit.
@@ -65,7 +66,4 @@ between them, so a large store cannot stall it. It adds no request rate limit.
   removes and a security review come before the release.
 - A session last used before pairing is missing from other devices until it is
   opened at the machine once. Reopen the second alternative if people report it.
-- A machine paired through a platform deploy that still shows the old pairing
-  wording shares its sessions without that page saying so. The TUI notice
-  after pairing tells the user.
 - The `/remote` help and the connector document change in the same release.

@@ -28,7 +28,7 @@ bytes. Version 1 does not allow extra fields at any level.
 | `signIn.expiresAt` | Access token expiry in Unix epoch milliseconds |
 | `signIn.refreshToken` | Rotating refresh token |
 
-The store does not save browser device codes or one-time pairing grants. If the
+The store does not save browser device codes or the machine credential. If the
 file is missing, invalid, or has an unknown version, treat it as signed out. Do
 not use its tokens or rewrite it while reading. Upgrade the client to use a newer
 format. If you explicitly start a new sign-in, the TypeScript client replaces
@@ -67,14 +67,17 @@ for `CLIENT_API_PATHS`, request and response schemas, and validation rules.
 
 | Method and path | Purpose and credentials |
 | --- | --- |
-| `POST /api/v1/clients/sign-ins` | Start browser sign-in. No access token |
-| `POST /api/v1/clients/sign-ins/poll` | Poll for approval. Send the device code in the body |
+| `POST /api/v1/clients/sign-ins` | Start browser sign-in. Include the daemon's registration as `machine` to also share the machine. No access token |
+| `POST /api/v1/clients/sign-ins/poll` | Poll for approval. Send the device code in the body. The reply carries the tokens and, when sharing was approved, the machine credential |
 | `POST /api/v1/clients/tokens` | Refresh. Send the refresh token in the body |
 | `POST /api/v1/clients/sign-out` | Revoke the sign-in. Send the refresh token in the body |
 | `GET /api/v1/me/sessions` | List sessions with `limit` and `cursor` pagination. Bearer access token |
 | `GET /api/v1/me/devices` | List devices. Bearer access token |
 | `DELETE /api/v1/me/devices/{id}` | Revoke a device. Bearer access token |
-| `POST /api/v1/hosts/pairings/approve` | Approve the daemon's code with a one-time grant. Bearer access token |
+
+A client hands a machine credential from the poll reply to its daemon with
+`remote.configure { action: 'login', apiUrl, credential }` over the local socket
+and never stores it.
 
 If the sign-in start endpoint returns HTTP 404, 405, or 501, the client reports
 that the server does not support client sign-in yet.

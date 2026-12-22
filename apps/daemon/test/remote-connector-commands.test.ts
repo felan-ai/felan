@@ -9,7 +9,6 @@ import { PlatformError, parsePlatformError, type ClaimedCommand } from '../src/r
 import { HostTokenExchangeError, type HostTokenInfo } from '../src/remote/token.js';
 import type { RemoteClock, TimerHandle } from '../src/remote/backoff.js';
 import { serverFixture, startedSession, requestId, now } from './fixtures/server.js';
-import { FakePairing } from './fixtures/remote-pairing.js';
 
 const host = '019a0000-0000-7000-8000-000000000001';
 const user = '019a0000-0000-7000-8000-000000000002';
@@ -194,11 +193,17 @@ it('reports an invalid environment URL without substituting the default or conne
   expect(f.tokenSource).not.toHaveBeenCalled(); expect(f.connect).not.toHaveBeenCalled();
 });
 
-it('uses invalid_request for invalid API URLs and project paths or names', async () => {
+it('uses invalid_request for invalid login settings and project paths or names', async () => {
   const f = await fixture();
-  for (const apiUrl of ['not-a-url', 'http://remote.example.test']) {
-    await expect(f.connector.configure({ action: 'login', apiUrl })).rejects.toMatchObject({ code: 'invalid_request' });
+  const configure = vi.spyOn(f.connector.store, 'configure');
+  f.secrets.read.mockClear();
+  for (const apiUrl of ['not-a-url', 'http://remote.example.test', 'https://api.example.test?query=1', 'https://api.example.test#fragment']) {
+    await expect(f.connector.configure({ action: 'login', apiUrl, credential: pat })).rejects.toMatchObject({ code: 'invalid_request' });
   }
+  for (const credential of ['', 'not-a-credential', 'fln_pat_']) {
+    await expect(f.connector.configure({ action: 'login', apiUrl: 'https://api.example.test', credential })).rejects.toMatchObject({ code: 'invalid_request' });
+  }
+  expect(configure).not.toHaveBeenCalled(); expect(f.secrets.read).not.toHaveBeenCalled();
   const file = join(f.cwd, 'file'); await writeFile(file, 'not a directory');
   for (const path of ['relative', `${f.cwd}/absent`, file]) {
     await expect(f.connector.configure({ action: 'open_project', path })).rejects.toMatchObject({ code: 'invalid_request', message: expect.stringContaining('Remote project path') });
@@ -207,15 +212,24 @@ it('uses invalid_request for invalid API URLs and project paths or names', async
   expect(f.secrets.write).not.toHaveBeenCalled();
 });
 
-it('persists the API URL only after the browser pairing starts', async () => {
-  const pairing = new FakePairing(); const f = await fixture({ pairingSource: () => pairing }); const configure = vi.spyOn(f.connector.store, 'configure');
-  pairing.start.mockRejectedValueOnce(new PlatformError('retry', 'offline'));
-  await expect(f.connector.configure({ action: 'login', apiUrl: 'https://new.example.test' })).rejects.toMatchObject({ code: 'unavailable' });
-  expect(configure).not.toHaveBeenCalled(); expect(f.connector.store.settings().apiUrl).toBeUndefined();
-  expect(f.connector.status().apiUrl).toBe('https://api.example.test');
-  await f.connector.configure({ action: 'login', apiUrl: 'https://new.example.test' });
-  expect(configure).toHaveBeenCalledWith({ apiUrl: 'https://new.example.test' });
-  expect(f.connector.store.settings().apiUrl).toBe('https://new.example.test');
+it.each([undefined, 'https://old.example.test'] as const)('restores the previous API URL %s and keeps publishing after a failed credential write', async previous => {
+  const f = await fixture();
+  if (previous) f.connector.store.configure({ apiUrl: previous });
+  const next = 'https://new.example.test'; const credential = 'fln_pat_replacement';
+  let urlAtWrite: string | undefined;
+  f.secrets.write.mockImplementationOnce(async () => { urlAtWrite = f.connector.store.settings().apiUrl; throw new Error(credential); });
+  const login = { action: 'login', apiUrl: next, credential } as const;
+  await expect(f.connector.configure(login)).rejects.toMatchObject({
+    code: 'unavailable', message: 'Remote credentials could not be saved. Run /remote login to retry.',
+  });
+  expect(urlAtWrite).toBe(next); expect(f.connector.store.settings().apiUrl).toBe(previous);
+  expect(f.connector.status()).toMatchObject({ apiUrl: previous ?? 'https://api.example.test', configured: true, state: 'connected' });
+  expect(f.token.stop).not.toHaveBeenCalled(); expect(f.platform.close).not.toHaveBeenCalled();
+  f.connector.setShared(f.root.sessionId, true); await f.clock.tick();
+  expect(f.platform.publish).toHaveBeenCalled();
+  await f.connector.configure(login); await f.clock.tick();
+  expect(f.connector.store.settings().apiUrl).toBe(next);
+  expect(f.tokenSource).toHaveBeenLastCalledWith(expect.objectContaining({ apiUrl: next, pat: credential }));
 });
 
 it('holds unrecorded commands after a rebuild until an empty claim and preserves recovery across restart', async () => {

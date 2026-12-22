@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as protocol from '../src/index.js';
 import {
   JsonValueSchema, LIMITS, PublishedTaskSchema,
-  parseClientEnvelope, parseHostPairingPollResponse, parseOperationResult, parseSchema, parseSessionEvent, parseStoredEventRow,
+  parseClientEnvelope, parseOperationResult, parseSchema, parseSessionEvent, parseStoredEventRow,
 } from '../src/index.js';
 
 // U+FE0F joins the character before it into one visible character, so a string can have more code points than visible characters.
@@ -22,14 +22,6 @@ describe('string length rules', () => {
       expect(() => parseSessionEvent(event(type))).toThrow(invalid);
       expect(() => parseStoredEventRow(row(type))).toThrow(invalid);
     }
-  });
-
-  it('bounds a pairing credential in bytes', () => {
-    const response = (credential: string) => ({ credential,
-      host: { id: '123e4567-e89b-42d3-a456-426614174000', teamId: '123e4567-e89b-42d3-a456-426614174001', userId: '123e4567-e89b-42d3-a456-426614174002' } });
-    expect(parseHostPairingPollResponse(response('a'.repeat(512))).credential).toHaveLength(512);
-    expect(() => parseHostPairingPollResponse(response(`${'a'.repeat(512)}${selector}`))).toThrow(invalid);
-    expect(() => parseHostPairingPollResponse(response(`${'a'.repeat(510)}${heart}`))).toThrow(invalid);
   });
 
   it('counts a published task title in code points', () => {

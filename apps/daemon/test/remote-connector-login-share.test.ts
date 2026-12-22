@@ -3,13 +3,13 @@ import type { PublishedEvent, PublishedSession } from '@felan-ai/session-protoco
 import { RemoteConnector, type ConnectorPlatform, type ConnectorTokenSource, type RemoteConnectorOptions } from '../src/remote/connector.js';
 import type { RemoteClock, TimerHandle } from '../src/remote/backoff.js';
 import { HostTokenExchangeError, type HostTokenInfo } from '../src/remote/token.js';
-import { FakePairing } from './fixtures/remote-pairing.js';
 import { offlineModel } from './fixtures/registry.js';
 import { now, serverFixture, startedSession } from './fixtures/server.js';
 
 const host = '019a0000-0000-7000-8000-000000000001';
 const user = '019a0000-0000-7000-8000-000000000003';
 const credential = 'fln_pat_existing';
+const loginParams = { action: 'login', apiUrl: 'https://api.example.test', credential: 'fln_pat_new' } as const;
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { vi.restoreAllMocks(); for (const dispose of cleanups.splice(0).reverse()) await dispose(); });
 
@@ -41,7 +41,7 @@ class Token implements ConnectorTokenSource {
 
 async function fixture(options: { credential?: string; revoked?: boolean; remote?: RemoteConnectorOptions['remote'] } = {}) {
   const f = await serverFixture(); startedSession(f.root);
-  const clock = new Clock(); const pairing = new FakePairing(); const token = new Token();
+  const clock = new Clock(); const token = new Token();
   if (options.revoked) token.failure = new HostTokenExchangeError('host_revoked', 'revoked');
   let secret = options.credential;
   const secrets = { read: vi.fn(async () => secret), write: vi.fn(async (_n: string, _k: string, value: string) => { secret = value; }), remove: vi.fn(async () => { secret = undefined; }) };
@@ -53,29 +53,35 @@ async function fixture(options: { credential?: string; revoked?: boolean; remote
   } satisfies ConnectorPlatform;
   const connectorOptions: RemoteConnectorOptions = { database: f.store.database, registry: f.registry, owner: f.owner, secretStorage: secrets,
     server: { submitRemote: vi.fn(), hasRemoteRequest: () => false }, clock, requestTimeoutMs: 1_000, shutdownTimeoutMs: 10,
-    ...(options.remote ? { remote: options.remote } : {}), tokenSource: () => token, pairingSource: () => pairing,
+    ...(options.remote ? { remote: options.remote } : {}), tokenSource: () => token,
     connect: async source => { await source.token(); return platform; } };
   let connector = new RemoteConnector(connectorOptions);
   cleanups.push(async () => { await connector.stop(); await f.dispose(); });
   connector.start(); await clock.tick();
-  return { ...f, clock, pairing, token, secrets, platform,
+  return { ...f, clock, token, secrets, platform,
     get connector() { return connector; },
-    async approve() { pairing.approve(); await clock.tick(); },
+    async login() { const status = await connector.configure(loginParams); await clock.tick(); return status; },
     async restart() { await connector.stop(); connector = new RemoteConnector(connectorOptions); connector.start(); await clock.tick(); } };
 }
 
-describe('RemoteConnector sharing after browser pairing', () => {
+describe('RemoteConnector sharing after login', () => {
   it('shares and queues the history of every existing root and child session on a fresh machine', async () => {
     const f = await fixture();
     startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
     startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, parentSessionId: f.root.sessionId, rootSessionId: f.root.sessionId, model: offlineModel }));
     const initialize = vi.spyOn(f.connector.outbox, 'initialize');
     f.secrets.read.mockClear();
-    expect(await f.connector.configure({ action: 'login' })).toMatchObject({ configured: false, share: 'on-request' });
+    const configure = vi.spyOn(f.connector.store, 'configure');
+    const write = f.secrets.write.getMockImplementation()!; let release!: () => void;
+    f.secrets.write.mockImplementationOnce(async (...args) => { await new Promise<void>(resolve => { release = resolve; }); await write(...args); });
+    const login = f.connector.configure(loginParams); await f.clock.tick();
+    expect(configure.mock.calls).toEqual([[{ share: 'all' }], [{ apiUrl: loginParams.apiUrl }]]);
+    expect(configure).toHaveBeenCalledBefore(f.secrets.write);
+    expect(f.connector.status()).toMatchObject({ configured: false, state: 'off', share: 'all' });
     startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
     const ids = f.registry.list().map(row => row.id).sort();
     expect(f.connector.outbox.pendingCount()).toBe(0);
-    await f.approve();
+    release(); await login; await f.clock.tick();
     expect(f.secrets.read).toHaveBeenCalledExactlyOnceWith('remote', 'pat');
     expect(f.connector.store.settings()).toMatchObject({ share: 'all', appliedShare: 'all' });
     expect(f.connector.status()).toMatchObject({ configured: true, state: 'connected', share: 'all', sessions: ids.length });
@@ -89,12 +95,11 @@ describe('RemoteConnector sharing after browser pairing', () => {
     }
   });
 
-  it.each([false, true])('keeps on-request when re-approving a machine with a credential, revoked=%s', async revoked => {
+  it.each([false, true])('keeps on-request when replacing a saved credential, revoked=%s', async revoked => {
     const f = await fixture({ credential, revoked });
     expect(f.connector.status()).toMatchObject({ share: 'on-request', state: revoked ? 'stopped' : 'connected' });
     f.secrets.read.mockClear();
-    await f.connector.configure({ action: 'login' });
-    f.token.failure = undefined; await f.approve();
+    f.token.failure = undefined; await f.login();
     expect(f.secrets.read).toHaveBeenCalledExactlyOnceWith('remote', 'pat');
     expect(f.connector.store.settings().share).toBe('on-request');
     expect(f.connector.status()).toMatchObject({ configured: true, state: 'connected', share: 'on-request', sessions: 0 });
@@ -104,53 +109,28 @@ describe('RemoteConnector sharing after browser pairing', () => {
 
   it.each(['on-request', 'all'] as const)('keeps host.json-managed sharing at %s without changing the stored share', async share => {
     const f = await fixture({ remote: { share, projects: [] } });
-    await f.connector.configure({ action: 'login' }); await f.approve();
+    await f.login();
     expect(f.connector.store.settings().share).toBe('on-request');
     expect(f.connector.status()).toMatchObject({ configured: true, state: 'connected', share });
     expect(f.connector.isShared(f.root.sessionId)).toBe(share === 'all');
     expect(f.platform.publish).toHaveBeenCalledTimes(share === 'all' ? 1 : 0);
   });
 
-  it('treats login after logout removes the credential as a fresh pairing', async () => {
+  it('treats login after logout as a fresh login', async () => {
     const f = await fixture({ credential });
     expect(await f.connector.configure({ action: 'logout' })).toMatchObject({ configured: false, share: 'on-request', state: 'off' });
     expect(f.secrets.remove).toHaveBeenCalledExactlyOnceWith('remote', 'pat');
-    await f.connector.configure({ action: 'login' }); await f.approve();
+    await f.login();
     expect(f.connector.store.settings().share).toBe('all');
     expect(f.connector.status()).toMatchObject({ configured: true, state: 'connected', share: 'all', sessions: 1 });
     expect(f.platform.publish).toHaveBeenCalledOnce();
   });
 
-  it('shares every session when cancelling a fresh pairing whose grant already arrived', async () => {
-    const f = await fixture();
-    const initialize = vi.spyOn(f.connector.outbox, 'initialize');
-    await f.connector.configure({ action: 'login' });
-    f.pairing.approve();
-    const status = await f.connector.configure({ action: 'cancel_pairing' });
-    expect(status).toMatchObject({ configured: true, share: 'all', message: expect.stringContaining('already approved') });
-    expect(f.connector.store.settings().share).toBe('all');
-    expect(f.secrets.write).toHaveBeenCalledExactlyOnceWith('remote', 'pat', 'fln_pat_approved');
-    expect(f.pairing.cancel).not.toHaveBeenCalled();
-    await f.clock.tick();
-    expect(initialize).toHaveBeenCalledExactlyOnceWith(f.root.sessionId, expect.any(Array));
-    expect(f.platform.publish).toHaveBeenCalledOnce();
-  });
-
-  it.each(['deny', 'expire', 'cancel'] as const)('does not change sharing when a fresh pairing ends with %s', async outcome => {
-    const f = await fixture(); await f.connector.configure({ action: 'login' });
-    if (outcome === 'cancel') await f.connector.configure({ action: 'cancel_pairing' });
-    else f.pairing[outcome]();
-    await f.clock.tick();
-    expect(f.connector.store.settings().share).toBe('on-request');
-    expect(f.connector.status().configured).toBe(false);
-    expect(f.secrets.write).not.toHaveBeenCalled(); expect(f.platform.publish).not.toHaveBeenCalled();
-  });
-
-  it('keeps the approved sharing default without publishing when credential saving fails', async () => {
+  it('keeps the fresh sharing default without publishing when credential saving fails', async () => {
     const f = await fixture(); f.secrets.write.mockRejectedValueOnce(new Error('credential storage unavailable'));
-    await f.connector.configure({ action: 'login' }); await f.approve();
+    await expect(f.login()).rejects.toMatchObject({ code: 'unavailable' });
     expect(f.connector.store.settings().share).toBe('all');
-    expect(f.connector.status()).toMatchObject({ configured: false, share: 'all', state: 'stopped', reason: 'unavailable' });
+    expect(f.connector.status()).toMatchObject({ configured: false, share: 'all', state: 'off' });
     expect(f.token.token).not.toHaveBeenCalled();
     expect(f.platform.publish).not.toHaveBeenCalled();
   });
@@ -161,23 +141,25 @@ describe('RemoteConnector sharing after browser pairing', () => {
     f.secrets.write.mockImplementationOnce(async (...args) => {
       await new Promise<void>(resolve => { release = resolve; }); await write(...args);
     });
-    await f.connector.configure({ action: 'login' }); await f.approve();
+    const login = f.connector.configure(loginParams);
+    const rejected = expect(login).rejects.toMatchObject({ code: 'unavailable' });
+    await f.clock.tick();
     expect(f.secrets.write).toHaveBeenCalledOnce(); expect(f.platform.publish).not.toHaveBeenCalled();
     const stopped = f.connector.stop(); await f.clock.tick(11); await stopped;
-    release(); await f.clock.tick(); await f.restart();
+    release(); await rejected; await f.restart();
     expect(f.connector.store.settings().share).toBe('all');
     expect(f.connector.status()).toMatchObject({ configured: true, share: 'all', state: 'connected', sessions: 1 });
     expect(f.platform.publish).toHaveBeenCalledOnce();
   });
 
-  it('does not persist the credential if saving the sharing default fails, and retries as a fresh pairing', async () => {
+  it('does not persist the credential if saving the sharing default fails, and can retry as a fresh login', async () => {
     const f = await fixture();
     vi.spyOn(f.connector.store, 'configure').mockImplementationOnce(() => { throw new Error('local storage unavailable'); });
-    await f.connector.configure({ action: 'login' }); await f.approve();
+    await expect(f.login()).rejects.toMatchObject({ code: 'unavailable', message: expect.stringContaining('Remote sharing settings could not be saved') });
     expect(f.connector.store.settings().share).toBe('on-request');
-    expect(f.connector.status()).toMatchObject({ configured: false, state: 'stopped', reason: 'unavailable' });
+    expect(f.connector.status()).toMatchObject({ configured: false, state: 'off' });
     expect(f.secrets.write).not.toHaveBeenCalled(); expect(f.platform.publish).not.toHaveBeenCalled();
-    await f.connector.configure({ action: 'login' }); await f.approve();
+    await f.login();
     expect(f.connector.store.settings().share).toBe('all');
     expect(f.connector.status()).toMatchObject({ configured: true, share: 'all', state: 'connected', sessions: 1 });
     expect(f.platform.publish).toHaveBeenCalledOnce();
@@ -187,10 +169,10 @@ describe('RemoteConnector sharing after browser pairing', () => {
     const f = await fixture({ credential });
     if (failure === 'rejected') f.secrets.read.mockRejectedValueOnce(new Error(credential));
     else f.secrets.read.mockImplementationOnce(() => new Promise(() => {}));
-    const login = f.connector.configure({ action: 'login' });
+    const login = f.connector.configure(loginParams);
     const rejected = expect(login).rejects.toMatchObject({ code: 'unavailable' });
     await f.clock.tick(); await f.clock.tick(1_001); await rejected;
-    expect(f.pairing.start).not.toHaveBeenCalled();
+    expect(f.connector.store.settings().apiUrl).toBeUndefined();
     expect(f.connector.store.settings().share).toBe('on-request');
     expect(f.connector.status()).toMatchObject({ configured: true, state: 'connected', share: 'on-request' });
     expect(JSON.stringify(f.connector.status())).not.toContain(credential);

@@ -319,6 +319,30 @@ pin the complete namespace/instance/root identity; the host must verify it.
 canonicalization, root containment, peer authentication and ownership are host
 responsibilities, not filesystem functionality in this package.
 
+## Remote sign-in
+
+The client starts the device sign-in with `ClientSignInStartRequest`. To also
+share the machine, it sends the daemon's `remote.status` `registration` in
+`machine`. Registration is required in status, even when remote access is off.
+It contains the same `installId`, `name`, `daemonVersion`, `protocol` and
+`rowSchemaVersion` as `HostTokenRequest`.
+
+The client shows the sign-in code and opens the verification URI. The two
+verification URIs must share an HTTP or HTTPS origin and contain no user info
+or fragment. After approval, polling returns the user tokens. When the server
+issues a machine credential, `ClientSignInGrant.machine` carries a `credential`
+and `host` with `id` and `teamId`. Sign-in errors can include the supported
+protocol and row schema versions.
+
+The client sends `remote.configure` with `{ action: 'login', apiUrl, credential }`
+over its local daemon connection. Both `apiUrl` and `credential` are required.
+The credential starts with `fln_pat_`, has a nonempty URL-safe suffix and is at
+most 512 bytes. Keep it out of status, diagnostics and durable request records.
+The daemon still uses the host token exchange after it receives the credential.
+
+These parsers strip unknown fields, as the rest of the package does, so a
+status or a grant never carries a field its schema does not name.
+
 ## Remote commands and channel origins
 
 Personal-host tokens carry `host.userId` and `felan.user_id`; team-host tokens

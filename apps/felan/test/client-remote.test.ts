@@ -6,14 +6,14 @@ import type { RemoteStatus } from '@felan-ai/session-protocol';
 import { identityFor } from '../../daemon/src/daemon/target.js';
 import { SessionClient, newRequestId } from '../src/client/client.js';
 import type { ClientDiagnostic } from '../src/client/diagnostics.js';
-import { FakeTransport } from './client-fixtures.js';
+import { FakeTransport, remoteRegistration } from './client-fixtures.js';
 
 const clients: SessionClient[] = [];
 const roots: string[] = [];
 afterEach(async () => { for (const client of clients.splice(0)) client.close(); vi.restoreAllMocks();
   await Promise.all(roots.splice(0).map(path => rm(path, { recursive: true, force: true }))); });
 const token = 'fln_pat_synthetic_private_token';
-const status: RemoteStatus = { configured: true, share: 'on-request', state: 'connected', apiUrl: 'https://app.felan.ai', projects: [], pending: 0, sessions: 0 };
+const status: RemoteStatus = { configured: true, share: 'on-request', state: 'connected', registration: remoteRegistration, apiUrl: 'https://app.felan.ai', projects: [], pending: 0, sessions: 0 };
 
 async function fixture() {
   const diagnostics: ClientDiagnostic[] = [];
@@ -33,19 +33,21 @@ async function fixture() {
   return { client, fake, diagnostics, retained };
 }
 
-const login = { action: 'login' } as const;
+const login = { action: 'login', apiUrl: status.apiUrl, credential: token } as const;
 
 it('keeps a login request identity stable and rejects a conflicting retry under the same id', async () => {
   const f = await fixture(); const id = newRequestId();
   const response = f.client.request('remote.configure', login, { id });
   expect(f.client.request('remote.configure', login, { id })).toBe(response);
-  expect(await f.client.request('remote.configure', { action: 'login', apiUrl: 'https://other.example.test' }, { id })).toMatchObject({ outcome: 'rejected', error: { code: 'request_conflict' } });
+  expect(await f.client.request('remote.configure', { ...login, credential: 'fln_pat_other_credential' }, { id })).toMatchObject({ outcome: 'rejected', error: { code: 'request_conflict' } });
   await vi.waitFor(() => expect(f.fake.requests.filter(request => request.op === 'remote.configure')).toHaveLength(1));
   expect(f.fake.requests.at(-1)).toMatchObject({ op: 'remote.configure', params: login });
   expect(f.client.getRequest(id)).toMatchObject({ status: 'pending', attempts: 1 });
   f.fake.reply(f.fake.requests.at(-1)!, status);
   expect(await response).toMatchObject({ outcome: 'accepted', result: status });
   expect(f.client.getRequest(id)).toMatchObject({ status: 'accepted', attempts: 1 });
+  expect(f.client.request('remote.configure', login, { id })).toBe(response);
+  expect(f.retained()).not.toContain(token);
 });
 
 it('never replays a login after the connection is lost', async () => {
@@ -53,6 +55,7 @@ it('never replays a login after the connection is lost', async () => {
   await vi.waitFor(() => expect(f.fake.requests.filter(request => request.op === 'remote.configure')).toHaveLength(1));
   f.fake.lose();
   expect(await response).toMatchObject({ outcome: 'indeterminate', error: { message: 'Remote login reply was lost. Check /remote status or run /remote login again.' } });
+  expect(f.retained()).not.toContain(token);
   await f.client.connect();
   expect(f.fake.requests.filter(request => request.op === 'remote.configure')).toHaveLength(1);
 });
