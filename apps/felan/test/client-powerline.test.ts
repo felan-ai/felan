@@ -5,7 +5,7 @@ import type { SessionClient } from '../src/client/client.js';
 import { createClientPowerlineFooter, powerlineViewData } from '../src/client/powerline-presenter.js';
 import { fallbackPresentations } from '../src/tui/screen.js';
 import { isPowerlinePresentation } from '../src/client/powerline-presenter.js';
-import { presentationText, statusText } from '../src/client/ui.js';
+import { presentUiElement, statusText } from '../src/client/ui.js';
 import { snapshot } from './client-fixtures.js';
 
 function view(): UiView {
@@ -14,13 +14,18 @@ function view(): UiView {
     items: [{ id: 'directory', values: { segment: 'directory', data: JSON.stringify({ cwd: 'Projected footer' }), color: 'directory' }, fallback: 'Directory' }],
     actions: [], fallback: 'Powerline data' };
 }
+async function displayed(value: UiView): Promise<string> {
+  const display = vi.fn(async (_text: string) => {});
+  await presentUiElement(value, { display, choose: async () => undefined, fields: async () => undefined }, new AbortController().signal);
+  return display.mock.calls[0]![0];
+}
 
-it('derives data only from versioned generic rows, leaving layout to the client', () => {
+it('derives data only from versioned generic rows, leaving layout to the client', async () => {
   const source = view();
   expect(powerlineViewData([source])).toEqual({ segments: [{ name: 'directory', colorKey: 'directory', values: { cwd: 'Projected footer' } }] });
   const { hint: _hint, ...plain } = source;
   expect(powerlineViewData([plain])).toBeUndefined();
-  expect(presentationText(plain)).toContain('Projected footer');
+  expect(await displayed(plain)).toContain('Projected footer');
   expect(powerlineViewData([{ ...source, hint: { id: 'felan.powerline', version: '2.0.0' } }])).toBeUndefined();
 });
 
@@ -56,7 +61,7 @@ it('rejects malformed or ambiguous decorations without changing generic view dat
   const footer = createClientPowerlineFooter(client, 'session', { theme: () => ({ getFgAnsi: () => '', getBgAnsi: () => '' }), requestRender() {}, onError: report });
   expect(footer.render(80)).toEqual(['']); expect(footer.render(80)).toEqual(['']);
   await Promise.resolve(); expect(report).toHaveBeenCalledOnce(); footer.dispose();
-  expect(presentationText(bad)).toContain('untrusted\\-color');
+  expect(await displayed(bad)).toContain('untrusted\\-color');
 });
 
 it('renders hinted Powerline statuses only in their renderer and keeps unmatched hints in the generic fallback', () => {

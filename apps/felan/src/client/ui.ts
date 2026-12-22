@@ -73,7 +73,7 @@ export function statusText(source: UiStatus): string {
   return uiText(`${source.key}: ${text}`);
 }
 
-export function presentationText(value: UiPresentation): string {
+function presentationText(value: UiPresentation): string {
   const source = parseUiPresentation(value);
   switch (source.kind) {
     case 'document': return `${literal(source.title)}\n\n${uiText(source.markdown)}`;

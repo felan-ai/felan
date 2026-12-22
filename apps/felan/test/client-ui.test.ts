@@ -1,8 +1,8 @@
 import { presentProcessesElement, updateProcessesElement, PROCESSES_HINT } from '../src/tui/renderers/processes.js';
 import { defaultClientTheme } from '../src/tui/theme.js';
 import { describe, expect, it, vi } from 'vitest';
-import { parseInteraction, type UiDocument, type UiForm, type UiInput, type UiView } from '@felan-ai/session-protocol';
-import { presentUiElement, presentUiForm, presentationText, statusText, type GenericUiDriver } from '../src/client/ui.js';
+import { parseInteraction, type UiDocument, type UiForm, type UiInput, type UiPresentation, type UiView } from '@felan-ai/session-protocol';
+import { presentUiElement, presentUiForm, statusText, type GenericUiDriver } from '../src/client/ui.js';
 import { createGenericTuiDriver } from '../src/tui/generic-ui.js';
 import { ClientInteractionPresenters, type InteractionPresenterUi } from '../src/client/presenters.js';
 
@@ -13,13 +13,17 @@ const form: UiForm = { title: 'Question', markdown: 'Full **context**', fallback
 function driver(): GenericUiDriver {
   return { choose: vi.fn(async () => 'send'), fields: vi.fn(async () => ({ answer: 'Exact answer' })), display: vi.fn(async () => {}) };
 }
+async function displayed(value: UiPresentation): Promise<string> {
+  const ui = driver(); await presentUiElement(value, ui, signal(), false);
+  return vi.mocked(ui.display).mock.calls[0]![0];
+}
 
 describe('generic client UI vocabulary', () => {
-  it('renders complete text statuses without internal IDs or redundant key labels', () => {
+  it('renders complete text statuses without internal IDs or redundant key labels', async () => {
     const memory = { id: 'ui:binding:status:opaque', kind: 'status', key: 'memory',
       value: { kind: 'text', text: 'Memory: 1 pending' }, fallback: 'Memory: 1 pending' } as const;
     expect(statusText(memory)).toBe('Memory: 1 pending');
-    expect(presentationText(memory)).toBe('Memory: 1 pending');
+    expect(await displayed(memory)).toBe('Memory: 1 pending');
     expect(statusText({ ...memory, value: { kind: 'text', text: 'Ready' } })).toBe('Ready');
     expect(statusText({ ...memory, key: 'context', value: { kind: 'percent', value: 25 } })).toBe('context: 25%');
   });
@@ -66,8 +70,8 @@ describe('generic client UI vocabulary', () => {
     expect(ui.choose).not.toHaveBeenCalled();
     expect(ui.display).toHaveBeenCalledWith(expect.stringContaining('Full report'), expect.any(AbortSignal));
     expect(ui.display).toHaveBeenCalledWith(expect.stringContaining('Controls unavailable'), expect.any(AbortSignal));
-    expect(presentationText({ id: 'status', kind: 'status', key: 'cost', value: { kind: 'money', value: 1.25, currency: 'USD' }, fallback: 'Cost' })).toContain('USD');
-    expect(presentationText({ id: 'progress', kind: 'progress', revision: 1, label: 'Import', state: 'running', fraction: 0.5, fallback: 'Importing', actions: [] })).toContain('50%');
+    expect(await displayed({ id: 'status', kind: 'status', key: 'cost', value: { kind: 'money', value: 1.25, currency: 'USD' }, fallback: 'Cost' })).toContain('USD');
+    expect(await displayed({ id: 'progress', kind: 'progress', revision: 1, label: 'Import', state: 'running', fraction: 0.5, fallback: 'Importing', actions: [] })).toContain('50%');
     await expect(presentUiElement({ ...document, markdown: '<script>bad</script>' }, ui, signal())).rejects.toThrow();
   });
 
