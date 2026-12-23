@@ -44,7 +44,7 @@ interface LockState {
   readonly precision: 'milliseconds' | 'seconds';
   readonly onCompromised: (error: Error) => void;
   status: 'active' | 'compromised' | 'released';
-  mtime: Date;
+  mtimeMs: number;
   lastUpdateMs: number;
   updateDelayMs: number | undefined;
   updateTimer: NodeJS.Timeout | undefined;
@@ -257,10 +257,10 @@ async function initializeLockState(
       identity,
       staleMs,
       updateMs,
-      precision: stats.mtime.getTime() % 1_000 === 0 ? 'seconds' : 'milliseconds',
+      precision: modifiedMs(stats) % 1_000 === 0 ? 'seconds' : 'milliseconds',
       onCompromised,
       status: 'active',
-      mtime: stats.mtime,
+      mtimeMs: modifiedMs(stats),
       lastUpdateMs: Date.now(),
       updateDelayMs: undefined,
       updateTimer: undefined,
@@ -303,7 +303,7 @@ async function updateHeartbeat(state: LockState): Promise<void> {
   }
 
   if (state.status !== 'active') return;
-  if (!sameLockIdentity(stats, state.identity) || stats.mtime.getTime() !== state.mtime.getTime()) {
+  if (!sameLockIdentity(stats, state.identity) || modifiedMs(stats) !== state.mtimeMs) {
     compromiseLock(state, compromisedError('Unable to update lock within the stale threshold'));
     return;
   }
@@ -328,7 +328,7 @@ async function updateHeartbeat(state: LockState): Promise<void> {
     confirmed = await stat(state.lockPath, { bigint: true });
   } catch (error) {
     if (state.status !== 'active') return;
-    state.mtime = mtime;
+    state.mtimeMs = mtime.getTime();
     if (hasErrorCode(error, 'ENOENT') || heartbeatOverdue(state)) {
       compromiseLock(state, toCompromisedError(error));
     } else {
@@ -339,14 +339,19 @@ async function updateHeartbeat(state: LockState): Promise<void> {
   }
 
   if (state.status !== 'active') return;
-  if (!sameLockIdentity(confirmed, state.identity) || confirmed.mtime.getTime() !== mtime.getTime()) {
+  if (!sameLockIdentity(confirmed, state.identity) || modifiedMs(confirmed) !== mtime.getTime()) {
     compromiseLock(state, compromisedError('Unable to update lock within the stale threshold'));
     return;
   }
-  state.mtime = mtime;
+  state.mtimeMs = mtime.getTime();
   state.lastUpdateMs = Date.now();
   state.updateDelayMs = undefined;
   scheduleHeartbeat(state);
+}
+
+// `utimes` takes seconds as a double, so the stored time can be just below the millisecond that was written.
+function modifiedMs(stats: BigIntStats): number {
+  return Number((stats.mtimeNs + 500_000n) / 1_000_000n);
 }
 
 function heartbeatOverdue(state: LockState): boolean {

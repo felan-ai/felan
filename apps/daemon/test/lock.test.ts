@@ -65,6 +65,21 @@ describe('local file locks', () => {
     })).rejects.toThrow('Unable to update lock within the stale threshold');
   });
 
+  it('keeps a lock through heartbeats at any millisecond', async () => {
+    const root = await temporaryDirectory();
+    const target = join(root, 'target');
+    await writeFile(target, '');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    const lock = await acquireLocalFileLock(target, { realpath: false, stale: 2_000, update: 1_000 });
+    for (let beat = 0; beat < 25; beat += 1) {
+      await vi.advanceTimersByTimeAsync(1_001);
+      while (vi.getTimerCount() === 0 && !lock.compromised.aborted) await new Promise(resolve => setImmediate(resolve));
+      lock.throwIfCompromised();
+    }
+    expect(await lock.isCurrent()).toBe(true);
+    await lock.release();
+  });
+
   it('does not mistake a replacement with a neighbouring Windows inode for its own lock', async () => {
     windowsStats.enabled = true;
     const root = await temporaryDirectory();
