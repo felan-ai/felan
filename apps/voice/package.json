@@ -1,6 +1,6 @@
 {
   "name": "@felan-ai/voice-app",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Felan Voice background app: call engine, session tools and voice control server",
   "license": "MIT",
   "type": "module",
