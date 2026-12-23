@@ -58,7 +58,7 @@ export function reportHerdrPane(controller: TuiSessionController, pane: HerdrPan
   let closed = false;
   const target = () => {
     const session = controller.sessionId; const state = controller.state;
-    if (!session || state?.status !== 'live' || !controller.client.capabilities?.operations.includes('executions.list')) return undefined;
+    if (!session || controller.stored || state?.status !== 'live' || !controller.client.capabilities?.operations.includes('executions.list')) return undefined;
     return { session, key: `${session}\0${state.snapshot?.executionsGeneration ?? ''}` };
   };
   const report = () => {

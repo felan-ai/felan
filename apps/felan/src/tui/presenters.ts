@@ -61,7 +61,8 @@ export function createTerminalPresenters(controller: TuiSessionController, ui: I
   const agents = new Map<string, ReturnType<typeof createClientAgentViews>>();
   const subscriptions = new Map<string, () => void>();
   const closing = new Set<Promise<void>>(); const errors: unknown[] = [];
-  let root = controller.sessionId; let closed = false; let creatingAgents = false;
+  const localRoot = () => controller.stored ? undefined : controller.sessionId;
+  let root = localRoot(); let closed = false; let creatingAgents = false;
   const release = (view: ReturnType<typeof createClientAgentViews>) => {
     const work = view.dispose().catch(error => { errors.push(error); });
     closing.add(work); void work.then(() => closing.delete(work));
@@ -80,20 +81,22 @@ export function createTerminalPresenters(controller: TuiSessionController, ui: I
     return view;
   };
   const openExecutions = async (id?: string) => {
+    if (controller.stored) controller.refuseOwnDevice();
     const parent = controller.sessionId;
     if (closed || !parent) throw new Error('No session is attached.');
     await ensureAgents(parent).open(id);
   };
   const unsubscribe = controller.subscribe(() => {
-    if (controller.sessionId !== root) {
-      root = controller.sessionId;
+    const session = localRoot();
+    if (session !== root) {
+      root = session;
       for (const off of subscriptions.values()) off(); subscriptions.clear();
       for (const view of agents.values()) release(view);
       agents.clear(); options.executionsChanged?.([]);
     }
-    if (!creatingAgents && root && controller.client.capabilities?.operations.includes('executions.list')) ensureAgents(root);
+    if (!creatingAgents && root && controller.supports('executions.list', root)) ensureAgents(root);
   });
-  if (root && controller.client.capabilities?.operations.includes('executions.list')) ensureAgents(root);
+  if (root && controller.supports('executions.list', root)) ensureAgents(root);
   return { presenters, openExecutions, async dispose() {
     if (closed) return;
     closed = true; lifetime.abort(); unsubscribe(); for (const unregister of remove.reverse()) unregister();

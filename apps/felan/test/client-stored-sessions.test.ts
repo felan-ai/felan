@@ -2,10 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoredWireError, type StoredWire, type StoredWireErrorCode, type StoredWireHandlers } from '@felan-ai/session-client';
 import {
   LIMITS, ROW_SCHEMA_VERSION, type ClientCommandAccepted, type ClientCommandOutcomes, type ClientCommandRequest, type ClientOpenSession,
-  type ClientRowsAfter, type ClientRowsBefore, type ClientSessionArchive, type ClientStoredHost, type ClientStoredRow, type OperationResult, type RemoteCommand,
+  type ClientRowsAfter, type ClientRowsBefore, type ClientSessionArchive, type ClientStoredHost, type ClientStoredRow, type Interaction,
+  type Operation, type OperationResult, type RemoteCommand,
 } from '@felan-ai/session-protocol';
+import { FelanAccount } from '../src/client/account/index.js';
+import type { SessionClient } from '../src/client/client.js';
 import { describeBlocked } from '../src/client/diagnostics.js';
 import { StoredSessions } from '../src/client/stored-sessions.js';
+import { runDaemonFelan } from '../src/client-application.js';
+import { submitTuiInput } from '../src/tui/commands.js';
+import { TuiSessionController } from '../src/tui/controller.js';
+import { TerminalInteractions } from '../src/tui/interactions.js';
+import { snapshot } from './client-fixtures.js';
 
 const session = '00000000-0000-4000-8000-0000000000ab';
 const otherSession = '00000000-0000-4000-8000-0000000000cd';
@@ -202,6 +210,18 @@ describe('StoredSessions', () => {
     await expect(sessions.request('session.history', { ...params, cursor: head.cursor! }, { session })).resolves.toMatchObject({ error: { code: 'unavailable', message: 'Stored sessions are unavailable.' } });
   });
 
+  it('reports unreadable content found in an older page', async () => {
+    const { wire, sessions } = fixture();
+    wire.open.mockResolvedValueOnce({ ...opened(), page: { rows: [message(4)], more: true } });
+    await sessions.attach(session);
+    expect(sessions.readAttachment(session)?.stored?.unreadable.newer).toBe(false);
+    wire.rowsBefore.mockResolvedValueOnce({ rows: [message(2), { ...message(3), schemaVersion: ROW_SCHEMA_VERSION + 1 }], more: false });
+    const { revision, branch, cursor } = sessions.readAttachment(session)!.state.snapshot!.history;
+    await expect(sessions.request('session.history', { revision, branch, cursor: cursor! }, { session }))
+      .resolves.toMatchObject({ result: { entries: [{ id: 'm-2' }] } });
+    expect(sessions.readAttachment(session)?.stored?.unreadable.newer).toBe(true);
+  });
+
   it.each(commands)('sends $op and returns the command outcome', async ({ op, params, result }) => {
     const { wire, sessions } = fixture();
     await sessions.attach(session);
@@ -220,5 +240,240 @@ describe('StoredSessions', () => {
     const error = { code: 'busy', message: 'Wait for the current turn.', retryable: true };
     wire.outcomes.mockResolvedValueOnce({ commands: [{ id: requestId, op: 'prompt', state: 'completed', outcome: { v: 1, re: requestId, outcome: 'rejected', error } }] });
     await expect(sessions.request('prompt', { text: 'Prompt' }, { session, id: requestId })).resolves.toEqual({ v: 1, re: requestId, outcome: 'rejected', error });
+  });
+});
+
+const cwd = '/terminal-folder';
+const localSnapshot = { ...snapshot(), cwd };
+const signedIn = { apiUrl: 'https://felan.example.test', user: { id: otherSession } };
+const summary = { session, host, title: 'Stored title', directory: 'project', updatedAt: 4, runState: 'idle', state: 'open' } as const;
+const ok = <T>(result: T) => ({ v: 1 as const, re: 'request', outcome: 'accepted' as const, result });
+const missing = { v: 1 as const, re: 'request', outcome: 'rejected' as const, error: { code: 'not_found', message: 'not found', retryable: false } };
+
+function localClient() {
+  const operations: Operation[] = ['sessions.list', 'sessions.create', 'prompt', 'session.rename'];
+  const attachments = new Map<string, { id: string; session: string; state: { status: 'live'; snapshot: typeof localSnapshot } }>();
+  const local = {
+    status: 'ready' as SessionClient['status'],
+    get capabilities() { return this.status === 'ready' ? { operations } : undefined; },
+    operations: () => operations,
+    identity: { namespaceId: 'production', instanceId: 'fixture', agentDir: '/agent', rootSet: ['/agent'] },
+    connect: vi.fn(async () => {}), close: vi.fn(), subscribe: () => () => {}, getInteractions: () => [],
+    readAttachment: (id: string) => attachments.get(id),
+    attach: vi.fn(async (id: string) => {
+      if (id !== localSnapshot.session) return missing;
+      attachments.set(id, { id, session: id, state: { status: 'live', snapshot: localSnapshot } });
+      return ok({ attachmentId: id, snapshot: localSnapshot });
+    }),
+    detach: vi.fn(async (id: string) => { attachments.delete(id); return ok({}); }),
+    request: vi.fn(async (op: Operation, _params: unknown) => op === 'sessions.list' ? ok({ entries: [] })
+      : op === 'sessions.create' ? ok({ sessionId: localSnapshot.session }) : ok({})),
+    control: vi.fn(async () => ok({})),
+  };
+  return { local, client: local as unknown as SessionClient };
+}
+
+function terminalFixture() {
+  const f = fixture();
+  const { local, client } = localClient();
+  const reset = vi.fn(async () => f.sessions.detachAll());
+  const controller = new TuiSessionController(client, { sessions: f.sessions, reset, close: async () => f.sessions.close() });
+  const account = new FelanAccount({ agentDir: '/unused', client: { kind: 'tui', version: 'fixture' } });
+  const current = vi.spyOn(account, 'current').mockResolvedValue(signedIn);
+  const sessionPages = vi.spyOn(account, 'sessionPages').mockImplementation(async function* () { yield [summary]; });
+  controller.setSessionAccount(account);
+  const dialogs = { confirm: vi.fn(async () => true), input: vi.fn(async () => undefined),
+    select: vi.fn<import('../src/tui/dialogs.js').TuiDialogHost['select']>(async () => undefined) };
+  const submit = (text: string) => submitTuiInput(controller, dialogs, text, { cwd, account, openBrowser: async () => {}, exit() {} });
+  return { ...f, controller, local, account, current, sessionPages, dialogs, reset, submit };
+}
+
+describe('terminal with a stored session', () => {
+  it.each(['id', 'prefix', 'list'] as const)('opens from %s at the current page without reading older rows', async how => {
+    const f = terminalFixture();
+    const opening: Array<string | undefined> = [];
+    f.controller.subscribe(() => opening.push(f.controller.openingStored));
+    f.wire.open.mockResolvedValueOnce({ ...opened(), session: { ...opened().session, lastSeq: 900_000 },
+      page: { rows: [message(899_999), message(900_000)], more: true } });
+    if (how === 'list') await f.controller.start({ cwd, resume: true }, async listing => {
+      for await (const page of listing.more) for (const row of page) {
+        if ('host' in row) return { session: row.session, host: row.host.name };
+      }
+    });
+    else await f.controller.start({ cwd, sessionId: how === 'id' ? session : session.slice(0, -2) });
+    expect(f.controller.sessionId).toBe(session);
+    expect(f.controller.localCwd).toBeUndefined();
+    expect(f.controller.hasOlderHistory).toBe(true);
+    expect(f.controller.history.map(row => row.id)).toEqual(['m-899999', 'm-900000']);
+    expect(opening).toContain(how === 'id' ? 'Felan' : host.name);
+    expect(f.wire.open).toHaveBeenCalledOnce();
+    expect(f.wire.rowsBefore).not.toHaveBeenCalled();
+    expect(f.wire.rowsAfter).not.toHaveBeenCalled();
+    expect(f.sessionPages).toHaveBeenCalledTimes(how === 'id' ? 0 : 1);
+    await f.controller.dispose();
+  });
+
+  it('joins a page after a live update, advances the cursor, and stops at the beginning', async () => {
+    const f = terminalFixture();
+    await f.controller.attach(session);
+    let provide!: (value: ClientRowsBefore) => void;
+    f.wire.rowsBefore.mockReturnValueOnce(new Promise(resolve => { provide = resolve; }));
+    const loading = f.submit('/history');
+    f.wire.channels.get(session)!.events({ seq: 5, rows: [message(5)] });
+    provide({ rows: [message(2)], more: false, archived: true });
+    await loading;
+    expect(f.controller.history.map(row => row.id)).toEqual(['m-2', 'm-3', 'm-5']);
+    expect(f.wire.rowsBefore).toHaveBeenCalledOnce();
+    expect(f.wire.archive).not.toHaveBeenCalled();
+    await f.submit('/history');
+    expect(f.wire.archive).toHaveBeenCalledOnce();
+    expect(f.controller.history.map(row => row.id)).toEqual(['m-1', 'm-2', 'm-3', 'm-5']);
+    expect(f.controller.hasOlderHistory).toBe(false);
+    await f.submit('/history');
+    expect(f.wire.archive).toHaveBeenCalledOnce();
+    await f.controller.dispose();
+  });
+
+  it.each([
+    ['unauthorized', 'Sign in with /remote login to open sessions from other devices.'],
+    ['forbidden', 'You do not have access to this session on Felan.'],
+    ['not_found', 'You do not have access to this session on Felan.'],
+    ['unsupported', 'This Felan server cannot open sessions yet.'],
+    ['unavailable', 'Could not reach Felan to open this session. Try again.'],
+  ] as const)('keeps the previous session when the stored open fails with %s', async (code, text) => {
+    const f = terminalFixture();
+    await f.controller.attach(localSnapshot.session);
+    f.wire.open.mockRejectedValueOnce(new StoredWireError(code));
+    await expect(f.controller.attach(session, 'resume', true, undefined, host.name)).rejects.toThrow(text);
+    expect(f.controller.notice).toBe(text);
+    expect(f.controller.sessionId).toBe(localSnapshot.session);
+    expect(f.local.detach).not.toHaveBeenCalled();
+    await f.controller.dispose();
+  });
+
+  it.each([
+    ['signed out', 'unauthorized', ' Sign in with /remote login to open sessions from other devices.'],
+    ['signed in', 'not_found', ''],
+  ] as const)('starts a new session for an unknown ID when %s', async (_state, code, hint) => {
+    const f = terminalFixture();
+    if (code === 'unauthorized') f.current.mockResolvedValue(undefined);
+    f.wire.open.mockRejectedValue(new StoredWireError(code));
+    const create = vi.spyOn(f.controller, 'create').mockResolvedValue(undefined);
+    await f.controller.start({ cwd, sessionId: session });
+    expect(create).toHaveBeenCalledOnce();
+    expect(f.controller.storedStartupFailed).toBe(false);
+    expect(f.controller.notice).toBe(`Session '${session}' was not found. Starting a new session.${hint}`);
+    expect(await f.controller.resumeSession(session)).toBe(false);
+    expect(f.controller.notice).toBe(`The session was not found.${hint}`);
+    await f.controller.dispose();
+  });
+
+  it.each(['disconnected', 'incompatible'] as const)('works with a %s local daemon', async status => {
+    const f = terminalFixture();
+    f.local.status = status;
+    f.local.connect.mockRejectedValueOnce(new Error('Cannot start local daemon'));
+    await f.controller.start({ cwd, sessionId: session });
+    expect(f.controller.sessionId).toBe(session);
+    expect(await f.controller.submit('Prompt')).toBe(true);
+    expect(await f.submit('/steer Steer')).toBe(true);
+    expect(await f.submit('/follow-up Follow up')).toBe(true);
+    expect(await f.submit('/cancel')).toBe(true);
+    expect(await f.submit('/model provider/model')).toBe(true);
+    expect(await f.submit('/thinking low')).toBe(true);
+    expect(await f.submit('/skill:review now')).toBe(true);
+    expect(await f.submit('/compact Keep decisions')).toBe(true);
+    expect(f.wire.send.mock.calls.map(([request]) => request.command.op)).toEqual([
+      'prompt', 'steer', 'follow_up', 'cancel', 'set_model', 'set_thinking', 'command.invoke', 'compact',
+    ]);
+    expect(f.local.attach).not.toHaveBeenCalled();
+    expect(f.local.request).not.toHaveBeenCalled();
+    await f.controller.dispose();
+  });
+
+  it('answers owner questions but never offers or sends a local-console answer', async () => {
+    const f = terminalFixture();
+    const item = (id: string, authority: 'owner' | 'local-console'): Interaction => ({
+      id, authority, scope: { kind: 'session', root: session, session }, request: { kind: 'confirm', title: 'Confirm', message: 'Confirm?' },
+      createdAt: 1, state: 'waiting',
+    });
+    await f.controller.attach(session);
+    f.local.status = 'disconnected';
+    const present = vi.fn(async () => ({ state: 'answered', answer: { kind: 'confirm', confirmed: true } }));
+    const interactions = new TerminalInteractions(f.controller, { present } as unknown as ConstructorParameters<typeof TerminalInteractions>[1]);
+    f.wire.channels.get(session)!.events({ seq: 6, rows: [item('question', 'owner'), item('device', 'local-console')].map((interaction, index) => ({
+      schemaVersion: ROW_SCHEMA_VERSION, session, seq: 5 + index, rev: 1, occurredAt: 5 + index, change: { type: 'interaction.requested', interaction },
+    })) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(present).toHaveBeenCalledOnce();
+    expect(f.wire.send.mock.calls[0]?.[0].command).toMatchObject({ op: 'interaction.answer', params: { interactionId: 'question' } });
+    expect(f.controller.notes.some(note => note.text.includes('can only be answered'))).toBe(true);
+    await expect(f.controller.perform('interaction.answer', { interactionId: 'device', answer: { kind: 'confirm', confirmed: true } }, session))
+      .rejects.toThrow("This works only on the session's own device.");
+    expect(f.wire.send).toHaveBeenCalledOnce();
+    await interactions.dispose(); await f.controller.dispose();
+  });
+
+  it('signs out with no local daemon and closes the remote view', async () => {
+    const f = terminalFixture();
+    const signOut = vi.spyOn(f.account, 'signOut').mockResolvedValue(undefined);
+    await f.controller.attach(session);
+    f.local.status = 'disconnected';
+    expect(await f.submit('/remote logout')).toBe(true);
+    expect(signOut).toHaveBeenCalledOnce();
+    expect(f.reset).toHaveBeenCalledOnce();
+    expect(f.wire.close).toHaveBeenCalledExactlyOnceWith(session);
+    expect(f.controller.sessionId).toBeUndefined();
+    expect(f.controller.notes.map(note => note.text)).toContain('Remote session closed because you signed out of Felan.');
+    await f.controller.dispose();
+  });
+
+  it('closes the old account view when a different user signs in', async () => {
+    const f = terminalFixture();
+    f.dialogs.select.mockImplementation((_title, _choices, options) => new Promise(resolve => {
+      options?.signal?.addEventListener('abort', () => resolve(undefined), { once: true });
+    }));
+    vi.spyOn(f.account, 'startSignIn').mockResolvedValue({ userCode: 'CODE', verificationUri: 'https://felan.example.test/sign-in',
+      verificationUriComplete: 'https://felan.example.test/sign-in?code=CODE', expiresAt: 60_000,
+      wait: async () => ({ user: { id: session } }), cancel() {} });
+    await f.controller.attach(session);
+    f.local.status = 'disconnected';
+    expect(await f.submit('/remote login')).toBe(true);
+    expect(f.controller.sessionId).toBeUndefined();
+    expect(f.wire.close).toHaveBeenCalledExactlyOnceWith(session);
+    expect(f.controller.notes.map(note => note.text)).toContain('Remote session closed because you signed in to a different Felan account.');
+    await f.controller.dispose();
+  });
+
+  it('opens a new local session in the terminal folder and refuses file links before sending them', async () => {
+    const f = terminalFixture();
+    await f.controller.attach(session);
+    await expect(f.controller.perform('prompt', { text: 'Prompt', attachments: [{ type: 'resource_link', uri: 'file:///local' }] }, session))
+      .rejects.toThrow('Files on this device cannot be attached to a remote session.');
+    expect(f.wire.send).not.toHaveBeenCalled();
+    await f.submit('/new');
+    expect(f.local.request).toHaveBeenCalledWith('sessions.create', { cwd }, {});
+    expect(f.controller.localCwd).toBe(cwd);
+    await f.controller.dispose();
+  });
+
+  it.each(['restart', 'relaunch'] as const)('keeps the terminal folder and remote ID for %s', async action => {
+    const wire = new FakeWire();
+    const close = vi.fn(async () => {});
+    const restartProcess = vi.fn(async () => undefined as never);
+    const account = new FelanAccount({ agentDir: '/unused', client: { kind: 'tui', version: 'fixture' } });
+    let runs = 0;
+    await runDaemonFelan({ cwd, agentDir: '/unused', sessionId: session }, {
+      createClient: () => localClient().client, account, storedConnection: { connect: async () => wire, close }, waitForStop: async () => {}, restartProcess,
+      runTerminal: async (controller, options) => {
+        expect(options.account).toBe(account);
+        await controller.start(options);
+        expect(controller.sessionId).toBe(session);
+        expect(options.cwd).toBe(cwd);
+        if (++runs === 1) expect(await options.onDaemonAction!(action, true, '', true)).toBe(true);
+      },
+    });
+    expect(runs).toBe(action === 'restart' ? 2 : 1);
+    expect(close).toHaveBeenCalledTimes(runs);
+    if (action === 'relaunch') expect(restartProcess).toHaveBeenCalledWith(expect.objectContaining({ cwd, sessionId: session }));
   });
 });

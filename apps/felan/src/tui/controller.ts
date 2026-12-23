@@ -1,16 +1,20 @@
-import { LIMITS, OPERATION_CATALOG, type Message, type Operation, type OperationParams, type OperationResult, type ResponseFor, type SessionSnapshot } from '@felan-ai/session-protocol';
+import { ClientStoredSessionSchema, LIMITS, OPERATION_CATALOG, parseSchema, type Interaction, type Message, type Operation, type OperationParams, type OperationResult, type ResponseFor, type SessionSnapshot } from '@felan-ai/session-protocol';
 import type { DaemonIdentity } from '@felan-ai/session-protocol';
 import type { SessionClient } from '../client/client.js';
 import type { FelanAccount } from '../client/account/index.js';
 import { describeBlocked } from '../client/diagnostics.js';
 import { joinOlderHistory } from '../client/history-join.js';
 import { formatHostBlocked } from '../client/daemon-blocked.js';
-import type { Sessions } from '../client/sessions.js';
+import { RoutedSessions } from '../client/routed-sessions.js';
+import { OWN_DEVICE, type Sessions } from '../client/sessions.js';
 import type { SessionListing, SessionRow } from './session-navigator.js';
+import { StoredHistory } from './stored-history.js';
 
 type Connection = Sessions & Pick<SessionClient, 'status' | 'connectionError' | 'reconnection' | 'incompatibleActiveWork' | 'buildMismatch' | 'identity' | 'capabilities' | 'connect' | 'getInteractions' | 'close'>;
 type SessionSummary = OperationResult<'sessions.list'>['entries'][number];
 type SessionAccount = Pick<FelanAccount, 'current' | 'sessionPages'>;
+interface StoredSource { sessions: Sessions; reset(): Promise<void>; close(): Promise<void> }
+type SessionSelection = { session: string; host?: string };
 const PICKER_FIRST_PAGE = 20;
 const RETAINED_PROMPT_ECHOES = 32;
 /** A client-only line that scrolls with the transcript after its anchor entry, like Pi's chat status lines; never persisted. */
@@ -42,14 +46,16 @@ export class TuiSessionController {
   private selected: string | undefined;
   private entered: SessionEntry = 'resume';
   private retained: { session: string; branch: string; entries: Message[] } | undefined;
+  private storedHistory: StoredHistory | undefined;
   private readonly listeners = new Set<() => void>();
   private readonly pending = new Set<Promise<unknown>>();
   private readonly unsubscribe: () => void;
   private closed = false;
   private submitting = false;
   private startingSession = false;
+  private startupOpenFailed = false;
   private selection: Promise<void> = Promise.resolve();
-  private historyLoading: Promise<void> | undefined;
+  private historyLoading: { session: string | undefined; work: Promise<void> } | undefined;
   private disposing: Promise<void> | undefined;
   private sessionNotes: SessionNote[] = [];
   private sessionPromptEchoes: SessionPromptEcho[] = [];
@@ -57,12 +63,17 @@ export class TuiSessionController {
   private readonly seenNotifications = new Map<string, string>();
   private hostBlockedNotice = false;
   private sessionAccount: SessionAccount | undefined;
+  private readonly routed: RoutedSessions;
+  private accountEpoch = 0;
+  openingStored: string | undefined;
   notice = '';
 
-  constructor(readonly client: Connection) {
-    this.unsubscribe = client.subscribe(() => { this.mergeSnapshot(); this.emit(); });
+  constructor(readonly client: Connection, private readonly storedSource?: StoredSource) {
+    this.routed = new RoutedSessions(client, storedSource?.sessions, () => client.status === 'ready');
+    this.unsubscribe = this.routed.subscribe(() => { this.mergeSnapshot(); this.emit(); });
   }
 
+  get sessionSource(): Sessions { return this.routed; }
   get sessionId(): string | undefined { return this.selected; }
   /** How the attached session was entered, in Pi's `session_start` terms. */
   get sessionEntry(): SessionEntry { return this.entered; }
@@ -71,18 +82,25 @@ export class TuiSessionController {
    * it when idle if it is a draft. Without a snapshot, only a newly created session counts.
    */
   get unprompted(): boolean {
+    if (this.stored) return false;
     const entries = this.snapshot?.history.entries;
     if (!entries) return this.sessionEntry === 'new';
     return !entries.some(entry => entry.role === 'user' || entry.role === 'assistant' || entry.customType === 'bashExecution');
   }
-  get state() { return this.selected ? this.client.readAttachment(this.selected)?.state : undefined; }
+  get attachment() { return this.selected ? this.routed.readAttachment(this.selected) : undefined; }
+  get state() { return this.attachment?.state; }
+  get stored() { return this.attachment?.stored; }
+  get localCwd(): string | undefined { return this.stored ? undefined : this.snapshot?.cwd; }
+  get hasOlderHistory(): boolean { return this.storedHistory?.cursor !== undefined; }
+  refuseOwnDevice(): never { throw new Error(OWN_DEVICE); }
   /** Explains a blocked attachment, e.g. `Session recovery did not complete (re-attach got no answer: …).` */
   get blockedText(): string {
-    const reason = describeBlocked(this.selected ? this.client.readAttachment(this.selected)?.blocked : undefined);
+    if (this.stored) return 'Could not reconnect to this session on Felan. Use /reconnect to retry.';
+    const reason = describeBlocked(this.attachment?.blocked);
     return `Session recovery did not complete${reason ? ` (${reason})` : ''}.`;
   }
   get snapshot(): SessionSnapshot | undefined { return this.state?.snapshot; }
-  get history(): readonly Message[] { return this.retained?.entries ?? []; }
+  get history(): readonly Message[] { return this.storedHistory?.entries ?? this.retained?.entries ?? []; }
   get busy(): boolean { return this.submitting; }
   /** Notes for the selected session, or notes awaiting the first attachment when none is selected. */
   get notes(): readonly TranscriptNote[] { return this.sessionNotes.filter(note => note.session === this.selected); }
@@ -102,36 +120,50 @@ export class TuiSessionController {
 
   /** True while startup connects, attaches or creates the first session; the screen does not warn about a missing session then. */
   get starting(): boolean { return this.startingSession; }
+  get storedStartupFailed(): boolean { return this.startupOpenFailed; }
 
-  async start(options: TuiSessionOptions, pick?: (listing: SessionListing) => Promise<string | undefined>, connected?: () => Promise<void | boolean>): Promise<void> {
+  async start(options: TuiSessionOptions, pick?: (listing: SessionListing) => Promise<string | SessionSelection | undefined>, connected?: () => Promise<void | boolean>): Promise<void> {
     this.startingSession = true;
+    this.startupOpenFailed = false;
     try { await this.open(options, pick, connected); }
+    catch (error) { if (error instanceof StoredOpenError) this.startupOpenFailed = true; else throw error; }
     finally { this.startingSession = false; this.emit(); }
   }
 
-  private async open(options: TuiSessionOptions, pick?: (listing: SessionListing) => Promise<string | undefined>, connected?: () => Promise<void | boolean>): Promise<void> {
-    await this.client.connect();
+  private async open(options: TuiSessionOptions, pick?: (listing: SessionListing) => Promise<string | SessionSelection | undefined>, connected?: () => Promise<void | boolean>): Promise<void> {
+    let localFailure: unknown;
+    try { await this.client.connect(); }
+    catch (error) {
+      if (!this.storedSource || options.sessionDir || (!options.sessionId && !options.resume)) throw error;
+      localFailure = error;
+    }
     if (this.closed) return;
     if (await connected?.() === false) return;
     if (this.closed) return;
     let sessionDir: string | undefined;
     let id: string | undefined;
+    let host: string | undefined;
     if (options.resume) {
       if (!pick) throw new Error('Session selection requires an interactive picker.');
-      id = await pick(await this.sessionListing(options.cwd));
+      const choice = await pick(await this.sessionListing(options.cwd));
+      id = typeof choice === 'string' ? choice : choice?.session;
+      host = typeof choice === 'string' ? undefined : choice?.host;
       if (!id) return;
     } else if (options.sessionId) {
       sessionDir = options.sessionDir;
-      id = await this.resolveSession(options.sessionId, sessionDir);
-      if (!id) this.setNotice(`Session '${options.sessionId}' was not found. Starting a new session.`);
+      const found = await this.resolveSession(options.sessionId, sessionDir);
+      id = found?.session; host = found?.host;
+      if (!id && localFailure) throw localFailure;
+      if (!id) this.setNotice(`Session '${options.sessionId}' was not found. Starting a new session.${await this.signInHint()}`);
     } else if (options.continueRecent) {
       id = (await this.sessions(options.cwd)).filter(row => row.state === 'open').sort((a, b) => b.lastActivity - a.lastActivity)[0]?.session;
     }
     if (this.closed) return;
     if (id) {
-      await this.attach(id, 'resume', true, sessionDir);
+      await this.attach(id, 'resume', true, sessionDir, host);
       if (options.extensions?.length) this.setNotice('Resumed sessions keep their saved extensions; --extension applies to new sessions.');
-      if (options.config && Object.keys(options.config).length) {
+      if (this.stored && options.config && Object.keys(options.config).length) this.setNotice(OWN_DEVICE);
+      else if (options.config && Object.keys(options.config).length) {
         const result = await this.perform('config.set', { scope: 'session', values: options.config }, id);
         if (result.outcome !== 'accepted') throw new Error(this.notice);
         await this.waitUntilLive(id);
@@ -139,15 +171,46 @@ export class TuiSessionController {
     } else await this.create(options);
   }
 
-  private async resolveSession(query: string, sessionDir?: string): Promise<string | undefined> {
+  private async resolveSession(query: string, sessionDir?: string): Promise<SessionSelection | undefined> {
     // An exact ID attaches without a listing and also reaches an unlisted draft; the caller's later attach is then a no-op.
-    try { await this.attach(query, 'resume', false, sessionDir); return query; }
-    catch (error) { if ((error as { code?: unknown }).code !== 'not_found') throw error; }
-    for await (const page of this.sessionPages()) {
-      const match = page.find(row => row.session.startsWith(query));
-      if (match) return match.session;
+    if (this.client.status === 'ready' || (this.storedSource && storedId(query) && !sessionDir)) {
+      try { await this.attach(query, 'resume', Boolean(this.storedSource && storedId(query) && !sessionDir), sessionDir); return { session: query }; }
+      catch (error) {
+        const { code } = error as { code?: unknown };
+        // This machine does not know the session, and without a sign-in there is nowhere else to look.
+        const signedOut = code === 'authentication_required' && error instanceof StoredOpenError && this.client.status === 'ready';
+        if (code !== 'not_found' && !signedOut) throw error;
+      }
+    }
+    if (this.client.status === 'ready') {
+      for await (const page of this.sessionPages()) {
+        const match = page.find(row => row.session.startsWith(query));
+        if (match) return { session: match.session };
+      }
+    }
+    if (!sessionDir && !storedId(query) && this.sessionAccount) {
+      const prefix = query.toLowerCase();
+      try {
+        if (await this.sessionAccount.current()) for await (const page of this.sessionAccount.sessionPages()) {
+          const match = page.find(row => row.session.toLowerCase().startsWith(prefix));
+          if (match) return { session: match.session, host: match.host.name };
+        }
+      } catch { this.setNotice('Could not reach Felan to find this session.'); throw new StoredOpenError(this.notice); }
     }
     return undefined;
+  }
+
+  private async signInHint(): Promise<string> {
+    if (!this.storedSource || !this.sessionAccount) return '';
+    const signedIn = await this.sessionAccount.current().catch(() => undefined);
+    return signedIn ? '' : ' Sign in with /remote login to open sessions from other devices.';
+  }
+
+  async resumeSession(query: string): Promise<boolean> {
+    const found = await this.resolveSession(query);
+    if (!found) { this.setNotice(`The session was not found.${await this.signInHint()}`); return false; }
+    await this.attach(found.session, 'resume', true, undefined, found.host);
+    return true;
   }
 
   async sessions(cwd?: string): Promise<SessionSummary[]> {
@@ -158,8 +221,20 @@ export class TuiSessionController {
 
   setSessionAccount(account: SessionAccount): void { this.sessionAccount = account; }
 
+  async accountChanged(reason: 'signed-out' | 'changed'): Promise<void> {
+    this.accountEpoch++;
+    const wasStored = this.stored || this.openingStored !== undefined;
+    if (this.stored) {
+      this.selected = undefined; this.retained = undefined; this.storedHistory = undefined; this.sessionPromptEchoes = []; this.sessionNotes = [];
+    }
+    await this.storedSource?.reset();
+    if (wasStored) this.announce(reason === 'signed-out' ? 'Remote session closed because you signed out of Felan.'
+      : 'Remote session closed because you signed in to a different Felan account.');
+  }
+
   async sessionListing(cwd: string): Promise<SessionListing> {
-    const pages = this.sessionPages(cwd, PICKER_FIRST_PAGE);
+    const pages = this.client.status === 'ready' || !this.storedSource ? this.sessionPages(cwd, PICKER_FIRST_PAGE) : undefined;
+    if (!pages) return { first: [], more: this.sessionAccount ? this.pickerPages([], this.sessionAccount) : noSessionPages() };
     const page = await pages.next();
     await pages.return(undefined);
     const first = page.done ? [] : page.value;
@@ -168,7 +243,7 @@ export class TuiSessionController {
 
   private async *pickerPages(first: SessionSummary[], account: SessionAccount): AsyncGenerator<SessionRow[]> {
     const seen = new Set(first.map(row => row.session.toLowerCase()));
-    for await (const page of this.sessionPages()) {
+    if (this.client.status === 'ready') for await (const page of this.sessionPages()) {
       for (const row of page) seen.add(row.session.toLowerCase());
       yield page;
     }
@@ -244,8 +319,8 @@ export class TuiSessionController {
   }
 
   /** `reportMissing: false` leaves the notice unchanged when the daemon does not know the session. */
-  attach(session: string, entry: SessionEntry = 'resume', reportMissing = true, sessionDir?: string): Promise<void> {
-    const operation = this.selection.then(() => this.attachSelected(session, entry, reportMissing, sessionDir));
+  attach(session: string, entry: SessionEntry = 'resume', reportMissing = true, sessionDir?: string, host?: string): Promise<void> {
+    const operation = this.selection.then(() => this.attachSelected(session, entry, reportMissing, sessionDir, host));
     this.selection = operation.then(() => {}, () => {});
     return operation;
   }
@@ -255,31 +330,47 @@ export class TuiSessionController {
     return accepted;
   }
 
-  private async attachSelected(session: string, entry: SessionEntry, reportMissing: boolean, sessionDir?: string): Promise<void> {
-    if (this.closed || session === this.selected) return;
+  private async attachSelected(session: string, entry: SessionEntry, reportMissing: boolean, sessionDir?: string, host?: string): Promise<void> {
+    if (this.closed || session === this.selected || this.stored && session.toLowerCase() === this.selected?.toLowerCase()) return;
     const old = this.selected;
-    const response = await (sessionDir === undefined ? this.client.attach(session) : this.client.attach(session, { sessionDir }));
+    const accountEpoch = this.accountEpoch;
+    let attemptedStored = false;
+    const onStored = this.storedSource && storedId(session) && sessionDir === undefined ? () => {
+      attemptedStored = true; this.openingStored = host ?? 'Felan'; this.emit();
+    } : undefined;
+    const response = await this.routed.attach(session, sessionDir !== undefined ? { sessionDir } : onStored ? { onStored } : undefined)
+      .finally(() => { if (attemptedStored) { this.openingStored = undefined; this.emit(); } });
+    if (attemptedStored && accountEpoch !== this.accountEpoch) throw new StoredOpenError('The Felan account changed while opening the session.');
     if (response.outcome !== 'accepted') {
+      if (attemptedStored && (reportMissing || response.error.code !== 'not_found')) {
+        const message = storedOpenText(response.error.code);
+        this.setNotice(message); throw new StoredOpenError(message, response.error.code);
+      }
       const message = outcomeText(response);
       if (reportMissing || response.error.code !== 'not_found') this.reportRejection(response);
       throw Object.assign(new Error(message), { code: response.error.code });
     }
     if (this.closed) return;
-    this.selected = session; this.entered = entry; this.retained = undefined; this.sessionPromptEchoes = []; this.mergeSnapshot();
+    this.selected = session; this.entered = entry; this.retained = undefined; this.storedHistory = this.stored ? new StoredHistory() : undefined;
+    this.sessionPromptEchoes = []; this.mergeSnapshot();
     // Switching sessions starts a fresh transcript; notes from before the first attachment join its end.
     const after = this.history.at(-1)?.id;
     this.sessionNotes = this.sessionNotes.flatMap(note => note.session ? [] : [{ ...note, session, ...(after ? { after } : {}) }]);
     this.emit();
-    if (old && this.client.readAttachment(old)) await this.client.detach(old);
-    await this.loadHistory();
+    if (old && this.routed.readAttachment(old)) await this.routed.detach(old);
+    if (!this.stored) await this.loadHistory();
   }
 
   async submit(text: string, requested: 'auto' | 'steer' | 'follow_up' = 'auto'): Promise<boolean> {
     const snapshot = this.snapshot;
     if (!text.trim() || this.submitting || this.closed) return false;
-    if (this.client.status !== 'ready') { this.setNotice(`${unavailableText(this.client)} The input remains in the editor.`); return false; }
+    if (!this.stored && this.client.status !== 'ready') { this.setNotice(`${unavailableText(this.client)} The input remains in the editor.`); return false; }
     if (!snapshot || this.state?.status !== 'live') { this.setNotice('Session is not ready. The input remains in the editor.'); return false; }
     const kind = requested === 'auto' ? (snapshot.run.state === 'idle' || snapshot.run.state === 'interrupted' ? 'prompt' : 'steer') : requested;
+    if (this.stored && !this.supports(kind)) {
+      this.setNotice(`${this.stored.readOnly ? 'This session is read-only.' : 'The session host does not support this action.'} The input remains in the editor.`);
+      return false;
+    }
     const pending: SessionPromptEcho | undefined = kind === 'prompt' ? { after: this.history.at(-1)?.id, previousRun: snapshot.run.id, run: undefined,
       running: false, settled: false, accepted: false, echo: { text, timestamp: Date.now() } } : undefined;
     if (pending) this.sessionPromptEchoes.push(pending);
@@ -309,31 +400,54 @@ export class TuiSessionController {
     if (!this.selected) return;
     const session = this.selected; const response = await this.perform('close', {}, session);
     if (response.outcome !== 'accepted') return;
-    if (this.client.readAttachment(session)) await this.client.detach(session);
+    if (this.routed.readAttachment(session)) await this.routed.detach(session);
     if (this.selected === session) { this.selected = undefined; this.retained = undefined; this.sessionPromptEchoes = []; this.emit(); }
   }
 
   async reconnect(options: { replacing?: DaemonIdentity } = {}): Promise<void> {
-    await this.client.connect(options);
-    if (this.selected && this.state?.status === 'blocked') {
-      const result = await this.client.retryAttach(this.selected);
+    if (!this.stored || options.replacing) await this.client.connect(options);
+    if (this.selected && (this.state?.status === 'blocked' || this.stored && this.state?.status === 'recovering')) {
+      const result = await this.routed.retryAttach(this.selected);
       if (result.outcome !== 'accepted') throw new Error(outcomeText(result));
     }
     if (this.selected) await this.waitUntilLive(this.selected);
-    await this.loadHistory();
+    if (!this.stored) await this.loadHistory();
     if (this.hostBlockedNotice && this.client.capabilities?.operations.includes('host.status')) {
       const status = await this.perform('host.status', {});
       if (status.outcome === 'accepted' && status.result.state === 'ready' && this.hostBlockedNotice) this.setNotice('Daemon reconnected.');
     }
   }
 
+  supports(op: Operation, session = this.selected): boolean {
+    return Boolean((session && OPERATION_CATALOG[op].scope !== 'host' ? this.routed.operations(session) : this.client.capabilities?.operations)?.includes(op));
+  }
+
+  canAnswer(item: Interaction): boolean {
+    return item.scope.kind === 'session' && item.authority !== 'local-console' && this.supports('interaction.answer', item.scope.session);
+  }
+
   perform<O extends Operation>(op: O, params: OperationParams<O>, session?: string): Promise<ResponseFor<O>> {
     if (this.closed) return Promise.reject(new Error('Terminal client is closed.'));
-    if (this.client.status !== 'ready') return Promise.reject(new Error(unavailableText(this.client)));
-    const operations = session && OPERATION_CATALOG[op].scope !== 'host' ? this.client.operations(session) : this.client.capabilities?.operations;
-    if (!operations?.includes(op)) return Promise.reject(new Error(`The daemon does not support ${op}.`));
-    const work = this.client.request(op, params, session ? { session } : {}).then(response => {
-      if (response.outcome !== 'accepted') this.reportRejection(response, op !== 'host.status');
+    const stored = this.storedSource && session && OPERATION_CATALOG[op].scope !== 'host' ? this.routed.readAttachment(session)?.stored : undefined;
+    if (stored) {
+      if (!STORED_ACTIONS.has(op)) return Promise.reject(new Error(OWN_DEVICE));
+      if (!this.supports(op, session)) return Promise.reject(new Error(stored.readOnly ? 'This session is read-only.' : 'The session host does not support this action.'));
+      if (op === 'interaction.answer') {
+        const { interactionId } = params as OperationParams<'interaction.answer'>;
+        const item = this.routed.readAttachment(session!)?.state.snapshot?.interactions.find(item => item.id === interactionId);
+        if (item?.authority === 'local-console') return Promise.reject(new Error(OWN_DEVICE));
+      }
+      if (op === 'prompt' || op === 'steer' || op === 'follow_up' || op === 'command.invoke') {
+        const { attachments } = params as OperationParams<'prompt'>;
+        if (attachments?.some(part => part.type === 'resource_link')) return Promise.reject(new Error('Files on this device cannot be attached to a remote session. Paste their contents into the prompt instead.'));
+      }
+    } else {
+      if (this.client.status !== 'ready') return Promise.reject(new Error(unavailableText(this.client)));
+      const operations = session && OPERATION_CATALOG[op].scope !== 'host' ? this.routed.operations(session) : this.client.capabilities?.operations;
+      if (!operations?.includes(op)) return Promise.reject(new Error(`The daemon does not support ${op}.`));
+    }
+    const work = this.routed.request(op, params, session && OPERATION_CATALOG[op].scope !== 'host' ? { session } : {}).then(response => {
+      if (response.outcome !== 'accepted' && (!stored || session === this.selected)) this.reportRejection(response, op !== 'host.status');
       return response;
     });
     this.pending.add(work);
@@ -342,18 +456,23 @@ export class TuiSessionController {
   }
 
   loadHistory(): Promise<void> {
-    if (this.historyLoading) return this.historyLoading;
-    const work = this.readHistory().catch(error => this.setNotice(errorText(error)));
-    this.historyLoading = work;
-    void work.then(() => { if (this.historyLoading === work) this.historyLoading = undefined; });
+    const session = this.selected;
+    if (this.historyLoading && this.historyLoading.session === session) return this.historyLoading.work;
+    const work = this.readHistory().catch(error => { if (this.selected === session) this.setNotice(errorText(error)); });
+    this.historyLoading = { session, work };
+    void work.then(() => { if (this.historyLoading?.work === work) this.historyLoading = undefined; });
     return work;
   }
 
   dispose(): Promise<void> {
     return this.disposing ??= (async () => {
       this.closed = true; this.unsubscribe(); this.listeners.clear();
-      try { if (this.selected && this.client.readAttachment(this.selected)) await this.client.detach(this.selected); }
-      finally { this.client.close(); await Promise.allSettled([...this.pending]); await this.selection; if (this.historyLoading) await this.historyLoading; }
+      try { if (this.selected && !this.stored && this.routed.readAttachment(this.selected)) await this.routed.detach(this.selected); }
+      finally {
+        this.client.close();
+        await this.storedSource?.close();
+        await Promise.allSettled([...this.pending]); await this.selection; await this.historyLoading?.work;
+      }
     })();
   }
 
@@ -376,7 +495,7 @@ export class TuiSessionController {
 
   private addNote(text: string, level: TranscriptNote['level'], status: boolean): void {
     const session = this.selected;
-    const after = session && this.retained?.session === session ? this.retained.entries.at(-1)?.id : undefined;
+    const after = session ? this.history.at(-1)?.id : undefined;
     const note: SessionNote = { ...(session ? { session } : {}), ...(after ? { after } : {}), text, level, status };
     const last = this.sessionNotes.at(-1);
     if (last && last.session === session && last.after === after && ((status && last.status) || (last.level === level && last.text === text))) {
@@ -390,6 +509,14 @@ export class TuiSessionController {
     if (!snapshot) return;
     if (this.notificationSession !== snapshot.session) { this.notificationSession = snapshot.session; this.seenNotifications.clear(); }
     const present = new Set<string>();
+    if (this.stored) for (const item of snapshot.interactions) {
+      if (item.authority !== 'local-console' || !['waiting', 'deferred'].includes(item.state)) continue;
+      const id = `interaction:${item.id}`;
+      present.add(id);
+      if (this.seenNotifications.has(id)) continue;
+      this.seenNotifications.set(id, id);
+      this.addNote("A question is waiting. It can only be answered on the session's own device.", 'info', false);
+    }
     for (const item of snapshot.presentation) {
       if (item.kind !== 'notification') continue;
       present.add(item.id);
@@ -403,6 +530,11 @@ export class TuiSessionController {
   private mergeSnapshot(): void {
     const snapshot = this.snapshot;
     if (!snapshot) return;
+    if (this.storedHistory) {
+      this.storedHistory.merge(snapshot.history);
+      this.reconcilePromptEchoes();
+      return;
+    }
     const previous = this.retained;
     const last = previous?.entries.at(-1)?.id;
     if (previous?.branch === snapshot.branch && last === snapshot.history.entries.at(-1)?.id) {
@@ -450,18 +582,25 @@ export class TuiSessionController {
       let unsubscribe = () => {};
       const finish = (error?: Error) => { unsubscribe(); error ? reject(error) : resolve(); };
       const check = () => {
-        const status = this.client.readAttachment(session)?.state.status;
+        const status = this.routed.readAttachment(session)?.state.status;
         if (this.closed || this.selected !== session) finish(new Error('Session selection changed.'));
         else if (status === 'live') finish();
-        else if (status === 'blocked') finish(new Error(`${this.blockedText} Use /reconnect before submitting.`));
+        else if (status === 'blocked') finish(new Error(this.stored ? this.blockedText : `${this.blockedText} Use /reconnect before submitting.`));
       };
-      unsubscribe = this.client.subscribe(check);
+      unsubscribe = this.routed.subscribe(check);
       check();
     });
   }
 
   private async readHistory(): Promise<void> {
     const session = this.selected;
+    const stored = this.storedHistory;
+    if (stored) {
+      if (await stored.loadOlder(params => this.perform('session.history', params, session)) && !this.closed && stored === this.storedHistory) {
+        this.reconcilePromptEchoes(); this.emit();
+      }
+      return;
+    }
     for (let attempt = 0; attempt < 3 && !this.closed && session === this.selected; attempt++) {
       const snapshot = this.snapshot; if (!snapshot) return;
       const seam = snapshot.history.entries[0]?.entryId;
@@ -493,6 +632,28 @@ export class TuiSessionController {
     for (const listener of [...this.listeners]) {
       try { listener(); } catch (error) { this.notice = errorText(error); this.addNote(this.notice, 'error', false); }
     }
+  }
+}
+
+const STORED_ACTIONS = new Set<Operation>(['prompt', 'steer', 'follow_up', 'cancel', 'interaction.answer', 'set_model', 'set_thinking', 'command.invoke', 'compact', 'session.history']);
+
+class StoredOpenError extends Error {
+  constructor(message: string, readonly code?: string) { super(message); }
+}
+
+function storedId(id: string): boolean {
+  try { parseSchema(ClientStoredSessionSchema.properties.session, id); return true; } catch { return false; }
+}
+
+async function* noSessionPages(): AsyncGenerator<SessionRow[]> {}
+
+function storedOpenText(code: string): string {
+  switch (code) {
+    case 'authentication_required': return 'Sign in with /remote login to open sessions from other devices.';
+    case 'not_found':
+    case 'forbidden': return 'You do not have access to this session on Felan.';
+    case 'unsupported_operation': return 'This Felan server cannot open sessions yet.';
+    default: return 'Could not reach Felan to open this session. Try again.';
   }
 }
 

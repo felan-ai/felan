@@ -21,7 +21,7 @@ it('completes a file path on a later prompt line when Tab forces completion', as
   const cwd = await mkdtemp(join(tmpdir(), 'tui-autocomplete-'));
   directories.push(cwd);
   await writeFile(join(cwd, 'example.ts'), 'export {};\n');
-  const controller = { snapshot: { cwd, catalog: { commands: [] } } } as unknown as TuiSessionController;
+  const controller = { localCwd: cwd, snapshot: { cwd, catalog: { commands: [] } } } as unknown as TuiSessionController;
   const provider = createCommandAutocomplete(controller);
   const lines = ['Review this file:', 'exa'];
   const suggestions = await provider.getSuggestions(lines, 1, 3, { signal: new AbortController().signal, force: true });
@@ -37,7 +37,7 @@ it('preserves quoted paths containing spaces in a forced completion', async () =
   const cwd = await mkdtemp(join(tmpdir(), 'tui-autocomplete-'));
   directories.push(cwd);
   await writeFile(join(cwd, 'example file.ts'), 'export {};\n');
-  const provider = createCommandAutocomplete({ snapshot: { cwd, catalog: { commands: [] } } } as unknown as TuiSessionController);
+  const provider = createCommandAutocomplete({ localCwd: cwd, snapshot: { cwd, catalog: { commands: [] } } } as unknown as TuiSessionController);
   const suggestions = await provider.getSuggestions(['"exa'], 0, 4, { signal: new AbortController().signal, force: true });
 
   expect(suggestions?.items).toContainEqual(expect.objectContaining({ value: '"example file.ts"' }));
@@ -65,7 +65,7 @@ it.each(process.platform === 'win32' ? ['node'] : ['shell', 'node'])('uses fd fo
     syncBuiltinESMExports();
   }
   const snapshot = { cwd, catalog: { commands: [] } };
-  const controller = { get snapshot() { return snapshot; } } as unknown as TuiSessionController;
+  const controller = { get snapshot() { return snapshot; }, get localCwd() { return snapshot.cwd; } } as unknown as TuiSessionController;
   const provider = createCommandAutocomplete(controller);
   const options = { signal: new AbortController().signal };
 
@@ -120,7 +120,7 @@ it.each([false, true])('completes @ files without fd in a git work tree: %s', as
   });
   syncBuiltinESMExports();
   const snapshot = { cwd, catalog: { commands: [] } };
-  const controller = { get snapshot() { return snapshot; } } as unknown as TuiSessionController;
+  const controller = { get snapshot() { return snapshot; }, get localCwd() { return snapshot.cwd; } } as unknown as TuiSessionController;
   const provider = createCommandAutocomplete(controller);
   const options = { signal: new AbortController().signal };
   const suggestions = await provider.getSuggestions(['@example'], 0, 8, options);
@@ -140,4 +140,16 @@ it.each([false, true])('completes @ files without fd in a git work tree: %s', as
   snapshot.cwd = join(cwd, 'src');
   expect((await provider.getSuggestions(['@exa'], 0, 4, options))?.items)
     .toContainEqual(expect.objectContaining({ value: '@"example file.ts"' }));
+});
+
+it('does not complete local files or sharing commands in a stored session', async () => {
+  const controller = { stored: {}, snapshot: { cwd: '/', catalog: { commands: [] } } } as unknown as TuiSessionController;
+  const provider = createCommandAutocomplete(controller);
+  const options = { signal: new AbortController().signal };
+  expect(provider.shouldTriggerFileCompletion?.(['@'], 0, 1)).toBe(false);
+  expect(await provider.getSuggestions(['@'], 0, 1, options)).toBeNull();
+  expect(await provider.getSuggestions(['./'], 0, 2, { ...options, force: true })).toBeNull();
+  expect((await provider.getSuggestions(['/remote '], 0, 8, options))?.items.map(item => item.value)).toEqual([
+    'status', 'login', 'logout', 'devices',
+  ]);
 });

@@ -4,9 +4,40 @@ import { COMPACTION_MESSAGE_TYPE, parseCompactionPresentation } from '@felan-ai/
 import type { Message, SessionSnapshot } from '@felan-ai/session-protocol';
 import { projectedNativeMessage, projectedStreamingContent, projectedStreamingMessage } from '../client/message-display.js';
 import { uiText } from '../client/ui.js';
+import type { AttachmentState } from '../client/sessions.js';
 import type { PromptEcho, TranscriptNote } from './controller.js';
 
 const promptMessages = new WeakMap<PromptEcho, AgentViewTranscript['messages'][number]>();
+type NativeMessage = AgentViewTranscript['messages'][number];
+const storedMessages = new WeakMap<NativeMessage, NativeMessage>();
+
+function sanitizeStoredMessage(message: NativeMessage): NativeMessage {
+  const cached = storedMessages.get(message);
+  if (cached) return cached;
+  let clean: NativeMessage;
+  switch (message.role) {
+    case 'assistant':
+      clean = { ...message, content: message.content.map(part => part.type === 'text' ? { ...part, text: uiText(part.text) }
+        : part.type === 'thinking' ? { ...part, thinking: uiText(part.thinking) } : { ...part, name: uiText(part.name) }),
+      ...(message.errorMessage === undefined ? {} : { errorMessage: uiText(message.errorMessage) }) };
+      break;
+    case 'user':
+      clean = { ...message, content: typeof message.content === 'string' ? uiText(message.content)
+        : message.content.map(part => part.type === 'text' ? { ...part, text: uiText(part.text) } : part) };
+      break;
+    case 'toolResult':
+      clean = { ...message, toolName: uiText(message.toolName), content: message.content.map(part => part.type === 'text' ? { ...part, text: uiText(part.text) } : part) };
+      break;
+    case 'bashExecution': {
+      const { fullOutputPath: _, ...shell } = message;
+      clean = shell;
+      break;
+    }
+    default: clean = message;
+  }
+  storedMessages.set(message, clean);
+  return clean;
+}
 
 function promptMessage(echo: PromptEcho): AgentViewTranscript['messages'][number] {
   let message = promptMessages.get(echo);
@@ -18,7 +49,7 @@ function promptMessage(echo: PromptEcho): AgentViewTranscript['messages'][number
 }
 
 export function projectTuiTranscript(snapshot: SessionSnapshot, history: readonly Message[], settings: AgentViewTranscript['settings'],
-  transcriptNotes: readonly TranscriptNote[] = [], promptEchoes: readonly PromptEcho[] = []): AgentViewTranscript {
+  transcriptNotes: readonly TranscriptNote[] = [], promptEchoes: readonly PromptEcho[] = [], stored?: AttachmentState['stored']): AgentViewTranscript {
   const messages: AgentViewTranscript['messages'] = [];
   const fallbacks: NonNullable<AgentViewTranscript['fallbacks']> = [];
   const compactions: NonNullable<AgentViewTranscript['compactions']> = [];
@@ -35,7 +66,8 @@ export function projectTuiTranscript(snapshot: SessionSnapshot, history: readonl
       // Keeping the echoed value avoids rebuilding retained transcript components for a server timestamp change.
       const message = echo && item.role === 'user' && item.content.length === 1 && item.content[0]?.type === 'text' && item.content[0].text === echo.text
         ? promptMessage(echo) : projectedNativeMessage(item);
-      if (message) messages.push(message);
+      if (stored && message?.role === 'custom') fallbacks.push({ before: messages.length, text: messageText(item) });
+      else if (message) messages.push(stored ? sanitizeStoredMessage(message) : message);
       else if (item.customType === COMPACTION_MESSAGE_TYPE) {
         const metadata = parseCompactionPresentation(item.details);
         if (metadata.method) compactions.push({ message: messages.length, method: metadata.method });
@@ -46,19 +78,29 @@ export function projectTuiTranscript(snapshot: SessionSnapshot, history: readonl
     }
     placeNotes(item.id);
   }
-  for (const echo of promptEchoes) if (!echo.message) messages.push(promptMessage(echo));
+  for (const echo of promptEchoes) if (!echo.message) {
+    const message = promptMessage(echo);
+    messages.push(stored ? sanitizeStoredMessage(message) : message);
+  }
   let streaming: AgentViewTranscript['streaming'];
   try { streaming = projectedStreamingMessage(snapshot); } catch { streaming = undefined; }
+  if (stored && streaming) streaming = sanitizeStoredMessage(streaming);
   const streamingContent = streaming ? undefined : projectedStreamingContent(snapshot);
+  if (stored) for (const part of streamingContent ?? []) {
+    if (part.type === 'text') part.text = uiText(part.text);
+    else part.thinking = uiText(part.thinking);
+  }
   const runningShells: number[] = [];
-  for (const item of snapshot.presentation) {
+  for (const item of stored ? [] : snapshot.presentation) {
     const message = shellExecutionMessage(item);
     if (!message) continue;
     runningShells.push(messages.length);
     messages.push(message);
   }
-  return { agentId: snapshot.session, cwd: snapshot.cwd, messages, pendingTools: snapshot.tools.filter(tool => tool.state === 'running').map(tool => tool.id),
-    settings, tools: snapshot.tools, fallbacks, compactions, runningShells, ...(notes.length ? { notes } : {}), ...(streaming ? { streaming } : {}), ...(streamingContent ? { streamingContent } : {}) };
+  return { agentId: snapshot.session, cwd: stored?.unavailable.includes('cwd') ? '' : snapshot.cwd,
+    messages, pendingTools: snapshot.tools.filter(tool => tool.state === 'running').map(tool => tool.id),
+    settings, tools: stored ? snapshot.tools.map(tool => ({ ...tool, output: uiText(tool.output) })) : snapshot.tools, fallbacks, compactions, runningShells,
+    ...(notes.length ? { notes } : {}), ...(streaming ? { streaming } : {}), ...(streamingContent ? { streamingContent } : {}) };
 }
 
 export function transcriptNoteText(note: Pick<TranscriptNote, 'text' | 'level'>): string {
@@ -66,6 +108,6 @@ export function transcriptNoteText(note: Pick<TranscriptNote, 'text' | 'level'>)
 }
 
 function messageText(message: Message): string {
-  return message.content.flatMap(part => part.type === 'text' || part.type === 'thinking' || part.type === 'tool_result' ? [part.text]
-    : part.type === 'resource_link' ? [part.uri] : part.type === 'image' ? ['[Image]'] : []).join('\n');
+  return uiText(message.content.flatMap(part => part.type === 'text' || part.type === 'thinking' || part.type === 'tool_result' ? [part.text]
+    : part.type === 'resource_link' ? [part.uri] : part.type === 'image' ? ['[Image]'] : []).join('\n'));
 }

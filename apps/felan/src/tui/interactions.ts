@@ -1,5 +1,5 @@
 import type { Interaction, UiPresentation } from '@felan-ai/session-protocol';
-import { GENERIC_UI_CAPABILITIES, uiCapability } from '../client/ui.js';
+import { GENERIC_UI_CAPABILITIES, uiCapability, uiText } from '../client/ui.js';
 import type { ClientInteractionPresenters } from '../client/presenters.js';
 import type { TuiSessionController } from './controller.js';
 import type { TerminalSetup } from './setup.js';
@@ -42,6 +42,11 @@ export class TerminalInteractions {
 
   /** Prompts this terminal presents: host prompts and those of live attached sessions. */
   pending(): readonly Interaction[] {
+    if (this.controller.stored) {
+      if (this.controller.state?.status !== 'live') return [];
+      return (this.controller.snapshot?.interactions ?? []).filter(item => item.scope.kind === 'session'
+        && item.scope.session === this.controller.snapshot?.session && ['waiting', 'deferred'].includes(item.state) && this.controller.canAnswer(item));
+    }
     if (this.controller.client.status !== 'ready') return [];
     const items = new Map(this.controller.client.getInteractions({ includeSessions: true }).map(item => [item.id, item]));
     return [...items.values()].filter(item => ['waiting', 'deferred'].includes(item.state)
@@ -85,14 +90,17 @@ export class TerminalInteractions {
     if (this.setup?.busy) return;
     const item = pending.find(item => !this.handled.has(item.id));
     if (!item) { this.refreshElements(); return; }
-    if (!this.controller.client.capabilities?.interactionKinds.includes(item.request.kind)) {
+    if (!this.controller.stored && !this.controller.client.capabilities?.interactionKinds.includes(item.request.kind)) {
       this.remember(item.id); this.controller.setNotice('Interaction kind was not negotiated.'); return;
     }
     const active = { id: item.id, item, control: new AbortController(), work: Promise.resolve() };
     this.active = active;
     active.work = Promise.resolve().then(async () => {
       if (this.closed || this.setup?.busy) return;
-      const outcome = await this.presenters.present(item, active.control.signal);
+      const request = item.request;
+      const shown = this.controller.stored && (request.kind === 'editor' || request.kind === 'input') && request.initialValue !== undefined
+        ? { ...item, request: { ...request, initialValue: uiText(request.initialValue) } } : item;
+      const outcome = await this.presenters.present(shown, active.control.signal);
       if (!await this.available(item, active.control.signal) || active.control.signal.aborted) return;
       this.remember(item.id);
       if (outcome.state === 'cancelled' && outcome.reason !== 'user') return;
@@ -169,6 +177,7 @@ export class TerminalInteractions {
 
   private recovering(item: Interaction): boolean {
     if (item.scope.kind === 'host') return this.controller.client.status === 'connecting' || this.controller.client.status === 'disconnected';
+    if (this.controller.stored && this.controller.snapshot?.session === item.scope.session) return this.controller.state?.status === 'recovering';
     const attachment = this.controller.client.readAttachment(item.scope.session);
     if (!attachment || attachment.state.status === 'blocked') return false;
     return this.controller.client.status === 'connecting' || this.controller.client.status === 'disconnected'

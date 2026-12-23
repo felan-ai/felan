@@ -5,9 +5,8 @@ import {
   type KnownErrorCode, type Operation, type OperationParams, type ProtocolError, type RemoteOperation, type ResponseFor,
 } from '@felan-ai/session-protocol';
 import { newRequestId } from './client.js';
-import type { AttachmentState, Sessions } from './sessions.js';
+import { OWN_DEVICE, type AttachmentState, type Sessions } from './sessions.js';
 
-const ownDevice = "This works only on the session's own device.";
 const remoteOperations = {
   prompt: true, steer: true, follow_up: true, cancel: true, set_model: true, set_thinking: true, compact: true,
   'command.invoke': true, 'interaction.answer': true,
@@ -38,7 +37,7 @@ export class StoredSessions implements Sessions {
   async attach(session: string, options?: Parameters<Sessions['attach']>[1]): Promise<ResponseFor<'attach'>> {
     const re = newRequestId();
     if (this.closed) return rejected(re, wireError(new StoredWireError('unavailable'), true));
-    if (options?.requirePolicy !== undefined || options?.sessionDir !== undefined) return rejected(re, error('unsupported_operation', ownDevice));
+    if (options?.requirePolicy !== undefined || options?.sessionDir !== undefined) return rejected(re, error('unsupported_operation', OWN_DEVICE));
     try { parseSchema(ClientStoredSessionSchema.properties.session, session); }
     catch { return rejected(re, wireError(new StoredWireError('not_found'), true)); }
     const key = session.toLowerCase();
@@ -75,6 +74,12 @@ export class StoredSessions implements Sessions {
     return accepted(newRequestId(), {});
   }
 
+  detachAll(): void {
+    const entries = [...this.attachments.values()];
+    this.attachments.clear();
+    this.stopAll(entries);
+  }
+
   async retryAttach(session: string): Promise<ResponseFor<'attach'>> {
     const entry = this.attachments.get(session.toLowerCase());
     const reader = entry?.reader;
@@ -91,7 +96,7 @@ export class StoredSessions implements Sessions {
   async request<O extends Operation>(op: O, params: OperationParams<O>, options?: { session?: string; id?: string }): Promise<ResponseFor<O>> {
     const remote = Object.hasOwn(remoteOperations, op);
     const re = remote ? (options?.id ?? newRequestId()).toLowerCase() : options?.id ?? randomUUID();
-    if (!remote && op !== 'session.history') return rejected(re, error('unsupported_operation', ownDevice));
+    if (!remote && op !== 'session.history') return rejected(re, error('unsupported_operation', OWN_DEVICE));
     const entry = options?.session === undefined ? undefined : this.attachments.get(options.session.toLowerCase());
     const reader = entry?.reader;
     if (!entry || !reader || reader.state.status === 'closed') return rejected(re, error('unavailable', 'No stored session is attached.'));
@@ -131,11 +136,15 @@ export class StoredSessions implements Sessions {
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    try { this.stopAll([...this.attachments.values()]); }
+    finally { this.listeners.clear(); }
+  }
+
+  private stopAll(entries: readonly Entry[]): void {
     const failures: unknown[] = [];
-    for (const entry of [...this.attachments.values()]) {
+    for (const entry of entries) {
       try { this.stop(entry); } catch (cause) { failures.push(cause); }
     }
-    this.listeners.clear();
     if (failures.length) throw new AggregateError(failures, 'Stored sessions could not be closed.');
   }
 
@@ -180,6 +189,7 @@ function view({ id, session }: StoredAttachment, { status, snapshot, error: code
 }
 
 async function readHistory(reader: StoredSessionReader, { cursor, limit, revision, branch }: OperationParams<'session.history'>) {
+  // An older stored page is bounded by an immutable row sequence, not by the current revision.
   if (cursor !== undefined) return reader.history({ cursor, ...(limit === undefined ? {} : { limit }) });
   const history = reader.state.snapshot?.history;
   if (!history) throw new StoredWireError('unavailable');

@@ -17,6 +17,9 @@ import { clientDiagnosticsLog } from './client/diagnostics.js';
 import { TERMINAL_INTERACTION_KINDS, TERMINAL_UI_CAPABILITIES } from './tui/interactions.js';
 import { createHerdrPane } from './tui/herdr.js';
 import { takeRestartDaemonIdentity, type RestartProcess } from './process-restart.js';
+import { FelanAccount } from './client/account/index.js';
+import { StoredConnection } from './client/stored-connection.js';
+import { StoredSessions } from './client/stored-sessions.js';
 
 export interface RunDaemonFelanOptions extends Omit<TuiSessionOptions, 'cwd' | 'extensions'> {
   cwd?: string;
@@ -73,6 +76,8 @@ export async function runDaemonFelan(options: RunDaemonFelanOptions = {}, depend
   restartProcess?: RestartProcess;
   writeOutput?: (text: string) => void;
   installedBuild?: (target: DaemonTarget, hostConfigPath?: string) => Promise<InstalledClientBuild>;
+  account?: FelanAccount;
+  storedConnection?: Pick<StoredConnection, 'connect' | 'close'>;
 } = {}): Promise<void> {
   const { DAEMON_VERSION } = await import('@felan-ai/daemon/version');
   let replacing = takeRestartDaemonIdentity();
@@ -82,6 +87,7 @@ export async function runDaemonFelan(options: RunDaemonFelanOptions = {}, depend
   let first = true;
   const diagnostics = clientDiagnosticsLog(clientLogDirectory(options));
   const herdr = createHerdrPane();
+  const account = dependencies.account ?? new FelanAccount({ agentDir: clientConfigurationRoot(options), client: { kind: 'tui', version: FELAN_VERSION } });
   while (!options.signal?.aborted) {
     const target = clientDaemonTarget(options);
     const expectedComposition = dependencies.createClient ? undefined : await resolveClientHostComposition(target, options.hostConfigPath);
@@ -91,12 +97,19 @@ export async function runDaemonFelan(options: RunDaemonFelanOptions = {}, depend
     },
       clientVersion: FELAN_VERSION, expectedDaemonVersion: DAEMON_VERSION, ...(expectedComposition ? { expectedComposition } : {}), kind: 'tui', interactionKinds: [...TERMINAL_INTERACTION_KINDS], capabilities: [...TERMINAL_UI_CAPABILITIES],
       launch: { entrypoint: resolveInstalledDaemonEntrypoint(), ...(options.hostConfigPath ? { hostConfigPath: resolve(options.hostConfigPath) } : {}), ...(replacing ? { replacing } : {}) } });
-    const controller = new TuiSessionController(client);
+    const storedConnection = dependencies.storedConnection ?? new StoredConnection(account);
+    const stored = new StoredSessions(() => storedConnection.connect());
+    const controller = new TuiSessionController(client, {
+      sessions: stored,
+      reset: async () => { try { stored.detachAll(); } finally { await storedConnection.close(); } },
+      close: async () => { try { stored.close(); } finally { await storedConnection.close(); } },
+    });
+    controller.setSessionAccount(account);
     const outcome: { restart?: { identity: DaemonIdentity; sessionId?: string; cwd: string; draft: string; keepStartup: boolean }; relaunch?: { identity?: DaemonIdentity; sessionId?: string; cwd: string } } = {};
     let resumable: string | undefined;
     try {
       const runTerminal = dependencies.runTerminal ?? (await import('./tui/run.js')).runDaemonTerminal;
-      await runTerminal(controller, { cwd, openBrowser: openInBrowser, clientConfigDir: clientConfigurationRoot(options),
+      await runTerminal(controller, { cwd, account, openBrowser: openInBrowser, clientConfigDir: clientConfigurationRoot(options),
         ...(options.daemonRuntime ? { voiceControl: { args: ['--daemon-runtime', resolve(options.daemonRuntime)] } } : {}),
         ...(selected ? { sessionId: selected } : {}), ...(options.sessionDir ? { sessionDir: resolve(options.sessionDir) } : {}),
         ...(first && options.continueRecent ? { continueRecent: true } : {}), ...(first && options.resume ? { resume: true } : {}),
@@ -114,14 +127,14 @@ export async function runDaemonFelan(options: RunDaemonFelanOptions = {}, depend
           },
           relaunch: () => {
             const sessionId = controller.sessionId ?? selected;
-            outcome.relaunch = { ...(sessionId ? { sessionId } : {}), cwd: controller.snapshot?.cwd ?? cwd };
+            outcome.relaunch = { ...(sessionId ? { sessionId } : {}), cwd: controller.localCwd ?? cwd };
           },
         } }),
         onDaemonAction: async (action, force, text, beforeAttachment) => {
           const identity = client.identity;
           if (!identity) throw new Error('Connect to a verified daemon before using lifecycle controls.');
           const sessionId = controller.sessionId ?? selected;
-          const sessionCwd = controller.snapshot?.cwd ?? cwd;
+          const sessionCwd = controller.localCwd ?? cwd;
           const result = action === 'stop' ? await client.control('host.stop', force ? 'force' : 'drain')
             : await requestDaemonRestart(client, force, { onHold: () => controller.setNotice('Waiting for running steps to finish before restarting…') });
           const recovery = { client: 'tui' as const, action: action === 'stop' ? 'stop' as const : 'restart' as const };

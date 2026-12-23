@@ -109,15 +109,21 @@ it('shows the host only for remote rows in All and sorts and searches both kinds
   expect(text(picker)).not.toContain('Review kernel');
 });
 
-it.each([true, false])('keeps the picker open when opening, renaming or deleting a remote row, with manage %s', manage => {
+it.each([true, false])('opens a remote row with its host label, with manage %s', manage => {
   const done = vi.fn();
   const picker = new SessionNavigator([remote()], cwd, undefined, done, undefined, manage);
   picker.handleInput('\t');
   picker.handleInput('\r');
-  expect(text(picker)).toContain('Sessions on Build desk open in a later Felan version.');
+  expect(done).toHaveBeenCalledExactlyOnceWith({ session: remote().session, action: 'resume', hostLabel: 'Build desk' });
+});
+
+it.each([true, false])('refuses remote rename and delete without closing the picker, with manage %s', manage => {
+  const done = vi.fn();
+  const picker = new SessionNavigator([remote()], cwd, undefined, done, undefined, manage);
+  picker.handleInput('\t');
   for (const key of ['\x12', '\x04']) {
     picker.handleInput(key);
-    expect(text(picker)).toContain('Sessions from other devices cannot be renamed or deleted here.');
+    expect(text(picker)).toContain("This works only on the session's own device.");
     expect(text(picker)).not.toContain('Delete session?');
   }
   expect(done).not.toHaveBeenCalled();
@@ -125,12 +131,13 @@ it.each([true, false])('keeps the picker open when opening, renaming or deleting
   expect(done).toHaveBeenCalledExactlyOnceWith(undefined);
 });
 
-it('fits and sanitizes long remote host names in rows and status lines', () => {
-  const picker = new SessionNavigator([remote({ host: { ...remote().host, name: `\x1b[31mBuild\ndesk ${'x'.repeat(100)}` } })], cwd, undefined, vi.fn());
+it('fits and sanitizes long remote host names in rows and selections', () => {
+  const done = vi.fn();
+  const picker = new SessionNavigator([remote({ host: { ...remote().host, name: `\x1b[31mBuild\ndesk ${'x'.repeat(100)}` } })], cwd, undefined, done);
   picker.handleInput('\t');
   expect(text(picker, 40)).toMatch(/Build kern… +running Build desk.+… now/u);
   picker.handleInput('\r');
-  expect(text(picker, 180)).toContain('Sessions on Build desk ');
+  expect(done).toHaveBeenCalledExactlyOnceWith({ session: remote().session, action: 'resume', hostLabel: `Build desk ${'x'.repeat(100)}` });
   expect(picker.render(40).every(line => visibleWidth(line) <= 40)).toBe(true);
 });
 

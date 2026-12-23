@@ -13,6 +13,8 @@ import { createGenericTuiDriver } from '../src/tui/generic-ui.js';
 import { createPresentationUi } from '../src/tui/presentation-ui.js';
 import { defaultClientTheme } from '../src/tui/theme.js';
 import { FakeTransport, snapshot } from './client-fixtures.js';
+import { OWN_DEVICE, type AttachmentState } from '../src/client/sessions.js';
+import type { Message } from '@felan-ai/session-protocol';
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
@@ -49,6 +51,71 @@ it('retains an explicit submission while the previous local action settles', asy
   expect(f.submit).toHaveBeenCalledTimes(2);
   expect(f.screen.editor.getExpandedText()).toBe('');
   expect(f.transport.requests).toHaveLength(0);
+});
+
+const storedAttachment: NonNullable<AttachmentState['stored']> = {
+  host: { name: '\x1b[31mBuild laptop\x1b[0m\n upstairs', kind: 'workstation', status: 'offline' }, readOnly: 'offline',
+  partial: true, unavailable: ['cwd', 'catalog', 'branch', 'policy', 'model'], unreadable: { newer: true, invalid: true },
+};
+
+it.each(['/agents child', '/processes', '/context', '/prompt-history'])('keeps the editor draft when %s is refused on a stored session', async command => {
+  const f = fixture(); f.release(); await f.first;
+  vi.spyOn(f.controller, 'stored', 'get').mockReturnValue(storedAttachment);
+  f.screen.editor.setText(command);
+  f.terminal.input('\r'); await f.submit.mock.results.at(-1)!.value;
+  expect(f.controller.notice).toBe(OWN_DEVICE);
+  expect(f.screen.editor.getExpandedText()).toBe(command);
+  expect(f.transport.requests).toEqual([]);
+});
+
+it('shows the chosen host while opening a stored session, without a local daemon warning', () => {
+  const f = fixture();
+  f.controller.openingStored = 'Cloud worker'; f.controller.setNotice('');
+  f.tui.renderNow(true);
+  const text = stripTerminalSequences(f.tui.getScreenLines().join('\n'));
+  expect(text.match(/Connecting to Cloud worker…/gu)).toHaveLength(1);
+  expect(text).not.toContain('Daemon disconnected');
+  expect(text).not.toContain('No session attached');
+});
+
+it('shows stored history and host status once and keeps the viewport on the old text after /history prepends', async () => {
+  const f = fixture(); f.release(); await f.first;
+  const read = () => { f.tui.renderNow(true); return f.tui.getScreenLines().map(stripTerminalSequences); };
+  const message = (id: string): Message => ({ id, role: 'user', timestamp: 1, content: [{ type: 'text', text: id }] });
+  const retained = Array.from({ length: 25 }, (_, index) => message(`Retained message ${index}`));
+  const initial = snapshot();
+  initial.history = { ...initial.history, cursor: 'stored:25', entries: retained };
+  const history = vi.spyOn(f.controller, 'history', 'get').mockReturnValue(retained);
+  const older = vi.spyOn(f.controller, 'hasOlderHistory', 'get').mockReturnValue(true);
+  vi.spyOn(f.controller, 'snapshot', 'get').mockReturnValue(initial);
+  const stored = vi.spyOn(f.controller, 'stored', 'get').mockReturnValue(storedAttachment);
+  f.controller.setNotice(''); read(); f.screen.scroll.scrollToStart();
+  const first = read().join('\n').replace(/\s+/gu, ' ');
+  const hint = 'Older messages are available. Use /history to load them.';
+  expect(first.indexOf(hint)).toBeGreaterThanOrEqual(0);
+  expect(first.indexOf(hint)).toBeLessThan(first.indexOf('Retained message 0'));
+  expect(first.match(/Host: Build laptop upstairs/gu)).toHaveLength(1);
+  expect(first).toContain('Read-only: the host is offline.');
+  expect(first).toContain('Some session data is missing.');
+  expect(first).toContain('Some content needs a newer Felan.');
+  expect(first).toContain('Some content could not be read.');
+  expect(first).not.toContain('! bash');
+
+  f.screen.scroll.scrollTo(20, { disableFollow: true });
+  const before = read().slice(0, 5);
+  expect(before.join('\n')).toContain('Retained message');
+  vi.spyOn(f.controller, 'loadHistory').mockImplementation(async () => {
+    history.mockReturnValue([...Array.from({ length: 8 }, (_, index) => message(`Older message ${index}`)), ...retained, message('Appended reply')]);
+    older.mockReturnValue(false); f.controller.setNotice('');
+  });
+  await f.screen.submit('/history');
+  expect(read().slice(0, 5)).toEqual(before);
+  expect(f.screen.scroll.isFollowingEnd).toBe(false);
+  f.screen.scroll.scrollToStart();
+  expect(read().join('\n')).not.toContain(hint);
+  expect(read().join('\n')).toContain('Older message 0');
+  stored.mockReturnValue(undefined); f.controller.setNotice('');
+  expect(read().join('\n')).not.toContain('Build laptop');
 });
 
 it('completes a later-line file path through the editor Tab and selection keys', async () => {

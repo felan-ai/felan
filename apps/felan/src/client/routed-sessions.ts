@@ -4,16 +4,19 @@ import type { Sessions } from './sessions.js';
 export class RoutedSessions implements Sessions {
   private readonly attaching = new Set<string>();
 
-  constructor(private readonly local: Sessions, private readonly stored?: Sessions) {}
+  constructor(private readonly local: Sessions, private readonly stored?: Sessions, private readonly localReady = () => true) {}
 
-  async attach(session: string, options?: Parameters<Sessions['attach']>[1]): Promise<ResponseFor<'attach'>> {
+  async attach(session: string, options?: Parameters<Sessions['attach']>[1] & { onStored?: () => void }): Promise<ResponseFor<'attach'>> {
     if (this.attaching.has(session) || this.stored?.readAttachment(session)) throw new Error('Session already attached');
     this.attaching.add(session);
     try {
-      const local = await this.local.attach(session, options);
-      if (local.outcome !== 'rejected' || local.error.code !== 'not_found' || !this.stored
-        || options?.sessionDir !== undefined || options?.requirePolicy !== undefined) return local;
-      const stored = await this.stored.attach(session);
+      const { onStored, ...localOptions } = options ?? {};
+      const fallback = options?.sessionDir === undefined && options?.requirePolicy === undefined ? this.stored : undefined;
+      if (fallback && onStored && !this.localReady()) { onStored(); return await fallback.attach(session); }
+      const local = await (Object.keys(localOptions).length ? this.local.attach(session, localOptions) : this.local.attach(session));
+      if (!fallback || local.outcome !== 'rejected' || local.error.code !== 'not_found') return local;
+      onStored?.();
+      const stored = await fallback.attach(session);
       return stored.outcome === 'rejected' && stored.error.code === 'not_found' ? local : stored;
     } finally { this.attaching.delete(session); }
   }

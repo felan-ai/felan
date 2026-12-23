@@ -344,10 +344,29 @@ cancels startup selection without creating or launching a session.
 `felan --continue` resumes the most recent session in the current directory.
 
 If you're signed in, **All** lists sessions from other hosts alongside local
-sessions. Only rows from other hosts show a host name. Selecting one shows a
-status message and keeps the picker open. You cannot open, rename, or delete
-those sessions from the picker yet. If Felan cannot load the remote list, you
+sessions. Only rows from other hosts show a host name. Select one to open its
+shared history and follow new activity. Use `--session <id>` or `/resume <id>`
+to open a shared session by ID. For an ID prefix, Felan checks local sessions
+first, then your account's sessions. If Felan cannot load the remote list, you
 can still pick a local session.
+
+When the host is online and allows the operation, you can send prompts, steer,
+queue a follow-up, cancel a run, answer questions that aren't restricted to
+the host, and run `/compact`. Use `/model provider/model-id`, `/thinking <level>`
+and `/skill:<name>` when you know what the host supports. The remote model and
+skill lists are unavailable. The terminal does not attach files from this
+device. Paste the relevant text into the prompt instead.
+
+The status line names the host and explains when the session is read-only.
+This can happen if the host is offline, was removed or needs an update, or if
+the session is no longer shared or was closed. Felan reports partial data and
+content that needs a newer client. The transcript opens at the latest page.
+Use `/history` to load one older page at a time.
+
+Rename, delete, fork, clone, tree navigation, shell commands, queue editing,
+processes, tasks, session settings, context view, voice, sharing and opening
+subagents require the session's own device. `/new` starts in the terminal's
+local folder. Signing out of Felan or changing accounts closes the remote view.
 
 A new session appears in the picker once it has a message. A session that is
 never used is discarded after it has been idle for about a minute.

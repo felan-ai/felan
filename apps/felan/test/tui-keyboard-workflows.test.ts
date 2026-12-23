@@ -27,6 +27,7 @@ function fixture(bindings: Parameters<typeof createClientKeybindings>[0] = {}) {
     { name: 'savings', description: 'Show estimated API-equivalent savings', source: 'inline', kind: 'extension', scope: 'temporary' }];
   const controller = { snapshot: state, history, sessionId: state.session, state: { status: 'live' },
     client: { status: 'ready', capabilities: { operations: ['queue.clear'] } }, notice: '', busy: false,
+    supports: (op: string) => controller.client.capabilities.operations.includes(op),
     subscribe: (callback: () => void) => { listener = callback; return () => {}; },
     setNotice: vi.fn((text: string) => { controller.notice = text; listener(); }),
     perform: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ outcome: 'accepted' })),

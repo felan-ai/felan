@@ -77,13 +77,23 @@ for `CLIENT_API_PATHS`, request and response schemas, and validation rules.
 | `POST /api/v1/clients/sign-ins/poll` | Poll for approval. Send the device code in the body. The reply carries the tokens and, when sharing was approved, the machine credential |
 | `POST /api/v1/clients/tokens` | Refresh. Send the refresh token in the body |
 | `POST /api/v1/clients/sign-out` | Revoke the sign-in. Send the refresh token in the body |
+| `POST /api/v1/clients/database-tokens` | Obtain a short-lived database token for shared sessions. Bearer access token |
 | `GET /api/v1/me/sessions` | List sessions with `limit` and `cursor` pagination. Bearer access token |
+| `POST /api/v1/me/commands` | Send a command to a shared session. Bearer access token |
 | `GET /api/v1/me/devices` | List devices. Bearer access token |
 | `DELETE /api/v1/me/devices/{id}` | Revoke a device by device ID or daemon host ID. Bearer access token |
 
 A client hands a machine credential from the poll reply to its daemon with
 `remote.configure { action: 'login', apiUrl, credential }` over the local socket
 and never stores it.
+
+The TUI opens shared sessions with the same account it uses for the session
+list. It waits until you open a shared session to request a database token.
+It uses the database connection to read the current state and follow updates.
+Remote commands go through the Felan API and require support from the session's
+host. Signing out or changing accounts closes the shared session connection.
+See [Resume a session](../user-guide/local-cli.md#resume-a-session) for the
+available commands and reasons a session can be read-only.
 
 If the sign-in start endpoint returns HTTP 404, 405, or 501, the client reports
 that the server does not support client sign-in yet.

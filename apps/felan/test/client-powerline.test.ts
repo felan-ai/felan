@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { stripTerminalSequences, visibleWidth } from '@earendil-works/pi-tui';
 import type { Presentation, UiView } from '@felan-ai/session-protocol';
 import type { SessionClient } from '../src/client/client.js';
+import type { AttachmentState } from '../src/client/sessions.js';
 import { createClientPowerlineFooter, powerlineViewData } from '../src/client/powerline-presenter.js';
 import { fallbackPresentations } from '../src/tui/screen.js';
 import { isPowerlinePresentation } from '../src/client/powerline-presenter.js';
@@ -108,5 +109,26 @@ it('keeps the released default footer lines and shows the status line only when 
     presentation.push({ id: 'status', kind: 'status', key: 'build', value: { kind: 'text', text: 'Ready' }, fallback: 'Ready' });
     expect(footer.render(80).map(stripTerminalSequences)).toHaveLength(3);
     expect(footer.render(80).map(stripTerminalSequences).at(-1)?.trim()).toBe('Ready');
+  } finally { footer.dispose(); }
+});
+
+it('omits unavailable cwd, git, model and thinking from stored sessions and uses later model changes', () => {
+  const data = view();
+  data.items[0]!.values.data = JSON.stringify({ cwd: '/' });
+  data.items.push({ id: 'git', values: { segment: 'git', data: JSON.stringify({ branch: 'stored' }), color: 'git' }, fallback: 'Git' },
+    { id: 'model', values: { segment: 'model', data: JSON.stringify({ id: 'unavailable', provider: 'unavailable', reasoning: true, thinkingLevel: 'off', providerCount: 1 }), color: 'model' }, fallback: 'Model' });
+  const state = { ...snapshot(), cwd: '/', branch: 'stored', model: { provider: 'unavailable', id: 'unavailable' }, presentation: [data] };
+  let stored: NonNullable<AttachmentState['stored']> = {
+    partial: true, unavailable: ['cwd', 'catalog', 'branch', 'model'], unreadable: { newer: false, invalid: false },
+  };
+  const client = { readAttachment: (): AttachmentState => ({ id: 'attach', session: 'session', state: { status: 'live', snapshot: state }, stored }), subscribe: () => () => {} };
+  const footer = createClientPowerlineFooter(client, 'session', { theme: () => ({ getFgAnsi: () => '', getBgAnsi: () => '' }), requestRender() {},
+    preferences: () => ({ style: 'minimal', charset: 'text', autoWrap: true, padding: 0,
+      lines: [{ segments: { directory: { enabled: true, style: 'full' }, git: { enabled: true }, model: { enabled: true } } }] }) });
+  try {
+    expect(footer.render(80)).toEqual(['']);
+    state.model = { provider: 'known', id: 'host-model' }; state.thinking = 'medium'; state.presentation = [];
+    stored = { ...stored, unavailable: ['cwd', 'catalog', 'branch'] };
+    expect(footer.render(80).map(stripTerminalSequences)).toEqual(['host-model • medium']);
   } finally { footer.dispose(); }
 });

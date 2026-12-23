@@ -10,6 +10,7 @@ import { remoteCompletions, submitRemoteInput } from './remote.js';
 import type { OpenBrowser } from './browser.js';
 import { voiceCompletions, type TerminalVoice } from './voice.js';
 import type { FelanAccount } from '../client/account/index.js';
+import { uiText } from '../client/ui.js';
 
 import { fallbackFileSuggestions } from './file-autocomplete.js';
 
@@ -50,10 +51,13 @@ const BUILTINS: SlashCommand[] = [
   { name: 'remote', description: 'Share sessions and manage the Felan connection', getArgumentCompletions: remoteCompletions },
   { name: 'voice', description: 'Start, stop, or set up voice', getArgumentCompletions: voiceCompletions },
 ];
+const OWN_DEVICE_COMMANDS = new Set(['settings', 'tree', 'fork', 'reload', 'rename', 'close', 'ui', 'agents', 'voice', 'clone', 'delete', 'export', 'context', 'processes', 'tasks']);
 
 export function tuiCommands(controller: TuiSessionController): SlashCommand[] {
   const builtinNames = new Set(BUILTINS.map(command => command.name));
   const markers = { temporary: 't', project: 'p', user: 'u' };
+  if (controller.stored) return BUILTINS.filter(command => !OWN_DEVICE_COMMANDS.has(command.name)).map(command => command.name === 'remote'
+    ? { ...command, description: 'Manage the Felan connection', getArgumentCompletions: prefix => remoteCompletions(prefix, true) } : command);
   return [...BUILTINS, ...(controller.snapshot?.catalog.commands.filter(command => !builtinNames.has(command.name)) ?? [])
     .map(command => ({ ...command, description: command.scope ? `[${markers[command.scope]}] ${command.description}` : command.description }))];
 }
@@ -63,25 +67,31 @@ export function createCommandAutocomplete(controller: TuiSessionController, fall
   const provider = async () => {
     fdPath ??= (import(new URL('./utils/tools-manager.js', import.meta.resolve('@earendil-works/pi-coding-agent')).href)
       .catch(() => undefined) as Promise<ToolsManager | undefined>).then(manager => manager?.getToolPath('fd') ?? null);
-    return new CombinedAutocompleteProvider(tuiCommands(controller), controller.snapshot?.cwd ?? fallbackCwd, await fdPath);
+    return new CombinedAutocompleteProvider(tuiCommands(controller), controller.localCwd ?? fallbackCwd, await fdPath);
   };
   return {
     triggerCharacters: ['/', '@'],
     async getSuggestions(lines, line, column, options) {
       if (options.signal.aborted) return null;
+      if (controller.stored) {
+        const command = (lines[line] ?? '').slice(0, column).trimStart();
+        if (options.force || !command.startsWith('/') || command.includes('@')) return null;
+        return new CombinedAutocompleteProvider(tuiCommands(controller), fallbackCwd, null).getSuggestions(lines, line, column, options);
+      }
       const completion = await provider();
       if (!await fdPath) {
-        const suggestions = await fallbackFileSuggestions((lines[line] ?? '').slice(0, column), controller.snapshot?.cwd ?? fallbackCwd, options.signal);
+        const suggestions = await fallbackFileSuggestions((lines[line] ?? '').slice(0, column), controller.localCwd ?? fallbackCwd, options.signal);
         if (suggestions || options.signal.aborted) return suggestions;
       }
       return completion.getSuggestions(lines, line, column, options);
     },
     applyCompletion(lines, line, column, item, prefix) {
-      return new CombinedAutocompleteProvider(tuiCommands(controller), controller.snapshot?.cwd ?? fallbackCwd, null)
+      return new CombinedAutocompleteProvider(tuiCommands(controller), controller.localCwd ?? fallbackCwd, null)
         .applyCompletion(lines, line, column, item, prefix);
     },
     shouldTriggerFileCompletion(lines, line, column) {
-      return new CombinedAutocompleteProvider(tuiCommands(controller), controller.snapshot?.cwd ?? fallbackCwd, null)
+      if (controller.stored) return false;
+      return new CombinedAutocompleteProvider(tuiCommands(controller), controller.localCwd ?? fallbackCwd, null)
         .shouldTriggerFileCompletion(lines, line, column);
     },
   };
@@ -103,6 +113,7 @@ export async function submitTuiInput(controller: TuiSessionController, dialogs: 
     return controller.submit(text);
   }
   const [, name = '', argument = ''] = /^\/(\S+)(?:\s+([\s\S]*))?$/u.exec(trimmed) ?? [];
+  if (controller.stored && OWN_DEVICE_COMMANDS.has(name)) controller.refuseOwnDevice();
   controller.setNotice('');
   if (name === 'remote') return submitRemoteInput(controller, dialogs, argument, options.openBrowser, options.account);
   if (name === 'voice') {
@@ -167,22 +178,23 @@ export async function submitTuiInput(controller: TuiSessionController, dialogs: 
     await options.daemon(name === 'restart' ? 'relaunch' : action, mode === 'force' || active !== 0); return true;
   }
   if (name === 'new') {
-    await controller.create({ cwd: resolve(controller.snapshot?.cwd ?? options.cwd, argument || '.') });
+    await controller.create({ cwd: resolve(controller.localCwd ?? options.cwd, argument || '.') });
     controller.setNotice('✓ New session started'); return true;
   }
   if (name === 'cwd') {
-    if (controller.snapshot && !['idle', 'interrupted'].includes(controller.snapshot.run.state)) throw new Error('Wait for the current run before changing directories.');
-    const cwd = argument || await dialogs.input('Working directory', controller.snapshot?.cwd ?? options.cwd);
+    if (!controller.stored && controller.snapshot && !['idle', 'interrupted'].includes(controller.snapshot.run.state)) throw new Error('Wait for the current run before changing directories.');
+    const cwd = argument || await dialogs.input('Working directory', controller.localCwd ?? options.cwd);
     if (!cwd) return false;
-    await controller.create({ cwd: resolve(controller.snapshot?.cwd ?? options.cwd, cwd) }); return true;
+    await controller.create({ cwd: resolve(controller.localCwd ?? options.cwd, cwd) }); return true;
   }
   if (name === 'reload') {
     if (argument) throw new Error('Usage: /reload');
     return controller.reloadSession(requireSession(controller));
   }
   if (name === 'resume' || name === 'sessions') {
+    if (argument) return controller.resumeSession(argument);
     const { pickSession } = await import('./session-navigator.js');
-    const cwd = controller.snapshot?.cwd ?? options.cwd;
+    const cwd = controller.localCwd ?? options.cwd;
     const selected = await pickSession(dialogs, await controller.sessionListing(cwd), cwd, controller.sessionId, options.theme);
     if (selected === undefined) return false;
     if (selected.action === 'delete') {
@@ -195,7 +207,9 @@ export async function submitTuiInput(controller: TuiSessionController, dialogs: 
       if (title === undefined || (await controller.perform('session.rename', { name: title }, selected.session)).outcome !== 'accepted') return false;
       controller.setNotice(`Session name set: ${title}`); return true;
     }
-    await controller.attach(selected.session); return true;
+    if (selected.hostLabel !== undefined) await controller.attach(selected.session, 'resume', true, undefined, selected.hostLabel);
+    else await controller.attach(selected.session);
+    return true;
   }
   const session = requireSession(controller); const snapshot = controller.snapshot!;
   switch (name) {
@@ -210,6 +224,15 @@ export async function submitTuiInput(controller: TuiSessionController, dialogs: 
       controller.setNotice(`Session name set: ${title}`); return true;
     }
     case 'model': {
+      if (controller.stored) {
+        if (!controller.supports('set_model')) throw new Error(controller.stored.readOnly ? 'This session is read-only.' : 'The session host does not support this action.');
+        const reference = argument || await dialogs.input('Model (provider/model-id)', controller.stored.unavailable.includes('model') ? '' : uiText(`${snapshot.model.provider}/${snapshot.model.id}`));
+        if (reference === undefined) return false;
+        const [, provider, id] = /^(\S+?)\/(\S+)$/u.exec(reference.trim()) ?? [];
+        if (!provider || !id) throw new Error('Use /model provider/model-id. The remote model list is unavailable.');
+        if ((await controller.perform('set_model', { provider, id }, session)).outcome !== 'accepted') return false;
+        controller.setNotice(`Model: ${id}`); return true;
+      }
       const models = snapshot.catalog.models;
       let persist = !argument;
       let selected = argument;
@@ -242,6 +265,14 @@ export async function submitTuiInput(controller: TuiSessionController, dialogs: 
       return true;
     }
     case 'thinking': {
+      if (controller.stored) {
+        if (!controller.supports('set_thinking')) throw new Error(controller.stored.readOnly ? 'This session is read-only.' : 'The session host does not support this action.');
+        const selected = argument || await dialogs.input('Thinking level', controller.stored.unavailable.includes('model') ? '' : snapshot.thinking);
+        if (selected === undefined) return false;
+        const thinking = parseSchema(ThinkingSchema, selected.trim());
+        if ((await controller.perform('set_thinking', { thinking }, session)).outcome !== 'accepted') return false;
+        controller.setNotice(`Thinking level: ${thinking}`); return true;
+      }
       const choices = snapshot.catalog.models.find(model => model.provider === snapshot.model.provider && model.id === snapshot.model.id)?.thinking ?? [];
       let persist = false;
       let selected = argument;
@@ -329,6 +360,11 @@ export async function submitTuiInput(controller: TuiSessionController, dialogs: 
       return false;
     }
     default: {
+      if (controller.stored) {
+        if (!name.startsWith('skill:')) throw new Error(`Unknown or unavailable command: /${name}`);
+        const steer = snapshot.run.state !== 'idle' && snapshot.run.state !== 'interrupted';
+        return (await controller.perform('command.invoke', { name, arguments: argument, ...(steer ? { delivery: 'steer' as const } : {}) }, session)).outcome === 'accepted';
+      }
       const command = snapshot.catalog.commands.find(command => command.name === name);
       if (!command) throw new Error(`Unknown or unavailable command: /${name}`);
       const steer = command.kind === 'skill' && snapshot.run.state !== 'idle' && snapshot.run.state !== 'interrupted';

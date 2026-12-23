@@ -11,6 +11,8 @@ import { FELAN_THEME_PATHS, parseClientTheme } from '../src/tui/theme.js';
 import { TranscriptTool } from '../src/subagents/transcript-components.js';
 import { SubagentCompletionComponent } from '../src/subagents/completion-presentation.js';
 import { BackgroundBashCompletionComponent } from '../src/tui/renderers/processes/completion-message.js';
+import type { Message } from '@felan-ai/session-protocol';
+import { inspectTools } from '../src/tui/tool-inspector.js';
 
 const settings = { hideThinking: false, showImages: false, imageWidthCells: 60, outputPad: 1, toolMode: 'grouped' as const };
 it('renders unavailable assistant metadata honestly and retains readable content', () => {
@@ -19,6 +21,38 @@ it('renders unavailable assistant metadata honestly and retains readable content
     content: [{ type: 'text', text: 'actual text' }] }], settings);
   expect(result.messages).toEqual([]); expect(result.fallbacks?.[0]?.text).toContain('actual text');
   expect(JSON.stringify(result)).not.toContain('unknown-model');
+});
+
+it('sanitizes stored transcript text and keeps existing truncation labels without exposing host paths', () => {
+  const state = snapshot(); state.cwd = '/';
+  state.tools = [{ id: 'tool', name: 'probe', message: 'reply', state: 'running', output: '\x1b[31mretained output\x1b[0m', truncated: true }];
+  const history: Message[] = [
+    { id: 'question', role: 'user', timestamp: 1, content: [{ type: 'text', text: '\x1b[31mremote question\x1b[0m' }] },
+    { id: 'reply', role: 'assistant', timestamp: 2, content: [{ type: 'tool_call', id: 'tool', name: 'probe', arguments: {} }], details: { felanMessage: {
+      kind: 'assistant', timestamp: 2, api: 'openai-completions', provider: 'provider', model: 'model', stopReason: 'toolUse',
+      usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+    } } },
+    { id: 'shell', role: 'custom', customType: 'bashExecution', timestamp: 3, content: [{ type: 'text', text: 'some lines' }], details: {
+      command: 'print lines', exitCode: 0, cancelled: false, truncated: true, excludeFromContext: false, fullOutputPath: '/private/host.log',
+    } },
+  ];
+  const projection = projectTuiTranscript(state, history, { ...settings, toolMode: 'full' }, [], [], {
+    partial: true, unavailable: ['cwd'], unreadable: { newer: false, invalid: false },
+  });
+  expect(projection.cwd).toBe('');
+  expect(projection.tools?.[0]?.output).toBe('retained output');
+  expect(projection.messages[0]).toMatchObject({ content: [{ text: 'remote question' }] });
+  expect(inspectTools(history, state)[0]?.result).toContain('[Tool output truncated]');
+  const transcript = new AgentTranscript({ requestRender: vi.fn() } as unknown as TUI, createClientKeybindings());
+  try {
+    transcript.showProjection(projection);
+    const text = stripTerminalSequences(transcript.render(100).join('\n'));
+    expect(text).toContain('remote question');
+    expect(text).toContain('retained output');
+    expect(text).toContain('[Tool output truncated]');
+    expect(text).toContain('Output truncated.');
+    expect(text).not.toContain('/private/host.log');
+  } finally { transcript.dispose(); }
 });
 
 function customTheme(name: string, color: string) {

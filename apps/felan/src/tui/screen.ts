@@ -1,9 +1,10 @@
 import type { KeybindingsManager, Theme } from '@earendil-works/pi-coding-agent';
-import { Container, Loader, getKeybindings, isKeyRelease, ScrollView, Text, TruncatedText, VStack, type Component, type TUI } from '@earendil-works/pi-tui';
+import { Container, Loader, getKeybindings, isKeyRelease, Text, TruncatedText, VStack, type Component, type TUI } from '@earendil-works/pi-tui';
 import type { AgentViewTranscript } from '../subagents/types.js';
 import { AgentTranscript, type AgentToolPresentation } from '../subagents/agent-transcript.js';
 import { TuiSessionController, connectionText } from './controller.js';
 import { projectTuiTranscript, transcriptNoteText } from './transcript.js';
+import { TranscriptScrollView } from './transcript-scroll.js';
 import { TuiDialogs } from './dialogs.js';
 import { createCommandAutocomplete, submitTuiInput, tuiCommands, type DaemonAction } from './commands.js';
 import { statusText, uiText } from '../client/ui.js';
@@ -18,19 +19,22 @@ import { remoteHistoryInput } from './remote.js';
 import type { OpenBrowser } from './browser.js';
 import type { TerminalVoice } from './voice.js';
 import type { FelanAccount } from '../client/account/index.js';
+import { OWN_DEVICE, type AttachmentState } from '../client/sessions.js';
 
 const WORKING_FRAMES = ['⠐◉ ', '⠈◉ ', ' ◉⠁', ' ◉⠂', ' ◉⠄', '⠠◉ '];
 
 export class DaemonTuiScreen {
   readonly editor: AgentRailEditor;
   readonly transcript: AgentTranscript;
-  readonly scroll: ScrollView;
+  readonly scroll: TranscriptScrollView;
   readonly component: Component;
   readonly dialogs: TuiDialogs;
   private readonly queuedMessages = new Container();
   private readonly activity = new Container();
   private readonly notices = new Container();
   private readonly header = new Text('', 1, 1);
+  private readonly historyHint = new Text('', 1, 0);
+  private readonly storedStatus = new Text('', 1, 0);
   private readonly footer = new Container();
   private readonly inline = new Container();
   private executions: readonly Execution[] = [];
@@ -47,6 +51,7 @@ export class DaemonTuiScreen {
   private submitting: Promise<void> | undefined;
   private restoring: Promise<void> | undefined;
   private queuedSubmit: string | undefined;
+  private historyStart: { session: string; first: string | undefined; older: boolean } | undefined;
 
   constructor(private readonly controller: TuiSessionController, private readonly tui: TUI, private readonly options: {
     cwd: string;
@@ -77,21 +82,24 @@ export class DaemonTuiScreen {
     }, invalidate() {} };
     this.dialogs = new TuiDialogs(tui, theme, component => this.showInline(component), () => {
       const width = tui.terminal.columns;
-      return Math.max(1, tui.terminal.rows - this.editor.renderRail(width).length - this.footer.render(width).length - voiceFooter.render(width).length);
+      return Math.max(1, tui.terminal.rows - this.editor.renderRail(width).length - this.storedStatus.render(width).length - this.footer.render(width).length - voiceFooter.render(width).length);
     });
-    this.editor = new AgentRailEditor(tui, { borderColor: text => (this.editor?.getText().trimStart().startsWith('!')
-      ? theme().getBashModeBorderColor() : theme().getThinkingBorderColor(controller.snapshot?.thinking ?? 'off'))(text), selectList },
+    this.editor = new AgentRailEditor(tui, { borderColor: text => {
+      if (controller.openingStored !== undefined || controller.stored?.unavailable.includes('model')) return theme().fg('dim', text);
+      if (!controller.stored && this.editor?.getText().trimStart().startsWith('!')) return theme().getBashModeBorderColor()(text);
+      return theme().getThinkingBorderColor(controller.snapshot?.thinking ?? 'off')(text);
+    }, selectList },
     this.keys as unknown as KeybindingsManager, { listLocalSubagents: () => this.executions }, theme,
     id => { void options.agents?.(id).catch(error => controller.setNotice(errorText(error))); }, () => false);
     this.editor.setPaddingX(1);
     this.editor.setAutocompleteProvider(createCommandAutocomplete(controller, options.cwd));
-    this.transcript = new AgentTranscript(tui, this.keys, options.toolPresentation, theme);
-    const content = new Container();
-    content.addChild(this.header);
-    content.addChild({ render: width => this.controller.history.length || this.controller.snapshot?.history.entries.length || this.controller.promptEchoes.length
+    this.transcript = new AgentTranscript(tui, this.keys, name => controller.stored ? undefined : options.toolPresentation?.(name), theme);
+    const intro = new Container();
+    intro.addChild(this.header);
+    intro.addChild({ render: width => this.controller.stored || this.controller.openingStored !== undefined || this.controller.history.length || this.controller.snapshot?.history.entries.length || this.controller.promptEchoes.length
       ? [] : startupPrompts(this.theme(), width, options.quietStartup?.()), invalidate() {} });
-    content.addChild(this.transcript); content.addChild(this.notices);
-    this.scroll = new ScrollView(content, { follow: 'end', primary: true, scrollbar: 'auto' });
+    intro.addChild(this.historyHint);
+    this.scroll = new TranscriptScrollView(intro, this.transcript, this.notices);
     // Session updates can arrive faster than frames; the first entry applies them once per frame, before the rest render.
     const stack = new VStack([{ component: { render: () => { if (this.stale) this.applyUpdates(); return []; }, invalidate() {} } },
       { component: this.scroll, basis: 0, grow: 1, minSize: 0 },
@@ -100,6 +108,7 @@ export class DaemonTuiScreen {
       { component: this.editor, shrink: 0, visible: () => !this.inlineActive },
       { component: this.inline, visible: () => this.inlineActive, shrink: 1, minSize: 1 },
       { component: voiceFooter, shrink: 0 },
+      { component: this.storedStatus, shrink: 0 },
       { component: this.footer, shrink: 0 },
       { component: { render: width => this.editor.renderRail(width), invalidate() {} }, shrink: 0 }]);
     this.component = stack;
@@ -116,9 +125,9 @@ export class DaemonTuiScreen {
         if (this.keys.matches(data, key)) { this.action(command); return { consume: true }; }
       }
       if (this.keys.matches(data, 'app.exit') && !this.editor.getText()) { options.exit(); return { consume: true }; }
-      if (this.keys.matches(data, 'app.message.dequeue') && !this.editor.isRailFocused() && !this.editor.isShowingAutocomplete()
-        && controller.client.capabilities?.operations.includes('queue.clear')) {
-        void this.restoreQueuedMessages(); return { consume: true };
+      if (this.keys.matches(data, 'app.message.dequeue') && !this.editor.isRailFocused() && !this.editor.isShowingAutocomplete()) {
+        if (controller.supports('queue.clear')) { void this.restoreQueuedMessages(); return { consume: true }; }
+        if (controller.stored) { controller.setNotice(OWN_DEVICE); return { consume: true }; }
       }
       if (this.keys.matches(data, 'app.interrupt') && !this.editor.isRailFocused() && !this.editor.isShowingAutocomplete() && controller.snapshot && !['idle', 'interrupted'].includes(controller.snapshot.run.state)) {
         void this.interrupt().catch(error => controller.setNotice(errorText(error))); return { consume: true };
@@ -135,6 +144,11 @@ export class DaemonTuiScreen {
         if (this.keys.matches(data, key)) { this.action(command); return { consume: true }; }
       }
       if (this.keys.matches(data, 'app.model.cycleForward') || this.keys.matches(data, 'app.model.cycleBackward')) {
+        if (controller.stored?.unavailable.includes('catalog')) {
+          controller.setNotice(controller.stored.readOnly ? 'This session is read-only.' : controller.supports('set_model')
+            ? 'The model list is unavailable. Use /model provider/model-id.' : 'The session host does not support changing models.');
+          return { consume: true };
+        }
         const models = controller.snapshot?.catalog.models ?? []; const current = controller.snapshot?.model;
         const at = models.findIndex(model => model.provider === current?.provider && model.id === current?.id);
         const step = this.keys.matches(data, 'app.model.cycleBackward') ? -1 : 1;
@@ -142,6 +156,11 @@ export class DaemonTuiScreen {
         return { consume: true };
       }
       if (this.keys.matches(data, 'app.thinking.cycle')) {
+        if (controller.stored?.unavailable.includes('catalog')) {
+          controller.setNotice(controller.stored.readOnly ? 'This session is read-only.' : controller.supports('set_thinking')
+            ? 'The thinking level list is unavailable. Use /thinking to set a level.' : 'The session host does not support changing thinking levels.');
+          return { consume: true };
+        }
         const snapshot = controller.snapshot;
         if (snapshot) {
           const model = snapshot.catalog.models.find(model => model.provider === snapshot.model.provider && model.id === snapshot.model.id);
@@ -238,11 +257,12 @@ export class DaemonTuiScreen {
   private async interrupt(): Promise<void> {
     try {
       if (this.restoring) await this.restoring;
-      else if ((this.controller.snapshot?.queue.length || this.submitting) && this.controller.client.capabilities?.operations.includes('queue.clear')) await this.restoreQueuedMessages();
+      else if ((this.controller.snapshot?.queue.length || this.submitting) && this.controller.supports('queue.clear')) await this.restoreQueuedMessages();
     } finally { await this.controller.cancel(); }
   }
 
   async submit(text: string, preserveDraft = false): Promise<void> {
+    const storedHistory = !!this.controller.stored && text.trim() === '/history';
     if (!preserveDraft) { this.editor.addToHistory(remoteHistoryInput(text)); this.editor.setText(''); this.tui.requestRender(); }
     try {
       if (text.trim() === '/tools') {
@@ -255,18 +275,21 @@ export class DaemonTuiScreen {
         return;
       }
       if (/^\/agents(?:\s|$)/u.test(text.trim())) {
+        if (this.controller.stored) this.controller.refuseOwnDevice();
         await this.options.agents?.(text.trim().slice(7).trim() || undefined);
         return;
       }
+      if (this.controller.stored && /^\/prompt-history(?:\s|$)/u.test(text.trim())) this.controller.refuseOwnDevice();
       if (await submitTuiInput(this.controller, this.dialogs, text, { ...this.options, theme: this.theme,
         requestRender: () => this.tui.requestRender(), setDraft: value => this.editor.setText(value) })) {
-        if (!preserveDraft) {
+        if (!preserveDraft && !storedHistory) {
           this.scroll.scrollToEnd();
         }
       } else if (!preserveDraft && !text.trimStart().startsWith('/') && !this.editor.getText()) this.editor.setText(text);
     } catch (error) {
-      if (!preserveDraft && !text.trimStart().startsWith('/') && !this.editor.getText()) this.editor.setText(text);
-      this.controller.setNotice(errorText(error));
+      const message = errorText(error);
+      if (!preserveDraft && (!text.trimStart().startsWith('/') || message === OWN_DEVICE) && !this.editor.getText()) this.editor.setText(text);
+      this.controller.setNotice(message);
     }
     finally { if (!this.disposed) this.tui.requestRender(); }
   }
@@ -289,26 +312,40 @@ export class DaemonTuiScreen {
     this.stale = false;
     if (this.disposed) return;
     const snapshot = this.controller.snapshot; const state = this.controller.state;
+    const { stored, openingStored, history, hasOlderHistory } = this.controller;
+    const previous = this.historyStart;
+    const first = history[0]?.id;
+    if (stored && previous && previous.session === snapshot?.session && (previous.older && !hasOlderHistory
+      || previous.first && previous.first !== first && history.some(message => message.id === previous.first))) this.scroll.keepPositionOnPrepend();
+    this.historyStart = snapshot ? { session: snapshot.session, first, older: hasOlderHistory } : undefined;
     const connection = this.controller.client.status;
-    this.header.setText(startupHeader(this.theme(), this.keys, this.transcript.toolsExpanded, this.options.quietStartup?.()));
+    const remote = !!stored || openingStored !== undefined;
+    this.header.setText(startupHeader(this.theme(), this.keys, this.transcript.toolsExpanded, this.options.quietStartup?.(),
+      remote ? { shell: false, interrupt: !!stored && this.controller.supports('cancel') } : undefined));
+    this.historyHint.setText(hasOlderHistory ? this.theme().fg('dim', 'Older messages are available. Use /history to load them.') : '');
+    const hostStatus = openingStored !== undefined ? `Connecting to ${hostLabel(openingStored)}…` : stored && storedStatusText(stored);
+    this.storedStatus.setText(hostStatus ? this.theme().fg('dim', hostStatus) : '');
     this.notices.clear(); this.activity.clear(); this.queuedMessages.clear();
     const notice = (text: string, color: 'warning' | 'error' | 'muted' = 'muted') => {
       const component = new Text(this.theme().fg(color, uiText(text)), 1, 1);
       this.notices.addChild(component); return component;
     };
     const connectionError = this.controller.client.connectionError;
-    const reconnecting = !connectionError && (connection === 'connecting' || (connection === 'disconnected' && !!this.controller.client.reconnection)
+    const reconnecting = remote ? !!stored && !stored.readOnly && state?.status === 'recovering'
+      : !connectionError && (connection === 'connecting' || (connection === 'disconnected' && !!this.controller.client.reconnection)
       || (connection === 'ready' && (state?.status === 'disconnected' || state?.status === 'recovering')));
-    if (connectionError) notice(connectionError.message, 'warning');
+    if (remote) {
+      if (openingStored === undefined && state?.status === 'blocked' && !stored?.readOnly) notice(this.controller.blockedText, 'warning');
+    } else if (connectionError) notice(connectionError.message, 'warning');
     else if (state?.status === 'blocked') notice(`${this.controller.blockedText} Use /reconnect to retry.`, 'warning');
     else if (!reconnecting && connection !== 'ready') notice(connectionText(this.controller.client) ?? 'Daemon connection is unavailable.', 'warning');
     else if (!snapshot && !reconnecting && !this.controller.starting) notice('No session attached. Use /new or /sessions.', 'warning');
-    if (snapshot?.policy.effective === 'acp-strict') notice('Approvals required.');
+    if (!stored?.unavailable.includes('policy') && snapshot?.policy.effective === 'acp-strict') notice('Approvals required.');
     if (snapshot?.queue.length) {
       for (const item of snapshot.queue) this.queuedMessages.addChild(new TruncatedText(this.theme().fg('dim',
         uiText(`${item.kind === 'steer' ? 'Steering' : 'Follow-up'}: ${queueLabel(item.prompt)}`)), 1, 0));
       const dequeue = this.keys.getKeys('app.message.dequeue').map(key => key.replace(/\b[a-z]/gu, letter => letter.toUpperCase())).join('/');
-      if (dequeue && this.controller.client.capabilities?.operations.includes('queue.clear')) {
+      if (dequeue && this.controller.supports('queue.clear')) {
         this.queuedMessages.addChild(new TruncatedText(this.theme().fg('dim', `↳ ${dequeue} to edit all queued messages`), 1, 0));
       }
     }
@@ -326,11 +363,11 @@ export class DaemonTuiScreen {
     if (!snapshot) for (const note of this.controller.notes) {
       notice(transcriptNoteText(note), note.level === 'info' ? 'muted' : note.level);
     }
-    const running = state?.status === 'live' && snapshot && ['running', 'cancelling'].includes(snapshot.run.state);
-    if (state?.status === 'live' && snapshot?.run.state === 'waiting') notice('Waiting for UI');
+    const running = !stored?.readOnly && state?.status === 'live' && snapshot && ['running', 'cancelling'].includes(snapshot.run.state);
+    if (!stored?.readOnly && state?.status === 'live' && snapshot?.run.state === 'waiting') notice('Waiting for UI');
     if (reconnecting || running) {
       const status = snapshot?.presentation.find(item => item.kind === 'status' && item.id === 'working');
-      const message = reconnecting ? 'Reconnecting…' : status?.kind === 'status' ? statusText(status) : 'Working';
+      const message = reconnecting ? stored ? 'Reconnecting to session…' : 'Reconnecting…' : status?.kind === 'status' ? statusText(status) : 'Working';
       if (!this.working) this.working = new Loader(this.tui, text => this.editor.borderColor(text), text => this.editor.borderColor(text), message, this.workingIndicator());
       else if (this.workingMessage !== message) this.working.setMessage(message);
       this.workingMessage = message;
@@ -341,9 +378,9 @@ export class DaemonTuiScreen {
       try {
         this.transcript.showProjection(projectTuiTranscript(snapshot, this.controller.history, this.options.settings?.() ?? {
           hideThinking: false, showImages: true, imageWidthCells: 60, outputPad: 1, toolMode: 'grouped',
-        }, this.controller.notes, this.controller.promptEchoes));
+        }, this.controller.notes, this.controller.promptEchoes, stored));
       } catch (error) { notice(`Cannot render transcript: ${errorText(error)}`, 'error'); }
-    }
+    } else if (previous) this.transcript.detach();
   }
 
   private workingIndicator() {
@@ -359,6 +396,19 @@ export class DaemonTuiScreen {
 }
 
 function errorText(error: unknown): string { return error instanceof Error ? error.message : String(error); }
+
+const readOnlyStatus: Record<NonNullable<NonNullable<AttachmentState['stored']>['readOnly']>, string> = {
+  offline: 'the host is offline.', revoked: 'the device was removed.', needs_update: 'Felan on the host needs an update.',
+  not_shared: 'the session is no longer shared.', closed: 'the session is closed.',
+};
+
+function hostLabel(name: string | undefined): string { return uiText(name ?? '').replace(/\s+/gu, ' ').trim() || 'Felan'; }
+
+function storedStatusText(stored: NonNullable<AttachmentState['stored']>): string {
+  return [`Host: ${hostLabel(stored.host?.name)}`, stored.readOnly && `Read-only: ${readOnlyStatus[stored.readOnly]}`,
+    stored.partial && 'Some session data is missing.', stored.unreadable.newer && 'Some content needs a newer Felan.',
+    stored.unreadable.invalid && 'Some content could not be read.'].filter(Boolean).join(' · ');
+}
 
 function queueLabel(prompt: Prompt): string {
   const parts = [prompt.text, ...(prompt.attachments ?? []).map(part => part.type === 'text' ? part.text : part.type === 'image' ? '[image]' : part.name ?? part.uri)];

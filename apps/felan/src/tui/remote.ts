@@ -3,7 +3,7 @@ import type { ClientSignInGrant, OperationParams, RemoteStatus } from '@felan-ai
 import type { TuiSessionController } from './controller.js';
 import type { TuiDialogHost } from './dialogs.js';
 import type { OpenBrowser } from './browser.js';
-import { apiOrigin } from '../client/account/api.js';
+import { apiOrigin, sameAccount } from '../client/account/api.js';
 import { FelanAccountError } from '../client/account/error.js';
 import type { FelanAccount, PendingSignIn } from '../client/account/index.js';
 import { uiText } from '../client/ui.js';
@@ -11,11 +11,12 @@ import { uiText } from '../client/ui.js';
 const usage = 'Usage: /remote [status|on|off|login [apiUrl]|logout|devices|share all|on-request|open [name]|close]';
 const loginUsage = 'Usage: /remote login [http(s)://apiUrl]';
 const completions = ['status', 'on', 'off', 'login', 'logout', 'devices', 'share all', 'share on-request', 'open', 'close'];
+const accountActions = ['status', 'login', 'logout', 'devices'];
 const unsupportedSignIn = 'Felan does not support signing in from this device yet.';
 const sharedHistory = 'Already shared history stays on Felan.';
 
-export function remoteCompletions(prefix: string): AutocompleteItem[] {
-  return completions.filter(value => value.startsWith(prefix)).map(value => ({ value, label: value }));
+export function remoteCompletions(prefix: string, stored = false): AutocompleteItem[] {
+  return (stored ? accountActions : completions).filter(value => value.startsWith(prefix)).map(value => ({ value, label: value }));
 }
 
 export function remoteHistoryInput(text: string): string {
@@ -23,14 +24,21 @@ export function remoteHistoryInput(text: string): string {
 }
 
 export async function submitRemoteInput(controller: TuiSessionController, dialogs: TuiDialogHost, argument: string, openBrowser: OpenBrowser, account: FelanAccount): Promise<boolean> {
-  if (!(['remote.status', 'remote.configure', 'session.remote'] as const).every(op => controller.client.capabilities?.operations.includes(op))) {
+  const [, action = 'status', rest = ''] = /^(\S+)(?:\s+([\s\S]*))?$/u.exec(argument.trim()) ?? [];
+  if (controller.stored && completions.some(value => value.split(' ')[0] === action) && !accountActions.includes(action)) controller.refuseOwnDevice();
+  const daemonSupportsRemote = controller.client.status === 'ready'
+    && (['remote.status', 'remote.configure', 'session.remote'] as const).every(op => controller.client.capabilities?.operations.includes(op));
+  if (!daemonSupportsRemote && !(accountActions.includes(action) && (controller.stored || controller.client.status !== 'ready'))) {
     controller.setNotice('Remote sessions are not available from this daemon'); return false;
   }
-  const [, action = 'status', rest = ''] = /^(\S+)(?:\s+([\s\S]*))?$/u.exec(argument.trim()) ?? [];
   if (!completions.some(value => value.split(' ')[0] === action) || !['login', 'share', 'open'].includes(action) && rest) {
     controller.setNotice(usage); return false;
   }
   if (action === 'status') {
+    if (!daemonSupportsRemote) {
+      const current = await account.current().catch(() => undefined);
+      controller.setNotice(current ? `Signed in as ${userLabel(current.user)}.` : 'Not signed in to Felan.'); return true;
+    }
     const response = await controller.perform('remote.status', {});
     if (response.outcome !== 'accepted') return false;
     await showStatus(dialogs, response.result, account); return true;
@@ -44,8 +52,8 @@ export async function submitRemoteInput(controller: TuiSessionController, dialog
       : `Sharing this session with Felan${status?.outcome === 'accepted' && !status.result.configured ? '. Sharing starts after /remote login.' : ''}`);
     return true;
   }
-  if (action === 'login') return signIn(controller, dialogs, openBrowser, account, rest);
-  if (action === 'logout') return signOut(controller, dialogs, account);
+  if (action === 'login') return signIn(controller, dialogs, openBrowser, account, rest, daemonSupportsRemote);
+  if (action === 'logout') return signOut(controller, dialogs, account, daemonSupportsRemote);
   if (action === 'devices') return showDevices(controller, dialogs, account);
   let params: OperationParams<'remote.configure'>;
   let notice: string;
@@ -55,7 +63,7 @@ export async function submitRemoteInput(controller: TuiSessionController, dialog
     notice = rest === 'all' ? 'Sharing all sessions with Felan' : 'Sharing sessions on request. Use /remote on to share a session.';
   } else {
     requireSession(controller);
-    const cwd = controller.snapshot?.cwd;
+    const cwd = controller.localCwd;
     if (!cwd) throw new Error('Session is not ready.');
     if (action === 'open') {
       params = { action: 'open_project', path: cwd, ...(rest ? { name: rest } : {}) };
@@ -73,39 +81,41 @@ export async function submitRemoteInput(controller: TuiSessionController, dialog
   controller.setNotice(statusNotice(notice, response.result)); return true;
 }
 
-async function signIn(controller: TuiSessionController, dialogs: TuiDialogHost, openBrowser: OpenBrowser, account: FelanAccount, apiUrl: string): Promise<boolean> {
+async function signIn(controller: TuiSessionController, dialogs: TuiDialogHost, openBrowser: OpenBrowser, account: FelanAccount, apiUrl: string, daemonSupportsRemote: boolean): Promise<boolean> {
   let requestedOrigin: string | undefined;
   try { if (apiUrl) requestedOrigin = apiOrigin(apiUrl); }
   catch { controller.setNotice(loginUsage); return false; }
-  const response = await controller.perform('remote.status', {});
-  if (response.outcome !== 'accepted') return false;
-  const status = response.result;
-  const origin = requestedOrigin ?? status.apiUrl;
+  const response = daemonSupportsRemote ? await controller.perform('remote.status', {}) : undefined;
+  if (response && response.outcome !== 'accepted') return false;
+  const status = response?.result;
+  let current: Awaited<ReturnType<FelanAccount['current']>>;
+  try { current = await account.current(); }
+  catch { controller.setNotice('Could not check the Felan sign-in.'); return false; }
+  const origin = requestedOrigin ?? status?.apiUrl ?? current?.apiUrl ?? 'https://app.felan.ai';
   const { protocol, hostname } = new URL(origin);
   if (protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]', 'host.docker.internal'].includes(hostname)) {
     controller.setNotice('The Felan API URL must use HTTPS. HTTP is allowed only for local hosts.'); return false;
   }
-  const paired = isPairedForLogin(status);
+  const paired = status !== undefined && isPairedForLogin(status);
   const pairedHere = paired && status.apiUrl === origin;
   let share = false;
   let signedIn: Awaited<ReturnType<PendingSignIn['wait']>> | undefined;
   try {
     if (paired) {
-      const current = await account.current();
       if (current?.apiUrl === origin) {
         const notice = `Already signed in as ${userLabel(current.user)}`;
         controller.setNotice(pairedHere ? pairedNotice(notice, status) : `${notice}. This device is paired with a different Felan server.`);
         return true;
       }
     }
-    if (!paired) {
+    if (status && !paired) {
       const choice = await dialogs.select("Also share this device's sessions with your other devices?", [
         { value: 'yes', label: 'Yes, share every session' }, { value: 'no', label: 'No, only see my sessions' },
       ]);
       if (choice !== 'yes' && choice !== 'no') { controller.setNotice('Felan sign-in was cancelled.'); return false; }
       share = choice === 'yes';
     }
-    const pending = await account.startSignIn({ apiUrl: origin, ...(share ? { machine: status.registration } : {}) });
+    const pending = await account.startSignIn({ apiUrl: origin, ...(share && status ? { machine: status.registration } : {}) });
     signedIn = await awaitSignIn(dialogs, pending, openBrowser);
   } catch (error) {
     if (error instanceof FelanAccountError) controller.setNotice(error.kind === 'unsupported' ? unsupportedSignIn : error.message);
@@ -113,6 +123,7 @@ async function signIn(controller: TuiSessionController, dialogs: TuiDialogHost, 
     return false;
   }
   if (!signedIn) { controller.setNotice('Felan sign-in was cancelled.'); return false; }
+  if (current && !sameAccount(current, { apiUrl: origin, user: signedIn.user })) await controller.accountChanged('changed');
   const notice = `Signed in as ${userLabel(signedIn.user)}`;
   if (signedIn.machine) {
     const configured = await controller.perform('remote.configure', { action: 'login', apiUrl: origin, credential: signedIn.machine.credential })
@@ -126,7 +137,7 @@ async function signIn(controller: TuiSessionController, dialogs: TuiDialogHost, 
     else controller.setNotice(pairedNotice(notice, result));
     return true;
   }
-  controller.setNotice(pairedHere ? pairedNotice(notice, status) : paired
+  controller.setNotice(pairedHere ? pairedNotice(notice, status) : !status ? `${notice}.` : paired
     ? `${notice}. This device is paired with a different Felan server.` : `${notice}. This device's sessions are not shared.`);
   return true;
 }
@@ -150,23 +161,25 @@ async function awaitSignIn(dialogs: TuiDialogHost, pending: PendingSignIn, openB
 
 const removeDeviceWarning = 'Could not remove this device on Felan. Remove it under Settings > Account > Devices.';
 
-async function signOut(controller: TuiSessionController, dialogs: TuiDialogHost, account: FelanAccount): Promise<boolean> {
-  const response = await controller.perform('remote.status', {});
-  if (response.outcome !== 'accepted') return false;
+async function signOut(controller: TuiSessionController, dialogs: TuiDialogHost, account: FelanAccount, daemonSupportsRemote: boolean): Promise<boolean> {
+  const response = daemonSupportsRemote ? await controller.perform('remote.status', {}) : undefined;
+  if (response && response.outcome !== 'accepted' && !controller.stored) return false;
+  const status = response?.outcome === 'accepted' ? response.result : undefined;
   let signedIn: Awaited<ReturnType<FelanAccount['current']>>;
   try { signedIn = await account.current(); }
   catch { controller.setNotice('Could not check the Felan sign-in.'); return false; }
-  if (response.result.configured) {
+  if (status?.configured) {
     const choice = await dialogs.select("Also stop sharing this device's sessions?", [
       { value: 'keep', label: 'Keep sharing this device' }, { value: 'stop', label: 'Stop sharing and unpair this device' },
     ]);
     if (choice !== 'keep' && choice !== 'stop') return false;
-    if (choice === 'stop') return stopSharing(controller, account, response.result, signedIn?.apiUrl);
+    if (choice === 'stop') return stopSharing(controller, account, status, signedIn?.apiUrl);
   }
   try { if (signedIn) await account.signOut(); }
   catch { controller.setNotice('Could not sign out of Felan.'); return false; }
+  if (signedIn || controller.stored) await controller.accountChanged('signed-out');
   const prefix = signedIn ? 'Signed out of Felan. ' : '';
-  controller.setNotice(response.result.configured
+  controller.setNotice(status?.configured
     ? `${prefix}This device remains paired. Its sharing settings are unchanged. ${sharedHistory}`
     : prefix.trimEnd() || 'Not signed in to Felan. This device is not paired.');
   return true;
@@ -192,7 +205,7 @@ async function stopSharing(controller: TuiSessionController, account: FelanAccou
       try { await account.revokeDevice(id); } catch { failed = true; }
     } else failed = true;
     if (!hostRemoved) failed = true;
-    try { await account.clearSignIn(); } catch { clearFailed = true; }
+    try { await account.clearSignIn(); await controller.accountChanged('signed-out'); } catch { clearFailed = true; }
   }
   const result = status.configured ? await controller.perform('remote.configure', { action: 'logout' }).catch(() => undefined) : undefined;
   if (status.configured && result?.outcome !== 'accepted') {
@@ -224,6 +237,10 @@ async function showDevices(controller: TuiSessionController, dialogs: TuiDialogH
     const action = await dialogs.select(uiText(device.name), [{ value: 'remove', label: 'Remove device' }]);
     if (action !== 'remove' || !await dialogs.confirm('Remove device?', `Remove ${uiText(device.name)} from Felan?`)) return false;
     if (device.current) {
+      if (controller.stored && !controller.client.capabilities?.operations.includes('remote.status')) {
+        await account.revokeDevice(device.id); await account.clearSignIn(); await controller.accountChanged('signed-out');
+        controller.setNotice('Signed out of Felan. Removed this device.'); return true;
+      }
       const response = await controller.perform('remote.status', {});
       if (response.outcome !== 'accepted') return false;
       return stopSharing(controller, account, response.result, signedIn.apiUrl, device.id);

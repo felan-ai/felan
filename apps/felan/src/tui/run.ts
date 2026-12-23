@@ -24,6 +24,7 @@ import { getClientAgentDir } from '../client-application.js';
 import { TerminalVoice, type TerminalVoiceControl } from './voice.js';
 import { FelanAccount } from '../client/account/index.js';
 import { FELAN_VERSION } from '../version.js';
+import { uiText } from '../client/ui.js';
 
 const NO_MODEL_NOTICE = 'No model is available. Use /login, then /new. Your input is retained in the editor/history and was not sent.';
 
@@ -41,6 +42,7 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
   initialDraft?: string;
   herdr?: HerdrPane;
   voiceControl?: TerminalVoiceControl;
+  account?: FelanAccount;
   onDaemonAction?(action: DaemonAction, force: boolean, draft: string, beforeAttachment?: boolean): Promise<boolean>;
   /** Restarts only this client when the daemon already runs the installed build that this process predates. */
   clientRelaunch?: { stale(): Promise<boolean>; relaunch(): void };
@@ -90,7 +92,7 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
   let builtins: ReturnType<typeof createTerminalPresenters> | undefined;
   const settings = () => preferences.settings;
   const voice = new TerminalVoice(controller, options.clientConfigDir ?? getClientAgentDir(), () => tui.requestRender(), options.voiceControl);
-  const account = new FelanAccount({ agentDir: options.clientConfigDir ?? getClientAgentDir(), client: { kind: 'tui', version: FELAN_VERSION } });
+  const account = options.account ?? new FelanAccount({ agentDir: options.clientConfigDir ?? getClientAgentDir(), client: { kind: 'tui', version: FELAN_VERSION } });
   controller.setSessionAccount(account);
   const screen: DaemonTuiScreen = new DaemonTuiScreen(controller, tui, { cwd: options.cwd, openBrowser: options.openBrowser, exit, settings, theme: () => theme, quietStartup: () => preferences.values.quietStartup ?? false, preferences: (): Promise<boolean> => preferences.open(screen.dialogs),
     voice, account,
@@ -160,15 +162,19 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
       setEditorText: text => { screen.editor.setText(text); tui.requestRender(); } });
     let footerSession: string | undefined;
     const syncTitle = createSessionTitleSync(terminal, options.cwd);
-    unsubscribeTitle = controller.subscribe(() => syncTitle(controller.snapshot));
-    syncTitle(controller.snapshot);
+    const updateTitle = () => {
+      const { snapshot, stored } = controller;
+      syncTitle(stored && snapshot ? { title: uiText(snapshot.title).trim() || uiText(stored.host?.name ?? '').trim() || 'Remote session', cwd: options.cwd } : snapshot);
+    };
+    unsubscribeTitle = controller.subscribe(updateTitle);
+    updateTitle();
     unsubscribeFooter = controller.subscribe(() => {
       terminal.setProgress((preferences.values.terminalProgress ?? false) && !!controller.snapshot && !['idle', 'interrupted'].includes(controller.snapshot.run.state));
       if (footerSession === controller.sessionId) return;
       footerSession = controller.sessionId; footer?.dispose(); footer = undefined;
       if (footerSession) {
         loginDraft = undefined;
-        footer = createClientPowerlineFooter(controller.client, footerSession, {
+        footer = createClientPowerlineFooter(controller.sessionSource, footerSession, {
           theme: () => theme, preferences: () => preferences.presentation.powerline, requestRender: () => tui.requestRender(), onError: message => controller.setNotice(message),
         });
       }
@@ -185,11 +191,12 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
     if (options.herdr) unsubscribeHerdr = reportHerdrPane(controller, options.herdr, () => prompts.pending());
     const starting = controller.start(options, async listing => {
       const { pickSession } = await import('./session-navigator.js');
-      return (await pickSession(screen.dialogs, listing, options.cwd, undefined, () => theme, false))?.session;
+      const picked = await pickSession(screen.dialogs, listing, options.cwd, undefined, () => theme, false);
+      return picked && { session: picked.session, ...(picked.hostLabel ? { host: picked.hostLabel } : {}) };
     }, async () => {
       await loadingPreferences;
       if (stopped) return false;
-      if (!controller.client.capabilities?.operations.includes('host.status')) return;
+      if (controller.client.status !== 'ready' || !controller.client.capabilities?.operations.includes('host.status')) return;
       const response = await controller.perform('host.status', {});
       if (stopped) return false;
       if (response.outcome !== 'accepted') throw new Error(controller.notice);
@@ -220,8 +227,9 @@ export async function runDaemonTerminal(controller: TuiSessionController, option
       }).catch(() => {});
       if (startupDeferred) return;
       if (options.verbose) controller.setNotice(`Daemon ${controller.client.capabilities?.daemonVersion ?? 'unavailable'} · ${controller.sessionId ?? 'no session'}`);
-      if (options.resume && !controller.sessionId) exit();
-      else if (options.initialMessage) await screen.submit(options.initialMessage);
+      if (options.resume && !controller.sessionId && !controller.storedStartupFailed) exit();
+      else if (options.initialMessage && !controller.storedStartupFailed) await screen.submit(options.initialMessage);
+      else if (options.initialMessage && !screen.editor.getText()) screen.editor.setText(options.initialMessage);
     }).catch(async error => {
       if (controller.client.status !== 'incompatible' || !options.onDaemonAction) throw error;
       const work = controller.client.incompatibleActiveWork;

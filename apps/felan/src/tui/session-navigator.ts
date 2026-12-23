@@ -12,7 +12,7 @@ export type SessionRow = OperationResult<'sessions.list'>['entries'][number] | C
 export type NavigationDialogs = TuiDialogHost & Partial<Pick<TuiDialogs, 'custom' | 'viewportHeight' | 'requestRender'>>;
 /** The first page is shown at once; `more` yields the remaining pages while the picker is open. */
 export interface SessionListing { readonly first: readonly SessionRow[]; readonly more: AsyncIterable<readonly SessionRow[]> }
-export type SessionSelection = { session: string; action: 'resume' | 'rename' | 'delete' };
+export type SessionSelection = { session: string; action: 'resume' | 'rename' | 'delete'; hostLabel?: string };
 
 const maxVisible = 10;
 // Every rendered line except session rows: spacer, border, spacer, three header lines, spacer, search, spacer, counter, spacer, border.
@@ -168,14 +168,13 @@ export class SessionNavigator implements Component, Focusable {
     const selected = rows[index];
     const remote = selected && 'host' in selected ? selected : undefined;
     if (keys.matches(data, 'tui.select.confirm')) {
-      if (remote) this.status = `Sessions on ${hostName(remote)} open in a later Felan version.`;
-      else if (selected) this.done({ session: selected.session, action: 'resume' });
+      if (selected) this.done({ session: selected.session, action: 'resume', ...(remote ? { hostLabel: hostName(remote) } : {}) });
       return;
     }
     const rename = keys.matches(data, 'app.session.rename');
     const remove = keys.matches(data, 'app.session.delete') || keys.matches(data, 'app.session.deleteNoninvasive') && !this.search.getValue();
     if ((this.manage || remote) && (rename || remove)) {
-      if (remote) this.status = 'Sessions from other devices cannot be renamed or deleted here.';
+      if (remote) this.status = "This works only on the session's own device.";
       else if (rename) {
         if (selected && selected.session === this.current) this.done({ session: selected.session, action: 'rename' });
         else this.status = 'Resume this session before renaming it.';

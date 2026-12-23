@@ -3,6 +3,8 @@ import type { ClientStoredHost, Operation, OperationParams, ResponseFor } from '
 import type { BlockedReason } from './diagnostics.js';
 import type { SessionState } from './reducer.js';
 
+export const OWN_DEVICE = "This works only on the session's own device.";
+
 export interface AttachmentState {
   readonly id: string;
   readonly session: string;
