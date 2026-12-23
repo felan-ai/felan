@@ -1,10 +1,11 @@
 import {
   CLIENT_API_PATHS, CLIENT_DATABASE_FUNCTIONS, clientSessionArchivePath, parseClientCommandAccepted, parseClientCommandError,
   parseClientCommandOutcomes, parseClientCommandRequest, parseClientOpenSession, parseClientRowsAfter, parseClientRowsBefore,
-  parseClientSessionArchive, type ClientCommandRequest, type ClientDatabaseFunctionArgs,
+  parseClientSessionArchive, PROTOCOL_VERSION, type ClientCommandOutcomes, type ClientCommandRequest, type ClientDatabaseFunctionArgs,
 } from '@felan-ai/session-protocol';
 import { retryDelay, systemClock, type SessionClock, type SessionRetryOptions } from './clock.js';
 import { DatabaseChannels, type DatabaseWireChannel, type DatabaseWireRealtime } from './database-channel.js';
+import { commandFailure } from './stored-commands.js';
 import { StoredWireError, type StoredWire, type StoredWireErrorCode, type StoredWireHandlers } from './stored-wire.js';
 
 export type { DatabaseWireChannel } from './database-channel.js';
@@ -58,6 +59,33 @@ function apiError(body: unknown, status: number): StoredWireError {
     const { code, message } = parseClientCommandError(body);
     return new StoredWireError(code === 'unsupported_schema' || code === 'unsupported_operation' ? 'unsupported' : code, message);
   } catch { return new StoredWireError(status === 404 ? 'unsupported' : 'unavailable'); }
+}
+
+/** One unreadable outcome must not hide the outcomes of the other commands, or leave its own command pending forever. */
+function parseOutcomes(value: unknown): ClientCommandOutcomes {
+  try { return parseClientCommandOutcomes(value); }
+  catch (error) {
+    const commands = value && typeof value === 'object' && 'commands' in value ? value.commands : undefined;
+    if (!Array.isArray(commands)) throw error;
+    return { commands: commands.flatMap((command: unknown) => {
+      try { return parseClientCommandOutcomes({ commands: [command] }).commands; }
+      catch { return unreadableOutcome(command); }
+    }) };
+  }
+}
+
+function unreadableOutcome(value: unknown): ClientCommandOutcomes['commands'] {
+  if (!value || typeof value !== 'object' || !('outcome' in value) || !('state' in value) || value.state !== 'completed') return [];
+  const { outcome, ...row } = value;
+  try {
+    const { commands: [command] } = parseClientCommandOutcomes({ commands: [{ ...row, state: 'claimed' }] });
+    const accepted = !!outcome && typeof outcome === 'object' && 'outcome' in outcome && outcome.outcome === 'accepted'
+      && 're' in outcome && outcome.re === command!.id;
+    return [{ ...command!, state: 'completed', outcome: accepted
+      // The host accepted the command. The consumer that reads the result reports that it cannot.
+      ? { v: PROTOCOL_VERSION, re: command!.id, outcome: 'accepted', result: ('result' in outcome ? outcome.result : null) as never }
+      : commandFailure(command!.id, 'indeterminate', 'The result was unreadable') }];
+  } catch { return []; }
 }
 
 function apiOrigin(value: string): string {
@@ -163,7 +191,7 @@ export class DatabaseWire<Channel extends DatabaseWireChannel = DatabaseWireChan
   }
 
   outcomes(ids: readonly string[], options?: { signal?: AbortSignal }) {
-    return this.#rpc(CLIENT_DATABASE_FUNCTIONS.outcomes, { p_ids: [...ids] }, parseClientCommandOutcomes, options?.signal);
+    return this.#rpc(CLIENT_DATABASE_FUNCTIONS.outcomes, { p_ids: [...ids] }, parseOutcomes, options?.signal);
   }
 
   async archive(session: string, before: number, { limit, signal }: { limit: number; signal?: AbortSignal }) {
