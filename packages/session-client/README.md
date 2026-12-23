@@ -33,7 +33,8 @@ await reader.start();
   `state.snapshot.history.cursor`.
 - `send(command)` resolves with the command's outcome.
 - `follow(id, command)` waits for the outcome of an already accepted command
-  without sending it again.
+  without sending it again. It asks for the outcome at once, because the
+  command may have finished before the call.
 - `setWatching(true)` tells the host that someone is watching. The host may
   leave out live text while nobody is.
 - `close()` ends the reader and stops all of its timers.

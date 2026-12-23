@@ -61,8 +61,14 @@ export class StoredCommands {
       const entry: Pending = { view: { id, command, state }, resolve };
       this.pending.set(id, entry);
       this.emit();
-      if (state === 'sending') void this.submit(entry, 1);
-      this.schedulePoll();
+      if (state === 'sending') {
+        void this.submit(entry, 1);
+        this.schedulePoll();
+      } else {
+        // The notification of a followed command's outcome may have passed before the follow began.
+        this.notified.add(id);
+        this.poll();
+      }
     });
   }
 
