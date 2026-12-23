@@ -113,6 +113,19 @@ describe('database calls', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('settles a command with an unreadable outcome and keeps the other outcomes', async () => {
+    const { wire, database } = make();
+    const other = (n: number) => `${id.slice(0, -1)}${n}`;
+    const accepted = { v: 1, re: other(3), outcome: 'accepted', result: { unknown: true } };
+    const pending = { id: other(1), session, op: 'cancel', state: 'pending' };
+    const completed = (command: string, outcome: unknown) => ({ id: command, session, op: 'prompt', state: 'completed', outcome });
+    database.rpc.mockResolvedValueOnce({ data: { commands: [pending, completed(other(2), {}), completed(other(3), accepted), { id: 'broken' }] }, error: null });
+    await expect(wire.outcomes([other(1), other(2), other(3)])).resolves.toEqual({ commands: [pending,
+      completed(other(2), { v: 1, re: other(2), outcome: 'indeterminate', error: { code: 'indeterminate', message: 'The result was unreadable', retryable: false } }),
+      completed(other(3), accepted),
+    ] });
+  });
+
   it('uses the protocol RPC names and argument types and parses each reply', async () => {
     const { wire, database, tokens } = make();
     const after = { session: opened.session, host: opened.host, ...page };
