@@ -10,6 +10,7 @@ import { VOICE_FEATURES } from '@felan-ai/voice-protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDaemonClient } from '../../src/acp/daemon-session.js';
 import { newRequestId, SessionClient } from '../../src/client/client.js';
+import { storedSource } from '../../src/client/stored-source.js';
 import { resolveClientHostComposition } from '../../src/daemon-entrypoint.js';
 import { FELAN_VERSION } from '../../src/version.js';
 import { resolveInstalledVoiceHostEntrypoint } from '../../src/voice-entrypoint.js';
@@ -32,6 +33,9 @@ vi.mock('../../src/acp/daemon-session.js', async importOriginal => ({
 }));
 vi.mock('../../src/client/client.js', async importOriginal => ({
   ...await importOriginal<typeof import('../../src/client/client.js')>(), SessionClient: vi.fn(),
+}));
+vi.mock('../../src/client/stored-source.js', () => ({
+  storedSource: vi.fn(() => ({ sessions: {}, reset: async () => {}, close: async () => {} })),
 }));
 vi.mock('../../src/daemon-entrypoint.js', async importOriginal => ({
   ...await importOriginal<typeof import('../../src/daemon-entrypoint.js')>(), resolveClientHostComposition: vi.fn(),
@@ -234,11 +238,15 @@ describe('voice host', () => {
   const composition = { managerPackage: '@felan-ai/felan', managerVersion: FELAN_VERSION, providerDigest: 'providers', configDigest: 'config' };
 
   function hostFixture() {
-    const client = {} as SessionClient;
+    const client = { status: 'ready', connect: vi.fn(async () => {}), close: vi.fn() } as unknown as SessionClient;
     vi.mocked(SessionClient).mockImplementation(function () { return client; });
     compose.mockResolvedValue(composition);
     runApp.mockImplementation(async options => {
-      expect(await options.host.createSessionClient([...VOICE_INTERACTION_KINDS])).toBe(client);
+      const created = await options.host.createSessionClient([...VOICE_INTERACTION_KINDS]);
+      expect(created.status).toBe('ready');
+      expect(created.otherDeviceSessions).toBeTypeOf('function');
+      created.close();
+      expect(client.close).toHaveBeenCalledOnce();
       options.onReady?.();
     });
     const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
@@ -255,6 +263,10 @@ describe('voice host', () => {
       expectedComposition: composition, kind: 'headless', interactionKinds: [...VOICE_INTERACTION_KINDS], reconnectDelayMs: 250, reconnectMaxDelayMs: 5_000 });
     const options = runApp.mock.calls[0]![0];
     expect(options.agentDir).toBe(agentDir);
+    // Voice plays no live text. An open and one request to another device together stay below its 30-second limit for a tool call.
+    const [, stored] = vi.mocked(storedSource).mock.lastCall!;
+    expect(stored).toEqual({ presence: false, timeouts: { openMs: 10_000, requestMs: 15_000 } });
+    expect(stored!.timeouts!.openMs + stored!.timeouts!.requestMs).toBeLessThan(30_000);
     expect(options.host.newRequestId).toBe(newRequestId);
     expect(options.signal).toBeInstanceOf(AbortSignal);
     expect(writeSync).toHaveBeenCalledExactlyOnceWith(3, new Uint8Array([1]));

@@ -101,18 +101,20 @@ it('omits empty or mismatched focused exchanges and accepts either side alone', 
   }
 });
 
-it('matches focused context by session and gives the router every session ID', () => {
+it('matches focused context by session and gives the router every session ID and the device of a session elsewhere', () => {
   const focused = voiceSessionRef('focused');
   const other = voiceSessionRef('other');
   const sessions: VoiceSession[] = [
-    { ref: other, title: 'Other work', state: 'working' }, { ref: focused, title: 'Focused work', state: 'idle' },
+    { ref: other, title: 'Other work', state: 'working', device: `Mac mini ${'x'.repeat(80)}` }, { ref: focused, title: 'Focused work', state: 'idle' },
   ];
+  const device = `Mac mini ${'x'.repeat(51)}`;
   const text = callInstructions({ focus: focused, sessions, conversation: [], focusContext: { ref: other, title: 'Other work', answer: 'Other result' } });
   expect(text).toContain('Focused session title: "Focused work"');
   expect(text).not.toContain('Latest exchange in the focused session:');
+  expect(text).toContain(`Session overview: [{"title":"Other work","state":"working","device":"${device}"},{"title":"Focused work","state":"idle"}]`);
   const routed = routerInstructions(other, sessions, []);
   expect(routed).toContain('Focused session ID: "other"');
-  expect(routed).toContain('Session snapshot: [{"session":"other","title":"Other work","state":"working"},{"session":"focused","title":"Focused work","state":"idle"}]');
+  expect(routed).toContain(`Session snapshot: [{"session":"other","title":"Other work","state":"working","device":"${device}"},{"session":"focused","title":"Focused work","state":"idle"}]`);
 });
 
 it('keeps the newest history and at most 12 sessions within the call byte budget', () => {

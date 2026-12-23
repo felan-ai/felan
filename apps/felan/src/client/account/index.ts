@@ -100,12 +100,12 @@ export class FelanAccount {
     };
   }
 
-  async *sessionPages(): AsyncGenerator<ClientSessionSummary[]> {
+  async *sessionPages(limit: number = LIMITS.pageEntries, signal?: AbortSignal): AsyncGenerator<ClientSessionSummary[]> {
     const seen = new Set<string>();
     let cursor: string | undefined;
     for (;;) {
-      const query = new URLSearchParams({ limit: String(LIMITS.pageEntries), ...(cursor === undefined ? {} : { cursor }) });
-      const response = await this.#authenticated(`${CLIENT_API_PATHS.sessions}?${query}`);
+      const query = new URLSearchParams({ limit: String(limit), ...(cursor === undefined ? {} : { cursor }) });
+      const response = await this.#authenticated(`${CLIENT_API_PATHS.sessions}?${query}`, signal ? { signal } : {});
       this.#check(response);
       const page = parsed(parseClientSessionsPage, response.body);
       yield page.sessions;
@@ -266,7 +266,7 @@ export class FelanAccount {
     });
   }
 
-  async #authenticated(path: string, options: { method?: string; body?: unknown } = {}, expected?: AccountIdentity): Promise<AccountResponse> {
+  async #authenticated(path: string, options: { method?: string; body?: unknown; signal?: AbortSignal } = {}, expected?: AccountIdentity): Promise<AccountResponse> {
     const signIn = await this.#access({ expected });
     const response = await this.#api.send(signIn.apiUrl, path, { ...options, token: signIn.accessToken });
     if (response.status !== 401) return response;

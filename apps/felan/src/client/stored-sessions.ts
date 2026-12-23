@@ -26,13 +26,23 @@ interface Entry {
 }
 type StoredAttachment = AttachmentState & Required<Pick<AttachmentState, 'stored'>>;
 
+export interface StoredSessionsOptions {
+  /** False for a client that shows no live text, so that a session's host does not stream text to it. */
+  presence?: boolean;
+  /**
+   * For a client that cannot wait. An open that takes longer fails. A request that takes longer ends as not confirmed,
+   * and Felan still delivers its command.
+   */
+  timeouts?: { openMs: number; requestMs: number };
+}
+
 export class StoredSessions implements Sessions {
   private readonly attachments = new Map<string, Entry>();
   private readonly listeners = new Set<() => void>();
   private closed = false;
 
   /** `supplyWire` runs for each attach, because the connection changes with the signed-in account. */
-  constructor(private readonly supplyWire: () => StoredWire | Promise<StoredWire>) {}
+  constructor(private readonly supplyWire: () => StoredWire | Promise<StoredWire>, private readonly options: StoredSessionsOptions = {}) {}
 
   async attach(session: string, options?: Parameters<Sessions['attach']>[1]): Promise<ResponseFor<'attach'>> {
     const re = newRequestId();
@@ -50,14 +60,14 @@ export class StoredSessions implements Sessions {
       if (entry.attachment.state.status === 'disconnected') return;
       const wire = await this.supplyWire();
       if (this.attachments.get(key) !== entry || this.closed) return;
-      const reader = new StoredSessionReader(wire, key);
+      const reader = new StoredSessionReader(this.options.presence === false ? withoutPresence(wire) : wire, key);
       entry.reader = reader;
       const update = () => { entry.attachment = view(entry.attachment, reader.state); this.emit(); };
       reader.subscribe(update);
       update();
       reader.setWatching(true);
       await reader.start();
-    });
+    }, this.options.timeouts?.openMs);
     if (reply.outcome === 'rejected' && this.attachments.get(key) === entry) {
       this.attachments.delete(key);
       this.stop(entry);
@@ -100,12 +110,13 @@ export class StoredSessions implements Sessions {
     const entry = options?.session === undefined ? undefined : this.attachments.get(options.session.toLowerCase());
     const reader = entry?.reader;
     if (!entry || !reader || reader.state.status === 'closed') return rejected(re, error('unavailable', 'No stored session is attached.'));
+    const requestMs = this.options.timeouts?.requestMs;
     if (op === 'session.history') {
       let history: OperationParams<'session.history'>;
       try { history = parseSchema(OperationSchemas['session.history'], params); }
       catch { return rejected(re, error('invalid_request', 'The stored session history request is invalid.')); }
       try {
-        const result = await readHistory(reader, history);
+        const result = await within(requestMs, readHistory(reader, history), () => { throw new StoredWireError('unavailable'); });
         if (!result) return rejected(re, error('resync_required', 'The stored session history has changed.'));
         return accepted(re, parseOperationResult(op, result));
       } catch (cause) { return rejected(re, wireError(cause)); }
@@ -124,7 +135,10 @@ export class StoredSessions implements Sessions {
       if (Object.keys(params).some(key => !Object.hasOwn(command.params, key))) throw new StoredWireError('invalid_request');
     } catch { return rejected(re, error('invalid_request', `Invalid request for ${op} on a stored session.`)); }
     try {
-      const reply = await reader.send(command, { id: re });
+      const reply = await within(requestMs, reader.send(command, { id: re }), (): Awaited<ReturnType<StoredSessionReader['send']>> => ({
+        v: PROTOCOL_VERSION, re, outcome: 'indeterminate',
+        error: error('indeterminate', 'The device that runs this session has not confirmed the request yet.'),
+      }));
       return reply.outcome === 'accepted' ? accepted(reply.re, parseOperationResult(op, reply.result)) : reply;
     } catch {
       return { v: PROTOCOL_VERSION, re, outcome: 'indeterminate', error: error('indeterminate', 'The stored command outcome could not be read.') };
@@ -148,10 +162,12 @@ export class StoredSessions implements Sessions {
     if (failures.length) throw new AggregateError(failures, 'Stored sessions could not be closed.');
   }
 
-  private waitForAttach(entry: Entry, re: string, start: () => Promise<void>): Promise<ResponseFor<'attach'>> {
+  private waitForAttach(entry: Entry, re: string, start: () => Promise<void>, timeoutMs?: number): Promise<ResponseFor<'attach'>> {
     return new Promise(resolve => {
       let settled = false;
-      const finish = (response: ResponseFor<'attach'>) => { settled = true; unsubscribe(); resolve(response); };
+      const finish = (response: ResponseFor<'attach'>) => { settled = true; clearTimeout(timer); unsubscribe(); resolve(response); };
+      const timer = timeoutMs === undefined ? undefined
+        : setTimeout(() => finish(rejected(re, error('unavailable', 'The stored session took too long to open.', true))), timeoutMs);
       const reply = () => {
         const { id, state: { status, snapshot } } = entry.attachment;
         return status === 'live' && snapshot ? accepted(re, { attachmentId: id, snapshot: structuredClone(snapshot) })
@@ -178,6 +194,31 @@ export class StoredSessions implements Sessions {
   private emit(): void {
     for (const listener of [...this.listeners]) { try { listener(); } catch { /* Observers cannot interrupt the reader. */ } }
   }
+}
+
+/** Settles with `late()` when `work` takes longer than the client can wait. `work` keeps running. */
+function within<T>(ms: number | undefined, work: Promise<T>, late: () => T): Promise<T> {
+  if (ms === undefined) return work;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { try { resolve(late()); } catch (cause) { reject(cause); } }, ms);
+    work.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
+/** The reader reads again on a timer only while it watches, so it keeps watching and the wire leaves the announcement out. */
+function withoutPresence(wire: StoredWire): StoredWire {
+  return {
+    open: (session, options) => wire.open(session, options),
+    rowsAfter: (session, after, options) => wire.rowsAfter(session, after, options),
+    rowsBefore: (session, before, options) => wire.rowsBefore(session, before, options),
+    archive: (session, before, options) => wire.archive(session, before, options),
+    send: (request, options) => wire.send(request, options),
+    outcomes: (ids, options) => wire.outcomes(ids, options),
+    subscribe(session, handlers) {
+      const subscription = wire.subscribe(session, handlers);
+      return { close: () => subscription.close(), setWatching() {} };
+    },
+  };
 }
 
 function view({ id, session }: StoredAttachment, { status, snapshot, error: code, host, readOnly, partial, unavailable, unreadable }: StoredReaderState): StoredAttachment {

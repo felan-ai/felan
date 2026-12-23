@@ -1367,7 +1367,8 @@ describe('open work delegations', () => {
   it('keeps announcements, progress and work bindings apart for two sessions that reuse an update ID', async () => {
     const h = setup();
     const remote = voiceSessionRef('sess-2');
-    h.snapshot([...summaries, { ref: remote, title: 'Remote work', state: 'working' }]);
+    h.snapshot([...summaries, { ref: remote, title: 'Remote work', state: 'working', device: 'Mac mini' }]);
+    // A front end parses the status strictly, and its protocol has no device field.
     expect(h.engine.status().sessions).toEqual([
       { session: 'sess-1', title: 'auth-flow', state: 'working' }, { session: 'sess-2', title: 'Remote work', state: 'working' },
     ]);

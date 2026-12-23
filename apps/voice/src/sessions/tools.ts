@@ -3,7 +3,7 @@ import { encodeAskUserFormAnswer, readAskUserForm, type AskUserQuestionAnswer } 
 import { AbsolutePathSchema, LIMITS, parseSchema, type Interaction, type InteractionAnswer, type SessionSnapshot } from '@felan-ai/session-protocol';
 import { voiceSessionKey, voiceSessionRef, type VoiceFocusContext, type VoiceSessionRef, type VoiceToolCall,
   type VoiceToolDefinition, type VoiceTranscriptLine } from '../contracts.js';
-import { accepted, listRecent, pendingQuestions, summarize, ToolError, voiceState, type Attachments, type VoiceSessionClient } from './client.js';
+import { accepted, pendingQuestions, summarize, ToolError, voiceState, type Attachments, type OtherDevice, type SessionList, type VoiceSessionClient } from './client.js';
 import { excerpt, rawMessageText, sessionTitle } from './text.js';
 import { voiceQuestions, type VoiceQuestion } from './questions.js';
 import { stripVoiceRequest, voiceRequest } from './voice-request.js';
@@ -12,6 +12,13 @@ const MAX_EXCERPTS = 20;
 const sessionId = { type: 'string', description: 'Exact session ID. Omit to use the focused session.' } as const;
 const explicitId = { type: 'string', description: 'Exact session ID; do not guess.' } as const;
 const text = { type: 'string', description: 'The message to send to the session.' } as const;
+const READ_ONLY: Record<NonNullable<OtherDevice['readOnly']>, string> = {
+  offline: 'The device that runs this session is offline.',
+  revoked: 'The device that runs this session no longer has access to Felan.',
+  needs_update: 'The device that runs this session needs a Felan update first.',
+  not_shared: 'This session is no longer shared.',
+  closed: 'This session is closed.',
+};
 
 type Property = { type: 'string'; description?: string; enum?: readonly string[]; maxLength?: number }
   | { type: 'integer'; minimum: number; maximum: number }
@@ -31,9 +38,9 @@ function define(name: string, description: string, properties: Record<string, Pr
 }
 
 export const tools = [
-  define('list_sessions', 'List recent sessions and their current state.', { query: { type: 'string', description: 'Optional search by title, ID or working directory.' } }),
+  define('list_sessions', 'List recent sessions and their current state. A session with a device runs on another of the user’s devices.', { query: { type: 'string', description: 'Optional search by title, ID, working directory or device.' } }),
   define('read_session', 'Read recent user and assistant excerpts, not tools or code.', { session_id: sessionId, limit: { type: 'integer', minimum: 1, maximum: MAX_EXCERPTS } }),
-  define('create_session', 'Start a new session and make it the focus.', { text, cwd: { type: 'string', description: 'Absolute working directory. Defaults to the focused session’s directory, then this process’s directory.' }, title: { type: 'string' } }, ['text']),
+  define('create_session', 'Start a new session on this computer and make it the focus.', { text, cwd: { type: 'string', description: 'Absolute working directory. Defaults to the focused session’s directory, then this process’s directory.' }, title: { type: 'string' } }, ['text']),
   define('send_message', 'Send the user’s message to a session. Steers active work by default.', { session_id: sessionId, text, delivery: { type: 'string', enum: ['steer', 'follow_up'] } }, ['text']),
   define('read_question', 'Read the waiting question in a session with every option numbered. Call it before answer_question.', { session_id: sessionId }),
   define('answer_question', "Answer the waiting question with the user's explicit choice. Use option numbers from read_question; use text only for a written answer. For several questions, answer the ones the user answered; the others are skipped. Read back the choice first. Leave destructive confirmations to Felan.", { session_id: sessionId, answers }, ['answers']),
@@ -152,14 +159,17 @@ function chooseModel(models: SessionSnapshot['catalog']['models'], query: string
   return matches[0]!;
 }
 
-async function* historyMessages(client: VoiceSessionClient, snapshot: SessionSnapshot, signal: AbortSignal) {
+async function* historyMessages(client: VoiceSessionClient, snapshot: SessionSnapshot, stored: boolean, signal: AbortSignal) {
   let cursor: string | undefined;
-  for (let page = 0; page < 3; page++) {
+  // A stored session's snapshot is its newest page, and Felan serves only the pages before it. Each one is a request that can
+  // take seconds, so voice reads one.
+  for (let page = 0; page < (stored ? 2 : 3); page++) {
     signal.throwIfAborted();
-    const reply = await client.request('session.history', { revision: snapshot.revision, branch: snapshot.branch, limit: MAX_EXCERPTS,
-      ...(cursor ? { cursor } : {}) }, { session: snapshot.session });
-    if (reply.outcome !== 'accepted' && reply.error.code === 'resync_required' && page !== 0) break;
-    const history = reply.outcome !== 'accepted' && reply.error.code === 'resync_required' ? snapshot.history : accepted(reply);
+    const reply = stored && page === 0 ? undefined : await client.request('session.history', {
+      revision: snapshot.revision, branch: snapshot.branch, limit: MAX_EXCERPTS, ...(cursor ? { cursor } : {}) }, { session: snapshot.session });
+    // An older stored page that cannot be read ends the history. The newest messages are already in hand.
+    if (reply && reply.outcome !== 'accepted' && (stored || reply.error.code === 'resync_required') && page !== 0) break;
+    const history = !reply || reply.outcome !== 'accepted' && reply.error.code === 'resync_required' ? snapshot.history : accepted(reply);
     signal.throwIfAborted();
     for (let i = history.entries.length - 1; i >= 0; i--) {
       const message = history.entries[i]!;
@@ -171,9 +181,9 @@ async function* historyMessages(client: VoiceSessionClient, snapshot: SessionSna
   }
 }
 
-async function readExcerpts(client: VoiceSessionClient, snapshot: SessionSnapshot, limit: number, signal: AbortSignal) {
+async function readExcerpts(client: VoiceSessionClient, snapshot: SessionSnapshot, stored: boolean, limit: number, signal: AbortSignal) {
   const excerpts: Array<{ role: 'user' | 'assistant'; text: string }> = [];
-  for await (const message of historyMessages(client, snapshot, signal)) {
+  for await (const message of historyMessages(client, snapshot, stored, signal)) {
     const text = excerpt(message.text, 400);
     if (text) excerpts.push({ role: message.role, text });
     if (excerpts.length >= limit) break;
@@ -181,10 +191,10 @@ async function readExcerpts(client: VoiceSessionClient, snapshot: SessionSnapsho
   return excerpts.reverse();
 }
 
-export async function readFocusContext(client: VoiceSessionClient, snapshot: SessionSnapshot, signal: AbortSignal): Promise<VoiceFocusContext> {
+export async function readFocusContext(client: VoiceSessionClient, snapshot: SessionSnapshot, stored: boolean, signal: AbortSignal): Promise<VoiceFocusContext> {
   const context = { ref: voiceSessionRef(snapshot.session), title: sessionTitle(snapshot.title) };
   let answer = '';
-  for await (const message of historyMessages(client, snapshot, signal)) {
+  for await (const message of historyMessages(client, snapshot, stored, signal)) {
     if (message.role === 'assistant') { answer ||= excerpt(message.text, 2400); continue; }
     const ask = excerpt(message.text, 1200);
     return { ...context, ...(ask ? { ask } : {}), ...(answer ? { answer } : {}) };
@@ -195,6 +205,7 @@ export async function readFocusContext(client: VoiceSessionClient, snapshot: Ses
 interface ToolContext {
   client: VoiceSessionClient;
   attachments: Attachments;
+  list: SessionList;
   cwd: string;
   fullFraming: Map<string, number>;
   questionReads: Map<string, string>;
@@ -202,7 +213,7 @@ interface ToolContext {
   transcript: readonly VoiceTranscriptLine[] | undefined;
   focus(): VoiceSessionRef | undefined;
   setFocus(ref: VoiceSessionRef): void;
-  runStarted(snapshot: SessionSnapshot, runId: string): void;
+  runStarted(snapshot: SessionSnapshot, runId: string, otherDevice?: boolean): void;
 }
 
 function requestFor(context: ToolContext, ref: VoiceSessionRef, text: string) {
@@ -214,18 +225,18 @@ function requestFor(context: ToolContext, ref: VoiceSessionRef, text: string) {
 export async function executeTool(context: ToolContext, call: VoiceToolCall, signal: AbortSignal) {
   const args = argumentsFor(call);
   signal.throwIfAborted();
-  const { client, attachments } = context;
+  const { client, attachments, list } = context;
   const explicitId = stringArg(args, 'session_id', LIMITS.idBytes);
   const explicit = explicitId === undefined ? undefined : voiceSessionRef(explicitId);
   switch (call.name) {
     case 'list_sessions': {
       const query = stringArg(args, 'query')?.trim().toLowerCase();
-      const entries = await listRecent(client, query ? 4 : 1, signal);
-      return entries.filter(entry => !query || [entry.session, entry.title, entry.cwd].some(value => value.toLowerCase().includes(query)))
+      const entries = await list.recent(query ? 4 : 1, signal);
+      return entries.filter(entry => !query || [entry.session, entry.title, entry.cwd, entry.device ?? ''].some(value => value.toLowerCase().includes(query)))
         .slice(0, 20).map(entry => {
           const live = attachments.read(voiceSessionRef(entry.session));
-          const { ref, title, state, detail } = summarize(entry, live && live.revision >= entry.revision ? live : undefined);
-          return { session_id: ref.session, title, state, detail: detail ?? '' };
+          const { ref, title, state, detail, device } = summarize(entry, live && live.revision >= entry.revision ? live : undefined);
+          return { session_id: ref.session, title, state, detail: detail ?? '', ...(device ? { device } : {}) };
         });
     }
     case 'focus_session':
@@ -236,7 +247,12 @@ export async function executeTool(context: ToolContext, call: VoiceToolCall, sig
       const title = stringArg(args, 'title', 400);
       let cwd = stringArg(args, 'cwd', LIMITS.pathBytes);
       const focused = context.focus();
-      if (!cwd) cwd = focused ? (await attachments.attach(focused)).cwd : context.cwd;
+      if (!cwd) {
+        // A session on another device has no path on this one. The list usually says so without the need to open the session.
+        const local = focused && !list.onOtherDevice(focused.session) ? focused : undefined;
+        const focusedCwd = local && (await attachments.attach(local)).cwd;
+        cwd = focusedCwd && !attachments.otherDevice(local) ? focusedCwd : context.cwd;
+      }
       try { cwd = parseSchema(AbsolutePathSchema, cwd); } catch { throw new ToolError('cwd must be an absolute working directory.'); }
       signal.throwIfAborted();
       const { sessionId } = accepted(await client.request('sessions.create', { cwd }));
@@ -270,18 +286,21 @@ export async function executeTool(context: ToolContext, call: VoiceToolCall, sig
   const snapshot = await attachments.attach(ref);
   signal.throwIfAborted();
   const target = { session };
+  const otherDevice = attachments.otherDevice(ref);
+  const writable = () => { if (otherDevice?.readOnly) throw new ToolError(READ_ONLY[otherDevice.readOnly]); };
   switch (call.name) {
     case 'read_session': {
       const limit = typeof args.limit === 'number' ? args.limit : 8;
-      return { session_id: ref.session, messages: await readExcerpts(client, snapshot, limit, signal) };
+      return { session_id: ref.session, messages: await readExcerpts(client, snapshot, otherDevice !== undefined, limit, signal) };
     }
     case 'send_message': {
+      writable();
       const delivery = args.delivery === 'follow_up' ? 'follow_up' : 'steer';
       const op = voiceState(snapshot.run) === 'idle' ? 'prompt' : delivery;
       const request = requestFor(context, ref, body!);
       const result = accepted(await client.request(op, { text: request.text }, target));
       if (request.full) context.fullFraming.set(key, context.now());
-      if ('runId' in result) context.runStarted(snapshot, result.runId);
+      if ('runId' in result) context.runStarted(snapshot, result.runId, otherDevice !== undefined);
       return { session_id: ref.session, delivery: op };
     }
     case 'read_question': case 'answer_question': {
@@ -294,17 +313,21 @@ export async function executeTool(context: ToolContext, call: VoiceToolCall, sig
         context.questionReads.set(key, question.id);
         return { session_id: ref.session, questions };
       }
+      writable();
       const read = context.questionReads.get(key);
       if (read !== undefined && read !== question.id) throw new ToolError('The waiting question changed. Call read_question again and ask the user to confirm the new choice.');
       accepted(await client.request('interaction.answer', { interactionId: question.id, answer: answerFor(question, questions, args.answers as QuestionAnswer[]) }, target));
       return { session_id: ref.session, answered: true };
     }
     case 'cancel_run': {
+      writable();
       if (voiceState(snapshot.run) === 'idle' || !snapshot.run.id) throw new ToolError('No active run in that session.');
       accepted(await client.request('cancel', { runId: snapshot.run.id }, target));
       return { session_id: ref.session, cancelled: true };
     }
     case 'switch_model': {
+      // Felan's stored copy has no model list to match a spoken name against.
+      if (otherDevice) throw new ToolError("The models of this session are not known here. Switch the model on the session's own device.");
       const { provider, id } = chooseModel(snapshot.catalog.models, model!);
       accepted(await client.request('set_model', { provider, id }, target));
       return { session_id: ref.session, model: `${provider}/${id}` };

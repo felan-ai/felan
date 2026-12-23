@@ -1,75 +1,22 @@
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { StoredWireError, type StoredWire, type StoredWireErrorCode, type StoredWireHandlers } from '@felan-ai/session-client';
-import {
-  LIMITS, ROW_SCHEMA_VERSION, type ClientCommandAccepted, type ClientCommandOutcomes, type ClientCommandRequest, type ClientOpenSession,
-  type ClientRowsAfter, type ClientRowsBefore, type ClientSessionArchive, type ClientStoredHost, type ClientStoredRow, type Interaction,
-  type Operation, type OperationResult, type RemoteCommand,
-} from '@felan-ai/session-protocol';
+import { StoredWireError, type StoredWire, type StoredWireErrorCode } from '@felan-ai/session-client';
+import { LIMITS, ROW_SCHEMA_VERSION, type ClientRowsBefore, type Interaction, type Operation } from '@felan-ai/session-protocol';
 import { FelanAccount } from '../src/client/account/index.js';
 import type { SessionClient } from '../src/client/client.js';
 import { describeBlocked } from '../src/client/diagnostics.js';
-import { StoredSessions } from '../src/client/stored-sessions.js';
+import { StoredSessions, type StoredSessionsOptions } from '../src/client/stored-sessions.js';
 import { runDaemonFelan } from '../src/client-application.js';
 import { submitTuiInput } from '../src/tui/commands.js';
 import { TuiSessionController } from '../src/tui/controller.js';
 import { TerminalInteractions } from '../src/tui/interactions.js';
 import { snapshot } from './client-fixtures.js';
+import { commands, FakeWire, host, message, opened, otherSession, requestId, session } from './stored-wire-fixture.js';
 
-const session = '00000000-0000-4000-8000-0000000000ab';
-const otherSession = '00000000-0000-4000-8000-0000000000cd';
-const requestId = '0199e6a4-8c1a-7c3e-9b1d-000000000001';
-type Command = Exclude<RemoteCommand, { op: 'sessions.create' }>;
-const commands = [
-  { op: 'prompt', params: { text: 'Prompt' }, result: { runId: 'run' } },
-  { op: 'steer', params: { text: 'Steer' }, result: { itemId: 'steering' } },
-  { op: 'follow_up', params: { text: 'Follow up' }, result: { status: 'handled' } },
-  { op: 'command.invoke', params: { name: 'command', arguments: 'argument', delivery: 'steer' }, result: { status: 'started', runId: 'run' } },
-  { op: 'cancel', params: { runId: 'run' }, result: {} },
-  { op: 'interaction.answer', params: { interactionId: 'question', answer: { kind: 'confirm', confirmed: true } }, result: {} },
-  { op: 'set_model', params: { provider: 'provider', id: 'model' }, result: {} },
-  { op: 'set_thinking', params: { thinking: 'low' }, result: {} },
-  { op: 'compact', params: { method: 'summary', instructions: 'Keep decisions' }, result: { runId: 'compaction' } },
-] satisfies { [O in Command['op']]: Pick<Extract<Command, { op: O }>, 'op' | 'params'> & { result: OperationResult<O> } }[Command['op']][];
-
-const host: ClientStoredHost = { id: otherSession, teamId: otherSession, name: 'Other device', kind: 'workstation', status: 'online',
-  capabilities: { operations: ['sessions.create', ...commands.map(({ op }) => op)], interactionKinds: [] } };
-const message = (seq: number): ClientStoredRow => ({ schemaVersion: ROW_SCHEMA_VERSION, session, seq, rev: 1, occurredAt: seq,
-  change: { type: 'message.completed', message: { id: `m-${seq}`, entryId: `e-${seq}`, role: 'assistant', timestamp: seq, content: [{ type: 'text', text: `row ${seq}` }] } } });
-const opened = (id = session): ClientOpenSession => ({ host, session: { session: id, title: 'Stored title', lastSeq: 4, directory: 'project',
-  updatedAt: 4, shared: true, runState: 'idle', state: 'open' },
-  page: { rows: [message(3), { ...message(4), schemaVersion: ROW_SCHEMA_VERSION + 1 }], more: true } });
-
-class FakeWire implements StoredWire {
-  readonly channels = new Map<string, StoredWireHandlers>();
-  readonly pending = new Map<string, RemoteCommand['op']>();
-  open = vi.fn(async (id: string, _options: { limit: number; signal?: AbortSignal }): Promise<ClientOpenSession> => opened(id));
-  rowsAfter = vi.fn(async (id: string, _after: number): Promise<ClientRowsAfter> => ({ ...opened(id), rows: [], more: false }));
-  rowsBefore = vi.fn(async (_id: string, _before: number, _options: { limit: number; signal?: AbortSignal }): Promise<ClientRowsBefore> =>
-    ({ rows: [message(2)], more: false, archived: true }));
-  archive = vi.fn(async (_id: string, _before: number): Promise<ClientSessionArchive> => ({ rows: [message(1)], more: false }));
-  send = vi.fn(async ({ id, command }: ClientCommandRequest): Promise<ClientCommandAccepted> => {
-    this.pending.set(id, command.op);
-    if ('session' in command) this.channels.get(command.session)?.outcome({ id, state: 'completed' });
-    return { id, state: 'pending', expiresAt: 1 };
-  });
-  outcomes = vi.fn(async (ids: readonly string[]): Promise<ClientCommandOutcomes> => ({ commands: ids.flatMap(id => {
-    const command = commands.find(({ op }) => op === this.pending.get(id));
-    return command ? [{ id, op: command.op, state: 'completed', outcome: { v: 1, re: id, outcome: 'accepted', result: command.result } }] : [];
-  }) }));
-  watch = vi.fn();
-  close = vi.fn((id: string) => { this.channels.delete(id); });
-  subscribe = vi.fn((id: string, handlers: StoredWireHandlers) => {
-    this.channels.set(id, handlers);
-    handlers.status('joined');
-    return { close: () => this.close(id), setWatching: (watching: boolean) => this.watch(id, watching) };
-  });
-}
-
-function fixture() {
+function fixture(options?: StoredSessionsOptions) {
   const wire = new FakeWire();
   const supply = vi.fn(async () => wire as StoredWire);
-  const sessions = new StoredSessions(supply);
+  const sessions = new StoredSessions(supply, options);
   fixtures.push(sessions);
   return { wire, supply, sessions };
 }
@@ -133,6 +80,63 @@ describe('StoredSessions', () => {
     expect(wire.close).toHaveBeenCalledExactlyOnceWith(session);
     expect(vi.getTimerCount()).toBe(0);
     await expect(sessions.attach(session)).resolves.toMatchObject({ outcome: 'accepted' });
+  });
+
+  it('reads again on its timer without announcing presence for a client that shows no live text', async () => {
+    const { wire, sessions } = fixture({ presence: false });
+    await expect(sessions.attach(session)).resolves.toMatchObject({ outcome: 'accepted' });
+    await vi.advanceTimersByTimeAsync(0);
+    wire.rowsAfter.mockClear();
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(wire.rowsAfter).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(wire.rowsAfter).toHaveBeenCalledOnce();
+    wire.channels.get(session)!.events({ seq: 5, rows: [message(5)] });
+    expect(sessions.readAttachment(session)?.state.snapshot?.revision).toBe(5);
+    expect(wire.watch).not.toHaveBeenCalled();
+    await sessions.detach(session);
+    expect(wire.close).toHaveBeenCalledExactlyOnceWith(session);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('fails an open that takes longer than the client can wait and leaves no attachment or timer behind', async () => {
+    const { wire, sessions } = fixture({ timeouts: { openMs: 1_000, requestMs: 2_000 } });
+    wire.open.mockReturnValueOnce(new Promise(() => {}));
+    const opening = sessions.attach(session);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(sessions.readAttachment(session)?.state.status).toBe('awaiting_snapshot');
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(opening).resolves.toMatchObject({ outcome: 'rejected', error: { code: 'unavailable', retryable: true } });
+    expect(sessions.readAttachment(session)).toBeUndefined();
+    expect(wire.close).toHaveBeenCalledExactlyOnceWith(session);
+    expect(vi.getTimerCount()).toBe(0);
+    await expect(sessions.attach(session)).resolves.toMatchObject({ outcome: 'accepted' });
+    await sessions.detach(session);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('reports a command as not confirmed and a history page as unavailable when either takes longer than the client can wait', async () => {
+    const { wire, sessions } = fixture({ timeouts: { openMs: 1_000, requestMs: 2_000 } });
+    await sessions.attach(session);
+    wire.send.mockImplementationOnce(async ({ id }) => ({ id, state: 'pending', expiresAt: 1 }));
+    const sent = sessions.request('prompt', { text: 'Prompt' }, { session, id: requestId });
+    await vi.advanceTimersByTimeAsync(1_999);
+    let settled = false;
+    void sent.then(() => { settled = true; });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(sent).resolves.toEqual({ v: 1, re: requestId, outcome: 'indeterminate', error: {
+      code: 'indeterminate', message: 'The device that runs this session has not confirmed the request yet.', retryable: false } });
+    expect(wire.send).toHaveBeenCalledOnce();
+
+    const head = sessions.readAttachment(session)!.state.snapshot!.history;
+    wire.rowsBefore.mockReturnValueOnce(new Promise(() => {}));
+    const page = sessions.request('session.history', { branch: head.branch, revision: head.revision, cursor: head.cursor! }, { session });
+    await vi.advanceTimersByTimeAsync(2_000);
+    await expect(page).resolves.toMatchObject({ outcome: 'rejected', error: { code: 'unavailable', retryable: true } });
+
+    await expect(sessions.request('cancel', { runId: 'run' }, { session, id: requestId.replace(/1$/u, '2') })).resolves.toMatchObject({ outcome: 'accepted' });
   });
 
   it('retains a blocked view, retries it, and keeps history available when the host goes offline', async () => {

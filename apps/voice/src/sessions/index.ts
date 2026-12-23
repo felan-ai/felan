@@ -1,6 +1,6 @@
 import type { OperationParams } from '@felan-ai/session-protocol';
 import { sameVoiceSession, type VoiceAnnouncement, type VoiceProgress, type VoiceSessionRef, type VoiceSessions, type VoiceSession } from '../contracts.js';
-import { Attachments, ToolError, type VoiceSessionClient } from './client.js';
+import { Attachments, SessionList, ToolError, type VoiceSessionClient } from './client.js';
 import { executeTool, readFocusContext, tools } from './tools.js';
 import { SessionWatcher } from './watcher.js';
 
@@ -19,7 +19,8 @@ const POLL_INTERVAL = 2_500;
 export function createVoiceSessions(options: VoiceSessionsOptions): VoiceSessions {
   const { client, cwd, now = Date.now } = options;
   const attachments = new Attachments(client);
-  const watcher = new SessionWatcher(client, attachments);
+  const list = new SessionList(client, now);
+  const watcher = new SessionWatcher(list, attachments);
   const fullFraming = new Map<string, number>();
   const questionReads = new Map<string, string>();
   let focus = options.focus;
@@ -84,7 +85,7 @@ export function createVoiceSessions(options: VoiceSessionsOptions): VoiceSession
           if (!focus) return undefined;
           const snapshot = await attachments.attach(focus);
           signal.throwIfAborted();
-          return await readFocusContext(client, snapshot, signal);
+          return await readFocusContext(client, snapshot, attachments.otherDevice(focus) !== undefined, signal);
         } finally {
           for (const ref of attachments.refs()) if (!lifetime || !watcher.keep(ref)) await attachments.detach(ref);
         }
@@ -99,8 +100,8 @@ export function createVoiceSessions(options: VoiceSessionsOptions): VoiceSession
     execute(call, signal, transcript) {
       return serialize(async () => {
         try {
-          const result = await executeTool({ client, cwd, attachments, fullFraming, questionReads, now, transcript, focus: () => focus, setFocus,
-            runStarted: (snapshot, runId) => { if (lifetime) watcher.runStarted(snapshot, runId); } }, call, signal);
+          const result = await executeTool({ client, cwd, attachments, list, fullFraming, questionReads, now, transcript, focus: () => focus, setFocus,
+            runStarted: (snapshot, runId, otherDevice) => { if (lifetime) watcher.runStarted(snapshot, runId, otherDevice); } }, call, signal);
           return JSON.stringify(result);
         } catch (error) {
           return JSON.stringify(error instanceof ToolError ? { error: error.message, ...error.data }

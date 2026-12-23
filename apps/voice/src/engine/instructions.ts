@@ -96,9 +96,9 @@ export function routerInstructions(focus: VoiceSessionRef | undefined, sessions:
 }
 
 function sessionSnapshot(sessions: readonly VoiceSession[], ids: boolean) {
-  return sessions.slice(0, 12).map(({ ref, title, state, detail }) => ({
+  return sessions.slice(0, 12).map(({ ref, title, state, detail, device }) => ({
     ...(ids ? { session: ref.session.slice(0, 256) } : {}),
-    title: title.slice(0, 90), state, ...(detail ? { detail: detail.slice(0, 120) } : {}),
+    title: title.slice(0, 90), state, ...(detail ? { detail: detail.slice(0, 120) } : {}), ...(device ? { device: device.slice(0, 60) } : {}),
   }));
 }
 

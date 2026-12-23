@@ -5,15 +5,16 @@ import type { FelanAccount } from '../client/account/index.js';
 import { describeBlocked } from '../client/diagnostics.js';
 import { joinOlderHistory } from '../client/history-join.js';
 import { formatHostBlocked } from '../client/daemon-blocked.js';
+import { sharedHostId } from '../client/other-devices.js';
 import { RoutedSessions } from '../client/routed-sessions.js';
 import { OWN_DEVICE, type Sessions } from '../client/sessions.js';
+import type { StoredSource } from '../client/stored-source.js';
 import type { SessionListing, SessionRow } from './session-navigator.js';
 import { StoredHistory } from './stored-history.js';
 
 type Connection = Sessions & Pick<SessionClient, 'status' | 'connectionError' | 'reconnection' | 'incompatibleActiveWork' | 'buildMismatch' | 'identity' | 'capabilities' | 'connect' | 'getInteractions' | 'close'>;
 type SessionSummary = OperationResult<'sessions.list'>['entries'][number];
 type SessionAccount = Pick<FelanAccount, 'current' | 'sessionPages'>;
-interface StoredSource { sessions: Sessions; reset(): Promise<void>; close(): Promise<void> }
 type SessionSelection = { session: string; host?: string };
 const PICKER_FIRST_PAGE = 20;
 const RETAINED_PROMPT_ECHOES = 32;
@@ -251,7 +252,7 @@ export class TuiSessionController {
     try {
       const signIn = await account.current();
       if (!signIn || this.closed) return;
-      const hostId = await this.localRemoteHostId();
+      const hostId = await sharedHostId(this.client);
       if (this.closed) return;
       for await (const page of account.sessionPages()) {
         if (this.closed) return;
@@ -263,14 +264,6 @@ export class TuiSessionController {
         });
       }
     } catch { throw new RemoteSessionListingError(); }
-  }
-
-  private async localRemoteHostId(): Promise<string | undefined> {
-    if (this.client.status !== 'ready' || !this.client.capabilities?.operations.includes('remote.status')) return;
-    try {
-      const response = await this.client.request('remote.status', {});
-      if (response.outcome === 'accepted') return response.result.host?.id.toLowerCase();
-    } catch { return undefined; }
   }
 
   /** Root sessions, newest first, one page at a time. */
