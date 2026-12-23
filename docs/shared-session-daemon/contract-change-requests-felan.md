@@ -576,15 +576,14 @@ live-text contract's 32 KiB chunk maximum and four-sends-per-second limit. This
 does not change `TextStreamEvent`, its broadcast-only nature or stored-completion
 behavior.
 
-**Platform decision:** Accept — “Accept with conditions”; presence gating and replay remain optional daemon work after platform policies are in place.
+**Platform decision:** Accept — “Accept with conditions”; the platform policies are in place.
 
-**Current implementation:** Optional, **not implemented**. The connector has no
-viewer-presence signal and no late-viewer stream-prefix replay; it only applies
-the existing 32 KiB chunk and four-sends-per-second-per-stream limits. Any future
-presence/replay implementation must obey all accepted conditions:
+**Current implementation:** Implemented in `apps/daemon/src/remote/realtime.ts`.
+The connector sends live text only while a viewer is present and repeats the
+text of open messages for each new viewer. The accepted conditions:
 
-- Only the session owner's browser tracks presence on `session:<id>`, with a
-  random per-page key, empty payload and only while the page is visible.
+- Only a viewer who may read the session tracks presence on `session:<id>`, with
+  a random key, empty payload and only while they are looking at it.
 - The owning host only receives presence. Neither browser nor host uses
   presence on `host:<id>`.
 - The host may omit live text when nobody is present. On viewer join, replay

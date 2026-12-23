@@ -285,9 +285,13 @@ describe.skipIf(!probe.environment)(`shared Supabase connector contract${probe.r
       expect(parseRealtimeNotification(received.find(message => message.event === 'events'))).toEqual({ event: 'events', payload: { seq: 1 } });
       const text = (stream: string, text: string): TextStreamEvent => ({ v: 1, session: value.session,
         stream: { id: stream, message: 'message', kind: 'assistant', offset: 0 }, text });
-      // RemoteRealtime joins lazily; its display-only warm-up chunk may be dropped before SUBSCRIBED.
-      connection.platform.realtime.sendText(text('warmup', 'warmup'));
+      // Nobody has announced themselves yet, so the host joins the session's channel and keeps the text.
+      connection.platform.realtime.sendText(text('early', 'Written before anyone watched.'));
       await waitFor(() => connection.raw.getChannels().some(channel => channel.topic === `realtime:session:${value.session}` && channel.state === 'joined'), 'host text send authorization');
+      expect(received.some(message => message.event === 'text')).toBe(false);
+      expect(await channel.track({})).toBe('ok');
+      await waitFor(() => received.some(message => message.event === 'text'), 'the text so far');
+      expect(received.find(message => message.event === 'text')!.payload).toEqual(text('early', 'Written before anyone watched.'));
       const content = '🦊'.repeat(9_000);
       connection.platform.realtime.sendText(parseSchema(TextStreamEventSchema, text('contract-text', content)));
       const chunks = () => received.filter(message => message.event === 'text').map(message => parseSchema(TextStreamEventSchema, message.payload)).filter(message => message.stream.id === 'contract-text');
@@ -295,6 +299,16 @@ describe.skipIf(!probe.environment)(`shared Supabase connector contract${probe.r
       expect(chunks().map(chunk => chunk.text).join('')).toBe(content);
       expect(chunks().map(chunk => chunk.stream.offset)).toEqual([0, 8_192]);
       for (const chunk of chunks()) expect(Buffer.byteLength(chunk.text)).toBeLessThanOrEqual(PUBLICATION_LIMITS.textChunkBytes);
+      const late: TextStreamEvent[] = [];
+      const lateViewer = (await fixtures.viewer(owner.userId)).channel(`session:${value.session}`, { config: { private: true } });
+      lateViewer.on('broadcast', { event: 'text' }, message => { late.push(parseSchema(TextStreamEventSchema, message.payload)); });
+      lateViewer.subscribe();
+      await waitFor(() => lateViewer.state === 'joined', 'late viewer join');
+      expect(await lateViewer.track({})).toBe('ok');
+      const repeated = () => late.filter(event => event.stream.id === 'contract-text').map(event => event.text).join('');
+      await waitFor(() => repeated().length >= content.length, 'repeated text for the late viewer');
+      expect(repeated()).toBe(content);
+      await lateViewer.unsubscribe();
       expect(await connection.platform.claim()).toMatchObject([{ id }]);
       const outcome = parseRemoteCommandOutcome({ v: 1, re: id, outcome: 'accepted', result: {} });
       await connection.platform.complete(id, outcome);

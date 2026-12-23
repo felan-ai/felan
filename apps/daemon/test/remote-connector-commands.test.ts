@@ -59,7 +59,7 @@ async function fixture(overrides: Partial<RemoteConnectorOptions> = {}, recovery
     claim: vi.fn(async () => rows),
     complete: vi.fn(async (id: string, _outcome: RemoteCommandOutcome) => { rows = rows.filter(row => row.id !== id); }),
     close: vi.fn(async () => {}),
-    realtime: { subscribeCommands: vi.fn((_host: string, listener: () => void) => { notify = listener; return () => { notify = () => {}; }; }), sendText: vi.fn() },
+    realtime: { subscribeCommands: vi.fn((_host: string, listener: () => void) => { notify = listener; return () => { notify = () => {}; }; }), sendText: vi.fn(), completeText: vi.fn(), discardText: vi.fn() },
   } satisfies ConnectorPlatform;
   const server = { submitRemote: vi.fn<RemoteConnectorOptions['server']['submitRemote']>(async request => ({ v: 1, re: request.id, outcome: 'accepted', result: {} } as Response)), hasRemoteRequest: vi.fn(() => true) };
   const secrets = { read: vi.fn(async () => pat), write: vi.fn(async (_ns: string, _key: string, _pat: string) => {}), remove: vi.fn(async () => {}) };

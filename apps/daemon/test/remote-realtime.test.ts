@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PUBLICATION_LIMITS, parseSchema, TextStreamEventSchema, type TextStreamEvent } from '@felan-ai/session-protocol';
+import { PUBLICATION_LIMITS, classifyTextDelta, codePointLength, parseSchema, TextStreamEventSchema, type TextStreamEvent } from '@felan-ai/session-protocol';
 import { RemoteRealtime, type BroadcastChannel, type RealtimeClientPort, type RemoteRealtimeOptions } from '../src/remote/realtime.js';
 import type { RemoteClock } from '../src/remote/backoff.js';
 
@@ -12,14 +12,20 @@ class Channel implements BroadcastChannel {
   status: ((status: string) => void) | undefined;
   broadcast: ((message: { payload?: unknown }) => void) | undefined;
   sent: { at: number; event: string; payload: TextStreamEvent }[] = [];
-  constructor(readonly topic: string, readonly order: string[], readonly subscribeDelay = 0) {}
-  on(_type: 'broadcast', filter: { event: string }, callback: (message: { payload?: unknown }) => void): this {
-    expect(filter.event).toBe('command'); this.broadcast = callback; return this;
+  private sync: (() => void) | undefined;
+  constructor(readonly topic: string, readonly order: string[], readonly subscribeDelay: number, private viewers: string[]) {}
+  on(type: 'broadcast' | 'presence', filter: { event: string }, callback: (message: { payload?: unknown }) => void): this {
+    if (type === 'presence') { expect(this.topic).toMatch(/^session:/u); expect(filter.event).toBe('sync'); this.sync = () => callback({}); }
+    else { expect(filter.event).toBe('command'); this.broadcast = callback; }
+    return this;
   }
+  presenceState() { return Object.fromEntries(this.viewers.map(viewer => [`key-${viewer}`, [{ presence_ref: viewer }]])); }
+  watch(...viewers: string[]): void { this.viewers = viewers; this.sync?.(); }
   subscribe(callback: (status: string) => void): this {
     this.order.push(`join:${this.topic}`); this.status = callback;
-    if (this.subscribeDelay) setTimeout(() => callback('SUBSCRIBED'), this.subscribeDelay);
-    else callback('SUBSCRIBED');
+    const joined = () => { callback('SUBSCRIBED'); if (this.viewers.length) this.sync?.(); };
+    if (this.subscribeDelay) setTimeout(joined, this.subscribeDelay);
+    else joined();
     return this;
   }
   async send(message: { type: 'broadcast'; event: string; payload: unknown }): Promise<string> {
@@ -28,14 +34,14 @@ class Channel implements BroadcastChannel {
   unsubscribe = vi.fn(async () => { this.status?.('CLOSED'); return 'ok'; });
 }
 const managers: RemoteRealtime[] = [];
-function setup(options: Partial<RemoteRealtimeOptions> = {}, subscribeDelay = 0) {
+function setup(options: Partial<RemoteRealtimeOptions> = {}, subscribeDelay = 0, viewers = ['viewer']) {
   const order: string[] = [];
   const channels: Channel[] = [];
   const client: RealtimeClientPort = {
     realtime: { setAuth: vi.fn(async () => { order.push('auth'); }) },
     channel: vi.fn((topic, config) => {
       expect(config).toEqual({ config: { private: true } });
-      const channel = new Channel(topic, order, subscribeDelay); channels.push(channel); return channel;
+      const channel = new Channel(topic, order, subscribeDelay, viewers); channels.push(channel); return channel;
     }),
   };
   const manager = new RemoteRealtime(client, { clock, random: () => 1, authorize: async () => { await client.realtime.setAuth('cached'); }, ...options });
@@ -170,7 +176,7 @@ describe('RemoteRealtime', () => {
   it('chunks UTF-8 safely at 32 KiB with code-point offsets', async () => {
     const f = setup(); const text = '😀'.repeat(20_000);
     f.manager.sendText(delta(text, 7));
-    await vi.advanceTimersByTimeAsync(750);
+    await vi.advanceTimersByTimeAsync(1_000);
     const chunks = f.sent().map(message => message.payload);
     expect(chunks).toHaveLength(3);
     expect(chunks.map(chunk => chunk.text).join('')).toBe(text);
@@ -181,17 +187,17 @@ describe('RemoteRealtime', () => {
     }
   });
 
-  it('limits large buffered chunks to one send per 250ms per stream', async () => {
+  it('limits a session to 64 KiB of text per second across its streams', async () => {
     const f = setup();
     f.manager.sendText(delta('a'.repeat(100_000)));
     f.manager.sendText(delta('b', 0, 'other-stream'));
-    await vi.advanceTimersByTimeAsync(1_000);
-    const stream = f.sent().filter(message => message.payload.stream.id === 'stream');
-    expect(stream.map(message => message.at)).toEqual([0, 250, 500, 750]);
-    expect(f.sent().filter(message => message.payload.stream.id === 'other-stream')).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1_500);
+    const sentAt = (stream: string) => f.sent().filter(message => message.payload.stream.id === stream).map(message => message.at);
+    expect(sentAt('stream')).toEqual([0, 500, 1_000, 1_500]);
+    expect(sentAt('other-stream')).toEqual([500]);
   });
 
-  it('buffers the opening text until a delayed subscription, then drains in order at four messages per second', async () => {
+  it('buffers the opening text until a delayed subscription, then drains in order at 64 KiB per second', async () => {
     const f = setup({}, 1_000);
     const text = '🦊'.repeat(20_000);
     f.manager.sendText(delta(text));
@@ -201,9 +207,9 @@ describe('RemoteRealtime', () => {
     expect(f.sent()).toEqual([]);
     await vi.advanceTimersByTimeAsync(1);
     expect(f.sent().map(message => message.at)).toEqual([1_000]);
-    await vi.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(1_000);
     const sent = f.sent();
-    expect(sent.map(message => message.at)).toEqual([1_000, 1_250, 1_500]);
+    expect(sent.map(message => message.at)).toEqual([1_000, 1_500, 2_000]);
     expect(sent.map(message => message.payload.text).join('')).toBe(`${text}tail`);
     expect(sent.map(message => message.payload.stream.offset)).toEqual([0, 8_192, 16_384]);
   });
@@ -223,14 +229,14 @@ describe('RemoteRealtime', () => {
     finish('ok');
     await vi.advanceTimersByTimeAsync(0);
     expect(f.sent().map(message => message.at)).toEqual([100, 600]);
-    await vi.advanceTimersByTimeAsync(249);
+    await vi.advanceTimersByTimeAsync(499);
     expect(f.sent()).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(1);
-    expect(f.sent().map(message => message.at)).toEqual([100, 600, 850]);
+    expect(f.sent().map(message => message.at)).toEqual([100, 600, 1_100]);
     expect(f.sent().map(message => message.payload.text).join('')).toBe(`${'a'.repeat(70_000)}tail`);
   });
 
-  it('holds a scheduled send while disconnected and sends immediately on rejoin', async () => {
+  it('holds a scheduled send while disconnected and repeats the text from its start on rejoin', async () => {
     const f = setup();
     f.manager.sendText(delta('first'));
     await vi.advanceTimersByTimeAsync(100);
@@ -240,7 +246,8 @@ describe('RemoteRealtime', () => {
     expect(f.sent().map(message => message.at)).toEqual([0]);
     await vi.advanceTimersByTimeAsync(1);
     expect(f.sent().map(message => message.at)).toEqual([0, 1_100]);
-    expect(f.sent().map(message => message.payload.text)).toEqual(['first', ' second']);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(f.sent().map(message => message.payload)).toEqual([delta('first'), delta('first'), delta(' second', 5)]);
   });
 
   it('retains text while a session channel rejoins and after idle retirement', async () => {
@@ -250,11 +257,13 @@ describe('RemoteRealtime', () => {
     f.channels[0]!.status?.('CLOSED');
     f.manager.sendText(delta(' second', 5));
     await vi.advanceTimersByTimeAsync(2_250);
-    expect(f.sent().map(message => message.payload.text)).toEqual(['first', ' second']);
+    expect(f.sent().map(message => message.payload.text)).toEqual(['first', 'first', ' second']);
+    f.manager.completeText(id, 'message');
     await vi.advanceTimersByTimeAsync(4_000);
+    expect(f.channels.at(-1)!.unsubscribe).toHaveBeenCalledOnce();
     f.manager.sendText(delta('after idle', 0, 'next-stream'));
     await vi.advanceTimersByTimeAsync(1_250);
-    expect(f.sent().map(message => message.payload.text)).toEqual(['first', ' second', 'after idle']);
+    expect(f.sent().map(message => message.payload.text)).toEqual(['first', 'first', ' second', 'after idle']);
   });
 
   it('drops an entire gapped stream instead of relabeling offsets', async () => {
@@ -335,12 +344,15 @@ describe('RemoteRealtime', () => {
     expect(f.sent().map(message => message.payload.text)).toEqual(['new!?', 'reused']);
   });
 
-  it('joins sessions lazily and leaves after idle', async () => {
+  it('joins sessions lazily, stays while a message is open and leaves after idle', async () => {
     const f = setup({ idleMs: 1_000 });
     expect(f.channels).toEqual([]);
     f.manager.sendText(delta('hi'));
     await vi.advanceTimersByTimeAsync(250);
     expect(f.channels.map(channel => channel.topic)).toEqual([`session:${id}`]);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(f.channels[0]!.unsubscribe).not.toHaveBeenCalled();
+    f.manager.completeText(id, 'message');
     await vi.advanceTimersByTimeAsync(1_000);
     expect(f.channels[0]!.unsubscribe).toHaveBeenCalledOnce();
   });
@@ -369,5 +381,130 @@ describe('RemoteRealtime', () => {
     await f.manager.close(); resolve();
     await vi.advanceTimersByTimeAsync(0);
     expect(f.channels).toEqual([]);
+  });
+});
+
+describe('viewers', () => {
+  /** What a client that joined after `from` messages shows, and how often it had to start over. */
+  function view(messages: { payload: TextStreamEvent }[], from = 0) {
+    let shown: { id: string; message: string; kind: string; text: string; offset: number } | undefined;
+    let gaps = 0;
+    for (const { payload } of messages.slice(from)) {
+      const result = classifyTextDelta(shown, payload);
+      if (result === 'duplicate') continue;
+      if (result === 'gap') { gaps++; shown = undefined; continue; }
+      const { offset, ...stream } = payload.stream;
+      shown = { ...stream, text: (result === 'append' ? shown!.text : '') + payload.text, offset: offset + codePointLength(payload.text) };
+    }
+    return { text: shown?.text, gaps };
+  }
+
+  it('sends nothing while nobody watches, then gives the first viewer the text so far', async () => {
+    const f = setup({}, 0, []);
+    f.manager.sendText(delta('one '));
+    await vi.advanceTimersByTimeAsync(5_000);
+    f.manager.sendText(delta('two ', 4));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(f.sent()).toEqual([]);
+    f.channels[0]!.watch('a');
+    f.manager.sendText(delta('three', 8));
+    await vi.advanceTimersByTimeAsync(250);
+    expect(f.sent().map(message => [message.at, message.payload.text])).toEqual([[10_000, 'one two '], [10_250, 'three']]);
+  });
+
+  it('repeats the text for a viewer who joins later without disturbing the one already watching', async () => {
+    const f = setup({}, 0, ['a']); let offset = 0; let text = '';
+    const write = (part: string) => { f.manager.sendText(delta(part, offset)); offset += codePointLength(part); text += part; };
+    for (let index = 0; index < 5; index++) { write(`🦊 part ${index}. `); await vi.advanceTimersByTimeAsync(300); }
+    write('Sent at once. '); write('Still buffered. ');
+    const joinedAt = f.sent().length;
+    f.channels[0]!.watch('a', 'b');
+    for (let index = 5; index < 8; index++) { write(`🦊 part ${index}. `); await vi.advanceTimersByTimeAsync(300); }
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(view(f.sent())).toEqual({ text, gaps: 0 });
+    expect(view(f.sent(), joinedAt)).toEqual({ text, gaps: 0 });
+  });
+
+  it('starts over for a third viewer during a long repeat, within the session limit', async () => {
+    const f = setup({}, 0, ['a']); const text = 'é'.repeat(60_000);
+    f.manager.sendText(delta(text));
+    await vi.advanceTimersByTimeAsync(3_000);
+    f.channels[0]!.watch('a', 'b');
+    await vi.advanceTimersByTimeAsync(700);
+    const joinedAt = f.sent().length;
+    f.channels[0]!.watch('a', 'b', 'c');
+    f.manager.sendText(delta(' end', 60_000));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(view(f.sent())).toEqual({ text: `${text} end`, gaps: 0 });
+    expect(view(f.sent(), joinedAt)).toEqual({ text: `${text} end`, gaps: 0 });
+    for (const { at } of f.sent()) {
+      const second = f.sent().filter(message => message.at >= at && message.at < at + 1_000);
+      expect(second.reduce((sum, message) => sum + Buffer.byteLength(message.payload.text), 0)).toBeLessThanOrEqual(64 * 1024);
+    }
+  });
+
+  it('stops when the last viewer leaves and catches the next one up', async () => {
+    const f = setup({}, 0, ['a']);
+    f.manager.sendText(delta('one '));
+    await vi.advanceTimersByTimeAsync(250);
+    f.channels[0]!.watch();
+    f.manager.sendText(delta('two ', 4));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(f.sent().map(message => message.payload.text)).toEqual(['one ']);
+    f.channels[0]!.watch('a-again');
+    await vi.advanceTimersByTimeAsync(250);
+    expect(view(f.sent())).toEqual({ text: 'one two ', gaps: 0 });
+    expect(view(f.sent(), 1)).toEqual({ text: 'one two ', gaps: 0 });
+  });
+
+  it('sends the short tail of a completed message once and never repeats that message', async () => {
+    const f = setup({}, 0, ['a']);
+    f.manager.sendText(delta('one '));
+    await vi.advanceTimersByTimeAsync(0);
+    f.manager.sendText(delta('two', 4));
+    f.manager.sendText({ ...delta('other'), stream: { ...delta('other').stream, id: 'next', message: 'next' } });
+    f.manager.completeText(id, 'message');
+    f.channels[0]!.watch('a', 'b');
+    await vi.advanceTimersByTimeAsync(5_000);
+    f.channels[0]!.watch('a', 'b', 'c');
+    await vi.advanceTimersByTimeAsync(5_000);
+    const texts = (stream: string) => f.sent().filter(message => message.payload.stream.id === stream).map(message => message.payload.text);
+    expect(texts('stream')).toEqual(['one ', 'two']);
+    expect(texts('next')).toEqual(['other', 'other', 'other']);
+  });
+
+  it('drops a completed message that nobody saw, and a long rest that the stored message replaces', async () => {
+    const f = setup({}, 0, []);
+    f.manager.sendText(delta('unseen'));
+    await vi.advanceTimersByTimeAsync(0);
+    f.manager.completeText(id, 'message');
+    f.channels[0]!.watch('a');
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(f.sent()).toEqual([]);
+    f.manager.sendText(delta('x'.repeat(100_000), 0, 'long'));
+    await vi.advanceTimersByTimeAsync(0);
+    f.manager.completeText(id, 'message');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(f.sent().filter(message => message.payload.stream.id === 'long')).toHaveLength(1);
+  });
+
+  it('never sends discarded text to a later viewer', async () => {
+    const f = setup({}, 0, []);
+    f.manager.sendText(delta('private'));
+    await vi.advanceTimersByTimeAsync(0);
+    f.manager.discardText(id);
+    f.channels[0]!.watch('a');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(f.sent()).toEqual([]);
+  });
+
+  it('forgets an abandoned message and leaves its channel', async () => {
+    const f = setup({ idleMs: 1_000, streamIdleMs: 10_000 }, 0, []);
+    f.manager.sendText(delta('abandoned'));
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(f.channels[0]!.unsubscribe).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(f.channels[0]!.unsubscribe).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

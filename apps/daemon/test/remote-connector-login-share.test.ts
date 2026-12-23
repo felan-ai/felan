@@ -49,7 +49,7 @@ async function fixture(options: { credential?: string; revoked?: boolean; remote
     register: vi.fn(async () => {}), heartbeat: vi.fn(async () => {}),
     publish: vi.fn(async (_session: PublishedSession, events: PublishedEvent[]) => events.at(-1)?.seq ?? 0),
     publishTasks: vi.fn(async () => {}), claim: vi.fn(async () => []), complete: vi.fn(async () => {}), close: vi.fn(async () => {}),
-    realtime: { subscribeCommands: vi.fn(() => () => {}), sendText: vi.fn() },
+    realtime: { subscribeCommands: vi.fn(() => () => {}), sendText: vi.fn(), completeText: vi.fn(), discardText: vi.fn() },
   } satisfies ConnectorPlatform;
   const connectorOptions: RemoteConnectorOptions = { database: f.store.database, registry: f.registry, owner: f.owner, secretStorage: secrets,
     server: { submitRemote: vi.fn(), hasRemoteRequest: () => false }, clock, requestTimeoutMs: 1_000, shutdownTimeoutMs: 10,

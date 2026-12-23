@@ -36,7 +36,7 @@ const BACKFILL_SLICE_SESSIONS = 8;
 interface BackfillQueue { sessions: Set<string>; timer?: TimerHandle }
 export type ConnectorTokenSource = HostTokenProvider & Pick<HostTokenSource, 'stop' | 'invalidate'>;
 export type ConnectorPlatform = Pick<PlatformClient, 'register' | 'heartbeat' | 'publish' | 'publishTasks' | 'claim' | 'complete' | 'close'> & {
-  realtime: Pick<PlatformClient['realtime'], 'subscribeCommands' | 'sendText'>;
+  realtime: Pick<PlatformClient['realtime'], 'subscribeCommands' | 'sendText' | 'completeText' | 'discardText'>;
 };
 export interface RemoteConnectorOptions {
   database: RemoteDatabase;
@@ -397,8 +397,12 @@ export class RemoteConnector {
   private record(session: string, share?: SharingInput['share']): RemoteSessionRecord {
     return this.store.session(session) ?? { shared: (share ?? this.settings().share) === 'all', explicit: false, origin: 'local', backfilled: false, unsharedPending: false };
   }
-  private markUnshared(session: string): void {
+  private discardText(session: string): void {
     this.text.discard(session);
+    this.platform?.realtime.discardText(session);
+  }
+  private markUnshared(session: string): void {
+    this.discardText(session);
     this.buffered.delete(session); this.backfillIssues.delete(session); this.backfillRetryAt.delete(session);
     this.clearTaskDetails(session);
     const record = this.record(session);
@@ -553,6 +557,7 @@ export class RemoteConnector {
       if ('change' in event) {
         if (event.change.type === 'message.completed' && 'message' in event.change) {
           for (const text of this.text.finish(event.session, event.change.message.id)) if (this.indexed.has(event.session)) this.platform?.realtime.sendText(text);
+          this.platform?.realtime.completeText(event.session, event.change.message.id);
         }
         if (!sharing.record?.backfilled || this.backfilling.has(event.session)) {
           const buffer = this.buffered.get(event.session) ?? { items: [], bytes: 0 };
@@ -751,7 +756,7 @@ export class RemoteConnector {
       else this.outbox.discard(session);
       this.store.removeSession(session);
     }
-    this.text.discard(session); this.indexed.delete(session); this.rootIds.delete(session); this.buffered.delete(session);
+    this.discardText(session); this.indexed.delete(session); this.rootIds.delete(session); this.buffered.delete(session);
     this.backfillIssues.delete(session); this.backfillRetryAt.delete(session);
     this.blocked.delete(session); this.recordingBlocked.delete(session); this.recordingIssues.delete(session); this.publicationGaps.delete(session);
     this.rowChanged.delete(session); this.publishedResources.delete(session);

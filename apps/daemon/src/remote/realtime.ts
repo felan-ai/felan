@@ -1,12 +1,17 @@
 import {
-  PUBLICATION_LIMITS, TextStreamEventSchema, codePointLength, parseRealtimeNotification, parseSchema,
+  LIMITS, PUBLICATION_LIMITS, TextStreamEventSchema, codePointLength, parseRealtimeNotification, parseSchema,
   type RealtimeNotification, type TextStreamEvent,
 } from '@felan-ai/session-protocol';
 import { retryDelay, schedule, systemClock, type RemoteClock, type RetryOptions, type TimerHandle } from './backoff.js';
 
+const STREAM_INTERVAL_MS = 250;
+const SESSION_TEXT_BYTES_PER_SECOND = 64 * 1024;
+
 /** @internal */
 export interface BroadcastChannel {
   on(type: 'broadcast', filter: { event: string }, listener: (message: { payload?: unknown }) => void): BroadcastChannel;
+  on(type: 'presence', filter: { event: 'sync' }, listener: () => void): BroadcastChannel;
+  presenceState(): Record<string, { presence_ref: string }[]>;
   subscribe(listener: (status: string) => void): BroadcastChannel;
   send(message: { type: 'broadcast'; event: string; payload: unknown }): PromiseLike<unknown>;
   unsubscribe(): PromiseLike<unknown>;
@@ -20,6 +25,8 @@ export interface RemoteRealtimeOptions extends RetryOptions {
   authorize: () => Promise<void>;
   clock?: RemoteClock;
   idleMs?: number;
+  streamIdleMs?: number;
+  /** Bounds the text kept for viewers across all sessions. */
   maxBufferBytes?: number;
   maxStreams?: number;
 }
@@ -33,31 +40,41 @@ interface ChannelState {
   attempt: number;
   retry?: TimerHandle | undefined;
   idle?: TimerHandle | undefined;
+  /** One presence reference for each viewer of a session channel. */
+  viewers: Set<string>;
+  nextTextAt: number;
+  textWaitMs: number;
 }
 interface StreamState {
   key: string;
   event: TextStreamEvent;
+  /** All text since the stream started, so that a viewer who joins later can get it. */
   text: string;
   bytes: number;
   nextOffset: number;
+  sent: number;
+  sentOffset: number;
+  furthestSent: number;
+  completed: boolean;
   dropped: boolean;
   flushing: boolean;
-  lastSentAt?: number;
+  nextSendAt: number;
   timer?: TimerHandle | undefined;
   idle?: TimerHandle | undefined;
 }
 
-function takeChunk(text: string): string {
+function takeChunk(text: string, from: number, to: number): string {
   let bytes = 0;
-  let length = 0;
-  for (const point of text) {
-    const size = Buffer.byteLength(point);
-    if (bytes + size > PUBLICATION_LIMITS.textChunkBytes) break;
-    bytes += size;
-    length += point.length;
+  let end = from;
+  while (end < to) {
+    const point = text.codePointAt(end)!;
+    bytes += point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
+    if (bytes > PUBLICATION_LIMITS.textChunkBytes) break;
+    end += point < 0x10000 ? 1 : 2;
   }
-  return text.slice(0, length);
+  return text.slice(from, end);
 }
+function sessionTopic(session: string): string { return `session:${session}`; }
 
 export class RemoteRealtime {
   #client: RealtimeClientPort;
@@ -87,6 +104,7 @@ export class RemoteRealtime {
     };
   }
 
+  /** Keeps the text of an open message and sends it while someone watches the session. */
   sendText(value: TextStreamEvent): void {
     if (this.#closed) return;
     const event = parseSchema(TextStreamEventSchema, value);
@@ -96,16 +114,18 @@ export class RemoteRealtime {
     if (!state) {
       while (this.#streams.size >= Math.max(1, this.#options.maxStreams ?? 64)) {
         const now = this.#clock.now();
-        const leastRecent = [...this.#streams.values()].find(stream => !stream.flushing && (stream.lastSentAt === undefined || now - stream.lastSentAt >= 250));
+        const leastRecent = [...this.#streams.values()].find(stream => !stream.flushing && now >= stream.nextSendAt);
         if (!leastRecent) return;
         this.#dropStream(leastRecent);
       }
-      state = { key, event: { ...event, stream: { ...event.stream }, text: '' }, text: '', bytes: 0, nextOffset: event.stream.offset, dropped: false, flushing: false };
+      state = { key, event: { ...event, stream: { ...event.stream }, text: '' }, text: '', bytes: 0, nextOffset: event.stream.offset,
+        sent: 0, sentOffset: event.stream.offset, furthestSent: 0, completed: false, dropped: false, flushing: false, nextSendAt: -Infinity };
     }
     this.#streams.delete(key);
     this.#streams.set(key, state);
     if (state.idle) this.#clock.clearTimeout(state.idle);
-    state.idle = schedule(this.#clock, () => this.#dropStream(state!), this.#options.idleMs ?? 60_000);
+    // A message can stay open for minutes without new text, for example while the model writes a tool call.
+    state.idle = schedule(this.#clock, () => this.#dropStream(state!), this.#options.streamIdleMs ?? 600_000);
     if (state.dropped) return;
     if (event.stream.offset !== state.nextOffset) {
       // A display stream with missing text cannot safely resume at a fabricated offset.
@@ -118,12 +138,28 @@ export class RemoteRealtime {
     this.#bufferBytes += bytes;
     state.nextOffset += codePointLength(event.text);
     for (const buffered of this.#streams.values()) {
-      if (this.#bufferBytes <= (this.#options.maxBufferBytes ?? 128 * 1024)) break;
+      if (this.#bufferBytes <= (this.#options.maxBufferBytes ?? LIMITS.activeStreamsBytes)) break;
       this.#discardStream(buffered);
     }
     if (state.dropped) return;
-    this.#channel(`session:${event.session}`);
+    this.#channel(sessionTopic(event.session));
     this.#queueFlush(state);
+  }
+
+  /** The stored message replaces its live text, so only a tail that fits one send still goes out. */
+  completeText(session: string, message: string): void {
+    const channel = this.#channels.get(sessionTopic(session));
+    for (const stream of this.#streamsOf(session)) {
+      if (stream.event.stream.message !== message) continue;
+      const tail = stream.text.slice(stream.sent);
+      if (!tail || !channel?.viewers.size || Buffer.byteLength(tail) > PUBLICATION_LIMITS.textChunkBytes) { this.#dropStream(stream); continue; }
+      stream.completed = true;
+      this.#queueFlush(stream);
+    }
+  }
+
+  discardText(session: string): void {
+    for (const stream of this.#streamsOf(session)) this.#dropStream(stream);
   }
 
   async close(): Promise<void> {
@@ -137,7 +173,7 @@ export class RemoteRealtime {
   #channel(topic: string): ChannelState {
     let state = this.#channels.get(topic);
     if (!state) {
-      state = { topic, listeners: new Map(), ready: false, joining: false, attempt: 0 };
+      state = { topic, listeners: new Map(), ready: false, joining: false, attempt: 0, viewers: new Set(), nextTextAt: -Infinity, textWaitMs: 0 };
       this.#channels.set(topic, state);
       void this.#join(state);
     }
@@ -163,6 +199,9 @@ export class RemoteRealtime {
           try { listener(notification.payload); } catch { /* a notification is only a wake-up hint */ }
         }
       });
+      else channel.on('presence', { event: 'sync' }, () => {
+        if (!this.#closed && state.channel === channel) this.#updateViewers(state, channel);
+      });
       channel.subscribe(status => {
         if (this.#closed || state.channel !== channel) return;
         if (status === 'SUBSCRIBED') {
@@ -172,7 +211,7 @@ export class RemoteRealtime {
             try { onSubscribed?.(); } catch {}
           }
           for (const stream of this.#streams.values()) {
-            if (state.topic === `session:${stream.event.session}`) this.#queueFlush(stream);
+            if (state.topic === sessionTopic(stream.event.session)) this.#queueFlush(stream);
           }
         } else if (['CLOSED', 'CHANNEL_ERROR', 'TIMED_OUT'].includes(status)) {
           state.ready = false;
@@ -194,36 +233,63 @@ export class RemoteRealtime {
     }, retryDelay(state.attempt++, this.#options));
   }
 
+  *#streamsOf(session: string): Generator<StreamState> {
+    for (const stream of this.#streams.values()) if (stream.event.session === session) yield stream;
+  }
+
+  #updateViewers(state: ChannelState, channel: BroadcastChannel): void {
+    const present = new Set(Object.values(channel.presenceState()).flat().map(viewer => viewer.presence_ref));
+    const joined = [...present].some(viewer => !state.viewers.has(viewer));
+    state.viewers = present;
+    for (const stream of this.#streams.values()) {
+      if (sessionTopic(stream.event.session) !== state.topic) continue;
+      if (stream.completed) {
+        if (!present.size) this.#dropStream(stream);
+      } else if (joined) {
+        stream.sent = 0;
+        stream.sentOffset = stream.event.stream.offset;
+      }
+      this.#queueFlush(stream);
+    }
+  }
+
   #queueFlush(state: StreamState): void {
-    if (state.timer || state.flushing || !state.text || state.dropped || this.#closed) return;
-    if (!this.#channels.get(`session:${state.event.session}`)?.ready) return;
-    const delay = state.lastSentAt === undefined ? 0 : Math.min(250, Math.max(0, state.lastSentAt + 250 - this.#clock.now()));
+    if (state.timer || state.flushing || state.sent === state.text.length || state.dropped || this.#closed) return;
+    const channel = this.#channels.get(sessionTopic(state.event.session));
+    if (!channel?.ready || !channel.viewers.size) return;
+    const now = this.#clock.now();
+    // The clock can move backwards. Neither limit may then wait longer than its own interval.
+    state.nextSendAt = Math.min(state.nextSendAt, now + STREAM_INTERVAL_MS);
+    channel.nextTextAt = Math.min(channel.nextTextAt, now + channel.textWaitMs);
+    const delay = Math.max(state.nextSendAt, channel.nextTextAt) - now;
     if (delay <= 0) { void this.#flush(state); return; }
     state.timer = schedule(this.#clock, () => {
       state.timer = undefined;
-      void this.#flush(state);
+      this.#queueFlush(state);
     }, delay);
   }
 
   async #flush(state: StreamState): Promise<void> {
-    if (this.#closed || state.dropped || state.flushing || !state.text) return;
-    const channel = this.#channel(`session:${state.event.session}`);
-    if (!channel.ready || !channel.channel) return;
+    const channel = this.#channel(sessionTopic(state.event.session));
+    if (!channel.channel) return;
     state.flushing = true;
-    const text = takeChunk(state.text);
-    const event = { ...state.event, stream: { ...state.event.stream }, text };
-    state.text = state.text.slice(text.length);
-    const bytes = Buffer.byteLength(text);
-    state.bytes -= bytes;
-    this.#bufferBytes -= bytes;
-    state.event.stream.offset += codePointLength(text);
-    state.lastSentAt = this.#clock.now();
+    // A repeat ends where the live text stood, so viewers who already have it can tell that it is a repeat.
+    const text = takeChunk(state.text, state.sent, state.sent < state.furthestSent ? state.furthestSent : state.text.length);
+    const event = { ...state.event, stream: { ...state.event.stream, offset: state.sentOffset }, text };
+    state.sent += text.length;
+    state.sentOffset += codePointLength(text);
+    state.furthestSent = Math.max(state.furthestSent, state.sent);
+    const now = this.#clock.now();
+    state.nextSendAt = now + STREAM_INTERVAL_MS;
+    channel.textWaitMs = Math.floor(Buffer.byteLength(text) * 1_000 / SESSION_TEXT_BYTES_PER_SECOND);
+    channel.nextTextAt = now + channel.textWaitMs;
     try {
       await channel.channel.send({ type: 'broadcast', event: 'text', payload: parseSchema(TextStreamEventSchema, event) });
     } catch { /* live text is display-only; failed chunks are not replayed */ }
     finally {
       state.flushing = false;
-      this.#queueFlush(state);
+      if (state.completed && state.sent === state.text.length) this.#dropStream(state);
+      else this.#queueFlush(state);
     }
   }
 
@@ -232,6 +298,7 @@ export class RemoteRealtime {
     state.timer = undefined;
     state.dropped = true;
     state.text = '';
+    state.sent = 0;
     this.#bufferBytes -= state.bytes;
     state.bytes = 0;
   }
@@ -247,6 +314,11 @@ export class RemoteRealtime {
     state.idle = schedule(this.#clock, () => {
       state.idle = undefined;
       if (state.listeners.size || this.#closed) return;
+      // Presence is visible only from inside the channel, so the host stays while a message is open.
+      if ([...this.#streams.values()].some(stream => !stream.dropped && sessionTopic(stream.event.session) === state.topic)) {
+        this.#retireAfterIdle(state);
+        return;
+      }
       this.#channels.delete(state.topic);
       void this.#remove(state);
     }, this.#options.idleMs ?? 60_000);
@@ -256,6 +328,7 @@ export class RemoteRealtime {
     const channel = state.channel;
     state.channel = undefined;
     state.ready = false;
+    state.viewers = new Set();
     if (channel) {
       try { await (this.#client.removeChannel?.(channel) ?? channel.unsubscribe()); }
       catch { /* a closed transport must not prevent local cleanup */ }

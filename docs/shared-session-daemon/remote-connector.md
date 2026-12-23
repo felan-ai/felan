@@ -237,21 +237,32 @@ host, by private Broadcast in chunks of at most 32 KiB. The connector persists
 and restores its in-memory send gate from that marker on reconnect or restart.
 Existing shared records without the marker get a one-time publish even with an
 empty outbox; upload intent and acknowledged cursors alone are not proof.
-The first available chunk is sent immediately once its channel is ready;
-later chunks are coalesced to no more than four messages per second per stream.
-It is not stored as
-a text stream or durably queued for replay. A bounded in-memory buffer waits for
-the session channel to subscribe; exceeding its bound drops the oldest complete
-stream. Stored `message.completed` changes provide the completed content. Live
-text can be lost during a disconnect.
+
+The host sends live text only while someone watches. A client that watches a
+session announces itself through presence on `session:<id>`. The host reads that
+presence and announces nothing itself. It joins the channel when a message
+starts to produce text, stays while that message is open, and leaves after 60
+seconds without one.
+
+The host keeps the redacted text of every open message in memory. When a new
+viewer appears, it sends that text again from offset 0 and then continues live.
+Viewers who already have the text recognise the repeat and ignore it. The first
+chunk goes out immediately. After that a stream sends at most four messages per
+second and a session at most 64 KiB of text per second.
+
+The kept text ends with its message, with sharing, or after ten minutes without
+new text. It is limited to 4 MiB across all sessions; beyond that the host drops
+the oldest stream as a whole. It is never written to disk. Stored
+`message.completed` changes provide the completed content. When the host loses
+its connection to the platform, the text of messages open at that moment is
+lost, and viewers see those messages once they are complete.
 
 Deltas before indexing are dropped after advancing the sanitizer, so later
 chunks retain their original Unicode-code-point offsets. If the web missed
 offset 0, its `classifyTextDelta` / `applySessionText` path discards the gap rather
 than rendering a partial stream; stored completion supplies the content. This
-matches the contract's display-only live text model. Optional CR 23 presence and
-replay from offset 0 are not implemented; indexing does not introduce replay or
-reset offsets.
+matches the contract's display-only live text model. Text written before
+indexing is not part of a repeat either, because the host never kept it.
 
 ## Remote projects
 

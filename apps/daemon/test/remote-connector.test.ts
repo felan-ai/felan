@@ -67,6 +67,8 @@ class Platform implements ConnectorPlatform {
       return () => { this.notify = () => {}; this.subscribed = () => {}; };
     }),
     sendText: vi.fn((_event: TextStreamEvent) => {}),
+    completeText: vi.fn((_session: string, _message: string) => {}),
+    discardText: vi.fn((_session: string) => {}),
   };
   register = vi.fn(async (registration: HostRegistration) => { this.registration.push(registration); });
   heartbeat = vi.fn(async () => {});
@@ -276,7 +278,9 @@ describe('RemoteConnector publication', () => {
     publish(event); expect(f.platform.realtime.sendText).toHaveBeenCalledWith(event);
     publish({ ...event, stream: { ...event.stream, offset: 6 }, text: pat }); expect(JSON.stringify(f.platform.realtime.sendText.mock.calls)).not.toContain(pat);
     expect(f.connector.outbox.pendingCount()).toBe(0); expect(f.connector.outbox.acked(f.id)).toBe(seq);
+    expect(f.platform.realtime.discardText).not.toHaveBeenCalled();
     f.connector.setShared(f.id, false); publish(event); expect(f.platform.realtime.sendText).toHaveBeenCalledTimes(2);
+    expect(f.platform.realtime.discardText).toHaveBeenCalledWith(f.id);
   });
 
   it('drops deltas and completion tails until the first publish succeeds, preserving stream offsets', async () => {
@@ -301,6 +305,19 @@ describe('RemoteConnector publication', () => {
     expect(f.platform.realtime.sendText).toHaveBeenCalledExactlyOnceWith({ ...event, stream: { ...event.stream, offset: 6 }, text: 'world ' });
     emit({ ...event, stream: { ...event.stream, id: 'new', offset: 0 } });
     expect(f.platform.realtime.sendText).toHaveBeenLastCalledWith({ ...event, stream: { ...event.stream, id: 'new', offset: 0 } });
+  });
+
+  it('sends the withheld tail of a message before it ends the live text', async () => {
+    const f = await fixture(); f.connector.setShared(f.id, true); await f.clock.tick();
+    const publish = (f.registry as unknown as { publish(value: TextStreamEvent): void }).publish.bind(f.registry);
+    publish({ v: 1, session: f.id, stream: { id: 'stream', message: 'message', kind: 'assistant', offset: 0 }, text: 'ends in sk-' });
+    f.registry.projection(f.id).publish({ type: 'message.completed', message: {
+      id: 'message', entryId: 'entry', role: 'assistant', timestamp: now, content: [{ type: 'text', text: 'ends in sk-' }],
+    } });
+    const { sendText, completeText } = f.platform.realtime;
+    expect(sendText.mock.calls.map(([event]) => event.text)).toEqual(['ends in ', 'sk-']);
+    expect(completeText).toHaveBeenCalledExactlyOnceWith(f.id, 'message');
+    expect(completeText.mock.invocationCallOrder[0]).toBeGreaterThan(sendText.mock.invocationCallOrder[1]!);
   });
 
   it('does not index a rejected first publish or infer indexing from its persisted host and cursor on restart', async () => {
