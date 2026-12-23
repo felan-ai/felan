@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { localVoiceSession, type VoiceAnnouncement, type VoiceProgress, type VoiceSessions } from '../src/contracts.js';
+import { voiceSessionRef, type VoiceAnnouncement, type VoiceProgress, type VoiceSessions } from '../src/contracts.js';
 import { Attachments } from '../src/sessions/client.js';
 import { createVoiceSessions } from '../src/sessions/index.js';
 import { questionText } from '../src/sessions/text.js';
@@ -37,8 +37,8 @@ it('announces new questions and results once, derives waiting from interactions,
   expect(events).toEqual([]);
   expect(client.requests).toHaveLength(1);
   expect(voice.snapshot()).toEqual(expect.arrayContaining([
-    { ref: localVoiceSession('task'), title: 'Recent tests', state: 'waiting', detail: 'Old question' },
-    { ref: localVoiceSession('old'), title: 'fixture', state: 'idle' },
+    { ref: voiceSessionRef('task'), title: 'Recent tests', state: 'waiting', detail: 'Old question' },
+    { ref: voiceSessionRef('old'), title: 'fixture', state: 'idle' },
   ]));
   client.update('task', { interactions: [] });
   await tick();
@@ -48,7 +48,7 @@ it('announces new questions and results once, derives waiting from interactions,
   client.update('task', { interactions: [question] });
   await tick();
   expect(voice.snapshot()[0]).toMatchObject({ state: 'waiting' });
-  expect(events).toEqual([{ id: 'task:question:unique', ref: localVoiceSession('task'), title: 'Recent tests', kind: 'question', text: 'Keep what? Choices: 1. Cache; 2. Artifacts.' }]);
+  expect(events).toEqual([{ id: 'task:question:unique', ref: voiceSessionRef('task'), title: 'Recent tests', kind: 'question', text: 'Keep what? Choices: 1. Cache; 2. Artifacts.' }]);
   voice.delivered(events[0]!.id);
   client.offline = true;
   await tick();
@@ -61,7 +61,7 @@ it('announces new questions and results once, derives waiting from interactions,
     message('assistant', 'assistant', `Passed in Safari.\n\n${'x'.repeat(800)}`, 'stop'),
   ] } });
   await tick();
-  expect(events[1]).toEqual({ id: 'task:run:run', ref: localVoiceSession('task'), title: 'Recent tests', kind: 'finished',
+  expect(events[1]).toEqual({ id: 'task:run:run', ref: voiceSessionRef('task'), title: 'Recent tests', kind: 'finished',
     text: `Run finished. Passed in Safari. ${'x'.repeat(581)}…` });
   expect(client.detached).toEqual(['task']);
   expect(onChange).toHaveBeenCalledTimes(4);
@@ -84,7 +84,7 @@ it('announces observed provider failure and skips old assistant text when a new 
   await tick();
   expect(events[0]).toMatchObject({ kind: 'failed', text: 'Run failed. Could not run tests.' });
 
-  voice.setFocus(localVoiceSession('task'));
+  voice.setFocus(voiceSessionRef('task'));
   await call(voice, 'send_message', { text: 'Try again' });
   client.update('task', { run: { id: 'run-1', state: 'interrupted' }, history: client.sessions.get('task')!.history });
   await tick();
@@ -100,7 +100,7 @@ it('announces work sent by voice even if it starts and finishes between list pol
   expect(await call(voice, 'send_message', { session_id: 'task', text: 'Run quickly' })).toHaveProperty('delivery', 'prompt');
   expect(client.bindings.has('task')).toBe(true);
   await tick();
-  expect(events).toEqual([{ id: 'task:run:run-1', ref: localVoiceSession('task'), title: 'fixture', kind: 'finished', text: 'Run finished. Fast result.' }]);
+  expect(events).toEqual([{ id: 'task:run:run-1', ref: voiceSessionRef('task'), title: 'fixture', kind: 'finished', text: 'Run finished. Fast result.' }]);
   expect(client.bindings.has('task')).toBe(false);
 });
 
@@ -124,7 +124,7 @@ it('bounds all owned attachments to eight and never binds idle rows merely to wa
   client.add('idle');
   for (let i = 0; i < 12; i++) client.add(`work-${i}`, { run: { state: 'running', id: `run-${i}` } });
   const { voice } = watch(client);
-  voice.setFocus(localVoiceSession('work-0'));
+  voice.setFocus(voiceSessionRef('work-0'));
   await voice.start();
   expect(client.bindings.size).toBe(8);
   expect(client.bindings.has('work-0')).toBe(true);
@@ -162,7 +162,7 @@ it('announces ask_user wizard questions with numbered options and freeform instr
     askUserQuestion({ id: 'name', header: 'Name', question: 'What name?', options: [], allowFreeform: true })]);
   client.update('task', { interactions: [interaction('task', 'wizard', { kind: 'form', form }, Date.now() + 1)] });
   await tick();
-  expect(events).toEqual([{ id: 'task:question:wizard', ref: localVoiceSession('task'), title: 'fixture', kind: 'question',
+  expect(events).toEqual([{ id: 'task:question:wizard', ref: voiceSessionRef('task'), title: 'fixture', kind: 'question',
     text: '2 questions. Database: Which database should we use? Choices: 1. PostgreSQL; 2. SQLite. Or give your own answer. Name: What name? Or give your own answer.' }]);
   await tick();
   expect(events).toHaveLength(1);
@@ -205,7 +205,7 @@ it('relays only the newest eligible pre-tool text and never goes back to older p
   const progress: VoiceProgress[] = [];
   voice.onProgress(item => progress.push(item));
   await voice.start();
-  expect(progress).toEqual([{ id: 'task:progress:latest', ref: localVoiceSession('task'), text: `${'x'.repeat(399)}…` }]);
+  expect(progress).toEqual([{ id: 'task:progress:latest', ref: voiceSessionRef('task'), text: `${'x'.repeat(399)}…` }]);
   await tick();
   expect(progress).toHaveLength(1);
   client.update('task', { history: { ...task.history, entries: [
@@ -254,7 +254,7 @@ it('skips the assistant entry excluded by runStarted even if the snapshot has no
     message('old', 'assistant', 'Old pre-tool text', 'toolUse'), message('new', 'assistant', 'New pre-tool text', 'toolUse'),
   ] } });
   await tick();
-  expect(progress).toHaveBeenCalledExactlyOnceWith({ id: 'task:progress:new', ref: localVoiceSession('task'), text: 'New pre-tool text' });
+  expect(progress).toHaveBeenCalledExactlyOnceWith({ id: 'task:progress:new', ref: voiceSessionRef('task'), text: 'New pre-tool text' });
 });
 
 it('bounds relayed progress IDs to a FIFO of 512 entries', async () => {
@@ -269,8 +269,8 @@ it('bounds relayed progress IDs to a FIFO of 512 entries', async () => {
   }
   expect((await watcher.poll(undefined, signal)).progress).toEqual([]);
   client.update('task', { history: { ...task.history, entries: [message('p0', 'assistant', 'Progress', 'toolUse')] } });
-  expect((await watcher.poll(undefined, signal)).progress).toEqual([{ id: 'task:progress:p0', ref: localVoiceSession('task'), text: 'Progress' }]);
-  await attachments.detach(localVoiceSession('task'));
+  expect((await watcher.poll(undefined, signal)).progress).toEqual([{ id: 'task:progress:p0', ref: voiceSessionRef('task'), text: 'Progress' }]);
+  await attachments.detach(voiceSessionRef('task'));
 });
 
 it('retains focused active attachments but releases idle focus reads while watching', async () => {
@@ -279,10 +279,10 @@ it('retains focused active attachments but releases idle focus reads while watch
   client.add('idle');
   const { voice } = watch(client);
   await voice.start();
-  voice.setFocus(localVoiceSession('active'));
-  await expect(voice.focusContext(new AbortController().signal)).resolves.toMatchObject({ ref: localVoiceSession('active') });
+  voice.setFocus(voiceSessionRef('active'));
+  await expect(voice.focusContext(new AbortController().signal)).resolves.toMatchObject({ ref: voiceSessionRef('active') });
   expect(client.bindings.has('active')).toBe(true);
-  voice.setFocus(localVoiceSession('idle'));
-  await expect(voice.focusContext(new AbortController().signal)).resolves.toMatchObject({ ref: localVoiceSession('idle') });
+  voice.setFocus(voiceSessionRef('idle'));
+  await expect(voice.focusContext(new AbortController().signal)).resolves.toMatchObject({ ref: voiceSessionRef('idle') });
   expect(client.bindings.has('idle')).toBe(false);
 });

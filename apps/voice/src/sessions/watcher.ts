@@ -1,5 +1,5 @@
 import { readMessageDisplay, type Message, type SessionSnapshot } from '@felan-ai/session-protocol';
-import { localVoiceSession, sameVoiceSession, voiceSessionKey, type VoiceAnnouncement, type VoiceProgress, type VoiceSession, type VoiceSessionRef } from '../contracts.js';
+import { voiceSessionRef, sameVoiceSession, voiceSessionKey, type VoiceAnnouncement, type VoiceProgress, type VoiceSession, type VoiceSessionRef } from '../contracts.js';
 import { listRecent, MAX_ATTACHMENTS, pendingQuestions, summarize, voiceState, type Attachments, type ListedSession, type VoiceSessionClient } from './client.js';
 import { messageText, questionText, sessionTitle } from './text.js';
 
@@ -46,7 +46,7 @@ export class SessionWatcher {
   delivered(id: string): void { this.announced.add(id); }
 
   runStarted(snapshot: SessionSnapshot, id: string): void {
-    this.previous.set(voiceSessionKey(localVoiceSession(snapshot.session)), { run: { id, state: 'running' }, excludeAssistant: latestAssistant(snapshot)?.entryId,
+    this.previous.set(voiceSessionKey(voiceSessionRef(snapshot.session)), { run: { id, state: 'running' }, excludeAssistant: latestAssistant(snapshot)?.entryId,
       errorNotice: hasRunError(snapshot) });
   }
 
@@ -58,7 +58,7 @@ export class SessionWatcher {
   }
 
   async poll(focus: VoiceSessionRef | undefined, signal: AbortSignal): Promise<{ sessions: VoiceSession[]; announcements: VoiceAnnouncement[]; progress: VoiceProgress[] }> {
-    const rows = new Map((await listRecent(this.client, 2, signal)).map(row => [voiceSessionKey(localVoiceSession(row.session)), row]));
+    const rows = new Map((await listRecent(this.client, 2, signal)).map(row => [voiceSessionKey(voiceSessionRef(row.session)), row]));
     const snapshots = new Map<string, SessionSnapshot>();
     for (const ref of this.attachments.refs()) {
       const key = voiceSessionKey(ref);
@@ -68,7 +68,7 @@ export class SessionWatcher {
     }
 
     const liveAtLeast = (row: ListedSession) => {
-      const snapshot = snapshots.get(voiceSessionKey(localVoiceSession(row.session)));
+      const snapshot = snapshots.get(voiceSessionKey(voiceSessionRef(row.session)));
       return snapshot && snapshot.revision >= row.revision ? snapshot : undefined;
     };
     for (const ref of this.attachments.refs()) {
@@ -78,13 +78,13 @@ export class SessionWatcher {
       if ((!row || !active(row.run)) && !(live && (active(live.run) || pendingQuestions(live).length))) await this.attachments.detach(ref);
     }
 
-    const candidates = [...rows.values()].filter(row => active(row.run) && !snapshots.has(voiceSessionKey(localVoiceSession(row.session))));
-    candidates.sort((a, b) => Number(sameVoiceSession(localVoiceSession(b.session), focus)) - Number(sameVoiceSession(localVoiceSession(a.session), focus)));
+    const candidates = [...rows.values()].filter(row => active(row.run) && !snapshots.has(voiceSessionKey(voiceSessionRef(row.session))));
+    candidates.sort((a, b) => Number(sameVoiceSession(voiceSessionRef(b.session), focus)) - Number(sameVoiceSession(voiceSessionRef(a.session), focus)));
     let slots = MAX_ATTACHMENTS - this.attachments.refs().length;
     for (const row of candidates) {
       signal.throwIfAborted();
       if (slots-- <= 0) break;
-      const ref = localVoiceSession(row.session);
+      const ref = voiceSessionRef(row.session);
       try { snapshots.set(voiceSessionKey(ref), await this.attachments.attach(ref)); }
       catch { /* The list can race session closure or reconnect. */ }
     }
@@ -103,7 +103,7 @@ export class SessionWatcher {
       const live = liveAtLeast(row);
       const run = live?.run ?? row.run;
       const session = row.session;
-      const ref = localVoiceSession(session);
+      const ref = voiceSessionRef(session);
       const key = voiceSessionKey(ref);
       const title = sessionTitle(live?.title ?? row.title);
       sessions.push(summarize(row, live));

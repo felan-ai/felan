@@ -26,23 +26,21 @@ export interface VoiceToolCall {
   readonly arguments: string;
 }
 
+/** A session ID is unique across the user's devices. The session client finds the device from the ID. */
 export interface VoiceSessionRef {
-  readonly host: string;
   readonly session: string;
 }
 
-export const LOCAL_HOST = 'local';
-
-export function localVoiceSession(session: string): VoiceSessionRef {
-  return { host: LOCAL_HOST, session };
+export function voiceSessionRef(session: string): VoiceSessionRef {
+  return { session };
 }
 
 export function voiceSessionKey(ref: VoiceSessionRef): string {
-  return JSON.stringify([ref.host, ref.session]);
+  return ref.session;
 }
 
 export function sameVoiceSession(a: VoiceSessionRef | undefined, b: VoiceSessionRef | undefined): boolean {
-  return a === b || a !== undefined && b !== undefined && a.host === b.host && a.session === b.session;
+  return a === b || a !== undefined && b !== undefined && a.session === b.session;
 }
 
 export interface VoiceSession extends Omit<VoiceSessionSummary, 'session'> {

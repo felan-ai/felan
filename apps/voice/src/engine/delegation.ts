@@ -1,6 +1,5 @@
 import { utf8Length } from '../utf8.js';
-import { sameVoiceSession, type VoiceBroker, type VoiceRouterItem, type VoiceSessionRef, type VoiceSessions, type VoiceToolCall, type VoiceTranscriptLine } from '../contracts.js';
-import { routerSessionRef } from '../sessions/tools.js';
+import { sameVoiceSession, voiceSessionRef, type VoiceBroker, type VoiceRouterItem, type VoiceSessionRef, type VoiceSessions, type VoiceToolCall, type VoiceTranscriptLine } from '../contracts.js';
 import { DELEGATION_TEXT_BYTES, identifier, record, safeLine, utf8Prefix } from './protocol.js';
 import type { VoiceEngineTimers } from './timers.js';
 
@@ -131,7 +130,7 @@ export class Delegations {
           const output = jsonRecord(result);
           if (output && !('error' in output) && typeof output['session_id'] === 'string') {
             request.startedWork = true;
-            started(request.id, routerSessionRef(output['session_id']));
+            started(request.id, voiceSessionRef(output['session_id']));
           }
         }
         action(caption(result));
@@ -178,7 +177,7 @@ function jsonRecord(value: string): Record<string, unknown> | undefined {
 function toolCaption(call: VoiceToolCall, sessions: VoiceSessions): (output: string) => string {
   const args = jsonRecord(call.arguments);
   const id = identifier(args?.['session_id']);
-  const ref = id === undefined ? sessions.focus() : routerSessionRef(id);
+  const ref = id === undefined ? sessions.focus() : voiceSessionRef(id);
   const summary = sessions.snapshot().find(session => sameVoiceSession(session.ref, ref));
   const target = (summary && safeLine(summary.title, 80)) || 'the session';
   return output => {

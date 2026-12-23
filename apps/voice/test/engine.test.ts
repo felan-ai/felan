@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   AudioPeer, VoiceAnnouncement, VoiceBroker, VoiceEngineHandle, VoiceProgress, VoiceSessions, VoiceSession, VoiceSettings, VoiceSettingsUpdate,
 } from '../src/contracts.js';
-import { localVoiceSession, type VoiceSessionRef } from '../src/contracts.js';
+import { voiceSessionRef, type VoiceSessionRef } from '../src/contracts.js';
 import { createVoiceEngine, type VoiceEngineOptions } from '../src/engine/index.js';
 import { DECLINED_DELEGATION_TEXT } from '../src/engine/instructions.js';
 import type { VoiceKeyMonitor, VoiceKeyMonitorStatus } from '@felan-ai/voice';
@@ -13,7 +13,7 @@ const UPDATE_TAG = '[Felan update, not the user]';
 type Wire = Readonly<Record<string, unknown>>;
 const settings: VoiceSettings = { provider: 'openai-codex', model: 'gpt-live-1.1-codex', voice: 'marin', key: 'f8', updates: 'immediate' };
 const rightOption = { ...settings, key: 'right-option' };
-const summaries: VoiceSession[] = [{ ref: localVoiceSession('sess-1'), title: 'auth-flow', state: 'working' }];
+const summaries: VoiceSession[] = [{ ref: voiceSessionRef('sess-1'), title: 'auth-flow', state: 'working' }];
 const tools = ['list_sessions', 'send_message', 'read_session'].map(name => ({ type: 'function' as const, name, description: name, parameters: {} }));
 
 function feed<T>() {
@@ -63,7 +63,7 @@ function setup(options: Partial<VoiceEngineOptions> = {}) {
   const change = feed<void>();
   const announcements = feed<VoiceAnnouncement>();
   const progress = feed<VoiceProgress>();
-  let focus: VoiceSessionRef | undefined = localVoiceSession('sess-1');
+  let focus: VoiceSessionRef | undefined = voiceSessionRef('sess-1');
   let current = summaries;
   const sessions = {
     tools: [...tools], focus: () => focus, snapshot: () => current, onChange: change.on, onAnnouncement: announcements.on,
@@ -106,7 +106,7 @@ const talk = (speaker: 'input' | 'output', text: string) => ({ type: `${speaker}
 const turnCreated = (role: 'user' | 'assistant') => ({ type: 'turn.created', turn: { role } });
 const turnDone = (role: 'user' | 'assistant', transcript?: string) => ({ type: 'turn.done', turn: { role, transcript } });
 const announcement = (id: string, text = 'Safari passes'): VoiceAnnouncement => ({
-  id, title: 'auth-flow', ref: localVoiceSession('sess-1'), kind: 'finished', text,
+  id, title: 'auth-flow', ref: voiceSessionRef('sess-1'), kind: 'finished', text,
 });
 
 describe('Right Option monitor', () => {
@@ -536,7 +536,7 @@ describe('client delegation', () => {
     h.broker.route.mockResolvedValueOnce({ output: [message('Let me check.'), list, steer] })
       .mockResolvedValueOnce({ output: [read] }).mockResolvedValueOnce({ output: [message('The session is testing auth in Safari.')] });
     h.sessions.execute.mockImplementationOnce(async () => {
-      h.sessions.setFocus(localVoiceSession('sess-2'));
+      h.sessions.setFocus(voiceSessionRef('sess-2'));
       h.snapshot([{ ...summaries[0]!, detail: 'Tests in progress' }]);
       return '{"count":1}';
     }).mockResolvedValueOnce('{}').mockResolvedValueOnce('{"error":"missing"}');
@@ -871,7 +871,7 @@ describe('conversation', () => {
   it('reads the focused exchange while the offer is pending and includes it at connect', async () => {
     const h = setup();
     const offer = Promise.withResolvers<string>();
-    const context = { ref: localVoiceSession('sess-1'), title: 'auth-flow', ask: 'Fix Safari', answer: 'The test now passes.' };
+    const context = { ref: voiceSessionRef('sess-1'), title: 'auth-flow', ask: 'Fix Safari', answer: 'The test now passes.' };
     h.peer.createOffer.mockReturnValueOnce(offer.promise);
     h.sessions.focusContext.mockResolvedValueOnce(context);
     await h.call();
@@ -903,7 +903,7 @@ describe('conversation', () => {
   it('keeps an available focused exchange when the session overview wait expires', async () => {
     const h = setup();
     h.sessions.start.mockReturnValueOnce(new Promise(() => {}));
-    h.sessions.focusContext.mockResolvedValueOnce({ ref: localVoiceSession('sess-1'), title: 'auth-flow', answer: 'Tests pass.' });
+    h.sessions.focusContext.mockResolvedValueOnce({ ref: voiceSessionRef('sess-1'), title: 'auth-flow', answer: 'Tests pass.' });
     await h.call();
     await tick(5_000);
     expect(h.broker.connect.mock.calls[0]?.[0].session.instructions).toContain('Latest exchange in the focused session: {"answer":"Tests pass."}');
@@ -918,7 +918,7 @@ describe('conversation', () => {
       await h.call();
       expect(h.broker.connect).not.toHaveBeenCalled();
       if (sampled) {
-        h.snapshot([{ ref: localVoiceSession('sess-9'), title: 'billing-fix', state: 'working' }]);
+        h.snapshot([{ ref: voiceSessionRef('sess-9'), title: 'billing-fix', state: 'working' }]);
         finish();
         await tick();
       } else await tick(5_000);
@@ -1324,7 +1324,7 @@ describe('open work delegations', () => {
       commentary('work', "I'm checking auth."), spoke('work', `${UPDATE_TAG} Your work in "auth-flow" ${wording} "Safari passes"`),
     ]);
     h.announce(announcement('later'));
-    h.progress({ id: 'late-progress', ref: localVoiceSession('sess-1'), text: 'Do not relay after the result' });
+    h.progress({ id: 'late-progress', ref: voiceSessionRef('sess-1'), text: 'Do not relay after the result' });
     await tick();
     expect(h.sent().slice(2)).toEqual([
       update(`${UPDATE_TAG} Work started in Felan, not on this call: the run in session "auth-flow" finished. Details: "Safari passes"`),
@@ -1343,7 +1343,7 @@ describe('open work delegations', () => {
     await startWork(h);
     h.announce({ ...announcement('question', 'Use the cache?'), kind: 'question' });
     await tick();
-    h.progress({ id: 'after-question', ref: localVoiceSession('sess-1'), text: 'Waiting for the cache choice.' });
+    h.progress({ id: 'after-question', ref: voiceSessionRef('sess-1'), text: 'Waiting for the cache choice.' });
     await tick();
     h.announce(announcement('finished'));
     await tick();
@@ -1364,22 +1364,24 @@ describe('open work delegations', () => {
     expect(h.sent().at(-1)).toEqual(spoke('newer', `${UPDATE_TAG} Your work in "auth-flow" finished. Result: "Safari passes"`));
   });
 
-  it('keeps announcements, progress and work bindings apart for the same session ID on different hosts', async () => {
+  it('keeps announcements, progress and work bindings apart for two sessions that reuse an update ID', async () => {
     const h = setup();
-    const remote = { host: 'remote', session: 'sess-1' };
+    const remote = voiceSessionRef('sess-2');
     h.snapshot([...summaries, { ref: remote, title: 'Remote work', state: 'working' }]);
-    expect(h.engine.status().sessions).toEqual([{ session: 'sess-1', title: 'auth-flow', state: 'working' }]);
+    expect(h.engine.status().sessions).toEqual([
+      { session: 'sess-1', title: 'auth-flow', state: 'working' }, { session: 'sess-2', title: 'Remote work', state: 'working' },
+    ]);
     await h.call();
     await startWork(h);
     h.playback(true);
-    h.progress({ id: 'local-progress', ref: localVoiceSession('sess-1'), text: 'Local progress' });
+    h.progress({ id: 'local-progress', ref: voiceSessionRef('sess-1'), text: 'Local progress' });
     h.progress({ id: 'remote-progress', ref: remote, text: 'Remote progress' });
     await tick();
     h.playback(false);
     await tick();
     expect(h.sent().slice(1)).toEqual([commentary('work', `${UPDATE_TAG} Progress in "auth-flow": "Local progress"`)]);
     h.progress({ id: 'same-progress', ref: remote, text: 'Remote progress' });
-    h.progress({ id: 'same-progress', ref: localVoiceSession('sess-1'), text: 'More local progress' });
+    h.progress({ id: 'same-progress', ref: voiceSessionRef('sess-1'), text: 'More local progress' });
     await tick();
     expect(h.sent().slice(2)).toEqual([commentary('work', `${UPDATE_TAG} Progress in "auth-flow": "More local progress"`)]);
     h.playback(true);
@@ -1410,7 +1412,7 @@ describe('open work delegations', () => {
     expect(h.engine.status().notice).toContain('Session updates waiting');
     await h.call();
     expect(second.sent()).toEqual([update(`${UPDATE_TAG} Your work in "auth-flow" finished. Result: "Safari passes"`, 'speakable')]);
-    h.progress({ id: 'old-progress', ref: localVoiceSession('sess-1'), text: 'No old binding' });
+    h.progress({ id: 'old-progress', ref: voiceSessionRef('sess-1'), text: 'No old binding' });
     await tick();
     expect(second.sent()).toHaveLength(1);
     expect(first.sent()).toEqual([commentary('old-binding', 'Done.')]);
@@ -1477,16 +1479,16 @@ describe('open work delegations', () => {
     await h.call();
     await startWork(h);
     h.playback(true);
-    h.progress({ id: 'unbound', ref: localVoiceSession('other'), text: 'Do not send' });
-    h.progress({ id: 'p1', ref: localVoiceSession('sess-1'), text: 'Old progress' });
-    h.progress({ id: 'p2', ref: localVoiceSession('sess-1'), text: 'Latest progress' });
+    h.progress({ id: 'unbound', ref: voiceSessionRef('other'), text: 'Do not send' });
+    h.progress({ id: 'p1', ref: voiceSessionRef('sess-1'), text: 'Old progress' });
+    h.progress({ id: 'p2', ref: voiceSessionRef('sess-1'), text: 'Latest progress' });
     await tick();
     expect(h.sent()).toHaveLength(1);
     h.playback(false);
     await tick();
     expect(h.sent().slice(1)).toEqual([commentary('work', `${UPDATE_TAG} Progress in "auth-flow": "Latest progress"`)]);
-    h.progress({ id: 'p2', ref: localVoiceSession('sess-1'), text: 'Duplicate text' });
-    h.progress({ id: 'p1', ref: localVoiceSession('sess-1'), text: 'Older duplicate' });
+    h.progress({ id: 'p2', ref: voiceSessionRef('sess-1'), text: 'Duplicate text' });
+    h.progress({ id: 'p1', ref: voiceSessionRef('sess-1'), text: 'Older duplicate' });
     await tick();
     expect(h.sent()).toHaveLength(2);
     h.event(delegation('from-progress'));
@@ -1513,7 +1515,7 @@ describe('open work delegations', () => {
         h.event(turnDone('user'));
         h.event(turnDone('assistant'));
       }
-      h.progress({ id: 'gated', ref: localVoiceSession('sess-1'), text: 'Checking tests' });
+      h.progress({ id: 'gated', ref: voiceSessionRef('sess-1'), text: 'Checking tests' });
       await tick(gate === 'delegation pending' ? 5_100 : 0);
       expect(h.sent()).toHaveLength(1);
       if (gate === 'key held') h.key('up');
@@ -1530,7 +1532,7 @@ describe('open work delegations', () => {
     await h.call();
     await startWork(h);
     h.snapshot([]);
-    h.progress({ id: 'progress', ref: localVoiceSession('sess-1'), text: 'Checking tests' });
+    h.progress({ id: 'progress', ref: voiceSessionRef('sess-1'), text: 'Checking tests' });
     await tick();
     expect(h.sent().at(-1)).toEqual(commentary('work', `${UPDATE_TAG} Progress in "the session": "Checking tests"`));
   });
