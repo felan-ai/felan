@@ -35,17 +35,17 @@ const outcome = { id, state: 'completed' };
 
 class FakeChannel implements DatabaseWireChannel {
   #broadcasts = new Map<string, (message: unknown) => void>();
-  #status?: (status: string) => void;
+  #status?: (status: string, error?: Error) => void;
   readonly track = vi.fn<(payload: Record<string, never>) => Promise<string>>().mockResolvedValue('ok');
   readonly untrack = vi.fn<() => Promise<string>>().mockResolvedValue('ok');
-  readonly subscribe = vi.fn((callback: (status: string) => void) => { this.#status = callback; return this; });
+  readonly subscribe = vi.fn((callback: (status: string, error?: Error) => void) => { this.#status = callback; return this; });
 
   on(_type: 'broadcast', { event }: { event: string }, callback: (message: unknown) => void) {
     this.#broadcasts.set(event, callback);
     return this;
   }
 
-  status(status: string) { this.#status?.(status); }
+  status(status: string, error?: Error) { this.#status?.(status, error); }
   broadcast(event: string, payload: unknown) { this.#broadcasts.get(event)?.({ event, payload }); }
 }
 
@@ -367,6 +367,24 @@ describe('realtime', () => {
     await tick(1_000);
     expect(channels).toHaveLength(5);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    ['CHANNEL_ERROR', 'Join rejected: Unauthorized.', { denied: true }],
+    ['CHANNEL_ERROR', 'UnauthorizedRequest', undefined],
+    ['TIMED_OUT', 'Unauthorized', undefined],
+  ])('reports denial only for an Unauthorized channel error (%s, %s)', async (status, message, detail) => {
+    const { wire, channels } = make();
+    const listener = handlers();
+    const sub = wire.subscribe(session, listener);
+    await tick();
+    channels[0]!.status(status, new Error(message));
+    expect(listener.status.mock.calls).toEqual([detail ? ['lost', detail] : ['lost']]);
+    await tick(75);
+    expect(channels).toHaveLength(2);
+    channels[1]!.status('SUBSCRIBED');
+    expect(listener.status).toHaveBeenLastCalledWith('joined');
+    sub.close();
   });
 
   it('tracks one empty payload only while watching, retries once, and tracks after rejoin', async () => {

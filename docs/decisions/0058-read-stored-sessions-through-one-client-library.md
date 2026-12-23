@@ -130,3 +130,13 @@ reports that the session has content that needs a newer Felan.
   shows those parts as unavailable. Operations outside the ten remote commands
   are rejected with `unsupported_operation`.
 - The web app keeps its own reader until it adopts the package. That is optional.
+
+## Amendment, 2026-12-23
+
+The web reader opts into an ordered timeline because its transcript needs stored
+events and timestamps that are not in the snapshot. The snapshot still controls
+current state. A partial snapshot can preserve state changes after an old session
+continues, without implying that changes from before the archive are available.
+Older pages and saved rows extend the timeline only. They never set the open
+position, and rows from Felan take precedence over a local copy. The reader can
+also follow commands the web app already submitted through its team API.

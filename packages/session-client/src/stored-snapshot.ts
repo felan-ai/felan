@@ -27,8 +27,9 @@ const placeholderParts = Object.freeze(['cwd', 'catalog', 'policy', 'branch'] as
 const withoutModel = Object.freeze([...placeholderParts, 'model'] as const);
 export const unavailableParts = (modelKnown: boolean): readonly UnavailablePart[] => modelKnown ? placeholderParts : withoutModel;
 
-export function foldOpen(reply: ClientOpenSession): { fold: StoredFold; partial: boolean } {
-  const { session, page, snapshot: storedSnapshot } = reply;
+export function foldOpen(reply: ClientOpenSession): { fold: StoredFold; partial: boolean; before: number; snapshotRows: readonly ClientStoredRow[] } {
+  const { session, page } = reply;
+  const storedSnapshot = reply.snapshot ?? reply.partialSnapshot;
   const before = page.rows[0]?.seq ?? Math.min(session.lastSeq + 1, Number.MAX_SAFE_INTEGER);
   // A snapshot that ends before the page starts misses the rows between them, so its parts may have ended since.
   const usable = storedSnapshot?.rulesVersion === SNAPSHOT_RULES_VERSION && storedSnapshot.seq >= before - 1;
@@ -41,12 +42,13 @@ export function foldOpen(reply: ClientOpenSession): { fold: StoredFold; partial:
     catalog: { tools: [], commands: [], models: [] }, policy: { effective: 'host-default', generation: 0 },
     interactions: [], children: [], processes: [], tools: [], presentation: [], activeStreams: [], completionOnlyStreams: [],
   };
+  const snapshotRows = usable ? storedSnapshot.rows : [];
   const merged = new Map<number, ClientStoredRow>();
-  for (const row of usable ? storedSnapshot.rows : []) merged.set(row.seq, row);
+  for (const row of snapshotRows) merged.set(row.seq, row);
   for (const row of page.rows) merged.set(row.seq, row);
   const rows = [...merged.values()].sort((a, b) => a.seq - b.seq);
   const fold = foldRows({ snapshot, runKnown: false, modelKnown: false, unreadable: { newer: false, invalid: false }, positions: new Map() }, rows);
-  return { fold, partial: !usable };
+  return { fold, partial: !reply.snapshot || !usable, before, snapshotRows };
 }
 
 export function foldRows(fold: StoredFold, rows: readonly ClientStoredRow[]): StoredFold {

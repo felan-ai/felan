@@ -180,6 +180,14 @@ describe('client stored session and host records', () => {
 });
 
 describe('client open session reply', () => {
+  it('accepts a sparse partial snapshot with or without a full snapshot', () => {
+    const { snapshot, ...reply } = openSession;
+    for (const full of [reply, openSession]) {
+      const partial = { ...full, partialSnapshot: snapshot };
+      expect(protocol.parseClientOpenSession(partial)).toEqual(partial);
+    }
+  });
+
   it('accepts a sparse snapshot and a contiguous page that retains newer and invalid events', () => {
     expect(protocol.parseClientOpenSession(openSession)).toEqual(openSession);
     const { snapshot: _, ...withoutSnapshot } = openSession;
@@ -216,6 +224,7 @@ describe('client open session reply', () => {
     [{ seq: 10, rulesVersion: 0, rows: [] }, /Schema validation failed/],
   ] as const)('rejects an invalid open snapshot %j', (snapshot, error) => {
     expect(() => protocol.parseClientOpenSession({ ...openSession, snapshot })).toThrow(error);
+    expect(() => protocol.parseClientOpenSession({ ...openSession, partialSnapshot: snapshot })).toThrow(error);
   });
 
   it('limits the open page without limiting the snapshot to one page', () => {

@@ -4,7 +4,7 @@ import type { StoredSubscription, StoredWireHandlers } from './stored-wire.js';
 
 export interface DatabaseWireChannel {
   on(type: 'broadcast', filter: { event: string }, callback: (message: unknown) => void): unknown;
-  subscribe(callback: (status: string) => void): unknown;
+  subscribe(callback: (status: string, error?: Error) => void): unknown;
   track(payload: Record<string, never>): PromiseLike<unknown>;
   untrack(): PromiseLike<unknown>;
 }
@@ -116,7 +116,7 @@ export class DatabaseChannels<Channel extends DatabaseWireChannel> {
           if (deliver) this.#broadcast(topic, deliver);
         });
       }
-      channel.subscribe(status => {
+      channel.subscribe((status, error) => {
         if (topic.join !== join) return;
         if (status === 'SUBSCRIBED' && !join.ready) {
           join.ready = true;
@@ -124,20 +124,20 @@ export class DatabaseChannels<Channel extends DatabaseWireChannel> {
           this.#broadcast(topic, h => h.status('joined'));
           void this.#syncPresence(topic, join);
         } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          this.#lost(topic);
+          this.#lost(topic, status === 'CHANNEL_ERROR' && error instanceof Error && /\bUnauthorized\b/.test(error.message));
         }
       });
     } catch { this.#lost(topic); }
   }
 
-  #lost(topic: Topic<Channel>): void {
+  #lost(topic: Topic<Channel>, denied = false): void {
     if (!topic.listeners.size || topic.cancelRetry) return;
     this.#leave(topic);
     topic.cancelRetry = this.clock.setTimeout(() => {
       topic.cancelRetry = undefined;
       void this.#join(topic);
     }, retryDelay(topic.attempt++, this.retry));
-    this.#broadcast(topic, h => h.status('lost'));
+    this.#broadcast(topic, h => denied ? h.status('lost', { denied: true }) : h.status('lost'));
   }
 
   #leave(topic: Topic<Channel>): void {
