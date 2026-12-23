@@ -661,14 +661,29 @@ const outcome = (id: string, state: ClientCommandOutcomes['commands'][number]['s
   ({ commands: [{ id, session, op: 'prompt', state, ...(result ? { outcome: result } : {}) }] });
 
 describe('StoredSessionReader commands and operations', () => {
-  it('follows accepted commands without resending and checks outcomes by polling and notification', async () => {
+  it('settles a followed command whose outcome already exists without waiting for a poll or a notification', async () => {
+    const { reader, wire, clock, start } = fixture();
+    await start();
+    wire.outcomes.mockResolvedValueOnce(outcome(id, 'completed', accepted(id)));
+    await expect(reader.follow(id, command)).resolves.toEqual(accepted(id));
+    expect(wire.outcomes).toHaveBeenCalledExactlyOnceWith([id], { signal: expect.any(AbortSignal) });
+    expect(reader.state.pending).toEqual([]);
+    expect(wire.send).not.toHaveBeenCalled();
+    expect(clock.count).toBe(0);
+    reader.close();
+  });
+
+  it('follows accepted commands without resending and checks outcomes at once, by polling and by notification', async () => {
     const { reader, wire, clock, start } = fixture({ ...opened(), host: { ...host, status: 'offline' } });
     await start();
     const work = reader.follow(id, command);
     expect(reader.state.pending).toEqual([{ id, command, state: 'pending' }]);
+    expect(wire.outcomes).toHaveBeenCalledExactlyOnceWith([id], { signal: expect.any(AbortSignal) });
     await expect(reader.follow(id, command)).resolves.toMatchObject({ error: { code: 'request_conflict' } });
     wire.outcomes.mockResolvedValueOnce(outcome(id, 'claimed'));
-    await clock.advance(10_000);
+    await clock.advance(9_999);
+    expect(wire.outcomes).toHaveBeenCalledOnce();
+    await clock.advance(1);
     expect(reader.state.pending).toMatchObject([{ id, state: 'claimed' }]);
     wire.outcomes.mockResolvedValueOnce(outcome(id, 'completed', accepted(id)));
     wire.handlers.outcome({ id, state: 'completed' });
