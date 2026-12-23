@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { canonicalProspectivePath, pathInside } from './target.js';
 import { CONTROL_LIMITS, ControlResourceSchema, ControlSessionMetadataSchema, ControlSessionSchema, ControlStoreError, SessionProfileSchema, assertControlRow, parseControlState, type ControlContinuation, type ControlProjection, type ControlRequest, type ControlResource, type ControlSession, type ControlSessionMetadata, type ControlState, type SessionProfile } from './control-state.js';
-import { CONTROL_TABLES, ControlDatabase, sha256, type ControlRow, type ControlTable, type PersistenceBoundary, type RemoteDatabase, type StoredControl } from './persistence.js';
+import { CONTROL_TABLES, RECOVERED_INTERACTION, ControlDatabase, sha256, type ControlRow, type ControlTable, type PersistenceBoundary, type RemoteDatabase, type StoredControl } from './persistence.js';
 import type { DaemonOwnership } from './ownership.js';
 import { recoverControlState, type RecoveryPlan } from './control-recovery.js';
 import { CONTINUE_RECORD_BYTES, parseContinueRecord, type ContinueRecord } from './run-hold.js';
@@ -428,6 +428,17 @@ export class DaemonControlStore {
   }
   /** Deletes every continue record, including ones this daemon could not read. */
   clearHeldRuns(): void { this.deleteHeldRuns(this.file.heldRuns().map(row => row.session)); }
+  pendingRecoveredInteractions(): Map<string, Set<string>> {
+    const pending = new Map<string, Set<string>>();
+    for (const { id, data: session } of this.file.records(RECOVERED_INTERACTION)) {
+      const ids = pending.get(session) ?? new Set<string>();
+      ids.add(id); pending.set(session, ids);
+    }
+    return pending;
+  }
+  clearRecoveredInteractions(ids: ReadonlySet<string>): void {
+    if (ids.size) this.file.transaction(() => { for (const id of ids) this.file.deleteRecord(RECOVERED_INTERACTION, id); });
+  }
   recover(held: readonly ContinueRecord[] = []): ControlCommit<RecoveryPlan> {
     if (!this.recoveryRequired) throw new ControlStoreError('invalid_request', 'Recovery is only valid immediately after reopening persisted state.');
     this.recoveryRequired = false;
@@ -435,10 +446,10 @@ export class DaemonControlStore {
       const plan = recoverControlState(state, now, held);
       for (const id of plan.changedSessions) touched.add(id);
       this.prune(state, now, touched); return plan;
-    }); } catch (error) { this.recoveryRequired = true; throw error; }
+    }, plan => plan.changedInteractions); } catch (error) { this.recoveryRequired = true; throw error; }
   }
   compact(): ControlCommit<void> { return this.commit((state, touched, now) => this.prune(state, now, touched)); }
-  private commit<T>(change: (state: ControlState, touched: Set<string>, now: number) => T): ControlCommit<T> {
+  private commit<T>(change: (state: ControlState, touched: Set<string>, now: number) => T, recovered?: (value: T) => ReadonlyMap<string, string>): ControlCommit<T> {
     this.file.assertCurrent();
     if (this.recoveryRequired) throw new ControlStoreError('storage_failure', 'Recover the persisted control state before admitting mutations.');
     const state = draft(this.state); const touched = new Set<string>(); const now = this.time(state.clock);
@@ -448,7 +459,7 @@ export class DaemonControlStore {
       session.revision++; session.updatedAt = now; revisions[id] = session.revision;
     }
     state.clock = now;
-    this.persist(state); this.state = state;
+    this.persist(state, recovered?.(value)); this.state = state;
     return { value: structuredClone(value), revisions };
   }
   /**
@@ -456,7 +467,7 @@ export class DaemonControlStore {
    * cross-row references need a full recheck only when their session lineage or interaction dependencies change.
    * A session whose committed object is unchanged also has unchanged projections, which are not visited.
    */
-  private persist(state: ControlState): void {
+  private persist(state: ControlState, recoveredInteractions?: ReadonlyMap<string, string>): void {
     const upserts: [ControlTable, ControlRow][] = []; const deletes: [ControlTable, string][] = [];
     const applied: (() => void)[] = []; const replaced = new Set<string>(); const installed: object[] = [];
     const changed: Pick<ControlState, RowTable> = { sessions: [], requests: [], interactions: [], continuations: [], resources: [] };
@@ -533,7 +544,8 @@ export class DaemonControlStore {
     if ((scoped ? changed.resources : state.resources).some(resource => !this.validResource(state, resource, lookup))) throw new ControlStoreError('storage_failure', 'Resource scope mismatch.');
     // An unchanged state skips the synchronous transaction; its clock advance is never needed below a row's timestamp.
     if (upserts.length || deletes.length || !this.initialized) {
-      this.file.write({ meta: { namespace: state.namespace, agentDir: state.agentDir, clock: state.clock }, upserts, deletes });
+      this.file.write({ meta: { namespace: state.namespace, agentDir: state.agentDir, clock: state.clock }, upserts, deletes,
+        ...(recoveredInteractions?.size ? { recoveredInteractions } : {}) });
       this.initialized = true;
     }
     for (const apply of applied) apply();

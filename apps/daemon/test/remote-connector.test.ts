@@ -10,6 +10,8 @@ import type { RemoteClock, TimerHandle } from '../src/remote/backoff.js';
 import { connectLocalIpc } from '../src/daemon/ipc.js';
 import { protocolTarget } from '../src/daemon/target.js';
 import { SessionServer } from '../src/daemon/server.js';
+import { DaemonControlStore } from '../src/daemon/control-store.js';
+import { SessionRegistry } from '../src/daemon/registry.js';
 import { TestHostConfiguration } from './fixtures/host-services.js';
 import { serverFixture, startedSession, requestId, now } from './fixtures/server.js';
 import { offlineModel } from './fixtures/registry.js';
@@ -1041,6 +1043,70 @@ describe('RemoteConnector publication', () => {
     expect(f.platform.publications.at(-1)?.session.runState).toBe('interrupted');
     expect(f.connector.store.session(f.id)?.stateRecorded).toBe(true);
   });
+
+  it.each(['offline', 'login later', 'restart before recording'])(
+    'records only the questions changed by startup recovery, with %s', async mode => {
+      const f = await fixture();
+      const unshared = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel })).sessionId;
+      f.connector.setShared(f.id, true); f.connector.setShared(unshared, true); await f.clock.tick();
+      f.connector.setShared(unshared, false); await f.clock.tick();
+      await f.registry.shutdown();
+      const put = (id: string, session: string, options: { deferrable?: boolean; expiresAt?: number } = {}) => {
+        const commit = f.store.putInteraction({ id, scope: { kind: 'session', session, root: session }, state: 'waiting', createdAt: now,
+          request: { kind: 'select', title: 'Continue?', choices: [{ id: 'continue', title: 'Continue' }], multiple: false }, ...options });
+        f.registry.publishInteraction(commit.value, commit.revisions);
+      };
+      const expiry = now + 60_000;
+      put('cancel', f.id); put('defer', f.id, { deferrable: true }); put('expire', f.id, { expiresAt: expiry });
+      put('old-cancellation', f.id); put('already-deferred', f.id, { deferrable: true }); put('private', unshared);
+      for (const settle of [() => f.store.cancelInteraction('old-cancellation', 'abort'), () => f.store.deferInteraction('already-deferred')]) {
+        const commit = settle();
+        f.registry.publishInteraction(commit.value, commit.revisions);
+      }
+      await f.clock.tick();
+      const acked = f.connector.outbox.acked(f.id); const unsharedSeq = f.connector.outbox.nextSeq(unshared);
+      const requests = f.platform.publications.filter(row => row.session.session === f.id).flatMap(row => row.events)
+        .flatMap(event => event.change.type === 'interaction.requested' ? [event.change.interaction.id] : []);
+      expect(requests).toEqual(['cancel', 'defer', 'expire', 'old-cancellation', 'already-deferred', 'already-deferred']);
+      if (mode === 'login later') await f.connector.configure({ action: 'logout' });
+      await f.connector.stop(); f.store.close();
+      const connect = async () => { throw new PlatformError('retry', 'offline'); };
+      const reopen = () => {
+        const store = new DaemonControlStore(f.owner, { now: () => expiry });
+        const registry = new SessionRegistry({ ...f.registry.options, store });
+        cleanups.push(async () => { await f.connector.stop(); await registry.shutdown(); store.close(); });
+        return { store, options: { database: store.database, registry, connect } };
+      };
+      let recovered = reopen();
+      if (mode === 'restart before recording') {
+        expect(recovered.store.interactions().find(item => item.id === 'cancel')?.state).toBe('cancelled');
+        recovered.store.close(); recovered = reopen();
+      }
+      const append = vi.spyOn(RemoteOutbox.prototype, 'append');
+      await f.restart(recovered.options);
+      expect(f.connector['options'].registry.binding(f.id)).toBeUndefined();
+      if (mode === 'login later') {
+        expect(f.connector.outbox.pending(f.id)).toEqual([]);
+        await f.login();
+      }
+      expect(f.connector.status().state).toBe('offline');
+      expect(append).toHaveBeenCalledTimes(1);
+      const events = f.connector.outbox.pending(f.id);
+      expect(events.map(event => event.seq)).toEqual([1, 2, 3, 4, 5, 6].map(offset => acked + offset));
+      expect(events.map(event => event.change)).toEqual([
+        expect.objectContaining({ type: 'model.updated' }), expect.objectContaining({ type: 'run.updated' }), expect.objectContaining({ type: 'metadata.updated' }),
+        { type: 'interaction.resolved', interaction: expect.objectContaining({ id: 'cancel', state: 'cancelled', result: { cancelled: true, reason: 'restart' } }) },
+        { type: 'interaction.requested', interaction: expect.objectContaining({ id: 'defer', state: 'deferred', expiresAt: expiry + 30 * 60 * 1000 }) },
+        { type: 'interaction.resolved', interaction: expect.objectContaining({ id: 'expire', state: 'expired', result: { cancelled: true, reason: 'timeout' } }) },
+      ]);
+      expect(f.connector.outbox.nextSeq(unshared)).toBe(unsharedSeq);
+      await f.connector.stop(); recovered.store.close();
+      await f.restart(reopen().options);
+      expect(append).toHaveBeenCalledTimes(1);
+      expect(f.connector.outbox.pending(f.id)).toEqual(events);
+      expect(f.connector.outbox.nextSeq(unshared)).toBe(unsharedSeq);
+    }, 20_000,
+  );
 
   it('re-records run and metadata changed while logged out at the next login', async () => {
     const f = await fixture(); f.connector.setShared(f.id, true); await f.clock.tick();

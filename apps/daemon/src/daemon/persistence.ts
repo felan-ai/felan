@@ -88,10 +88,12 @@ export type ControlTable = typeof CONTROL_TABLES[number];
 export interface ControlRow { readonly id: string; readonly ord: number; readonly data: string }
 interface ControlMeta { readonly namespace: string; readonly agentDir: string; readonly clock: number }
 export interface StoredControl { readonly meta: ControlMeta; readonly rows: Readonly<Record<ControlTable, readonly ControlRow[]>> }
+export const RECOVERED_INTERACTION = 'recovered_interaction';
 export interface ControlChanges {
   readonly meta: ControlMeta;
   readonly upserts: readonly (readonly [ControlTable, ControlRow])[];
   readonly deletes: readonly (readonly [ControlTable, string])[];
+  readonly recoveredInteractions?: ReadonlyMap<string, string>;
 }
 
 export interface RemoteDatabase {
@@ -296,8 +298,12 @@ export class ControlDatabase implements RemoteDatabase {
     try {
       this.transaction(() => {
         const statements = this.statements!;
-        for (const [table, id] of changes.deletes) statements[table].remove.run(id);
+        for (const [table, id] of changes.deletes) {
+          statements[table].remove.run(id);
+          if (table === 'interactions') this.deleteRecord(RECOVERED_INTERACTION, id);
+        }
         for (const [table, row] of changes.upserts) statements[table].upsert.run(row.id, row.ord, row.data);
+        for (const [id, session] of changes.recoveredInteractions ?? []) this.putRecord(RECOVERED_INTERACTION, id, session);
         statements.putMeta.run('namespace', changes.meta.namespace); statements.putMeta.run('agentDir', changes.meta.agentDir);
         statements.putMeta.run('clock', String(changes.meta.clock));
       });

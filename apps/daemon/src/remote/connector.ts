@@ -11,6 +11,7 @@ import type { SessionServer } from '../daemon/server.js';
 import type { HostConfig } from '../daemon/host-config.js';
 import type { ProjectionOutput } from '../daemon/projection.js';
 import { commandError } from '../daemon/commands.js';
+import { interactionForProtocol } from '../daemon/interaction-protocol.js';
 import { redact } from '../logger.js';
 import { DAEMON_VERSION } from '../version.js';
 import { retryDelay, schedule, systemClock, type RemoteClock, type TimerHandle } from './backoff.js';
@@ -119,6 +120,7 @@ export class RemoteConnector {
   private readonly recordingIssues = new Map<string, string>();
   private readonly recordingBlocked = new Set<string>();
   private readonly rootIds = new Map<string, string>();
+  private readonly recoveredInteractions = new Map<string, ReadonlySet<string>>();
   /** The host of the last connection. Sessions published under another host are left alone until that host connects again. */
   private boundHost: string | undefined;
 
@@ -158,8 +160,9 @@ export class RemoteConnector {
     if (this.started || this.stopped) return;
     this.started = true;
     this.unobserve = this.options.registry.observe(event => this.observe(event), id => this.safelyBackfill(id));
-    // Startup recovery settled runs, residency and interactions before any observer existed.
+    // Startup recovery committed changes before any observer existed.
     for (const id of this.options.registry.recovery?.changedSessions ?? []) this.markStateUnrecorded(id);
+    this.loadRecoveredInteractions();
     const generation = this.generation;
     this.track((async () => {
       try {
@@ -576,33 +579,59 @@ export class RemoteConnector {
       if (record?.backfilled && record.stateRecorded && !record.terminal) this.store.setSession(session, { ...record, stateRecorded: false });
     } catch (error) { this.recordingFailure(session, error); }
   }
+  private loadRecoveredInteractions(): void {
+    const control = this.options.registry.options.store;
+    try {
+      const discard = new Set<string>();
+      for (const [session, ids] of control.pendingRecoveredInteractions()) {
+        try {
+          const row = control.findSessionMetadata(session);
+          const sharing = row && row.deletedAt === undefined ? this.sharing(session, row.root) : undefined;
+          if (sharing?.record?.backfilled && sessionShared({ ...sharing, configured: true })) this.recoveredInteractions.set(session, ids);
+          else for (const id of ids) discard.add(id);
+        } catch (error) { this.recordingFailure(session, error); }
+      }
+      control.clearRecoveredInteractions(discard);
+    } catch (error) { this.recordingFailure('outbox', new RemoteStorageError('Could not load recovered interactions.', { cause: error })); }
+  }
   /**
-   * Re-records each shared session's current run and metadata that the outbox may lack; it never replays messages.
+   * Re-records current state and questions changed by startup recovery; it never replays messages.
    * Changes made while a session was unshared stay unrecorded by design.
    */
   private recordStates(): void {
     for (const row of this.options.registry.list()) {
       try {
         const record = this.store.session(row.id);
-        if (!record?.backfilled || record.stateRecorded || record.terminal || this.recordingBlocked.has(row.id) || !sessionShared(this.sharing(row.id, row.root))) continue;
+        if (!record?.backfilled || (record.stateRecorded && !this.recoveredInteractions.has(row.id)) || record.terminal
+          || this.recordingBlocked.has(row.id) || !sessionShared(this.sharing(row.id, row.root))) continue;
         this.recordState(row.id);
       } catch (error) { this.recordingFailure(row.id, error); }
     }
   }
   private recordState(session: string): void {
-    const row = this.options.registry.options.store.findSessionMetadata(session);
+    const control = this.options.registry.options.store;
+    const row = control.findSessionMetadata(session);
     if (!row || row.deletedAt !== undefined) return;
     const rev = Math.max(1, row.revision); const occurredAt = this.clock.now();
-    const snapshot = this.options.registry.projection(session).snapshot();
-    const changes: KnownSessionChange[] = [
-      { type: 'model.updated', model: snapshot.model, thinking: snapshot.thinking },
-      { type: 'run.updated', run: row.run }, { type: 'metadata.updated', title: row.title, state: row.state, residency: row.residency },
-    ];
+    const changes: KnownSessionChange[] = [];
+    if (row.model && row.thinking) changes.push({ type: 'model.updated', model: row.model, thinking: row.thinking });
+    changes.push({ type: 'run.updated', run: row.run }, { type: 'metadata.updated', title: row.title, state: row.state, residency: row.residency });
+    const recovered = this.recoveredInteractions.get(session);
+    if (recovered) for (const item of control.interactions()) {
+      if (!recovered.has(item.id) || item.scope.kind !== 'session' || item.scope.session !== session || item.state === 'waiting') continue;
+      changes.push({ type: item.state === 'deferred' ? 'interaction.requested' : 'interaction.resolved', interaction: interactionForProtocol(item) });
+    }
     this.outbox.append(session, changes.flatMap(change => {
       const value = this.publicationChange(session, change);
       return value ? [{ rev, occurredAt, change: value }] : [];
     }));
+    // The append buffers rows. Keep recovery IDs until the outbox has committed them.
+    if (recovered) this.outbox.flush(session);
     this.store.setSession(session, { ...this.record(session), stateRecorded: true });
+    if (recovered) {
+      control.clearRecoveredInteractions(recovered);
+      this.recoveredInteractions.delete(session);
+    }
     this.wakePublish();
   }
   private safelyBackfill(session: string): void {

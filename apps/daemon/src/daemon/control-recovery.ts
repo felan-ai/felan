@@ -11,10 +11,11 @@ export interface RecoveryPlan {
   /** Runs a previous daemon held at a step end, parents before children; the registry continues them. */
   continueRuns: ContinueRecord[];
   changedSessions: Set<string>;
+  changedInteractions: Map<string, string>;
 }
 
 export function recoverControlState(state: ControlState, now: number, held: readonly ContinueRecord[] = []): RecoveryPlan {
-  const plan: RecoveryPlan = { resumableContinuations: [], reconcileDetached: [], missingResources: [], restoreSessions: [], continueRuns: [], changedSessions: new Set() };
+  const plan: RecoveryPlan = { resumableContinuations: [], reconcileDetached: [], missingResources: [], restoreSessions: [], continueRuns: [], changedSessions: new Set(), changedInteractions: new Map() };
   const sessions = new Map(state.sessions.map(session => [session.id, session]));
   const continuing = new Set<string>();
   for (const record of held) {
@@ -73,8 +74,13 @@ export function recoverControlState(state: ControlState, now: number, held: read
   });
   state.interactions = state.interactions.map((interaction): Interaction => {
     if (interaction.state !== 'waiting' && interaction.state !== 'deferred') return interaction;
-    if (interaction.scope.kind === 'session') plan.changedSessions.add(interaction.scope.session);
-    if (interaction.expiresAt !== undefined && interaction.expiresAt <= now) return { ...interaction, state: 'expired', resolvedAt: now, result: { cancelled: true, reason: 'timeout' } };
+    const expired = interaction.expiresAt !== undefined && interaction.expiresAt <= now;
+    if (!expired && interaction.state === 'deferred' && interaction.deferrable) return interaction;
+    if (interaction.scope.kind === 'session') {
+      plan.changedSessions.add(interaction.scope.session);
+      plan.changedInteractions.set(interaction.id, interaction.scope.session);
+    }
+    if (expired) return { ...interaction, state: 'expired', resolvedAt: now, result: { cancelled: true, reason: 'timeout' } };
     if (interaction.deferrable) return { ...interaction, state: 'deferred', expiresAt: interaction.expiresAt ?? now + 30 * 60 * 1000 };
     return { ...interaction, state: 'cancelled', resolvedAt: now, result: { cancelled: true, reason: 'restart' } };
   });

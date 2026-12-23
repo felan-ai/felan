@@ -226,7 +226,8 @@ it('preserves the recovery plan and outcomes for mixed persisted work', async ()
   const held: ContinueRecord = { version: 1, session: 'other', root: 'other', run: { id: 'other-run' }, leaf: 'leaf', queue: [] };
   const store = f.open(); const plan = store.recover([held]).value;
   expect(plan).toEqual({ resumableContinuations: ['ready'], reconcileDetached: ['detached'], missingResources: ['foreground'],
-    restoreSessions: ['root'], continueRuns: [held], changedSessions: new Set(['root', 'other', 'child']) });
+    restoreSessions: ['root'], continueRuns: [held], changedSessions: new Set(['root', 'other', 'child']),
+    changedInteractions: new Map([['wait', 'root'], ['defer', 'root'], ['expire', 'root']]) });
   const recovered = store.snapshot();
   expect(recovered.requests.map(row => [row.phase, row.response?.outcome])).toEqual([['terminal', 'rejected'], ['terminal', 'indeterminate']]);
   expect(recovered.sessions.map(row => [row.residency, row.run.state])).toEqual([['evicted', 'interrupted'], ['evicted', 'running'], ['evicted', 'interrupted']]);
