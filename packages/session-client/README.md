@@ -40,8 +40,9 @@ again with `force` after an unauthorized reply.
 
 ## Other exports
 
-- `StoredWire` is the port between the reader and Felan. `StoredWireError` has
-  fixed messages, so an adapter cannot pass on a token or a remote error text.
+- `StoredWire` is the port between the reader and Felan. `StoredWireError` has a
+  fixed message for each code. Only a refusal that Felan's API words for the user,
+  such as a plan limit, replaces it.
   Its `unsupported` code means this Felan install does not have the feature.
 - `applySessionChange` and `applySessionText` apply one change or one piece of
   live text to a snapshot. The caller orders them and handles gaps.

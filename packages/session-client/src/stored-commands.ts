@@ -13,7 +13,7 @@ const closeMessage = 'The reader closed before the command outcome was known.';
 const expiredMessage = 'The stored command expired.';
 const commandError: Record<StoredWireErrorCode, KnownErrorCode> = {
   unauthorized: 'authentication_required', forbidden: 'forbidden', not_found: 'not_found', unsupported: 'unsupported_operation',
-  invalid_request: 'invalid_request', conflict: 'request_conflict', not_shared: 'forbidden', host_offline: 'unavailable',
+  invalid_request: 'invalid_request', conflict: 'request_conflict', not_shared: 'forbidden', host_offline: 'unavailable', limit_reached: 'forbidden',
   rate_limited: 'busy', unavailable: 'unavailable',
 };
 

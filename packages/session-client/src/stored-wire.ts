@@ -26,7 +26,7 @@ export interface StoredSubscription {
 }
 
 export type StoredWireErrorCode = 'unauthorized' | 'forbidden' | 'not_found' | 'unsupported' | 'invalid_request'
-  | 'conflict' | 'not_shared' | 'host_offline' | 'rate_limited' | 'unavailable';
+  | 'conflict' | 'not_shared' | 'host_offline' | 'limit_reached' | 'rate_limited' | 'unavailable';
 
 const messages: Record<StoredWireErrorCode, string> = {
   unauthorized: 'Sign in to access stored sessions.',
@@ -37,13 +37,15 @@ const messages: Record<StoredWireErrorCode, string> = {
   conflict: 'The request conflicts with an existing request.',
   not_shared: 'This session is not shared.',
   host_offline: 'The session host is offline.',
+  limit_reached: 'The plan of this team does not allow it.',
   rate_limited: 'Too many stored session requests.',
   unavailable: 'Stored sessions are unavailable.',
 };
 
 export class StoredWireError extends Error {
-  constructor(public readonly code: StoredWireErrorCode) {
-    super(messages[code]);
+  /** `detail` is only for a refusal that Felan's API words for the user. Other errors can hold a token or internals. */
+  constructor(public readonly code: StoredWireErrorCode, detail?: string) {
+    super(detail || messages[code]);
     this.name = 'StoredWireError';
   }
 }

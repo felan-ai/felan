@@ -195,12 +195,14 @@ describe('HTTP calls', () => {
     [401, 'unauthorized', 'unauthorized'], [403, 'forbidden', 'forbidden'], [404, 'not_found', 'not_found'],
     [400, 'invalid_request', 'invalid_request'], [409, 'conflict', 'conflict'], [409, 'not_shared', 'not_shared'],
     [409, 'host_offline', 'host_offline'], [426, 'unsupported_schema', 'unsupported'], [422, 'unsupported_operation', 'unsupported'],
-    [429, 'rate_limited', 'rate_limited'], [408, 'unavailable', 'unavailable'], [503, 'forbidden', 'unavailable'],
+    [402, 'limit_reached', 'limit_reached'], [429, 'rate_limited', 'rate_limited'], [408, 'unavailable', 'unavailable'], [503, 'forbidden', 'unavailable'],
     [404, 'unrecognized', 'unsupported'], [403, 'unrecognized', 'unavailable'],
-  ] as const)('maps HTTP %s and body code %s to %s', async (status, code, expected) => {
+  ] as const)('maps HTTP %s and body code %s to %s and keeps only the wording of a known refusal', async (status, code, expected) => {
     const { wire, fetch, tokens } = make();
-    fetch.mockImplementation(async () => Response.json({ code, message: access }, { status }));
-    await expect(wire.send(command)).rejects.toEqual(new StoredWireError(expected));
+    const message = 'Cloud minutes for this month are used up.';
+    fetch.mockImplementation(async () => Response.json({ code, message }, { status }));
+    const refusal = status !== 401 && status < 500 && code !== 'unrecognized';
+    await expect(wire.send(command)).rejects.toEqual(new StoredWireError(expected, refusal ? message : undefined));
     expect(tokens.accessToken.mock.calls).toEqual(expected === 'unauthorized' ? [[undefined], [{ force: true }]] : [[undefined]]);
     expect(fetch).toHaveBeenCalledTimes(expected === 'unauthorized' ? 2 : 1);
   });

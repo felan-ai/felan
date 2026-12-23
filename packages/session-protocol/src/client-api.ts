@@ -163,7 +163,7 @@ export const ClientCommandAcceptedSchema = Type.Object({
 });
 export const ClientCommandErrorSchema = Type.Object({
   code: enumOf(['unauthorized', 'forbidden', 'not_found', 'invalid_request', 'conflict', 'not_shared', 'host_offline',
-    'unsupported_schema', 'unsupported_operation', 'rate_limited', 'unavailable'] as const), message: DiagnosticTextSchema,
+    'unsupported_schema', 'unsupported_operation', 'limit_reached', 'rate_limited', 'unavailable'] as const), message: DiagnosticTextSchema,
 });
 export const ClientCommandOutcomesSchema = Type.Object({
   commands: Type.Array(Type.Object({

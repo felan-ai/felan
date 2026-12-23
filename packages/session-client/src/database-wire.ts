@@ -55,8 +55,8 @@ function databaseError(error: unknown, status?: number): StoredWireError {
 
 function apiError(body: unknown, status: number): StoredWireError {
   try {
-    const { code } = parseClientCommandError(body);
-    return new StoredWireError(code === 'unsupported_schema' || code === 'unsupported_operation' ? 'unsupported' : code);
+    const { code, message } = parseClientCommandError(body);
+    return new StoredWireError(code === 'unsupported_schema' || code === 'unsupported_operation' ? 'unsupported' : code, message);
   } catch { return new StoredWireError(status === 404 ? 'unsupported' : 'unavailable'); }
 }
 
@@ -276,7 +276,7 @@ export class DatabaseWire<Channel extends DatabaseWireChannel = DatabaseWireChan
       });
     } catch (error) {
       signal.throwIfAborted();
-      throw new StoredWireError(error instanceof StoredWireError ? error.code : 'unavailable');
+      throw error instanceof StoredWireError ? error : new StoredWireError('unavailable');
     } finally { cancel(); }
   }
 }

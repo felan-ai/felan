@@ -308,7 +308,7 @@ describe('client commands and outcomes', () => {
       expect(() => protocol.parseClientCommandAccepted({ ...accepted, ...fields })).toThrow(protocol.ProtocolValidationError);
     }
     for (const code of ['unauthorized', 'forbidden', 'not_found', 'invalid_request', 'conflict', 'not_shared', 'host_offline',
-      'unsupported_schema', 'unsupported_operation', 'rate_limited', 'unavailable']) {
+      'unsupported_schema', 'unsupported_operation', 'limit_reached', 'rate_limited', 'unavailable']) {
       const error = { code, message: 'Command failed.' };
       expect(protocol.parseClientCommandError(error)).toEqual(error);
     }
