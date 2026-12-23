@@ -27,7 +27,7 @@ async function fixture(history: Message[] = []) {
   const waiting = new Promise<ResponseFor<'prompt'>>((yes, no) => { resolve = yes; reject = no; });
   const request = vi.fn(() => waiting);
   const client = {
-    status: 'ready', capabilities: { operations: ['prompt', 'steer', 'follow_up', 'session.history', 'close'] }, request,
+    status: 'ready', operations: () => ['prompt', 'steer', 'follow_up', 'session.history', 'close'], request,
     subscribe: (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); },
     readAttachment: (session: string) => sessions.has(session) ? { state: { status: 'live', snapshot: sessions.get(session) } } : undefined,
     attach: vi.fn(async () => ({ outcome: 'accepted' })), detach: vi.fn(async () => {}), close: vi.fn(),

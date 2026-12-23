@@ -39,6 +39,18 @@ async function fixture(options: Partial<ConstructorParameters<typeof SessionClie
 }
 
 describe('shared session client', () => {
+  it('reports the negotiated operations for every session only while the connection is ready', async () => {
+    const { client, fake } = await fixture({ reconnectAttempts: 0 });
+    expect(client.operations('session')).toEqual([]);
+    const connecting = client.connect();
+    expect(client.operations('session')).toEqual([]);
+    const hello = await connecting;
+    expect(client.operations('session')).toEqual(hello.operations);
+    expect(client.operations('another-session')).toEqual(hello.operations);
+    fake.lose();
+    expect(client.operations('session')).toEqual([]);
+  });
+
   it('negotiates an immutable generic UI capability offer and keeps unsupported actions local', async () => {
     const offered: Array<'ui.action'> = ['ui.action'];
     const { client, fake, identity } = await fixture({ capabilities: offered });

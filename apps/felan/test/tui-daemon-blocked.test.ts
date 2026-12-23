@@ -14,7 +14,7 @@ const manual = `Cleanup cannot be retried safely; force-terminate the daemon pro
 function fixture(detail = blocked, answer = true) {
   const request = vi.fn(async () => ({ outcome: 'accepted', result: { daemonVersion: 'fixture', state: 'blocked', blocked: detail,
     active: { sessions: 1, runs: 0, work: 0, attachments: 1 }, setupNeeds: [] } }));
-  const client = { status: 'ready', capabilities: { operations: ['host.status', 'prompt', 'sessions.create'] }, request,
+  const client = { status: 'ready', capabilities: { operations: ['host.status', 'sessions.create'] }, operations: () => ['prompt'], request,
     subscribe: () => () => {}, connect: async () => {}, close() {} } as unknown as SessionClient;
   const controller = new TuiSessionController(client);
   const confirm = vi.fn(async () => answer); const select = vi.fn(async () => undefined);

@@ -1,0 +1,26 @@
+import type { Operation, OperationParams, ResponseFor } from '@felan-ai/session-protocol';
+import type { BlockedReason } from './diagnostics.js';
+import type { SessionState } from './reducer.js';
+
+export interface AttachmentState {
+  readonly id: string;
+  readonly session: string;
+  readonly requirePolicy?: 'acp-strict';
+  readonly sessionDir?: string;
+  readonly binding?: string;
+  readonly state: SessionState;
+  /** When the latest snapshot made this attachment live. */
+  readonly liveSince?: number;
+  /** Why the attachment last became blocked. */
+  readonly blocked?: BlockedReason;
+}
+
+export interface Sessions {
+  attach(session: string, options?: { requirePolicy?: 'acp-strict'; sessionDir?: string }): Promise<ResponseFor<'attach'>>;
+  detach(session: string): Promise<ResponseFor<'detach'>>;
+  retryAttach(session: string): Promise<ResponseFor<'attach'>>;
+  readAttachment(session: string): AttachmentState | undefined;
+  request<O extends Operation>(op: O, params: OperationParams<O>, options?: { session?: string; id?: string }): Promise<ResponseFor<O>>;
+  subscribe(listener: () => void): () => void;
+  operations(session: string): readonly Operation[];
+}

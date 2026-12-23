@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import type { Execution } from '@felan-ai/session-protocol';
+import type { Execution, Operation } from '@felan-ai/session-protocol';
 import { ClientAgentHost } from '../src/client/agent-host.js';
 import { snapshot } from './client-fixtures.js';
 import { deferred } from './generic-extension-ui-fixtures.js';
@@ -19,9 +19,10 @@ function fixture(withSummary = true) {
   const request = vi.fn((_operation: string, _params: unknown, _options: unknown) => {
     const work = deferred<Reply>(); pending.push(work); return work.promise;
   });
+  const operations = vi.fn((session: string): Operation[] => session === 'session' ? ['executions.list', 'executions.read', 'executions.steer', 'executions.cancel'] : []);
   const client = {
     get status() { return ready ? 'ready' : 'disconnected'; },
-    capabilities: { operations: ['executions.list', 'executions.read', 'executions.steer', 'executions.cancel'] }, request,
+    operations, request,
     readAttachment: () => ({ state: { status: 'live', snapshot: { ...snapshot(), executionsGeneration: generation } } }),
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     attach: vi.fn(), detach: vi.fn(),
@@ -33,7 +34,7 @@ function fixture(withSummary = true) {
     await closing;
   });
   const changed = () => { for (const listener of listeners) listener(); };
-  return { host, request, pending,
+  return { host, operations, request, pending,
     publish(revision: number) { generation = String(revision); changed(); },
     connection(value: boolean) { ready = value; changed(); },
   };
@@ -41,6 +42,7 @@ function fixture(withSummary = true) {
 
 it('loads scoped protocol records even when no catalog presentation exists', async () => {
   const f = fixture(false);
+  expect(f.operations).toHaveBeenCalledExactlyOnceWith('session');
   expect(f.request).toHaveBeenCalledWith('executions.list', { limit: 100 }, { session: 'session' });
   f.pending[0]!.resolve(reply('Ordinary protocol record'));
   await vi.waitFor(() => expect(f.host.getLocalSubagent('child')?.description).toBe('Ordinary protocol record'));

@@ -31,7 +31,7 @@ async function fixture(paged = false) {
     throw new Error(`Unexpected ${op}`);
   });
   const client = {
-    status: 'ready', capabilities: { operations: ['executions.list', 'executions.read', 'executions.steer', 'session.history'] }, request,
+    status: 'ready', operations: () => ['executions.list', 'executions.read', 'executions.steer', 'session.history'], request,
     readAttachment: (id: string) => ({ id, state: { status: 'live', snapshot: id === 'session' ? parent : child } }),
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     attach: vi.fn(), detach: vi.fn(),

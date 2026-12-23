@@ -9,9 +9,12 @@ import {
 import { spawnDetachedDaemon, windowsProcessElevated } from '@felan-ai/daemon/client';
 import { assertTargetIdentity, protocolTarget, resolveDaemonTarget, type DaemonTarget, type ResolvedDaemonTarget } from '@felan-ai/daemon/client';
 import { waitForDaemonStop } from './daemon-stop.js';
-import { createSessionState, reduceSession, type SessionState } from './reducer.js';
+import { createSessionState, reduceSession } from './reducer.js';
 import { ELEVATED_DAEMON_WARNING, diagnosticText, type AttachTrigger, type BlockedReason, type ClientDiagnostic } from './diagnostics.js';
+import type { AttachmentState, Sessions } from './sessions.js';
 import { localConnector, type ClientTransport, type TransportConnector } from './transport.js';
+
+export type { AttachmentState } from './sessions.js';
 
 export function newRequestId(now = Date.now()): string {
   if (!Number.isSafeInteger(now) || now < 0 || now > 0xffffffffffff) throw new Error('Invalid request timestamp');
@@ -26,18 +29,6 @@ export function newRequestId(now = Date.now()): string {
 export type RequestState =
   | { status: 'pending'; id: string; op: Operation; attempts: number }
   | { status: 'accepted' | 'rejected' | 'indeterminate'; id: string; op: Operation; attempts: number; response: Response };
-export interface AttachmentState {
-  readonly id: string;
-  readonly session: string;
-  readonly requirePolicy?: 'acp-strict';
-  readonly sessionDir?: string;
-  readonly binding?: string;
-  readonly state: SessionState;
-  /** When the latest snapshot made this attachment live. */
-  readonly liveSince?: number;
-  /** Why the attachment last became blocked. */
-  readonly blocked?: BlockedReason;
-}
 export interface SessionClientOptions {
   target: DaemonTarget;
   clientVersion: string;
@@ -84,7 +75,7 @@ const LIVENESS_OPERATIONS = new Set<Operation>(['hello', 'host.status']);
 const failure = (id: string, outcome: 'rejected' | 'indeterminate', code: string, message: string): Response =>
   ({ v: 1, re: id, outcome, error: { code, message, retryable: false } });
 
-export class SessionClient {
+export class SessionClient implements Sessions {
   readonly target: ResolvedDaemonTarget;
   private readonly connector: TransportConnector;
   private readonly timeout: number;
@@ -146,6 +137,10 @@ export class SessionClient {
   }
   get identity() { return this.pinned && structuredClone(this.pinned); }
   get capabilities() { return this.negotiated && structuredClone(this.negotiated); }
+  operations(_session: string): readonly Operation[] {
+    if (this.connectionState !== 'ready') return [];
+    return this.negotiated!.operations.filter((op): op is Operation => Object.hasOwn(OPERATION_CATALOG, op));
+  }
   /** Active work on an incompatible daemon, when it could report it; restarting it would interrupt that work. */
   get incompatibleActiveWork(): number | undefined { return this.connectionState === 'incompatible' ? this.mismatchedWork : undefined; }
   get buildMismatch(): DaemonBuildMismatch | undefined { return this.connectionState === 'ready' ? structuredClone(this.mismatchedBuild) : undefined; }

@@ -1,8 +1,8 @@
 import type { Execution } from '@felan-ai/session-protocol';
-import type { SessionClient } from './client.js';
+import type { Sessions } from './sessions.js';
 
 /** Every execution below `session`, at any depth. The session's `executionsGeneration` changes whenever this list does. */
-export async function listExecutions(client: Pick<SessionClient, 'request'>, session: string): Promise<Execution[]> {
+export async function listExecutions(client: Pick<Sessions, 'request'>, session: string): Promise<Execution[]> {
   const rows: Execution[] = []; const cursors = new Set<string>(); let cursor: string | undefined;
   do {
     const response = await client.request('executions.list', { includeDescendants: true, limit: 100, ...(cursor === undefined ? {} : { cursor }) }, { session });

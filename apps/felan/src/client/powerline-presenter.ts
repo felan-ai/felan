@@ -4,7 +4,7 @@ import { renderSegments } from '../tui/renderers/powerline/segments.js';
 import { getSymbols } from '../tui/renderers/powerline/symbols.js';
 import { ProjectedPowerlineFooter } from '../tui/renderers/powerline.js';
 import { parseUiPresentation, type Presentation, type UiView, type SessionSnapshot } from '@felan-ai/session-protocol';
-import type { SessionClient } from './client.js';
+import type { Sessions } from './sessions.js';
 import { statusText } from './ui.js';
 import { FELAN_VERSION } from '../version.js';
 
@@ -36,7 +36,7 @@ export function powerlineViewData(presentation: readonly Presentation[]): Powerl
 }
 
 export function createClientPowerlineFooter(
-  client: Pick<SessionClient, 'readAttachment' | 'subscribe'>,
+  client: Pick<Sessions, 'readAttachment' | 'subscribe'>,
   session: string,
   options: Pick<ConstructorParameters<typeof ProjectedPowerlineFooter>[0], 'theme' | 'requestRender' | 'extraRows'> & { onError?(message: string): void; preferences?(): PowerlineConfig['display'] },
 ): ProjectedPowerlineFooter {

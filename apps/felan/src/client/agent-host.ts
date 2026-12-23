@@ -5,8 +5,9 @@ import type { AgentNavigatorHost, AgentNavigatorRecord } from '../subagents/agen
 import type { SessionClient } from './client.js';
 import { joinOlderHistory } from './history-join.js';
 import { projectedNativeMessage, projectedStreamingContent, projectedStreamingMessage } from './message-display.js';
+import type { Sessions } from './sessions.js';
 
-type Client = Pick<SessionClient, 'readAttachment' | 'subscribe' | 'attach' | 'detach' | 'request' | 'status' | 'capabilities'>;
+type Client = Pick<Sessions, 'readAttachment' | 'subscribe' | 'attach' | 'detach' | 'request' | 'operations'> & Pick<SessionClient, 'status'>;
 interface ChildAttachment { owned: boolean; id?: string; pending?: Promise<void> }
 interface History { branch: string; entries: Message[]; loaded: boolean; loading?: Promise<void> }
 type MutableRecord = { -readonly [K in keyof AgentNavigatorRecord]: AgentNavigatorRecord[K] };
@@ -125,7 +126,7 @@ export class ClientAgentHost implements AgentNavigatorHost {
 
   private async readCatalog(): Promise<void> {
     if (this.client.status !== 'ready') throw new Error('Agent connection unavailable.');
-    if (!this.client.capabilities?.operations.includes('executions.list')) throw new Error('This daemon does not support agent views.');
+    if (!this.client.operations(this.parent).includes('executions.list')) throw new Error('This daemon does not support agent views.');
     for (let attempt = 0; attempt < 3; attempt++) {
       let cursor: string | undefined; const rows: Execution[] = []; const cursors = new Set<string>();
       const generation = this.client.readAttachment(this.parent)?.state.snapshot?.executionsGeneration;

@@ -34,7 +34,7 @@ function fixture(options: { status?: Partial<RemoteStatus>; configuredStatus?: R
     return { outcome: 'accepted', result: op === 'remote.status' ? remote : op === 'remote.configure' ? options.configuredStatus ?? remote : {} };
   });
   const controller = new TuiSessionController({ status: 'ready', capabilities: { operations: options.operations ?? operations },
-    subscribe: () => () => {}, request } as unknown as ConstructorParameters<typeof TuiSessionController>[0]);
+    operations: () => options.operations ?? operations, subscribe: () => () => {}, request } as unknown as ConstructorParameters<typeof TuiSessionController>[0]);
   vi.spyOn(controller, 'sessionId', 'get').mockReturnValue(options.attached === false ? undefined : 'session');
   vi.spyOn(controller, 'snapshot', 'get').mockReturnValue(options.attached === false ? undefined : snapshot());
   const dialogs: TuiDialogHost = { input: vi.fn(async () => undefined), select: vi.fn(async () => undefined), confirm: vi.fn(async () => false) };

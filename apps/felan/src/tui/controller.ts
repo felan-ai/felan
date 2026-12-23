@@ -1,13 +1,14 @@
-import { LIMITS, type Message, type Operation, type OperationParams, type OperationResult, type ResponseFor, type SessionSnapshot } from '@felan-ai/session-protocol';
+import { LIMITS, OPERATION_CATALOG, type Message, type Operation, type OperationParams, type OperationResult, type ResponseFor, type SessionSnapshot } from '@felan-ai/session-protocol';
 import type { DaemonIdentity } from '@felan-ai/session-protocol';
 import type { SessionClient } from '../client/client.js';
 import type { FelanAccount } from '../client/account/index.js';
 import { describeBlocked } from '../client/diagnostics.js';
 import { joinOlderHistory } from '../client/history-join.js';
 import { formatHostBlocked } from '../client/daemon-blocked.js';
+import type { Sessions } from '../client/sessions.js';
 import type { SessionListing, SessionRow } from './session-navigator.js';
 
-type Connection = Pick<SessionClient, 'status' | 'connectionError' | 'reconnection' | 'incompatibleActiveWork' | 'buildMismatch' | 'identity' | 'capabilities' | 'connect' | 'request' | 'attach' | 'retryAttach' | 'detach' | 'readAttachment' | 'getInteractions' | 'subscribe' | 'close'>;
+type Connection = Sessions & Pick<SessionClient, 'status' | 'connectionError' | 'reconnection' | 'incompatibleActiveWork' | 'buildMismatch' | 'identity' | 'capabilities' | 'connect' | 'getInteractions' | 'close'>;
 type SessionSummary = OperationResult<'sessions.list'>['entries'][number];
 type SessionAccount = Pick<FelanAccount, 'current' | 'sessionPages'>;
 const PICKER_FIRST_PAGE = 20;
@@ -329,7 +330,8 @@ export class TuiSessionController {
   perform<O extends Operation>(op: O, params: OperationParams<O>, session?: string): Promise<ResponseFor<O>> {
     if (this.closed) return Promise.reject(new Error('Terminal client is closed.'));
     if (this.client.status !== 'ready') return Promise.reject(new Error(unavailableText(this.client)));
-    if (!this.client.capabilities?.operations.includes(op)) return Promise.reject(new Error(`The daemon does not support ${op}.`));
+    const operations = session && OPERATION_CATALOG[op].scope !== 'host' ? this.client.operations(session) : this.client.capabilities?.operations;
+    if (!operations?.includes(op)) return Promise.reject(new Error(`The daemon does not support ${op}.`));
     const work = this.client.request(op, params, session ? { session } : {}).then(response => {
       if (response.outcome !== 'accepted') this.reportRejection(response, op !== 'host.status');
       return response;

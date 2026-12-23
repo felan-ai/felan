@@ -193,6 +193,20 @@ it('resumes the first session matching an ambiguous ID prefix', async () => {
   expect(attach.mock.calls.map(([session]) => session)).toEqual(['abc', 'abc-1']); expect(controller.sessionId).toBe('abc-1');
 });
 
+it('checks session operations separately from daemon operations', async () => {
+  const operations = vi.fn((session: string) => session === 'writable' ? ['prompt'] : []);
+  const request = vi.fn(async () => ({ outcome: 'accepted' }));
+  const client = { status: 'ready', capabilities: { operations: ['host.status'] }, operations, request, subscribe: () => () => {}, close() {} };
+  const controller = new TuiSessionController(client as unknown as ConstructorParameters<typeof TuiSessionController>[0]);
+  try {
+    await controller.perform('host.status', {});
+    await controller.perform('prompt', { text: 'hello' }, 'writable');
+    await expect(controller.perform('prompt', { text: 'hello' }, 'read-only')).rejects.toThrow('The daemon does not support prompt.');
+    expect(operations.mock.calls).toEqual([['writable'], ['read-only']]);
+    expect(request.mock.calls).toEqual([['host.status', {}, {}], ['prompt', { text: 'hello' }, { session: 'writable' }]]);
+  } finally { await controller.dispose(); }
+});
+
 it('explains a blocked attachment in the recovery notice', async () => {
   let blocked: unknown;
   const client = { status: 'ready', capabilities: { operations: [] }, connect: async () => {}, subscribe: () => () => {}, close() {},

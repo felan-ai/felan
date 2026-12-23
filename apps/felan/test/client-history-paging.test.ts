@@ -52,7 +52,7 @@ function tui(live: Live) {
     return live.older(params.cursor);
   });
   const client = {
-    status: 'ready', capabilities: { operations: ['session.history'] }, request,
+    status: 'ready', operations: () => ['session.history'], request,
     subscribe: (listener: () => void) => { live.listeners.add(listener); return () => live.listeners.delete(listener); },
     readAttachment: (id: string) => id === live.state.session ? { state: { status: 'live', snapshot: live.state } } : undefined,
     attach: vi.fn(async () => ({ outcome: 'accepted' })), detach: vi.fn(async () => {}), close: vi.fn(),
@@ -132,7 +132,7 @@ it('loads a running child transcript while the child appends between pages', asy
     throw new Error(`Unexpected ${op}`);
   });
   const client = {
-    status: 'ready', capabilities: { operations: ['executions.list', 'executions.read', 'session.history'] }, request,
+    status: 'ready', operations: () => ['executions.list', 'executions.read', 'session.history'], request,
     readAttachment: (id: string) => id === 'session' ? { state: { status: 'live', snapshot: parent } }
       : id === 'child-session' ? { id: 1, state: { status: 'live', snapshot: live.state } } : undefined,
     subscribe: (listener: () => void) => { live.listeners.add(listener); return () => { live.listeners.delete(listener); }; },
