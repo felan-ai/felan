@@ -99,7 +99,7 @@ function fixture(reply = opened(), options: StoredReaderOptions = {}) {
 const withSignal = (limit: number) => ({ limit, signal: expect.any(AbortSignal) });
 
 describe('StoredSessionReader open and follow', () => {
-  it('subscribes first, applies overlapping snapshot and page rows once, then applies arrivals after the open position', async () => {
+  it('subscribes before it opens, applies overlapping snapshot and page rows once, then applies arrivals after the open position', async () => {
     const reply = deferred<ClientOpenSession>();
     const { wire, reader } = fixture();
     wire.open.mockReturnValue(reply.promise);
@@ -109,8 +109,6 @@ describe('StoredSessionReader open and follow', () => {
     const work = reader.start();
     expect(reader.start()).toBe(work);
     expect(wire.subscribe).toHaveBeenCalledOnce();
-    expect(wire.open).not.toHaveBeenCalled();
-    wire.join();
     await flush();
     expect(wire.open).toHaveBeenCalledExactlyOnceWith(session, withSignal(CLIENT_ROW_LIMITS.open));
     wire.events(4, run(4, 'interrupted', 'stale'));
@@ -130,23 +128,22 @@ describe('StoredSessionReader open and follow', () => {
     expect(observe).toHaveBeenCalledTimes(count);
   });
 
-  it('waits five seconds, opens without a channel, and reads after a late join and a rejoin', async () => {
+  it('opens without waiting for the channel and reads once after each join', async () => {
     const { wire, clock, reader } = fixture(opened([row(1)]));
-    const work = reader.start();
-    wire.handlers.status('lost');
-    await clock.advance(4_999);
-    expect(wire.open).not.toHaveBeenCalled();
-    await clock.advance(1);
-    await work;
+    await reader.start();
     expect(reader.state.status).toBe('live');
+    expect(clock.count).toBe(0);
+    expect(wire.rowsAfter).not.toHaveBeenCalled();
+    wire.rowsAfter.mockResolvedValueOnce(after([message(2)]));
     wire.join();
     await flush();
+    expect(reader.state).toMatchObject({ cursor: 2, snapshot: { history: { entries: [{ id: 'm-2' }] } } });
     wire.handlers.status('lost');
     wire.join();
     await flush();
     expect(wire.subscribe).toHaveBeenCalledOnce();
     expect(wire.open).toHaveBeenCalledOnce();
-    expect(wire.rowsAfter.mock.calls.map(([, position]) => position)).toEqual([1, 1]);
+    expect(wire.rowsAfter.mock.calls.map(([, position]) => position)).toEqual([1, 2]);
     reader.close();
   });
 

@@ -1849,7 +1849,7 @@
               <tr><th>An outbox at the writer, so a change is delivered at least once</th><td>The daemon stores each change in its outbox before it uploads, and deletes it when Felan has acknowledged it (<code>apps/daemon/src/remote/outbox.ts</code>).</td><td>No change.</td></tr>
               <tr><th>A reader accepts the same event twice without harm</th><td>The web app merges rows by <code>seq</code>.</td><td>The stored reader ignores a row at or before its position.</td></tr>
               <tr><th>A reader keeps its position and continues from it</th><td>The web app keeps a cursor, and reads forward from it however far behind it is.</td><td>The reader keeps a cursor. When it is far behind, it starts again from the snapshot (C7).</td></tr>
-              <tr><th>Subscribe first, then read, then follow</th><td>The web app joins the channel and then reads.</td><td>The reader joins the channel, opens the session, and then applies what arrived in between.</td></tr>
+              <tr><th>Subscribe first, then read, then follow</th><td>The web app joins the channel and then reads.</td><td>The reader opens the session at once, and reads once from its position when the channel has joined.</td></tr>
               <tr><th>A snapshot is a shortcut and never the truth. It records its position, it has a version, and it can be deleted and built again from the log.</th><td>Felan keeps a few values next to each session, such as the run state.</td><td>Felan builds the snapshot from the rows (C5). It records its position and the version of its rules. A change to the rules builds it again.</td></tr>
               <tr><th>When an event replaces a whole value, the latest event for each key is enough to restore the state</th><td>Most stored change types replace a whole part of the state: the run, the queue, one tool. Only a completed message adds to a list.</td><td>The snapshot is the latest row for each part of the state (C9). It is made of rows, so it needs no format of its own.</td></tr>
               <tr><th>A stored event never changes. A reader converts old versions and tolerates what it does not know.</th><td>Every row has a schema version. The web app skips a row it cannot read, and it is deployed together with the platform.</td><td>Released clients read rows too (C8). The shared package converts rows of older versions as it reads them and skips rows of a newer one. No row is rewritten.</td></tr>
@@ -1865,7 +1865,7 @@
           <li><b>The snapshot is made of rows.</b> It is the latest row for each part of the state. A client applies it with the code it uses for any row.</li>
           <li><b>The rules that exist twice are small.</b> Felan has to know which part of the state a change replaces, and when that part is no longer in use. That is a short table. The client's state logic holds the same knowledge.</li>
           <li><b>Row versions are a contract with every released client.</b> Until now only the web app read rows, and it is deployed with the platform.</li>
-          <li><b>The reader joins before it reads.</b> Nothing is missed between the open request and the first notification.</li>
+          <li><b>The reader reads again after it joins.</b> Nothing is missed between the open request and the first notification, and a slow channel does not delay the open.</li>
           <li><b>Recorded streams check both repositories.</b> A rule in each repository reminds people. A failing test stops them.</li>
         </ul>
         <p class="note">Sources: the event sourcing pattern in the Azure Architecture Center, for snapshots, readers that accept repeats and events that never change. The Kafka design document, for keeping the last value of each key. The KurrentDB documentation, for subscriptions that catch up from a stored position. All were read on 23 Dec 2026.</p>
@@ -2053,10 +2053,10 @@
 
         <h3>What opening a session does</h3>
         <ol>
-          <li>The client joins the session's channel and announces that it is watching. It keeps whatever arrives from then on.</li>
-          <li>It sends one request to Felan's database. The reply holds the host's status and what it supports, the snapshot, and the newest page of rows.</li>
+          <li>The client starts to join the session's channel and announces that it is watching. It does not wait for the channel, which can be slow or blocked.</li>
+          <li>At the same time it sends one request to Felan's database. The reply holds the host's status and what it supports, the snapshot, and the newest page of rows.</li>
           <li>It shows that. It is the current state.</li>
-          <li>It applies what arrived on the channel since the first step. The host sends the text of the message being written, from its start.</li>
+          <li>When the channel has joined, it reads once from its position, for what was published in between. The host sends the text of the message being written, from its start.</li>
           <li>It follows changes. Rows arrive with the notification, or the client reads them.</li>
           <li>When you scroll back, it reads one older page.</li>
         </ol>
@@ -2281,7 +2281,7 @@
           </li>
           <li>
             <b>L3 · The new package</b>
-            <p>Create the package with the session state, the stored reader and the database adapter. Test the reader against a fake port: it joins before it reads, opens at the current state, follows rows, reads after a gap, opens again after a long gap, shows live text, sends commands, loads older pages, converts rows of an older version and skips rows of a newer one. Its agent instructions name the platform's snapshot rules.</p>
+            <p>Create the package with the session state, the stored reader and the database adapter. Test the reader against a fake port: it opens at the current state without waiting for the channel, reads again after it joins, follows rows, reads after a gap, opens again after a long gap, shows live text, sends commands, loads older pages, converts rows of an older version and skips rows of a newer one. Its agent instructions name the platform's snapshot rules.</p>
             <p class="rel">Releases: the new package (npm bootstrap per docs/releasing.md), felan.</p>
           </li>
           <li>

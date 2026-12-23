@@ -37,8 +37,10 @@ subscribe become an interface. A layer in `apps/felan` picks the local connectio
 or the stored reader for each session. The operations a client may use become a
 list for each session.
 
-**A session opens at its current state.** The reader joins the session's channel,
-then sends one open request, then applies what arrived in between. The reply holds
+**A session opens at its current state.** The reader joins the session's channel and
+sends one open request at the same time. It does not wait for the channel, which
+can be slow or blocked. After each join it reads once from its position, which
+covers what was published before the join. The open reply holds
 the session's row with its subagents, the host's status, a snapshot and the newest
 page of rows. The page ends at the session's newest row, so the database has to read
 all parts of the reply at one point in time. A reader that is more than one page

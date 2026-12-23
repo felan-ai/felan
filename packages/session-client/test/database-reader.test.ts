@@ -95,8 +95,12 @@ describe('stored reader on the database adapter', () => {
     felan.add(tool);
     for (let i = 1; i <= 1_000; i++) felan.add(message(`m-${i}`));
     const reader = connect(felan);
+    let beforeLive: string[] | undefined;
+    reader.subscribe(state => { if (state.status === 'live') beforeLive ??= [...felan.calls]; });
     await reader.start();
-    expect(felan.calls).toEqual([CLIENT_DATABASE_FUNCTIONS.open]);
+    expect(beforeLive).toEqual([CLIENT_DATABASE_FUNCTIONS.open]);
+    // The channel joined during the open, so one read covers rows that arrived in between.
+    expect(felan.calls).toEqual([CLIENT_DATABASE_FUNCTIONS.open, CLIENT_DATABASE_FUNCTIONS.rowsAfter]);
     expect(reader.state).toMatchObject({ status: 'live', partial: false, cursor: 1_003, operations: ['prompt'],
       snapshot: { model: { id: 'claude' }, thinking: 'high', run: { id: 'run-1' }, tools: [{ id: 'tool-1', state: 'running' }] } });
     const ids = reader.state.snapshot!.history.entries.map(item => item.id);
@@ -116,9 +120,10 @@ describe('stored reader on the database adapter', () => {
     felan.add(running);
     const reader = connect(felan);
     await reader.start();
+    felan.calls.length = 0;
     felan.add(message('m-1'));
     expect(reader.state.cursor).toBe(2);
-    expect(felan.calls).toHaveLength(1);
+    expect(felan.calls).toEqual([]);
     felan.add(message('m-2'), 'hint');
     await vi.advanceTimersByTimeAsync(0);
     expect(reader.state.cursor).toBe(3);

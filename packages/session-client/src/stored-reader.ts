@@ -30,7 +30,7 @@ export interface StoredReaderState {
   readonly pending: readonly StoredPendingCommand[];
 }
 
-const defaults = { joinTimeoutMs: 5_000, refreshMs: 30_000, outcomesMs: 10_000, retryBaseMs: 250, retryMaxMs: 10_000 };
+const defaults = { refreshMs: 30_000, outcomesMs: 10_000, retryBaseMs: 250, retryMaxMs: 10_000 };
 const historyRequests = 8;
 const maxBuffered = 1_024;
 
@@ -55,8 +55,6 @@ export class StoredSessionReader {
   private readonly commands: StoredCommands;
   private subscription: StoredSubscription | undefined;
   private startWork: Promise<void> | undefined;
-  private releaseJoin: (() => void) | undefined;
-  private cancelJoin: (() => void) | undefined;
   private cancelRetry: (() => void) | undefined;
   private cancelRefresh: (() => void) | undefined;
   private work: Promise<void> | undefined;
@@ -89,19 +87,15 @@ export class StoredSessionReader {
   start(): Promise<void> {
     if (this.abort.signal.aborted) return Promise.resolve();
     if (this.startWork) return this.startWork;
-    this.startWork = new Promise<void>(resolve => { this.releaseJoin = resolve; }).then(() => {
-      if (this.abort.signal.aborted) return;
-      this.ready = true;
-      this.scheduleRefresh();
-      return this.requestRead();
-    });
-    this.cancelJoin = this.clock.setTimeout(() => this.joined(), this.intervals.joinTimeoutMs);
+    // Opening does not wait for the channel, which can be slow or blocked. The read after each join covers what was missed.
     this.subscription = this.wire.subscribe(this.state.session, {
       events: events => this.onEvents(events), text: text => this.onText(text),
-      outcome: outcome => this.commands.onOutcome(outcome), status: status => { if (status === 'joined') this.joined(); },
+      outcome: outcome => this.commands.onOutcome(outcome), status: status => { if (status === 'joined') void this.requestRead(); },
     });
     if (this.watching) this.subscription.setWatching(true);
-    return this.startWork;
+    this.ready = true;
+    this.scheduleRefresh();
+    return this.startWork = this.requestRead();
   }
 
   setWatching(watching: boolean): void {
@@ -169,7 +163,6 @@ export class StoredSessionReader {
   close(): void {
     if (this.abort.signal.aborted) return;
     this.abort.abort(new StoredWireError('unavailable'));
-    this.joined();
     this.clearRetry();
     this.clearRefresh();
     const subscription = this.subscription;
@@ -196,15 +189,6 @@ export class StoredSessionReader {
     for (const listener of [...this.listeners]) {
       try { listener(this.current); } catch { /* Listener failures must not stop the reader. */ }
     }
-  }
-
-  private joined(): void {
-    if (this.releaseJoin) {
-      this.releaseJoin();
-      this.releaseJoin = undefined;
-      this.cancelJoin?.();
-      this.cancelJoin = undefined;
-    } else if (this.startWork) void this.requestRead();
   }
 
   private onEvents(events: Events): void {
