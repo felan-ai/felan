@@ -519,6 +519,13 @@ The app keeps it in memory only, so stopping or restarting it loses the
 conversation. Opening Voice after an update replaces a different build only
 when no call is running.
 
+After `/remote login`, Voice also works with your shared sessions on other
+devices and your teams' cloud agents. It lists them with the device's name, reads
+them, sends them messages, answers their questions and tells you when their work
+ends. It starts new sessions on this device only. Change the model of a session
+on the device that runs it. If that device is offline, Voice can still read the
+session and says why it cannot send to it.
+
 The background log is `<agentDir>/logs/voice.log`, normally
 `~/.felan/logs/voice.log`. Settings live in `<agentDir>/voice/settings.json`,
 normally `~/.felan/voice/settings.json`. `FELAN_AGENT_DIR` changes the agent

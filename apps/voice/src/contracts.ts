@@ -45,6 +45,8 @@ export function sameVoiceSession(a: VoiceSessionRef | undefined, b: VoiceSession
 
 export interface VoiceSession extends Omit<VoiceSessionSummary, 'session'> {
   readonly ref: VoiceSessionRef;
+  /** The name of the device that runs the session, when it is not this one. */
+  readonly device?: string;
 }
 
 /** Something the user should hear without asking: a finished run or a new question. */

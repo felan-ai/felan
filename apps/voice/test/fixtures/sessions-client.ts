@@ -2,7 +2,7 @@ import { ASK_USER_FORM_HINT, type AskUserQuestion } from '@felan-ai/ext-ask-user
 import { parseUiForm, validateInteractionAnswer, type Interaction, type Message, type OperationParams, type OperationResult,
   type ResponseFor, type SessionSnapshot, type StopReason, type UiField } from '@felan-ai/session-protocol';
 import type { VoiceSessions, VoiceTranscriptLine } from '../../src/contracts.js';
-import type { VoiceSessionClient } from '../../src/sessions/client.js';
+import type { OtherDevice, VoiceSessionClient } from '../../src/sessions/client.js';
 function snapshot(revision = 0): SessionSnapshot {
   return { session: 'session', root: 'session', revision, cwd: '/fixture', title: 'fixture', state: 'open', residency: 'warm',
     branch: 'branch', history: { revision, branch: 'branch', entries: [] }, model: { provider: 'fixture', id: 'fixture' }, thinking: 'off',
@@ -69,6 +69,23 @@ export class FakeSessionClient implements VoiceSessionClient {
   readonly attached: string[] = [];
   readonly requests: { op: string; params: object; session: string | undefined }[] = [];
   readonly older = new Map<string, OperationResult<'session.history'>>();
+  /** Sessions on other devices by ID, with the name of each device. The daemon's list leaves them out. */
+  readonly devices = new Map<string, string>();
+  readonly readOnly = new Map<string, NonNullable<OtherDevice['readOnly']>>();
+  readonly blocked = new Set<string>();
+  readonly recovering = new Set<string>();
+  /** Opens of sessions on other devices that wait for `releaseOpens`, like a slow request to Felan. */
+  holdOpens = false;
+  private readonly heldOpens: (() => void)[] = [];
+  /** Felan confirms a command before its stored copy of the session shows the run. */
+  storedCopyLags = false;
+  /** Sessions of this device that Felan lists as well, as it does until the daemon knows the ID it shares them under. */
+  readonly alsoListedByFelan = new Set<string>();
+  failOlderPages = false;
+  otherDeviceSessions?: NonNullable<VoiceSessionClient['otherDeviceSessions']>;
+  otherReads = 0;
+  felanOffline = false;
+  refuseOpen = false;
   offline = false;
   denyPrompt = false;
   finishImmediately = false;
@@ -83,26 +100,54 @@ export class FakeSessionClient implements VoiceSessionClient {
     return state;
   }
 
+  addOther(session: string, data: Partial<SessionSnapshot> = {}, device = 'Mac mini'): SessionSnapshot {
+    this.devices.set(session, device);
+    this.otherDeviceSessions ??= async () => {
+      this.otherReads++;
+      if (this.felanOffline) throw new Error('Felan is unreachable');
+      return [...this.devices, ...[...this.alsoListedByFelan].map(id => [id, 'This Mac'] as const)].map(([id, name]) => {
+        const { title, state, run } = this.sessions.get(id)!;
+        return { session: id, host: { id: 'host', name, kind: 'workstation' as const, teamId: 'team' }, title, directory: 'project', state,
+          runState: run.state, lastActivity: this.activity.get(id)!, updatedAt: 0 };
+      });
+    };
+    return this.add(session, { cwd: '/', ...data });
+  }
+
   update(session: string, data: Partial<SessionSnapshot>): void {
     const state = this.sessions.get(session)!;
     this.sessions.set(session, { ...state, revision: state.revision + 1, ...data });
   }
 
   readAttachment(session: string) {
-    if (this.bindings.has(session)) return { state: { status: this.offline ? 'disconnected' : 'live', snapshot: this.sessions.get(session) } };
+    if (!this.bindings.has(session)) return undefined;
+    const device = this.devices.get(session);
+    const status = this.blocked.has(session) ? 'blocked' : this.recovering.has(session) ? 'recovering' : this.offline ? 'disconnected' : 'live';
+    return { state: { status, snapshot: this.sessions.get(session) },
+      ...(device ? { stored: { host: { name: device }, readOnly: this.readOnly.get(session) } } : {}) };
   }
 
   async attach(session: string): Promise<ResponseFor<'attach'>> {
     const state = this.sessions.get(session);
     if (!state || this.bindings.has(session)) throw new Error('Cannot attach');
-    this.bindings.add(session);
+    if (this.refuseOpen && this.devices.has(session)) {
+      this.attached.push(session);
+      return { v: 1, re: 'request', outcome: 'rejected', error: { code: 'unavailable', message: 'Stored sessions are unavailable.', retryable: true } };
+    }
     this.attached.push(session);
+    if (this.holdOpens && this.devices.has(session)) await new Promise<void>(resolve => { this.heldOpens.push(resolve); });
+    this.bindings.add(session);
     this.peak = Math.max(this.peak, this.bindings.size);
-    return reply({ attachmentId: session, snapshot: state });
+    return reply({ attachmentId: session, snapshot: this.sessions.get(session)! });
+  }
+
+  releaseOpens(): void {
+    for (const release of this.heldOpens.splice(0)) release();
   }
 
   async detach(session: string): Promise<ResponseFor<'detach'>> {
     this.bindings.delete(session);
+    this.blocked.delete(session);
     this.detached.push(session);
     return reply({});
   }
@@ -121,7 +166,7 @@ export class FakeSessionClient implements VoiceSessionClient {
       case 'sessions.list': {
         const { limit, cursor } = params as { limit: number; cursor?: string };
         const offset = Number(cursor ?? 0);
-        const all = [...this.sessions.values()].map(item => ({ ...item, lastActivity: this.activity.get(item.session)! }))
+        const all = [...this.sessions.values()].filter(item => !this.devices.has(item.session)).map(item => ({ ...item, lastActivity: this.activity.get(item.session)! }))
           .sort((a, b) => b.lastActivity - a.lastActivity);
         return reply({ entries: all.slice(offset, offset + limit), ...(offset + limit < all.length ? { cursor: String(offset + limit) } : {}) });
       }
@@ -131,10 +176,17 @@ export class FakeSessionClient implements VoiceSessionClient {
         return reply({ sessionId });
       }
       case 'session.rename': this.update(session!, { title: (params as { name: string }).name }); return reply({});
-      case 'session.history': return reply(this.older.get((params as { cursor?: string }).cursor ?? '') ?? state!.history);
+      case 'session.history': {
+        const { cursor } = params as { cursor?: string };
+        // Felan serves only the pages before a stored session's snapshot.
+        if (!cursor && this.devices.has(session!)) return { v: 1, re: 'request', outcome: 'rejected', error: { code: 'invalid_request', message: 'Read the current stored history page from the snapshot.', retryable: false } };
+        if (cursor && this.failOlderPages) return { v: 1, re: 'request', outcome: 'rejected', error: { code: 'unavailable', message: 'Stored sessions are unavailable.', retryable: true } };
+        return reply(this.older.get(cursor ?? '') ?? state!.history);
+      }
       case 'prompt': {
         if (this.denyPrompt) return { v: 1, re: 'request', outcome: 'rejected', error: { code: 'busy', message: 'Try again later.', retryable: false } };
         const runId = `run-${++this.nextRun}`;
+        if (this.storedCopyLags && this.devices.has(session!)) return reply({ runId });
         const entries = [...state!.history.entries, message(`${runId}-user`, 'user', (params as { text: string }).text)];
         if (this.finishImmediately) entries.push(message(`${runId}-assistant`, 'assistant', 'Fast result.'));
         this.update(session!, { run: { id: runId, state: this.finishImmediately ? 'idle' : 'running' }, history: { ...state!.history, entries } });

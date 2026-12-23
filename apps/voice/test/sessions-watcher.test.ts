@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { voiceSessionRef, type VoiceAnnouncement, type VoiceProgress, type VoiceSessions } from '../src/contracts.js';
-import { Attachments } from '../src/sessions/client.js';
+import { Attachments, SessionList } from '../src/sessions/client.js';
 import { createVoiceSessions } from '../src/sessions/index.js';
 import { questionText } from '../src/sessions/text.js';
 import { SessionWatcher } from '../src/sessions/watcher.js';
@@ -257,11 +257,25 @@ it('skips the assistant entry excluded by runStarted even if the snapshot has no
   expect(progress).toHaveBeenCalledExactlyOnceWith({ id: 'task:progress:new', ref: voiceSessionRef('task'), text: 'New pre-tool text' });
 });
 
+it('concludes a run on this device from the first state after its start, because the daemon orders that state with its reply', async () => {
+  const client = new FakeSessionClient();
+  client.add('task');
+  const attachments = new Attachments(client);
+  const watcher = new SessionWatcher(new SessionList(client, Date.now), attachments);
+  const { signal } = new AbortController();
+  watcher.reset();
+  await watcher.poll(undefined, signal);
+  watcher.runStarted(await attachments.attach(voiceSessionRef('task')), 'started');
+  const { announcements } = await watcher.poll(undefined, signal);
+  expect(announcements.map(item => [item.id, item.text])).toEqual([['task:run:started', 'Run finished.']]);
+  expect(client.bindings.size).toBe(0);
+});
+
 it('bounds relayed progress IDs to a FIFO of 512 entries', async () => {
   const client = new FakeSessionClient();
   const task = client.add('task', { run: { id: 'run', state: 'running' } });
   const attachments = new Attachments(client);
-  const watcher = new SessionWatcher(client, attachments);
+  const watcher = new SessionWatcher(new SessionList(client, Date.now), attachments);
   const signal = new AbortController().signal;
   for (let index = 0; index <= 512; index++) {
     client.update('task', { history: { ...task.history, entries: [message(`p${index}`, 'assistant', 'Progress', 'toolUse')] } });

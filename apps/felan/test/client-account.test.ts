@@ -336,6 +336,21 @@ it('follows opaque session cursors and stops on a repeated cursor', async () => 
   expect(pages).toEqual([[session], [session], [session]]); expect(call).toBe(3);
 });
 
+it('reads session pages of the size it is given and ends the request when the caller’s signal aborts', async () => {
+  const f = await fixture({ seed: true });
+  f.handle(url => {
+    if (url.pathname !== CLIENT_API_PATHS.sessions) return;
+    expect(url.searchParams.get('limit')).toBe('50');
+    return reply({ sessions: [session] });
+  });
+  const pages = []; for await (const page of f.account.sessionPages(50)) pages.push(page);
+  expect(pages).toEqual([[session]]);
+  const controller = new AbortController();
+  controller.abort();
+  await expect(f.account.sessionPages(50, controller.signal).next()).rejects.toMatchObject({ kind: 'cancelled' });
+  expect(f.calls(CLIENT_API_PATHS.sessions)).toHaveLength(1);
+});
+
 it('ends session pagination when the cursor is absent', async () => {
   const f = await fixture({ seed: true }); const pages = [];
   for await (const page of f.account.sessionPages()) pages.push(page);

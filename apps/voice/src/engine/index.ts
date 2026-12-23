@@ -146,7 +146,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
       mode: inCall ? 'call' : holding(gesture) ? 'push-to-talk' : 'idle',
       micMuted: active?.micMuted !== false,
       ...(settings ? { settings } : {}), ...(choices ? { choices } : {}), ...(focus ? { focus: focus.session } : {}),
-      sessions: summaries.map(({ ref, ...summary }) => ({ session: ref.session, ...summary })), captions: captions.entries,
+      sessions: summaries.map(({ ref, device: _, ...summary }) => ({ session: ref.session, ...summary })), captions: captions.entries,
       ...(statusNotice ? { notice: statusNotice } : {}), ...(statusError ? { error: statusError } : {}),
     };
   }

@@ -18,8 +18,8 @@ import { TERMINAL_INTERACTION_KINDS, TERMINAL_UI_CAPABILITIES } from './tui/inte
 import { createHerdrPane } from './tui/herdr.js';
 import { takeRestartDaemonIdentity, type RestartProcess } from './process-restart.js';
 import { FelanAccount } from './client/account/index.js';
-import { StoredConnection } from './client/stored-connection.js';
-import { StoredSessions } from './client/stored-sessions.js';
+import type { StoredConnection } from './client/stored-connection.js';
+import { storedSource } from './client/stored-source.js';
 
 export interface RunDaemonFelanOptions extends Omit<TuiSessionOptions, 'cwd' | 'extensions'> {
   cwd?: string;
@@ -97,13 +97,8 @@ export async function runDaemonFelan(options: RunDaemonFelanOptions = {}, depend
     },
       clientVersion: FELAN_VERSION, expectedDaemonVersion: DAEMON_VERSION, ...(expectedComposition ? { expectedComposition } : {}), kind: 'tui', interactionKinds: [...TERMINAL_INTERACTION_KINDS], capabilities: [...TERMINAL_UI_CAPABILITIES],
       launch: { entrypoint: resolveInstalledDaemonEntrypoint(), ...(options.hostConfigPath ? { hostConfigPath: resolve(options.hostConfigPath) } : {}), ...(replacing ? { replacing } : {}) } });
-    const storedConnection = dependencies.storedConnection ?? new StoredConnection(account);
-    const stored = new StoredSessions(() => storedConnection.connect());
-    const controller = new TuiSessionController(client, {
-      sessions: stored,
-      reset: async () => { try { stored.detachAll(); } finally { await storedConnection.close(); } },
-      close: async () => { try { stored.close(); } finally { await storedConnection.close(); } },
-    });
+    const controller = new TuiSessionController(client,
+      storedSource(account, dependencies.storedConnection ? { connection: dependencies.storedConnection } : {}));
     controller.setSessionAccount(account);
     const outcome: { restart?: { identity: DaemonIdentity; sessionId?: string; cwd: string; draft: string; keepStartup: boolean }; relaunch?: { identity?: DaemonIdentity; sessionId?: string; cwd: string } } = {};
     let resumable: string | undefined;
