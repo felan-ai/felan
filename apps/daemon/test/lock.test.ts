@@ -5,9 +5,26 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { acquireLocalFileLock, withLocalFileLock } from '../src/lock.js';
 
 const temporaryPaths: string[] = [];
+const windowsStats = vi.hoisted(() => ({ enabled: false, inodes: new Map<bigint, bigint>() }));
+
+// NTFS puts a reuse counter above a 48-bit record number, so inode numbers of neighbours differ only beyond double precision.
+vi.mock('node:fs/promises', async importOriginal => {
+  const fs = await importOriginal<typeof import('node:fs/promises')>();
+  const read = (name: 'stat' | 'lstat') => async (path: string, options?: { bigint?: boolean }) => {
+    if (!windowsStats.enabled) return fs[name](path, options);
+    const { ino } = await fs[name](path, { bigint: true });
+    const windowsInode = windowsStats.inodes.get(ino) ?? (300n << 48n) + 80_000n + BigInt(windowsStats.inodes.size);
+    windowsStats.inodes.set(ino, windowsInode);
+    const stats = await fs[name](path, options);
+    return Object.assign(stats, options?.bigint ? { ino: windowsInode, birthtimeNs: 0n }
+      : { ino: Number(windowsInode), birthtimeMs: 0 });
+  };
+  return { ...fs, stat: read('stat'), lstat: read('lstat') };
+});
 
 afterEach(async () => {
   vi.useRealTimers();
+  windowsStats.enabled = false; windowsStats.inodes.clear();
   await Promise.all(temporaryPaths.splice(0).map((path) => rm(path, { recursive: true, force: true })));
 });
 
@@ -46,6 +63,21 @@ describe('local file locks', () => {
       await heartbeatCompromise(lock.compromised);
       return 'unreachable';
     })).rejects.toThrow('Unable to update lock within the stale threshold');
+  });
+
+  it('does not mistake a replacement with a neighbouring Windows inode for its own lock', async () => {
+    windowsStats.enabled = true;
+    const root = await temporaryDirectory();
+    const target = join(root, 'target');
+    const options = { realpath: false, stale: 2_000, update: 1_000, preservePathOnRelease: true };
+    await writeFile(target, '');
+    const first = await acquireLocalFileLock(target, options);
+    await rename(`${target}.lock`, join(root, 'previous.lock'));
+    const replacement = await acquireLocalFileLock(target, options);
+    expect(await replacement.isCurrent()).toBe(true);
+    expect(await first.isCurrent()).toBe(false);
+    await first.release();
+    await replacement.release();
   });
 
   it('fences a heartbeat after a replacement lock is released', async () => {
@@ -89,7 +121,9 @@ async function temporaryDirectory(): Promise<string> {
 }
 
 async function heartbeatCompromise(signal: AbortSignal): Promise<void> {
-  const compromised = new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
   await vi.advanceTimersByTimeAsync(1_000);
-  await compromised;
+  // A heartbeat tries again after a passing file error, and waitFor advances the fake clock for it.
+  await vi.waitFor(() => {
+    if (!signal.aborted) throw new Error('The heartbeat never reported that the lock was replaced or changed.');
+  }, { timeout: 20_000, interval: 50 });
 }

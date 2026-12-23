@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Stats } from 'node:fs';
+import type { BigIntStats } from 'node:fs';
 import { lstat, mkdir, realpath, rename, rmdir, stat, utimes } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -29,10 +29,11 @@ export interface LocalFileLock {
   release(): Promise<void>;
 }
 
+// Windows inode numbers exceed the precision of a JavaScript number, so neighbouring directories could look the same.
 interface LockIdentity {
-  readonly dev: number;
-  readonly ino: number;
-  readonly birthtimeMs: number;
+  readonly dev: bigint;
+  readonly ino: bigint;
+  readonly birthtimeNs: bigint;
 }
 
 interface LockState {
@@ -160,9 +161,9 @@ async function acquireLockDirectory(
     if (!hasErrorCode(error, 'EEXIST')) throw error;
   }
 
-  let stats: Stats;
+  let stats: BigIntStats;
   try {
-    stats = await stat(lockPath);
+    stats = await stat(lockPath, { bigint: true });
   } catch (error) {
     if (!hasErrorCode(error, 'ENOENT')) throw error;
     return makeDirectoryWithoutStaleRecovery(targetPath, lockPath);
@@ -173,7 +174,7 @@ async function acquireLockDirectory(
   await makeDirectoryWithoutStaleRecovery(targetPath, lockPath);
 }
 
-async function reclaimStaleLock(lockPath: string, observed: Stats): Promise<boolean> {
+async function reclaimStaleLock(lockPath: string, observed: BigIntStats): Promise<boolean> {
   const claimPath = lockClaimPath(lockPath, 'reclaim');
   try {
     await rename(lockPath, claimPath);
@@ -182,9 +183,9 @@ async function reclaimStaleLock(lockPath: string, observed: Stats): Promise<bool
     throw error;
   }
 
-  let claimed: Stats;
+  let claimed: BigIntStats;
   try {
-    claimed = await lstat(claimPath);
+    claimed = await lstat(claimPath, { bigint: true });
   } catch (error) {
     if (hasErrorCode(error, 'ENOENT')) return true;
     await restoreClaim(claimPath, lockPath);
@@ -228,9 +229,9 @@ async function initializeLockState(
 ): Promise<LockState> {
   let identity: LockIdentity | undefined;
   try {
-    let initialStats: Stats;
+    let initialStats: BigIntStats;
     try {
-      initialStats = await lstat(lockPath);
+      initialStats = await lstat(lockPath, { bigint: true });
     } catch (error) {
       if (hasErrorCode(error, 'ENOENT')) throw lockHeldError(targetPath);
       throw error;
@@ -243,9 +244,9 @@ async function initializeLockState(
       if (hasErrorCode(error, 'ENOENT')) throw lockHeldError(targetPath);
       throw error;
     }
-    let stats: Stats;
+    let stats: BigIntStats;
     try {
-      stats = await stat(lockPath);
+      stats = await stat(lockPath, { bigint: true });
     } catch (error) {
       if (hasErrorCode(error, 'ENOENT')) throw lockHeldError(targetPath);
       throw error;
@@ -287,9 +288,9 @@ function scheduleHeartbeat(state: LockState): void {
 
 async function updateHeartbeat(state: LockState): Promise<void> {
   if (state.status !== 'active') return;
-  let stats: Stats;
+  let stats: BigIntStats;
   try {
-    stats = await stat(state.lockPath);
+    stats = await stat(state.lockPath, { bigint: true });
   } catch (error) {
     if (state.status !== 'active') return;
     if (hasErrorCode(error, 'ENOENT') || heartbeatOverdue(state)) {
@@ -322,9 +323,9 @@ async function updateHeartbeat(state: LockState): Promise<void> {
   }
 
   if (state.status !== 'active') return;
-  let confirmed: Stats;
+  let confirmed: BigIntStats;
   try {
-    confirmed = await stat(state.lockPath);
+    confirmed = await stat(state.lockPath, { bigint: true });
   } catch (error) {
     if (state.status !== 'active') return;
     state.mtime = mtime;
@@ -430,7 +431,7 @@ async function removeLockIfCurrent(
 
 async function restoreClaim(claimPath: string, lockPath: string): Promise<void> {
   try {
-    await lstat(lockPath);
+    await lstat(lockPath, { bigint: true });
     return;
   } catch (error) {
     if (!hasErrorCode(error, 'ENOENT')) throw error;
@@ -449,22 +450,19 @@ function lockClaimPath(lockPath: string, operation: 'reclaim' | 'release'): stri
 
 async function readLockIdentity(path: string): Promise<LockIdentity | undefined> {
   try {
-    return lockIdentity(await lstat(path));
+    return lockIdentity(await lstat(path, { bigint: true }));
   } catch (error) {
     if (hasErrorCode(error, 'ENOENT')) return undefined;
     throw error;
   }
 }
 
-function lockIdentity(stats: Pick<Stats, 'dev' | 'ino' | 'birthtimeMs'>): LockIdentity {
-  return { dev: stats.dev, ino: stats.ino, birthtimeMs: stats.birthtimeMs };
+function lockIdentity(stats: LockIdentity): LockIdentity {
+  return { dev: stats.dev, ino: stats.ino, birthtimeNs: stats.birthtimeNs };
 }
 
-function sameLockIdentity(
-  left: Pick<Stats, 'dev' | 'ino' | 'birthtimeMs'>,
-  right: LockIdentity,
-): boolean {
-  return left.dev === right.dev && left.ino === right.ino && left.birthtimeMs === right.birthtimeMs;
+function sameLockIdentity(left: LockIdentity, right: LockIdentity): boolean {
+  return left.dev === right.dev && left.ino === right.ino && left.birthtimeNs === right.birthtimeNs;
 }
 
 function hasErrorCode(error: unknown, code: string): boolean {
