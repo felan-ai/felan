@@ -1,6 +1,6 @@
 {
   "name": "@felan-ai/felan",
-  "version": "0.47.6",
+  "version": "0.47.7",
   "description": "Felan Code: an open-source, model-portable coding agent built for cost-efficient, verifiable software work",
   "keywords": [
     "ai",
@@ -140,7 +140,7 @@
     "@supabase/supabase-js": "2.97.0",
     "open": "11.0.0",
     "typebox": "1.3.27",
-    "@felan-ai/voice-app": "workspace:0.1.4"
+    "@felan-ai/voice-app": "workspace:0.1.5"
   },
   "publishConfig": {
     "access": "public",
