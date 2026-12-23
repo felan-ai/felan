@@ -1,8 +1,9 @@
+import { Type } from 'typebox';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
-  LIMITS, OriginSchema, PUBLICATION_LIMITS, PUBLISHED_TASK_TEXT_BYTES, PUBLISHED_TOOL_OUTPUT_CHARACTERS, ProtocolValidationError, PublishedTaskDetailSchema, REMOTE_FEATURES, RemoteCommandRowSchema, RemoteOperationSchema, parseClientEnvelope,
+  LIMITS, OriginSchema, PUBLICATION_LIMITS, PUBLISHED_TASK_TEXT_BYTES, PUBLISHED_TOOL_OUTPUT_CHARACTERS, ProtocolValidationError, PublishedTaskDetailSchema, REMOTE_FEATURES, ROW_SCHEMA_VERSION, RemoteCommandRowSchema, RemoteOperationSchema, parseClientEnvelope, parseClientStoredRow,
   parseHostRegistration, parseHostTokenClaims, parseHostTokenRequest, parseHostTokenResponse, parseOperationResult, parsePublishedEvent,
-  parsePublishedSession, parsePublishedTaskDetails, parseRealtimeNotification, parseRemoteCommand, parseRemoteCommandOutcome, parseSchema, parseServerEnvelope, utf8Bytes,
+  parsePublishedSession, parsePublishedTaskDetails, parseRealtimeNotification, parseRemoteCommand, parseRemoteCommandOutcome, parseSchema, parseServerEnvelope, readStoredRow, utf8Bytes,
   type HostTokenClaims, type HostTokenResponse, type OperationParams, type PublishedTaskDetail, type PublishedTaskDetails, type RemoteCommand, type RemoteCommandRow,
 } from '../src/index.js';
 import { commandParams, remoteStatus, tool } from './fixtures.js';
@@ -26,6 +27,29 @@ describe('published events', () => {
     const output = 'x'.repeat(PUBLISHED_TOOL_OUTPUT_CHARACTERS);
     expect(parsePublishedEvent({ ...event, change: { type: 'tool.updated', tool: { ...tool, output, truncated: true } } })).toBeTruthy();
     expect(() => parsePublishedEvent({ ...event, change: { type: 'tool.updated', tool: { ...tool, output: output + 'x' } } })).toThrow(/tool output/);
+  });
+});
+
+describe('stored row envelopes', () => {
+  it('preserves arbitrary JSON in changes, leaves unknown envelope fields out and distinguishes unreadable rows', () => {
+    expect(readStoredRow(parseClientStoredRow({ ...event, extra: true }))).toEqual({ kind: 'event', event });
+    const change = { type: 'future.change', values: [null, true, 4, ['hello'], { prop: { complex: 'value' } }] };
+    const newer = { ...event, schemaVersion: ROW_SCHEMA_VERSION + 1, seq: 2, rev: 0, change };
+    expect(parseClientStoredRow(newer)).toEqual(newer);
+    expect(readStoredRow(parseClientStoredRow(newer))).toEqual({ kind: 'newer', seq: 2 });
+    for (const fields of [{ change }, { change: { type: 'tool.updated', tool: {} } }, { rev: 0 }]) {
+      const row = { ...event, ...fields };
+      expect(parseClientStoredRow(row)).toEqual(row);
+      expect(readStoredRow(parseClientStoredRow(row))).toEqual({ kind: 'invalid', seq: 1 });
+    }
+  });
+
+  it('rejects malformed or non-JSON row envelopes', () => {
+    for (const fields of [{ schemaVersion: 0 }, { schemaVersion: 1.5 }, { seq: 0 }, { seq: Number.MAX_SAFE_INTEGER + 1 },
+      { rev: -1 }, { occurredAt: 'today' }, { session: 'invalid' }, { change: null }, { change: [] }, { change: {} },
+      { change: { type: 1 } }, { change: { type: 'x', value: () => true } }]) {
+      expect(() => parseClientStoredRow({ ...event, ...fields })).toThrow(ProtocolValidationError);
+    }
   });
 });
 
@@ -306,6 +330,34 @@ describe('realtime and tokens', () => {
   it('parses notifications that carry only identifiers', () => {
     expect(parseRealtimeNotification({ event: 'events', payload: { seq: 3 } })).toEqual({ event: 'events', payload: { seq: 3 } });
     expect(() => parseRealtimeNotification({ event: 'text', payload: {} })).toThrow();
+  });
+  it('parses contiguous stored rows but remains a hint for older clients', () => {
+    const rows = [event, { ...event, seq: 2, schemaVersion: ROW_SCHEMA_VERSION + 1, change: { type: 'future.change', future: { hello: true } } },
+      { ...event, seq: 3, change: { type: 'tool.updated' } }];
+    const notification = { event: 'events', payload: { seq: 3, rows } };
+    const legacy = Type.Object({ event: Type.Literal('events'), payload: Type.Object({ seq: Type.Integer({ minimum: 1 }) }) });
+    expect(parseRealtimeNotification(notification)).toEqual(notification);
+    expect(parseSchema(legacy, notification)).toEqual({ event: 'events', payload: { seq: 3 } });
+    const empty = { event: 'events', payload: { seq: 3, rows: [] } };
+    expect(parseRealtimeNotification(empty)).toEqual(empty);
+    const full = Array.from({ length: PUBLICATION_LIMITS.eventsPerBatch }, (_, index) => ({ ...event, seq: index + 1 }));
+    const fullNotification = { event: 'events', payload: { seq: full.length, rows: full } };
+    expect(parseRealtimeNotification(fullNotification)).toEqual(fullNotification);
+  });
+  it('drops malformed, non-contiguous, misaligned and oversized rows without dropping the hint', () => {
+    const large = Array.from({ length: PUBLICATION_LIMITS.eventsPerBatch + 1 }, (_, index) => ({ ...event, seq: index + 1 }));
+    const exact = { ...event, seq: 3 };
+    for (const rows of [null, {}, 'rows', [{}], [() => true], [{ ...exact, change: {} }], [event], [exact, event],
+      [exact, exact], [event, exact], [{ ...exact, seq: 4 }], large]) {
+      const seq = rows === large ? large.length : 3;
+      expect(parseRealtimeNotification({ event: 'events', payload: { seq, rows } })).toEqual({ event: 'events', payload: { seq } });
+    }
+    expect(() => parseRealtimeNotification({ event: 'events', payload: { seq: 0, rows: [] } })).toThrow(ProtocolValidationError);
+    expect(() => parseRealtimeNotification({ event: 'events', payload: { seq: 3, rows: [{}], extra: () => true } })).toThrow(ProtocolValidationError);
+    const payload = { seq: 3 };
+    const getRows = () => { throw new Error('Rows accessor should not run'); };
+    Object.defineProperty(payload, 'rows', { enumerable: true, get: getRows });
+    expect(parseRealtimeNotification({ event: 'events', payload })).toEqual({ event: 'events', payload: { seq: 3 } });
   });
   it('validates the host registration used in a token request', () => {
     const request = remoteStatus.registration;

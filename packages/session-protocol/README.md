@@ -343,6 +343,39 @@ The daemon still uses the host token exchange after it receives the credential.
 These parsers strip unknown fields, as the rest of the package does, so a
 status or a grant never carries a field its schema does not name.
 
+## Reading and commanding stored sessions
+
+Signed-in clients exchange their sign-in for a database token at
+`CLIENT_API_PATHS.databaseToken`. `ClientDatabaseTokenRequest` names the protocol
+version. `ClientDatabaseTokenResponse` names the user and includes when to refresh
+the token and when it expires.
+
+`CLIENT_DATABASE_FUNCTIONS` names the database calls. `ClientDatabaseFunctionArgs`
+maps each SQL name to its arguments. `ClientOpenSession` returns the session, host,
+optional snapshot and newest page. Snapshots can skip sequence numbers. Pages
+cannot. On an open page, `more` means older rows exist. On `ClientRowsAfter`, it
+means newer rows exist, even if the server returned a short page. `ClientRowsBefore`
+and `ClientSessionArchive` read below an exclusive cursor. The `archived` flag on
+`ClientRowsBefore` tells clients to read older rows through `clientSessionArchivePath`.
+`CLIENT_ROW_LIMITS` lists the page and outcome limits.
+
+Open and rows-after replies can include `ClientStoredSession.children`. The
+platform gets these records from child sessions rather than from the parent's
+stored events. An omitted list means the platform does not know the children.
+
+`ClientStoredRow` keeps the sequence number and the JSON change even when a client
+cannot apply the event. `readStoredRow` returns `newer` for a higher row schema
+version and `invalid` for an unreadable event at a known version. Realtime `events`
+notifications may include contiguous rows ending at the advertised sequence.
+The parser drops a malformed row list and returns the sequence as a hint to read.
+
+Clients send `ClientCommandRequest` to `CLIENT_API_PATHS.commands` and reuse its
+UUIDv7 when retrying the same request. Only `sessions.create` names a host in the
+request. `ClientCommandAccepted` returns a pending receipt. `ClientCommandError`
+describes a rejected request. `ClientCommandOutcomes` reports command states and
+includes a correlated outcome for each completed command. Accepted outcomes use
+the result schema for their operation.
+
 ## Remote commands and channel origins
 
 Personal-host tokens carry `host.userId` and `felan.user_id`; team-host tokens

@@ -1,0 +1,13 @@
+{
+  "name": "first-share",
+  "description": "Initial publication gives every row the same revision. The model, metadata, run and queue all stay.",
+  "rows": [
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 1, "rev": 12, "change": {"type": "message.completed", "message": {"id": "prompt", "entryId": "entry-prompt", "role": "user", "content": [{"type": "text", "text": "Name a shape."}], "timestamp": 1}}, "occurredAt": 1},
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 2, "rev": 12, "change": {"type": "message.completed", "message": {"id": "answer", "entryId": "entry-answer", "role": "assistant", "content": [{"type": "text", "text": "Triangle."}], "timestamp": 2}}, "occurredAt": 2},
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 3, "rev": 12, "change": {"type": "model.updated", "model": {"provider": "example", "id": "example-large"}, "thinking": "off"}, "occurredAt": 3},
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 4, "rev": 12, "change": {"type": "metadata.updated", "title": "Example shapes", "state": "open", "residency": "warm"}, "occurredAt": 4},
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 5, "rev": 12, "change": {"type": "run.updated", "run": {"state": "idle"}}, "occurredAt": 5},
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 6, "rev": 12, "change": {"type": "queue.updated", "queue": []}, "occurredAt": 6}
+  ],
+  "snapshot": {"seq": 6, "rulesVersion": 1, "rows": [3, 4, 5, 6]}
+}

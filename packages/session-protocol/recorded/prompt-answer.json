@@ -1,0 +1,11 @@
+{
+  "name": "prompt-answer",
+  "description": "A prompt and answer stay in the page. Only the final run row stays in the snapshot.",
+  "rows": [
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 1, "rev": 1, "change": {"type": "run.updated", "run": {"state": "running", "id": "run-1"}}, "occurredAt": 1},
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 2, "rev": 2, "change": {"type": "message.completed", "message": {"id": "prompt", "entryId": "entry-prompt", "role": "user", "content": [{"type": "text", "text": "What is two plus two?"}], "timestamp": 2}}, "occurredAt": 2},
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 3, "rev": 3, "change": {"type": "message.completed", "message": {"id": "answer", "entryId": "entry-answer", "role": "assistant", "content": [{"type": "text", "text": "Four."}], "timestamp": 3}}, "occurredAt": 3},
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 4, "rev": 4, "change": {"type": "run.updated", "run": {"state": "idle"}}, "occurredAt": 4}
+  ],
+  "snapshot": {"seq": 4, "rulesVersion": 1, "rows": [4]}
+}

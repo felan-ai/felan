@@ -1,0 +1,10 @@
+{
+  "name": "subagents",
+  "description": "At first share, one child is running and another is idle. Neither child enters the parent snapshot.",
+  "rows": [
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 1, "rev": 12, "change": {"type": "run.updated", "run": {"state": "running", "id": "run-1"}}, "occurredAt": 1},
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 2, "rev": 12, "change": {"type": "child.updated", "child": {"session": "00000000-0000-4000-8000-000000000002", "parent": "00000000-0000-4000-8000-000000000001", "root": "00000000-0000-4000-8000-000000000001", "title": "Worker 1", "state": "open", "run": {"state": "running", "id": "run-2"}}}, "occurredAt": 2},
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 3, "rev": 12, "change": {"type": "child.updated", "child": {"session": "00000000-0000-4000-8000-000000000003", "parent": "00000000-0000-4000-8000-000000000001", "root": "00000000-0000-4000-8000-000000000001", "title": "Worker 2", "state": "open", "run": {"state": "idle"}}}, "occurredAt": 3}
+  ],
+  "snapshot": {"seq": 3, "rulesVersion": 1, "rows": [1]}
+}

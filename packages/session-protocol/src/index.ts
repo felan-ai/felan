@@ -18,5 +18,6 @@ export * from './requests.js';
 export * from './control.js';
 export * from './framing.js';
 export * from './publication.js';
+export * from './snapshot-rules.js';
 export * from './client-api.js';
 export * from './remote.js';

@@ -1,0 +1,9 @@
+{
+  "name": "queue",
+  "description": "The queue fills and then empties. The empty queue row replaces the filled queue row.",
+  "rows": [
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 1, "rev": 1, "change": {"type": "queue.updated", "queue": [{"id": "queued-1", "kind": "follow_up", "prompt": {"text": "Count again."}, "origin": {"kind": "automation", "source": "example"}}]}, "occurredAt": 1},
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 2, "rev": 2, "change": {"type": "queue.updated", "queue": []}, "occurredAt": 2}
+  ],
+  "snapshot": {"seq": 2, "rulesVersion": 1, "rows": [2]}
+}

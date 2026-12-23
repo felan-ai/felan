@@ -1,0 +1,12 @@
+{
+  "name": "completion-only",
+  "description": "Two streams can no longer send live text. The completion-only markers and final message do not set snapshot parts.",
+  "rows": [
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 1, "rev": 1, "change": {"type": "run.updated", "run": {"state": "running", "id": "run-1"}}, "occurredAt": 1},
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 2, "rev": 2, "change": {"type": "stream.completion_only", "stream": {"message": "answer", "id": "answer:0", "kind": "thinking", "reason": "limit"}}, "occurredAt": 2},
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 3, "rev": 3, "change": {"type": "stream.completion_only", "stream": {"message": "answer", "id": "answer:1", "kind": "assistant", "reason": "lost"}}, "occurredAt": 3},
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 4, "rev": 4, "change": {"type": "message.completed", "message": {"id": "answer", "entryId": "entry-answer", "role": "assistant", "content": [{"type": "text", "text": "Done."}], "timestamp": 4}}, "occurredAt": 4},
+    {"schemaVersion": 1, "session": "00000000-0000-4000-8000-000000000001", "seq": 5, "rev": 5, "change": {"type": "run.updated", "run": {"state": "idle"}}, "occurredAt": 5}
+  ],
+  "snapshot": {"seq": 5, "rulesVersion": 1, "rows": [5]}
+}

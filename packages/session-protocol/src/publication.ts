@@ -8,8 +8,10 @@ import { CounterSchema, DiagnosticTextSchema, IdSchema, ModelSchema, NameSchema,
 import { AutomationSourceSchema, ChannelProviderSchema, PromptSchema, validatePrompt } from './data.js';
 import { UUID_V7_PATTERN } from './request-id.js';
 import { HostTokenRequestSchema } from './host-token-request.js';
+import { ClientStoredRowSchema, StoredSequenceSchema as SequenceSchema, validateStoredRows, type ClientStoredRow } from './stored-rows.js';
 
 export { HostTokenRequestSchema } from './host-token-request.js';
+export { ClientStoredRowSchema, parseClientStoredRow, type ClientStoredRow } from './stored-rows.js';
 
 export const PUBLISHED_CHANGE_TYPES = [
   'message.completed', 'tool.updated', 'run.updated', 'queue.updated', 'interaction.requested', 'interaction.resolved',
@@ -29,7 +31,6 @@ export const PUBLICATION_LIMITS = Object.freeze({
 
 const UuidSchema = Type.String({ pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' });
 const LowercaseUuidSchema = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
-const SequenceSchema = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 export const RemoteOperationSchema = enumOf(['sessions.create', 'prompt', 'steer', 'follow_up', 'command.invoke', 'cancel', 'interaction.answer', 'set_model', 'set_thinking', 'compact'] as const);
 export const REMOTE_FEATURES = ['sessions.create.instructions', 'sessions.create.session-id'] as const;
 
@@ -110,9 +111,10 @@ export const RemoteCommandRowSchema = Type.Object({
   automation: Type.Optional(Type.Object({ source: AutomationSourceSchema })),
 });
 
+const RealtimeEventsRowsSchema = Type.Array(ClientStoredRowSchema, { maxItems: PUBLICATION_LIMITS.eventsPerBatch });
 export const RealtimeNotificationSchema = Type.Union([
   Type.Object({ event: Type.Literal('command'), payload: Type.Object({ id: Type.String({ pattern: UUID_V7_PATTERN }), op: RemoteOperationSchema }) }),
-  Type.Object({ event: Type.Literal('events'), payload: Type.Object({ seq: SequenceSchema }) }),
+  Type.Object({ event: Type.Literal('events'), payload: Type.Object({ seq: SequenceSchema, rows: Type.Optional(RealtimeEventsRowsSchema) }) }),
   Type.Object({ event: Type.Literal('outcome'), payload: Type.Object({ id: Type.String({ pattern: UUID_V7_PATTERN }), state: enumOf(['completed', 'expired'] as const) }) }),
 ]);
 
@@ -168,6 +170,15 @@ export function parsePublishedEvent(value: unknown): PublishedEvent {
   return row;
 }
 
+export function readStoredRow(row: ClientStoredRow): { kind: 'event'; event: PublishedEvent } | { kind: 'newer'; seq: number } | { kind: 'invalid'; seq: number } {
+  if (row.schemaVersion > ROW_SCHEMA_VERSION) return { kind: 'newer', seq: row.seq };
+  try { return { kind: 'event', event: parsePublishedEvent(row) }; }
+  catch (error) {
+    if (!(error instanceof ProtocolValidationError)) throw error;
+    return { kind: 'invalid', seq: row.seq };
+  }
+}
+
 export function parsePublishedSession(value: unknown): PublishedSession {
   const session = parseSchema(PublishedSessionSchema, value);
   if (session.skills?.some(skill => /^(?:[/\\]|[A-Za-z]:)/.test(skill.path))) {
@@ -209,7 +220,26 @@ export function parseRemoteCommandOutcome(value: unknown): RemoteCommandOutcome 
 }
 
 export function parseRealtimeNotification(value: unknown): RealtimeNotification {
-  return parseSchema(RealtimeNotificationSchema, value);
+  try {
+    const notification = parseSchema(RealtimeNotificationSchema, value);
+    if (notification.event === 'events' && notification.payload.rows) {
+      const { seq, rows } = notification.payload;
+      validateStoredRows(rows);
+      if (rows.length > 0 && rows.at(-1)?.seq !== seq) throw new ProtocolValidationError('invalid_request', 'Stored rows do not end at the hint sequence');
+    }
+    return notification;
+  } catch (error) {
+    if (!(error instanceof ProtocolValidationError) || value === null || typeof value !== 'object' || Array.isArray(value) ||
+      Object.getOwnPropertyDescriptor(value, 'event')?.value !== 'events') throw error;
+    const payload = Object.getOwnPropertyDescriptor(value, 'payload');
+    const body: unknown = payload?.value;
+    if (!payload || body === null || typeof body !== 'object' || Array.isArray(body) || !Object.hasOwn(body, 'rows')) throw error;
+    // Drop unusable rows without reading accessors or bypassing validation of the rest of the hint.
+    const { rows: _, ...hintFields } = Object.getOwnPropertyDescriptors(body);
+    return parseSchema(RealtimeNotificationSchema, Object.create(Object.getPrototypeOf(value), {
+      ...Object.getOwnPropertyDescriptors(value), payload: { ...payload, value: Object.create(Object.getPrototypeOf(body), hintFields) },
+    }));
+  }
 }
 
 export function parseHostTokenRequest(value: unknown): HostTokenRequest {

@@ -44,6 +44,7 @@ describe('client API paths', () => {
   it('exports frozen origin-relative paths and a validated device path', () => {
     expect(protocol.CLIENT_API_PATHS).toEqual({
       signInStart: '/api/v1/clients/sign-ins', signInPoll: '/api/v1/clients/sign-ins/poll', token: '/api/v1/clients/tokens',
+      databaseToken: '/api/v1/clients/database-tokens', commands: '/api/v1/me/commands', sessionArchive: '/api/v1/me/sessions/{id}/archive',
       signOut: '/api/v1/clients/sign-out', sessions: '/api/v1/me/sessions', devices: '/api/v1/me/devices',
       device: '/api/v1/me/devices/{id}',
     });
@@ -52,6 +53,298 @@ describe('client API paths', () => {
     for (const id of ['', 'not-a-uuid', '../devices', `${deviceId}/..`, `${deviceId}?all=true`, `${deviceId}\n`]) {
       expect(() => protocol.clientDevicePath(id)).toThrow(protocol.ProtocolValidationError);
     }
+  });
+});
+
+const storedSession: protocol.ClientStoredSession = {
+  session: sessionId, title: 'Fix login', directory: 'felan', shared: true, state: 'open', runState: 'idle', lastSeq: 13, updatedAt: 10,
+};
+const storedHost: protocol.ClientStoredHost = {
+  ...summary.host, status: 'online', capabilities: { operations: ['prompt'], interactionKinds: [] },
+};
+const storedRow = (seq: number): protocol.ClientStoredRow => ({
+  schemaVersion: protocol.ROW_SCHEMA_VERSION, session: sessionId.toUpperCase(), seq, rev: 1, occurredAt: 10, change: { type: 'queue.updated', queue: [] },
+});
+const storedRows = (length: number) => Array.from({ length }, (_, index) => storedRow(index + 1));
+const openSession: protocol.ClientOpenSession = {
+  session: storedSession, host: storedHost,
+  snapshot: { seq: 10, rulesVersion: 1, rows: [storedRow(4), storedRow(9)] },
+  page: { rows: [storedRow(11), storedRow(12), storedRow(13)], more: true },
+};
+
+describe('client stored-session paths and database functions', () => {
+  it('validates the archive path identifier and query', () => {
+    expect(protocol.clientSessionArchivePath(sessionId, { before: 12, limit: 1 })).toBe(`/api/v1/me/sessions/${sessionId}/archive?before=12&limit=1`);
+    const upper = sessionId.toUpperCase();
+    expect(protocol.clientSessionArchivePath(upper, { before: 1, limit: 200 })).toBe(`/api/v1/me/sessions/${upper}/archive?before=1&limit=200`);
+    for (const id of [`${sessionId}\n`, 'not-a-uuid', `${sessionId}/../`]) {
+      expect(() => protocol.clientSessionArchivePath(id, { before: 1, limit: 1 })).toThrow(protocol.ProtocolValidationError);
+    }
+    for (const number of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, NaN, Infinity]) {
+      expect(() => protocol.clientSessionArchivePath(sessionId, { before: number, limit: 1 })).toThrow(protocol.ProtocolValidationError);
+      expect(() => protocol.clientSessionArchivePath(sessionId, { before: 1, limit: number })).toThrow(protocol.ProtocolValidationError);
+    }
+    expect(() => protocol.clientSessionArchivePath(sessionId, { before: 1, limit: 201 })).toThrow(protocol.ProtocolValidationError);
+  });
+
+  it('maps database function names to SQL argument types and freezes the limits', () => {
+    const functions = protocol.CLIENT_DATABASE_FUNCTIONS;
+    expect(functions).toEqual({ open: 'client_open_session', rowsAfter: 'client_session_rows_after',
+      rowsBefore: 'client_session_rows_before', outcomes: 'client_command_outcomes' });
+    expect(Object.isFrozen(functions)).toBe(true);
+    expect(protocol.CLIENT_ROW_LIMITS).toEqual({ open: 50, after: 500, before: 200, outcomes: 64 });
+    expect(Object.isFrozen(protocol.CLIENT_ROW_LIMITS)).toBe(true);
+    expectTypeOf<protocol.ClientDatabaseFunctionArgs[typeof functions.open]>().toEqualTypeOf<{ p_session: string; p_limit: number }>();
+    expectTypeOf<protocol.ClientDatabaseFunctionArgs[typeof functions.rowsAfter]>().toEqualTypeOf<{ p_session: string; p_after: number; p_limit: number }>();
+    expectTypeOf<protocol.ClientDatabaseFunctionArgs[typeof functions.rowsBefore]>().toEqualTypeOf<{ p_session: string; p_before: number; p_limit: number }>();
+    expectTypeOf<protocol.ClientDatabaseFunctionArgs[typeof functions.outcomes]>().toEqualTypeOf<{ p_ids: string[] }>();
+  });
+});
+
+describe('client database tokens', () => {
+  it('parses only the current protocol in token requests', () => {
+    expect(protocol.parseClientDatabaseTokenRequest({ protocol: 1, future: true })).toEqual({ protocol: 1 });
+    for (const value of [{}, { protocol: 2 }, { protocol: '1' }]) {
+      expect(() => protocol.parseClientDatabaseTokenRequest(value)).toThrow(protocol.ProtocolValidationError);
+    }
+  });
+
+  it('requires a user, an HTTP(S) URL without user info, and refresh no later than expiry', () => {
+    const response: protocol.ClientDatabaseTokenResponse = { token: 'test-token', expiresAt: 10, refreshAt: 5,
+      user: { id: userId }, supabase: { url: 'https://example.supabase.co', publishableKey: 'sb_publishable_test' } };
+    expect(protocol.parseClientDatabaseTokenResponse(response)).toEqual(response);
+    const local = { ...response, refreshAt: 10, supabase: { ...response.supabase, url: 'http://localhost:54321/#ok' } };
+    expect(protocol.parseClientDatabaseTokenResponse(local)).toEqual(local);
+    for (const url of ['/supabase', 'ftp://example.com', 'https://', 'https://user@example.com', 'https://:secret@example.com',
+      'https://@example.com', 'https://\n/user@example.com', 'https://host name']) {
+      expect(() => protocol.parseClientDatabaseTokenResponse({ ...response, supabase: { ...response.supabase, url } })).toThrow(/Invalid database URL/);
+    }
+    expect(() => protocol.parseClientDatabaseTokenResponse({ ...response, refreshAt: 11 })).toThrow(/refresh is after expiry/);
+    for (const fields of [{ refreshAt: -1 }, { expiresAt: 1.5 }, { user: { id: 'invalid' } }, { token: '' },
+      { supabase: { ...response.supabase, publishableKey: '' } }]) {
+      expect(() => protocol.parseClientDatabaseTokenResponse({ ...response, ...fields })).toThrow(protocol.ProtocolValidationError);
+    }
+  });
+});
+
+describe('client stored session and host records', () => {
+  it('reuses published session metadata and resource schemas without a row schema version', () => {
+    const skill = { name: 'review', description: '', path: '.agents/skills/review/SKILL.md', scope: 'project' };
+    const session = { ...storedSession, parent: userId, lastActivity: 6, lastSeq: 0,
+      processes: [{ id: 'p1', command: 'pnpm test', kind: 'detached', state: 'running', startedAt: 5 }],
+      skills: [skill], tasks: [{ id: 'T-ABC123', title: 'Fix login', status: 'pending', blockedBy: [] }] };
+    expect(protocol.parseClientStoredSession(storedSession)).toEqual(storedSession);
+    expect(protocol.parseClientStoredSession({ ...session, schemaVersion: 1 })).toEqual(session);
+    for (const fields of [{ lastSeq: -1 }, { lastSeq: 0.5 }, { shared: 'true' }, { updatedAt: -1 }, { parent: 'invalid' },
+      { skills: [{ ...skill, path: '/home/user/SKILL.md' }] }, { processes: [{ id: 'p1' }] }, { tasks: [{ id: 'T-ABC123' }] }]) {
+      expect(() => protocol.parseClientStoredSession({ ...session, ...fields })).toThrow(protocol.ProtocolValidationError);
+    }
+  });
+
+  it('parses child session metadata', () => {
+    const child: protocol.ClientStoredChild = { session: userId, title: 'Review', state: 'closed', runState: 'interrupted', updatedAt: 12 };
+    expect(protocol.parseClientStoredChild({ ...child, future: true })).toEqual(child);
+    for (const fields of [{ session: 'invalid' }, { title: 'é'.repeat(513) }, { state: 'deleted' }, { runState: 'stopped' }, { updatedAt: -1 }]) {
+      expect(() => protocol.parseClientStoredChild({ ...child, ...fields })).toThrow(protocol.ProtocolValidationError);
+    }
+  });
+
+  it('preserves optional child lists in standalone, open and rows-after session records', () => {
+    const child: protocol.ClientStoredChild = { session: userId, title: 'Review', state: 'open', runState: 'running', updatedAt: 12 };
+    const children = Array.from({ length: protocol.LIMITS.pageEntries }, (_, index) => ({ ...child, session: uuid(index) }));
+    const readSessions = [
+      protocol.parseClientStoredSession,
+      (session: unknown) => protocol.parseClientOpenSession({ ...openSession, session }).session,
+      (session: unknown) => protocol.parseClientRowsAfter({ session, host: storedHost, rows: [], more: false }, sessionId, 13).session,
+    ];
+    for (const read of readSessions) {
+      expect(read(storedSession)).not.toHaveProperty('children');
+      for (const list of [[], [child], children]) expect(read({ ...storedSession, children: list }).children).toEqual(list);
+      expect(() => read({ ...storedSession, children: [...children, child] })).toThrow(protocol.ProtocolValidationError);
+      expect(() => read({ ...storedSession, children: [child, { ...child, session: child.session.toUpperCase() }] })).toThrow(/Duplicate child session/);
+      expect(() => read({ ...storedSession, children: [{ ...child, session: sessionId.toUpperCase() }] })).toThrow(/cannot list itself/);
+    }
+  });
+
+  it('parses each host status and validates its capabilities and version', () => {
+    expect(protocol.parseClientStoredHost(storedHost)).toEqual(storedHost);
+    for (const status of ['online', 'offline', 'revoked', 'needs_update'] as const) {
+      const host = { ...storedHost, status, kind: 'cloud', daemonVersion: '0.8.0' };
+      expect(protocol.parseClientStoredHost(host)).toEqual(host);
+    }
+    for (const fields of [{ id: 'invalid' }, { teamId: 'invalid' }, { status: 'unknown' }, { kind: 'server' }, { daemonVersion: '' },
+      { capabilities: { operations: ['prompt', 'prompt'], interactionKinds: [] } }, { capabilities: {} }]) {
+      expect(() => protocol.parseClientStoredHost({ ...storedHost, ...fields })).toThrow(protocol.ProtocolValidationError);
+    }
+  });
+});
+
+describe('client open session reply', () => {
+  it('accepts a sparse snapshot and a contiguous page that retains newer and invalid events', () => {
+    expect(protocol.parseClientOpenSession(openSession)).toEqual(openSession);
+    const { snapshot: _, ...withoutSnapshot } = openSession;
+    const newer = { ...storedRow(12), schemaVersion: protocol.ROW_SCHEMA_VERSION + 1, change: { type: 'future.change', data: [1, { enabled: true }] } };
+    const invalid = { ...storedRow(13), change: { type: 'run.updated' } };
+    const page = { rows: [storedRow(11), newer, invalid], more: false };
+    const result = protocol.parseClientOpenSession({ ...withoutSnapshot, page });
+    expect(result).toEqual({ ...withoutSnapshot, page });
+    expect(result.page.rows.map(protocol.readStoredRow)).toEqual([
+      { kind: 'event', event: storedRow(11) }, { kind: 'newer', seq: 12 }, { kind: 'invalid', seq: 13 },
+    ]);
+    expect(protocol.parseClientOpenSession({ ...withoutSnapshot, session: { ...storedSession, lastSeq: 0 },
+      snapshot: { seq: 0, rulesVersion: 2, rows: [] }, page: { rows: [], more: false } }).snapshot?.rows).toEqual([]);
+  });
+
+  it.each([
+    [[{ ...storedRow(11), session: hostId }], /another session/],
+    [[storedRow(12), storedRow(11)], /ascend/],
+    [[storedRow(11), storedRow(11)], /duplicates/],
+    [[storedRow(11), storedRow(13)], /gap/],
+    [[storedRow(13), storedRow(14)], /must end at the newest row/],
+    [[storedRow(11), storedRow(12)], /must end at the newest row/],
+    [[{ ...storedRow(11), change: {} }], /Schema validation failed/],
+  ] as const)('rejects invalid open page rows %j', (rows, error) => {
+    expect(() => protocol.parseClientOpenSession({ ...openSession, page: { rows, more: true } })).toThrow(error);
+  });
+
+  it.each([
+    [{ seq: 14, rulesVersion: 1, rows: [] }, /Snapshot is ahead/],
+    [{ seq: 10, rulesVersion: 1, rows: [storedRow(11)] }, /ahead of the snapshot/],
+    [{ seq: 10, rulesVersion: 1, rows: [storedRow(9), storedRow(4)] }, /ascend/],
+    [{ seq: 10, rulesVersion: 1, rows: [storedRow(4), storedRow(4)] }, /duplicates/],
+    [{ seq: 10, rulesVersion: 1, rows: [{ ...storedRow(9), session: hostId }] }, /another session/],
+    [{ seq: 10, rulesVersion: 0, rows: [] }, /Schema validation failed/],
+  ] as const)('rejects an invalid open snapshot %j', (snapshot, error) => {
+    expect(() => protocol.parseClientOpenSession({ ...openSession, snapshot })).toThrow(error);
+  });
+
+  it('limits the open page without limiting the snapshot to one page', () => {
+    const rows = storedRows(protocol.CLIENT_ROW_LIMITS.open + 1);
+    const reply = { ...openSession, session: { ...storedSession, lastSeq: rows.length },
+      snapshot: { seq: rows.length, rulesVersion: 1, rows }, page: { rows: rows.slice(1), more: true } };
+    expect(protocol.parseClientOpenSession(reply)).toEqual(reply);
+    expect(() => protocol.parseClientOpenSession({ ...reply, page: { ...reply.page, rows } })).toThrow(protocol.ProtocolValidationError);
+  });
+});
+
+describe('client row pages', () => {
+  it('accepts empty, short and full rows-after pages, including when more rows exist', () => {
+    for (const rows of [[], [storedRow(1)], storedRows(protocol.CLIENT_ROW_LIMITS.after)]) {
+      const reply = { session: { ...storedSession, lastSeq: 1000 }, host: storedHost, rows, more: true };
+      expect(protocol.parseClientRowsAfter(reply, sessionId.toUpperCase(), 0)).toEqual(reply);
+    }
+  });
+
+  it('rejects wrong rows-after metadata, positions, ordering, gaps and oversized pages', () => {
+    const reply = { session: storedSession, host: storedHost, rows: [storedRow(11), storedRow(12)], more: true };
+    expect(() => protocol.parseClientRowsAfter(reply, hostId, 10)).toThrow(/reply belongs to another session/);
+    expect(() => protocol.parseClientRowsAfter({ ...reply, rows: [] }, hostId, 10)).toThrow(/reply belongs to another session/);
+    for (const position of [9, 11]) expect(() => protocol.parseClientRowsAfter(reply, sessionId, position)).toThrow(/does not start/);
+    for (const position of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(() => protocol.parseClientRowsAfter(reply, sessionId, position)).toThrow(protocol.ProtocolValidationError);
+    }
+    for (const [rows, error] of [
+      [[{ ...storedRow(11), session: hostId }], /row belongs to another session/],
+      [[storedRow(11), storedRow(11)], /duplicates/], [[storedRow(12), storedRow(11)], /ascend/], [[storedRow(11), storedRow(13)], /gap/],
+      [storedRows(protocol.CLIENT_ROW_LIMITS.after + 1), /Schema validation failed/],
+    ] as const) expect(() => protocol.parseClientRowsAfter({ ...reply, rows }, sessionId, 10)).toThrow(error);
+  });
+
+  it.each([
+    ['before', protocol.parseClientRowsBefore, { archived: true }],
+    ['archive', protocol.parseClientSessionArchive, {}],
+  ] as const)('validates %s pages with an exclusive upper cursor', (_name, parse, fields) => {
+    const value = { rows: [storedRow(5), storedRow(6)], more: true, ...fields };
+    for (const position of [7, 9]) expect(parse(value, sessionId, position)).toEqual(value);
+    expect(parse({ ...value, rows: [], more: false }, sessionId, 1)).toEqual({ ...value, rows: [], more: false });
+    const limit = protocol.CLIENT_ROW_LIMITS.before;
+    const full = { ...value, rows: storedRows(limit) };
+    expect(parse(full, sessionId, limit + 1)).toEqual(full);
+    for (const position of [5, 6]) expect(() => parse(value, sessionId, position)).toThrow(/must end below/);
+    for (const position of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(() => parse(value, sessionId, position)).toThrow(protocol.ProtocolValidationError);
+    }
+    for (const [rows, error] of [
+      [[{ ...storedRow(5), session: hostId }], /another session/], [[storedRow(5), storedRow(5)], /duplicates/],
+      [[storedRow(6), storedRow(5)], /ascend/], [[storedRow(5), storedRow(7)], /gap/], [storedRows(limit + 1), /Schema validation failed/],
+    ] as const) expect(() => parse({ ...value, rows }, sessionId, limit + 2)).toThrow(error);
+    expect(() => parse(value, 'invalid', 7)).toThrow(protocol.ProtocolValidationError);
+    expect(() => parse({ ...value, more: 1 }, sessionId, 7)).toThrow(protocol.ProtocolValidationError);
+  });
+
+  it('requires the archived flag in database rows-before replies only', () => {
+    const reply = { rows: [storedRow(5)], more: false };
+    expect(protocol.parseClientRowsBefore({ ...reply, archived: false }, sessionId, 6)).toEqual({ ...reply, archived: false });
+    expect(() => protocol.parseClientRowsBefore(reply, sessionId, 6)).toThrow(protocol.ProtocolValidationError);
+    expect(protocol.parseClientSessionArchive({ ...reply, archived: true }, sessionId, 6)).toEqual(reply);
+  });
+});
+
+describe('client commands and outcomes', () => {
+  const commandId = (index: number) => `0199e6a4-8c1a-7c3e-9b1d-${index.toString(16).padStart(12, '0')}`;
+  const id = commandId(0);
+
+  it('requires a client UUIDv7 and a host for create only, and validates remote params', () => {
+    const create = { id, host: hostId, command: { op: 'sessions.create', params: { project: 'p1' } } };
+    const prompt = { id, command: { op: 'prompt', session: sessionId, params: { text: 'Hi' } } };
+    expect(protocol.parseClientCommandRequest(create)).toEqual(create);
+    expect(protocol.parseClientCommandRequest(prompt)).toEqual(prompt);
+    const { host: _, ...noHost } = create;
+    expect(() => protocol.parseClientCommandRequest(noHost)).toThrow(/Host is required only/);
+    expect(() => protocol.parseClientCommandRequest({ ...prompt, host: hostId })).toThrow(/Host is required only/);
+    for (const input of [{ ...create, host: 'invalid' }, { ...prompt, id: hostId }, { ...prompt, id: id + '\n' },
+      { ...prompt, command: { ...prompt.command, op: 'rename' } }]) {
+      expect(() => protocol.parseClientCommandRequest(input)).toThrow(protocol.ProtocolValidationError);
+    }
+    const badAttachment = { type: 'image', mimeType: 'image/png', data: 'invalid' };
+    expect(() => protocol.parseClientCommandRequest({ ...prompt, command: { ...prompt.command,
+      params: { ...prompt.command.params, attachments: [badAttachment] } } })).toThrow(/base64/);
+  });
+
+  it('accepts a pending receipt and all command errors', () => {
+    const accepted = { id, state: 'pending', expiresAt: 10 };
+    expect(protocol.parseClientCommandAccepted(accepted)).toEqual(accepted);
+    for (const fields of [{ state: 'completed' }, { expiresAt: -1 }, { id: hostId }]) {
+      expect(() => protocol.parseClientCommandAccepted({ ...accepted, ...fields })).toThrow(protocol.ProtocolValidationError);
+    }
+    for (const code of ['unauthorized', 'forbidden', 'not_found', 'invalid_request', 'conflict', 'not_shared', 'host_offline',
+      'unsupported_schema', 'unsupported_operation', 'rate_limited', 'unavailable']) {
+      const error = { code, message: 'Command failed.' };
+      expect(protocol.parseClientCommandError(error)).toEqual(error);
+    }
+    expect(() => protocol.parseClientCommandError({ code: 'unknown', message: 'Unknown' })).toThrow(protocol.ProtocolValidationError);
+    expect(() => protocol.parseClientCommandError({ code: 'forbidden', message: 'two\nlines' })).toThrow(protocol.ProtocolValidationError);
+  });
+
+  it('validates the outcome batch limit, state, unique IDs and correlation', () => {
+    const pending = { id, session: sessionId, op: 'prompt', state: 'pending' };
+    const claimed = { id: commandId(1), op: 'sessions.create', state: 'claimed' };
+    const completed = { ...pending, id: commandId(2), state: 'completed',
+      outcome: { v: 1, re: commandId(2), outcome: 'accepted', result: { runId: 'r1' } } };
+    const expired = { ...pending, id: commandId(3), state: 'expired', outcome: { v: 1, re: commandId(3), outcome: 'expired' } };
+    const reply = { commands: [pending, claimed, completed, expired] };
+    expect(protocol.parseClientCommandOutcomes(reply)).toEqual(reply);
+    expect(protocol.parseClientCommandOutcomes({ commands: [{ ...pending, state: 'expired' }] })).toEqual({ commands: [{ ...pending, state: 'expired' }] });
+    const commands = Array.from({ length: protocol.CLIENT_ROW_LIMITS.outcomes }, (_, index) => ({ ...pending, id: commandId(index) }));
+    expect(protocol.parseClientCommandOutcomes({ commands })).toEqual({ commands });
+    expect(() => protocol.parseClientCommandOutcomes({ commands: [...commands, { ...pending, id: commandId(commands.length) }] })).toThrow(protocol.ProtocolValidationError);
+    for (const duplicate of [pending, { ...pending, id: id.toUpperCase() }]) {
+      expect(() => protocol.parseClientCommandOutcomes({ commands: [pending, duplicate] })).toThrow(/Duplicate command/);
+    }
+    expect(() => protocol.parseClientCommandOutcomes({ commands: [{ ...pending, state: 'completed' }] })).toThrow(/must have an outcome/);
+    expect(() => protocol.parseClientCommandOutcomes({ commands: [{ ...completed, outcome: { ...completed.outcome, re: id } }] })).toThrow(/reference its command ID/);
+    for (const fields of [{ id: hostId }, { session: 'invalid' }, { op: 'rename' }, { state: 'rejected' },
+      { outcome: { v: 2, re: completed.id, outcome: 'expired' } }]) {
+      expect(() => protocol.parseClientCommandOutcomes({ commands: [{ ...completed, ...fields }] })).toThrow(protocol.ProtocolValidationError);
+    }
+  });
+
+  it('uses the operation to retain accepted result fields and reject results for a different operation', () => {
+    const outcome = { v: 1, re: id, outcome: 'accepted', result: { sessionId } };
+    const command = { id, op: 'sessions.create', state: 'completed', outcome };
+    expect(protocol.parseClientCommandOutcomes({ commands: [command] })).toEqual({ commands: [command] });
+    const differentOp = { ...command, session: sessionId, op: 'prompt' };
+    expect(() => protocol.parseClientCommandOutcomes({ commands: [differentOp] })).toThrow(protocol.ProtocolValidationError);
   });
 });
 

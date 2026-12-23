@@ -9,9 +9,10 @@
     "url": "git+https://github.com/felan-ai/felan.git",
     "directory": "packages/session-protocol"
   },
-  "files": ["dist", "LICENSE", "NOTICE", "README.md"],
+  "files": ["dist", "recorded", "LICENSE", "NOTICE", "README.md"],
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./recorded/*.json": "./recorded/*.json"
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
