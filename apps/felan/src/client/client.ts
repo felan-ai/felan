@@ -9,12 +9,16 @@ import {
 import { spawnDetachedDaemon, windowsProcessElevated } from '@felan-ai/daemon/client';
 import { assertTargetIdentity, protocolTarget, resolveDaemonTarget, type DaemonTarget, type ResolvedDaemonTarget } from '@felan-ai/daemon/client';
 import { waitForDaemonStop } from './daemon-stop.js';
-import { createSessionState, reduceSession } from './reducer.js';
+import { createSessionState, reduceSession, type SessionState } from './reducer.js';
 import { ELEVATED_DAEMON_WARNING, diagnosticText, type AttachTrigger, type BlockedReason, type ClientDiagnostic } from './diagnostics.js';
 import type { AttachmentState, Sessions } from './sessions.js';
 import { localConnector, type ClientTransport, type TransportConnector } from './transport.js';
 
 export type { AttachmentState } from './sessions.js';
+
+interface LocalAttachmentState extends AttachmentState {
+  readonly state: SessionState;
+}
 
 export function newRequestId(now = Date.now()): string {
   if (!Number.isSafeInteger(now) || now < 0 || now > 0xffffffffffff) throw new Error('Invalid request timestamp');
@@ -95,7 +99,7 @@ export class SessionClient implements Sessions {
   private established = false;
   private readyAt = 0;
   private records = new Map<string, Pending>();
-  private attachments = new Map<string, AttachmentState>();
+  private attachments = new Map<string, LocalAttachmentState>();
   private readonly interactionNotifications = new Map<string, Interaction>();
   private queuedInteractions: Interaction[] = [];
   private queuedInteractionBytes = 0;
@@ -155,9 +159,9 @@ export class SessionClient implements Sessions {
     return structuredClone([...items.values()]);
   }
   /** An independent, mutable copy of the attachment; use {@link readAttachment} for frequent reads. */
-  getAttachment(session: string): AttachmentState | undefined { return structuredClone(this.attachments.get(session)); }
+  getAttachment(session: string): LocalAttachmentState | undefined { return structuredClone(this.attachments.get(session)); }
   /** The current attachment itself, deeply frozen and shared with every reader; it never changes, later updates replace it. */
-  readAttachment(session: string): AttachmentState | undefined {
+  readAttachment(session: string): LocalAttachmentState | undefined {
     const attachment = this.attachments.get(session);
     if (attachment) deepFreeze(attachment);
     return attachment;
@@ -555,7 +559,7 @@ export class SessionClient implements Sessions {
     return response;
   }
 
-  private installAttachment(current: AttachmentState, { snapshot, attachmentId }: OperationResult<'attach'>, bufferGeneration: number): void {
+  private installAttachment(current: LocalAttachmentState, { snapshot, attachmentId }: OperationResult<'attach'>, bufferGeneration: number): void {
     const state = reduceSession(current.state, { type: 'snapshot', snapshot, bufferGeneration });
     this.store({ ...current, binding: attachmentId, state, ...(state.status === 'live' ? { liveSince: Date.now() } : {}) }, { snapshot: true });
   }
@@ -585,7 +589,7 @@ export class SessionClient implements Sessions {
   }
 
   /** Updates an attachment and reports transitions into recovery or a blocked state, keeping why it blocked. A snapshot that cannot go live is a new recovery. */
-  private store(next: AttachmentState, detail: { op?: Operation; failure?: BlockedReason; snapshot?: boolean; error?: string } = {}): void {
+  private store(next: LocalAttachmentState, detail: { op?: Operation; failure?: BlockedReason; snapshot?: boolean; error?: string } = {}): void {
     const previous = this.attachments.get(next.session)?.state.status;
     const { state } = next;
     if (state.status === 'recovering' && (previous !== 'recovering' || detail.snapshot || detail.error !== undefined) && state.recoveryCause) {
@@ -623,7 +627,7 @@ export class SessionClient implements Sessions {
   }
 
   /** Like connection backoff, the recovery budget renews only after the attachment stayed live longer than the longest reconnect delay, so a flapping session cannot resnapshot forever. */
-  private renewRecoveryBudget(attachment: AttachmentState): AttachmentState {
+  private renewRecoveryBudget(attachment: LocalAttachmentState): LocalAttachmentState {
     const { state, liveSince } = attachment;
     if (state.status !== 'live' || state.recoveryAttempts === 0 || liveSince === undefined || Date.now() - liveSince < this.maxDelay) return attachment;
     return { ...attachment, state: { ...state, recoveryAttempts: 0 } };

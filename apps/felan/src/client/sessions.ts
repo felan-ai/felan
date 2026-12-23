@@ -1,4 +1,5 @@
-import type { Operation, OperationParams, ResponseFor } from '@felan-ai/session-protocol';
+import type { StoredReaderState } from '@felan-ai/session-client';
+import type { ClientStoredHost, Operation, OperationParams, ResponseFor } from '@felan-ai/session-protocol';
 import type { BlockedReason } from './diagnostics.js';
 import type { SessionState } from './reducer.js';
 
@@ -8,11 +9,14 @@ export interface AttachmentState {
   readonly requirePolicy?: 'acp-strict';
   readonly sessionDir?: string;
   readonly binding?: string;
-  readonly state: SessionState;
+  readonly state: Pick<SessionState, 'status' | 'snapshot'>;
   /** When the latest snapshot made this attachment live. */
   readonly liveSince?: number;
   /** Why the attachment last became blocked. */
   readonly blocked?: BlockedReason;
+  readonly stored?: Pick<StoredReaderState, 'readOnly' | 'partial' | 'unavailable' | 'unreadable'> & {
+    readonly host?: Readonly<Pick<ClientStoredHost, 'name' | 'kind' | 'status'>>;
+  };
 }
 
 export interface Sessions {

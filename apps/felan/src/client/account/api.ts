@@ -1,5 +1,11 @@
 import { FelanAccountError } from './error.js';
 
+export interface AccountIdentity { apiUrl: string; user: { id: string } }
+
+export function sameAccount(left: AccountIdentity, right: AccountIdentity | undefined): boolean {
+  return left.apiUrl === right?.apiUrl && left.user.id.toLowerCase() === right.user.id.toLowerCase();
+}
+
 export function apiOrigin(value: string): string {
   try {
     const url = new URL(value);

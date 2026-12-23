@@ -3,7 +3,7 @@ import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { CLIENT_API_PATHS, LIMITS, type ClientSignInGrant } from '@felan-ai/session-protocol';
+import { CLIENT_API_PATHS, LIMITS, PROTOCOL_VERSION, type ClientDatabaseTokenResponse, type ClientSignInGrant } from '@felan-ai/session-protocol';
 import { FelanAccount } from '../src/client/account/index.js';
 import { FelanAccountError } from '../src/client/account/error.js';
 import { remoteRegistration } from './client-fixtures.js';
@@ -435,4 +435,132 @@ it('does not store a grant issued for another device', async () => {
   const f = await fixture(); const pending = await f.account.startSignIn({ apiUrl: origin }); f.grant.device.id = hostId;
   vi.useFakeTimers(); const result = pending.wait().catch(value => value); await f.tick(1_000);
   expect(await result).toMatchObject({ kind: 'unavailable' }); expect(await f.account.current()).toBeUndefined();
+});
+
+const databasePath = CLIENT_API_PATHS.databaseToken;
+const databaseSecret = 'synthetic-database-secret';
+function databaseGrant(now: number, version = 1): ClientDatabaseTokenResponse {
+  return { token: `${databaseSecret}-${version}`, expiresAt: now + 60_000, refreshAt: now + 30_000,
+    user: { id: user.id }, supabase: { url: 'https://db.felan.test', publishableKey: 'fixture-public-key' } };
+}
+
+it('exchanges the sign-in for a database token, caches it only in memory and expires the cache at refreshAt', async () => {
+  const f = await fixture({ seed: true }); let exchanges = 0;
+  const initial = databaseGrant(f.clock.value);
+  f.handle(url => url.pathname === databasePath ? reply(databaseGrant(f.clock.value, ++exchanges)) : undefined);
+  expect(await Promise.all([f.account.databaseToken(), f.account.databaseToken()])).toEqual([initial, initial]);
+  expect(exchanges).toBe(1);
+  const [url, init] = f.calls(databasePath)[0]!;
+  expect(url).toBe(`${origin}${databasePath}`);
+  expect(init).toMatchObject({ method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${accessToken}` } });
+  expect(body(init)).toEqual({ protocol: PROTOCOL_VERSION });
+
+  (await f.account.databaseToken()).supabase.url = 'https://other.test';
+  f.clock.value = initial.refreshAt - 1;
+  expect(await f.account.databaseToken()).toEqual(initial);
+  f.clock.value = initial.refreshAt;
+  expect(await f.account.databaseToken()).toEqual(databaseGrant(f.clock.value, 2));
+  expect(await f.other().databaseToken()).toEqual(databaseGrant(f.clock.value, 3));
+  expect(await f.read()).toEqual(f.stored);
+  expect(await readFile(f.path, 'utf8')).not.toContain(databaseSecret);
+  expect(await readdir(f.agentDir)).toEqual(['sign-in.json']);
+});
+
+it('forces a new database exchange and shares it between parallel forced callers', async () => {
+  const f = await fixture({ seed: true }); let exchanges = 0;
+  f.handle(url => url.pathname === databasePath ? reply(databaseGrant(f.clock.value, ++exchanges)) : undefined);
+  await f.account.databaseToken();
+  const force = { force: true };
+  const requests = [f.account.databaseToken(force), f.account.databaseToken(force), f.account.databaseToken(force)];
+  expect(await Promise.all(requests)).toEqual(Array(3).fill(databaseGrant(f.clock.value, 2)));
+  expect(await f.account.databaseToken(force)).toEqual(databaseGrant(f.clock.value, 3));
+  expect(exchanges).toBe(3);
+});
+
+it('refreshes the web API token on force, and refreshes and retries the database exchange on 401', async () => {
+  const f = await fixture({ seed: true }); let exchanges = 0;
+  expect(await f.account.accessToken()).toBe(accessToken);
+  expect(f.calls(CLIENT_API_PATHS.token)).toHaveLength(0);
+  expect(await f.account.accessToken({ force: true })).toBe('rotated-access-secret');
+  expect(f.calls(CLIENT_API_PATHS.token)).toHaveLength(1);
+  await writeFile(f.path, JSON.stringify(f.stored));
+  f.handle(url => url.pathname === databasePath
+    ? ++exchanges === 1 ? error('unauthorized', 401) : reply(databaseGrant(f.clock.value)) : undefined);
+  expect(await f.account.databaseToken()).toEqual(databaseGrant(f.clock.value));
+  expect(f.calls(CLIENT_API_PATHS.token)).toHaveLength(2);
+  expect(f.calls(databasePath).map(([, init]) => new Headers(init?.headers).get('authorization')))
+    .toEqual([`Bearer ${accessToken}`, 'Bearer rotated-access-secret']);
+});
+
+it.each(['user', 'apiUrl'] as const)('replaces its database token when another client changes the stored %s', async key => {
+  const f = await fixture({ seed: true }); let exchanges = 0;
+  const next = structuredClone(f.stored);
+  if (key === 'user') next.signIn.user.id = hostId;
+  else next.signIn.apiUrl = 'https://new.felan.test';
+  f.handle(url => url.pathname === databasePath ? reply({ ...databaseGrant(f.clock.value, ++exchanges),
+    user: { id: exchanges === 1 ? user.id : next.signIn.user.id } }) : undefined);
+  await f.account.databaseToken();
+  await writeFile(f.path, JSON.stringify(next));
+  expect(await f.account.databaseToken()).toMatchObject({ token: `${databaseSecret}-2`, user: { id: next.signIn.user.id } });
+  expect(f.calls(databasePath)[1]![0]).toBe(`${next.signIn.apiUrl}${databasePath}`);
+});
+
+it.each(['signOut', 'clearSignIn'] as const)('drops the cache and discards in-flight database tokens on %s', async operation => {
+  const f = await fixture({ seed: true }); let exchanges = 0;
+  const started = Promise.withResolvers<void>(); const release = Promise.withResolvers<Response>();
+  f.handle(url => {
+    if (url.pathname !== databasePath) return;
+    if (++exchanges !== 2) return reply(databaseGrant(f.clock.value, exchanges));
+    started.resolve(); return release.promise;
+  });
+  await f.account.databaseToken();
+  const pending = expect(f.account.databaseToken({ force: true })).rejects.toMatchObject({ kind: 'signed_out' });
+  await started.promise;
+  await f.account[operation]();
+  release.resolve(reply(databaseGrant(f.clock.value, 2)));
+  await pending;
+  await expect(f.account.accessToken()).rejects.toMatchObject({ kind: 'signed_out' });
+  await expect(f.account.databaseToken()).rejects.toMatchObject({ kind: 'signed_out' });
+  await writeFile(f.path, JSON.stringify(f.stored));
+  expect(await f.account.databaseToken()).toEqual(databaseGrant(f.clock.value, 3));
+});
+
+it.each([404, 405, 501])('reports a database token route returning %s as unsupported', async status => {
+  const f = await fixture({ seed: true });
+  f.handle(url => url.pathname === databasePath ? reply({ message: databaseSecret }, status) : undefined);
+  await expect(f.account.databaseToken()).rejects.toMatchObject({ kind: 'unsupported' });
+  expect(f.calls(CLIENT_API_PATHS.token)).toHaveLength(0);
+});
+
+it.each(['localhost', '127.3.2.1', '[::1]'])('accepts a loopback HTTP database URL at %s', async host => {
+  const f = await fixture({ seed: true }); const token = databaseGrant(f.clock.value);
+  token.supabase.url = `http://${host}:54321`;
+  f.handle(() => reply(token));
+  expect(await f.account.databaseToken()).toEqual(token);
+});
+
+it('accepts a non-loopback HTTP database when the Felan API uses plain HTTP', async () => {
+  const f = await fixture({ seed: true }); const token = databaseGrant(f.clock.value);
+  token.supabase.url = 'http://db.felan.test';
+  f.stored.signIn.apiUrl = 'http://app.felan.test';
+  await writeFile(f.path, JSON.stringify(f.stored));
+  f.handle(() => reply(token));
+  expect(await f.account.databaseToken()).toEqual(token);
+});
+
+it.each(['malformed', 'http', 'wrong user', 'expired', 'transport'] as const)('rejects a %s database exchange without exposing credentials', async issue => {
+  const f = await fixture({ seed: true }); const token = databaseGrant(f.clock.value);
+  if (issue === 'malformed') token.supabase.url = `https://user:${databaseSecret}@db.felan.test`;
+  if (issue === 'http') token.supabase.url = 'http://127.db.felan.test';
+  if (issue === 'wrong user') token.user.id = hostId;
+  if (issue === 'expired') token.expiresAt = token.refreshAt = f.clock.value;
+  f.handle(() => {
+    if (issue === 'transport') throw new Error(`${databaseSecret} ${accessToken} ${refreshToken}`);
+    return reply(token);
+  });
+  const failure = await f.account.databaseToken().catch(value => value);
+  expect(failure).toMatchObject({ name: 'FelanAccountError', kind: 'unavailable' });
+  for (const secret of [databaseSecret, accessToken, refreshToken]) {
+    expect(`${String(failure)} ${JSON.stringify(failure)} ${failure.stack}`).not.toContain(secret);
+  }
 });

@@ -1,12 +1,14 @@
+import { isIPv4 } from 'node:net';
 import { hostname } from 'node:os';
 import {
-  CLIENT_API_PATHS, LIMITS, PROTOCOL_VERSION, clientDevicePath, parseClientApiError, parseClientDevicesPage,
+  CLIENT_API_PATHS, LIMITS, PROTOCOL_VERSION, clientDevicePath, parseClientApiError, parseClientDatabaseTokenRequest,
+  parseClientDatabaseTokenResponse, parseClientDevicesPage,
   parseClientSessionsPage, parseClientSignInError, parseClientSignInGrant, parseClientSignInPollRequest,
   parseClientSignInStartRequest, parseClientSignInStartResponse, parseClientSignOutRequest, parseClientTokenError,
-  parseClientTokenRefreshRequest, parseClientTokenResponse, type ClientDevice, type ClientSessionSummary, type ClientSignInGrant,
+  parseClientTokenRefreshRequest, parseClientTokenResponse, type ClientDatabaseTokenResponse, type ClientDevice, type ClientSessionSummary, type ClientSignInGrant,
   type ClientSignInStartRequest, type ClientSignInStartResponse, type HostTokenRequest,
 } from '@felan-ai/session-protocol';
-import { AccountApi, apiOrigin, parsed, retryAfter, type AccountResponse } from './api.js';
+import { AccountApi, apiOrigin, parsed, retryAfter, sameAccount, type AccountIdentity, type AccountResponse } from './api.js';
 import { FelanAccountError } from './error.js';
 import { AccountStore, type StoredSignIn } from './store.js';
 
@@ -20,7 +22,12 @@ export interface FelanAccountOptions {
 }
 
 type SignInResult = Pick<ClientSignInGrant, 'user' | 'machine'>;
-const unsupportedSignInStatuses = [404, 405, 501];
+const unsupportedStatuses = [404, 405, 501];
+
+interface DatabaseTokenCache extends AccountIdentity {
+  token?: ClientDatabaseTokenResponse;
+  pending?: Promise<ClientDatabaseTokenResponse> | undefined;
+}
 
 export interface PendingSignIn {
   readonly userCode: string;
@@ -35,6 +42,7 @@ export class FelanAccount {
   #store: AccountStore;
   #api: AccountApi;
   #now: () => number;
+  #database: DatabaseTokenCache | undefined;
 
   constructor(private readonly options: FelanAccountOptions) {
     this.#store = new AccountStore(options.agentDir);
@@ -43,8 +51,28 @@ export class FelanAccount {
   }
 
   async current(): Promise<{ apiUrl: string; user: ClientSignInGrant['user'] } | undefined> {
-    const signIn = (await this.#store.read())?.signIn;
+    const signIn = await this.#readSignIn();
     return signIn ? { apiUrl: signIn.apiUrl, user: signIn.user } : undefined;
+  }
+
+  async accessToken(options: { force?: boolean } = {}): Promise<string> {
+    return (await this.#access(options)).accessToken;
+  }
+
+  async databaseToken(options: { force?: boolean } = {}): Promise<ClientDatabaseTokenResponse> {
+    const previous = this.#database;
+    const pending = previous?.pending;
+    const signIn = (await this.#store.read())?.signIn;
+    this.#forgetChangedSignIn(signIn);
+    if (!signIn) throw new FelanAccountError('signed_out');
+    const cache = this.#database ??= { apiUrl: signIn.apiUrl, user: { id: signIn.user.id } };
+    if (!options.force && cache.token && this.#now() < cache.token.refreshAt) return structuredClone(cache.token);
+    // The exchange can finish while this caller reads the sign-in file.
+    const exchange = (cache === previous ? pending : undefined)
+      ?? (cache.pending ??= this.#exchangeDatabaseToken(cache).finally(() => { cache.pending = undefined; }));
+    const token = await exchange;
+    if (this.#database !== cache) throw new FelanAccountError('signed_out');
+    return structuredClone(token);
   }
 
   async startSignIn(options: { apiUrl: string; machine?: HostTokenRequest }): Promise<PendingSignIn> {
@@ -57,7 +85,7 @@ export class FelanAccount {
     const response = await this.#api.send(apiUrl, CLIENT_API_PATHS.signInStart, { method: 'POST', body });
     if (response.status !== 200) {
       const code = errorCode(parseClientSignInError, response.body);
-      throw new FelanAccountError(unsupportedSignInStatuses.includes(response.status) ? 'unsupported'
+      throw new FelanAccountError(unsupportedStatuses.includes(response.status) ? 'unsupported'
         : response.status === 426 || code === 'unsupported_schema' ? 'update_required'
           : response.status === 429 || code === 'rate_limited' ? 'rate_limited' : code === 'access_denied' ? 'denied' : 'unavailable');
     }
@@ -100,6 +128,7 @@ export class FelanAccount {
   async clearSignIn(): Promise<void> {
     await this.#store.locked(async (file, lock) => {
       await this.#store.write({ version: 1, device: file.device }, lock);
+      this.#database = undefined;
     });
   }
 
@@ -120,7 +149,34 @@ export class FelanAccount {
         }
       } catch { /* Local sign-out must still remove tokens when the server cannot be reached. */ }
       await this.#store.write({ version: 1, device: file.device }, lock);
+      this.#database = undefined;
     });
+  }
+
+  async #readSignIn(): Promise<StoredSignIn | undefined> {
+    const signIn = (await this.#store.read())?.signIn;
+    this.#forgetChangedSignIn(signIn);
+    return signIn;
+  }
+
+  #forgetChangedSignIn(signIn: StoredSignIn | undefined): void {
+    if (this.#database && !sameAccount(this.#database, signIn)) this.#database = undefined;
+  }
+
+  async #exchangeDatabaseToken(cache: DatabaseTokenCache): Promise<ClientDatabaseTokenResponse> {
+    const body = parsed(parseClientDatabaseTokenRequest, { protocol: PROTOCOL_VERSION });
+    const response = await this.#authenticated(CLIENT_API_PATHS.databaseToken, { method: 'POST', body }, cache);
+    if (unsupportedStatuses.includes(response.status)) throw new FelanAccountError('unsupported');
+    this.#check(response);
+    const token = parsed(parseClientDatabaseTokenResponse, response.body);
+    const { protocol, hostname } = new URL(token.supabase.url);
+    if (protocol === 'http:' && !cache.apiUrl.startsWith('http:') && hostname !== 'localhost' && hostname !== '[::1]'
+      && !(isIPv4(hostname) && hostname.startsWith('127.'))) throw new FelanAccountError('unavailable');
+    if (token.user.id.toLowerCase() !== cache.user.id.toLowerCase() || token.expiresAt <= this.#now()) throw new FelanAccountError('unavailable');
+    const current = await this.#readSignIn();
+    if (this.#database !== cache || !sameAccount(cache, current)) throw new FelanAccountError('signed_out');
+    cache.token = token;
+    return token;
   }
 
   async #wait(apiUrl: string, deviceId: string, requestedMachine: boolean, start: ClientSignInStartResponse, signal: AbortSignal): Promise<SignInResult> {
@@ -152,11 +208,12 @@ export class FelanAccount {
           await this.#store.write({ version: 1, device: file.device, signIn: {
             apiUrl, user: grant.user, accessToken: grant.accessToken, expiresAt: grant.expiresAt, refreshToken: grant.refreshToken,
           } }, lock, signal);
+          this.#database = undefined;
         });
         return { user: grant.user, ...(grant.machine ? { machine: grant.machine } : {}) };
       }
       const code = errorCode(parseClientSignInError, response.body);
-      if (unsupportedSignInStatuses.includes(response.status)) throw new FelanAccountError('unsupported');
+      if (unsupportedStatuses.includes(response.status)) throw new FelanAccountError('unsupported');
       if (response.status === 426) throw new FelanAccountError('update_required');
       const retry = retryAfter(response.headers, this.#now());
       if (response.status < 500) {
@@ -173,15 +230,19 @@ export class FelanAccount {
     }
   }
 
-  async #access(rejected?: StoredSignIn): Promise<StoredSignIn> {
-    const reusable = (signIn: StoredSignIn) => signIn.expiresAt - this.#now() >= 60_000 && (!rejected
-      || signIn.accessToken !== rejected.accessToken || signIn.refreshToken !== rejected.refreshToken || signIn.apiUrl !== rejected.apiUrl);
-    const stored = (await this.#store.read())?.signIn;
-    if (!stored) throw new FelanAccountError('signed_out');
+  async #access({ expected, rejected, force }: { expected?: AccountIdentity | undefined; rejected?: StoredSignIn; force?: boolean } = {}): Promise<StoredSignIn> {
+    const requireSignIn = (signIn: StoredSignIn | undefined) => {
+      if (!signIn || expected && !sameAccount(expected, signIn)) throw new FelanAccountError('signed_out');
+      return signIn;
+    };
+    const stored = requireSignIn(await this.#readSignIn());
+    const stale = force ? stored : rejected;
+    const reusable = (signIn: StoredSignIn) => signIn.expiresAt - this.#now() >= 60_000 && (!stale
+      || signIn.accessToken !== stale.accessToken || signIn.refreshToken !== stale.refreshToken);
     if (reusable(stored)) return stored;
     return this.#store.locked(async (file, lock) => {
-      const signIn = file.signIn;
-      if (!signIn) throw new FelanAccountError('signed_out');
+      this.#forgetChangedSignIn(file.signIn);
+      const signIn = requireSignIn(file.signIn);
       if (reusable(signIn)) return signIn;
       const response = await this.#api.send(signIn.apiUrl, CLIENT_API_PATHS.token, {
         method: 'POST', body: parsed(parseClientTokenRefreshRequest, { refreshToken: signIn.refreshToken }),
@@ -192,6 +253,7 @@ export class FelanAccount {
         if (response.status === 426) throw new FelanAccountError('update_required');
         if (code === 'invalid_grant') {
           await this.#store.write({ version: 1, device: file.device }, lock);
+          this.#database = undefined;
           throw new FelanAccountError('signed_out');
         }
         throw new FelanAccountError(response.status === 429 || code === 'rate_limited' ? 'rate_limited' : 'unavailable');
@@ -204,12 +266,11 @@ export class FelanAccount {
     });
   }
 
-  async #authenticated(path: string, options: { method?: string; body?: unknown } = {}): Promise<AccountResponse> {
-    const signIn = await this.#access();
+  async #authenticated(path: string, options: { method?: string; body?: unknown } = {}, expected?: AccountIdentity): Promise<AccountResponse> {
+    const signIn = await this.#access({ expected });
     const response = await this.#api.send(signIn.apiUrl, path, { ...options, token: signIn.accessToken });
     if (response.status !== 401) return response;
-    const refreshed = await this.#access(signIn);
-    if (refreshed.apiUrl !== signIn.apiUrl || refreshed.user.id !== signIn.user.id) throw new FelanAccountError('signed_out');
+    const refreshed = await this.#access({ expected: signIn, rejected: signIn });
     return this.#api.send(refreshed.apiUrl, path, { ...options, token: refreshed.accessToken });
   }
 
