@@ -136,14 +136,16 @@ export function retainText(fold: StoredFold, previous: SessionSnapshot): StoredF
     completionOnlyStreams: [...completionOnlyStreams, ...keepCompletion] } };
 }
 
-export function historyMessages(rows: readonly ClientStoredRow[], known: ReadonlySet<string>): Message[] {
+export function historyMessages(rows: readonly ClientStoredRow[], known: ReadonlySet<string>): { entries: Message[]; unreadable: UnreadableRows } {
   const messages = new Map<string, Message>();
+  const unreadable = { newer: false, invalid: false };
   for (const row of rows) {
     const read = readStoredRow(row);
-    if (read.kind === 'event' && read.event.change.type === 'message.completed') {
+    if (read.kind !== 'event') unreadable[read.kind] = true;
+    else if (read.event.change.type === 'message.completed') {
       const { message } = read.event.change;
       if (!known.has(message.id)) messages.set(message.id, message);
     }
   }
-  return [...messages.values()];
+  return { entries: [...messages.values()], unreadable };
 }

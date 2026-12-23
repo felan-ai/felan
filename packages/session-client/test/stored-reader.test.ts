@@ -260,6 +260,19 @@ describe('StoredSessionReader open and follow', () => {
     reader.close();
   });
 
+  it('opens again when the rows after its position have been archived', async () => {
+    const { wire, clock, reader, start } = fixture(opened([message(10)]));
+    await start();
+    wire.rowsAfter.mockResolvedValueOnce(after([], 40, true));
+    wire.open.mockResolvedValueOnce(opened([message(40)]));
+    wire.join();
+    await flush();
+    expect(wire.open).toHaveBeenCalledTimes(2);
+    expect(reader.state).toMatchObject({ status: 'live', cursor: 40, snapshot: { history: { entries: [{ id: 'm-40' }] } } });
+    expect(clock.count).toBe(0);
+    reader.close();
+  });
+
   it('keeps what it shows and tries again when a replacement open returns an older state', async () => {
     const { wire, clock, reader, start } = fixture(opened([message(10)]));
     await start();
@@ -409,6 +422,19 @@ describe('StoredSessionReader history', () => {
     ] });
     expect(reader.state).toBe(before);
     expect(reader.state.snapshot?.run).toMatchObject({ state: 'running', id: 'run-14' });
+    reader.close();
+  });
+
+  it('reports unreadable rows of an older page without changing the current state', async () => {
+    const { reader, wire, start } = fixture(opened([message(10)]));
+    await start();
+    const { snapshot } = reader.state;
+    wire.rowsBefore.mockResolvedValueOnce({ rows: [{ ...row(8), schemaVersion: ROW_SCHEMA_VERSION + 1 }, message(9)], more: false, archived: false });
+    await reader.history({ cursor: snapshot!.history.cursor! });
+    expect(reader.state).toMatchObject({ unreadable: { newer: true, invalid: false } });
+    expect(reader.state.snapshot).toBe(snapshot);
+    wire.events(11, message(11));
+    expect(reader.state.unreadable.newer).toBe(true);
     reader.close();
   });
 

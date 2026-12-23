@@ -133,7 +133,8 @@ export class StoredSessionReader {
       archived ||= crossArchive;
       const more = (page.more || crossArchive) && before > 1;
       for (const message of this.state.snapshot?.history.entries ?? []) known.add(message.id);
-      const entries = historyMessages(page.rows, known);
+      const { entries, unreadable } = historyMessages(page.rows, known);
+      this.noteUnreadable(unreadable);
       if (entries.length || !more) return { revision, branch, entries, ...(more ? { cursor: historyCursor(before, archived) } : {}) };
     }
     return { revision, branch, entries: [], ...(before > 1 ? { cursor: historyCursor(before, archived) } : {}) };
@@ -301,9 +302,21 @@ export class StoredSessionReader {
     }
     const next = rows.at(-1)?.seq ?? cursor;
     const more = reply.more || next < reply.session.lastSeq;
-    if (next === cursor && more) throw new StoredWireError('unavailable');
+    if (next === cursor && more) {
+      // Felan has archived the rows after the cursor, so only a new open can reach the present.
+      this.reopen = this.requested = true;
+      return;
+    }
     this.advance(rows, next, reply.session, reply.host);
     if (more || (next > cursor && this.target > next)) this.requested = true;
+  }
+
+  private noteUnreadable(rows: UnreadableRows): void {
+    const { unreadable } = this.state;
+    const next = { newer: unreadable.newer || rows.newer, invalid: unreadable.invalid || rows.invalid };
+    if (!this.fold || (next.newer === unreadable.newer && next.invalid === unreadable.invalid)) return;
+    this.fold = { ...this.fold, unreadable: next };
+    this.publish({ unreadable: next });
   }
 
   private checkSession(stored: ClientStoredSession): void {
