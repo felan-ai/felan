@@ -132,6 +132,7 @@
     "@felan-ai/ext-subagents": "workspace:*",
     "@felan-ai/ext-tasks": "workspace:*",
     "@felan-ai/ext-web-access": "workspace:*",
+    "@felan-ai/session-client": "workspace:*",
     "@felan-ai/session-protocol": "workspace:*",
     "@felan-ai/voice-protocol": "workspace:*",
     "@modelcontextprotocol/client": "2.3.1",

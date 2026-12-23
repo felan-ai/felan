@@ -1,5 +1,6 @@
 export const packagePaths = [
   'packages/session-protocol',
+  'packages/session-client',
   'packages/agent-core',
   'packages/ext-model-tools',
   'packages/ext-memory',

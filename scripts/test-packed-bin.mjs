@@ -123,6 +123,10 @@ try {
       const entrypoints = ${JSON.stringify(sourcePackages.flatMap(({ name, exports }) => exports && !Object.hasOwn(exports, '.')
         ? Object.keys(exports).map(entry => name + entry.slice(1)) : [name]))};
       await Promise.all(entrypoints.map((name) => import(name)));
+      const sessionClient = await import('@felan-ai/session-client');
+      for (const name of ['applySessionChange', 'applySessionText', 'completionOnly', 'DatabaseWire', 'StoredSessionReader', 'StoredWireError']) {
+        if (typeof sessionClient[name] !== 'function') throw new Error('session-client is missing ' + name);
+      }
       const agentCore = await import('@felan-ai/agent-core');
       if (typeof agentCore.createPiClassifier !== 'function' || typeof agentCore.createLogger !== 'function') throw new Error('agent-core is missing classifier or logger exports');
       for (const name of ['createJevClassifier', 'JEV_PROVIDERS', 'JevClientError', 'createJevClient', 'OPENROUTER_DECISIONS_URL', 'TYPESAFE_SYSTEMONE_URL', 'resolveJevTransport']) {
@@ -1188,6 +1192,13 @@ function validateInstalledPackage(sourcePackage) {
     throw new Error(`${manifest.name} packed exports differ from its source manifest`);
   }
   for (const [subpath, entry] of Object.entries(manifest.exports ?? {})) {
+    if (typeof entry === 'string' && entry.endsWith('/*.json')) {
+      const directory = join(packageRoot, dirname(entry));
+      if (!existsSync(directory) || !readdirSync(directory).some(file => file.endsWith('.json'))) {
+        throw new Error(`${manifest.name} packed export ${subpath} has no JSON files`);
+      }
+      continue;
+    }
     for (const file of [entry.types, entry.import]) {
       if (!file || !existsSync(join(packageRoot, file))) {
         throw new Error(`${manifest.name} packed export ${subpath} is missing ${file}`);
@@ -1196,6 +1207,7 @@ function validateInstalledPackage(sourcePackage) {
   }
   const allowedEntries = ['dist', 'LICENSE', 'NOTICE', 'README.md', 'node_modules', 'package.json'];
   if (isVoice) allowedEntries.push('bin', 'licenses');
+  if (manifest.name === '@felan-ai/session-protocol') allowedEntries.push('recorded');
   if (manifest.name === '@felan-ai/felan') {
     if (!existsSync(join(packageRoot, 'npm-shrinkwrap.json'))) {
       throw new Error(`${manifest.name} packed artifact is missing npm-shrinkwrap.json`);

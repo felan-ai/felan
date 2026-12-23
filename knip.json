@@ -439,6 +439,18 @@
         "scripts/**/*.mjs!"
       ]
     },
+    "packages/session-client": {
+      "entry": [
+        "src/index.ts!",
+        "test/**/*.test.{ts,mts,mjs}",
+        "scripts/*.mjs!"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,mts,mjs}!",
+        "test/**/*.{ts,tsx,mts,mjs}",
+        "scripts/**/*.mjs!"
+      ]
+    },
     "packages/session-protocol": {
       "entry": [
         "src/index.ts!",

@@ -74,6 +74,21 @@ the dependency order defined by `scripts/package-paths.mjs`. Stable versions use
 the `latest` tag and prereleases use `next`. Reruns skip versions already
 published by a partially successful attempt. Releases require no Git tag.
 
+## Session client release prerequisites
+
+Complete the [new-package bootstrap](#bootstrap-a-new-npm-package) before CI
+publishes the shared session client:
+
+| Package | Path | `package_slug` | `release_version` |
+| --- | --- | --- | --- |
+| `@felan-ai/session-client` | `packages/session-client` | `session-client` | `0.1.0` |
+
+Manually publish only `0.0.0` with the `bootstrap` tag, then configure npm to
+trust `felan-ai/felan`'s `release.yml` workflow and `npm` environment. CI publishes
+`0.1.0` after session-protocol and before Felan. Both dependencies pack as exact
+versions, so a session-protocol version change also requires a session-client
+release, and a session-client version change requires a Felan release.
+
 ## Voice client release prerequisites
 
 The voice client split adds two public packages. Complete the

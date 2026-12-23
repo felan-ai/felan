@@ -234,6 +234,7 @@ The [documentation hub](docs/README.md) routes readers by audience:
 | --- | --- | --- |
 | [`@felan-ai/felan`](apps/felan/README.md) | Felan Code and the `felan` binary | [Local CLI](docs/user-guide/local-cli.md) |
 | [`@felan-ai/daemon`](apps/daemon/README.md) | Session daemon, admission and canonical execution lifetime | [Services and UI](docs/maintainers/extension-services-and-ui.md) |
+| [`@felan-ai/session-client`](packages/session-client/README.md) | Shared session state and stored-session client contracts for Node and browsers | [Stored-session design](docs/decisions/0058-read-stored-sessions-through-one-client-library.md) |
 | [`@felan-ai/agent-core`](packages/agent-core/README.md) | Portable runtime contracts, prompt, tools, model tiers, and Pi composition | [Architecture](docs/concepts/architecture.md) |
 | [`@felan-ai/ext-subagents`](packages/ext-subagents/README.md) | Tracked asynchronous subagent protocol | [Agents and tasks](docs/user-guide/agents-tasks-and-prewalk.md) |
 | [`@felan-ai/ext-tasks`](packages/ext-tasks/README.md) | Dependency-aware root-session task graph | [Agents and tasks](docs/user-guide/agents-tasks-and-prewalk.md) |

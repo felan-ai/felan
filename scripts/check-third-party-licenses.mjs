@@ -317,6 +317,10 @@ const felanApiNotice = readFileSync(resolve(root, 'packages/ext-felan-api/NOTICE
 if (!felanApiNotice.includes('TypeBox 1.3.27')) {
   errors.push('packages/ext-felan-api/NOTICE is missing TypeBox 1.3.27');
 }
+const sessionClientNotice = readFileSync(resolve(root, 'packages/session-client/NOTICE'), 'utf8');
+if (!sessionClientNotice.includes('@felan-ai/session-protocol')) {
+  errors.push('packages/session-client/NOTICE is missing @felan-ai/session-protocol');
+}
 const tuiNotice = readFileSync(resolve(root, 'apps/felan/NOTICE'), 'utf8');
 for (const requiredNotice of [
   '@agentclientprotocol/sdk 2.15.0',
