@@ -1,5 +1,5 @@
 import type { OperationParams, ResponseFor, SessionSnapshot, Interaction } from '@felan-ai/session-protocol';
-import { LOCAL_HOST, localVoiceSession, voiceSessionKey, type VoiceSession, type VoiceSessionRef, type VoiceSessionState } from '../contracts.js';
+import { voiceSessionKey, voiceSessionRef, type VoiceSession, type VoiceSessionRef, type VoiceSessionState } from '../contracts.js';
 import { excerpt, questionText, sessionTitle } from './text.js';
 
 type VoiceOperation = 'sessions.list' | 'sessions.create' | 'session.rename' | 'session.history' |
@@ -18,11 +18,6 @@ export class ToolError extends Error {
   constructor(message: string, readonly data?: { choices?: readonly string[]; candidates?: readonly string[]; session_id?: string }) {
     super(message);
   }
-}
-
-export function localSessionId(ref: VoiceSessionRef): string {
-  if (ref.host !== LOCAL_HOST) throw new ToolError('Only local sessions are available.');
-  return ref.session;
 }
 
 export function accepted<T>(reply: { outcome: 'accepted'; result: T } | { outcome: 'rejected' | 'indeterminate'; error: { message: string } }): T {
@@ -45,7 +40,7 @@ export function summarize(entry: ListedSession, snapshot?: SessionSnapshot): Voi
   const state = question ? 'waiting' : voiceState(snapshot?.run ?? entry.run);
   const detail = question ? other ? 'Multiple questions are waiting. Open Felan to answer them.' : excerpt(questionText(question), 180)
     : state === 'waiting' ? 'Waiting for input.' : entry.run.state === 'interrupted' ? 'Run interrupted.' : excerpt(entry.preview, 160);
-  return { ref: localVoiceSession(entry.session), title: sessionTitle(snapshot?.title ?? entry.title), state, ...(detail ? { detail } : {}) };
+  return { ref: voiceSessionRef(entry.session), title: sessionTitle(snapshot?.title ?? entry.title), state, ...(detail ? { detail } : {}) };
 }
 
 export async function listRecent(client: VoiceSessionClient, pageCount: number, signal: AbortSignal): Promise<ListedSession[]> {
@@ -58,7 +53,7 @@ export async function listRecent(client: VoiceSessionClient, pageCount: number, 
     signal.throwIfAborted();
     // Subagent sessions belong to their parent's run; voice reports only top-level sessions.
     for (const entry of result.entries) {
-      const key = voiceSessionKey(localVoiceSession(entry.session));
+      const key = voiceSessionKey(voiceSessionRef(entry.session));
       if (!entry.parent && !entries.has(key)) entries.set(key, entry);
     }
     cursor = result.cursor;
@@ -78,12 +73,12 @@ export class Attachments {
   refs(): VoiceSessionRef[] { return [...this.owned.values()]; }
 
   read(ref: VoiceSessionRef): SessionSnapshot | undefined {
-    const state = this.client.readAttachment(localSessionId(ref))?.state;
+    const state = this.client.readAttachment(ref.session)?.state;
     return state?.status === 'live' ? state.snapshot : undefined;
   }
 
   async attach(ref: VoiceSessionRef): Promise<SessionSnapshot> {
-    const session = localSessionId(ref);
+    const { session } = ref;
     const key = voiceSessionKey(ref);
     const existing = this.client.readAttachment(session);
     if (existing?.state.status === 'live' && existing.state.snapshot) return existing.state.snapshot;
@@ -96,7 +91,7 @@ export class Attachments {
   }
 
   async detach(ref: VoiceSessionRef): Promise<void> {
-    const session = localSessionId(ref);
+    const { session } = ref;
     if (this.owned.delete(voiceSessionKey(ref)) && this.client.readAttachment(session)) {
       try { await this.client.detach(session); } catch { /* The transport may already be gone. */ }
     }

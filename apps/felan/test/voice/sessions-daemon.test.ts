@@ -12,14 +12,14 @@ it('uses the real daemon without taking ownership of questions away from the TUI
   const target = { kind: 'isolated' as const, directory: fixture.directory, namespaceId: 'fixture' };
   const tui = fixture.createClient({ target, kind: 'tui', clientVersion: 'fixture', interactionKinds: ['select', 'confirm', 'input', 'tool_approval'] });
   const client = fixture.createClient({ target, kind: 'headless', clientVersion: 'fixture', interactionKinds: [...VOICE_INTERACTION_KINDS] });
-  const voice = createVoiceSessions({ cwd: '/fixture', client, focus: { host: 'local', session } });
+  const voice = createVoiceSessions({ cwd: '/fixture', client, focus: { session } });
   try {
     await Promise.all([tui.connect(), client.connect()]);
     accepted(await tui.attach(session));
     const { runId } = accepted(await tui.request('prompt', { text: 'Run the tests.' }, { session }));
     await vi.waitFor(() => expect(fixture.registry.listed().some(row => row.id === session && row.run.state === 'running')).toBe(true), { timeout: 10_000 });
     await voice.start();
-    expect(voice.snapshot()).toContainEqual(expect.objectContaining({ ref: { host: 'local', session }, state: 'working' }));
+    expect(voice.snapshot()).toContainEqual(expect.objectContaining({ ref: { session }, state: 'working' }));
     expect(fixture.registry.attachmentCount(session)).toBe(2);
 
     const scope = { kind: 'session' as const, root: session, session };

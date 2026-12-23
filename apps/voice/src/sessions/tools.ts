@@ -1,9 +1,9 @@
 import { utf8Length } from '../utf8.js';
 import { encodeAskUserFormAnswer, readAskUserForm, type AskUserQuestionAnswer } from '@felan-ai/ext-ask-user/data';
 import { AbsolutePathSchema, LIMITS, parseSchema, type Interaction, type InteractionAnswer, type SessionSnapshot } from '@felan-ai/session-protocol';
-import { LOCAL_HOST, localVoiceSession, voiceSessionKey, type VoiceFocusContext, type VoiceSessionRef, type VoiceToolCall,
+import { voiceSessionKey, voiceSessionRef, type VoiceFocusContext, type VoiceSessionRef, type VoiceToolCall,
   type VoiceToolDefinition, type VoiceTranscriptLine } from '../contracts.js';
-import { accepted, listRecent, localSessionId, pendingQuestions, summarize, ToolError, voiceState, type Attachments, type VoiceSessionClient } from './client.js';
+import { accepted, listRecent, pendingQuestions, summarize, ToolError, voiceState, type Attachments, type VoiceSessionClient } from './client.js';
 import { excerpt, rawMessageText, sessionTitle } from './text.js';
 import { voiceQuestions, type VoiceQuestion } from './questions.js';
 import { stripVoiceRequest, voiceRequest } from './voice-request.js';
@@ -12,14 +12,6 @@ const MAX_EXCERPTS = 20;
 const sessionId = { type: 'string', description: 'Exact session ID. Omit to use the focused session.' } as const;
 const explicitId = { type: 'string', description: 'Exact session ID; do not guess.' } as const;
 const text = { type: 'string', description: 'The message to send to the session.' } as const;
-
-export function routerSessionRef(session: string): VoiceSessionRef {
-  return localVoiceSession(session);
-}
-
-export function routerSessionId(ref: VoiceSessionRef | undefined): string | undefined {
-  return ref?.host === LOCAL_HOST ? ref.session : undefined;
-}
 
 type Property = { type: 'string'; description?: string; enum?: readonly string[]; maxLength?: number }
   | { type: 'integer'; minimum: number; maximum: number }
@@ -190,7 +182,7 @@ async function readExcerpts(client: VoiceSessionClient, snapshot: SessionSnapsho
 }
 
 export async function readFocusContext(client: VoiceSessionClient, snapshot: SessionSnapshot, signal: AbortSignal): Promise<VoiceFocusContext> {
-  const context = { ref: localVoiceSession(snapshot.session), title: sessionTitle(snapshot.title) };
+  const context = { ref: voiceSessionRef(snapshot.session), title: sessionTitle(snapshot.title) };
   let answer = '';
   for await (const message of historyMessages(client, snapshot, signal)) {
     if (message.role === 'assistant') { answer ||= excerpt(message.text, 2400); continue; }
@@ -224,21 +216,21 @@ export async function executeTool(context: ToolContext, call: VoiceToolCall, sig
   signal.throwIfAborted();
   const { client, attachments } = context;
   const explicitId = stringArg(args, 'session_id', LIMITS.idBytes);
-  const explicit = explicitId === undefined ? undefined : routerSessionRef(explicitId);
+  const explicit = explicitId === undefined ? undefined : voiceSessionRef(explicitId);
   switch (call.name) {
     case 'list_sessions': {
       const query = stringArg(args, 'query')?.trim().toLowerCase();
       const entries = await listRecent(client, query ? 4 : 1, signal);
       return entries.filter(entry => !query || [entry.session, entry.title, entry.cwd].some(value => value.toLowerCase().includes(query)))
         .slice(0, 20).map(entry => {
-          const live = attachments.read(localVoiceSession(entry.session));
+          const live = attachments.read(voiceSessionRef(entry.session));
           const { ref, title, state, detail } = summarize(entry, live && live.revision >= entry.revision ? live : undefined);
-          return { session_id: routerSessionId(ref), title, state, detail: detail ?? '' };
+          return { session_id: ref.session, title, state, detail: detail ?? '' };
         });
     }
     case 'focus_session':
       context.setFocus(explicit!);
-      return { session_id: routerSessionId(explicit) };
+      return { session_id: explicit!.session };
     case 'create_session': {
       const text = stringArg(args, 'text')!;
       const title = stringArg(args, 'title', 400);
@@ -248,8 +240,8 @@ export async function executeTool(context: ToolContext, call: VoiceToolCall, sig
       try { cwd = parseSchema(AbsolutePathSchema, cwd); } catch { throw new ToolError('cwd must be an absolute working directory.'); }
       signal.throwIfAborted();
       const { sessionId } = accepted(await client.request('sessions.create', { cwd }));
-      const ref = localVoiceSession(sessionId);
-      const session = localSessionId(ref);
+      const ref = voiceSessionRef(sessionId);
+      const session = sessionId;
       context.setFocus(ref);
       try {
         signal.throwIfAborted();
@@ -263,15 +255,15 @@ export async function executeTool(context: ToolContext, call: VoiceToolCall, sig
         const { runId } = accepted(await client.request('prompt', { text: request.text }, { session }));
         if (request.full) context.fullFraming.set(voiceSessionKey(ref), context.now());
         context.runStarted(snapshot, runId);
-        return { session_id: routerSessionId(ref), title: sessionTitle(title ?? attachments.read(ref)?.title ?? snapshot.title) };
+        return { session_id: ref.session, title: sessionTitle(title ?? attachments.read(ref)?.title ?? snapshot.title) };
       } catch (error) {
-        throw new ToolError(`Session created, but its setup or first message did not complete. ${error instanceof ToolError ? error.message : 'Inspect the session before retrying.'}`, { session_id: routerSessionId(ref)! });
+        throw new ToolError(`Session created, but its setup or first message did not complete. ${error instanceof ToolError ? error.message : 'Inspect the session before retrying.'}`, { session_id: ref.session });
       }
     }
   }
   const ref = explicit ?? context.focus();
   if (!ref) throw new ToolError('No session is focused. Specify a session ID.');
-  const session = localSessionId(ref);
+  const { session } = ref;
   const key = voiceSessionKey(ref);
   const body = stringArg(args, 'text');
   const model = stringArg(args, 'model');
@@ -281,7 +273,7 @@ export async function executeTool(context: ToolContext, call: VoiceToolCall, sig
   switch (call.name) {
     case 'read_session': {
       const limit = typeof args.limit === 'number' ? args.limit : 8;
-      return { session_id: routerSessionId(ref), messages: await readExcerpts(client, snapshot, limit, signal) };
+      return { session_id: ref.session, messages: await readExcerpts(client, snapshot, limit, signal) };
     }
     case 'send_message': {
       const delivery = args.delivery === 'follow_up' ? 'follow_up' : 'steer';
@@ -290,7 +282,7 @@ export async function executeTool(context: ToolContext, call: VoiceToolCall, sig
       const result = accepted(await client.request(op, { text: request.text }, target));
       if (request.full) context.fullFraming.set(key, context.now());
       if ('runId' in result) context.runStarted(snapshot, result.runId);
-      return { session_id: routerSessionId(ref), delivery: op };
+      return { session_id: ref.session, delivery: op };
     }
     case 'read_question': case 'answer_question': {
       const [question, other] = pendingQuestions(snapshot);
@@ -300,22 +292,22 @@ export async function executeTool(context: ToolContext, call: VoiceToolCall, sig
       if (!questions) throw new ToolError('This question must be answered in Felan.');
       if (call.name === 'read_question') {
         context.questionReads.set(key, question.id);
-        return { session_id: routerSessionId(ref), questions };
+        return { session_id: ref.session, questions };
       }
       const read = context.questionReads.get(key);
       if (read !== undefined && read !== question.id) throw new ToolError('The waiting question changed. Call read_question again and ask the user to confirm the new choice.');
       accepted(await client.request('interaction.answer', { interactionId: question.id, answer: answerFor(question, questions, args.answers as QuestionAnswer[]) }, target));
-      return { session_id: routerSessionId(ref), answered: true };
+      return { session_id: ref.session, answered: true };
     }
     case 'cancel_run': {
       if (voiceState(snapshot.run) === 'idle' || !snapshot.run.id) throw new ToolError('No active run in that session.');
       accepted(await client.request('cancel', { runId: snapshot.run.id }, target));
-      return { session_id: routerSessionId(ref), cancelled: true };
+      return { session_id: ref.session, cancelled: true };
     }
     case 'switch_model': {
       const { provider, id } = chooseModel(snapshot.catalog.models, model!);
       accepted(await client.request('set_model', { provider, id }, target));
-      return { session_id: routerSessionId(ref), model: `${provider}/${id}` };
+      return { session_id: ref.session, model: `${provider}/${id}` };
     }
     default: throw new ToolError('Unknown voice tool.');
   }

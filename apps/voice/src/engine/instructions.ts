@@ -1,6 +1,5 @@
 import { utf8Length } from '../utf8.js';
 import { sameVoiceSession, type VoiceAnnouncement, type VoiceFocusContext, type VoiceInitialItem, type VoiceSession, type VoiceSessionRef } from '../contracts.js';
-import { routerSessionId } from '../sessions/tools.js';
 import type { ConversationEntry } from './conversation.js';
 import { utf8Prefix } from './protocol.js';
 
@@ -91,14 +90,14 @@ export function initialItems(conversation: readonly ConversationEntry[]): VoiceI
 
 export function routerInstructions(focus: VoiceSessionRef | undefined, sessions: readonly VoiceSession[], conversation: readonly ConversationEntry[],
   language?: string): string {
-  const focused = contextJson(routerSessionId(focus)?.slice(0, 256) ?? null);
+  const focused = contextJson(focus?.session.slice(0, 256) ?? null);
   return fitInstructions(32_767, sessionSnapshot(sessions, true), conversation.slice(-12).map(conversationLine),
     (snapshot, earlier) => `${routerRules}${language ? `\n${routerLanguageRule(language)}` : ''}\nFocused session ID: ${focused}\nSession snapshot: ${contextJson(snapshot)}${earlier}`);
 }
 
 function sessionSnapshot(sessions: readonly VoiceSession[], ids: boolean) {
-  return sessions.filter(session => !ids || routerSessionId(session.ref) !== undefined).slice(0, 12).map(({ ref, title, state, detail }) => ({
-    ...(ids ? { session: routerSessionId(ref)!.slice(0, 256) } : {}),
+  return sessions.slice(0, 12).map(({ ref, title, state, detail }) => ({
+    ...(ids ? { session: ref.session.slice(0, 256) } : {}),
     title: title.slice(0, 90), state, ...(detail ? { detail: detail.slice(0, 120) } : {}),
   }));
 }

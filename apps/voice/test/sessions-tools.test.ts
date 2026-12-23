@@ -1,7 +1,7 @@
 import { encodeAskUserFormAnswer, readAskUserForm } from '@felan-ai/ext-ask-user/data';
 import { LIMITS, type Interaction } from '@felan-ai/session-protocol';
 import { describe, expect, it, vi } from 'vitest';
-import { localVoiceSession } from '../src/contracts.js';
+import { voiceSessionRef } from '../src/contracts.js';
 import { createVoiceSessions, VOICE_INTERACTION_KINDS } from '../src/sessions/index.js';
 import { stripVoiceRequest, voiceRequest } from '../src/sessions/voice-request.js';
 import { askUserForm, askUserQuestion, call, FakeSessionClient, interaction, message } from './fixtures/sessions-client.js';
@@ -11,19 +11,16 @@ const continuedFraming = 'Said on the same Felan Voice call; the earlier voice c
 const noted = (text: string, full = true) => `${text}\n\n<voice_call>\n${full ? fullFraming : continuedFraming}\n</voice_call>`;
 
 describe('voice session tools', () => {
-  it('compares focus refs by value and never sends a remote ref to the local daemon', async () => {
+  it('compares focus refs by value', async () => {
     const client = new FakeSessionClient();
     client.add('work');
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     const changed = vi.fn();
     voice.onChange(changed);
-    voice.setFocus(localVoiceSession('work'));
+    voice.setFocus(voiceSessionRef('work'));
     expect(changed).not.toHaveBeenCalled();
-    voice.setFocus({ host: 'remote', session: 'work' });
+    voice.setFocus(voiceSessionRef('other'));
     expect(changed).toHaveBeenCalledOnce();
-    expect(await call(voice, 'send_message', { text: 'Do not send locally.' })).toEqual({ error: 'Only local sessions are available.' });
-    expect(await call(voice, 'create_session', { text: 'Do not use a remote cwd.' })).toEqual({ error: 'Only local sessions are available.' });
-    await expect(voice.focusContext(new AbortController().signal)).resolves.toBeUndefined();
     expect(client.requests).toEqual([]);
     expect(client.attached).toEqual([]);
     expect(await call(voice, 'read_session', { session_id: 'work' })).toEqual({ session_id: 'work', messages: [] });
@@ -31,7 +28,7 @@ describe('voice session tools', () => {
 
   it('advertises closed JSON schemas and refuses malformed, extra, missing or cancelled arguments', async () => {
     const client = new FakeSessionClient();
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     expect(voice.tools.map(tool => tool.name)).toEqual([
       'list_sessions', 'read_session', 'create_session', 'send_message', 'read_question', 'answer_question', 'cancel_run', 'switch_model', 'focus_session',
     ]);
@@ -81,7 +78,7 @@ describe('voice session tools', () => {
     assistant.content.push({ type: 'tool_result', id: 'tool', text: 'tool result', isError: false }, { type: 'thinking', text: 'secret reasoning' });
     client.older.set('', { ...history, cursor: 'older', entries: [message('tool', 'tool', 'tool output'), assistant, message('long', 'assistant', 'a'.repeat(800))] });
     client.older.set('older', { ...history, entries: [old] });
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     expect(await call(voice, 'read_session', { limit: 3 })).toEqual({ session_id: 'work', messages: [
       { role: 'user', text: 'Check the tests.' }, { role: 'assistant', text: 'Tests pass. No regressions.' }, { role: 'assistant', text: `${'a'.repeat(399)}…` },
     ] });
@@ -103,7 +100,7 @@ describe('voice session tools', () => {
     expect(client.attached).toEqual([]);
     expect(changed).toHaveBeenCalledTimes(1);
     expect(await call(voice, 'create_session', { text: 'Review the tests.', title: 'Test review' })).toEqual({ session_id: 'created-1', title: 'Test review' });
-    expect(voice.focus()).toEqual(localVoiceSession('created-1'));
+    expect(voice.focus()).toEqual(voiceSessionRef('created-1'));
     expect(client.requests).toEqual([
       { op: 'sessions.create', params: { cwd: '/focused' }, session: undefined },
       { op: 'session.rename', params: { name: 'Test review' }, session: 'created-1' },
@@ -124,7 +121,7 @@ describe('voice session tools', () => {
     expect(await call(voice, 'create_session', { text: 'Start work.' })).toEqual({
       session_id: 'created-1', error: 'Session created, but its setup or first message did not complete. Try again later.',
     });
-    expect(voice.focus()).toEqual(localVoiceSession('created-1'));
+    expect(voice.focus()).toEqual(voiceSessionRef('created-1'));
   });
 
   it('prompts idle sessions and steers or follows up active runs; cancellation uses an explicit session and current run ID', async () => {
@@ -132,7 +129,7 @@ describe('voice session tools', () => {
     const voice = createVoiceSessions({ cwd: '/fixture', client });
     client.add('work');
     expect(await call(voice, 'send_message', { text: 'Hi' })).toHaveProperty('error');
-    voice.setFocus(localVoiceSession('work'));
+    voice.setFocus(voiceSessionRef('work'));
     expect(await call(voice, 'send_message', { text: 'Hi', delivery: 'follow_up' })).toEqual({ session_id: 'work', delivery: 'prompt' });
     expect(await call(voice, 'send_message', { text: 'Also Firefox' })).toEqual({ session_id: 'work', delivery: 'steer' });
     expect(await call(voice, 'send_message', { session_id: 'work', text: 'Also Chrome', delivery: 'follow_up' })).toEqual({ session_id: 'work', delivery: 'follow_up' });
@@ -155,7 +152,7 @@ describe('voice session tools', () => {
     const client = new FakeSessionClient();
     client.add('work');
     client.add('other', { interactions: [interaction('other', 'input', { kind: 'input', title: 'What name?' })] });
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     const ask = (id: string, request: Interaction['request']) => client.update('work', { interactions: [interaction('work', id, request)] });
     ask('choose', { kind: 'select', title: 'Which database?', choices: [
       { id: 'postgres', title: 'PostgreSQL', description: 'A separate server' }, { id: 'sqlite', title: 'SQLite' },
@@ -176,7 +173,7 @@ describe('voice session tools', () => {
     expect(readAskUserForm(form)).toEqual(questions);
     const client = new FakeSessionClient();
     client.add('work', { interactions: [interaction('work', 'wizard', { kind: 'form', form })] });
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     expect(await call(voice, 'read_question', {})).toEqual({ session_id: 'work', questions: [
       { number: 1, title: 'Database', detail: 'Which database should we use? For the local app.', multiple: true, text: true,
         options: [{ number: 1, title: 'PostgreSQL', description: 'A separate server' }, { number: 2, title: 'SQLite' }] },
@@ -189,7 +186,7 @@ describe('voice session tools', () => {
     const request = { kind: 'select' as const, title: 'Which database?', multiple: false,
       choices: [{ id: 'postgres', title: 'PostgreSQL' }, { id: 'sqlite', title: 'SQLite' }] };
     client.add('work', { interactions: [interaction('work', 'first', request)] });
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     await call(voice, 'read_question', {});
     client.update('work', { interactions: [interaction('work', 'replacement', { ...request, choices: [...request.choices].reverse() })] });
     expect(await call(voice, 'answer_question', { answers: [{ question: 1, choices: [1] }] }))
@@ -205,7 +202,7 @@ describe('voice session tools', () => {
   it('bounds every question field and option list without renumbering hidden options', async () => {
     const client = new FakeSessionClient();
     client.add('work');
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     const title = 't'.repeat(250);
     const options = Array.from({ length: 22 }, (_, index) => ({ title: `${index}${'o'.repeat(250)}`, description: 'd'.repeat(250) }));
     const form = askUserForm([askUserQuestion({ header: title, question: 'q'.repeat(700), context: 'Context', options })]);
@@ -230,7 +227,7 @@ describe('voice session tools', () => {
   it('maps numbered single and multiple select answers to exact choice IDs and enforces multiple', async () => {
     const client = new FakeSessionClient();
     client.add('work');
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     const request = { kind: 'select' as const, title: 'Which database?', choices: [
       { id: 'postgres-id', title: 'PostgreSQL' }, { id: 'sqlite-id', title: 'SQLite' },
     ], multiple: false };
@@ -249,7 +246,7 @@ describe('voice session tools', () => {
   it('accepts confirm by numbered choice or normalized yes/no text and preserves input text', async () => {
     const client = new FakeSessionClient();
     client.add('work');
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     for (const [index, answer] of [{ choices: [1] }, { choices: [2] }, { text: 'Yes please!' }, { text: 'No thanks.' }].entries()) {
       client.update('work', { interactions: [interaction('work', `confirm-${index}`, { kind: 'confirm', title: 'Continue?', message: '' })] });
       expect(await call(voice, 'answer_question', { answers: [{ question: 1, text: 'maybe' }] })).toEqual({ error: 'Answer explicitly yes or no.', choices: ['Yes', 'No'] });
@@ -266,7 +263,7 @@ describe('voice session tools', () => {
   it('encodes ask_user numbered and freeform answers with the shared form codec', async () => {
     const client = new FakeSessionClient();
     client.add('work');
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     const form = askUserForm([askUserQuestion({ allowFreeform: true, options: [{ title: `PostgreSQL${'x'.repeat(220)}` }, { title: 'SQLite' }] })]);
     for (const [index, answer] of [{ choices: [1] }, { text: ' Use MariaDB instead. ' }].entries()) {
       client.update('work', { interactions: [interaction('work', `ask-${index}`, { kind: 'form', form })] });
@@ -287,7 +284,7 @@ describe('voice session tools', () => {
     const form = askUserForm([askUserQuestion({ allowMultiple: true, allowFreeform: true }),
       askUserQuestion({ id: 'name', header: 'Name', question: 'What name?', options: [], allowFreeform: true })]);
     client.add('work');
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     for (const [index, answer] of [{ question: 1, choices: [2, 1] }, { question: 2, text: 'Acme' }].entries()) {
       client.update('work', { interactions: [interaction('work', `wizard-${index}`, { kind: 'form', form })] });
       expect(await call(voice, 'answer_question', { answers: [answer] })).toEqual({ session_id: 'work', answered: true });
@@ -307,7 +304,7 @@ describe('voice session tools', () => {
     const form = askUserForm(questions);
     const client = new FakeSessionClient();
     client.add('work', { interactions: [interaction('work', 'wizard', { kind: 'form', form })] });
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     expect(await call(voice, 'answer_question', { answers: [4, 2, 1, 3].map(question => ({ question, choices: [question % 2 + 1] })) }))
       .toEqual({ session_id: 'work', answered: true });
     expect(client.requests).toEqual([{ op: 'interaction.answer', session: 'work', params: {
@@ -335,7 +332,7 @@ describe('voice session tools', () => {
   ])('rejects %s before attaching or sending an answer', async (_name, args) => {
     const client = new FakeSessionClient();
     client.add('work');
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     expect(await call(voice, 'answer_question', args)).toHaveProperty('error');
     expect(client.attached).toEqual([]);
     expect(client.requests).toEqual([]);
@@ -344,7 +341,7 @@ describe('voice session tools', () => {
   it('rejects unknown or duplicate question numbers, invalid options and text where it is forbidden', async () => {
     const client = new FakeSessionClient();
     client.add('work');
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     const ask = (request: Interaction['request']) => client.update('work', { interactions: [interaction('work', 'question', request)] });
     ask({ kind: 'select', title: 'What should we keep?', choices: [
       { id: '0', title: 'Keep cache' }, { id: '1', title: 'Keep artifacts' }, { id: '2', title: 'Use fresh files' },
@@ -366,7 +363,7 @@ describe('voice session tools', () => {
   it('refuses to read or answer protected, unknown, absent or multiple pending interactions', async () => {
     const client = new FakeSessionClient();
     client.add('work');
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     const requests: Interaction['request'][] = [
       { kind: 'tool_approval', toolCallId: 'tool', toolName: 'bash', summary: 'secret input', options: [{ id: 'yes', title: 'Approve' }] },
       { kind: 'dependency', dependency: 'fixture', message: 'Install the dependency' },
@@ -401,7 +398,7 @@ describe('voice session tools', () => {
       { provider: 'b', id: 'opus-4.8', label: 'Claude Opus 4.8', thinking: [] },
       { provider: 'a', id: 'sonnet-5', label: 'Claude Sonnet 5', thinking: [] },
     ] } });
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     expect(await call(voice, 'switch_model', { model: 'Opus' })).toEqual({ error: 'Model name is ambiguous.', candidates: ['a/opus-4.8', 'b/opus-4.8'] });
     expect(await call(voice, 'switch_model', { model: 'nonexistent' })).toHaveProperty('error');
     expect(await call(voice, 'switch_model', { model: 'a/opus-4.8' })).toEqual({ session_id: 'work', model: 'a/opus-4.8' });
@@ -414,7 +411,7 @@ describe('voice session tools', () => {
     client.add('work');
     client.add('other');
     let now = 0;
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work'), now: () => now });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work'), now: () => now });
     await call(voice, 'send_message', { text: 'First' });
     now = 30 * 60_000 - 1;
     await call(voice, 'send_message', { text: 'Continued' });
@@ -427,7 +424,7 @@ describe('voice session tools', () => {
       { text: noted('First') }, { text: noted('Continued', false) }, { text: noted('Full again') },
       { text: noted('Continued again', false) }, { text: noted('Other session') },
     ]);
-    const next = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work'), now: () => now });
+    const next = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work'), now: () => now });
     await call(next, 'send_message', { text: 'New instance' });
     expect(client.requests.at(-1)?.params).toEqual({ text: noted('New instance') });
   });
@@ -436,7 +433,7 @@ describe('voice session tools', () => {
     const client = new FakeSessionClient();
     client.add('work');
     let now = 0;
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work'), now: () => now });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work'), now: () => now });
     client.denyPrompt = true;
     expect(await call(voice, 'send_message', { text: 'Rejected' })).toHaveProperty('error');
     expect(await call(voice, 'create_session', { text: 'Rejected new session' })).toHaveProperty('error');
@@ -459,7 +456,7 @@ describe('voice session tools', () => {
   it('adds recent call lines to sent and created requests without changing the request prefix', async () => {
     const client = new FakeSessionClient();
     client.add('work');
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     const transcript = [{ speaker: 'user' as const, text: 'Check <Safari>.' }, { speaker: 'felan' as const, text: 'I will check it.' }];
     const suffix = `\n\n<voice_call>\n${fullFraming}\nRecent call, for context only:\nuser: Check Safari.\nfelan: I will check it.\n</voice_call>`;
     await call(voice, 'send_message', { text: 'Start now.' }, undefined, transcript);
@@ -485,7 +482,7 @@ describe('voice session tools', () => {
   it('sends an ordinary answer without a voice note even when the call transcript is present', async () => {
     const client = new FakeSessionClient();
     client.add('work', { interactions: [interaction('work', 'input', { kind: 'input', title: 'What name?' })] });
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     await call(voice, 'answer_question', { answers: [{ question: 1, text: 'Acme' }] }, undefined, [{ speaker: 'user', text: 'Use Acme' }]);
     expect(client.requests).toEqual([{ op: 'interaction.answer', session: 'work', params: { interactionId: 'input', answer: { kind: 'input', text: 'Acme' } } }]);
   });
@@ -506,7 +503,7 @@ describe('voice session tools', () => {
       message('u', 'user', noted('Check tests.')), message('long', 'user', noted('x'.repeat(800))),
       message('a', 'assistant', 'Tests pass.'),
     ] } });
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     expect(await call(voice, 'read_session', {})).toEqual({ session_id: 'work', messages: [
       { role: 'user', text: 'Check tests.' }, { role: 'user', text: `${'x'.repeat(399)}…` }, { role: 'assistant', text: 'Tests pass.' },
     ] });
@@ -519,9 +516,9 @@ describe('voice session tools', () => {
       message('a', 'assistant', 'Earlier answer.'), message('latest', 'assistant', 'a'.repeat(3000)), message('t', 'tool', 'Tool output'),
     ] });
     client.older.set('older', { ...state.history, entries: [message('old', 'assistant', 'Old result.'), message('u', 'user', noted('u'.repeat(1500)))] });
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     await expect(voice.focusContext(new AbortController().signal)).resolves.toEqual({
-      ref: localVoiceSession('work'), title: 'Review', ask: `${'u'.repeat(1199)}…`, answer: `${'a'.repeat(2399)}…`,
+      ref: voiceSessionRef('work'), title: 'Review', ask: `${'u'.repeat(1199)}…`, answer: `${'a'.repeat(2399)}…`,
     });
     expect(client.requests.map(item => item.params)).toEqual([
       { revision: state.revision, branch: state.branch, limit: 20 }, { revision: state.revision, branch: state.branch, limit: 20, cursor: 'older' },
@@ -532,13 +529,13 @@ describe('voice session tools', () => {
   it('omits empty focus fields and does not reuse an answer from before the latest user request', async () => {
     const client = new FakeSessionClient();
     const state = client.add('work');
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     client.update('work', { history: { ...state.history, entries: [message('a', 'assistant', 'Old result.'), message('u', 'user', noted('New ask'))] } });
-    await expect(voice.focusContext(new AbortController().signal)).resolves.toEqual({ ref: localVoiceSession('work'), title: 'fixture', ask: 'New ask' });
+    await expect(voice.focusContext(new AbortController().signal)).resolves.toEqual({ ref: voiceSessionRef('work'), title: 'fixture', ask: 'New ask' });
     client.update('work', { history: { ...state.history, entries: [message('u', 'user', noted('')), message('a', 'assistant', '```ts\ncode\n```')] } });
-    await expect(voice.focusContext(new AbortController().signal)).resolves.toEqual({ ref: localVoiceSession('work'), title: 'fixture' });
+    await expect(voice.focusContext(new AbortController().signal)).resolves.toEqual({ ref: voiceSessionRef('work'), title: 'fixture' });
     client.update('work', { history: { ...state.history, entries: [message('a', 'assistant', 'Only an answer.')] } });
-    await expect(voice.focusContext(new AbortController().signal)).resolves.toEqual({ ref: localVoiceSession('work'), title: 'fixture', answer: 'Only an answer.' });
+    await expect(voice.focusContext(new AbortController().signal)).resolves.toEqual({ ref: voiceSessionRef('work'), title: 'fixture', answer: 'Only an answer.' });
   });
 
   it('returns undefined for absent focus, failures and aborts and releases failed reads', async () => {
@@ -546,10 +543,10 @@ describe('voice session tools', () => {
     const voice = createVoiceSessions({ cwd: '/fixture', client });
     await expect(voice.focusContext(new AbortController().signal)).resolves.toBeUndefined();
     expect(client.attached).toEqual([]);
-    voice.setFocus(localVoiceSession('missing'));
+    voice.setFocus(voiceSessionRef('missing'));
     await expect(voice.focusContext(new AbortController().signal)).resolves.toBeUndefined();
     client.add('work');
-    voice.setFocus(localVoiceSession('work'));
+    voice.setFocus(voiceSessionRef('work'));
     await expect(voice.focusContext(AbortSignal.abort())).resolves.toBeUndefined();
     expect(client.attached).toEqual([]);
     client.offline = true;
@@ -561,7 +558,7 @@ describe('voice session tools', () => {
   it('serializes focus reads after pending tool calls', async () => {
     const client = new FakeSessionClient();
     client.add('work');
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     let release!: () => void;
     const held = new Promise<void>(resolve => { release = resolve; });
     const attach = client.attach.bind(client);
@@ -571,14 +568,14 @@ describe('voice session tools', () => {
     expect(client.requests).toEqual([]);
     release();
     await sent;
-    await expect(context).resolves.toEqual({ ref: localVoiceSession('work'), title: 'fixture', ask: 'Check tests' });
+    await expect(context).resolves.toEqual({ ref: voiceSessionRef('work'), title: 'fixture', ask: 'Check tests' });
     expect(client.requests.map(item => item.op)).toEqual(['prompt', 'session.history']);
   });
 
   it('resolves undefined when focus reading is aborted during attachment cleanup', async () => {
     const client = new FakeSessionClient();
     client.add('work');
-    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: localVoiceSession('work') });
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
     const controller = new AbortController();
     const detach = client.detach.bind(client);
     vi.spyOn(client, 'detach').mockImplementationOnce(async id => { controller.abort(); return detach(id); });

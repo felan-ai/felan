@@ -1,6 +1,6 @@
 import type { VoiceModel } from '@felan-ai/session-protocol';
 import {
-  LOCAL_HOST, localVoiceSession, PENDING_UPDATES_NOTICE, sameVoiceSession, voiceKeyLabel, voiceSessionKey,
+  PENDING_UPDATES_NOTICE, sameVoiceSession, voiceKeyLabel, voiceSessionKey, voiceSessionRef,
   type AudioPeer, type VoiceAnnouncement, type VoiceBroker, type VoiceChoices, type VoiceCommand,
   type VoiceEngineHandle, type VoiceCaption, type VoiceKeyAction, type VoiceProgress, type VoiceSessions, type VoiceSettings,
   type VoiceSessionRef, type VoiceSettingsUpdate, type VoiceStatus,
@@ -145,8 +145,8 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
       phase: !active ? 'off' : !active.ready ? 'connecting' : active.speech.speaking ? 'speaking' : 'listening',
       mode: inCall ? 'call' : holding(gesture) ? 'push-to-talk' : 'idle',
       micMuted: active?.micMuted !== false,
-      ...(settings ? { settings } : {}), ...(choices ? { choices } : {}), ...(focus?.host === LOCAL_HOST ? { focus: focus.session } : {}),
-      sessions: summaries.filter(summary => summary.ref.host === LOCAL_HOST).map(({ ref, ...summary }) => ({ session: ref.session, ...summary })), captions: captions.entries,
+      ...(settings ? { settings } : {}), ...(choices ? { choices } : {}), ...(focus ? { focus: focus.session } : {}),
+      sessions: summaries.map(({ ref, ...summary }) => ({ session: ref.session, ...summary })), captions: captions.entries,
       ...(statusNotice ? { notice: statusNotice } : {}), ...(statusError ? { error: statusError } : {}),
     };
   }
@@ -175,7 +175,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
         if (monitor) armMonitor(monitor);
         break;
       case 'focus':
-        sessions.setFocus(command.session === undefined ? undefined : localVoiceSession(command.session));
+        sessions.setFocus(command.session === undefined ? undefined : voiceSessionRef(command.session));
         focus = sessions.focus();
         summaries = sessions.snapshot();
         changed();
