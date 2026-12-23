@@ -141,11 +141,12 @@ export const ClientStoredHostSchema = Type.Object({
 });
 
 const rowPage = (maxItems: number) => ({ rows: Type.Array(ClientStoredRowSchema, { maxItems }), more: Type.Boolean() });
+const StoredSnapshotSchema = Type.Object({
+  seq: CounterSchema, rulesVersion: StoredSequenceSchema, rows: Type.Array(ClientStoredRowSchema),
+});
 export const ClientOpenSessionSchema = Type.Object({
   session: ClientStoredSessionSchema, host: ClientStoredHostSchema,
-  snapshot: Type.Optional(Type.Object({
-    seq: CounterSchema, rulesVersion: StoredSequenceSchema, rows: Type.Array(ClientStoredRowSchema),
-  })),
+  snapshot: Type.Optional(StoredSnapshotSchema), partialSnapshot: Type.Optional(StoredSnapshotSchema),
   page: Type.Object(rowPage(CLIENT_ROW_LIMITS.open)),
 });
 export const ClientRowsAfterSchema = Type.Object({
@@ -341,8 +342,9 @@ export function parseClientOpenSession(value: unknown): ClientOpenSession {
   validateStoredSession(reply.session);
   validateStoredRows(reply.page.rows, { session });
   if (reply.page.rows.length > 0 && reply.page.rows.at(-1)!.seq !== lastSeq) throw new ProtocolValidationError('invalid_request', 'Open page must end at the newest row');
-  if (reply.snapshot) {
-    const { rows, seq } = reply.snapshot;
+  for (const snapshot of [reply.snapshot, reply.partialSnapshot]) {
+    if (!snapshot) continue;
+    const { rows, seq } = snapshot;
     if (seq > lastSeq) throw new ProtocolValidationError('invalid_request', 'Snapshot is ahead of the session');
     validateStoredRows(rows, { session, allowGaps: true });
     if ((rows.at(-1)?.seq ?? 0) > seq) throw new ProtocolValidationError('invalid_request', 'Stored row is ahead of the snapshot');

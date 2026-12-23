@@ -1,5 +1,5 @@
 import {
-  CLIENT_ROW_LIMITS, LIMITS, parseRemoteCommand,
+  CLIENT_ROW_LIMITS, LIMITS, parseClientCommandRequest, parseRemoteCommand,
   type ClientStoredHost, type ClientStoredRow, type ClientStoredSession, type RemoteCommand, type RemoteOperation, type Response,
   type SessionSnapshot, type TextStreamEvent,
 } from '@felan-ai/session-protocol';
@@ -9,10 +9,12 @@ import {
   atPosition, foldOpen, foldRows, foldText, historyCursor, historyMessages, readHistoryCursor, retainText, unavailableParts,
   type HistoryPage, type StoredFold, type UnavailablePart, type UnreadableRows,
 } from './stored-snapshot.js';
+import { StoredTimeline, type OlderPage, type OlderPosition, type StoredTimelineView } from './stored-timeline.js';
 import { StoredWireError, type StoredSubscription, type StoredWire, type StoredWireErrorCode, type StoredWireHandlers } from './stored-wire.js';
 
 export type { StoredPendingCommand } from './stored-commands.js';
 export type { HistoryPage, UnavailablePart, UnreadableRows } from './stored-snapshot.js';
+export type { StoredTimelineView } from './stored-timeline.js';
 
 export interface StoredReaderState {
   readonly session: string;
@@ -28,6 +30,7 @@ export interface StoredReaderState {
   readonly operations: readonly RemoteOperation[];
   readonly readOnly?: 'offline' | 'revoked' | 'needs_update' | 'not_shared' | 'closed';
   readonly pending: readonly StoredPendingCommand[];
+  readonly timeline?: StoredTimelineView;
 }
 
 const defaults = { refreshMs: 30_000, outcomesMs: 10_000, retryBaseMs: 250, retryMaxMs: 10_000 };
@@ -38,6 +41,7 @@ export interface StoredReaderOptions {
   clock?: SessionClock;
   createId?: () => string;
   intervals?: Partial<typeof defaults>;
+  timeline?: boolean;
 }
 
 type Events = Parameters<StoredWireHandlers['events']>[0];
@@ -53,6 +57,8 @@ export class StoredSessionReader {
   private readonly intervals: typeof defaults;
   private readonly createId: () => string;
   private readonly commands: StoredCommands;
+  private readonly timeline: StoredTimeline | undefined;
+  private earlierWork: Promise<void> | undefined;
   private subscription: StoredSubscription | undefined;
   private startWork: Promise<void> | undefined;
   private cancelRetry: (() => void) | undefined;
@@ -73,6 +79,7 @@ export class StoredSessionReader {
     this.clock = options.clock ?? systemClock;
     this.intervals = { ...defaults, ...options.intervals };
     this.createId = options.createId ?? (() => commandId(this.clock.now()));
+    this.timeline = options.timeline ? new StoredTimeline() : undefined;
     this.commands = new StoredCommands(wire, this.clock, this.intervals.outcomesMs, this.intervals.retryBaseMs,
       this.abort.signal, pending => this.publish({ pending }));
   }
@@ -109,29 +116,64 @@ export class StoredSessionReader {
   async history({ cursor, limit = LIMITS.pageEntries }: { cursor: string; limit?: number }): Promise<HistoryPage> {
     const { signal } = this.abort;
     signal.throwIfAborted();
-    const { session, snapshot } = this.state;
+    const { snapshot } = this.state;
     if (!snapshot) throw new StoredWireError('unavailable');
     const { revision, branch } = snapshot;
     const position = readHistoryCursor(cursor);
     if (!position || position.before > revision + 1 || !Number.isSafeInteger(limit) || limit < 1) throw new StoredWireError('invalid_request');
-    const options = { limit: Math.min(limit, CLIENT_ROW_LIMITS.before), signal };
+    limit = Math.min(limit, CLIENT_ROW_LIMITS.before);
     const known = new Set(snapshot.history.entries.map(message => message.id));
     let { before, archived } = position;
     for (let request = 0; request < historyRequests && before > 1; request++) {
-      const page = archived ? await this.wire.archive(session, before, options) : await this.wire.rowsBefore(session, before, options);
-      signal.throwIfAborted();
-      const next = page.rows[0]?.seq;
-      const crossArchive = !page.more && 'archived' in page && page.archived === true;
-      if ((next !== undefined && next >= before) || (next === undefined && page.more)) throw new StoredWireError('invalid_request');
-      before = next ?? before;
-      archived ||= crossArchive;
-      const more = (page.more || crossArchive) && before > 1;
+      const { rows, position, more } = await this.olderPage({ before, archived }, limit);
+      ({ before, archived } = position);
       for (const message of this.state.snapshot?.history.entries ?? []) known.add(message.id);
-      const { entries, unreadable } = historyMessages(page.rows, known);
+      const { entries, unreadable } = historyMessages(rows, known);
       this.noteUnreadable(unreadable);
       if (entries.length || !more) return { revision, branch, entries, ...(more ? { cursor: historyCursor(before, archived) } : {}) };
     }
     return { revision, branch, entries: [], ...(before > 1 ? { cursor: historyCursor(before, archived) } : {}) };
+  }
+
+  loadEarlier(): Promise<void> {
+    if (this.earlierWork) return this.earlierWork;
+    const timeline = this.timeline;
+    if (!timeline?.position) return Promise.resolve();
+    const generation = timeline.generation;
+    return this.earlierWork = Promise.resolve().then(async () => {
+      const position = timeline.position;
+      if (!position || generation !== timeline.generation) return;
+      try {
+        let page = await this.olderPage(position, CLIENT_ROW_LIMITS.before);
+        if (generation !== timeline.generation) return;
+        if (!page.rows.length && page.more && page.position.archived) {
+          page = await this.olderPage(page.position, CLIENT_ROW_LIMITS.before);
+          if (generation !== timeline.generation) return;
+        }
+        timeline.prepend(page);
+        this.publishTimeline();
+      } catch (error) {
+        if (generation === timeline.generation) throw storedWireError(error);
+      }
+    }).finally(() => { this.earlierWork = undefined; });
+  }
+
+  offerRows(rows: readonly ClientStoredRow[]): void {
+    if (this.abort.signal.aborted) return;
+    if (this.timeline?.offer(rows, this.state.session)) this.publishTimeline();
+  }
+
+  private async olderPage({ before, archived }: OlderPosition, limit: number): Promise<OlderPage> {
+    const { signal } = this.abort;
+    signal.throwIfAborted();
+    const { session } = this.state;
+    const page = archived ? await this.wire.archive(session, before, { limit, signal }) : await this.wire.rowsBefore(session, before, { limit, signal });
+    signal.throwIfAborted();
+    const next = page.rows[0]?.seq;
+    const crossArchive = !page.more && 'archived' in page && page.archived === true;
+    if ((next !== undefined && next >= before) || (next === undefined && page.more)) throw new StoredWireError('invalid_request');
+    before = next ?? before;
+    return { rows: page.rows, position: { before, archived: archived || crossArchive }, more: (page.more || crossArchive) && before > 1 };
   }
 
   /** Sending a command again with the same `id` never runs it twice. */
@@ -146,6 +188,16 @@ export class StoredSessionReader {
     try { validated = parseRemoteCommand(command); }
     catch { return commandFailure(id, 'invalid_request', 'The stored session command is invalid.'); }
     return this.commands.send(id, validated);
+  }
+
+  async follow(id: string, command: RemoteCommand): Promise<Response> {
+    if (command.op === 'sessions.create' || command.session.toLowerCase() !== this.state.session.toLowerCase()) {
+      return commandFailure(id, 'target_mismatch', 'The command belongs to another session.');
+    }
+    let validated: RemoteCommand;
+    try { validated = parseClientCommandRequest({ id, command }).command; }
+    catch { return commandFailure(id, 'invalid_request', 'The stored session command is invalid.'); }
+    return this.commands.follow(id, validated);
   }
 
   retry(): Promise<void> {
@@ -257,11 +309,12 @@ export class StoredSessionReader {
     this.checkSession(reply.session);
     // A reply older than what is shown must not move the session back in time.
     if (reply.session.lastSeq < this.state.cursor) throw new StoredWireError('unavailable');
-    const { fold, partial } = foldOpen(reply);
+    const { fold, partial, before, snapshotRows } = foldOpen(reply);
+    this.timeline?.open(snapshotRows, reply.page.rows, before, this.state.cursor);
     const current = this.state.snapshot;
     this.reopen = false;
     this.fold = current ? retainText(fold, current) : fold;
-    this.show(reply.session.lastSeq, reply.session, reply.host, partial);
+    this.show(reply.session.lastSeq, reply.session, reply.host, partial, !!this.timeline);
     const buffered = this.buffered;
     this.buffered = undefined;
     for (const item of buffered ?? []) {
@@ -310,14 +363,26 @@ export class StoredSessionReader {
   private advance(rows: readonly ClientStoredRow[], cursor: number, stored?: ClientStoredSession, host?: ClientStoredHost): void {
     if (!this.fold) return;
     this.fold = foldRows(this.fold, rows);
-    this.show(cursor, stored, host);
+    this.timeline?.advance(rows);
+    this.show(cursor, stored, host, this.state.partial, !!this.timeline && rows.length > 0);
   }
 
-  private show(cursor: number, stored?: ClientStoredSession, host?: ClientStoredHost, partial = this.state.partial): void {
+  private timelineChanges(): Pick<Changes, 'timeline' | 'unreadable'> {
+    if (!this.timeline || !this.fold) return {};
+    const { timeline, unreadable } = this.timeline.view();
+    const previous = this.fold.unreadable;
+    this.fold = { ...this.fold, unreadable: { newer: previous.newer || unreadable.newer, invalid: previous.invalid || unreadable.invalid } };
+    return { timeline, unreadable: this.fold.unreadable };
+  }
+
+  private publishTimeline(): void { this.publish(this.timelineChanges()); }
+
+  private show(cursor: number, stored?: ClientStoredSession, host?: ClientStoredHost, partial = this.state.partial, updateTimeline = false): void {
     if (!this.fold) return;
     this.fold = atPosition(this.fold, cursor, stored);
+    const changes = updateTimeline ? this.timelineChanges() : {};
     const { snapshot, modelKnown, unreadable } = this.fold;
-    this.publish({ status: 'live', error: undefined, cursor, partial, snapshot, unavailable: unavailableParts(modelKnown), unreadable, ...(stored ? { stored } : {}), ...(host ? { host } : {}) });
+    this.publish({ status: 'live', error: undefined, cursor, partial, snapshot, unavailable: unavailableParts(modelKnown), unreadable, ...(stored ? { stored } : {}), ...(host ? { host } : {}), ...changes });
   }
 
   private fail(error: StoredWireErrorCode): void {

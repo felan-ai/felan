@@ -26,17 +26,37 @@ await reader.start();
 - `state` holds the `SessionSnapshot`, the host, the operations the client may
   use, and the commands without an outcome. `unavailable` names the snapshot
   parts that a stored session does not have. `partial` means that the snapshot
-  can miss values that changed before the loaded page. `unreadable` means that
-  the session has content this version cannot show.
+  can miss values that changed before the loaded page, even if Felan supplied
+  a partial snapshot. `unreadable` means that the session has content this
+  version cannot show.
 - `history({ cursor })` returns one older page. Start with
   `state.snapshot.history.cursor`.
 - `send(command)` resolves with the command's outcome.
+- `follow(id, command)` waits for the outcome of an already accepted command
+  without sending it again.
 - `setWatching(true)` tells the host that someone is watching. The host may
   leave out live text while nobody is.
 - `close()` ends the reader and stops all of its timers.
 
+### Show a timeline
+
+Pass `{ timeline: true }` as the reader's third argument. Once live,
+`state.timeline.rows` holds the readable stored events in sequence order. A
+snapshot can contribute rows outside the loaded page, but those rows do not
+count as loaded history. `state.timeline.from` is the first sequence in the
+loaded range, or the next paging position if the open page is empty. A new open
+replaces the snapshot rows and keeps loaded pages only if the new page overlaps
+or directly follows them.
+
+When `state.timeline.earlier` is true, `loadEarlier()` reads one older page
+without changing the snapshot or live cursor. Concurrent calls share the read.
+Pass rows from a local copy to `offerRows(rows)`, even before `start()`. The
+reader uses them only where they extend the loaded timeline without a gap.
+Felan's rows take precedence, and the local copy never controls the open request.
+
 `DatabaseWire` does not get or store tokens. It asks `tokens` for them, and asks
-again with `force` after an unauthorized reply.
+again with `force` after an unauthorized reply. A Realtime channel loss can
+carry `{ denied: true }` as status detail. The wire still retries the join.
 
 ## Other exports
 

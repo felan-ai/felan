@@ -167,6 +167,27 @@ describe('StoredSessionReader open and follow', () => {
     reader.close();
   });
 
+  it.each(['missing', 'future', 'current'])('prefers the full snapshot when it is %s and stays partial without a usable full snapshot', async kind => {
+    const { snapshot, ...base } = opened([message(9)], [tool(3, 'from full')]);
+    const reply = { ...base, partialSnapshot: { ...snapshot!, rows: [tool(4, 'from partial')] }, ...(kind === 'missing' ? {} : {
+      snapshot: { ...snapshot!, rulesVersion: kind === 'future' ? SNAPSHOT_RULES_VERSION + 1 : SNAPSHOT_RULES_VERSION },
+    }) };
+    const { reader, start } = fixture(reply, { timeline: true });
+    await start();
+    expect(reader.state.partial).toBe(kind !== 'current');
+    expect(reader.state.snapshot?.tools.map(item => item.id)).toEqual(kind === 'missing' ? ['from partial'] : kind === 'current' ? ['from full'] : []);
+    expect(reader.state.timeline?.rows.map(row => row.seq)).toEqual(kind === 'missing' ? [4, 9] : kind === 'current' ? [3, 9] : [9]);
+    reader.close();
+  });
+
+  it('ignores a partial snapshot from before the open page', async () => {
+    const { snapshot, ...base } = opened([message(9)], [tool(3)]);
+    const { reader, start } = fixture({ ...base, partialSnapshot: { ...snapshot!, seq: 7 } }, { timeline: true });
+    await start();
+    expect(reader.state).toMatchObject({ partial: true, snapshot: { tools: [] }, timeline: { rows: [{ seq: 9 }] } });
+    reader.close();
+  });
+
   it('bounds what it holds during an open and reads the events that it dropped', async () => {
     const reply = deferred<ClientOpenSession>();
     const { wire, reader } = fixture();
@@ -483,12 +504,181 @@ describe('StoredSessionReader history', () => {
   });
 });
 
+describe('StoredSessionReader timeline', () => {
+  const seqs = (reader: StoredSessionReader) => reader.state.timeline?.rows.map(row => row.seq);
+
+  it('adds no state or requests by default even if the caller offers local rows', async () => {
+    const { reader, wire } = fixture(opened([message(8), message(9)], [tool(4)]));
+    reader.offerRows([message(7)]);
+    expect(reader.state).not.toHaveProperty('timeline');
+    await reader.start();
+    expect(reader.state).not.toHaveProperty('timeline');
+    const current = reader.state;
+    await reader.loadEarlier();
+    expect(reader.state).toBe(current);
+    wire.events(10, message(10));
+    expect(reader.state).not.toHaveProperty('timeline');
+    expect(reader.state.snapshot?.history.entries.map(item => item.id)).toEqual(['m-8', 'm-9', 'm-10']);
+    expect(wire.open).toHaveBeenCalledExactlyOnceWith(session, withSignal(CLIENT_ROW_LIMITS.open));
+    expect(wire.rowsAfter).not.toHaveBeenCalled();
+    expect(wire.rowsBefore).not.toHaveBeenCalled();
+    expect(wire.archive).not.toHaveBeenCalled();
+    reader.close();
+  });
+
+  it('opens with ordered readable rows, prefers the page over the snapshot and adds live rows once', async () => {
+    const { reader, wire } = fixture(opened([tool(8, 'page'), { ...row(9), schemaVersion: ROW_SCHEMA_VERSION + 1 }, message(10)],
+      [tool(2), tool(8, 'snapshot'), tool(9, 'obsolete')]), { timeline: true });
+    const states = vi.fn();
+    reader.subscribe(states);
+    expect(reader.state).not.toHaveProperty('timeline');
+    await reader.start();
+    expect(states.mock.calls[0]?.[0]).toMatchObject({ status: 'live', timeline: { earlier: true, from: 8, rows: [
+      { seq: 2 }, { seq: 8, change: { tool: { id: 'page' } } }, { seq: 10, occurredAt: 10 },
+    ] }, unreadable: { newer: true, invalid: false } });
+    wire.events(12, message(10), tool(11), message(12));
+    expect(seqs(reader)).toEqual([2, 8, 10, 11, 12]);
+    expect(reader.state.timeline?.from).toBe(8);
+    reader.close();
+  });
+
+  it.each([9, 10, 11])('keeps only timeline rows covered by adjacent or overlapping opens (new page at %s)', async first => {
+    const { reader, wire, start } = fixture(opened([message(7), message(8), message(9)], [tool(1, 'old snapshot')]), { timeline: true });
+    await start();
+    wire.rowsBefore.mockResolvedValueOnce({ rows: [message(5), message(6)], more: true, archived: false });
+    await reader.loadEarlier();
+    wire.open.mockResolvedValueOnce(opened([message(first, 'new page'), message(first + 1)], [tool(2, 'new snapshot')]));
+    wire.events(9 + CLIENT_ROW_LIMITS.after + 1);
+    await flush();
+    expect(seqs(reader)).toEqual(first === 11 ? [2, 11, 12] : first === 10 ? [2, 5, 6, 7, 8, 9, 10, 11] : [2, 5, 6, 7, 8, 9, 10]);
+    expect(reader.state.timeline?.from).toBe(first === 11 ? 11 : 5);
+    expect(reader.state.timeline?.rows.find(row => row.seq === first)?.change).toMatchObject({ message: { id: 'new page' } });
+    reader.close();
+  });
+
+  it('uses only saved rows below the loaded range, waits for a gap and uses the rest before another request', async () => {
+    const { reader, wire, start } = fixture(opened([message(8), message(9)]), { timeline: true });
+    reader.offerRows([message(3), message(7), message(8, 'stale'), message(11, 'ahead'), { ...row(6), session: child }]);
+    expect(reader.state).not.toHaveProperty('timeline');
+    await start();
+    expect(wire.open).toHaveBeenCalledExactlyOnceWith(session, withSignal(CLIENT_ROW_LIMITS.open));
+    expect(seqs(reader)).toEqual([7, 8, 9]);
+    expect(reader.state.timeline?.from).toBe(7);
+    expect(reader.state).toMatchObject({ cursor: 9, snapshot: { history: { entries: [{ id: 'm-8' }, { id: 'm-9' }] } } });
+    const { snapshot, cursor, status } = reader.state;
+    const unchanged = reader.state;
+    reader.offerRows([message(2)]);
+    expect(reader.state).toBe(unchanged);
+    wire.rowsBefore.mockResolvedValueOnce({ rows: [message(4), message(5), message(6)], more: true, archived: false });
+    await reader.loadEarlier();
+    expect(seqs(reader)).toEqual([2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(reader.state.timeline?.from).toBe(2);
+    wire.rowsBefore.mockResolvedValueOnce({ rows: [message(1)], more: false, archived: false });
+    await reader.loadEarlier();
+    expect(wire.rowsBefore.mock.calls.map(([, before]) => before)).toEqual([7, 2]);
+    expect(reader.state.timeline).toMatchObject({ earlier: false, from: 1 });
+    expect(reader.state.snapshot).toBe(snapshot);
+    expect(reader.state).toMatchObject({ cursor, status });
+    reader.close();
+  });
+
+  it('shares an older read, crosses an empty database page, and replaces offered rows with database or archive rows', async () => {
+    const { reader, wire, start } = fixture(opened([], [tool(3, 'snapshot')], 6), { timeline: true });
+    await start();
+    expect(reader.state.timeline).toMatchObject({ earlier: true, from: 7 });
+    const held = deferred<ClientRowsBefore>();
+    wire.rowsBefore.mockReturnValueOnce(held.promise);
+    wire.archive.mockResolvedValueOnce({ rows: [{ ...row(3), change: { type: 'run.updated' } }, message(4), message(5), message(6)], more: false });
+    const snapshot = reader.state.snapshot;
+    const first = reader.loadEarlier();
+    expect(reader.loadEarlier()).toBe(first);
+    await flush();
+    reader.offerRows([message(6, 'saved')]);
+    expect(seqs(reader)).toEqual([3, 6]);
+    held.resolve({ rows: [], more: false, archived: true });
+    await first;
+    expect(wire.rowsBefore).toHaveBeenCalledExactlyOnceWith(session, 7, withSignal(CLIENT_ROW_LIMITS.before));
+    expect(wire.archive).toHaveBeenCalledExactlyOnceWith(session, 7, withSignal(CLIENT_ROW_LIMITS.before));
+    expect(reader.state).toMatchObject({ cursor: 6, status: 'live', unreadable: { newer: false, invalid: true }, timeline: { earlier: false, from: 3 } });
+    expect(seqs(reader)).toEqual([4, 5, 6]);
+    expect(reader.state.timeline?.rows.at(-1)?.change).toMatchObject({ message: { id: 'm-6' } });
+    expect(reader.state.snapshot).toBe(snapshot);
+    await reader.loadEarlier();
+    expect(wire.archive).toHaveBeenCalledTimes(1);
+    reader.close();
+  });
+
+  it('keeps the archive continuation after a nonempty last database page', async () => {
+    const { reader, wire, start } = fixture(opened([message(3)]), { timeline: true });
+    await start();
+    wire.rowsBefore.mockResolvedValueOnce({ rows: [message(2)], more: false, archived: true });
+    wire.archive.mockResolvedValueOnce({ rows: [message(1)], more: false });
+    await reader.loadEarlier();
+    expect(wire.archive).not.toHaveBeenCalled();
+    expect(reader.state.timeline?.earlier).toBe(true);
+    await reader.loadEarlier();
+    expect(wire.archive).toHaveBeenCalledExactlyOnceWith(session, 2, withSignal(CLIENT_ROW_LIMITS.before));
+    expect(seqs(reader)).toEqual([1, 2, 3]);
+    expect(reader.state.timeline?.earlier).toBe(false);
+    reader.close();
+  });
+
+  it('rejects a failed older read without touching the live state and lets callers try again', async () => {
+    const { reader, wire, start } = fixture(opened([message(3)]), { timeline: true });
+    await start();
+    const current = reader.state;
+    wire.rowsBefore.mockRejectedValueOnce(new Error('wire failed'));
+    const work = reader.loadEarlier();
+    expect(reader.loadEarlier()).toBe(work);
+    await expect(work).rejects.toMatchObject({ name: 'StoredWireError', code: 'unavailable' });
+    expect(reader.state).toBe(current);
+    wire.rowsBefore.mockResolvedValueOnce({ rows: [message(2)], more: false, archived: false });
+    await reader.loadEarlier();
+    expect(seqs(reader)).toEqual([2, 3]);
+    reader.close();
+  });
+
+  it.each([9, 12])('keeps an older read only when the reopen leaves its boundary unchanged (new page at %s)', async first => {
+    const { reader, wire, start } = fixture(opened([message(8), message(9), message(10)]), { timeline: true });
+    await start();
+    const held = deferred<ClientRowsBefore>();
+    wire.rowsBefore.mockReturnValueOnce(held.promise);
+    const loading = reader.loadEarlier();
+    await flush();
+    wire.open.mockResolvedValueOnce(opened([message(first), message(first + 1)]));
+    wire.events(10 + CLIENT_ROW_LIMITS.after + 1);
+    await flush();
+    held.resolve({ rows: [message(7)], more: false, archived: false });
+    await loading;
+    expect(seqs(reader)).toEqual(first === 9 ? [7, 8, 9, 10] : [12, 13]);
+    reader.close();
+  });
+});
+
 const command: RemoteCommand = { op: 'prompt', session, params: { text: 'Count' } };
 const accepted = (re: string): Response => ({ v: 1, re, outcome: 'accepted', result: {} });
 const outcome = (id: string, state: ClientCommandOutcomes['commands'][number]['state'], result?: Response): ClientCommandOutcomes =>
   ({ commands: [{ id, session, op: 'prompt', state, ...(result ? { outcome: result } : {}) }] });
 
 describe('StoredSessionReader commands and operations', () => {
+  it('follows accepted commands without resending and checks outcomes by polling and notification', async () => {
+    const { reader, wire, clock, start } = fixture({ ...opened(), host: { ...host, status: 'offline' } });
+    await start();
+    const work = reader.follow(id, command);
+    expect(reader.state.pending).toEqual([{ id, command, state: 'pending' }]);
+    await expect(reader.follow(id, command)).resolves.toMatchObject({ error: { code: 'request_conflict' } });
+    wire.outcomes.mockResolvedValueOnce(outcome(id, 'claimed'));
+    await clock.advance(10_000);
+    expect(reader.state.pending).toMatchObject([{ id, state: 'claimed' }]);
+    wire.outcomes.mockResolvedValueOnce(outcome(id, 'completed', accepted(id)));
+    wire.handlers.outcome({ id, state: 'completed' });
+    await expect(work).resolves.toEqual(accepted(id));
+    expect(reader.state.pending).toEqual([]);
+    expect(wire.send).not.toHaveBeenCalled();
+    expect(clock.count).toBe(0);
+    reader.close();
+  });
+
   it('reuses its injected ID after a lost reply and reads the outcome after notification', async () => {
     const { reader, wire, clock, start } = fixture(opened(), { createId: () => id });
     wire.send.mockRejectedValueOnce(new StoredWireError('unavailable'));

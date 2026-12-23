@@ -47,12 +47,21 @@ export class StoredCommands {
     private readonly changed: (pending: readonly StoredPendingCommand[]) => void) {}
 
   send(id: string, command: RemoteCommand): Promise<Response> {
+    return this.track(id, command, 'sending');
+  }
+
+  follow(id: string, command: RemoteCommand): Promise<Response> {
+    if (this.signal.aborted) return Promise.resolve(commandFailure(id, 'indeterminate', closeMessage));
+    return this.track(id, command, 'pending');
+  }
+
+  private track(id: string, command: RemoteCommand, state: 'sending' | 'pending'): Promise<Response> {
     if (this.pending.has(id)) return Promise.resolve(commandFailure(id, 'request_conflict', 'Command ID is already pending.'));
     return new Promise(resolve => {
-      const entry: Pending = { view: { id, command, state: 'sending' }, resolve };
+      const entry: Pending = { view: { id, command, state }, resolve };
       this.pending.set(id, entry);
       this.emit();
-      void this.submit(entry, 1);
+      if (state === 'sending') void this.submit(entry, 1);
       this.schedulePoll();
     });
   }

@@ -17,7 +17,7 @@ export interface StoredWireHandlers {
   events(payload: Extract<RealtimeNotification, { event: 'events' }>['payload']): void;
   text(event: TextStreamEvent): void;
   outcome(payload: Extract<RealtimeNotification, { event: 'outcome' }>['payload']): void;
-  status(status: 'joined' | 'lost'): void;
+  status(status: 'joined' | 'lost', detail?: { denied: true }): void;
 }
 
 export interface StoredSubscription {
