@@ -2268,6 +2268,7 @@
       <section id="client-plan">
         <p class="meta">STEP 3 IN DETAIL · 31</p>
         <h2>Seven parts, each one releasable</h2>
+        <p class="note"><b>Status on 23 Dec 2026.</b> L1 to L4 and L6 are released: session-protocol 0.7.1, session-client 0.1.0, daemon 0.12.4, and the platform half is deployed. The TUI part of L5 shipped in felan 0.47.5. The voice part of L5 follows in the next felan and voice-app release. L7 is in progress in the platform repository.</p>
         <ol class="milestones">
           <li>
             <b>L1 · Split the state logic</b>
@@ -2291,7 +2292,7 @@
           </li>
           <li>
             <b>L5 · Token, Sessions and the TUI</b>
-            <p>The exchange of the sign-in for a database token, and the layer that routes each call by session. The TUI opens a session on another host, marks content that was cut and turns off the actions that work only at the session's own machine. Voice gets the same sessions through the client that felan hands it.</p>
+            <p>The exchange of the sign-in for a database token, and the layer that routes each call by session. The TUI opens a session on another host, marks content that was cut and turns off the actions that work only at the session's own machine. Voice gets the same sessions through the client that felan hands it: it lists, reads and messages them and announces their results. It starts new sessions on its own device only, and it leaves the model of a session on another device alone, because the stored copy has no list of models.</p>
             <p class="rel">Releases: felan, voice-app. User docs updated.</p>
           </li>
           <li>
@@ -2314,7 +2315,7 @@
       <section id="client-decisions">
         <p class="meta">STEP 3 IN DETAIL · 32</p>
         <h2>Choices for step 3</h2>
-        <p class="sublead">All nine were accepted on 23 Dec 2026. C5 and C8 were decided against the first recommendation, and each one says what that was.</p>
+        <p class="sublead">All ten were accepted on 23 Dec 2026. C5 and C8 were decided against the first recommendation, and each one says what that was.</p>
         <ol class="decisions">
           <li>
             <h3><span>C1</span>Which state do the clients share?</h3>
@@ -2368,6 +2369,12 @@
             <p class="alt">Not chosen: build it when a client opens the session, in the web app's code, from the rows since the last snapshot. The first open of a long session then reads every row, and every open passes through the web app's API, which C8 avoids.</p>
             <p class="alt">Not chosen: a job that builds snapshots on a schedule. A snapshot then lags by the schedule, and a client applies more rows on top of it.</p>
             <p class="chk"><b>Why the latest row is enough.</b> Seven of the ten stored change types set or end one part of the state. A completed message adds to the history, and messages come from the newest page. One marks a piece of live text that will arrive only as a finished message. The tenth reports a subagent, and subagents come from their own sessions. The rules that Felan needs are the table under <a href="#client-open">The stored snapshot</a>. The platform already keeps a few of these values next to each session in the same transaction.</p>
+          </li>
+          <li>
+            <h3><span>C10</span>Does a client on a workstation reach other devices through its daemon?</h3>
+            <p><span class="rec">ACCEPTED</span>No. Each client reads Felan's stored copy itself, through the library. Inside <code>apps/felan</code> one piece of code builds the routed interface, and the TUI and voice both get it: the daemon for a session on this device, the stored copy for any other.</p>
+            <p class="alt">Not chosen: the daemon reads the stored copy and passes other devices' sessions to its clients over the socket, so that a client connects only to its daemon. There is nothing for it to sync, because a session has one writer, its own host. The daemon would hold the user's sign-in, where today it holds only the machine's. The socket protocol would need a second kind of session, one that is partly known and refuses some actions, in every client and daemon version. A browser and a phone have no daemon and need the library anyway, so both paths would remain.</p>
+            <p class="chk"><b>What stays possible.</b> The reader talks to Felan through a port of seven calls. If a copy on disk for offline use is wanted later, the daemon can serve that port over the socket while the reader stays in the client.</p>
           </li>
         </ol>
         <p class="note">Out of scope: more change types in the stored copy, higher content limits, fetching full tool output on request and a copy on disk for the TUI. The first three are under <a href="#steps">Later, if needed</a>.</p>
