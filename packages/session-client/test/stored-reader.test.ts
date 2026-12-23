@@ -485,6 +485,15 @@ describe('StoredSessionReader commands and operations', () => {
     reader.close();
   });
 
+  it('sends a command under the ID that the caller supplies', async () => {
+    const { reader, wire, start } = fixture();
+    await start();
+    void reader.send({ op: 'cancel', session, params: {} }, { id });
+    await flush();
+    expect(wire.send.mock.calls[0]?.[0]).toMatchObject({ id });
+    reader.close();
+  });
+
   it('generates browser-compatible UUIDv7 IDs and polls without timing out a claimed command', async () => {
     const { reader, wire, clock, start } = fixture();
     await start();

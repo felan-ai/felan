@@ -139,8 +139,8 @@ export class StoredSessionReader {
     return { revision, branch, entries: [], ...(before > 1 ? { cursor: historyCursor(before, archived) } : {}) };
   }
 
-  async send(command: RemoteCommand): Promise<Response> {
-    const id = this.createId();
+  /** Sending a command again with the same `id` never runs it twice. */
+  async send(command: RemoteCommand, { id = this.createId() }: { id?: string } = {}): Promise<Response> {
     if (command.op === 'sessions.create' || !this.state.operations.includes(command.op)) {
       return commandFailure(id, 'unsupported_operation', 'This operation is not available for the stored session.');
     }
