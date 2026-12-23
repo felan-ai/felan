@@ -140,3 +140,55 @@ continues, without implying that changes from before the archive are available.
 Older pages and saved rows extend the timeline only. They never set the open
 position, and rows from Felan take precedence over a local copy. The reader can
 also follow commands the web app already submitted through its team API.
+
+## Amendment, 2026-12-23: clients read the stored copy themselves
+
+A client on a workstation does not reach other devices through its daemon. Inside
+`apps/felan`, `storedSource` and `RoutedSessions` build one interface for the TUI
+and for voice. It uses the daemon for a session on this device and the stored
+copy for any other.
+
+Not chosen: the daemon reads the stored copy and passes other devices' sessions
+to its clients over the socket.
+
+- A session has one writer, its own host. The daemon would have nothing to sync
+  and would only pass requests on.
+- The daemon signs in as a machine. It would have to hold the user's sign-in,
+  which only clients hold today.
+- The socket protocol would need a second kind of session, one that is partly
+  known and refuses some actions, in every client and daemon version.
+- A browser and a phone have no daemon and need the library anyway, so both paths
+  would remain.
+
+The reader talks to Felan through `StoredWire`, a port of seven calls. A daemon
+can serve that port over the socket later, for a copy on disk, while the reader
+stays in the client.
+
+Voice runs in the background and does its session work in one queue, so it
+differs from the TUI:
+
+- It does not announce that it is watching, so a host sends it no live text. The
+  reader still reads again every 30 seconds.
+- An open ends after 10 seconds and a request after 15. A request that ends this
+  way is reported as not confirmed, and Felan still delivers its command.
+- It reads Felan's list of sessions every 15 seconds and opens the running ones,
+  both beside its queue. It reads the daemon's list every 2.5 seconds as before.
+  While Felan cannot be reached, it keeps the last list.
+- Felan confirms a command before its stored copy shows the run. Voice waits up
+  to a minute for a run it started on another device to appear, and until then
+  does not read the session's idle state as the end of that run.
+- Felan's list says that a run ended, not how. For a session that voice holds
+  and cannot read yet, it waits up to a minute for the snapshot before the list
+  alone ends the run.
+- It reads the newest page of a session elsewhere and one page before it.
+- A session on this device gets one of the eight attachments before a session
+  elsewhere, and takes one from it when all are in use.
+- Without a sign-in it asks only the daemon. When the account changes, it closes
+  the sessions that the earlier account opened.
+
+A voice session is identified by its ID alone. This replaces the host and session
+ID in [ADR 0054](0054-run-felan-voice-as-its-own-background-client.md). Voice
+starts new sessions on its own device, and it does not change the model of a
+session on another device, because the stored copy has no list of models. A voice
+front end does not show which device runs a session, because the voice protocol
+has no field for it.
