@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoredWireError, type StoredWire, type StoredWireErrorCode, type StoredWireHandlers } from '@felan-ai/session-client';
 import {
@@ -243,7 +244,7 @@ describe('StoredSessions', () => {
   });
 });
 
-const cwd = '/terminal-folder';
+const cwd = resolve('/terminal-folder');
 const localSnapshot = { ...snapshot(), cwd };
 const signedIn = { apiUrl: 'https://felan.example.test', user: { id: otherSession } };
 const summary = { session, host, title: 'Stored title', directory: 'project', updatedAt: 4, runState: 'idle', state: 'open' } as const;
