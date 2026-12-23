@@ -230,7 +230,7 @@
         </a>
         <span class="meta">/ Design proposals / System map and build plan</span>
       </div>
-      <div class="row"><span class="tag">Draft 19 · for review</span><button type="button" id="print">Print / PDF</button></div>
+      <div class="row"><span class="tag">Draft 20 · for review</span><button type="button" id="print">Print / PDF</button></div>
     </div>
   </header>
 
@@ -263,12 +263,23 @@
       <a href="#voice-plan"><span>21</span>Parts of step 1</a>
       <a href="#voice-decisions"><span>22</span>Open choices</a>
       <a href="#voice-risks"><span>23</span>Risks of step 1</a>
-      <a href="#sources"><span>24</span>Sources</a>
+      <div class="meta group">STEP 3 IN DETAIL</div>
+      <a href="#client-detail"><span>24</span>The client library</a>
+      <a href="#client-today"><span>25</span>Two readers today</a>
+      <a href="#client-log"><span>26</span>An event log</a>
+      <a href="#client-wires"><span>27</span>How a change travels</a>
+      <a href="#client-open"><span>28</span>Opening a session</a>
+      <a href="#client-layout"><span>29</span>Library layout</a>
+      <a href="#client-contract"><span>30</span>What Felan adds</a>
+      <a href="#client-plan"><span>31</span>Parts of step 3</a>
+      <a href="#client-decisions"><span>32</span>Choices for step 3</a>
+      <a href="#client-risks"><span>33</span>Risks of step 3</a>
+      <a href="#sources"><span>34</span>Sources</a>
     </nav>
 
     <main>
       <section id="summary">
-        <p class="meta">Target, current state and build plan · 16 Dec 2026, revised 21 Dec 2026</p>
+        <p class="meta">Target, current state and build plan · 16 Dec 2026, revised 23 Dec 2026</p>
         <h1>Felan system map and build plan</h1>
         <p class="lead">Where sessions run, how every client connects to them, what exists today, and the order in which to build the rest. One page for all the repositories involved.</p>
 
@@ -291,8 +302,9 @@
             <tbody>
               <tr><th><a href="#model">The target</a></th><td>Users, clients, hosts and sessions. How clients connect. What runs on each machine. Where voice runs.</td></tr>
               <tr><th><a href="#today">Today</a></th><td>How much of the target exists in this repository, on the platform, in the Mac app and in the Rust port.</td></tr>
-              <tr><th><a href="#decisions">The plan</a></th><td>The nine decisions, the order of work, the five steps and what is left for later, the open questions, the risks and a check against installs that a customer runs.</td></tr>
+              <tr><th><a href="#decisions">The plan</a></th><td>The twelve decisions, the order of work, the five steps and what is left for later, the open questions, the risks and a check against installs that a customer runs.</td></tr>
               <tr><th><a href="#voice-detail">Step 1 in detail</a></th><td>Voice as its own client: layout, start and stop, protocols, versioning, settings, and the five parts to build.</td></tr>
+              <tr><th><a href="#client-detail">Step 3 in detail</a></th><td>The client library: the stored copy as an event log, how a change reaches a client today, how a session opens at its current state, the layout of the library, what Felan adds, and the parts to build.</td></tr>
             </tbody>
           </table>
         </div>
@@ -473,7 +485,7 @@
           <li><b>A daemon knows only its own host.</b> It holds its own sessions. It holds no list of other hosts or of their sessions, and it never connects to another daemon. A client does not go through its local daemon to reach another host. On each machine, the client library is the only part that knows about more than one host.</li>
           <li><b>Every client shows the same sessions, and you do not manage hosts.</b> The list is a list of sessions. A client names the host in four cases: you start a session and it could run in more than one place, a session's host is offline, two sessions would otherwise look the same, and the settings page where you pair or remove a machine. In the web app, a workstation's sessions show under the team it is paired with (D1).</li>
           <li><b>A client connects to one session at a time, wherever it runs.</b> The TUI opens a session. If the session runs on this machine the TUI uses the local socket. If it runs elsewhere the TUI reads Felan's copy of it and sends commands through Felan. You do the same thing in both cases.</li>
-          <li><b>One protocol on every wire.</b> A session's data has one shape: change objects ordered by revision. A client gets the state so far and then follows the changes. That is the same over the local socket and from Felan's stored copy. App code makes the same calls to the client library in both cases, and the library picks the wire. The local socket takes every command. The stored copy takes ten of them, and none while the host is offline.</li>
+          <li><b>One protocol on every wire.</b> A session's data has one shape: change objects, applied in order. A client gets the state so far and then follows the changes. That is the same over the local socket and from Felan's stored copy. App code makes the same calls to the client library in both cases, and the library picks the wire. The local socket takes every command. The stored copy takes ten of them, and none while the host is offline.</li>
           <li><b>Pairing shares every session by default.</b> Once a workstation is paired, each session on it has a stored copy on Felan that only you can read. Your other devices use that copy, and it stays readable while the workstation is off. You can turn sharing off for one session or for the machine (D8).</li>
           <li><b>Felan keeps the copy and hands on commands, and the daemon decides what to allow.</b> Felan knows who you are, which sessions you may read and which hosts are online. It stores each session's copy, tells your clients when it changes, and hands a command to the host after checking it. Each daemon still checks every command, and it accepts a few answers only at the machine itself. Felan does not pass live traffic between a client and a daemon (D9).</li>
           <li><b>The daemon opens the connection to Felan.</b> Felan never connects in to a host. Nothing on your workstation listens for connections from the internet. The part of the daemon that opens it is the connector. It lets Felan reach this daemon, and it carries this host's sessions only.</li>
@@ -644,8 +656,8 @@
         </div>
 
         <h3>One protocol, two wires</h3>
-        <p>The stored copy and the live stream already carry the same data. A live event is <code>{ session, rev, change }</code>. A stored row is <code>{ session, seq, rev, change }</code> with the same <code>change</code> object (<code>packages/session-protocol/src/events.ts</code>, <code>publication.ts</code>). The client's state logic already orders events by <code>rev</code> (<code>apps/felan/src/client/reducer.ts:100</code>). What differs is policy: which change types are stored, and how much content each one keeps.</p>
-        <p>So a client does not need two implementations to read a session. It needs one state logic and a source for each wire. Local sessions are the first case of this and need no change. Over the local socket a client already gets the state so far from <code>attach</code> and <code>session.history</code>, and then follows live changes by <code>rev</code>.</p>
+        <p>The stored copy and the live stream already carry the same data. A live event is <code>{ session, rev, change }</code>. A stored row is <code>{ session, seq, rev, change }</code> with the same <code>change</code> object (<code>packages/session-protocol/src/events.ts</code>, <code>publication.ts</code>). The client's state logic applies that object to a snapshot (<code>apps/felan/src/client/reducer.ts</code>). Two things differ. One is policy: which change types are stored, and how much content each one keeps. The other is order. A live event follows the daemon's <code>rev</code>. A stored row follows <code>seq</code>, because <code>rev</code> repeats and has gaps in the stored copy.</p>
+        <p>So a client does not need two implementations to read a session. It needs one state logic and a source for each wire, and each source orders its own changes. Local sessions are the first case of this and need no change. Over the local socket a client already gets the state so far from <code>attach</code> and <code>session.history</code>, and then follows live changes by <code>rev</code>.</p>
         <div class="tablewrap">
           <table>
             <colgroup><col style="width:18%"><col style="width:20%"><col style="width:22%"><col style="width:20%"><col style="width:20%"></colgroup>
@@ -656,7 +668,7 @@
             </tbody>
           </table>
         </div>
-        <p>The client library reads the stored copy and then follows the notifications. If the host is offline the copy stays readable, nothing new arrives, and commands are refused. Q11 asks where the stored reader lives.</p>
+        <p>The client library reads the stored copy and then follows the notifications. If the host is offline the copy stays readable, nothing new arrives, and commands are refused. The stored reader lives in the client library (D12). <a href="#client-detail">Step 3 in detail</a> shows its design.</p>
         <p class="note">The stored copy is the same history written as changes. On a first share, the connector turns each history page into <code>message.completed</code> changes and keeps the daemon's <code>rev</code> on every row (<code>apps/daemon/src/remote/connector.ts:715</code>, <code>content.ts:131</code>).</p>
 
         <h3>What forwarding would add</h3>
@@ -800,7 +812,7 @@
             <thead><tr><th>Finding</th><th>What it means for the plan</th></tr></thead>
             <tbody>
               <tr><td>The cloud agent starts this repository's daemon with <code>runDaemonProcess</code>, as one team host per team.</td><td>There is one daemon to change. Cloud agents get new daemon features when the platform updates its pinned version.</td></tr>
-              <tr><td>A stored row carries the same change object as a live event, with the daemon's revision (<code>packages/session-protocol/src/events.ts</code>, <code>publication.ts</code>). The client's state logic orders events by that revision (<code>apps/felan/src/client/reducer.ts:100</code>).</td><td>One state logic can read the local socket and the stored copy. The stored reader is a second source for it, not a second client (Q11).</td></tr>
+              <tr><td>A stored row carries the same change object as a live event, with the daemon's revision (<code>packages/session-protocol/src/events.ts</code>, <code>publication.ts</code>). The client's state logic applies a change to a snapshot and orders live events by that revision (<code>apps/felan/src/client/reducer.ts</code>). Stored rows have their own order, <code>seq</code>.</td><td>One state logic can read the local socket and the stored copy, once applying a change is split from ordering. The stored reader is a second source for it, not a second client (D12).</td></tr>
               <tr><td>The machine's sharing default is <code>on-request</code>, and every install has it saved (<code>apps/daemon/src/remote/state.ts:53</code>). Changing it to <code>all</code> uploads the history of every session loaded in the daemon. A session that is not loaded uploads the next time it is opened (<code>apps/daemon/src/remote/connector.ts</code>, <code>backfill</code>).</td><td>D8 is a small change in the daemon, made when pairing completes. A machine that is already paired keeps its setting. The daemon paces the upload so a large store does not stall it (D10).</td></tr>
               <tr><td>Every cloud session is created through the platform, and the connector always stores sessions created that way (<code>apps/daemon/src/remote/sharing.ts:14</code>). The platform's checks on team roles and model permissions, and its audit log, run on that stored command path.</td><td>Clients can already read every cloud session from stored rows, and every command passes those checks. D9 keeps it that way for all clients and all hosts.</td></tr>
               <tr><td>Live text travels on a private channel in chunks of at most 32 KiB. It is not stored and not replayed (<code>docs/shared-session-daemon/remote-connector.md</code>).</td><td>A client on another machine sees text as it is written, with gaps after a disconnect. The finished message always arrives as a stored row.</td></tr>
@@ -822,7 +834,7 @@
             <colgroup><col style="width:18%"><col style="width:44%"><col style="width:38%"></colgroup>
             <thead><tr><th>Where</th><th>What it is today</th><th>What it means for the plan</th></tr></thead>
             <tbody>
-              <tr><th>Mac app<br><code>felan-mac</code></th><td>A macOS menu bar app in Swift, first committed on 15 Dec 2026. It lists local sessions and controls voice. It has its own code for the daemon's local socket and for voice control protocol 1. It starts voice with <code>felan voice --background</code>, and it reports focus for as long as it is connected, so the talk key works in every app while it runs.</td><td>The desktop client exists, so step 5 is small. Step 1 changes the voice handshake and the start command, and both would break this app unless they stay compatible. It is the second maintained implementation of both protocols, next to TypeScript, and it will need its own stored reader (Q11). The Rust port is a third, and it is frozen (D7).</td></tr>
+              <tr><th>Mac app<br><code>felan-mac</code></th><td>A macOS menu bar app in Swift, first committed on 15 Dec 2026. It lists local sessions and controls voice. It has its own code for the daemon's local socket and for voice control protocol 1. It starts voice with <code>felan voice --background</code>, and it reports focus for as long as it is connected, so the talk key works in every app while it runs.</td><td>The desktop client exists, so step 5 is small. Step 1 changes the voice handshake and the start command, and both would break this app unless they stay compatible. It is the second maintained implementation of both protocols, next to TypeScript, and it will need its own stored reader (D12). The Rust port is a third, and it is frozen (D7).</td></tr>
               <tr><th>Rust port<br>branch <code>feat/rust-port</code></th><td>A port of the daemon, the session client, the TUI, the connector and all of voice. Voice is five crates: protocol, engine, sessions, media and runtime. Its aim was to replace the local agent first and the cloud daemon later. It followed <code>main</code> through periodic syncs until 18 Dec 2026. It is frozen at <code>d84fc7b9</code> (D7). It has no cloud providers, does not run on Windows and has no published release.</td><td>Every step in this repository is built in TypeScript only (D7). The five voice crates already draw the boundaries that step 1 proposes for TypeScript, so step 1 should use the same ones. Three things move from the port to <code>main</code>: the fixes for the 20 defects it found in the TypeScript code, the session protocol JSON Schema with its recorded cases, and the performance comparison tooling.</td></tr>
               <tr><th>Platform designs</th><td>The platform's shared daemon design recorded three decisions as confirmed: a personal machine belongs to one team, remote clients read a stored copy and never attach to the daemon, and sharing is an explicit choice per session. Its web app design has every screen read a local copy that stored rows keep current. That design is partly built.</td><td>The plan keeps the first two: D1 keeps the team at pairing, and D9 drops forwarding. D8 changes the third. Sharing stays a choice per session, and its default becomes on. That needs a decision record on the platform. The web app keeps its stored copy as it is.</td></tr>
             </tbody>
@@ -833,7 +845,7 @@
       <section id="decisions">
         <p class="meta">THE PLAN · 08</p>
         <h2>Decisions made</h2>
-        <p class="sublead">D1 to D6 were accepted on 16 Dec 2026 and D7 on 18 Dec 2026. D8 to D11 were accepted on 21 Dec 2026. They change D2 and D3. D1 was restated the same day: pairing and the web app's lists stay as they are.</p>
+        <p class="sublead">D1 to D6 were accepted on 16 Dec 2026 and D7 on 18 Dec 2026. D8 to D11 were accepted on 21 Dec 2026. They change D2 and D3. D1 was restated the same day: pairing and the web app's lists stay as they are. D12 was accepted on 23 Dec 2026.</p>
         <div class="callout">
           <p><b>D8 and D9 changed the direction of this plan.</b> Until 21 Dec 2026 the plan added a service that forwards live session traffic between a client and a daemon. It now gives every client the mechanism the web app already uses: a stored copy of each session, a notification when the copy changes, and commands through the platform. Pairing a workstation turns that on for every session. The plan no longer adds a service, and it keeps two platform decisions that D1 and D3 would have replaced.</p>
         </div>
@@ -857,7 +869,7 @@
           </li>
           <li>
             <h3><span>D3</span>Should clients on other machines use the session protocol too?</h3>
-            <p><span class="rec">CHANGED</span>They use its data and not its connection. A client on another machine reads the stored copy, which holds the session protocol's change objects, and sends commands through the platform. One state logic in the client library reads both the local socket and the stored copy (Q11). Felan does not forward session protocol messages (D9).</p>
+            <p><span class="rec">CHANGED</span>They use its data and not its connection. A client on another machine reads the stored copy, which holds the session protocol's change objects, and sends commands through the platform. One state logic in the client library reads both the local socket and the stored copy (D12). Felan does not forward session protocol messages (D9).</p>
             <p class="alt">The answer from 16 Dec 2026 was that Felan forwards session protocol messages and the client library gains a second connection. Its main reason was that the stored copy would need a second implementation in every client. That reason did not hold: a stored row carries the same change object as a live event (<a href="#connections">One protocol, two wires</a>).</p>
             <p class="chk"><b>Keeps a platform decision.</b> The platform's design says remote clients never attach to the daemon. They read the stored copy and send commands as stored rows, because a stored row is the acknowledgement and the source for replay. Every command also passes the platform's checks and its audit log.</p>
           </li>
@@ -911,6 +923,13 @@
             <p class="alt">Not chosen: through the workstation's existing pairing. The daemon asks Felan for a short-lived token for local clients. Its own token already names you for a personal machine and lasts 15 minutes. That is one approval and one stored credential per machine. It puts the local daemon in the path between a client and other hosts: a client cannot open a session on another machine while its daemon is stopped or not paired, and the machine credential has to be able to act as you. This was the recommendation until 21 Dec 2026.</p>
             <p class="chk"><b>Was Q2. Accepted on 21 Dec 2026.</b> The sign-in can read your sessions, receive their notifications and send commands to them, on every machine. That is more than the machine credential, which covers one machine. On a machine nobody works at, such as a server or a build host, the sign-in adds exposure for no use, so such a machine pairs without it. <code>host.json</code> already manages sharing for a managed install (<code>apps/daemon/src/remote/connector.ts:250</code>), and <code>/remote login</code> gets a flag that pairs without signing in. This fits the platform's pairing decision, which gave the daemon a credential for its machine only and rejected a user session held by the daemon.</p>
             <p class="chk"><b>Details settled on 21 Dec 2026.</b> With yes, the approval page also asks for the team, as pairing does today, and the client's one-time approval of the daemon's code uses that team. The platform lists one entry per device with its sign-in and its pairing, and revoking the entry removes both. A machine paired without a sign-in shows only its pairing. The sign-in is a short-lived access token with a rotating refresh token, stored in one owner-only file in the agent directory that the TUI, voice and the Mac app read. The file has a version field because two clients read it. Felan ADR 0057 and felan-platform ADR 0047 record D11, and ADR 0047 amends the platform's pairing decision, ADR 0040.</p>
+          </li>
+          <li>
+            <h3><span>D12</span>Where does the stored reader live?</h3>
+            <p><span class="rec">ACCEPTED</span>In the client library. The library gets a second source, the stored rows, that feeds the state logic it already has. The TUI and voice use it, and the web app can move to it. The Mac app has its own Swift client and needs its own reader. Nothing new runs on the platform.</p>
+            <p class="alt">Not chosen: Felan answers the session protocol from its stored copy. A client would connect to Felan with the session protocol client it already has, and no client would need a reader of its own, including the Mac app. The platform would then run a service that speaks the session protocol and has to keep up with its versions.</p>
+            <p class="alt">Not chosen: keep the web app's reader where it is and write a second one for the TUI and voice. No code has to move between repositories. The two readers can drift apart.</p>
+            <p class="chk"><b>Was Q11. Accepted on 23 Dec 2026.</b> The library is split out of <code>SessionClient</code> in this repository. It does not come out of the web app, which keeps a list of rows where the TUI keeps a snapshot. The design is under <a href="#client-detail">Step 3 in detail</a>, and no decision record exists for it yet.</p>
           </li>
         </ul>
       </section>
@@ -1010,7 +1029,7 @@
               <tr><th>Before starting</th><td>Small</td><td>Nothing.</td></tr>
               <tr><th>1. Voice as its own client</th><td>Medium</td><td>Nothing. It can be built alongside step 2. The platform takes it as a version bump, and the Mac app follows it.</td></tr>
               <tr><th>2. Sign-in and sharing by default</th><td>Medium</td><td>Nothing. Felan ADRs 0056 and 0057 and felan-platform ADRs 0046 and 0047 record D8, D10 and D11.</td></tr>
-              <tr><th>3. Every client opens every session</th><td>Large</td><td>Step 2 for sign-in. Q11 settled. The voice part also needs step 1.</td></tr>
+              <tr><th>3. Every client opens every session</th><td>Large</td><td>Step 2 for sign-in. The voice part also needs step 1. D12 settled where the reader lives, and C1 to C9 under <a href="#client-decisions">Choices for step 3</a> settled its design.</td></tr>
               <tr><th>4. Voice on phone and browser</th><td>Medium</td><td>Step 1 for the speech engine, step 3 for the shared state logic. The API key path for call setup tried (D5). Q5 and Q6 settled.</td></tr>
               <tr><th>5. Desktop app</th><td>Small</td><td>The Mac app exists. Its voice part moves with step 1, and sessions from other hosts need steps 2 and 3.</td></tr>
               <tr><th>Later, if needed</th><td>Varies</td><td>Not scheduled. Each item names what would start it.</td></tr>
@@ -1113,20 +1132,24 @@
         <div class="two">
           <div class="card"><h4>FIRST, IN FELAN</h4><ul>
             <li>Client library: split <code>SessionClient</code> into the state logic and the part that starts and talks to a local daemon. Publish the state logic as a package for Node and browsers.</li>
-            <li>Client library: a stored reader. It reads a session's stored rows, follows the notification for each new row and the live text, and feeds the same state logic (Q11).</li>
-            <li>The schema for a command sent with a signed-in client's token, next to the command schemas the platform already imports. The library sends the ten commands through the platform. If the platform does not accept them yet, the session opens for reading only.</li>
+            <li>Client library: a stored reader. It reads a session's stored rows, follows the notification for each new row and the live text, and feeds the same state logic (D12). It opens a session at its current state and loads history on request.</li>
+            <li>The schemas for opening a session, reading its rows, sending a command and exchanging the sign-in for a database token, next to the command schemas the platform already imports. The library sends the ten commands through the platform. If the platform does not accept them yet, the session opens for reading only.</li>
             <li>App code asks the library for a session, and the library picks the source: the local socket for a session on this machine, the stored reader for any other.</li>
             <li>TUI: open a session on another host. It marks content that was cut and the actions that only work at the session's own machine.</li>
             <li>Voice: its session tools use the client library for every session. It names the host only when two sessions could be confused or a host is offline.</li>
+            <li>Daemon: it sends live text only while someone is watching, and sends the text in progress again when a viewer joins (C6).</li>
           </ul></div>
           <div class="card"><h4>THEN, IN FELAN-PLATFORM</h4><ul>
             <li>Raise the felan versions.</li>
+            <li>A short-lived database token for a signed-in client, and database functions that open a session and read its rows (C8). The open reply holds the snapshot and the newest page.</li>
+            <li>A snapshot of each session's current state, built from its stored rows (C5).</li>
             <li>Commands from a signed-in client's token, with the same checks and audit log as commands from the web app.</li>
-            <li>Notifications and live text for those tokens, on the channels the web app uses.</li>
+            <li>Notifications and live text for that token, on the channels the web app uses.</li>
+            <li>A notification carries its rows when they are small (C4).</li>
             <li>Optional: the web app moves to the shared state logic, so one implementation reads stored rows everywhere.</li>
           </ul></div>
         </div>
-        <p class="after"><b>After both halves:</b> from any machine, the TUI and voice can read and steer any of your sessions, on a workstation or on a cloud agent. They can read one while its host is offline.</p>
+        <p class="after"><b>After both halves:</b> from any machine, the TUI and voice can read and steer any of your sessions, on a workstation or on a cloud agent. They can read one while its host is offline. A session opens at its current state, whatever its length. The detail starts at <a href="#client-detail">Step 3 in detail</a>.</p>
 
         <h3>Step 4. Voice on phone and in the browser</h3>
         <div class="two">
@@ -1148,7 +1171,7 @@
         <ul>
           <li>With step 1: move to the new voice handshake and start command.</li>
           <li>After step 2: sign in as you and list sessions from other hosts.</li>
-          <li>After step 3: open them. Its session client is Swift, so it needs its own stored reader, unless Q11 lets Felan answer the session protocol from its stored copy.</li>
+          <li>After step 3: open them. Its session client is Swift, so it needs its own stored reader (D12).</li>
           <li>Later, and optional: hold the voice client inside the app, which leaves one Felan app running in the background (D6).</li>
         </ul>
 
@@ -1163,7 +1186,7 @@
               <tr><th>Higher content limits</th><td>Tool output beyond 4,096 characters, and images.</td><td>Cut output hides what people need to read.</td></tr>
               <tr><th>Full output on request</th><td>A command that fetches the full output of one tool call, or one image, from the host. Codex works this way. The stored copy stays small.</td><td>Raising the limits would store too much.</td></tr>
               <tr><th>More commands</th><td>Commands beyond the ten, such as forking a session. Each one passes the platform's checks.</td><td>A client on another machine needs one.</td></tr>
-              <tr><th>Replay of live text</th><td>Live text survives a disconnect or a late join. Today the finished message arrives as a stored row.</td><td>Gaps in streaming text show up in daily use.</td></tr>
+              <tr><th>Replay of live text</th><td>Live text survives a disconnect. Today the finished message arrives as a stored row. Step 3 sends the text again when a viewer joins late (C6).</td><td>Gaps in streaming text show up in daily use.</td></tr>
               <tr><th>A forwarding service</th><td>A client uses a session from another device with no copy on Felan, and gets everything a local client has. It is a new always-on service, and its commands skip the platform's checks.</td><td>Someone has to keep a session off Felan and still use it from another device (D9).</td></tr>
               <tr><th>Workstation sessions in every team's view</th><td>The web app shows your workstations' sessions whichever team you are looking at. It changes the list only.</td><td>People in several teams lose track of where a machine is paired (D1).</td></tr>
               <tr><th>A workstation with no team</th><td>Copies that belong to you and not to a team. They would survive leaving a team, and a machine would not have to name one at pairing. It is a data migration over two releases, and D1 set it aside.</td><td>Someone loses history by leaving a team, or people with no team want to pair a machine.</td></tr>
@@ -1175,7 +1198,7 @@
       <section id="questions">
         <p class="meta">THE PLAN · 11</p>
         <h2>Questions to settle before the step that needs them</h2>
-        <p class="sublead">Step 2 has no open questions. Q11 belongs to step 3. Q5 and Q6 belong to step 4. Q3 can wait. Q7 became D7, Q12 became D9, Q13 became D10 and Q2 became D11 under <a href="#decisions">Decisions made</a>. Q1, Q4, Q8, Q9 and Q10 were about forwarding. D9 closed them, and they come back only if forwarding is built. The questions keep their numbers.</p>
+        <p class="sublead">Steps 2 and 3 have no open questions. The choices for step 3 are settled under <a href="#client-decisions">Choices for step 3</a>. Q5 and Q6 belong to step 4. Q3 can wait. Q7 became D7, Q12 became D9, Q13 became D10, Q2 became D11 and Q11 became D12 under <a href="#decisions">Decisions made</a>. Q1, Q4, Q8, Q9 and Q10 were about forwarding. D9 closed them, and they come back only if forwarding is built. The questions keep their numbers.</p>
 
         <ul class="decisions">
           <li>
@@ -1193,13 +1216,6 @@
             <p><span class="rec">RECOMMENDED</span>The web app. It is already installable on a phone and sends push notifications. The platform has an active design for its phone layout.</p>
             <p class="alt">Alternative: a native app. It allows a lock-screen call and a hardware push-to-talk button, and it is a new codebase.</p>
           </li>
-          <li>
-            <h3><span>Q11</span>Where does the stored reader live?</h3>
-            <p>One state logic reads both the local socket and the stored copy (D3). This question is about where the code that reads stored rows runs.</p>
-            <p><span class="rec">RECOMMENDED</span>In the client library. It gets a second source, the stored rows, that feeds the state logic it already has. The TUI and voice use it, and the web app can move to it. The Mac app has its own Swift client and needs its own reader. Nothing new runs on the platform.</p>
-            <p class="alt">Alternative: Felan answers the session protocol from its stored copy. A client connects to Felan with the session protocol client it already has. Felan answers <code>attach</code> and <code>session.history</code> from the stored rows and turns the ten commands into stored commands. No client needs a reader of its own, including the Mac app. The platform then runs a service that speaks the session protocol and has to keep up with its versions.</p>
-            <p class="alt">Alternative: keep the web app's reader where it is and write a second one for the TUI and voice. No code has to move between repositories. The two readers can drift apart.</p>
-          </li>
         </ul>
       </section>
 
@@ -1215,9 +1231,9 @@
               <tr><th>Remote control of a workstation</th><td>A session can run shell commands. After step 2, any device signed in as you can send a prompt to any session on a paired machine. Today that needs sharing to be turned on first.</td><td>Short-lived tokens, a list of signed-in devices with revoke, a switch at the machine that refuses commands from other devices and keeps the copy, and a security review before step 2 ships.</td></tr>
               <tr><th>Older sessions are missing at first</th><td>A session last used before pairing uploads only when it is next opened at the machine. Looking for it from a phone finds nothing until then.</td><td>Say so in the user guide. Reopen D10's alternative if people report it.</td></tr>
               <tr><th>A client on another machine sees less</th><td>The stored copy leaves out eight change types, cuts tool output and drops images. Someone can mistake the copy for the whole session.</td><td>Mark cut content and unavailable actions in every client. Raise a limit when a real case shows up (<a href="#steps">Later, if needed</a>).</td></tr>
-              <tr><th>Notification connections</th><td>Every signed-in client holds a connection to the platform's Realtime service. Its plan limits connections and messages per second. The current numbers were not confirmed for this page.</td><td>Check the limits before step 3. Use one connection per client process, not one per session.</td></tr>
+              <tr><th>Notification connections</th><td>Every signed-in client holds a connection to the platform's Realtime service. Its plan limits connections and messages per second. Supabase's published limits, read on 23 Dec 2026, are 200 connections and 100 messages per second on the Free plan, and 10,000 and 2,500 on Pro and Team. The platform's plan was not confirmed for this page. The daemon sends live text for every shared session, whether or not anyone is watching, and D8 shares every session.</td><td>Check the plan before step 3. Use one connection per client process, not one per session. Send live text only while a viewer is present (C6).</td></tr>
               <tr><th>Releases drift apart</th><td>The cloud agent pins an older daemon than this repository publishes. In an install that a customer runs the gap is larger. The customer applies releases when it chooses, the agent image does not update itself, and engineers install the newest client.</td><td>Keep the change objects additive, and keep the schema version on every stored row. Run each client release against rows written by every customer-run release that Felan still supports.</td></tr>
-              <tr><th>Two implementations of each protocol</th><td>TypeScript and Swift each have their own session client and voice control client, and each needs a stored reader. A change has to reach both. The frozen Rust port holds a third copy that no longer follows (D7).</td><td>Publish the schemas and recorded cases with each protocol, and run both clients against them. The session protocol contract of the Rust port is the starting point, and D7 moves it to <code>main</code>. Q11 has an option that removes the second reader.</td></tr>
+              <tr><th>Two implementations of each protocol</th><td>TypeScript and Swift each have their own session client and voice control client, and each needs a stored reader. A change has to reach both. The frozen Rust port holds a third copy that no longer follows (D7).</td><td>Publish the schemas and recorded cases with each protocol, and run both clients against them. The session protocol contract of the Rust port is the starting point, and D7 moves it to <code>main</code>. D12 keeps the second reader, so the recorded cases have to cover the open reply and the stored rows.</td></tr>
               <tr><th>Changing a recorded default</th><td>D8 changes a default that the platform recorded as a deliberate choice. Screens and documents still describe sharing as something you turn on.</td><td>Felan ADR 0056 and felan-platform ADR 0046 record the change. Change the pairing page, the <code>/remote</code> help and the connector document in the same release as the default.</td></tr>
               <tr><th>Steps 2 and 3 touch two repositories at once</th><td>Sign-in, notifications and the command endpoint each have two sides that must agree.</td><td>Write each contract first and test both sides against recorded messages.</td></tr>
             </tbody>
@@ -1763,8 +1779,618 @@
         </div>
       </section>
 
+      <section id="client-detail">
+        <p class="meta">STEP 3 IN DETAIL · 24</p>
+        <h2>Step 3 in detail: one client library for every session</h2>
+        <p class="sublead">The client library is the code a client uses to open a session, follow it and send it commands. Step 3 makes it work for a session on another machine. It also makes every client show a session's current state as soon as the session opens.</p>
+        <div class="keys">
+          <div class="card"><b>One state, two sources</b><span>A client keeps one snapshot for each open session. The local socket and Felan's stored copy both update it through the same code.</span></div>
+          <div class="card"><b>Now first, history later</b><span>Opening a session takes one request and shows what the session is doing. Older messages load when you scroll back.</span></div>
+          <div class="card"><b>Same calls for app code</b><span>The TUI and voice attach, read and send as they do today. The library picks the source for each session.</span></div>
+        </div>
+        <div class="callout">
+          <p><b>The requirement this design starts from.</b> Almost every time you open a session, you want to see what it is doing now. You rarely read its history. So the time to show the current state must not grow with the length of the session or with the age of a copy the client kept.</p>
+          <p><b>What stays the same.</b> The local socket protocol, the stored rows, the ten commands and the platform's checks on every command. There is still no forwarding service (D9).</p>
+        </div>
+        <p class="note">Written on 23 Dec 2026. D12 and C1 to C9 were accepted that day. The nine choices are listed under <a href="#client-decisions">Choices for step 3</a>. No decision record exists for them yet.</p>
+      </section>
+
+      <section id="client-today">
+        <p class="meta">STEP 3 IN DETAIL · 25</p>
+        <h2>Two clients read sessions today, with no shared code</h2>
+        <p class="sublead">The TUI and voice read a daemon on the same machine. The web app reads Felan's stored copy. Both use the session protocol's data. They share no code that reads it.</p>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:18%"><col style="width:41%"><col style="width:41%"></colgroup>
+            <thead><tr><th></th><th>TUI and voice</th><th>Web app</th></tr></thead>
+            <tbody>
+              <tr><th>Reads from</th><td>The daemon on the same machine, over the local socket</td><td>Felan's stored copy, with the browser's sign-in</td></tr>
+              <tr><th>Keeps</th><td>One snapshot for each session. A change updates it in place (<code>apps/felan/src/client/reducer.ts</code>).</td><td>A list of every stored row it has loaded. It rebuilds the screen's data from the whole list after each change.</td></tr>
+              <tr><th>Orders changes by</th><td>The daemon's revision, <code>rev</code>. Each one must be the previous one plus 1.</td><td>The stored sequence number, <code>seq</code>. Each one must be the previous one plus 1.</td></tr>
+              <tr><th>Catches up by</th><td>Asking the daemon for a new snapshot</td><td>Reading the rows after its last <code>seq</code></td></tr>
+              <tr><th>Opens with</th><td>The snapshot, the newest history page and the text being written, in one reply</td><td>The session's row and the newest 50 rows. When it kept a copy of the session, it opens from the copy.</td></tr>
+              <tr><th>Text being written</th><td>In the snapshot, then live</td><td>Live only. Text that started before the client joined is dropped until the message is complete.</td></tr>
+              <tr><th>Memory</th><td>One history window of 256 entries. Older pages load on request.</td><td>Every row it has loaded</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>What step 3 takes from each</h3>
+        <div class="two">
+          <div class="card"><h4>FROM THE TUI</h4><ul>
+            <li>The snapshot, and the code that applies a change to it. Every TUI screen and every voice tool already reads a snapshot.</li>
+            <li>The calls app code makes: attach, read, request and subscribe.</li>
+          </ul></div>
+          <div class="card"><h4>FROM THE WEB APP</h4><ul>
+            <li>The rules for stored rows: a cursor, gap detection, and polling while the notification channel is down.</li>
+            <li>Live text on a channel that delivers each message at most once.</li>
+            <li>The list of commands that wait for an outcome.</li>
+          </ul></div>
+        </div>
+        <p>The library is split out of <code>SessionClient</code> in this repository. It gains a stored reader that follows the web app's rules. It does not come out of the web app. The web app can replace its own reader with the library afterwards (C1).</p>
+        <div class="callout warn">
+          <p><b>A correction to earlier drafts.</b> They said the client's state logic can already order stored rows, because it orders by <code>rev</code>. It cannot. The state logic accepts only the previous <code>rev</code> plus 1 (<code>packages/session-protocol/src/events.ts:129</code>). On a first share, every uploaded row carries the same <code>rev</code> (<code>apps/daemon/src/remote/connector.ts:686</code>), so it would drop all of them after the first. Later rows skip the revisions of the eight change types that are not stored. The connector document says that <code>seq</code> has no gaps and that <code>rev</code> is only a value for matching. Step 3 splits applying a change from ordering, and gives each source its own order.</p>
+        </div>
+      </section>
+
+      <section id="client-log">
+        <p class="meta">STEP 3 IN DETAIL · 26</p>
+        <h2>The stored copy is an event log</h2>
+        <p class="sublead">The stored copy has the shape that event sourcing describes: a log of changes for each session that only grows, and readers that build their state from it. The practices of that field apply to it, with one difference.</p>
+        <div class="callout">
+          <p><b>The difference.</b> In event sourcing the log is the source of truth, and a command is decided by reading it. Here the source of truth is the host's own session store. The daemon writes each change to a local outbox and uploads it, and Felan keeps the uploaded rows. So the stored copy is a published log. The practices for reading a log apply in full. The practices for deciding commands from a log do not, because the host decides every command.</p>
+        </div>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:30%"><col style="width:34%"><col style="width:36%"></colgroup>
+            <thead><tr><th>Practice</th><th>Today</th><th>In step 3</th></tr></thead>
+            <tbody>
+              <tr><th>A log for each stream that only grows, with a position that has no gaps</th><td>Each session has <code>seq</code>, counted from 1. Felan skips a row it already has.</td><td>The stored reader orders by <code>seq</code>.</td></tr>
+              <tr><th>One writer for each stream</th><td>Only a session's host can upload its rows.</td><td>No change.</td></tr>
+              <tr><th>An outbox at the writer, so a change is delivered at least once</th><td>The daemon stores each change in its outbox before it uploads, and deletes it when Felan has acknowledged it (<code>apps/daemon/src/remote/outbox.ts</code>).</td><td>No change.</td></tr>
+              <tr><th>A reader accepts the same event twice without harm</th><td>The web app merges rows by <code>seq</code>.</td><td>The stored reader ignores a row at or before its position.</td></tr>
+              <tr><th>A reader keeps its position and continues from it</th><td>The web app keeps a cursor, and reads forward from it however far behind it is.</td><td>The reader keeps a cursor. When it is far behind, it starts again from the snapshot (C7).</td></tr>
+              <tr><th>Subscribe first, then read, then follow</th><td>The web app joins the channel and then reads.</td><td>The reader joins the channel, opens the session, and then applies what arrived in between.</td></tr>
+              <tr><th>A snapshot is a shortcut and never the truth. It records its position, it has a version, and it can be deleted and built again from the log.</th><td>Felan keeps a few values next to each session, such as the run state.</td><td>Felan builds the snapshot from the rows (C5). It records its position and the version of its rules. A change to the rules builds it again.</td></tr>
+              <tr><th>When an event replaces a whole value, the latest event for each key is enough to restore the state</th><td>Most stored change types replace a whole part of the state: the run, the queue, one tool. Only a completed message adds to a list.</td><td>The snapshot is the latest row for each part of the state (C9). It is made of rows, so it needs no format of its own.</td></tr>
+              <tr><th>A stored event never changes. A reader converts old versions and tolerates what it does not know.</th><td>Every row has a schema version. The web app skips a row it cannot read, and it is deployed together with the platform.</td><td>Released clients read rows too (C8). The shared package converts rows of older versions as it reads them and skips rows of a newer one. No row is rewritten.</td></tr>
+              <tr><th>A notification can be a hint to read, or it can carry the event</th><td>A hint.</td><td>It carries the rows when they are small (C4). The log stays the truth either way.</td></tr>
+              <tr><th>Short-lived signals stay out of the log</th><td>Live text is not stored. The finished message is.</td><td>Text in progress is sent again when a viewer joins (C6). It is still not stored.</td></tr>
+              <tr><th>A command's reply is not the event. The screen shows what was sent until the event arrives.</th><td>The web app shows a sent message at once and replaces it when its row arrives.</td><td>The stored reader keeps the commands that wait for an outcome, for every client.</td></tr>
+              <tr><th>A reader is tested with recorded events and the state they must produce</th><td>The parsers have tests. The repositories share no recorded streams.</td><td>Recorded streams, each with the snapshot it must produce. Both repositories run them (C5).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>What this changed in the design</h3>
+        <ul>
+          <li><b>The snapshot is made of rows.</b> It is the latest row for each part of the state. A client applies it with the code it uses for any row.</li>
+          <li><b>The rules that exist twice are small.</b> Felan has to know which part of the state a change replaces, and when that part is no longer in use. That is a short table. The client's state logic holds the same knowledge.</li>
+          <li><b>Row versions are a contract with every released client.</b> Until now only the web app read rows, and it is deployed with the platform.</li>
+          <li><b>The reader joins before it reads.</b> Nothing is missed between the open request and the first notification.</li>
+          <li><b>Recorded streams check both repositories.</b> A rule in each repository reminds people. A failing test stops them.</li>
+        </ul>
+        <p class="note">Sources: the event sourcing pattern in the Azure Architecture Center, for snapshots, readers that accept repeats and events that never change. The Kafka design document, for keeping the last value of each key. The KurrentDB documentation, for subscriptions that catch up from a stored position. All were read on 23 Dec 2026.</p>
+      </section>
+
+      <section id="client-wires">
+        <p class="meta">STEP 3 IN DETAIL · 27</p>
+        <h2>How a change reaches a client</h2>
+        <p class="sublead">The local socket sends each change with its content. The stored copy sends a notification, and the client then reads the change. Step 3 lets the notification carry the change when it is small.</p>
+        <figure>
+          <svg class="map" viewBox="0 0 1160 428" role="img" aria-labelledby="c1-title c1-desc">
+            <title id="c1-title">How a change reaches a client on each wire</title>
+            <desc id="c1-desc">Three rows. On the local socket the daemon sends the snapshot once and then every change with its content, in one hop. On the stored copy today the daemon uploads a batch to Felan, Felan sends a notification that holds only a sequence number, and the web app then reads the rows. Live text goes from the daemon to the client directly and is not stored. In the proposal Felan builds a snapshot from the rows, the notification carries the rows, the client reads only to open a session or after a gap, and the host sends the text in progress again when a viewer joins.</desc>
+
+            <text class="label start" x="40" y="24">LOCAL SOCKET · SAME MACHINE</text>
+            <rect class="node" x="40" y="36" width="200" height="60" rx="10"/>
+            <text x="140" y="62">Session daemon</text>
+            <text class="sub" x="140" y="81">holds the state</text>
+            <path class="line g" d="M240 66H918" marker-end="url(#ag)"/>
+            <text class="mono tg" x="580" y="56">the snapshot once, then every change with its content</text>
+            <text class="sub" x="580" y="86">one hop · nothing to read afterwards</text>
+            <rect class="node" x="920" y="36" width="200" height="60" rx="10"/>
+            <text x="1020" y="62">TUI or voice</text>
+            <text class="sub" x="1020" y="81">one snapshot</text>
+
+            <text class="label start" x="40" y="146">STORED COPY · TODAY</text>
+            <path class="line m dashed" d="M140 180V162H1020V180" marker-end="url(#am)"/>
+            <text class="sub" x="580" y="155">live text, sent once and not stored</text>
+            <rect class="node" x="40" y="182" width="200" height="76" rx="10"/>
+            <text x="140" y="216">Session daemon</text>
+            <text class="sub" x="140" y="235">connector</text>
+            <path class="line b" d="M240 220H478" marker-end="url(#ab)"/>
+            <text class="mono tb" x="360" y="210">1 · upload a batch</text>
+            <rect class="node" x="480" y="182" width="200" height="76" rx="10"/>
+            <text x="580" y="216">Felan</text>
+            <text class="sub" x="580" y="235">stored rows</text>
+            <path class="line b" d="M680 204H918" marker-end="url(#ab)"/>
+            <text class="mono tb" x="800" y="196">2 · notification, seq only</text>
+            <path class="line b" d="M920 238H682" marker-end="url(#ab)"/>
+            <text class="mono tb" x="800" y="254">3 · read the rows</text>
+            <rect class="node" x="920" y="182" width="200" height="76" rx="10"/>
+            <text x="1020" y="216">Web app</text>
+            <text class="sub" x="1020" y="235">a list of rows</text>
+
+            <text class="label start" x="40" y="296">STORED COPY · PROPOSED</text>
+            <path class="line m dashed" d="M140 330V312H1020V330" marker-end="url(#am)"/>
+            <text class="sub" x="580" y="305">live text, sent again from its start when a viewer joins</text>
+            <rect class="node" x="40" y="332" width="200" height="76" rx="10"/>
+            <text x="140" y="366">Session daemon</text>
+            <text class="sub" x="140" y="385">connector</text>
+            <path class="line b" d="M240 370H478" marker-end="url(#ab)"/>
+            <text class="mono tb" x="360" y="360">1 · upload a batch</text>
+            <rect class="node" x="480" y="332" width="200" height="76" rx="10"/>
+            <text x="580" y="366">Felan</text>
+            <text class="sub" x="580" y="385">stored rows · builds the snapshot</text>
+            <path class="line g" d="M680 354H918" marker-end="url(#ag)"/>
+            <text class="mono tg" x="800" y="346">2 · notification with rows</text>
+            <path class="line b dashed" d="M920 388H682" marker-end="url(#ab)"/>
+            <text class="sub" x="800" y="404">read to open, or after a gap</text>
+            <rect class="accent" x="920" y="332" width="200" height="76" rx="10"/>
+            <text x="1020" y="366">Any client</text>
+            <text class="sub" x="1020" y="385">one snapshot</text>
+          </svg>
+          <div class="legend">
+            <span><i class="lg"></i>The content arrives with the message</span>
+            <span><i class="lb"></i>Through Felan's stored rows</span>
+            <span><i class="ld"></i>Live text, not stored</span>
+          </div>
+          <figcaption>How a change travels. The dashed blue line in the last row is a read that happens only when a session opens, after a gap, or for a batch too large for a notification.</figcaption>
+        </figure>
+
+        <div class="two">
+          <div class="card"><h4>THE LOCAL SOCKET</h4><ul>
+            <li>A Unix socket, or a named pipe on Windows. Each message is one line of JSON (<code>apps/felan/src/client/transport.ts</code>).</li>
+            <li><code>hello</code> agrees on the operations and features of the connection.</li>
+            <li>A request carries an ID, an operation and its parameters. The reply says accepted, rejected or indeterminate. A request that changes something has an ID that makes a retry safe.</li>
+            <li><code>attach</code> returns the session's snapshot with its newest history page and the text being written. The daemon cuts old tool output and old history entries to keep it near 6 MiB (<code>apps/daemon/src/daemon/snapshot-bounds.ts</code>).</li>
+            <li>From then on the daemon sends every change on the same socket, with its content, and every piece of text as it is written. The client reads nothing more.</li>
+            <li>If a revision is missing, the client asks for a new snapshot. After three tries without a stable period it marks the session blocked.</li>
+            <li>Older history comes in pages from <code>session.history</code>.</li>
+          </ul></div>
+          <div class="card"><h4>THE STORED COPY, AS THE WEB APP USES IT</h4><ul>
+            <li>The daemon uploads changes in batches of up to 500 rows or 4 MiB. It sends the next batch as soon as Felan has acknowledged the last one.</li>
+            <li>Felan stores the rows and sends one notification for the batch on the session's private channel. The notification holds only the last sequence number.</li>
+            <li>The web app then reads the rows after its cursor, up to 500 in a request.</li>
+            <li>Live text goes from the daemon to the channel directly, in at most four messages a second for each stream. It is not stored.</li>
+            <li>While the channel is down, the web app polls. It starts at one second and slows to 30.</li>
+            <li>A command is a request to the web app's API. Its outcome arrives as a notification, and the web app then reads the command's row.</li>
+          </ul></div>
+        </div>
+
+        <h3>Why a notification and then a read</h3>
+        <p>Size is not the reason in the normal case. The channel delivers each message at most once. A client that was offline, asleep or late misses messages, so a read by sequence number has to exist. The web app uses that one path for every row. Each batch then costs every viewer one more request, and the request's round trip is added to the delay.</p>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:30%"><col style="width:34%"><col style="width:36%"></colgroup>
+            <thead><tr><th>Limit</th><th>Value</th><th>Source</th></tr></thead>
+            <tbody>
+              <tr><th>One stored change</th><td>1 MiB</td><td><code>PUBLICATION_LIMITS</code> in <code>packages/session-protocol/src/publication.ts</code></td></tr>
+              <tr><th>One upload batch</th><td>500 rows or 4 MiB</td><td>The same</td></tr>
+              <tr><th>One message on the channel</th><td>256 KB on the Free plan, 3,000 KB on Pro and Team</td><td>Supabase Realtime limits, read on 23 Dec 2026</td></tr>
+              <tr><th>A typical change</th><td>About 2 KB in the generated store of the upload benchmark. There is no production figure yet.</td><td><code>docs/research/remote-first-upload.md</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>So most batches fit in a notification, and a few never will.</p>
+
+        <h3>Rows travel with the notification when they are small (C4)</h3>
+        <ul>
+          <li>The notification gains an optional list of rows. Felan fills it when the batch is under a size limit.</li>
+          <li>A client applies the rows if they continue its cursor. Otherwise it reads, as today.</li>
+          <li>The read stays for opening a session, for a gap and for a large batch.</li>
+          <li>Felan sends the rows from the place that sends the notification today. This needs no daemon release and adds no messages.</li>
+          <li>A client from before this change ignores the list and reads. <code>parseRealtimeNotification</code> drops fields it does not know.</li>
+          <li>The cost is storage. Supabase keeps a message sent from the database for 72 hours, so a small row is stored twice for that time. The size limit bounds it.</li>
+        </ul>
+        <p class="note">With C8 a read outside the browser goes straight to Felan's database, as it does in the browser, so it costs one round trip. Rows in the notification remove that round trip from a running session. The read path is built first, because every client needs it. The size limit is chosen after one real session has been measured.</p>
+      </section>
+
+      <section id="client-open">
+        <p class="meta">STEP 3 IN DETAIL · 28</p>
+        <h2>A session opens at its current state</h2>
+        <p class="sublead">A session that has run for hours should open as fast as a new one. Three things make the web app slow to show the current state today. The client library avoids each of them, for every client.</p>
+
+        <h3>Why the web app takes seconds today</h3>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:20%"><col style="width:46%"><col style="width:34%"></colgroup>
+            <thead><tr><th>Cause</th><th>What happens</th><th>In the client library</th></tr></thead>
+            <tbody>
+              <tr><th>It starts from a copy and reads forward</th><td>The web app keeps a copy of a session it has loaded, in memory and, if the team allows it, on the device. It also loads recent sessions ahead of time. When a copy exists, the page opens from the copy and its cursor and does not ask for the newest rows first. It then reads every row since, 500 in a request, oldest first, and rebuilds the screen's data from the whole list after each request. You watch the session replay until it reaches the present.</td><td>Open always asks Felan for the current state. A copy serves older pages only (C7).</td></tr>
+              <tr><th>The current state is spread over old rows</th><td>Without a copy, the page loads the session's row and the newest 50 rows. A value that last changed before those rows comes from a separate column or is missing: the model, the queue, a question asked earlier, a tool that has run for a long time.</td><td>The open reply carries a snapshot of the current state (C5).</td></tr>
+              <tr><th>Text in progress is dropped</th><td>Live text is sent once and not stored. A client that joins while a message is being written missed its start, so it shows nothing of that message until the message is complete.</td><td>When a viewer joins, the host sends the text so far and continues from there (C6).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">These causes come from reading the platform's code on 23 Dec 2026. Nobody has measured them in a browser. The first one matches a session that visibly catches up. The web app already reports when a session screen is ready and whether it started from memory, the device or the network, so the three cases can be compared there.</p>
+
+        <figure>
+          <svg class="map" viewBox="0 0 1160 280" role="img" aria-labelledby="c2-title c2-desc">
+            <title id="c2-title">Opening a session today and in the proposal</title>
+            <desc id="c2-desc">Two rows. Today the web app starts from a copy from the last visit, reads 500 rows, redraws, reads 500 more, and reaches the current state seconds later. In the proposal one request returns the snapshot and the newest page, which is the current state. The text in progress follows when the client joins, then changes arrive as they happen. Older pages load only when the user scrolls back.</desc>
+
+            <text class="label start" x="40" y="24">TODAY · WEB APP, STARTING FROM A COPY IT KEPT</text>
+            <rect class="node" x="40" y="38" width="184" height="60" rx="10"/>
+            <text class="t" x="132" y="64">Copy from last visit</text>
+            <text class="sub" x="132" y="83">can be hours old</text>
+            <path class="line m" d="M224 68H262" marker-end="url(#am)"/>
+            <rect class="node" x="264" y="38" width="184" height="60" rx="10"/>
+            <text class="t" x="356" y="64">Read 500 rows</text>
+            <text class="sub" x="356" y="83">request 1 · redraw</text>
+            <path class="line m" d="M448 68H486" marker-end="url(#am)"/>
+            <rect class="node" x="488" y="38" width="184" height="60" rx="10"/>
+            <text class="t" x="580" y="64">Read 500 rows</text>
+            <text class="sub" x="580" y="83">request 2 · redraw</text>
+            <path class="line m" d="M672 68H710" marker-end="url(#am)"/>
+            <rect class="empty" x="712" y="38" width="184" height="60" rx="10"/>
+            <text class="t" x="804" y="64">And so on</text>
+            <text class="sub" x="804" y="83">until no rows are left</text>
+            <path class="line m" d="M896 68H934" marker-end="url(#am)"/>
+            <rect class="warnbox" x="936" y="38" width="184" height="60" rx="10"/>
+            <text class="t" x="1028" y="64">Current state</text>
+            <text class="sub" x="1028" y="83">seconds later</text>
+
+            <text class="label start" x="40" y="154">PROPOSED · EVERY CLIENT</text>
+            <rect class="empty" x="40" y="168" width="184" height="60" rx="10"/>
+            <text class="t" x="132" y="194">Older pages</text>
+            <text class="sub" x="132" y="213">when you scroll back</text>
+            <path class="line m dashed" d="M264 198H226" marker-end="url(#am)"/>
+            <rect class="accent" x="264" y="168" width="296" height="60" rx="10"/>
+            <text class="t" x="412" y="194">Snapshot and newest page</text>
+            <text class="sub" x="412" y="213">one request · the current state</text>
+            <path class="line g" d="M560 198H598" marker-end="url(#ag)"/>
+            <rect class="node" x="600" y="168" width="256" height="60" rx="10"/>
+            <text class="t" x="728" y="194">Text in progress</text>
+            <text class="sub" x="728" y="213">sent again when you join</text>
+            <path class="line g" d="M856 198H894" marker-end="url(#ag)"/>
+            <rect class="node" x="896" y="168" width="224" height="60" rx="10"/>
+            <text class="t" x="1008" y="194">Changes as they happen</text>
+            <text class="sub" x="1008" y="213">sent with their content</text>
+            <text class="sub tg" x="412" y="256">the same single request, whatever the session's length</text>
+          </svg>
+          <figcaption>Opening a session. Today the time to the current state grows with the number of rows since the copy was made. In the proposal it is one request.</figcaption>
+        </figure>
+
+        <h3>What opening a session does</h3>
+        <ol>
+          <li>The client joins the session's channel and announces that it is watching. It keeps whatever arrives from then on.</li>
+          <li>It sends one request to Felan's database. The reply holds the host's status and what it supports, the snapshot, and the newest page of rows.</li>
+          <li>It shows that. It is the current state.</li>
+          <li>It applies what arrived on the channel since the first step. The host sends the text of the message being written, from its start.</li>
+          <li>It follows changes. Rows arrive with the notification, or the client reads them.</li>
+          <li>When you scroll back, it reads one older page.</li>
+        </ol>
+        <p>The local socket already works this way. <code>attach</code> returns the snapshot, the newest history page and the text so far in one reply, and <code>session.history</code> returns older pages. Step 3 gives the stored copy the same parts.</p>
+
+        <h3>The stored snapshot (C5, C9)</h3>
+        <p>The stored snapshot is a session's current state without its history. It is small, and it is complete whatever the session's length. Felan builds it from the stored rows.</p>
+        <p>It is the latest row for each part of the state that is still in use. Most changes replace a whole part, so the latest row for a part is all a client needs to know about it.</p>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:30%"><col style="width:26%"><col style="width:44%"></colgroup>
+            <thead><tr><th>Part of the state</th><th>Its latest row is kept</th><th>Why the newest page is not enough</th></tr></thead>
+            <tbody>
+              <tr><th>The run</th><td>Always</td><td>A long run started many rows ago.</td></tr>
+              <tr><th>The queue</th><td>Always</td><td>It last changed when a message was queued.</td></tr>
+              <tr><th>The model and the thinking level</th><td>Always</td><td>They are usually set once, at the start.</td></tr>
+              <tr><th>The title, and open or closed</th><td>Always</td><td>The same.</td></tr>
+              <tr><th>Each question</th><td>Until it is answered</td><td>A question can wait for hours while subagents add rows.</td></tr>
+              <tr><th>Each tool</th><td>Until it finishes, or its run ends</td><td>A tool can run for a long time.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Three states cannot be read from the rows, because the log can miss an event. This was found in the daemon's code on 23 Dec 2026, when the rules were written.</p>
+        <ul>
+          <li><b>Subagents.</b> The daemon writes a row for a subagent only when a session is first shared. Every subagent has a session of its own that Felan keeps up to date, so the open reply lists the subagents from there.</li>
+          <li><b>A tool that ran when the daemon crashed.</b> No row says that it ended. The end of its run ends it.</li>
+          <li><b>A question that waited when the daemon crashed.</b> The daemon settles it when it starts and does not tell Felan. This is fixed in the daemon. A stored session keeps showing such a question until its host runs that version.</li>
+        </ul>
+        <p>Felan keeps this set up to date in the transaction that stores an upload (C9). Opening a session then reads the set and the newest page in one request. A client applies all of those rows in order, with the code it uses for any row. An older page that loads later adds messages and finished tools. It never changes the current state.</p>
+        <p>The snapshot records the position it is valid at and the version of its rules. Felan can delete it and build it again from the rows. A session stored before snapshots existed gets one from a build that runs once. Until then, and for a session whose older rows are already in the archive, a client builds what it can from the session's row and the newest rows, as the web app does today, and marks the state as partial.</p>
+
+        <h3>The rules exist twice (C5)</h3>
+        <p>To keep the snapshot, Felan has to know two things about each change type: which part of the state it replaces, and when that part is no longer in use. The table above is all of it. The client's state logic holds the same knowledge in this repository. C5 accepts that. Three things keep the two in step.</p>
+        <ul>
+          <li>The session protocol package publishes the table as data, next to the list of stored change types.</li>
+          <li>Recorded streams, each with the snapshot it must produce, ship with that package. This repository and the platform both run them.</li>
+          <li>The agent instructions of each repository say that a change to this logic has to be checked against the other repository.</li>
+        </ul>
+
+        <h3>A copy never delays the present (C7)</h3>
+        <ul>
+          <li>A client may keep a copy of rows it has read. It uses the copy for older pages only.</li>
+          <li>A client that returns after a disconnect or a sleep and is more than one page behind opens the session again at its current state. It does not replay what it missed.</li>
+          <li>A client keeps one history window in memory, as the TUI does today with 256 entries.</li>
+        </ul>
+      </section>
+
+      <section id="client-layout">
+        <p class="meta">STEP 3 IN DETAIL · 29</p>
+        <h2>The layout of the library</h2>
+        <p class="sublead">One new package holds what every client shares. Each client keeps the part that is its own: how it reaches a daemon, or how it gets a token for Felan's database.</p>
+        <figure>
+          <svg class="map" viewBox="0 0 1160 638" role="img" aria-labelledby="c3-title c3-desc">
+            <title id="c3-title">Layers of the client library</title>
+            <desc id="c3-desc">App code is on top: the TUI, voice, ACP and headless clients on the left and the web app on the right. Below the felan clients is a Sessions layer that offers the same calls for every session and picks the source. Below that is the session state, shared by every client. Two sources update it: the local connection, which talks to the session daemon on this machine, and the stored reader. The stored reader talks to Felan through one database adapter. Each client supplies the token the adapter uses: felan exchanges the client sign-in for one, and the web app uses the browser's sign-in. The session state, the stored reader and the adapter are the new package.</desc>
+
+            <rect class="node" x="40" y="30" width="660" height="56" rx="10"/>
+            <text x="370" y="54">TUI · voice · ACP · headless</text>
+            <text class="sub" x="370" y="73">apps/felan and apps/voice</text>
+            <rect class="node dashed" x="760" y="30" width="360" height="56" rx="10"/>
+            <text x="940" y="54">Web app</text>
+            <text class="sub" x="940" y="73">felan-platform, when it adopts the library</text>
+
+            <path class="line m" d="M370 86V116"/>
+            <path class="line m" d="M940 86V202"/>
+            <rect class="node" x="40" y="116" width="660" height="56" rx="10"/>
+            <text x="370" y="140">Sessions</text>
+            <text class="sub" x="370" y="159">attach · read · request · subscribe · picks the source for each session</text>
+
+            <path class="line m" d="M370 172V202"/>
+            <rect class="accent" x="40" y="202" width="1080" height="56" rx="10"/>
+            <text x="580" y="226">Session state</text>
+            <text class="sub" x="580" y="245">one snapshot for each open session · applies a change · applies live text</text>
+
+            <path class="line m" d="M190 258V288"/>
+            <path class="line m" d="M760 258V288"/>
+            <rect class="node" x="40" y="288" width="300" height="64" rx="10"/>
+            <text x="190" y="316">Local connection</text>
+            <text class="sub" x="190" y="335">today's SessionClient · orders by rev</text>
+            <rect class="accent" x="400" y="288" width="720" height="64" rx="10"/>
+            <text x="760" y="316">Stored reader</text>
+            <text class="sub" x="760" y="335">opens at the current state · orders by seq · gaps · live text · commands</text>
+
+            <path class="line m" d="M760 352V382"/>
+            <rect class="accent" x="400" y="382" width="720" height="56" rx="10"/>
+            <text x="760" y="406">Database adapter</text>
+            <text class="sub" x="760" y="425">one request to open · rows · channels · commands to the web app's API</text>
+
+            <path class="line m" d="M550 438V468"/>
+            <path class="line m" d="M940 438V468"/>
+            <rect class="node" x="400" y="468" width="300" height="56" rx="10"/>
+            <text x="550" y="492">Token from the client sign-in</text>
+            <text class="sub" x="550" y="511">apps/felan</text>
+            <rect class="node dashed" x="760" y="468" width="360" height="56" rx="10"/>
+            <text x="940" y="492">Token from the browser's sign-in</text>
+            <text class="sub" x="940" y="511">felan-platform</text>
+
+            <path class="line g" d="M190 352V552" marker-end="url(#ag)"/>
+            <text class="mono tg start" x="204" y="456">local socket</text>
+            <path class="line b" d="M550 524V552" marker-end="url(#ab)"/>
+            <path class="line b" d="M940 524V552" marker-end="url(#ab)"/>
+            <rect class="blk" x="40" y="554" width="300" height="56" rx="10"/>
+            <text x="190" y="578">Session daemon</text>
+            <text class="sub" x="190" y="597">on this machine</text>
+            <rect class="blk" x="400" y="554" width="720" height="56" rx="10"/>
+            <text x="760" y="578">Felan</text>
+            <text class="sub" x="760" y="597">database: rows, snapshot, channels · web app API: commands</text>
+          </svg>
+          <div class="legend">
+            <span><i class="lg"></i>Local connection</span>
+            <span><i class="lb"></i>Through Felan</span>
+          </div>
+          <figcaption>The layout. The green boxes are the new package. The dashed boxes are in the platform repository. The other parts of the library stay in <code>apps/felan</code>. Every client reads Felan's database directly (C8). Clients differ only in how they get a token.</figcaption>
+        </figure>
+
+        <h3>What goes where</h3>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:24%"><col style="width:34%"><col style="width:42%"></colgroup>
+            <thead><tr><th>Piece</th><th>Where</th><th>Comes from</th></tr></thead>
+            <tbody>
+              <tr><th>Session state</th><td>The new package, for Node and browsers</td><td><code>apps/felan/src/client/reducer.ts</code>, the part that applies a change or a piece of text to a snapshot</td></tr>
+              <tr><th>Order for the local socket</th><td><code>apps/felan/src/client</code></td><td>The rest of <code>reducer.ts</code>: the <code>rev</code> rule and asking for a new snapshot</td></tr>
+              <tr><th>Stored reader</th><td>The new package</td><td>New code that follows the web app's rules and opens at the current state</td></tr>
+              <tr><th>The port to Felan</th><td>The new package, as an interface</td><td>New. It names the few things the reader needs from Felan, so that a test can supply a fake.</td></tr>
+              <tr><th>Database adapter</th><td>The new package. It is handed a database client and does not depend on one.</td><td>New. It calls Felan's database functions, joins the channels and sends commands to the web app's API.</td></tr>
+              <tr><th>Token for the database</th><td><code>apps/felan/src/client</code> for the TUI and voice. felan-platform for the web app.</td><td>New in felan: the exchange of the sign-in that <code>account/</code> stores. The web app already has the browser's sign-in.</td></tr>
+              <tr><th>Local connection</th><td><code>apps/felan/src/client/client.ts</code></td><td>Today's <code>SessionClient</code>. It still starts the daemon and owns the socket.</td></tr>
+              <tr><th>Sessions</th><td><code>apps/felan/src/client</code></td><td>New and small. It routes each call by session.</td></tr>
+              <tr><th>Request and reply schemas</th><td><code>packages/session-protocol/src/client-api.ts</code></td><td>New schemas next to sign-in and the session list</td></tr>
+              <tr><th>Snapshot rules</th><td><code>packages/session-protocol</code>, as data, and the platform's database</td><td>New. Which part of the state each change replaces, with recorded streams that both repositories run.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>The port keeps the stored reader testable without a database. One adapter serves the browser and the terminal, because both read Felan's database directly (C8).</p>
+<pre><code><span class="c">// What the stored reader needs from Felan. One adapter supplies it, and a test supplies a fake.</span>
+<span class="k">interface</span> StoredWire {
+  open(session)                      <span class="c">// host status, snapshot rows, newest page</span>
+  rowsAfter(session, seq, limit)     <span class="c">// a gap, or a batch too large for a notification</span>
+  rowsBefore(session, seq, limit)    <span class="c">// one older page</span>
+  subscribe(session, handlers)       <span class="c">// rows, text, command outcomes, channel status</span>
+  send(command)                      <span class="c">// one of the ten commands</span>
+  outcomes(session, ids)             <span class="c">// what became of commands that were sent</span>
+}</code></pre>
+
+        <h3>The same calls for app code (C3)</h3>
+        <p>App code makes four calls for a session today: attach, read the attachment, send a request and subscribe to changes. Voice already declares those as an interface (<code>VoiceSessionClient</code> in <code>apps/voice/src/sessions/client.ts</code>). Step 3 makes that the interface of both sources.</p>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:30%"><col style="width:26%"><col style="width:44%"></colgroup>
+            <thead><tr><th>App code asks to</th><th>Session on this machine</th><th>Session on another host</th></tr></thead>
+            <tbody>
+              <tr><th>Attach</th><td><code>attach</code> on the socket</td><td>One open request to Felan's database</td></tr>
+              <tr><th>Read the state</th><td>The snapshot</td><td>The same shape. The parts only a local daemon has are empty and marked: the catalog, the policy, the branch and the absolute folder.</td></tr>
+              <tr><th>Prompt, steer, follow up, cancel, answer, set the model, set thinking, invoke a command, compact</th><td>A request on the socket</td><td>A command through the web app's API. The reply is the command's outcome, which already has the shape of a session protocol reply. A command that expired comes back as rejected.</td></tr>
+              <tr><th>Create a session</th><td>A request on the socket</td><td>A command to the host you chose</td></tr>
+              <tr><th>Read older history</th><td><code>session.history</code></td><td>One older page of rows</td></tr>
+              <tr><th>List sessions</th><td><code>sessions.list</code></td><td>The account's session list from step 2</td></tr>
+              <tr><th>Anything else, such as rename, fork, clone or delete</th><td>A request on the socket</td><td>Rejected with <code>unsupported_operation</code>. The TUI turns the action off and says that it works only at the session's own machine.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Today the operations a client may use are one list for the connection, from <code>hello</code>. They become a list for each session. For a session on another host the list comes from what the host supports and from whether it is online.</p>
+      </section>
+
+      <section id="client-contract">
+        <p class="meta">STEP 3 IN DETAIL · 30</p>
+        <h2>What Felan adds for clients outside the browser</h2>
+        <p class="sublead">The web app reads stored rows straight from Felan's database with the browser's sign-in. Clients outside the browser read the same way (C8). They lack two things: a token that the database accepts, and a contract that does not break when a table changes.</p>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:26%"><col style="width:74%"></colgroup>
+            <thead><tr><th>A client needs to</th><th>What Felan adds</th></tr></thead>
+            <tbody>
+              <tr><th>Hold a token the database accepts</th><td>An exchange of the client sign-in for a short-lived database token. The token can read the sessions this user may read and join their channels. It can do nothing else. The daemon's host token is issued in the same way.</td></tr>
+              <tr><th>Open a session</th><td>One database function. It returns the session's row, the host's status and what it supports, the snapshot and the newest page.</td></tr>
+              <tr><th>Read rows after a position</th><td>One database function, for a gap or for a batch too large for a notification.</td></tr>
+              <tr><th>Read rows before a position</th><td>One database function, for older pages. Rows that Felan has moved to its archive come from the web app's API, as they do in the web app today.</td></tr>
+              <tr><th>Send a command</th><td>A request to the web app's API, as from the browser, with the same checks and audit log. The platform's command code already takes the user as an argument, so the new request only has to name the user from the client sign-in.</td></tr>
+              <tr><th>Learn a command's outcome</th><td>A read from the database after the outcome notification.</td></tr>
+              <tr><th>Receive notifications</th><td>The database token joins the session's channel.</td></tr>
+              <tr><th>Say that it is watching</th><td>The right to announce presence on a session's channel. The web app has it today. The host then sends live text only while someone watches, and sends the text in progress to a viewer who joins (C6).</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Why database functions and not tables</h3>
+        <p>The browser reads tables today. It can, because the web app is deployed together with the tables. A released client is not. If it read tables, no column could change while an older client is in use. A database function returns the same shape whatever the tables look like. It is as fast, because it is one request to the database either way. The daemon's uploads already go through database functions.</p>
+        <p>The request and reply schemas go in <code>packages/session-protocol/src/client-api.ts</code>, next to sign-in and the session list. Felan publishes them first and the platform builds against them, as in step 2. A workstation's daemon already reaches the same database address with its host token, so C8 asks a network for no new address.</p>
+
+        <h3>When one side is older</h3>
+        <div class="tablewrap">
+          <table>
+            <colgroup><col style="width:38%"><col style="width:62%"></colgroup>
+            <thead><tr><th>Case</th><th>What the client does</th></tr></thead>
+            <tbody>
+              <tr><th>The platform has none of this</th><td>It lists sessions as it does after step 2, and says that this Felan install cannot open sessions on other hosts yet.</td></tr>
+              <tr><th>The platform can open sessions and does not accept commands</th><td>It opens the session for reading only.</td></tr>
+              <tr><th>A session has no snapshot yet</th><td>It builds the state from the session's row and the newest rows, and marks it as partial.</td></tr>
+              <tr><th>The host's daemon does not send text again</th><td>It shows text from the next message on.</td></tr>
+              <tr><th>The notification has no rows</th><td>It reads them.</td></tr>
+              <tr><th>The client is older than the notification</th><td>It ignores the rows in the notification and reads.</td></tr>
+              <tr><th>A row has a newer schema version than the client knows</th><td>It skips the row and says that the session has content that needs a newer Felan.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="client-plan">
+        <p class="meta">STEP 3 IN DETAIL · 31</p>
+        <h2>Seven parts, each one releasable</h2>
+        <ol class="milestones">
+          <li>
+            <b>L1 · Split the state logic</b>
+            <p>Split <code>reducer.ts</code> into applying a change and ordering. Turn the session part of <code>SessionClient</code> into an interface. Nothing changes for a user, and the existing client tests keep passing. This part needs no decision and no platform work.</p>
+            <p class="rel">Releases: felan.</p>
+          </li>
+          <li>
+            <b>L2 · Contracts and records</b>
+            <p>Schemas for the open reply, the row pages, a client's command and its outcome, the exchange for a database token and the optional rows in a notification. The table that says which part of the state each change replaces. Recorded streams, each with the snapshot it must produce, that both repositories run. One decision record for the library, the open rule and the snapshot rules.</p>
+            <p class="rel">Releases: session-protocol with compatible additions, and the packages that pin it.</p>
+          </li>
+          <li>
+            <b>L3 · The new package</b>
+            <p>Create the package with the session state, the stored reader and the database adapter. Test the reader against a fake port: it joins before it reads, opens at the current state, follows rows, reads after a gap, opens again after a long gap, shows live text, sends commands, loads older pages, converts rows of an older version and skips rows of a newer one. Its agent instructions name the platform's snapshot rules.</p>
+            <p class="rel">Releases: the new package (npm bootstrap per docs/releasing.md), felan.</p>
+          </li>
+          <li>
+            <b>L4 · The platform half</b>
+            <p>The exchange for a database token and the rights behind it. The database functions under <a href="#client-contract">What Felan adds</a>. The snapshot, kept up to date as rows are stored, and a build that runs once for sessions stored earlier. Commands and presence for signed-in clients. The rows in a notification. Its agent instructions name this repository's state logic. Built on a branch against packed felan packages before felan releases, as the plan recommends for steps 2 and 3.</p>
+            <p class="rel">In felan-platform. No felan release.</p>
+          </li>
+          <li>
+            <b>L5 · Token, Sessions and the TUI</b>
+            <p>The exchange of the sign-in for a database token, and the layer that routes each call by session. The TUI opens a session on another host, marks content that was cut and turns off the actions that work only at the session's own machine. Voice gets the same sessions through the client that felan hands it.</p>
+            <p class="rel">Releases: felan, voice-app. User docs updated.</p>
+          </li>
+          <li>
+            <b>L6 · The host side</b>
+            <p>The daemon watches presence on a session's channel, sends live text only while someone is watching, and sends the text in progress to a viewer who joins. It can be built alongside L3 to L5, once L2 has fixed the contract.</p>
+            <p class="rel">Releases: daemon, felan. Cloud agents get it when the platform raises its daemon version.</p>
+          </li>
+          <li>
+            <b>L7 · The web app adopts the library</b>
+            <p>Optional, and after the rest. The web app's reader becomes the stored reader, with the browser's sign-in as its token.</p>
+            <p class="rel">In felan-platform.</p>
+          </li>
+        </ol>
+        <div class="callout">
+          <p><b>The web app does not have to wait for L7.</b> The first cause of its slow open needs no library and no felan release. The page can always ask for the newest rows first and keep its copy for older pages. Once L4 has built the snapshot, the page can read that too. Both are changes in the platform repository only.</p>
+        </div>
+        <p class="note">Each part runs <code>build</code>, <code>type-check</code> and <code>test</code> for the changed workspaces, then <code>scripts/test-isolated.sh pnpm verify</code>.</p>
+      </section>
+
+      <section id="client-decisions">
+        <p class="meta">STEP 3 IN DETAIL · 32</p>
+        <h2>Choices for step 3</h2>
+        <p class="sublead">All nine were accepted on 23 Dec 2026. C5 and C8 were decided against the first recommendation, and each one says what that was.</p>
+        <ol class="decisions">
+          <li>
+            <h3><span>C1</span>Which state do the clients share?</h3>
+            <p><span class="rec">ACCEPTED</span>The TUI's snapshot, and the code that applies a change to it. The web app adopts it after step 3.</p>
+            <p class="alt">Not chosen: the web app's list of rows. Every TUI screen and voice tool would have to change, and rebuilding from the whole list costs more as a session grows.</p>
+          </li>
+          <li>
+            <h3><span>C2</span>Where does the shared code live?</h3>
+            <p><span class="rec">ACCEPTED</span>One new package for Node and browsers, with the session state and the stored reader. The local connection stays in <code>apps/felan</code>. The working name is <code>@felan-ai/session-client</code>.</p>
+            <p class="alt">Not chosen: put it in <code>@felan-ai/session-protocol</code>. That package holds data and validation only, and its rules exclude reducers.</p>
+            <p class="alt">Not chosen: move all of <code>SessionClient</code> into the package. Only a client that must reach a local daemon without felan installed would need that.</p>
+          </li>
+          <li>
+            <h3><span>C3</span>What does app code call?</h3>
+            <p><span class="rec">ACCEPTED</span>The calls it makes today, behind an interface, with a layer that picks the source for each session.</p>
+            <p class="alt">Not chosen: a new API built around a session handle. Every call site in the TUI and in voice would change.</p>
+          </li>
+          <li>
+            <h3><span>C4</span>Does a notification carry the rows?</h3>
+            <p><span class="rec">ACCEPTED</span>The contract reserves an optional list of rows now. The read path is built first, because opening a session and recovering from a gap need it. The size limit is chosen after one real session has been measured.</p>
+            <p class="alt">Not chosen: always read after a notification, as the web app does today. Each batch costs every viewer a request.</p>
+          </li>
+          <li>
+            <h3><span>C5</span>Where does the stored snapshot come from?</h3>
+            <p><span class="rec">ACCEPTED</span>Felan builds it from the stored rows. The logic that knows which part of the state a change replaces then exists twice, in the client's state logic and on the platform. That is accepted. Each repository gets a rule that a change to this logic has to be checked against the other repository.</p>
+            <p class="alt">Not chosen: the host writes the snapshot and Felan stores it without interpreting it. One implementation would do. No session would have a snapshot until its host runs a new daemon, and a cloud agent's daemon is pinned.</p>
+            <p class="alt">Not chosen: no snapshot. A client builds the state from the session's row and the newest rows, as the web app does today.</p>
+            <p class="chk"><b>Accepted on 23 Dec 2026.</b> The earlier recommendation was that the host writes it. Building it on the platform works for every host and every daemon version from the day the platform deploys it. The price is the second copy of the rules. C9 keeps that copy small, and recorded streams check it in both repositories.</p>
+          </li>
+          <li>
+            <h3><span>C6</span>How does text in progress reach a client that just joined?</h3>
+            <p><span class="rec">ACCEPTED</span>The client announces that it is watching, and the host sends the current text again from its start. The host sends live text only while someone is watching.</p>
+            <p class="alt">Not chosen: Felan stores the text so far. It would then write it about once a second for every running session, watched or not.</p>
+            <p class="alt">Not chosen: leave it. A client shows text from the next message on.</p>
+            <p class="chk"><b>Half of this exists.</b> The platform accepted it as an optional change to the connector contract, with limits of 32 KiB a message, four messages a second for a stream and 64 KiB a second for a session. The web app announces presence while its page is visible. The daemon has no code for presence, so today it sends live text for every shared session and never sends it again. A signed-in client outside the browser also needs the right to announce presence.</p>
+          </li>
+          <li>
+            <h3><span>C7</span>What does a client do when it is far behind?</h3>
+            <p><span class="rec">ACCEPTED</span>When it is more than one page behind, it opens the session again at its current state. A copy it kept serves older pages only.</p>
+            <p class="alt">Not chosen: read forward from where it stopped, as the web app does today. The wait then grows with the time away.</p>
+          </li>
+          <li>
+            <h3><span>C8</span>How does a client outside the browser reach the stored copy?</h3>
+            <p><span class="rec">ACCEPTED</span>Directly in Felan's database, as the browser does, with a short-lived database token that the client gets in exchange for its sign-in. Commands go through the web app's API, as they do from the browser.</p>
+            <p class="alt">Not chosen: requests to the web app's API for opening a session and reading its rows. Every read would pass through one more service and be slower.</p>
+            <p class="chk"><b>Accepted on 23 Dec 2026. It needs two things from the platform.</b> The earlier recommendation was the web app's API. The first is a database token for a client that is not a browser. D11 gave the sign-in the right to read your sessions, receive their notifications and send them commands, and the token must not reach further into the database than that. The second is a contract that survives a change to a table, which is why the reads are database functions. Both belong in the platform's decision record and its security review.</p>
+          </li>
+          <li>
+            <h3><span>C9</span>How does Felan build the snapshot?</h3>
+            <p><span class="rec">ACCEPTED</span>In the database, in the transaction that stores an upload. Felan keeps the latest row for each part of the state that is still in use. Opening a session returns those rows with the newest page, in one request.</p>
+            <p class="alt">Not chosen: build it when a client opens the session, in the web app's code, from the rows since the last snapshot. The first open of a long session then reads every row, and every open passes through the web app's API, which C8 avoids.</p>
+            <p class="alt">Not chosen: a job that builds snapshots on a schedule. A snapshot then lags by the schedule, and a client applies more rows on top of it.</p>
+            <p class="chk"><b>Why the latest row is enough.</b> Seven of the ten stored change types set or end one part of the state. A completed message adds to the history, and messages come from the newest page. One marks a piece of live text that will arrive only as a finished message. The tenth reports a subagent, and subagents come from their own sessions. The rules that Felan needs are the table under <a href="#client-open">The stored snapshot</a>. The platform already keeps a few of these values next to each session in the same transaction.</p>
+          </li>
+        </ol>
+        <p class="note">Out of scope: more change types in the stored copy, higher content limits, fetching full tool output on request and a copy on disk for the TUI. The first three are under <a href="#steps">Later, if needed</a>.</p>
+      </section>
+
+      <section id="client-risks">
+        <p class="meta">STEP 3 IN DETAIL · 33</p>
+        <h2>Risks of step 3</h2>
+        <div class="two">
+          <div class="card"><b>The snapshot rules exist twice</b><p>C5 puts them in the client's state logic and in the platform's database. A change in one repository can miss the other. The rule in each repository's agent instructions is a reminder. The recorded streams are the check: both repositories run them, and a difference fails a test.</p></div>
+          <div class="card"><b>A database token outside the browser</b><p>C8 puts a token that the database accepts on every signed-in device. It must read this user's sessions and nothing more. The platform's security review has to cover how the database enforces that, and what a stolen token can do in its short life.</p></div>
+          <div class="card"><b>Rows written by another version</b><p>Clients are released on their own and read rows directly. A client has to convert rows of every version that is still stored, and skip rows of a newer one. Run each client release against recorded rows of every supported version.</p></div>
+          <div class="card"><b>Three versions meet</b><p>The client, the platform and the host's daemon can each be older than the other two. <a href="#client-contract">When one side is older</a> lists what the client does. Each row there needs a test.</p></div>
+          <div class="card"><b>A snapshot that is wrong stays wrong</b><p>A client trusts the snapshot when it opens a session. A mistake in the rules shows a tool as running or a question as waiting after it ended. The snapshot records the version of its rules, so a fix builds every snapshot again from the rows.</p></div>
+          <div class="card"><b>Small rows are stored twice</b><p>With C4, a row sent in a notification is kept by the notification service for 72 hours as well as in the stored copy. Measure the volume before choosing the size limit.</p></div>
+          <div class="card"><b>Limits of the notification service</b><p>A client holds one connection and joins one channel for each open session, with at most 100 channels on a connection. C6 lowers the number of messages, because hosts stop sending text that nobody watches. The platform's plan still has to be checked.</p></div>
+          <div class="card"><b>The Mac app needs the same reader in Swift</b><p>D12 keeps a second implementation. The recorded streams from L2 have to cover the open reply, the snapshot and the row pages, so that both readers run against them.</p></div>
+          <div class="card"><b>Two readers until the web app adopts the library</b><p>Until L7 the web app keeps its own reader, and a rule can change in one and not in the other. The stored reader's tests state the rules. The web app's slow open can be fixed before L7.</p></div>
+        </div>
+      </section>
+
       <section id="sources">
-        <p class="meta">24</p>
+        <p class="meta">34</p>
         <h2>Sources</h2>
         <h3>The target and the plan</h3>
         <ul class="refs">
@@ -1818,13 +2444,31 @@
         
           <li><a href="felan-voice-v2.html">Felan Voice v2</a>: the design the voice app builds on</li>
         </ul>
+        <h3>Step 3</h3>
+        <ul class="refs">
+          <li><code>apps/felan/src/client/client.ts</code>: hello, requests, attach, recovery and reconnect</li>
+          <li><code>apps/felan/src/client/reducer.ts</code>: applying a change, the <code>rev</code> rule, buffering and the recovery limit</li>
+          <li><code>apps/felan/src/client/transport.ts</code>, <code>history-join.ts</code>, <code>account/</code></li>
+          <li><code>apps/daemon/src/daemon/fanout.ts</code>, <code>snapshot-bounds.ts</code>: what attach sends and how it is cut</li>
+          <li><code>packages/session-protocol/src/events.ts</code>: <code>classifyRevision</code>, <code>classifyTextDelta</code>, <code>trimSnapshotLists</code></li>
+          <li><code>packages/session-protocol/src/publication.ts</code>, <code>client-api.ts</code>, <code>framing.ts</code></li>
+          <li><code>apps/daemon/src/remote/connector.ts</code> (first upload), <code>realtime.ts</code>, <code>batch.ts</code>, <code>outbox.ts</code></li>
+          <li><code>docs/shared-session-daemon/remote-connector.md</code>: <code>seq</code> and <code>rev</code>, upload timing, live text</li>
+          <li><code>apps/voice/src/sessions/client.ts</code>: <code>VoiceSessionClient</code></li>
+          <li><code>docs/research/remote-first-upload.md</code>: bytes and events of the generated store</li>
+          <li>The Felan platform repository, read on 23 Dec 2026: the web app's session screen and its reader, its copy of sessions in memory and on the device, the upload function, the API for signed-in clients, and change request 23 in its shared daemon design. This page leaves out its file paths because that repository is private.</li>
+          <li><a href="https://supabase.com/docs/guides/realtime/limits">Supabase Realtime limits</a> and <a href="https://supabase.com/docs/guides/realtime/broadcast">Broadcast guide</a>, read on 23 Dec 2026</li>
+          <li><a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/event-sourcing">Event Sourcing pattern</a>, Azure Architecture Center, read on 23 Dec 2026: snapshots, readers that accept repeats, events that never change</li>
+          <li><a href="https://kafka.apache.org/25/design/design/#log-compaction">Log compaction</a>, Apache Kafka design document, read on 23 Dec 2026: the last value of each key restores the state</li>
+          <li><a href="https://docs.kurrent.io/clients/node/v1.3/subscriptions">Catch-up subscriptions</a>, KurrentDB documentation, read on 23 Dec 2026: a reader stores its position and continues from it</li>
+        </ul>
       </section>
 
     </main>
   </div>
 
   <footer>
-    <div class="wrap meta">Felan AI · System map and build plan · Draft 19</div>
+    <div class="wrap meta">Felan AI · System map and build plan · Draft 20</div>
   </footer>
 
   <script>
