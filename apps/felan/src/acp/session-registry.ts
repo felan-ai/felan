@@ -11,6 +11,7 @@ import { AcpPromptRun } from './prompt-run.js';
 import { AcpProtocolInteractions } from './protocol-interactions.js';
 import { AcpProtocolUpdates } from './protocol-updates.js';
 import { cloneAcpSession, deleteAcpSession, listAcpSessions, readAcpAuthStatus, setAcpSessionTitle } from './session-catalog.js';
+import { isSessionCwd } from './session-cwd.js';
 import { AcpToolCallIdRegistry, sanitizeAcpErrorMessage } from './session-updates.js';
 import { AcpSubagentSessions } from './subagent-sessions.js';
 
@@ -146,7 +147,7 @@ export class AcpSessionRegistry {
       for (const other of this.#sessions.values()) await other.subagents.leaveLegacy(sessionId);
       const { snapshot } = accepted(await daemon.attach(sessionId, this.#policy()));
       this.#assertOpen();
-      if (!pathsEqual(snapshot.cwd, cwd)) throw RequestError.invalidParams({ sessionId, cwd }, 'Session cwd does not match the persisted session');
+      if (!await isSessionCwd(snapshot.cwd, cwd)) throw RequestError.invalidParams({ sessionId, cwd }, 'Session cwd does not match the persisted session');
       const outbox = new AcpOutbox(client, () => !lifetime.signal.aborted && !this.#disposed);
       const updates: AcpProtocolUpdates = new AcpProtocolUpdates(sessionId, cwd, outbox, new AcpToolCallIdRegistry(), this.#support, undefined,
         { linkAgent: (executionId, toolCallId, content) => subagents.linkAgent(sessionId, executionId, toolCallId, content) });
@@ -209,12 +210,13 @@ export class AcpSessionRegistry {
       const active = this.#require(params.sessionId);
       if (active.activePrompt) throw RequestError.invalidRequest({ sessionId: params.sessionId }, 'Only one prompt may run per session');
       const daemon = this.#client!;
-      const run = new AcpPromptRun(daemon, params.sessionId, active.lifetime.signal);
+      const run = new AcpPromptRun(daemon, params.sessionId, active.lifetime.signal, signal => active.interactions.subagentsAnswered(signal));
       active.activePrompt = run;
       try {
         await active.started;
         active.lifetime.signal.throwIfAborted();
         const snapshot = await waitForDaemonAttachment(daemon, params.sessionId, active.lifetime.signal);
+        active.interactions.retryFailed();
         return await run.run(params.prompt, snapshot, active.updates);
       } finally { delete active.activePrompt; }
     });
@@ -315,10 +317,6 @@ function validateSessionRequest(params: Pick<NewSessionRequest, 'cwd' | 'additio
   if (params.additionalDirectories?.length) throw RequestError.invalidParams(undefined, 'Additional directories are not supported');
   if (params.systemPrompt != null) throw RequestError.invalidParams(undefined, 'System prompts are not supported');
   return resolve(params.cwd);
-}
-
-function pathsEqual(left: string, right: string): boolean {
-  return process.platform === 'win32' ? resolve(left).toLowerCase() === resolve(right).toLowerCase() : resolve(left) === resolve(right);
 }
 
 function toAcpDaemonError(error: unknown): RequestError {

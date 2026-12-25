@@ -1,4 +1,6 @@
 import { client, methods } from '@agentclientprotocol/sdk/unstable';
+import { symlink } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AcpSessionRegistry } from '../src/acp/session-registry.js';
 import { createFelanAcpService } from '../src/acp/server.js';
@@ -173,6 +175,60 @@ describe('daemon ACP sessions', () => {
     stream.resolve();
     await vi.waitFor(() => expect([child, grandchild].map(session => f.clients[0]!.getAttachment(session))).toEqual([undefined, undefined]));
     expect(f.store.session(root).policy.effective).toBe('acp-strict');
+  });
+
+  it('shows the command a subagent wants to run and keeps the prompt open until it is answered', async () => {
+    const stream = gate(); let streams = 0;
+    const f = await fixture({ onStream: () => ++streams === 1 ? stream.promise : Promise.resolve() }); cleanups.push(async () => stream.resolve());
+    const root = f.root.sessionId;
+    await f.sessions.loadSession({ ...request(f.cwd), sessionId: root }, f.editor);
+    const spawned = await f.registry.executionHost(root).spawnSession({ prompt: 'work', description: 'work', notifyOnCompletion: false });
+    if (!spawned.ok) throw new Error(spawned.error.message);
+    const child = spawned.value.sessionId!;
+    await vi.waitFor(() => expect(f.clients[0]!.getAttachment(child)?.state.status).toBe('live'));
+    const ask = (id: string) => f.broker.request({ kind: 'tool_approval', toolCallId: id, toolName: 'bash', summary: 'bash\n{"command":"echo hi"}',
+      options: [{ id: 'allow-once', title: 'Allow once' }, { id: 'reject-once', title: 'Reject' }] }, { kind: 'session', session: child, root });
+    const allow = { outcome: { outcome: 'selected', optionId: 'allow-once' } };
+    const allowed = { state: 'answered', answer: { kind: 'tool_approval', optionId: 'allow-once' } };
+    const permission = vi.mocked(f.editor.request);
+
+    const answer = Promise.withResolvers<typeof allow>();
+    permission.mockImplementationOnce(() => answer.promise as never);
+    const first = ask('first');
+    await vi.waitFor(() => expect(permission).toHaveBeenCalledTimes(1));
+    expect(permission.mock.calls[0]![1]).toMatchObject({ toolCall: { title: 'Subagent: Run echo hi', kind: 'execute', rawInput: { command: 'echo hi' } } });
+    let returned = false;
+    const prompt = f.sessions.prompt({ sessionId: root, prompt: [{ type: 'text', text: 'hello' }] }, f.editor).finally(() => { returned = true; });
+    await vi.waitFor(() => expect(f.store.session(root).run.state).toBe('idle'));
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(returned).toBe(false);
+    answer.resolve(allow);
+    await expect(first).resolves.toEqual(allowed);
+    await expect(prompt).resolves.toEqual({ stopReason: 'end_turn' });
+
+    permission.mockImplementationOnce(() => Promise.reject(new Error('No active turn')) as never);
+    const second = ask('second');
+    await vi.waitFor(() => expect(permission).toHaveBeenCalledTimes(2));
+    permission.mockImplementationOnce(() => Promise.resolve(allow) as never);
+    await f.sessions.prompt({ sessionId: root, prompt: [{ type: 'text', text: 'again' }] }, f.editor);
+    await expect(second).resolves.toEqual(allowed);
+
+    permission.mockImplementationOnce(() => new Promise(() => {}) as never);
+    void ask('third').catch(() => {});
+    await vi.waitFor(() => expect(permission).toHaveBeenCalledTimes(4));
+    const held = f.sessions.prompt({ sessionId: root, prompt: [{ type: 'text', text: 'stop' }] }, f.editor);
+    await vi.waitFor(() => expect(f.store.session(root).run.state).toBe('idle'));
+    await f.sessions.cancel(root);
+    await expect(held).resolves.toEqual({ stopReason: 'cancelled' });
+  });
+
+  it('opens and loads sessions through a symlinked folder', async () => {
+    const f = await fixture(); const link = join(f.directory, 'link');
+    await symlink(f.cwd, link, 'junction');
+    const { sessionId } = await f.sessions.newSession(request(link), f.editor);
+    await f.sessions.closeSession({ sessionId });
+    await f.sessions.loadSession({ ...request(link), sessionId }, f.editor);
+    expect(f.store.session(sessionId).cwd).toBe(f.cwd);
   });
 
   it('preserves pending approvals across EOF and lets a TUI resolve them', async () => {

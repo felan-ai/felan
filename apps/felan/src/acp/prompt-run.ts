@@ -11,8 +11,15 @@ import { sanitizeAcpErrorMessage } from './session-updates.js';
 export class AcpPromptRun {
   #runId: string | undefined;
   #cancelled = false;
+  #runFinished = false;
+  readonly #stopWaiting = new AbortController();
 
-  constructor(private readonly daemon: SessionClient, private readonly sessionId: string, private readonly signal: AbortSignal) {}
+  constructor(
+    private readonly daemon: SessionClient,
+    private readonly sessionId: string,
+    private readonly signal: AbortSignal,
+    private readonly subagentsAnswered: (signal: AbortSignal) => Promise<void>,
+  ) {}
 
   async run(content: PromptRequest['prompt'], snapshot: SessionSnapshot, updates: AcpProtocolUpdates): Promise<PromptResponse> {
     const prompt = await prepareAcpPrompt(content);
@@ -41,12 +48,16 @@ export class AcpPromptRun {
         content: { type: 'text', text: `/${name} has no output to show in this client.` } });
     }
     await updates.flush();
+    this.#runFinished = true;
+    // Some clients drop open permission requests without answering once the prompt returns.
+    await this.subagentsAnswered(AbortSignal.any([this.signal, this.#stopWaiting.signal]));
     return this.#cancelled ? { stopReason: 'cancelled' } : response;
   }
 
   async cancel(runId = this.#runId): Promise<void> {
     this.#cancelled = true;
-    if (runId) accepted(await this.daemon.request('cancel', { runId }, { session: this.sessionId }));
+    this.#stopWaiting.abort();
+    if (runId && !this.#runFinished) accepted(await this.daemon.request('cancel', { runId }, { session: this.sessionId }));
   }
 
   private async wait(runId: string, beforeCommand: SessionSnapshot | undefined): Promise<void> {

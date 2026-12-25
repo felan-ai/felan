@@ -1,8 +1,9 @@
 import { RequestError, type AuthAccount, type AuthStatusResponse, type ListSessionsRequest, type ListSessionsResponse, type SetSessionTitleRequest, type SetSessionTitleResponse } from '@agentclientprotocol/sdk/unstable';
 import { CursorSchema, parseSchema } from '@felan-ai/session-protocol';
-import { isAbsolute, relative } from 'node:path';
+import { isAbsolute } from 'node:path';
 import type { SessionClient } from '../client/client.js';
 import { accepted, DaemonRequestError, waitForDaemonAttachment } from './daemon-session.js';
+import { isSessionCwd } from './session-cwd.js';
 
 const sessionPageSize = 50;
 const attachmentWork = new WeakMap<SessionClient, Map<string, Promise<void>>>();
@@ -54,7 +55,7 @@ export async function cloneAcpSession(client: SessionClient, params: { sessionId
   if (!isAbsolute(cwd)) throw RequestError.invalidParams({ cwd }, 'cwd must be an absolute path');
   return withSessionAttachment(client, sessionId, async () => {
     const snapshot = await waitForDaemonAttachment(client, sessionId);
-    if (relative(snapshot.cwd, cwd)) throw RequestError.invalidParams({ sessionId, cwd }, 'Session cwd does not match the persisted session');
+    if (!await isSessionCwd(snapshot.cwd, cwd)) throw RequestError.invalidParams({ sessionId, cwd }, 'Session cwd does not match the persisted session');
     return accepted(await client.request('session.clone', {}, { session: sessionId })).sessionId;
   });
 }

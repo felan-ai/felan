@@ -679,7 +679,8 @@ function toolMetadata(
   const subject = kind === 'execute' ? firstString(record, ['command', 'cmd'])
     : kind === 'search' ? firstString(record, ['pattern', 'query'])
       : kind === 'fetch' ? firstString(record, ['url', 'uri'])
-        : locations[0]?.path;
+        : name === 'Agent' ? firstString(record, ['description'])
+          : locations[0]?.path;
   const verb = kind === 'read' ? 'Read'
     : kind === 'edit' ? 'Edit'
       : kind === 'delete' ? 'Delete'

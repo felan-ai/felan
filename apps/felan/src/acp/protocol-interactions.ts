@@ -5,6 +5,7 @@ import { presentUiForm, uiText, type UiFormDriver } from '../client/ui.js';
 import { elicitAskUser } from './ask-user.js';
 import { accepted } from './daemon-session.js';
 import type { AcpProtocolUpdates } from './protocol-updates.js';
+import { createAcpToolCallUpdate } from './session-updates.js';
 
 /** @internal */
 export function genericElicitationSchema(input: UiInput): ElicitationSchema {
@@ -26,6 +27,8 @@ export class AcpProtocolInteractions {
   readonly #pending = new Map<string, AbortController>();
   readonly #attempted = new Map<string, boolean>();
   readonly #submitting = new Set<AbortController>();
+  readonly #failed = new Set<string>();
+  readonly #subagentAnswers = new Set<Promise<void>>();
   #closed = false;
   #detached = 0;
 
@@ -46,6 +49,18 @@ export class AcpProtocolInteractions {
     return [...this.#pending].some(([id, controller]) => this.#attempted.get(id) === false && !this.#submitting.has(controller));
   }
 
+  /** Resolves once no subagent request is open in the client. */
+  async subagentsAnswered(signal: AbortSignal): Promise<void> {
+    while (this.#subagentAnswers.size && !signal.aborted) await this.race(Promise.race(this.#subagentAnswers), signal);
+  }
+
+  /** Asks again for requests the client failed to handle. Some clients reject requests that arrive between prompts. */
+  retryFailed(): void {
+    for (const id of this.#failed) this.#attempted.delete(id);
+    this.#failed.clear();
+    this.reconcile();
+  }
+
   reconcile(): void {
     if (this.#closed) return;
     const attachment = this.daemon.getAttachment(this.session);
@@ -63,6 +78,7 @@ export class AcpProtocolInteractions {
     const waiting = new Set(interactions.map(item => item.id));
     for (const [id, controller] of this.#pending) if (!waiting.has(id) && !this.#submitting.has(controller)) { controller.abort(); this.#pending.delete(id); }
     for (const id of this.#attempted.keys()) if (!waiting.has(id)) this.#attempted.delete(id);
+    for (const id of this.#failed) if (!waiting.has(id)) this.#failed.delete(id);
     for (const interaction of interactions) {
       const request = interaction.request;
       const allow = this.autoApproves() && interaction.scope.kind === 'session' && request.kind === 'tool_approval'
@@ -78,8 +94,16 @@ export class AcpProtocolInteractions {
       this.#attempted.set(interaction.id, allow !== undefined);
       const controller = new AbortController();
       this.#pending.set(interaction.id, controller);
-      void this.answer(interaction, controller, allow?.id).catch(error => { if (!controller.signal.aborted) this.report(error); })
-        .finally(() => { if (this.#pending.get(interaction.id) === controller) this.#pending.delete(interaction.id); this.reconcile(); });
+      const answered: Promise<void> = this.answer(interaction, controller, allow?.id).catch(error => {
+        if (controller.signal.aborted) return;
+        this.#failed.add(interaction.id);
+        this.report(error);
+      }).finally(() => {
+        this.#subagentAnswers.delete(answered);
+        if (this.#pending.get(interaction.id) === controller) this.#pending.delete(interaction.id);
+        this.reconcile();
+      });
+      if (this.isSubagent(interaction)) this.#subagentAnswers.add(answered);
     }
   }
 
@@ -92,10 +116,13 @@ export class AcpProtocolInteractions {
   private async answer(interaction: Interaction, controller: AbortController, allowedOption?: string): Promise<void> {
     const signal = controller.signal;
     const request = interaction.request;
-    const prefix = interaction.scope.kind === 'session' && interaction.scope.session !== this.session ? 'Subagent: ' : '';
+    const prefix = this.isSubagent(interaction) ? 'Subagent: ' : '';
     let call: Awaited<ReturnType<AcpProtocolUpdates['pendingCall']>>;
     if (allowedOption === undefined) {
-      if (request.kind === 'tool_approval' && !prefix) call = await this.updates.pendingCall(request.toolCallId, signal);
+      if (request.kind === 'tool_approval') {
+        if (!prefix) call = await this.updates.pendingCall(request.toolCallId, signal);
+        call ??= this.summarizedCall(request, prefix);
+      }
       await (this.beforeUserRequest?.() ?? this.updates.flush());
     }
     if (signal.aborted) return;
@@ -148,6 +175,17 @@ export class AcpProtocolInteractions {
     try { accepted(await this.daemon.request('interaction.answer', { interactionId: interaction.id, answer },
       interaction.scope.kind === 'session' ? { session: interaction.scope.session } : undefined)); }
     finally { this.#submitting.delete(controller); }
+  }
+
+  private isSubagent({ scope }: Interaction): boolean { return scope.kind === 'session' && scope.session !== this.session; }
+
+  /** The call as the daemon summarized it. Clients can show the command or path only from structured input. */
+  private summarizedCall({ toolCallId, toolName, summary }: Extract<Interaction['request'], { kind: 'tool_approval' }>, prefix: string) {
+    let input: unknown;
+    try { input = JSON.parse(summary.slice(summary.indexOf('\n') + 1)); }
+    catch { return undefined; }
+    const call = createAcpToolCallUpdate(this.updates.cwd, this.updates.toolId(toolCallId), toolName, input);
+    return { ...call, title: `${prefix}${call.title}`, name: toolName };
   }
 
   private formDriver(prefix: string): UiFormDriver {
