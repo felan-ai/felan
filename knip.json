@@ -73,6 +73,7 @@
         "src/providers/runtime-dependencies.ts!",
         "src/providers/savings.ts!",
         "src/providers/browser-authorization.ts!",
+        "src/providers/browser-live-view.ts!",
         "src/providers/mcp-callback.ts!",
         "src/providers/felan-platform.ts!",
         "src/providers/llama/extension.ts!",

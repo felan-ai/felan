@@ -76,6 +76,10 @@
       "types": "./dist/providers/browser-authorization.d.ts",
       "import": "./dist/providers/browser-authorization.js"
     },
+    "./providers/browser-live-view": {
+      "types": "./dist/providers/browser-live-view.d.ts",
+      "import": "./dist/providers/browser-live-view.js"
+    },
     "./providers/mcp-callback": {
       "types": "./dist/providers/mcp-callback.d.ts",
       "import": "./dist/providers/mcp-callback.js"
