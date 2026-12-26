@@ -1,6 +1,6 @@
 {
   "name": "@felan-ai/felan",
-  "version": "0.47.8",
+  "version": "0.47.9",
   "description": "Felan Code: an open-source, model-portable coding agent built for cost-efficient, verifiable software work",
   "keywords": [
     "ai",
@@ -105,7 +105,7 @@
     "prepack": "pnpm build"
   },
   "dependencies": {
-    "@felan-ai/daemon": "workspace:0.12.5",
+    "@felan-ai/daemon": "workspace:0.12.6",
     "@agentclientprotocol/sdk": "2.15.0",
     "@earendil-works/pi-coding-agent": "catalog:pi",
     "@earendil-works/pi-tui": "catalog:pi",
