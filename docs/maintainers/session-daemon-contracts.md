@@ -444,3 +444,11 @@ undispatched continuation; an ambiguous dispatch stays indeterminate. Tool
 approval/OAuth with nonserializable live execution cannot be replayed as a user
 prompt: cancel the interrupted operation on drain/restart, retain its visible
 outcome and require a fresh explicit request; never silently autoapprove/retry.
+
+A session that another session started, such as a subagent or a worker, asks no
+person. The broker declines its session-scoped request as `unsupported` without
+storing an interaction, and the daemon steers the session to report the blocked
+step to its parent. Two cases still store the interaction: a run that a person
+started in that session, and `acp-strict`, where the ACP adapter answers its
+subagents' requests. Cancelling an execution cancels the interactions its
+session still waits on before the run is aborted.

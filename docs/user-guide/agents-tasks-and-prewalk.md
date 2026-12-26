@@ -37,6 +37,12 @@ steering input remain fixed while the transcript moves. Letter keys in the
 agent list are commands, so press Enter or Tab before typing a message to the
 selected running agent. Enter sends it and Tab returns to the list.
 
+A subagent never asks you a question. When one of its steps needs your answer,
+such as an extension that confirms `git push`, Felan declines the step and tells
+the subagent to report it. The parent agent then decides whether to ask you or
+run the step itself. In an editor that approves every tool call, the editor
+still answers its subagents' approvals.
+
 Delegated prompts should define disjoint scopes and a concise expected output.
 Do not repeat exploration from a child-owned scope. If no independent parent
 work remains, yield and rely on completion notices rather than polling. Cancel

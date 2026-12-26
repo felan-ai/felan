@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createRegistryInteractionBroker } from '../src/daemon/broker.js';
 import { createRegistrySessionsService } from '../src/daemon/session-services.js';
 import { recoverControlState } from '../src/daemon/control-recovery.js';
 import { DaemonControlStore } from '../src/daemon/control-store.js';
@@ -13,6 +14,59 @@ async function completed(host: ExecutionHost, id: string) {
   await vi.waitFor(() => expect(host.getExecution(id)?.status).toBe('completed'));
   await host.settle();
 }
+
+describe('questions from subagents', () => {
+  const question = { kind: 'select' as const, title: 'Git Push: git push origin main', multiple: false,
+    choices: [{ id: '0', title: 'Allow once' }, { id: '1', title: 'Deny' }] };
+  async function runningChild() {
+    const gate = deferred(); let calls = 0;
+    const f = await realFixture(async () => { calls++; if (calls === 1) await gate.promise; }); f.releases.add(gate.resolve);
+    const host = f.registry.executionHost(f.root.sessionId);
+    const child = await host.spawnSession(request()); if (!child.ok) throw new Error(child.error.message);
+    await vi.waitFor(() => expect(calls).toBe(1));
+    const id = child.value.executionId;
+    const broker = createRegistryInteractionBroker(f.registry);
+    f.registry.subscribeInteractions(interaction => broker.observe(interaction));
+    // A client that could answer is attached, so only the rule under test declines the question.
+    broker.connected({ principal: 'owner', kind: 'tui', attachment: 'client', sessions: [id], interactionKinds: ['select'] });
+    return { ...f, host, id, broker, gate, scope: { kind: 'session' as const, session: id, root: f.root.sessionId } };
+  }
+
+  it('declines a question at once and tells the subagent to report to its parent', async () => {
+    const f = await runningChild();
+    expect(f.broker.canPresent(question, f.scope)).toBe(false);
+    await expect(f.broker.request(question, f.scope)).resolves.toEqual({ state: 'cancelled', reason: 'unsupported' });
+    expect(f.store.interactions()).toEqual([]);
+    f.gate.resolve(); await completed(f.host, f.id);
+    const transcript = JSON.stringify(f.registry.binding(f.id)!.runtime.session.messages);
+    expect(transcript).toContain(question.title);
+    expect(transcript).toContain('tell the parent agent which step needs a person');
+    await f.broker.drain();
+  });
+
+  it('still asks a person who prompted the subagent session and an editor under strict approvals, until the subagent is cancelled', async () => {
+    const f = await runningChild();
+    const { run, policy } = f.store.session(f.id);
+    const asksPerson = async () => {
+      expect(f.broker.canPresent(question, f.scope)).toBe(true);
+      const asked = f.broker.request(question, f.scope);
+      expect(f.broker.pending()).toHaveLength(1);
+      f.broker.cancel(f.broker.pending()[0]!.id, 'abort');
+      await expect(asked).resolves.toEqual({ state: 'cancelled', reason: 'abort' });
+    };
+    f.store.updateSession(f.id, { run: { ...run, origin: { kind: 'tui', attachment: 'client' } } });
+    await asksPerson();
+    f.store.updateSession(f.id, { run, policy: { effective: 'acp-strict', generation: policy.generation + 1 } });
+    await asksPerson();
+
+    const asked = f.broker.request(question, f.scope);
+    const cancelled = f.host.cancel(f.id);
+    await expect(asked).resolves.toEqual({ state: 'cancelled', reason: 'abort' });
+    f.gate.resolve();
+    await expect(cancelled).resolves.toMatchObject({ ok: true, value: { status: 'cancelled' } });
+    await f.broker.drain();
+  });
+});
 
 describe('registry-owned executions', () => {
   it('registers queued children before dispatch, caps concurrency and cancels a queue entry without running it', async () => {

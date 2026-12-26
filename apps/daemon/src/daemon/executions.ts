@@ -226,6 +226,8 @@ export class RegistryExecutions {
       const job = this.active.get(row.id);
       if (job) {
         job.controller.abort();
+        // A question the child still waits on would keep its run from ending.
+        this.registry.settleInteractions(row.id, 'cancel');
         job.cancelling ??= this.registry.binding(row.id)!.runtime.session.abort();
         void job.cancelling.catch(error => this.failures.add(error));
       } else void this.deliver(row.id);

@@ -6,7 +6,14 @@ export type SessionExecutionOperations = Pick<SessionsService, 'create' | 'execu
 
 export function createSessionExecutions(host: ExecutionHost, current: SessionRef): SessionExecutionOperations {
   const key = randomBytes(32);
-  const check = (signal?: AbortSignal) => { if (signal?.aborted) throw new DOMException('Session request aborted.', 'AbortError'); };
+  const aborted = () => new DOMException('Session request aborted.', 'AbortError');
+  const check = (signal?: AbortSignal) => { if (signal?.aborted) throw aborted(); };
+  /** Stops waiting when the caller's run is aborted. The scheduler still finishes the operation. */
+  const whileActive = <T>(work: Promise<T>, signal?: AbortSignal): Promise<T> => !signal ? work : new Promise<T>((resolve, reject) => {
+    const abort = () => reject(aborted());
+    signal.addEventListener('abort', abort, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
   const convert = (row: Pick<ExecutionRecord, 'executionId' | 'sessionId' | 'status' | 'result' | 'error' | 'parentSessionId' | 'label' | 'description' | 'createdAt' | 'startedAt' | 'completedAt' | 'model' | 'usage' | 'completionPending'>): SessionExecution => ({
     id: row.executionId, parent: row.parentSessionId, label: row.label, description: row.description, createdAt: row.createdAt,
     ...(row.completionPending === undefined ? {} : { completionPending: row.completionPending }),
@@ -89,14 +96,14 @@ export function createSessionExecutions(host: ExecutionHost, current: SessionRef
     async steer(id, message, options) {
       check(options?.signal);
       if (typeof message !== 'string' || !message.trim() || Buffer.byteLength(message) > SESSION_EXECUTION_LIMITS.steerBytes) throw new SessionsServiceError('invalid');
-      find(id); requireSuccess(await host.steer(id, message));
+      find(id); requireSuccess(await whileActive(host.steer(id, message), options?.signal));
     },
     async cancel(id, reason, options) {
       check(options?.signal);
       if (reason !== undefined && (typeof reason !== 'string' || Buffer.byteLength(reason) > SESSION_EXECUTION_LIMITS.cancelReasonBytes)) throw new SessionsServiceError('invalid');
       const row = find(id);
       if (['completed', 'failed', 'timed_out', 'cancelled'].includes(row.status)) return;
-      requireSuccess(await host.cancel(id, reason));
+      requireSuccess(await whileActive(host.cancel(id, reason), options?.signal));
     },
     subscribe(listener) {
       const revisions = new Map<string, string>();

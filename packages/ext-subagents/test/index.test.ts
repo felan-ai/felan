@@ -502,8 +502,20 @@ describe('@felan-ai/ext-subagents', () => {
 
     expect(harness.host.executions).toHaveBeenCalledWith({ includeDescendants: true });
     expect(harness.host.execution).toHaveBeenCalledWith('child', { acknowledge: false });
-    expect(harness.host.steer).toHaveBeenCalledWith('child', 'focus');
-    expect(harness.host.cancel).toHaveBeenCalledWith('child', 'stop');
+    expect(harness.host.steer).toHaveBeenCalledWith('child', 'focus', undefined);
+    expect(harness.host.cancel).toHaveBeenCalledWith('child', 'stop', undefined);
+  });
+
+  it.each([
+    { tool: 'steer_subagent', method: 'steer', params: { agent_id: 'child', message: 'focus' }, args: ['child', 'focus'] },
+    { tool: 'cancel_subagent', method: 'cancel', params: { agent_id: 'child', reason: 'stop' }, args: ['child', 'stop'] },
+  ] as const)('lets $tool stop waiting when the parent run is aborted', async ({ tool, method, params, args }) => {
+    const harness = createHarness();
+    const { signal } = new AbortController();
+
+    await harness.tools.get(tool)!.execute('call', params, signal, undefined, harness.context as Parameters<ToolDefinition['execute']>[4]);
+
+    expect(harness.host[method]).toHaveBeenCalledWith(...args, { signal });
   });
 
   it('renders bounded list status without result bodies or errors', async () => {

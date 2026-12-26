@@ -175,8 +175,9 @@ describe('ACP subagent sessions', () => {
       await reply.promise;
       return { outcome: { outcome: 'selected', optionId: 'allow-once' } } as never;
     });
-    const approval = f.approval(child, 'first-tool');
+    // The daemon asks for a subagent's approval only under strict approvals, which the editor's attachment turns on.
     await f.load();
+    const approval = f.approval(child, 'first-tool');
     await wait(() => {
       expect(request).toHaveBeenCalledWith(methods.client.session.requestPermission,
         expect.objectContaining({ sessionId: child, toolCall: expect.objectContaining({ title: 'bash' }) }), expect.anything());

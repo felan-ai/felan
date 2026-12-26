@@ -42,6 +42,8 @@ export interface BrokerOptions {
   ownerPrincipal?: string;
   interactionHoldSeconds?: number;
   publish(interaction: Interaction, revisions: Readonly<Record<string, number>>): void;
+  /** A request was declined because its session has nobody to ask. */
+  declined?(session: string, request: Request): void;
   resume?(session: string, answer: DeepReadonly<InteractionAnswer>, continuationId: string, dispatch: () => void): Promise<void>;
   committed?(revisions: Readonly<Record<string, number>>): void;
   now?: () => number;
@@ -52,6 +54,19 @@ interface Waiter {
   resolve(outcome: BrokerOutcome): void;
   cleanup(): void;
   recipient?: string;
+}
+
+/** Tells a session whose request was declined what to do instead of waiting for a person. */
+function declinedRequestNotice(request: Request): string {
+  const subject = request.kind === 'tool_approval' ? `approval to run ${request.toolName}`
+    : request.kind === 'dependency' ? request.message
+      : request.kind === 'form' ? request.form.title : request.title;
+  return [
+    `A step in this session asked a person to decide: ${JSON.stringify(subject.slice(0, 2_000))}.`,
+    'Another agent started this session, so nobody is here to answer. The request was declined and the step did not run.',
+    'Do not retry the step or work around it. If the rest of your task depends on it, stop now.',
+    'In your final response, tell the parent agent which step needs a person and why, so the parent can decide what to do.',
+  ].join(' ');
 }
 
 function toolInputSummary(input: unknown): string {
@@ -100,8 +115,21 @@ export class InteractionBroker {
 
   canPresent(request: Request, scope: Scope, options: Pick<BrokerRequestOptions, 'authority'> = {}): boolean {
     this.assertUsable();
-    return !this.draining && [...this.clients.values()].some(client => this.eligible(client, { request, scope,
+    return !this.draining && !this.unattended(scope) && [...this.clients.values()].some(client => this.eligible(client, { request, scope,
       ...(options.authority ? { authority: options.authority } : {}) }));
+  }
+
+  /**
+   * A session that another session started, such as a subagent, has nobody watching it, so a question there would wait
+   * forever. Two cases still reach a person: one who opens that session and prompts it, and an editor under strict approvals,
+   * which answers its subagents' requests itself.
+   */
+  private unattended(scope: Scope): boolean {
+    if (scope.kind !== 'session') return false;
+    const session = this.options.store.findSessionMetadata(scope.session);
+    if (session?.parent === undefined || session.policy.effective === 'acp-strict') return false;
+    const { run } = session;
+    return !((run.state === 'running' || run.state === 'waiting') && run.origin !== undefined && run.origin.kind !== 'automation');
   }
 
   canReceive(attachment: string, interaction: DeepReadonly<Interaction>): boolean {
@@ -173,6 +201,10 @@ export class InteractionBroker {
     if (options.transient && options.deferrable) throw commandError('invalid_request');
     const transient = options.transient === true;
     if (scope.kind === 'session' && this.options.store.sessionMetadata(scope.session).state !== 'open') throw commandError('not_found');
+    if (scope.kind === 'session' && this.unattended(scope)) {
+      this.options.declined?.(scope.session, request);
+      return Promise.resolve({ state: 'cancelled', reason: 'unsupported' });
+    }
     const createdAt = Math.max(this.now(), this.options.store.clock);
     const interaction = parseInteraction({ id: randomUUID(), state: 'waiting', scope, request, createdAt,
       ...(options.deferrable === undefined ? {} : { deferrable: options.deferrable }),
@@ -424,6 +456,11 @@ export function createRegistryInteractionBroker(registry: SessionRegistry, optio
   return new InteractionBroker({ store: registry.options.store,
     ...options,
     publish: (interaction, revisions) => registry.publishInteraction(interaction, revisions),
+    declined: (session, request) => {
+      const asking = registry.binding(session)?.runtime.session;
+      // The advice is for the run that asked. Queued outside a run, it would keep the session busy until someone prompts it.
+      if (asking?.isStreaming) void asking.steer(declinedRequestNotice(request)).catch(() => {});
+    },
     committed: revisions => registry.publishCommitted(revisions),
     resume: (session, answer, id, dispatch) => registry.resumeInteraction(session, answer, id, dispatch),
   });

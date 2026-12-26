@@ -51,6 +51,17 @@ describe('Sessions execution adapter', () => {
     await expect(f.service.executions({ limit: 2, includeDescendants: true, cursor: first.nextCursor! })).rejects.toMatchObject({ code: 'stale' });
   });
 
+  it.each(['steer', 'cancel'] as const)('stops waiting for a %s that cannot finish once the caller is aborted', async operation => {
+    const f = fixture();
+    f.host[operation].mockReturnValue(new Promise(() => {}));
+    const caller = new AbortController();
+    const waiting = operation === 'steer' ? f.service.steer(f.record.executionId, 'focus', { signal: caller.signal })
+      : f.service.cancel(f.record.executionId, 'stop', { signal: caller.signal });
+    caller.abort();
+    await expect(waiting).rejects.toMatchObject({ name: 'AbortError' });
+    expect(f.host[operation]).toHaveBeenCalledOnce();
+  });
+
   it('rejects cancelled work before scheduler admission', async () => {
     const f = fixture();
     await expect(f.service.create({ prompt: 'work', description: 'task' }, { signal: AbortSignal.abort() })).rejects.toMatchObject({ name: 'AbortError' });

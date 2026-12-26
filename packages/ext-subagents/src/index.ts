@@ -209,9 +209,9 @@ function registerSteer(pi: FelanExtensionAPI, sessions: SessionsService): void {
     label: 'Steer Subagent',
     description: 'Queue guidance for a direct child or resume a completed child.',
     parameters,
-    async execute(_id, params, _signal, _update, _ctx) {
+    async execute(_id, params, signal, _update, _ctx) {
       return executeSessions(
-        async () => { await sessions.steer(params.agent_id, params.message); return executionRecord(await sessions.execution(params.agent_id)); },
+        async () => { await sessions.steer(params.agent_id, params.message, signal ? { signal } : undefined); return executionRecord(await sessions.execution(params.agent_id)); },
         renderRecord,
       );
     },
@@ -228,8 +228,8 @@ function registerCancel(pi: FelanExtensionAPI, sessions: SessionsService): void 
     label: 'Cancel Subagent',
     description: 'Idempotently cancel a direct child and its active descendants.',
     parameters,
-    execute: async (_id, params, _signal, _update, _ctx) => executeSessions(
-      async () => { await sessions.cancel(params.agent_id, params.reason); return executionRecord(await sessions.execution(params.agent_id)); },
+    execute: async (_id, params, signal, _update, _ctx) => executeSessions(
+      async () => { await sessions.cancel(params.agent_id, params.reason, signal ? { signal } : undefined); return executionRecord(await sessions.execution(params.agent_id)); },
       renderRecord,
     ),
   });

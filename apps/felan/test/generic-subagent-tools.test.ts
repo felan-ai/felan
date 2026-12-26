@@ -36,8 +36,8 @@ it('executes the default subagent tools through Sessions without UI and keeps re
   await h.tool('get_subagent_result', { agent_id: 'child', acknowledge_completion: true });
   expect(sessions.execution).toHaveBeenLastCalledWith('child', { acknowledge: true });
   await h.tool('steer_subagent', { agent_id: 'child', message: 'Focus on cancellation.' });
-  expect(sessions.steer).toHaveBeenCalledWith('child', 'Focus on cancellation.');
+  expect(sessions.steer).toHaveBeenCalledWith('child', 'Focus on cancellation.', expect.anything());
   await h.tool('cancel_subagent', { agent_id: 'child', reason: 'No longer needed' });
-  expect(sessions.cancel).toHaveBeenCalledWith('child', 'No longer needed');
+  expect(sessions.cancel).toHaveBeenCalledWith('child', 'No longer needed', expect.anything());
   expect(h.forms).toEqual([]); expect(h.elements).toEqual([]);
 });

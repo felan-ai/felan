@@ -1543,7 +1543,7 @@ export class SessionRegistry {
       throw error;
     }
   }
-  private settleInteractions(id: string, reason: 'cancel' | 'close' | 'shutdown'): void {
+  settleInteractions(id: string, reason: 'cancel' | 'close' | 'shutdown'): void {
     for (const interaction of this.options.store.interactions()) {
       if (interaction.scope.kind !== 'session' || interaction.scope.session !== id || !['waiting', 'deferred'].includes(interaction.state)) continue;
       const commit = reason === 'shutdown' && interaction.deferrable
