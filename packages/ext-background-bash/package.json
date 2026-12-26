@@ -1,6 +1,6 @@
 {
   "name": "@felan-ai/ext-background-bash",
-  "version": "0.20.11",
+  "version": "0.20.12",
   "description": "Runtime-portable detached Bash processes for Felan",
   "license": "MIT",
   "type": "module",
