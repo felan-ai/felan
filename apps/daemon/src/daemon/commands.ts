@@ -50,7 +50,7 @@ export class SessionCommands {
   readonly operations = new Set<Operation>(['sessions.list', 'sessions.create', 'close', 'prompt', 'steer', 'follow_up', 'cancel', 'set_model', 'set_thinking',
     'compact', 'fork', 'command.invoke', 'session.rename', 'session.tree', 'session.branch.select', 'session.entry.label', 'session.history', 'session.clone', 'shell.execute',
     'config.get', 'config.set', 'processes.list', 'processes.read', 'processes.write', 'processes.stop', 'executions.list', 'executions.read', 'executions.steer', 'executions.cancel',
-    'session.delete', 'session.reload', 'session.import', 'session.export', 'queue.clear', 'ui.action']);
+    'session.delete', 'session.reload', 'session.import', 'session.export', 'queue.update', 'queue.clear', 'ui.action']);
   constructor(private readonly options: CommandOptions) {
     if (options.setup) for (const op of ['host.setup.catalog', 'host.setup.status', 'host.setup.start', 'host.setup.read', 'host.setup.answer', 'host.setup.cancel', 'host.setup.open_link'] as const) this.operations.add(op);
     if (options.prepareOpenInteraction) this.operations.add('host.open_interaction');
@@ -403,6 +403,10 @@ export class SessionCommands {
         return this.start(request, context.origin, invoke);
       }
       case 'steer': case 'follow_up': return this.queueInput(request, context, request.op, request.params);
+      case 'queue.update': {
+        const apply = registry.projection(request.session).prepareQueueUpdate(request.id, request.params);
+        return this.mutate(request, async () => { apply(); });
+      }
       case 'queue.clear': {
         const projection = registry.projection(request.session);
         let response: Response;

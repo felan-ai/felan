@@ -80,7 +80,7 @@ export function createLocalSessionRuntime(options: {
       return {
         subscriptions: createHostSubscriptions({ models, claudeCode: claudeCodeUsage }),
         voice: createHostVoice({ models }),
-        configuration: new DaemonConfiguration({ agentDir, definitions: request.definitions, assertCurrent }),
+        configuration: new DaemonConfiguration({ agentDir, homeDir, models, definitions: request.definitions, assertCurrent }),
         prepareRoot: createRootPreparation({ agentDir, homeDir, broker: request.interactions, assertCurrent }),
         setup: new HostSetupManager({ agentDir, runtime, models, assertCurrent, dependencies: setupDependencies(readSettings), dependencyInstalls: request.dependencyInstalls, startupSettings: settings,
           modelProviders: [antigravityModelProvider(readSettings,

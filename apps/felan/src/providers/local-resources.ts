@@ -6,9 +6,10 @@ export function getLocalSkillPaths(cwd: string, homeDir: string = homedir()): re
   return getLocalSkillSources(cwd, homeDir).map(source => source.path);
 }
 
-export function getLocalSkillSources(cwd: string, homeDir: string = homedir()): Array<{ path: string; scope: 'project' | 'user' }> {
-  const project = resolve(cwd, '.agents', 'skills');
+export function getLocalSkillSources(cwd: string | undefined, homeDir: string = homedir()): Array<{ path: string; scope: 'project' | 'user' }> {
+  const project = cwd === undefined ? undefined : resolve(cwd, '.agents', 'skills');
   const user = resolve(homeDir, '.agents', 'skills');
-  return [{ path: project, scope: 'project' as const }, ...(user === project ? [] : [{ path: user, scope: 'user' as const }])]
+  return [...(project === undefined ? [] : [{ path: project, scope: 'project' as const }]),
+    ...(user === project ? [] : [{ path: user, scope: 'user' as const }])]
     .filter(source => existsSync(source.path));
 }

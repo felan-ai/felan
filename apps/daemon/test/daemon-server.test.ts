@@ -1,7 +1,7 @@
 import type { ProcessAdapter } from '../src/daemon/process-adapter.js';
 import { fakeProcessAdapter } from './fixtures/process-provider.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { configField, defineExtensionConfig, type AgentRuntimeProcess, type ExtensionAPI } from '@felan-ai/agent-core';
+import { configField, contentText, defineExtensionConfig, type AgentRuntimeProcess, type ExtensionAPI } from '@felan-ai/agent-core';
 import { parseSkillBlock } from '@earendil-works/pi-coding-agent';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises';
 import { realpathSync, renameSync } from 'node:fs';
@@ -409,6 +409,7 @@ function supportedRequests(f: Awaited<ReturnType<typeof fixture>>): Array<{ op: 
     { op: 'detach', session, params: { attachmentId: 'not-attached' } }, { op: 'close', session, params: {} },
     { op: 'prompt', session, params: { text: 'must not execute' } }, { op: 'steer', session, params: { text: 'must not queue' } },
     { op: 'follow_up', session, params: { text: 'must not queue' } }, { op: 'queue.clear', session, params: {} }, { op: 'cancel', session, params: {} },
+    { op: 'queue.update', session, params: { kind: 'steer', expectedRevision: revision, edits: [{ op: 'remove', id: 'not-queued' }] } },
     { op: 'set_model', session, params: { provider: 'offline', id: 'fixture' } }, { op: 'set_thinking', session, params: { thinking: 'off' } },
     { op: 'compact', session, params: {} }, { op: 'fork', session, params: { from: { kind: 'position', position: 0 } } },
     { op: 'command.invoke', session, params: { name: 'not-registered', arguments: '' } }, { op: 'session.rename', session, params: { name: 'must not rename' } },
@@ -1197,6 +1198,29 @@ describe('session server over private real Unix IPC with fake ownership', () => 
     expect(runtime.sessionManager.getEntries().some(entry => entry.type === 'message' && entry.message.role === 'user' && /held|native/.test(JSON.stringify(entry.message.content)))).toBe(false);
   });
 
+  it('updates native and held compaction input together and restores the edited text', async () => {
+    const f = await compactingFixture(); const { client, session } = f; const runtime = f.root.runtime.session;
+    await runtime.steer('native original');
+    await client.request('steer', { text: 'held original' }, { session });
+    await client.request('steer', { text: 'held removed' }, { session });
+    const retained = { text: 'held follow-up', attachments: [{ type: 'text' as const, text: 'attached' }] };
+    await client.request('follow_up', retained, { session });
+    const projection = f.registry.projection(session);
+    const { revision, queue: [native, held, removed, followUp] } = projection.snapshot();
+    const nativePrompt = { text: 'native edited' };
+    const heldPrompt = { text: 'held edited', attachments: [{ type: 'text' as const, text: 'new attachment' }] };
+    expect(await client.request('queue.update', { kind: 'steer', expectedRevision: revision, edits: [
+      { op: 'replace', id: native!.id, prompt: nativePrompt }, { op: 'replace', id: held!.id, prompt: heldPrompt }, { op: 'remove', id: removed!.id },
+    ] }, { session })).toMatchObject({ outcome: 'accepted' });
+    expect(runtime.getSteeringMessages()).toEqual(['native edited']);
+    expect(projection.snapshot().queue).toEqual([{ ...native, prompt: nativePrompt }, { ...held, prompt: heldPrompt }, followUp]);
+    expect(projection.compactionInputs).toEqual([{ ...held, prompt: heldPrompt }, followUp]);
+    expect(await client.request('queue.clear', {}, { session })).toMatchObject({ outcome: 'accepted', result: {
+      steering: ['native edited', 'held edited\nnew attachment'], followUp: ['held follow-up\nattached'],
+    } });
+    f.release(); await vi.waitFor(() => expect(f.store.session(session).run.state).toBe('idle'));
+  });
+
   it.each(['items', 'encoded bytes'] as const)('rejects held input exceeding queue.clear %s without changing either queue', async limit => {
     const f = await compactingFixture(); const { client, session } = f; const runtime = f.root.runtime.session;
     await runtime.steer('native retained'); await client.request('follow_up', { text: 'held retained' }, { session });
@@ -1378,7 +1402,7 @@ describe('session server over private real Unix IPC with fake ownership', () => 
   it('rejects every supported non-hello operation before negotiation without any admitted effect', async () => {
     const f = await fixture(); const before = f.store.snapshot(); const bytes = await readFile(f.store.session(f.root.sessionId).piPath);
     const cases = supportedRequests(f);
-    expect(new Set(cases.map(row => row.op)).size).toBe(37);
+    expect(new Set(cases.map(row => row.op)).size).toBe(38);
     for (const request of cases) {
       const peer = await f.raw();
       expect(await peer.exchange({ v: 1, id: newRequestId(), ...request })).toMatchObject({ outcome: 'rejected', error: { code: 'forbidden' } });
@@ -1404,8 +1428,8 @@ describe('session server over private real Unix IPC with fake ownership', () => 
   it('negotiates actual capabilities and serves the completed client without a second runtime writer', async () => {
     const f = await fixture(); const a = await f.client(); const b = await f.client(); const id = f.root.sessionId;
     expect(a.identity).toEqual(f.owner.identity);
-    expect(a.capabilities?.operations).toEqual(expect.arrayContaining(['prompt', 'fork', 'config.set', 'steer', 'queue.clear']));
-    for (const operation of ['queue.update', 'host.stop', 'interaction.answer']) expect(a.capabilities?.operations).not.toContain(operation);
+    expect(a.capabilities?.operations).toEqual(expect.arrayContaining(['prompt', 'fork', 'config.set', 'steer', 'queue.update', 'queue.clear']));
+    for (const operation of ['host.stop', 'interaction.answer']) expect(a.capabilities?.operations).not.toContain(operation);
     expect((await a.attach(id)).outcome).toBe('accepted'); expect((await b.attach(id)).outcome).toBe('accepted');
     expect(f.registry.attachmentCount(id)).toBe(2);
     expect((await a.request('sessions.list', {})).outcome).toBe('accepted');
@@ -1487,16 +1511,73 @@ describe('session server over private real Unix IPC with fake ownership', () => 
     f.release(); await vi.waitFor(() => expect(f.store.session(session).run.state).toBe('idle'));
   });
 
-  it('keeps targeted queue edits unavailable and observes actual enqueue IDs', async () => {
-    const f = await fixture(); const client = await f.client(); const id = f.root.sessionId; await client.attach(id);
-    const queued = await client.request('steer', { text: 'later' }, { session: id });
-    expect(queued).toMatchObject({ outcome: 'accepted', result: { itemId: expect.any(String) } });
-    await vi.waitFor(() => expect(client.getAttachment(id)?.state.snapshot?.queue).toHaveLength(1));
-    if (queued.outcome === 'accepted' && 'itemId' in queued.result) expect(client.getAttachment(id)?.state.snapshot?.queue[0]?.id).toBe(queued.result.itemId);
-    const snapshot = client.getAttachment(id)!.state.snapshot!;
-    expect(await client.request('queue.update', { kind: 'steer', expectedRevision: snapshot.revision, edits: [{ op: 'remove', id: snapshot.queue[0]!.id }] }, { session: id }))
-      .toMatchObject({ outcome: 'rejected', error: { code: 'unsupported_operation' } });
-    expect(f.root.runtime.session.agent.hasQueuedMessages()).toBe(true); f.root.runtime.session.clearQueue();
+  it('replaces and removes native queued input without changing the order, kind, origin or attachments of other items', async () => {
+    const f = await fixture(); const session = f.root.sessionId; const runtime = f.root.runtime.session;
+    const client = await f.client(); const other = await f.client(); await client.attach(session); await other.attach(session);
+    const image = { type: 'image' as const, mimeType: 'image/png' as const, data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1EAAAAASUVORK5CYII=' };
+    const queued = await other.request('steer', { text: 'keep steering', attachments: [image] }, { session });
+    await client.request('follow_up', { text: 'keep follow-up', attachments: [image] }, { session });
+    await client.request('steer', { text: 'replace steering' }, { session });
+    await client.request('steer', { text: 'remove steering' }, { session });
+    const notice = { role: 'custom' as const, customType: 'test', content: 'hidden notice', display: false, timestamp: 1 };
+    runtime.agent.steer(notice);
+    const projection = f.registry.projection(session);
+    const snapshot = projection.snapshot();
+    const [keepSteer, keepFollowUp, replace, remove] = snapshot.queue;
+    expect(queued).toMatchObject({ outcome: 'accepted', result: { itemId: keepSteer!.id } });
+    const [nativeKeep] = runtime.agent.peekQueuedMessages();
+    const prompt = { text: 'edited', attachments: [{ type: 'text' as const, text: 'note' }, image] };
+    const edits = [{ op: 'replace' as const, id: replace!.id, prompt }, { op: 'remove' as const, id: remove!.id }];
+    const params = { kind: 'steer' as const, expectedRevision: snapshot.revision, edits };
+    expect(await client.request('queue.update', { ...params, expectedRevision: snapshot.revision - 1 }, { session }))
+      .toMatchObject({ outcome: 'rejected', error: { code: 'stale_request' } });
+    expect(projection.snapshot().queue).toEqual(snapshot.queue);
+    const id = newRequestId();
+    const response = await client.request('queue.update', params, { session, id });
+    expect(response).toMatchObject({ outcome: 'accepted', result: {} });
+    expect(await client.request('queue.update', params, { session, id })).toEqual(response);
+    const expected = [keepSteer, keepFollowUp, { ...replace, prompt }];
+    await vi.waitFor(() => expect(client.getAttachment(session)?.state.snapshot?.queue).toEqual(expected));
+    runtime.agent.steeringMode = 'all';
+    const [nativeRetained, nativeEdited, nativeNotice] = runtime.agent.peekQueuedMessages();
+    expect(nativeRetained).toBe(nativeKeep);
+    expect(nativeRetained).toMatchObject({ content: [{ type: 'text', text: 'keep steering' }, image] });
+    expect(nativeEdited).toMatchObject({ content: [{ type: 'text', text: 'edited\nnote' }, image] });
+    expect(nativeNotice).toBe(notice);
+    const after = projection.snapshot();
+    expect(await client.request('queue.update', { kind: 'steer', expectedRevision: after.revision, edits: [{ op: 'remove', id: remove!.id }] }, { session }))
+      .toMatchObject({ outcome: 'rejected', error: { code: 'not_found' } });
+    expect(runtime.getSteeringMessages()).toEqual(['keep steering', 'edited\nnote']);
+    expect(runtime.getFollowUpMessages()).toEqual(['keep follow-up']);
+    runtime.agent.clearSteeringQueue();
+    expect(runtime.agent.peekQueuedMessages()[0]).toMatchObject({ content: [{ type: 'text', text: 'keep follow-up' }, image] });
+    runtime.clearQueue();
+  });
+
+  it('does not requeue an item Pi has drained but has not reported as started', async () => {
+    const streaming = gate(); const finishStream = gate(); const drained = gate(); const finishDelivery = gate();
+    let turns = 0;
+    const f = await fixture({
+      onStream: async () => { if (++turns === 1) { streaming.resolve(); await finishStream.promise; } },
+      extension: pi => pi.on('message_start', async ({ message }) => {
+        if (message.role === 'user' && contentText(message.content) === 'already drained') { drained.resolve(); await finishDelivery.promise; }
+      }),
+      release: () => { finishStream.resolve(); finishDelivery.resolve(); },
+    });
+    const client = await f.client(); const session = f.root.sessionId; await client.attach(session);
+    await client.request('prompt', { text: 'initial' }, { session }); await streaming.promise;
+    await client.request('steer', { text: 'already drained' }, { session });
+    finishStream.resolve(); await drained.promise;
+    const snapshot = f.registry.projection(session).snapshot();
+    expect(snapshot.queue).toHaveLength(1);
+    expect(f.root.runtime.session.agent.hasQueuedMessages()).toBe(false);
+    expect(await client.request('queue.update', { kind: 'steer', expectedRevision: snapshot.revision,
+      edits: [{ op: 'replace', id: snapshot.queue[0]!.id, prompt: { text: 'do not requeue' } }] }, { session }))
+      .toMatchObject({ outcome: 'rejected', error: { code: 'not_found' } });
+    finishDelivery.resolve();
+    await vi.waitFor(() => expect(f.store.session(session).run.state).toBe('idle'));
+    const messages = f.root.runtime.session.sessionManager.getEntries().flatMap(entry => entry.type === 'message' && entry.message.role === 'user' ? [contentText(entry.message.content)] : []);
+    expect(messages).toEqual(['initial', 'already drained']);
   });
 
   it.each(['steer', 'follow_up'] as const)('accepts native handled %s input and durably retries without a queue ID or a second effect', async op => {

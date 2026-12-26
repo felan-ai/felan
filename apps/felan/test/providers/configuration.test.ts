@@ -1,7 +1,8 @@
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { Api, Model } from '@felan-ai/agent-core';
 import { ConfigValuesSchema } from '@felan-ai/session-protocol';
 import { DaemonConfiguration } from '../../src/providers/configuration.js';
 import { builtinExtensionPackages, resolveConfiguredExtensionPackages } from '../../src/providers/extensions.js';
@@ -44,6 +45,31 @@ it('exposes built-in fields only as generic noncredential extension values', asy
   for (const definition of definitions) for (const [id, field] of Object.entries(definition.fields)) {
     expect(result.values.extensionConfig?.[definition.id]?.[id]).toEqual(field.sensitive || field.deprecated ? undefined : field.default);
   }
+});
+
+it('returns the cached model and user skill catalog through global config without a session', async () => {
+  const agentDir = await fixture(); const homeDir = join(agentDir, 'home');
+  const model: Model<Api> = {
+    id: 'fixture', provider: 'offline', name: 'Offline model', api: 'openai-completions', baseUrl: 'https://example.invalid',
+    reasoning: true, input: ['text'], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 8192, maxTokens: 1024,
+    thinkingLevelMap: { minimal: null, xhigh: 'xhigh' },
+  };
+  const models = { getAvailableSnapshot: vi.fn(() => [model]), getAvailable: vi.fn() };
+  const config = new DaemonConfiguration({ agentDir, homeDir, models, definitions: [], assertCurrent() {} });
+  const available = [{ provider: 'offline', id: 'fixture', label: 'Offline model', thinking: ['off', 'low', 'medium', 'high', 'xhigh'] }];
+  expect((await config.get('global')).catalog).toEqual({ models: available, tools: [], commands: [] });
+  const skillDir = join(homeDir, '.agents', 'skills', 'sample'); const skill = join(skillDir, 'SKILL.md');
+  await mkdir(skillDir, { recursive: true });
+  await writeFile(skill, '---\nname: sample\ndescription: A user skill\n---\nSkill body');
+  expect((await config.get('global')).catalog).toEqual({ models: available, tools: [], commands: [
+    { name: 'skill:sample', description: 'A user skill', kind: 'skill', scope: 'user', source: skill },
+  ] });
+  expect((await config.get('project')).catalog).toBeUndefined();
+  expect((await config.sessionValues([])).catalog).toBeUndefined();
+  await config.set('global', { skillCommands: false });
+  expect((await config.get('global')).catalog).toEqual({ models: available, tools: [], commands: [] });
+  expect(models.getAvailableSnapshot).toHaveBeenCalledTimes(3);
+  expect(models.getAvailable).not.toHaveBeenCalled();
 });
 
 it('applies execution defaults to fresh provider settings without mutating existing settings or widening host.json', async () => {

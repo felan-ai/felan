@@ -106,6 +106,12 @@ rejected if adding it would exceed these restore
 limits. A retained result keeps the restored text in the control store until request
 retention expires, so retries return the same text.
 
+Pi's public queue API can clear the queue or preview the next batch. It cannot
+edit specific pending items. The daemon's `queue.update` adapter uses the pinned Pi
+queue and text mirror to edit pending user messages in place. It rejects native
+edits when it cannot match the queues rather than clearing and replaying input.
+Runtime-generated custom messages stay under runtime control.
+
 ## Fan-out and snapshot cutover
 
 Each connection owns a bounded outbox. Held cutover events, queued frames and
@@ -133,11 +139,6 @@ than fabricated history. Detaching a subscription never cancels session work.
 
 ## Pending boundaries
 
-Pi's public `clearQueue()` supports restoring all queued input, not targeted
-editing. `queue.update` remains unavailable and unadvertised. Enqueue and faithful
-observation remain required, without private queue access, clear-and-replay
-editing or a replacement scheduler. Manual-compaction holding only bridges the
-period when Pi cannot accept a prompt; it does not replace native run scheduling.
 Actual broker arbitration belongs to S1.08; host stop/restart/logs belong to
 S1.14. None may be implemented as a silently successful placeholder.
 

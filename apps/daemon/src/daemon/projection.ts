@@ -4,7 +4,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { getSupportedThinkingLevels, type AgentSession, type AgentSessionEvent, type SessionEntry } from '@felan-ai/agent-core';
 import {
   CatalogSchema, CommandCatalogEntrySchema, LIMITS, ModelSchema, PresentationSchema, PromptSchema, ThinkingSchema, ToolCatalogEntrySchema, parseOperationResult, parseSchema, trimSnapshotLists, validatePrompt,
-  type KnownSessionChange, type Message, type OperationResult, type Origin, type Presentation, type SessionEvent,
+  type KnownSessionChange, type Message, type OperationParams, type OperationResult, type Origin, type Presentation, type SessionEvent,
   type SessionSnapshot, type TextStreamEvent,
   MESSAGE_DISPLAY_ID, type ActiveMessageDisplay,
 } from '@felan-ai/session-protocol';
@@ -17,6 +17,7 @@ import { catalogEntry, plainJson, sanitizeMessage, toolId, toolName, undisplayab
 import { messageSize } from './message-bounds.js';
 import { boundSnapshot, decodeHistoryCursor, encodeHistoryCursor } from './snapshot-bounds.js';
 import type { HeldInput } from './run-hold.js';
+import { prepareNativeQueueEdit, type QueuedMessage, type QueuedUserMessage } from './native-queue.js';
 
 export type ProjectionOutput = SessionEvent | TextStreamEvent;
 type ProjectionExtras = Pick<SessionSnapshot, 'children' | 'processes' | 'interactions'>;
@@ -34,7 +35,6 @@ export interface ProjectionOptions {
 }
 
 type QueueItem = SessionSnapshot['queue'][number];
-type QueuedMessage = Parameters<AgentSession['agent']['steer']>[0];
 type Tool = SessionSnapshot['tools'][number];
 type Stream = SessionSnapshot['activeStreams'][number];
 type StreamState = { value: Stream; bytes: number; pendingHighSurrogate: string };
@@ -146,8 +146,60 @@ export class SessionProjection {
 
   queueRestoreResult(requestId: string, additional?: QueueItem): OperationResult<'queue.clear'> {
     const held = additional ? [...this.compactionQueue, additional] : this.compactionQueue;
-    const result = { steering: [...this.session.getSteeringMessages(), ...held.filter(item => item.kind === 'steer').map(item => promptInput(item.prompt).text)],
-      followUp: [...this.session.getFollowUpMessages(), ...held.filter(item => item.kind === 'follow_up').map(item => promptInput(item.prompt).text)] };
+    return this.restoreResult(requestId, held, this.session.getSteeringMessages(), this.session.getFollowUpMessages());
+  }
+
+  prepareQueueUpdate(requestId: string, { kind, expectedRevision, edits }: OperationParams<'queue.update'>): () => void {
+    if (this.options.store.sessionMetadata(this.id).revision !== expectedRevision) {
+      throw Object.assign(new Error('The session revision has changed.'), { code: 'stale_request' });
+    }
+    const held = [...this.compactionQueue];
+    const next = new Map(this.queued);
+    const nativeEdits = new Map<QueuedUserMessage, QueuedUserMessage | undefined>();
+    for (const edit of edits) {
+      const index = held.findIndex(item => item.id === edit.id && item.kind === kind);
+      if (index >= 0) {
+        if (edit.op === 'remove') held.splice(index, 1);
+        else held[index] = { ...held[index]!, prompt: edit.prompt };
+        continue;
+      }
+      if (!this.canObserveQueue) throw Object.assign(new Error('Native queue editing is unavailable.'), { code: 'unavailable' });
+      const entry = next.get(edit.id);
+      if (entry?.item.kind !== kind) {
+        throw Object.assign(new Error('Queued input is no longer pending.'), { code: 'not_found' });
+      }
+      if (entry.message.role !== 'user') throw Object.assign(new Error('Only queued user input can be edited.'), { code: 'forbidden' });
+      if (edit.op === 'remove') {
+        next.delete(edit.id);
+        nativeEdits.set(entry.message, undefined);
+      } else {
+        const { text, images } = promptInput(edit.prompt);
+        const message = { ...entry.message, content: [{ type: 'text' as const, text }, ...images] };
+        const item = compactionPreview({ ...entry.item, prompt: edit.prompt });
+        next.set(edit.id, { message, item });
+        nativeEdits.set(entry.message, message);
+      }
+    }
+    const native = nativeEdits.size ? prepareNativeQueueEdit(this.session, kind, nativeEdits) : undefined;
+    const preview = [...next.values()].map(entry => entry.item).concat(held.map(compactionPreview));
+    try {
+      if (Buffer.byteLength(JSON.stringify(preview)) > LIMITS.pageBytes / 2) throw new Error('Queue preview exceeds the byte limit.');
+      if (held.length) this.restoreResult(requestId, held,
+        (kind === 'steer' ? native?.texts : undefined) ?? this.session.getSteeringMessages(),
+        (kind === 'follow_up' ? native?.texts : undefined) ?? this.session.getFollowUpMessages());
+    } catch { throw Object.assign(new Error('Queued input exceeds protocol limits; nothing was changed.'), { code: 'busy' }); }
+    return () => {
+      this.queued.clear();
+      for (const [id, entry] of next) this.queued.set(id, entry);
+      this.compactionQueue.splice(0, this.compactionQueue.length, ...held);
+      native?.apply();
+      this.refresh();
+    };
+  }
+
+  private restoreResult(requestId: string, held: readonly QueueItem[], steering: readonly string[], followUp: readonly string[]): OperationResult<'queue.clear'> {
+    const result = { steering: [...steering, ...held.filter(item => item.kind === 'steer').map(item => promptInput(item.prompt).text)],
+      followUp: [...followUp, ...held.filter(item => item.kind === 'follow_up').map(item => promptInput(item.prompt).text)] };
     if (result.steering.length + result.followUp.length > LIMITS.pageEntries) throw new Error('Too many queued messages.');
     const parsed = parseOperationResult('queue.clear', result);
     if (Buffer.byteLength(JSON.stringify({ v: 1, re: requestId, outcome: 'accepted', result: parsed })) > LIMITS.pageBytes / 2) throw new Error('Queued input exceeds the response byte limit.');

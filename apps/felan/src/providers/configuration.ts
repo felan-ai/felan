@@ -1,12 +1,15 @@
 import { executionExtensionSettings } from './settings.js';
-import { parseModelReference, validateExtensionConfigValue, type ExtensionConfigDefinition, type ExtensionConfigOverride } from '@felan-ai/agent-core';
-import { assertJson, ConfigValuesSchema, parseOperationResult, parseSchema, type OperationParams, type OperationResult, type JsonValue } from '@felan-ai/session-protocol';
+import { getSupportedThinkingLevels, loadSkillsFromDir, parseModelReference, validateExtensionConfigValue, type ExtensionConfigDefinition, type ExtensionConfigOverride, type ModelRuntime } from '@felan-ai/agent-core';
+import { assertJson, CatalogSchema, CommandCatalogEntrySchema, ConfigValuesSchema, LIMITS, parseOperationResult, parseSchema, type OperationParams, type OperationResult, type JsonValue } from '@felan-ai/session-protocol';
 import { EXECUTION_DEFAULT_KEYS, mergeDaemonGlobalSettings, readDaemonGlobalSettings, type DaemonGlobalSettingsUpdate } from './global-settings.js';
 import type { HostConfiguration } from '@felan-ai/daemon/session-runtime';
 import { builtinExtensionPackages, validateBuiltinExtensionKeys } from './extension-catalog.js';
+import { getLocalSkillSources } from './local-resources.js';
 
 export interface DaemonConfigurationOptions {
   agentDir: string;
+  homeDir?: string;
+  models?: Pick<ModelRuntime, 'getAvailableSnapshot'>;
   definitions: readonly ExtensionConfigDefinition[];
   assertCurrent(): void;
 }
@@ -71,8 +74,34 @@ export class DaemonConfiguration implements HostConfiguration {
     validateBuiltinExtensionKeys(builtins);
     values.builtinExtensions = Object.fromEntries(Object.keys(builtinExtensionPackages)
       .map(name => [name, builtins?.[name as keyof typeof builtinExtensionPackages] ?? true]));
+    const catalog = scope === 'global' ? this.catalog(values.skillCommands === true) : undefined;
     this.options.assertCurrent();
-    return parseOperationResult('config.get', { writable: scope === 'global', values, extensions });
+    return parseOperationResult('config.get', { writable: scope === 'global', values, extensions, ...(catalog ? { catalog } : {}) });
+  }
+
+  private catalog(includeSkills: boolean): NonNullable<OperationResult<'config.get'>['catalog']> {
+    const models = (this.options.models?.getAvailableSnapshot() ?? []).flatMap(model => {
+      try {
+        return [parseSchema(CatalogSchema.properties.models.items, {
+          provider: model.provider, id: model.id, label: model.name, thinking: getSupportedThinkingLevels(model),
+        })];
+      } catch { return []; }
+    });
+    const commands: NonNullable<OperationResult<'config.get'>['catalog']>['commands'] = [];
+    if (includeSkills) {
+      const skills = readUserSkills(this.options.homeDir);
+      const names = new Set<string>();
+      for (const skill of skills) {
+        const name = `skill:${skill.name}`;
+        if (names.has(name)) continue;
+        const source = Buffer.byteLength(skill.filePath) <= LIMITS.idBytes ? skill.filePath : 'user';
+        try {
+          commands.push(parseSchema(CommandCatalogEntrySchema, { name, description: skill.description, source, scope: 'user', kind: 'skill' }));
+          names.add(name);
+        } catch { continue; }
+      }
+    }
+    return { tools: [], commands, models };
   }
 
   async set(scope: OperationParams<'config.set'>['scope'], input: unknown): Promise<void> {
@@ -92,7 +121,7 @@ export class DaemonConfiguration implements HostConfiguration {
   }
 
   async sessionValues(overrides: readonly ExtensionConfigOverride[]): Promise<OperationResult<'config.get'>> {
-    const result = await this.get('global');
+    const result = await this.get('session');
     for (const extension of result.extensions ?? []) {
       const row = overrides.find(row => row.extensionId === extension.id);
       for (const field of extension.fields) {
@@ -137,6 +166,13 @@ export class DaemonConfiguration implements HostConfiguration {
       ...(values.builtinExtensions === undefined ? {} : { builtinExtensions: values.builtinExtensions }),
     };
   }
+}
+
+function readUserSkills(homeDir: string | undefined) {
+  try {
+    const [source] = getLocalSkillSources(undefined, homeDir);
+    return source ? loadSkillsFromDir({ dir: source.path, source: source.scope }).skills : [];
+  } catch { return []; }
 }
 
 function record(value: unknown): value is Record<string, unknown> { return value !== null && typeof value === 'object' && !Array.isArray(value); }
