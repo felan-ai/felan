@@ -31,10 +31,11 @@ import { claudeCodeWorkerExtension } from '@felan-ai/ext-claude-code';
 import { antigravityWorkerExtension } from '@felan-ai/ext-antigravity';
 import { createDiscreteStackProvider } from '@felan-ai/ext-discretestack';
 import { openHostUrl, prepareLocalInteractionOpen } from './setup-open.js';
-import { isBuiltinExtensionEnabled, parsePiExtensionSettings, readDaemonGlobalSettings } from './global-settings.js';
+import { isBuiltinExtensionEnabled, parsePiExtensionSettings, readDaemonGlobalSettings, type DaemonGlobalSettings } from './global-settings.js';
 import { createLocalModelRuntime } from './local-model-runtime.js';
 import { parseApprovalExemptTools } from './tool-policy.js';
 import { createClaudeCodeUsageExtension, createClaudeCodeUsageRecorder, createHostSubscriptions, type ClaudeCodeUsageRecorder } from './host-subscriptions.js';
+import { createHostModel } from './host-model.js';
 import { createHostVoice } from './host-voice.js';
 
 export function createLocalSessionRuntime(options: {
@@ -80,6 +81,10 @@ export function createLocalSessionRuntime(options: {
       return {
         subscriptions: createHostSubscriptions({ models, claudeCode: claudeCodeUsage }),
         voice: createHostVoice({ models }),
+        model: createHostModel({ models, async defaultModel() {
+          const { defaultProvider, defaultModel }: DaemonGlobalSettings = await readSettings().catch(() => { assertCurrent(); return {}; });
+          return typeof defaultProvider === 'string' && typeof defaultModel === 'string' ? { provider: defaultProvider, id: defaultModel } : undefined;
+        } }),
         configuration: new DaemonConfiguration({ agentDir, homeDir, models, definitions: request.definitions, assertCurrent }),
         prepareRoot: createRootPreparation({ agentDir, homeDir, broker: request.interactions, assertCurrent }),
         setup: new HostSetupManager({ agentDir, runtime, models, assertCurrent, dependencies: setupDependencies(readSettings), dependencyInstalls: request.dependencyInstalls, startupSettings: settings,

@@ -12,7 +12,7 @@ import { SessionClient, newRequestId } from '../../felan/src/client/client.js';
 import { createTestHostServices, TestHostConfiguration as DaemonConfiguration } from './fixtures/host-services.js';
 import { accepted, SessionCommands } from '../src/daemon/commands.js';
 import type { AdmittedCommand } from '../src/daemon/admission.js';
-import type { HostVoice } from '../src/daemon/host-services.js';
+import type { HostModel, HostVoice } from '../src/daemon/host-services.js';
 import { connectLocalIpc } from '../src/daemon/ipc.js';
 import { SessionServer, type BrokerDispatchPort, type SessionServerOptions } from '../src/daemon/server.js';
 import { protocolTarget } from '../src/daemon/target.js';
@@ -25,7 +25,7 @@ afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) awai
 const configDefinition = defineExtensionConfig({ id: 'codex', title: 'Synthetic config', fields: { fast: configField.boolean({ default: false, description: 'Synthetic value' }) } });
 
 async function fixture(options: { processAdapter?: ProcessAdapter; onStream?: () => Promise<void>; release?: () => void; broker?: BrokerDispatchPort; now?: () => number; extension?: (pi: ExtensionAPI) => void;
-  prepareRoot?: SessionServerOptions['prepareRoot']; setup?: boolean; subscriptions?: SessionServerOptions['subscriptions']; voice?: HostVoice;
+  prepareRoot?: SessionServerOptions['prepareRoot']; setup?: boolean; subscriptions?: SessionServerOptions['subscriptions']; voice?: HostVoice; model?: HostModel;
   compaction?: { reserveTokens: number; keepRecentTokens: number }; skill?: boolean; storeOwnership?: boolean;
   composition?: { managerPackage: string; managerVersion: string; providerDigest: string; configDigest: string };
   currentComposition?: () => Promise<{ managerPackage: string; managerVersion: string; providerDigest: string; configDigest: string }> } = {}) {
@@ -37,7 +37,7 @@ async function fixture(options: { processAdapter?: ProcessAdapter; onStream?: ()
   const server = new SessionServer({ registry: f.registry, configuration, models: f.root.runtime.session.modelRuntime, version: 'fixture',
     ...(options.composition ? { composition: options.composition } : {}), ...(options.currentComposition ? { currentComposition: options.currentComposition } : {}),
     ...(options.prepareRoot ? { prepareRoot: options.prepareRoot } : {}), ...(options.setup ? { setup: createTestHostServices(configuration).setup } : {}),
-    ...(options.subscriptions ? { subscriptions: options.subscriptions } : {}), ...(options.voice ? { voice: options.voice } : {}),
+    ...(options.subscriptions ? { subscriptions: options.subscriptions } : {}), ...(options.voice ? { voice: options.voice } : {}), ...(options.model ? { model: options.model } : {}),
     ...(options.broker ? { broker: options.broker } : {}), ...(options.now ? { now: options.now } : {}) });
   cleanups.push(async () => { options.release?.(); for (const client of clients) client.close(); for (const socket of sockets) socket.destroy(); server.close(); await storeOwner?.release(); await f.dispose(); });
   if (options.storeOwnership) {
@@ -335,6 +335,29 @@ it('advertises voice only when provided and serves fresh local voice connects an
   expect(route.mock.calls).toEqual([[voiceRoute, connect.mock.calls[0]?.[1]], [voiceRoute, connect.mock.calls[0]?.[1]]]);
   expect(f.store.request(call.id)).toBeUndefined();
   expect(f.store.request(step.id)).toBeUndefined();
+});
+
+it('advertises model invocation only when provided, keeps it off remote callers and redacts its failures', async () => {
+  const params = { input: 'diff --git a/a.ts b/a.ts', instructions: 'Write a commit message.' } satisfies OperationParams<'host.model.invoke'>;
+  const call = { v: 1, id: 'invoke', op: 'host.model.invoke', params } as const;
+  const plain = await fixture(); const unsupported = await plain.raw();
+  expect((await unsupported.exchange(headlessHello(plain))).result).toMatchObject({ operations: expect.not.arrayContaining([call.op]) });
+  expect(await unsupported.exchange(call)).toMatchObject({ outcome: 'rejected', error: { code: 'unavailable' } });
+
+  const result = { text: 'fix: cap the retry delay', model: { provider: 'fixture', id: 'small' } };
+  const invoke = vi.fn<HostModel['invoke']>().mockResolvedValueOnce(result)
+    .mockRejectedValueOnce(Object.assign(new Error('The model could not answer.\nAuthorization: Bearer synthetic-credential'), { token: 'private-token' }))
+    .mockResolvedValueOnce({ ...result, token: 'unsafe-result-token' } as never);
+  const f = await fixture({ model: { invoke } }); const peer = await f.raw();
+  expect(await f.server.submitRemote(call, { command: 'fixture' })).toMatchObject({ outcome: 'rejected', error: { code: 'forbidden' } });
+  expect((await peer.exchange(headlessHello(f))).result).toMatchObject({ operations: expect.arrayContaining([call.op]) });
+  expect(await peer.exchange(call)).toEqual({ v: 1, re: call.id, outcome: 'accepted', result });
+  expect(invoke).toHaveBeenCalledExactlyOnceWith(params, expect.any(AbortSignal));
+  expect(f.store.request(call.id)).toBeUndefined();
+  const failed = await peer.exchange(call);
+  expect(failed).toMatchObject({ outcome: 'rejected', error: { code: 'unavailable', retryable: false } });
+  expect(JSON.stringify(failed)).not.toMatch(/synthetic-credential|private-token/u);
+  expect(await peer.exchange(call)).toEqual({ v: 1, re: call.id, outcome: 'accepted', result });
 });
 
 it('rejects unsafe voice results and exposes only bounded, redacted error messages', async () => {

@@ -33,14 +33,16 @@ async function closeDocument(options: UiPresentOptions | undefined, id: string, 
 }
 
 describe('portable context report document', () => {
-  it('emits every category, memory measurement, and detail row without a hint dependency', async () => {
+  it('emits the full report as JSON and retains the standalone Markdown', async () => {
     const h = harness();
     const controller = new AbortController();
-    const work = h.host.show(report(), controller.signal);
+    const data = report();
+    const work = h.host.show(data, controller.signal);
     const [document, options] = h.present.mock.calls[0]!;
     expect(document).toMatchObject({ kind: 'document', revision: 1, title: 'Context usage' });
     expect(document.hint).toEqual(CONTEXT_DOCUMENT_HINT);
     if (document.kind !== 'document') throw new Error('Expected report document');
+    expect(document.data).toEqual({ report: JSON.stringify(data) });
     expect(document.markdown).toContain('Free Space: 64 (64%)');
     expect(document.markdown).toContain('recalls 4');
     expect(document.markdown).toContain('extension-11 · 1 tools · 11 tokens');
@@ -80,6 +82,7 @@ describe('portable context report document', () => {
     const data = { ...original, breakdown: { ...original.breakdown, available: 0 }, contextWindow: null, usagePercent: null };
     const work = h.host.show(data, controller.signal);
     const [document, options] = h.present.mock.calls[0]!;
+    expect(document).toHaveProperty('data.report', JSON.stringify(data));
     expect(document).toHaveProperty('markdown', expect.stringContaining('Used: 36 / unknown (n/a) estimated'));
     await closeDocument(options, document.id, controller.signal);
     await work;
@@ -100,7 +103,7 @@ describe('portable context report document', () => {
   it('rejects oversized and incomplete reports before presenting instead of truncating', async () => {
     const h = harness();
     const data = report();
-    data.modelLabel = 'x'.repeat(256 * 1024);
+    data.modelLabel = 'é'.repeat(72 * 1024);
     await expect(h.host.show(data, new AbortController().signal)).rejects.toThrow('byte limit');
     await expect(h.host.show({ ...report(), skillDetailsTotal: 13 }, new AbortController().signal))
       .rejects.toThrow('every extension and skill detail row');

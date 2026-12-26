@@ -12,6 +12,8 @@ export function createContextViewUiHost(ui: ExtensionUi): ContextViewPresentatio
         id: `context-report-${++sequence}`, kind: 'document', revision: 1,
         hint: CONTEXT_DOCUMENT_HINT,
         title: 'Context usage', markdown: reportMarkdown(report),
+        // Document data allows strings but not nested JSON objects.
+        data: { report: JSON.stringify(report) },
         fallback: 'Full context usage report with token estimates and all available detail rows.',
         actions: [{ id: 'close', label: 'Close report', target: 'element', outcome: 'cancel' }],
       };

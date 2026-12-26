@@ -1,4 +1,4 @@
-import type { HostConfiguration, HostSetup, HostSubscriptions, HostVoice } from './host-services.js';
+import type { HostConfiguration, HostModel, HostSetup, HostSubscriptions, HostVoice } from './host-services.js';
 import { randomUUID } from 'node:crypto';
 import type { Socket } from 'node:net';
 import type { ModelRuntime } from '@felan-ai/agent-core';
@@ -46,6 +46,7 @@ export interface SessionServerOptions {
   setup?: HostSetup;
   subscriptions?: HostSubscriptions;
   voice?: HostVoice;
+  model?: HostModel;
   prepareOpenInteraction?(id: string, client: string, signal: AbortSignal): () => Promise<void>;
   broker?: BrokerDispatchPort;
   management?: { lifecycle: HostLifecycle; logs(params: OperationParams<'host.logs'>): OperationResult<'host.logs'> };

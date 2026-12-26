@@ -26,6 +26,7 @@ export const LIMITS = Object.freeze({
   windowsPipeCharacters: 240,
   statusTextBytes: 64 * 1024,
   instructionsBytes: 16 * 1024,
+  modelInputBytes: 256 * 1024,
 });
 
 export class ProtocolValidationError extends Error {

@@ -91,7 +91,9 @@ wire string so clients can handle future codes with a generic fallback.
 - Host: `hello`, `host.status`, `sessions.list`,
   `sessions.create`, `session.import`, `host.stop`, `host.restart`, `host.logs`,
   `host.subscriptions` (plan usage of signed-in subscriptions; offered only when
-  the host provides it).
+  the host provides it), `host.model.invoke` (one model reply to `input` with
+  optional `instructions`, outside any session; without `model` the host picks
+  a low-tier model from the connected providers).
 - Session binding/lifetime: `attach`, `detach`, `close`.
 - Voice broker: `host.voice.models`, `host.voice.connect`, `host.voice.route`.
 - Execution: `prompt`, `steer`, `follow_up`, `cancel`, `set_model`,

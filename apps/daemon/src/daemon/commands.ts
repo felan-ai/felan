@@ -1,4 +1,4 @@
-import type { HostConfiguration, HostSetup, HostSubscriptions, HostVoice } from './host-services.js';
+import type { HostConfiguration, HostModel, HostSetup, HostSubscriptions, HostVoice } from './host-services.js';
 import { registrySessionExecutions } from './session-services.js';
 import { SessionsServiceError, type AgentSession, type ModelRuntime } from '@felan-ai/agent-core';
 import { truncateTail } from '@earendil-works/pi-coding-agent';
@@ -40,6 +40,7 @@ export interface CommandOptions {
   setup?: HostSetup;
   subscriptions?: HostSubscriptions;
   voice?: HostVoice;
+  model?: HostModel;
   prepareOpenInteraction?(id: string, client: string, signal: AbortSignal): () => Promise<void>;
   invalidated(revisions: Readonly<Record<string, number>>): void;
 }
@@ -55,6 +56,7 @@ export class SessionCommands {
     if (options.setup) for (const op of ['host.setup.catalog', 'host.setup.status', 'host.setup.start', 'host.setup.read', 'host.setup.answer', 'host.setup.cancel', 'host.setup.open_link'] as const) this.operations.add(op);
     if (options.prepareOpenInteraction) this.operations.add('host.open_interaction');
     if (options.subscriptions) this.operations.add('host.subscriptions');
+    if (options.model) this.operations.add('host.model.invoke');
     if (options.voice) for (const op of ['host.voice.models', 'host.voice.connect', 'host.voice.route'] as const) this.operations.add(op);
   }
 
@@ -80,6 +82,14 @@ export class SessionCommands {
       case 'host.subscriptions': {
         if (!this.options.subscriptions) throw commandError('unavailable');
         return accepted(request, await this.options.subscriptions.read());
+      }
+      case 'host.model.invoke': {
+        const { model } = this.options;
+        if (!model) throw commandError('unavailable');
+        try { return accepted(request, await model.invoke(request.params, signal)); }
+        catch (error) {
+          return { v: 1, re: request.id, outcome: 'rejected', error: { code: 'unavailable', message: wellFormed(diagnosticMessage(error)), retryable: false } };
+        }
       }
       case 'host.voice.models':
       case 'host.voice.connect':

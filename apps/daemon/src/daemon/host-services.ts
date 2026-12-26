@@ -38,6 +38,11 @@ export interface HostSubscriptions {
   read(): Promise<HostSubscriptionsResult>;
 }
 
+/** One model reply outside any session, served as `host.model.invoke`. Failures can be shown to clients: never include upstream response bodies, headers, or credentials in error messages. */
+export interface HostModel {
+  invoke(params: OperationParams<'host.model.invoke'>, signal?: AbortSignal): Promise<OperationResult<'host.model.invoke'>>;
+}
+
 /** Failures can be shown to clients: never include upstream response bodies, headers, or credentials in error messages. */
 export interface HostVoice {
   models(signal?: AbortSignal): Promise<HostVoiceModelsResult>;
@@ -50,6 +55,7 @@ export interface HostServices {
   readonly setup: HostSetup;
   readonly subscriptions?: HostSubscriptions;
   readonly voice?: HostVoice;
+  readonly model?: HostModel;
   prepareRoot?(request: { cwd: string; extensions?: readonly string[] }, caller: {
     recipient?: string; signal: AbortSignal;
   }): Promise<{ cwd: string; extensionPaths: readonly string[] }>;

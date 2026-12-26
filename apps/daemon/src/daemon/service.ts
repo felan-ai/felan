@@ -164,7 +164,7 @@ export async function startDaemonService(target: DaemonTarget, options: {
           providerDigest: current.providerDigest, configDigest: current.configDigest };
       },
       setup: liveSetup, ...(host.subscriptions ? { subscriptions: host.subscriptions } : {}),
-      ...(host.voice ? { voice: host.voice } : {}),
+      ...(host.voice ? { voice: host.voice } : {}), ...(host.model ? { model: host.model } : {}),
       prepareOpenInteraction: (id, client, signal) => prepareHostInteraction({ broker,
         assertCurrent: () => owner.assertCurrent(), prepareOpen: (request, signal) => {
           if (!sessionRuntime.prepareOpenInteraction) throw new Error('Opening this interaction is unsupported.');
