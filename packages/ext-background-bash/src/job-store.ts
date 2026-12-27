@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import type { AgentRuntime, AgentRuntimeStorage } from '@felan-ai/agent-core';
 import { BackgroundBashRetention } from './retention.js';
 
@@ -46,6 +46,7 @@ export interface BackgroundBashInfo {
   foreground?: string;
   notice?: BackgroundBashNotice;
   noticeSession?: string;
+  ownerSession?: string;
   pid?: number;
   processGroupId?: number;
   processToken?: string;
@@ -118,6 +119,7 @@ const TERMINAL_STATUSES: ReadonlySet<BackgroundBashStatus> = new Set([
   'unknown',
 ]);
 const JOB_ID_PATTERN = /^bash-\d{14}-[a-f0-9]{6}$/u;
+const WORKSPACE_KEY_PATTERN = /^[a-z0-9._-]{1,48}-[a-f0-9]{12}$/u;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const jobOperations = new Map<string, Promise<void>>();
@@ -161,15 +163,23 @@ export class BackgroundBashJobStore {
   readonly jobsDir: string;
   readonly #storage: AgentRuntimeStorage;
   readonly #retention: BackgroundBashRetention;
+  #sessionId: string | undefined;
 
   constructor(
     private readonly runtime: AgentRuntime,
     storage: AgentRuntimeStorage,
+    private readonly options?: { rootScopedStorage?: boolean },
   ) {
     this.#storage = storage;
     this.rootDir = getBackgroundBashRoot(this.#storage.root, runtime.cwd);
     this.jobsDir = getBackgroundBashJobsDir(this.#storage.root, runtime.cwd);
-    this.#retention = new BackgroundBashRetention(runtime, storage, this.jobsDir, () => this.listIds(), (id, operation) => this.withJob(id, operation));
+    // Retention may prune this workspace, never jobs reached through cross-workspace discovery.
+    this.#retention = new BackgroundBashRetention(runtime, storage, this.jobsDir, () => this.listIds(this.jobsDir),
+      (id, operation) => this.withJob(join(this.jobsDir, id), operation));
+  }
+
+  setSessionId(sessionId: string): void {
+    this.#sessionId = sessionId;
   }
 
   async createJob(
@@ -193,8 +203,8 @@ export class BackgroundBashJobStore {
     }
 
     const info = this.#buildInfo(id, jobDir, command, executionMode, options);
-    const job = await this.withJob(id, async () => {
-      if (info.notice === 'pending') await this.writeNoticeMarker(id);
+    const job = await this.withJob(jobDir, async () => {
+      if (info.notice === 'pending') await this.writeNoticeMarker(jobDir);
       await this.writeInfo(info);
       return jobFromInfo(info);
     });
@@ -241,18 +251,19 @@ export class BackgroundBashJobStore {
       processToken: randomBytes(16).toString('hex'),
       ...(options?.foreground === undefined ? {} : { foreground: options.foreground }),
       ...(options?.noticeSession === undefined ? {} : { notice: 'pending' as const, noticeSession: options.noticeSession }),
+      ...(this.#sessionId === undefined ? {} : { ownerSession: this.#sessionId }),
     };
   }
 
   async readJob(id: string): Promise<BackgroundBashJob | undefined> {
-    return this.withJob(id, () => this.readStoredJob(id));
+    return this.withStoredJob(id, job => job);
   }
 
   async listJobs(status: BackgroundBashStatusFilter = 'all'): Promise<BackgroundBashJob[]> {
-    const ids = await this.listIds();
+    const locations = await this.listLocations();
     const jobs: BackgroundBashJob[] = [];
-    for (const id of ids) {
-      const job = await this.readJob(id);
+    for (const jobDir of locations.values()) {
+      const job = await this.withJob(jobDir, () => this.readStoredJob(jobDir));
       if (!job || job.meta.foreground !== undefined) continue;
       if (status !== 'all' && job.status.status !== status) continue;
       jobs.push(job);
@@ -272,13 +283,15 @@ export class BackgroundBashJobStore {
     if (options.cursor !== undefined && !isBackgroundBashJobId(options.cursor)) throw new Error('Invalid process query cursor.');
     if (options.status !== undefined && options.status !== 'all' && !STATUS_VALUES.has(options.status)) throw new Error('Invalid process query status.');
     if (options.search !== undefined && (typeof options.search !== 'string' || options.search.length > 256)) throw new Error('Process search must be at most 256 characters.');
-    const ids = await this.listIds();
+    const locations = await this.listLocations();
+    const ids = [...locations.keys()].sort().reverse();
     const candidates = options.cursor === undefined ? ids : ids.filter(id => id < options.cursor!);
     const search = options.search?.trim().toLowerCase();
     const cache = new Map<string, BackgroundBashJob | undefined>();
     const read = async (id: string) => {
       if (!cache.has(id)) {
-        const job = await this.readJob(id);
+        const jobDir = locations.get(id)!;
+        const job = await this.withJob(jobDir, () => this.readStoredJob(jobDir));
         cache.set(id, job && refresh ? await refresh(job) : job);
       }
       return cache.get(id);
@@ -302,10 +315,37 @@ export class BackgroundBashJobStore {
     return page;
   }
 
-  private async listIds(): Promise<string[]> {
-    await this.#storage.mkdir(this.jobsDir, { recursive: true });
-    const entries = await this.#storage.listFiles(this.jobsDir, { recursive: false, includeDirectories: true });
+  private async listIds(jobsDir: string): Promise<string[]> {
+    const entries = await this.listEntries(jobsDir, true);
     return [...new Set(entries.filter(isBackgroundBashJobId))].sort().reverse();
+  }
+
+  private async listEntries(path: string, includeDirectories = false): Promise<string[]> {
+    try { return await this.#storage.listFiles(path, { recursive: false, includeDirectories }); }
+    catch (error) {
+      if (error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) return [];
+      throw error;
+    }
+  }
+
+  private async siblingRoots(): Promise<string[]> {
+    if (this.#sessionId === undefined && !this.options?.rootScopedStorage) return [];
+    const parent = dirname(this.rootDir);
+    return (await this.listEntries(parent, true)).filter(key => WORKSPACE_KEY_PATTERN.test(key) && key !== basename(this.rootDir))
+      .map(key => join(parent, key));
+  }
+
+  private async listLocations(): Promise<Map<string, string>> {
+    const locations = new Map((await this.listIds(this.jobsDir)).map(id => [id, join(this.jobsDir, id)]));
+    for (const root of await this.siblingRoots()) {
+      const jobsDir = join(root, 'jobs');
+      for (const id of await this.listIds(jobsDir)) {
+        if (locations.has(id)) continue;
+        const jobDir = join(jobsDir, id);
+        if (await this.readInfo(jobDir)) locations.set(id, jobDir);
+      }
+    }
+    return locations;
   }
 
   async updatePid(
@@ -314,9 +354,7 @@ export class BackgroundBashJobStore {
     processGroupId?: number,
     options?: { executionMode?: 'detached' | 'pty'; promotedAt?: number },
   ): Promise<BackgroundBashJob | undefined> {
-    return this.withJob(id, async () => {
-      const job = await this.readStoredJob(id);
-      if (!job) return undefined;
+    return this.withStoredJob(id, async job => {
       const info: BackgroundBashInfo = {
         ...job.info,
         pid,
@@ -335,9 +373,7 @@ export class BackgroundBashJobStore {
     patch: Partial<BackgroundBashStatusFile> & { status: BackgroundBashStatus },
   ): Promise<BackgroundBashJob | undefined> {
     let changed = false;
-    const result = await this.withJob(id, async () => {
-      const job = await this.readStoredJob(id);
-      if (!job) return undefined;
+    const result = await this.withStoredJob(id, async job => {
       if (isTerminalStatus(job.status.status)) return job;
       const now = Date.now();
       const status: BackgroundBashStatusFile = {
@@ -366,9 +402,7 @@ export class BackgroundBashJobStore {
     executionMode: 'detached' | 'pty',
     promotedAt: number,
   ): Promise<BackgroundBashJob | undefined> {
-    return this.withJob(id, async () => {
-      const job = await this.readStoredJob(id);
-      if (!job) return undefined;
+    return this.withStoredJob(id, async job => {
       const { foreground, ...rest } = job.info;
       if (isTerminalStatus(job.status.status)) {
         // A foreground job that finished unwatched becomes listed without changing its outcome.
@@ -390,11 +424,10 @@ export class BackgroundBashJobStore {
 
   /** Records that `session` is owed a finish notice for the job. */
   async watchNotice(id: string, session: string): Promise<BackgroundBashJob | undefined> {
-    return this.withJob(id, async () => {
-      const job = await this.readStoredJob(id);
-      if (!job || (job.info.notice === 'pending' && job.info.noticeSession === session)) return job;
+    return this.withStoredJob(id, async job => {
+      if (job.info.notice === 'pending' && job.info.noticeSession === session) return job;
       const info: BackgroundBashInfo = { ...job.info, notice: 'pending', noticeSession: session };
-      await this.writeNoticeMarker(id);
+      await this.writeNoticeMarker(job.info.jobDir);
       await this.writeInfo(info);
       return jobFromInfo(info);
     });
@@ -402,43 +435,45 @@ export class BackgroundBashJobStore {
 
   /** Marks the pending notice of `session` delivered; only the call that changes it returns true. */
   async settleNotice(id: string, session: string): Promise<boolean> {
-    return this.withJob(id, async () => {
-      const job = await this.readStoredJob(id);
-      if (!job || job.info.notice !== 'pending' || job.info.noticeSession !== session) return false;
+    return await this.withStoredJob(id, async job => {
+      if (job.info.notice !== 'pending' || job.info.noticeSession !== session) return false;
       await this.writeInfo({ ...job.info, notice: 'delivered' });
-      await this.removeNoticeMarker(id);
+      await this.removeNoticeMarker(job.info.jobDir);
       return true;
-    });
+    }) ?? false;
   }
 
   /** Jobs that still owe a finish notice, to `session` when given, found through the notice index rather than a full job scan. */
   async pendingNotices(session?: string): Promise<BackgroundBashJob[]> {
-    await this.#storage.mkdir(this.noticesDir, { recursive: true });
-    const ids = await this.#storage.listFiles(this.noticesDir, { recursive: false });
-    const present = new Set(await this.listIds());
     const jobs: BackgroundBashJob[] = [];
-    for (const id of new Set(ids.filter(isBackgroundBashJobId))) {
-      const job = await this.withJob(id, async () => {
-        if (!present.has(id)) {
-          await this.removeNoticeMarker(id);
-          return undefined;
-        }
-        // An unreadable record keeps its marker; only a record that no longer owes a notice drops it.
-        const stored = await this.readStoredJob(id);
-        if (stored && stored.info.notice !== 'pending') await this.removeNoticeMarker(id);
-        return stored?.info.notice === 'pending' ? stored : undefined;
-      });
-      if (job && (session === undefined || job.info.noticeSession === session)) jobs.push(job);
+    for (const root of [this.rootDir, ...await this.siblingRoots()]) {
+      const ids = await this.listEntries(join(root, 'notices'));
+      if (ids.length === 0) continue;
+      const jobsDir = join(root, 'jobs');
+      const present = root === this.rootDir ? new Set(await this.listIds(jobsDir)) : undefined;
+      for (const id of new Set(ids.filter(isBackgroundBashJobId))) {
+        const jobDir = join(jobsDir, id);
+        const job = await this.withJob(jobDir, async () => {
+          if (present?.has(id) === false) {
+            await this.removeNoticeMarker(jobDir);
+            return undefined;
+          }
+          // An unreadable record keeps its marker; only a record that no longer owes a notice drops it.
+          const stored = await this.readStoredJob(jobDir);
+          if (stored && stored.info.notice !== 'pending') await this.removeNoticeMarker(jobDir);
+          return stored?.info.notice === 'pending' ? stored : undefined;
+        });
+        if (job && (session === undefined || job.info.noticeSession === session)) jobs.push(job);
+      }
     }
     jobs.sort((a, b) => a.meta.startedAt - b.meta.startedAt);
     return jobs;
   }
 
   async removeJob(id: string): Promise<void> {
-    if (!isBackgroundBashJobId(id)) return;
-    await this.withJob(id, async () => {
-      await this.removeNoticeMarker(id);
-      await this.#storage.remove(join(this.jobsDir, id), { recursive: true });
+    await this.withStoredJob(id, async ({ info }) => {
+      await this.removeNoticeMarker(info.jobDir);
+      await this.#storage.remove(info.jobDir, { recursive: true });
     });
   }
 
@@ -446,18 +481,23 @@ export class BackgroundBashJobStore {
     return join(this.rootDir, 'notices');
   }
 
-  private async writeNoticeMarker(id: string): Promise<void> {
-    await this.#storage.mkdir(this.noticesDir, { recursive: true });
-    await this.#storage.writeFile(join(this.noticesDir, id), new Uint8Array());
+  private noticeMarker(jobDir: string): string {
+    return join(dirname(dirname(jobDir)), 'notices', basename(jobDir));
+  }
+
+  private async writeNoticeMarker(jobDir: string): Promise<void> {
+    const marker = this.noticeMarker(jobDir);
+    await this.#storage.mkdir(dirname(marker), { recursive: true });
+    await this.#storage.writeFile(marker, new Uint8Array());
   }
 
   /** The marker only indexes pending notices; `info.json` stays authoritative, so a marker that outlives its notice is harmless. */
-  private async removeNoticeMarker(id: string): Promise<void> {
-    await this.#storage.remove(join(this.noticesDir, id)).catch(() => {});
+  private async removeNoticeMarker(jobDir: string): Promise<void> {
+    await this.#storage.remove(this.noticeMarker(jobDir)).catch(() => {});
   }
 
-  private async withJob<T>(id: string, operation: () => Promise<T>): Promise<T> {
-    const key = resolve(this.jobsDir, id);
+  private async withJob<T>(jobDir: string, operation: () => Promise<T>): Promise<T> {
+    const key = resolve(jobDir);
     const pending = (jobOperations.get(key) ?? Promise.resolve()).then(operation);
     const settled = pending.then(() => {}, () => {});
     jobOperations.set(key, settled);
@@ -468,10 +508,35 @@ export class BackgroundBashJobStore {
     }
   }
 
-  private async readStoredJob(id: string): Promise<BackgroundBashJob | undefined> {
+  private async withStoredJob<T>(id: string, operation: (job: BackgroundBashJob) => T | Promise<T>): Promise<T | undefined> {
     if (!isBackgroundBashJobId(id)) return undefined;
-    const jobDir = join(this.jobsDir, id);
-    const info = normalizeInfo(await readJson(this.#storage, join(jobDir, 'info.json')), id, jobDir);
+    const read = (root: string) => {
+      const jobDir = join(root, 'jobs', id);
+      return this.withJob(jobDir, async () => {
+        const job = await this.readStoredJob(jobDir);
+        return job && { value: await operation(job) };
+      });
+    };
+    const local = await read(this.rootDir);
+    if (local) return local.value;
+    for (const root of await this.siblingRoots()) {
+      const remote = await read(root);
+      if (remote) return remote.value;
+    }
+    return undefined;
+  }
+
+  private async readInfo(jobDir: string): Promise<BackgroundBashInfo | undefined> {
+    const info = normalizeInfo(await readJson(this.#storage, join(jobDir, 'info.json')), basename(jobDir), jobDir);
+    const jobsDir = dirname(jobDir);
+    if (!info || jobsDir === this.jobsDir) return info;
+    if (getBackgroundBashJobsDir(this.#storage.root, info.cwd) !== jobsDir) return undefined;
+    if (this.options?.rootScopedStorage || (this.#sessionId !== undefined && (info.ownerSession ?? info.noticeSession) === this.#sessionId)) return info;
+    return undefined;
+  }
+
+  private async readStoredJob(jobDir: string): Promise<BackgroundBashJob | undefined> {
+    const info = await this.readInfo(jobDir);
     if (info) {
       const completion = normalizeStatus(
         await readJson(this.#storage, info.completionPath),
@@ -485,7 +550,8 @@ export class BackgroundBashJobStore {
       return jobFromInfo(info);
     }
 
-    return this.readLegacyJob(id, jobDir);
+    if (dirname(jobDir) === this.jobsDir) return this.readLegacyJob(basename(jobDir), jobDir);
+    return undefined;
   }
 
   private async readLegacyJob(id: string, jobDir: string): Promise<BackgroundBashJob | undefined> {
@@ -643,6 +709,7 @@ function normalizeInfo(value: unknown, id: string, jobDir: string): BackgroundBa
     ...(typeof value.foreground === 'string' && value.foreground ? { foreground: value.foreground } : {}),
     ...(value.notice === 'pending' || value.notice === 'delivered' ? { notice: value.notice } : {}),
     ...(typeof value.noticeSession === 'string' && value.noticeSession ? { noticeSession: value.noticeSession } : {}),
+    ...(typeof value.ownerSession === 'string' && value.ownerSession ? { ownerSession: value.ownerSession } : {}),
   };
 }
 

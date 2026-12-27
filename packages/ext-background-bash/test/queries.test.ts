@@ -151,6 +151,23 @@ describe('incremental terminal retention', () => {
     expect(storage.remove).toHaveBeenCalledExactlyOnceWith(join(store.jobsDir, id(0)), { recursive: true });
   });
 
+  it('keeps moved-session jobs when retention runs in the new workspace', async () => {
+    const { store, storage, runtime } = fixture(0);
+    const movedCwd = resolve('/fixture/moved');
+    const moved = new BackgroundBashJobStore({ ...runtime, cwd: movedCwd }, storage);
+    moved.setSessionId('session-a');
+    const expired = Date.now() - TERMINAL_MAX_AGE_MS - 1;
+    seed(storage, store.jobsDir, 0, 'completed', 'from the original folder', expired);
+    patch(storage, store.jobsDir, 0, { noticeSession: 'session-a', notice: 'delivered' });
+    seed(storage, moved.jobsDir, 1, 'completed', 'from the new folder', expired);
+    patch(storage, moved.jobsDir, 1, { cwd: movedCwd });
+
+    for (let n = 0; n < RETENTION_INTERVAL; n++) await moved.recordCreated();
+
+    expect(storage.remove).toHaveBeenCalledExactlyOnceWith(join(moved.jobsDir, id(1)), { recursive: true });
+    expect(await moved.listJobs()).toMatchObject([{ meta: { id: id(0), cwd: runtime.cwd } }]);
+  });
+
   it('protects recent completions even beyond the count limit', async () => {
     const { store, storage, runtime } = fixture(0);
     for (let n = 0; n < 1_010; n++) seed(storage, store.jobsDir, n, 'completed', undefined, Date.now());

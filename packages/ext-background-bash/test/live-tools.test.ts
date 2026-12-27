@@ -55,7 +55,7 @@ type LiveFixture = {
    * Starts another extension instance on the same storage, as a new runtime or daemon does for a session. With `stores: false`
    * its session queues messages without storing them, like a held run that a stop ends before its next step.
    */
-  connect(sessionId: string, options?: { stores?: boolean }): Promise<LiveClient>;
+  connect(sessionId: string, options?: { stores?: boolean; workspace?: string }): Promise<LiveClient>;
   abortController(): AbortController;
 };
 
@@ -266,6 +266,40 @@ describe('registered Background Bash tools with live host processes', () => {
       await delay(1_000);
       expect(again.messages).toEqual([]);
       expect(next.messages).toHaveLength(1);
+    });
+  }, TEST_TIMEOUT_MS);
+
+  it('lists, reads, stops and delivers notices for the same session after moving folders', async () => {
+    await withLiveTools(async ({ runtime, owner, child, connect }) => {
+      const start = async (client: LiveClient, command: string) =>
+        (await call(client, 'bash', { command, background: true })).details as BackgroundBashDetails;
+      const finishing = await start(owner, "echo old-folder-output; while [ ! -f finish ]; do sleep 0.02; done");
+      const stopping = await start(owner, 'exec sleep 30');
+      const unrelated = await start(child, 'exec sleep 30');
+      try {
+        await owner.shutdown('reload');
+        const moved = await connect('owner-session', { workspace: 'moved-workspace' });
+        const listed = await call(moved, 'list_background_bash', {});
+        expect(listedJob(listed, finishing.id).status.status).toBe('running');
+        expect(listedJob(listed, stopping.id).status.status).toBe('running');
+        expect(listed.details).toMatchObject({ jobs: [expect.any(Object), expect.any(Object)], scanned: 2 });
+        await expect(call(moved, 'read_background_bash', { id: unrelated.id })).rejects.toThrow('Background process not found');
+        await expect(call(moved, 'stop_background_bash', { id: unrelated.id })).rejects.toThrow('Background process not found');
+        expect(listedJob(await call(child, 'list_background_bash', {}), unrelated.id).status.status).toBe('running');
+        await waitForOutput(moved, finishing.id, 'old-folder-output');
+        const stopped = await call(moved, 'stop_background_bash', { id: stopping.id });
+        expect(stopped.details).toMatchObject({ job: { meta: { cwd: runtime.cwd }, status: { status: 'killed' } } });
+
+        await runtime.writeFile('finish', new Uint8Array());
+        const notice = await within(moved.firstCompletion, OPERATION_TIMEOUT_MS, 'moved job completion message');
+        expect(notice).toMatchObject({ details: { job: { id: finishing.id, cwd: runtime.cwd, status: 'completed' } } });
+        await eventually(async () => decoder.decode(await runtime.storage('session').readFile(finishing.infoPath)),
+          record => JSON.parse(record).notice === 'delivered', 'moved job notice settles in its original folder');
+        expect(moved.messages).toHaveLength(1);
+      } finally {
+        await runtime.writeFile('finish', new Uint8Array());
+        await Promise.all([stopping, unrelated].map(job => call(child, 'stop_background_bash', { id: job.id }).catch(() => {})));
+      }
     });
   }, TEST_TIMEOUT_MS);
 
@@ -578,7 +612,13 @@ async function withLiveTools(run: (fixture: LiveFixture) => Promise<void>): Prom
     await run({
       runtime, owner, child,
       async connect(sessionId, options) {
-        const client = await createClient(runtime, pending, controllers, sessionId, options?.stores);
+        let nextRuntime = runtime;
+        if (options?.workspace !== undefined) {
+          const nextCwd = join(root, options.workspace);
+          await mkdir(nextCwd, { recursive: true });
+          nextRuntime = new HostAgentRuntime(nextCwd, { sessionStorageRoot, agentStorageRoot: join(root, 'owner-storage') });
+        }
+        const client = await createClient(nextRuntime, pending, controllers, sessionId, options?.stores);
         clients.push(client);
         return client;
       },

@@ -68,15 +68,19 @@ export class BackgroundBashManager {
   /** The host runtime of a Windows host runs POSIX calls through Git Bash. */
   readonly #gitBashHost: boolean;
 
-  constructor(private readonly runtime: AgentRuntime) {
+  constructor(private readonly runtime: AgentRuntime, options?: { rootScopedStorage?: boolean }) {
     this.#gitBashHost = process.platform === 'win32' && runtime.kind === 'host';
     this.#storage = runtime.storage('session');
-    this.#store = new BackgroundBashJobStore(runtime, this.#storage);
+    this.#store = new BackgroundBashJobStore(runtime, this.#storage, options);
     this.#coordinator = new BackgroundBashCoordinator(runtime, snapshot => this.#persistInteractiveSnapshot(snapshot.id, snapshot));
   }
 
-  async startInteractive(command: string): Promise<{ job: BackgroundBashJob; process: InteractiveBashProcess }> {
-    const job = await this.#store.createJob(command, 'pty');
+  setSessionId(sessionId: string): void {
+    this.#store.setSessionId(sessionId);
+  }
+
+  async startInteractive(command: string, options?: { noticeSession?: string }): Promise<{ job: BackgroundBashJob; process: InteractiveBashProcess }> {
+    const job = await this.#store.createJob(command, 'pty', options);
     const finishLaunch = trackLaunch(job.meta.jobDir);
     try {
       await createOutputLog(this.#storage, job.meta.logPath);
@@ -105,6 +109,7 @@ export class BackgroundBashManager {
         signal: null,
         error: errorMessage(error),
       });
+      if (options?.noticeSession !== undefined) await this.#store.settleNotice(job.meta.id, options.noticeSession);
       throw error;
     } finally {
       finishLaunch();
@@ -116,6 +121,7 @@ export class BackgroundBashManager {
   }
 
   async writeInteractive(id: string, chars: string): Promise<InteractiveBashProcess> {
+    if (!await this.#store.readJob(id)) throw new Error(`Background process not found: ${id}`);
     return this.#coordinator.write(id, chars);
   }
 
@@ -425,6 +431,7 @@ export class BackgroundBashManager {
     await pendingLaunches.get(key);
     const stored = await this.#store.readJob(id);
     if (!stored) throw new Error(`Background process not found: ${id}`);
+    if (stored.meta.jobDir !== key) await pendingLaunches.get(resolve(stored.meta.jobDir));
     if (stored.meta.executionMode === 'attached') {
       return await this.#store.markStatus(id, {
         status: 'unknown', exitCode: null, signal: null, error: UNATTACHED_PROCESS_ERROR,

@@ -198,6 +198,16 @@ describe('BackgroundBashJobStore metadata compatibility', () => {
     expect(await store.pendingNotices('session-a')).toEqual([]);
   });
 
+  it('only lets an explicitly root-scoped caller find a sibling job without a session identity', async () => {
+    const storage = new MemoryStorage();
+    const original = new BackgroundBashJobStore(runtime('/workspace/project'), storage);
+    const movedRuntime = runtime('/workspace/moved');
+    const job = await original.createJob('true');
+
+    await expect(new BackgroundBashJobStore(movedRuntime, storage).readJob(job.meta.id)).resolves.toBeUndefined();
+    await expect(new BackgroundBashJobStore(movedRuntime, storage, { rootScopedStorage: true }).readJob(job.meta.id)).resolves.toEqual(job);
+  });
+
   it('does not rewrite a terminal outcome or its timestamps on repeated observations', async () => {
     const storage = new MemoryStorage();
     const store = new BackgroundBashJobStore(runtime('/workspace/project'), storage);

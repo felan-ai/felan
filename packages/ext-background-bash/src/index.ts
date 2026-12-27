@@ -313,6 +313,7 @@ export function createBackgroundBashExtension(): FelanExtension {
       parameters: createBashParams(config.foregroundTimeoutSeconds),
       async execute(_toolCallId, params: BashParams, signal, _onUpdate, ctx) {
         if (signal?.aborted) throw new Error('Command cancelled');
+        const noticeSession = ctx.sessionManager.getSessionId();
         const timeoutSeconds = params.timeout ?? config.foregroundTimeoutSeconds;
         // Some models pass milliseconds; the configured timeout caps the wait so a misread value cannot block the session for hours.
         const foregroundSeconds = Math.min(timeoutSeconds, config.foregroundTimeoutSeconds);
@@ -325,7 +326,7 @@ export function createBackgroundBashExtension(): FelanExtension {
         if (foreground) {
           const result = await runForegroundCommand(manager, pi.runtime, storage, params.command, {
             timeoutMs: foregroundSeconds * 1_000,
-            noticeSession: ctx.sessionManager.getSessionId(),
+            noticeSession,
             ...(signal === undefined ? {} : { signal }),
           });
           if (result.kind === 'exited') {
@@ -346,16 +347,14 @@ export function createBackgroundBashExtension(): FelanExtension {
           job = result.job;
         } else {
           job = interactive
-            ? (await manager.startInteractive(normalized.command)).job
-            : await manager.start(normalized.command, { noticeSession: ctx.sessionManager.getSessionId() });
+            ? (await manager.startInteractive(normalized.command, { noticeSession })).job
+            : await manager.start(normalized.command, { noticeSession });
         }
         if (signal?.aborted) {
           if (interactive) await manager.stopInteractive(job.meta.id).catch(() => {});
-          else {
-            await manager.stop(job.meta.id).catch(() => {});
-            // The cancelled call returns no job, so no notice is owed for it.
-            await manager.settleNotice(job.meta.id, ctx.sessionManager.getSessionId()).catch(() => {});
-          }
+          else await manager.stop(job.meta.id).catch(() => {});
+          // The cancelled call returns no job, so no notice is owed for it.
+          await manager.settleNotice(job.meta.id, noticeSession).catch(() => {});
           throw new Error('Command cancelled');
         }
         if (interactive && params.background !== true && timeoutSeconds > 0) {
@@ -369,6 +368,7 @@ export function createBackgroundBashExtension(): FelanExtension {
             }
             if (!result.running) {
               const completed = await manager.get(job.meta.id);
+              await acknowledgeCompletion(completed);
               return {
                 content: [{ type: 'text', text: formatForegroundOutput(completed, result.output) }],
                 details: { background: false, id: job.meta.id, status: completed.status.status, output: result.output },
@@ -377,6 +377,7 @@ export function createBackgroundBashExtension(): FelanExtension {
           } catch (error) {
             if (signal?.aborted) {
               await manager.stopInteractive(job.meta.id, 'SIGTERM').catch(() => {});
+              await manager.settleNotice(job.meta.id, noticeSession).catch(() => {});
               throw new Error('Command cancelled', { cause: error });
             }
             throw error;
@@ -593,6 +594,7 @@ export function createBackgroundBashExtension(): FelanExtension {
   pi.on('agent_end', settleStoredNotices);
   pi.on('session_start', async (_event, ctx) => {
     sessionId = ctx.sessionManager.getSessionId();
+    manager.setSessionId(sessionId);
     registerControls();
     await enableExtension(ctx);
     if (backgroundBashActive) {
