@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { messageText } from '../../src/tui/completion-text.js';
 import {
   createExtensionServiceAccess,
@@ -415,6 +416,7 @@ function createHarness(
   const pi = {
     services: createExtensionServiceAccess(registry, {}),
     ui: createUnavailableExtensionUi(),
+    events: new EventEmitter(),
     runtime,
     agentDir: '/agent',
     registerCapability: vi.fn(),

@@ -399,6 +399,8 @@ export class BackgroundBashManager {
     id: string,
     timeoutSeconds?: number,
     signal?: AbortSignal,
+    /** Ends the wait like its timeout once this returns true. */
+    interrupted: () => boolean = () => false,
   ): Promise<WaitBackgroundBashResult> {
     const deadline = timeoutSeconds === undefined
       ? undefined
@@ -408,7 +410,7 @@ export class BackgroundBashManager {
       signal?.throwIfAborted();
       const job = await this.get(id);
       if (isTerminalStatus(job.status.status)) return { job, timedOut: false };
-      if (deadline !== undefined && Date.now() >= deadline) return { job, timedOut: true };
+      if (deadline !== undefined && Date.now() >= deadline || interrupted()) return { job, timedOut: true };
 
       const delay = deadline === undefined
         ? WAIT_POLL_MS

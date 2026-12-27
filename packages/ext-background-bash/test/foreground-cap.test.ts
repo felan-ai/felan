@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -64,7 +65,7 @@ async function withLive(config: number | undefined, run: (f: {
   const emit = async (name: string, event: unknown) => { for (const handler of handlers.get(name) ?? []) await handler(event, ctx); };
   let activeTools: string[] = [];
   const pi = {
-    runtime, ui: createUnavailableExtensionUi(),
+    runtime, events: new EventEmitter(), ui: createUnavailableExtensionUi(),
     config: config === undefined ? {} : { foregroundTimeoutSeconds: config },
     registerShortcut() {}, registerCommand() {}, registerMessageRenderer() {},
     registerTool(tool: ToolDefinition) { tools.set(tool.name, tool); },

@@ -34,7 +34,8 @@ const gated = (name: string) => `echo ${name} >> calls.log; while [ ! -f ${name}
 /**
  * Root A creates a task, starts a subagent and runs a gated command; its continued step lists the tasks. The subagent runs a
  * gated command. Root B runs a gated command. Root C starts a background command that waits for `c-job.go` and runs a gated
- * command. Root D starts a subagent that does the same with `d-job.go`. Every later request is answered with text, once
+ * command. Root D starts a subagent that does the same with `d-job.go`. Root E starts a
+ * background command that waits for `e-job.go`, then waits for it with `wait_background_bash`. Every later request is answered with text, once
  * `answering` resolves.
  */
 function scriptedModel() {
@@ -47,7 +48,7 @@ function scriptedModel() {
         const stream = createAssistantMessageEventStream();
         const users = context.messages.filter(message => message.role === 'user').map(text).join('\n');
         const who = users.includes('CHILD-A') ? 'child-a' : users.includes('CHILD-D') ? 'child-d' : users.includes('ROOT-A') ? 'root-a' : users.includes('ROOT-B') ? 'root-b'
-          : users.includes('ROOT-C') ? 'root-c' : users.includes('ROOT-D') ? 'root-d' : 'other';
+          : users.includes('ROOT-C') ? 'root-c' : users.includes('ROOT-D') ? 'root-d' : users.includes('ROOT-E') ? 'root-e' : 'other';
         const turn = context.messages.filter(message => message.role === 'assistant').length;
         calls.push({ who, turn, context: structuredClone(context) });
         let content: AssistantMessage['content'] = [{ type: 'text', text: `${who} turn ${turn}` }];
@@ -70,6 +71,11 @@ function scriptedModel() {
           { type: 'toolCall', id: 'd-job', name: 'bash', arguments: { command: 'while [ ! -f d-job.go ]; do sleep 0.05; done; echo d-job-finished', background: true } },
           { type: 'toolCall', id: 'd-bash', name: 'bash', arguments: { command: gated('child-d') } },
         ];
+        else if (who === 'root-e' && turn === 0) content = [
+          { type: 'toolCall', id: 'e-job', name: 'bash', arguments: { command: 'while [ ! -f e-job.go ]; do sleep 0.05; done; echo e-job-finished', background: true } },
+        ];
+        else if (who === 'root-e' && turn === 1) content = [{ type: 'toolCall', id: 'e-wait', name: 'wait_background_bash',
+          arguments: { id: /bash-\d{14}-[a-f0-9]{6}/u.exec(context.messages.map(text).join('\n'))![0], timeout: 600 } }];
         void script.answering.then(() => stream.push({ type: 'done', reason: content[0]!.type === 'toolCall' ? 'toolUse' : 'stop', message: assistant(content) }));
         return stream;
       } });

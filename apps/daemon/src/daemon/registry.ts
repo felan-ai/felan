@@ -3,7 +3,7 @@ import { closeSync, constants, existsSync, fstatSync, openSync, writeFileSync } 
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { AgentRuntime, AgentSession, SessionEntry } from '@felan-ai/agent-core';
+import { announceRunHold, type AgentRuntime, type AgentSession, type SessionEntry } from '@felan-ai/agent-core';
 import { parseInteraction, parseSchema, type Interaction, type InteractionAnswer, type KnownSessionChange, type OperationParams, type Origin, type Policy, type SessionSnapshot } from '@felan-ai/session-protocol';
 import { RegistryExecutions, ExecutionHost } from './executions.js';
 import { executionSummaryCache } from './execution-summary-cache.js';
@@ -93,7 +93,7 @@ interface Entry {
   held?: ContinueRecord;
 }
 class RegistryOpeningCancelled extends Error {}
-interface StepHold { held: boolean; changed(): void }
+interface StepHold { held: boolean; readonly ended: AbortController; changed(): void }
 
 export class SessionRegistry {
   readonly processes: RegistryProcesses;
@@ -252,9 +252,10 @@ export class SessionRegistry {
   async holdRuns(signal: AbortSignal, outside: () => Promise<{ busy: boolean; questions: number }>): Promise<number> {
     this.assertAdmission();
     if (!this.draining || this.stepHold) throw new Error('Runs are held only once, after admission closed.');
-    const hold: StepHold = { held: false, changed: () => {} };
+    const hold: StepHold = { held: false, ended: new AbortController(), changed: () => {} };
     this.stepHold = hold;
     try {
+      for (const entry of this.entries.values()) announceRunHold(entry.binding.runtime.session, hold.ended.signal);
       for (;;) {
         signal.throwIfAborted();
         const { busy, questions } = await outside();
@@ -313,6 +314,7 @@ export class SessionRegistry {
    */
   private releaseHeld(): void {
     if (!this.stepHold) return;
+    this.stepHold.ended.abort();
     this.stepHold = undefined;
     try { this.options.store.deleteHeldRuns([...this.entries].filter(([, entry]) => entry.held).map(([id]) => id)); }
     finally { for (const entry of this.entries.values()) { delete entry.held; entry.parked?.release('continue'); } }

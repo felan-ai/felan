@@ -1,6 +1,6 @@
 {
   "name": "@felan-ai/ext-background-bash",
-  "version": "0.20.12",
+  "version": "0.20.13",
   "description": "Runtime-portable detached Bash processes for Felan",
   "license": "MIT",
   "type": "module",
@@ -39,7 +39,7 @@
     "typebox": "1.3.27"
   },
   "peerDependencies": {
-    "@felan-ai/agent-core": "catalog:agent-core"
+    "@felan-ai/agent-core": "^0.19.14"
   },
   "devDependencies": {
     "@felan-ai/agent-core": "workspace:*"

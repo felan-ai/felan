@@ -1,4 +1,5 @@
 import {
+  RUN_HOLD_PENDING_EVENT,
   StringEnum,
   associateExtensionConfig,
   configField,
@@ -6,6 +7,7 @@ import {
   defineExtensionConfig,
   type ExtensionContext,
   type FelanExtension,
+  type RunHoldPendingEvent,
 } from '@felan-ai/agent-core';
 import { Type, type Static } from 'typebox';
 import { normalizeBackgroundCommand } from './command-normalizer.js';
@@ -123,6 +125,8 @@ export function createBackgroundBashExtension(): FelanExtension {
   const commonPresentation = createCommonProcessPresentation(pi.ui);
   const storage = pi.runtime.storage('session');
   const manager = new BackgroundBashManager(pi.runtime);
+  let pendingHold: AbortSignal | undefined;
+  pi.events.on(RUN_HOLD_PENDING_EVENT, (event) => { pendingHold = (event as RunHoldPendingEvent).signal; });
   const foregroundBash = createRuntimeCodingTools(pi.runtime, { shellFlavor: 'posix' })
     .find((tool) => tool.name === 'bash')!;
   let helperToolsRegistered = false;
@@ -458,7 +462,8 @@ export function createBackgroundBashExtension(): FelanExtension {
         const wasWatched = suppressCompletion(params.id);
         let result: Awaited<ReturnType<BackgroundBashManager['wait']>>;
         try {
-          result = await manager.wait(params.id, params.timeout, signal);
+          // The process outlives a host restart, but a wait longer than the host's limit would cancel the restart.
+          result = await manager.wait(params.id, params.timeout, signal, () => pendingHold?.aborted === false);
         } catch (error) {
           if (wasWatched) watchCompletion(params.id);
           throw error;

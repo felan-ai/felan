@@ -1,7 +1,7 @@
 # ADR 0050: Hold active runs at a step end
 
 > Status: Accepted
-> Date: 2026-11-27
+> Date: 2026-11-27; amended 2026-12-27 for background waits
 > Deciders: Felan maintainers
 > Related: [ADR 0049](0049-wait-on-a-detached-job-for-foreground-bash.md),
 > [contract](../shared-session-daemon/contract-change-requests-felan.md#holding-active-runs-for-host-restarts)
@@ -38,6 +38,12 @@ the control store. Then the daemon answers `held`.
   answers `busy` too, idle holds included, while the daemon restores at
   startup the sessions whose background jobs may still run or still owe a
   finish notice, because a closed admission stops that restore.
+- When a hold starts to wait, the daemon emits `RUN_HOLD_PENDING_EVENT` on each
+  resident session's `pi.events` bus. The event carries a signal that aborts
+  when the hold is cancelled. `wait_background_bash` then returns "still
+  running", because its process outlives the restart but a wait longer than
+  `stepTimeoutMs` cancelled every restart (added 2026-12-27). Other tools still
+  run to their end.
 - A cancelled or expired hold deletes the records and releases each waiting
   step with its original decision, so the run continues in place as if it had
   only paused. The steps are released even if the delete fails. Subagents that

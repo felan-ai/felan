@@ -1,10 +1,12 @@
 import {
+  RUN_HOLD_PENDING_EVENT,
   createUnavailableExtensionUi,
   type AgentRuntime,
   type ExtensionContext,
   type FelanExtensionAPI,
   type ToolDefinition,
 } from '@felan-ai/agent-core';
+import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runForegroundCommand } from '../src/foreground.js';
 import { createBackgroundBashExtension } from '../src/index.js';
@@ -97,7 +99,26 @@ describe('foreground bash routing', () => {
     const wait = vi.spyOn(BackgroundBashManager.prototype, 'wait').mockResolvedValue({ job, timedOut: true });
     await f.tools.get('wait_background_bash')!.execute('test-wait', { id: job.meta.id, timeout: 180_000 }, undefined, undefined,
       f.ctx as Parameters<ToolDefinition['execute']>[4]);
-    expect(wait).toHaveBeenCalledExactlyOnceWith(job.meta.id, 180_000, undefined);
+    expect(wait).toHaveBeenCalledExactlyOnceWith(job.meta.id, 180_000, undefined, expect.any(Function));
+  });
+
+  it('returns from wait_background_bash while a host restart waits for the step, and waits again once it is cancelled', async () => {
+    const f = await fixture();
+    const job = { meta: { id: 'bash-20261126000000-abcdef', command: 'command' }, status: { status: 'running' } } as unknown as BackgroundBashJob;
+    vi.spyOn(BackgroundBashManager.prototype, 'get').mockResolvedValue(job);
+    const wait = (timeout: number) => f.tools.get('wait_background_bash')!.execute('test-wait', { id: job.meta.id, timeout }, undefined, undefined,
+      f.ctx as Parameters<ToolDefinition['execute']>[4]);
+    const running = wait(600);
+    const hold = new AbortController();
+    f.events.emit(RUN_HOLD_PENDING_EVENT, { signal: hold.signal });
+    expect(await running).toMatchObject({ content: [{ text: expect.stringContaining('still running') }], details: { timedOut: true } });
+    // A wait that the same step starts later must not block the restart either.
+    expect(await wait(600)).toMatchObject({ details: { timedOut: true } });
+
+    hold.abort();
+    const started = performance.now();
+    expect(await wait(0.2)).toMatchObject({ details: { timedOut: true } });
+    expect(performance.now() - started).toBeGreaterThan(150);
   });
 
   it('formats a truncated foreground result without a spill path or exit code', async () => {
@@ -164,8 +185,9 @@ async function fixture(options: { config?: number | undefined; processes?: boole
     ...(options.processes === false ? {} : { processes: { startShell: vi.fn() } }),
   } as unknown as AgentRuntime;
   let activeTools = ['bash'];
+  const events = new EventEmitter();
   const pi = {
-    runtime, ui: createUnavailableExtensionUi(),
+    runtime, events, ui: createUnavailableExtensionUi(),
     config: { foregroundTimeoutSeconds: options.config },
     registerShortcut() {}, registerCommand() {}, registerMessageRenderer() {}, sendMessage() {},
     registerTool(tool: ToolDefinition) { tools.set(tool.name, tool); },
@@ -179,7 +201,7 @@ async function fixture(options: { config?: number | undefined; processes?: boole
   vi.mocked(runForegroundCommand).mockResolvedValue({ kind: 'exited', output: 'output', exitCode: 0, truncated: false });
   await handlers.get('session_start')?.({}, ctx);
   return {
-    runtime, tools, start, shell, ctx,
+    runtime, tools, start, shell, ctx, events,
     bash: (params: Record<string, unknown>, signal?: AbortSignal) => tools.get('bash')!.execute(
       'test-bash', params, signal, undefined, ctx as Parameters<ToolDefinition['execute']>[4],
     ),

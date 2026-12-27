@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Type } from 'typebox';
-import { RUN_HOLD_EVENT, type AssistantMessage, type Context, type ExtensionAPI, type RunHoldEvent } from '@felan-ai/agent-core';
+import { RUN_HOLD_EVENT, RUN_HOLD_PENDING_EVENT, type AssistantMessage, type Context, type ExtensionAPI, type RunHoldEvent, type RunHoldPendingEvent } from '@felan-ai/agent-core';
 import { SessionClient } from '../../felan/src/client/client.js';
 import { TestHostConfiguration as DaemonConfiguration } from './fixtures/host-services.js';
 import { createRegistryInteractionBroker } from '../src/daemon/broker.js';
@@ -172,6 +172,17 @@ it('cancels the attempt after stepTimeoutMs: held runs continue, admission reope
   for (const name of ['a', 'b']) expect(f.requestsFor(name).map(request => request.turn)).toEqual([0, 1]);
   expect(f.complete).not.toHaveBeenCalled();
 });
+
+it('tells every resident session when a hold starts to wait and when it is cancelled', async () => {
+  const signals: AbortSignal[] = [];
+  const f = await fixture({ extension: pi => { pi.events.on(RUN_HOLD_PENDING_EVENT, event => { signals.push((event as RunHoldPendingEvent).signal); }); } });
+  await f.run('a'); await f.run('b');
+  expect(signals).toEqual([]);
+  const response = f.hold({ stepTimeoutMs: 300 });
+  await vi.waitFor(() => expect(signals.length).toBeGreaterThanOrEqual(2), WAIT);
+  expect(await response).toMatchObject({ outcome: 'rejected', error: { code: 'hold_cancelled' } });
+  expect(signals.every(signal => signal.aborted)).toBe(true);
+}, TEST_TIMEOUT_MS);
 
 it('waits three minutes for runs to hold when the request names no limit', async () => {
   const f = await fixture();

@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { EventEmitter } from 'node:events';
 import { mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -637,7 +638,7 @@ async function createClient(
   let callId = 0;
   let shutdown: Promise<void> | undefined;
   const pi = {
-    runtime, ui: createUnavailableExtensionUi(),
+    runtime, events: new EventEmitter(), ui: createUnavailableExtensionUi(),
     registerShortcut() {},
     registerTool(tool: ToolDefinition) { tools.set(tool.name, tool); },
     registerMessageRenderer() {},

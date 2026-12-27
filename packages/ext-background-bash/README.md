@@ -50,7 +50,7 @@ runtime's explicit POSIX shell flavor and `runtime.processes.startShell`.
   `search` select broader pages. Follow the returned `nextCursor` while
   `hasMore` is true, including after an empty filtered page.
 - `read_background_bash` reads trailing process output, capped at 128 KiB of log content. Larger files use POSIX `tail` without loading the whole log.
-- `wait_background_bash` waits for terminal status without returning log output.
+- `wait_background_bash` waits for terminal status without returning log output. It returns early, like at its timeout, when the host waits for the step to end before a restart; the process keeps running.
 - `stop_background_bash` sends `SIGTERM` or `SIGKILL`.
 - `/processes` opens the generic process list and output documents through `pi.ui`.
 - Felan's TUI provides `Ctrl+Shift+J` and an inline process/log view.
