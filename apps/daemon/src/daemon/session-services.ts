@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { open, stat } from 'node:fs/promises';
+import { lstat, open, stat } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
+import { basename, dirname, join } from 'node:path';
 import { SessionsServiceError, type HostSessionsSelector, type SessionRef, type SessionsHistory, type SessionsService } from '@felan-ai/agent-core';
 import { createSessionHistoryBackend, type SessionHistorySource } from '../session-history.js';
 import type { ControlSessionMetadata } from './control-state.js';
@@ -100,13 +101,26 @@ function createRegistrySessionsHistory(registry: SessionRegistry, current: Sessi
     }
   };
   const visible = (stored: DeepReadonly<ControlSessionMetadata>) => selector?.kind !== 'project' || stored.cwd === selector.cwd;
-  const sourceOf = async (stored: DeepReadonly<ControlSessionMetadata>, signal?: AbortSignal): Promise<SessionHistorySource> => {
+  const ownedStat = (path: string) => stat(registry.options.owner.assertOwnsPath(path));
+  /** An ownership check blocks on about 20 system calls, and thousands of transcripts share a few directories, so each directory is checked once. */
+  const sharedDirectoryStat = () => {
+    const directories = new Map<string, string>();
+    return async (path: string) => {
+      const directory = dirname(path);
+      let owned = directories.get(directory);
+      if (owned === undefined) directories.set(directory, owned = registry.options.owner.assertOwnsPath(directory));
+      const info = await lstat(join(owned, basename(path)));
+      // A link can leave the owned directory, so its target needs its own check.
+      return info.isSymbolicLink() ? ownedStat(path) : info;
+    };
+  };
+  const sourceOf = async (stored: DeepReadonly<ControlSessionMetadata>, signal?: AbortSignal, statTranscript = ownedStat): Promise<SessionHistorySource> => {
     signal?.throwIfAborted();
     let bytes: number | undefined;
     let diagnostic: 'inaccessible' | 'oversize' | undefined;
     let updatedAt = stored.updatedAt;
     try {
-      const info = await stat(registry.options.owner.assertOwnsPath(stored.piPath));
+      const info = await statTranscript(stored.piPath);
       if (!info.isFile()) diagnostic = 'inaccessible';
       else {
         bytes = info.size; updatedAt = Math.max(updatedAt, Math.floor(info.mtimeMs));
@@ -130,7 +144,8 @@ function createRegistrySessionsHistory(registry: SessionRegistry, current: Sessi
     },
     inventory: async ({ signal }) => {
       signal?.throwIfAborted();
-      return mapConcurrent(registry.listed().filter(visible), stored => sourceOf(stored, signal));
+      const statTranscript = sharedDirectoryStat();
+      return mapConcurrent(registry.listed().filter(visible), stored => sourceOf(stored, signal, statTranscript));
     },
     // A single lookup avoids cloning every listed row; the filters mirror `registry.listed()`.
     refresh: async ({ key, sessionId }, { signal }) => {

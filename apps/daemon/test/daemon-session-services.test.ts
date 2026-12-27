@@ -1,4 +1,4 @@
-import { appendFile, lstat, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
+import { appendFile, lstat, mkdtemp, rename, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -208,6 +208,37 @@ describe('host sessions history', () => {
       await f.service.list({ scope: 'project' });
       expect(f.registry.options.owner.assertOwnsPath.mock.calls.map(([path]) => path)).toEqual(live ? [f.rows[0]!.piPath] : []);
     }
+  });
+
+  it('checks the ownership of a shared directory once per inventory', async () => {
+    const f = await historyFixture({ kind: 'all' });
+    expect((await f.service.list({ scope: 'visible' })).items).toHaveLength(4);
+    expect(f.registry.options.owner.assertOwnsPath.mock.calls).toEqual([[dirname(f.rows[0]!.piPath)]]);
+  });
+
+  it('reports every transcript of a directory the daemon does not own as inaccessible', async () => {
+    const f = await historyFixture({ kind: 'all' });
+    f.registry.options.owner.assertOwnsPath.mockImplementation(() => { throw new Error('outside the daemon store roots'); });
+    const { items } = await f.service.list({ scope: 'visible' });
+    expect(items.map(row => row.diagnostic)).toEqual(Array(4).fill('inaccessible'));
+  });
+
+  it.skipIf(process.platform === 'win32')('checks the target of a linked transcript', async () => {
+    const f = await historyFixture({ kind: 'all' });
+    const { piPath } = f.rows.find(row => row.id === 'beta')!;
+    const target = join(dirname(piPath), 'target');
+    await rename(piPath, target);
+    await symlink(target, piPath);
+    const diagnostic = async () => (await f.service.list({ scope: 'visible' })).items.find(row => row.id === 'beta')!.diagnostic;
+    expect(await diagnostic()).toBeUndefined();
+    expect(f.registry.options.owner.assertOwnsPath).toHaveBeenCalledWith(piPath);
+
+    f.registry.options.owner.assertOwnsPath.mockImplementation(path => {
+      if (path === piPath) throw new Error('outside the daemon store roots');
+      return path;
+    });
+    f.loaded.add('alpha');
+    expect(await diagnostic()).toBe('inaccessible');
   });
 
   it('preserves invalid request and abort handling', async () => {
