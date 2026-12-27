@@ -2,6 +2,7 @@ import { beforeEach as beforeMemoryTest } from "vitest";
 import { createMemoryBackend } from './backend.js';
 let { resolveLocalMemoryProject } = createMemoryBackend();
 beforeMemoryTest(() => { ({ resolveLocalMemoryProject } = createMemoryBackend()); });
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -35,9 +36,47 @@ describe('local memory project identity', () => {
     const root = await temporaryDirectory();
     const workspace = join(root, 'not-a-repository');
     await mkdir(workspace, { recursive: true });
-    await expect(resolveLocalMemoryProject(workspace)).resolves.toMatchObject({ canonicalRoot: await realpath(workspace) });
+    await expect(resolveLocalMemoryProject(workspace)).resolves.toEqual(projectFor(await realpath(workspace)));
+  });
+
+  it('uses the existing main checkout key from a linked worktree', async () => {
+    const root = await temporaryDirectory();
+    const main = join(root, 'main checkout');
+    const worktree = join(root, 'linked checkout');
+    git(root, 'init', main);
+    git(main, 'commit', '--allow-empty', '-m', 'Initial commit');
+    git(main, 'worktree', 'add', '--detach', worktree);
+    const nested = join(worktree, 'nested');
+    await mkdir(nested);
+    const expected = projectFor(await realpath(main));
+
+    await expect(resolveLocalMemoryProject(main)).resolves.toEqual(expected);
+    await expect(resolveLocalMemoryProject(worktree)).resolves.toEqual(expected);
+    await expect(resolveLocalMemoryProject(nested)).resolves.toEqual(expected);
+  });
+
+  it('keeps the workspace key when the common directory is bare or stored separately', async () => {
+    const root = await temporaryDirectory();
+    const bare = join(root, 'bare', '.git');
+    const bareWorktree = join(root, 'bare worktree');
+    const main = join(root, 'separate checkout');
+    const worktree = join(root, 'separate worktree');
+    git(root, 'init', '--separate-git-dir', join(root, 'metadata'), main);
+    git(main, 'commit', '--allow-empty', '-m', 'Initial commit');
+    await mkdir(join(root, 'bare'));
+    git(root, 'clone', '--bare', main, bare);
+    git(bare, 'worktree', 'add', '--detach', bareWorktree);
+    git(main, 'worktree', 'add', '--detach', worktree);
+
+    for (const workspace of [bare, bareWorktree, main, worktree]) {
+      await expect(resolveLocalMemoryProject(workspace)).resolves.toEqual(projectFor(await realpath(workspace)));
+    }
   });
 });
+
+function git(cwd: string, ...args: string[]): void {
+  execFileSync('git', ['-c', 'user.name=Memory Test', '-c', 'user.email=memory@example.test', '-c', 'commit.gpgSign=false', ...args], { cwd, stdio: 'pipe' });
+}
 
 describe('local memory project discovery', () => {
   it('returns no projects when the storage directory does not exist', async () => {

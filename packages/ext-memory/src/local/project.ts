@@ -3,7 +3,7 @@ import { removeIfPresent } from './context.js';
 import { acquireLocalMemoryLease } from './lease.js';
 import { createHash, randomUUID } from 'node:crypto';
 
-import { isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 
 
 export interface LocalMemoryProject {
@@ -133,12 +133,34 @@ async function listDirectories(environment: MemoryContext, directory: string): P
 
 async function discoverGitRoot(environment: MemoryContext, cwd: string): Promise<string | undefined> {
   try {
-    const result = await environment.runtime.exec('git', ['rev-parse', '--show-toplevel'], { cwd, timeout: 5_000 });
-    const root = result.stdout.trim();
-    return root.length > 0 ? root : undefined;
+    const options = { cwd, timeout: 5_000 };
+    const result = await environment.runtime.exec('git', ['rev-parse', '--show-toplevel', '--path-format=absolute', '--git-common-dir'], options);
+    if (result.code !== 0 || !result.stdout) return undefined;
+    const [gitRoot, commonDir, ...extra] = result.stdout.replace(/\r?\n$/u, '').split(/\r?\n/u);
+    if (gitRoot && isAbsolute(gitRoot) && commonDir && extra.length === 0) {
+      return (await discoverMainCheckout(environment, cwd, gitRoot, commonDir) ?? gitRoot).trim();
+    }
+    const fallback = await environment.runtime.exec('git', ['rev-parse', '--show-toplevel'], options);
+    return fallback.stdout.trim() || undefined;
   } catch {
     return undefined;
   }
+}
+
+
+async function discoverMainCheckout(environment: MemoryContext, cwd: string, gitRoot: string, commonDir: string): Promise<string | undefined> {
+  if (!isAbsolute(commonDir) || basename(commonDir) !== '.git') return undefined;
+  const candidate = dirname(commonDir);
+  if (resolve(candidate) === resolve(gitRoot)) return undefined;
+  try {
+    const worktrees = await environment.runtime.exec('git', ['worktree', 'list', '--porcelain', '-z'], { cwd, timeout: 5_000 });
+    const [main = '', ...attributes] = (worktrees.stdout.split('\0\0', 1)[0] ?? '').split('\0');
+    if (worktrees.code !== 0 || !main.startsWith('worktree ') || attributes.includes('bare')) return undefined;
+    if (await canonicalPath(environment, main.slice('worktree '.length)) === await canonicalPath(environment, candidate)) return candidate;
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }
 
 
