@@ -552,6 +552,29 @@ describe('session server over private real Unix IPC with fake ownership', () => 
     expect(await readdir(directory)).toEqual([`2026-01-01T00-00-00-000Z_${id}.jsonl`]);
   });
 
+  it('lists a session as waiting while it or its child has an open question', async () => {
+    const f = await fixture(); const client = await f.client(); const root = f.root.sessionId;
+    f.store.updateSession(root, { run: { state: 'running', id: 'run' } });
+    const child = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, parentSessionId: root, rootSessionId: root, model: offlineModel });
+    const states = async () => {
+      const response = await client.request('sessions.list', {});
+      if (response.outcome !== 'accepted') throw new Error(response.error.message);
+      return Object.fromEntries(response.result.entries.map(row => [row.session, row.run]));
+    };
+    const ask = (id: string, session: string) => f.store.putInteraction({ id, scope: { kind: 'session', session, root },
+      request: { kind: 'input', title: 'Continue?' }, state: 'waiting', createdAt: Date.now() });
+    expect(await states()).toEqual({ [root]: { state: 'running', id: 'run' }, [child.sessionId]: { state: 'idle' } });
+    ask('child-question', child.sessionId);
+    expect(await states()).toEqual({ [root]: { state: 'waiting', id: 'run' }, [child.sessionId]: { state: 'waiting' } });
+    f.store.cancelInteraction('child-question', 'abort');
+    expect((await states())[root]).toEqual({ state: 'running', id: 'run' });
+    ask('root-question', root);
+    expect(await states()).toEqual({ [root]: { state: 'waiting', id: 'run' }, [child.sessionId]: { state: 'idle' } });
+    expect(f.store.session(root).run.state).toBe('running');
+    f.store.cancelInteraction('root-question', 'abort');
+    f.store.updateSession(root, { run: { state: 'idle' } });
+  });
+
   it('re-discovers a listed pre-daemon transcript by ID when it is replaced before opening', async () => {
     const f = await fixture(); const client = await f.client(); const id = 'legacy-replaced';
     const header = (session: string) => JSON.stringify({ type: 'session', version: 3, id: session, timestamp: '2026-01-01T00:00:00.000Z', cwd: f.cwd }) + '\n';
