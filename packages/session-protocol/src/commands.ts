@@ -34,6 +34,13 @@ export const HostStatusSchema = Type.Object({
 });
 export const Base64Schema = Type.String({ pattern: '^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$' });
 const bytes = (limit: number) => Type.String({ ...Base64Schema, maxLength: Math.ceil(limit / 3) * 4 });
+const gitRef = text(256, 1);
+export const WorktreeSchema = Type.Object({
+  path: AbsolutePathSchema, branch: Type.Optional(gitRef), head: Type.Optional(text(128, 1)),
+  main: Type.Boolean(), missing: Type.Optional(Type.Literal(true)),
+});
+export type Worktree = Static<typeof WorktreeSchema>;
+
 export const OperationSchemas = {
   hello: Type.Object({ clientVersion: text(128, 1), protocol: Type.Literal(1), kind: ClientKindSchema,
     interactionKinds: Type.Array(InteractionKindSchema, { maxItems: 32, uniqueItems: true }),
@@ -93,6 +100,11 @@ export const OperationSchemas = {
   'host.voice.connect': HostVoiceConnectParamsSchema,
   'host.voice.route': HostVoiceRouteParamsSchema,
   'session.reload': empty,
+  'session.move': Type.Object({ cwd: AbsolutePathSchema }),
+  'session.move.cancel': empty,
+  'host.worktrees.list': Type.Object({ cwd: AbsolutePathSchema }),
+  'host.worktrees.create': Type.Object({ cwd: AbsolutePathSchema, branch: gitRef, startFrom: Type.Optional(gitRef) }),
+  'host.worktrees.remove': Type.Object({ cwd: AbsolutePathSchema, path: AbsolutePathSchema, force: Type.Optional(Type.Boolean()) }),
   'processes.list': Type.Object({ ...PageRequestSchema.properties, root: IdSchema }),
   'processes.read': Type.Object({ ...resource, offset: CounterSchema, limit: Type.Integer({ minimum: 1, maximum: LIMITS.processReadBytes }) }),
   'processes.write': Type.Object({ ...resource, data: bytes(LIMITS.processWriteBytes) }),
@@ -125,6 +137,8 @@ export const OPERATION_CATALOG = Object.freeze({
   'session.clone': definition('session'), 'session.import': definition('host'), 'session.export': definition('session'), 'session.delete': definition('session'),
   'session.history': definition('session', false, 'none'), 'queue.update': definition('session'), 'queue.clear': definition('session'), 'shell.execute': definition('session'),
   'config.get': definition('either', false, 'none'), 'config.set': definition('either'), 'session.reload': definition('session'),
+  'session.move': definition('session'), 'session.move.cancel': definition('session'),
+  'host.worktrees.list': definition('host', false, 'none'), 'host.worktrees.create': definition('host'), 'host.worktrees.remove': definition('host'),
   'host.setup.catalog': definition('host', false, 'none'), 'host.setup.status': definition('host', false, 'none'), 'host.setup.start': definition('host'),
   'host.setup.read': definition('host', false, 'none'), 'host.setup.answer': definition('host', true, 'connection'),
   'host.setup.cancel': definition('host', true, 'connection'), 'host.open_interaction': definition('host'),
@@ -169,6 +183,10 @@ export const ResultSchemas = {
     followUp: Type.Array(PromptSchema.properties.text, { maxItems: LIMITS.pageEntries }) }),
   'config.get': Type.Object({ writable: Type.Boolean(), values: ConfigValuesSchema, extensions: Type.Optional(ExtensionSettingsSchema), catalog: Type.Optional(CatalogSchema), credentialSetup: Type.Optional(Type.Object({ provisioningId: IdSchema })) }),
   'config.set': emptyResult, 'session.reload': emptyResult, 'processes.list': ProcessPageSchema,
+  'session.move': Type.Object({ state: enumOf(['moved', 'pending'] as const) }), 'session.move.cancel': emptyResult,
+  'host.worktrees.list': Type.Object({ root: Type.Optional(AbsolutePathSchema), entries: Type.Array(WorktreeSchema) }),
+  'host.worktrees.create': Type.Object({ path: AbsolutePathSchema, branch: gitRef, created: Type.Boolean() }),
+  'host.worktrees.remove': Type.Object({ removed: Type.Boolean(), dirty: Type.Optional(Type.Literal(true)) }),
   'host.setup.catalog': SetupCatalogSchema, 'host.setup.status': SetupStatusSchema, 'host.setup.start': SetupJobSchema, 'host.setup.read': SetupJobSchema,
   'host.setup.answer': emptyResult, 'host.setup.cancel': emptyResult, 'host.open_interaction': emptyResult,
   'host.setup.open_link': emptyResult, 'host.subscriptions': HostSubscriptionsSchema,
@@ -185,6 +203,16 @@ export const ResultSchemas = {
 
 export type OperationParams<O extends Operation> = Static<(typeof OperationSchemas)[O]>;
 export type OperationResult<O extends Operation> = Static<(typeof ResultSchemas)[O]>;
+export type SessionMoveParams = OperationParams<'session.move'>;
+export type SessionMoveResult = OperationResult<'session.move'>;
+export type SessionMoveCancelParams = OperationParams<'session.move.cancel'>;
+export type SessionMoveCancelResult = OperationResult<'session.move.cancel'>;
+export type HostWorktreesListParams = OperationParams<'host.worktrees.list'>;
+export type HostWorktreesListResult = OperationResult<'host.worktrees.list'>;
+export type HostWorktreesCreateParams = OperationParams<'host.worktrees.create'>;
+export type HostWorktreesCreateResult = OperationResult<'host.worktrees.create'>;
+export type HostWorktreesRemoveParams = OperationParams<'host.worktrees.remove'>;
+export type HostWorktreesRemoveResult = OperationResult<'host.worktrees.remove'>;
 
 export type SessionCommand = { [O in Operation]: typeof OPERATION_CATALOG[O]['scope'] extends 'host' ? never : { op: O; params: OperationParams<O> } }[Operation];
 export const SessionCommandSchema = Type.Unsafe<SessionCommand>(Type.Union(Object.entries(OperationSchemas).filter(([op]) => OPERATION_CATALOG[op as Operation].scope !== 'host')

@@ -73,7 +73,7 @@ export const ToolStateSchema = Type.Object({
 export const ProcessSchema = Type.Object({
   id: IdSchema, session: IdSchema, root: IdSchema, kind: enumOf(['foreground', 'detached', 'pty'] as const),
   state: enumOf(['running', 'exited', 'missing', 'interrupted'] as const),
-  command: unboundedText(), startedAt: CounterSchema, exitCode: Type.Optional(Type.Integer()),
+  command: unboundedText(), cwd: Type.Optional(AbsolutePathSchema), startedAt: CounterSchema, exitCode: Type.Optional(Type.Integer()),
   controllable: Type.Boolean(), outputOffset: CounterSchema,
 });
 export const ProcessPageSchema = Type.Object({ entries: Type.Array(ProcessSchema), cursor: Type.Optional(CursorSchema) });

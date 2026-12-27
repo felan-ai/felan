@@ -2,7 +2,7 @@ import { Type } from 'typebox';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   LIMITS, OriginSchema, PUBLICATION_LIMITS, PUBLISHED_TASK_TEXT_BYTES, PUBLISHED_TOOL_OUTPUT_CHARACTERS, ProtocolValidationError, PublishedTaskDetailSchema, REMOTE_FEATURES, ROW_SCHEMA_VERSION, RemoteCommandRowSchema, RemoteOperationSchema, parseClientEnvelope, parseClientStoredRow,
-  parseHostRegistration, parseHostTokenClaims, parseHostTokenRequest, parseHostTokenResponse, parseOperationResult, parsePublishedEvent,
+  SNAPSHOT_RULES, isPublishedChangeType, parseHostRegistration, parseHostTokenClaims, parseHostTokenRequest, parseHostTokenResponse, parseOperationResult, parsePublishedEvent,
   parsePublishedSession, parsePublishedTaskDetails, parseRealtimeNotification, parseRemoteCommand, parseRemoteCommandOutcome, parseSchema, parseServerEnvelope, readStoredRow, utf8Bytes,
   type HostTokenClaims, type HostTokenResponse, type OperationParams, type PublishedTaskDetail, type PublishedTaskDetails, type RemoteCommand, type RemoteCommandRow,
 } from '../src/index.js';
@@ -22,6 +22,13 @@ describe('published events', () => {
     expect(() => parsePublishedEvent({ ...event, change: { type: 'future.addition' } })).toThrow();
     expect(() => parsePublishedEvent({ ...event, seq: 0 })).toThrow();
     expect(() => parsePublishedEvent({ ...event, session: 'not-a-uuid' })).toThrow();
+  });
+  it('drops cwd.updated from publication and stored snapshots', () => {
+    const row = { ...event, change: { type: 'cwd.updated', cwd: '/fixture', pendingCwd: '/fixture/worktree' } };
+    expect(isPublishedChangeType(row.change.type)).toBe(false);
+    expect(Object.hasOwn(SNAPSHOT_RULES, row.change.type)).toBe(false);
+    expect(() => parsePublishedEvent(row)).toThrow(/not published/);
+    expect(readStoredRow(parseClientStoredRow(row))).toEqual({ kind: 'invalid', seq: row.seq });
   });
   it('caps tool output at the published limit', () => {
     const output = 'x'.repeat(PUBLISHED_TOOL_OUTPUT_CHARACTERS);

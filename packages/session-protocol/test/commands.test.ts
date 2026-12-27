@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { Value } from 'typebox/value';
 import { ClientEnvelopeSchema, ConfigValuesSchema, LIMITS, OPERATION_CATALOG, ProtocolValidationError, ResultSchemas, SessionCommandSchema, canonicalRequestPayload,
-  parseClientEnvelope, parseOperationResult, parseSchema, parseServerEnvelope, parseStoredRequestRecord, requestRetainUntil,
+  WorktreeSchema, parseClientEnvelope, parseOperationResult, parseSchema, parseServerEnvelope, parseStoredRequestRecord, requestRetainUntil,
   validateBase64, type OperationResult } from '../src/index.js';
 import { commandParams, now, request, results } from './fixtures.js';
 
@@ -69,6 +69,78 @@ describe('complete operation inventory', () => {
     expect(() => parseClientEnvelope(request('queue.update', { ...commandParams['queue.update'], edits: [{ op: 'remove', id: 'a' }, { op: 'remove', id: 'a' }] }))).toThrow();
     expect(() => parseClientEnvelope(request('interaction.answer', { interactionId: 'q', answer: { cancelled: true, reason: 'restart' } }))).toThrow();
     expect(() => parseClientEnvelope(request('interaction.answer', { interactionId: 'q', answer: { cancelled: true, reason: 'user' } }))).not.toThrow();
+  });
+});
+
+describe('session moves and worktrees', () => {
+  it('requires session targets for moves and records durable mutation results', () => {
+    for (const op of ['session.move', 'session.move.cancel', 'host.worktrees.create', 'host.worktrees.remove'] as const) {
+      const { session, ...hostRequest } = request(op);
+      expect(OPERATION_CATALOG[op]).toEqual({ scope: session ? 'session' : 'host', mutation: true, storage: 'durable' });
+      expect(() => parseClientEnvelope(session ? hostRequest : { ...hostRequest, session: 'session' })).toThrow();
+      expect(() => parseClientEnvelope({ ...request(op), id: 'plain-id' })).toThrow();
+      const response = { v: 1, re: hostRequest.id, outcome: 'accepted', result: results[op] };
+      const record = { schemaVersion: 1, id: hostRequest.id, ...(session === undefined ? {} : { session }), owner: 'owner',
+        admittedAt: now, retainUntil: requestRetainUntil(hostRequest.id, now), payload: canonicalRequestPayload(request(op)),
+        state: { phase: 'terminal', response } };
+      expect(parseStoredRequestRecord(record)).toEqual(record);
+    }
+    expect(OPERATION_CATALOG['host.worktrees.list']).toEqual({ scope: 'host', mutation: false, storage: 'none' });
+    expect(parseClientEnvelope({ ...request('host.worktrees.list'), id: 'list' }).id).toBe('list');
+    expect(() => parseClientEnvelope({ ...request('host.worktrees.list'), session: 'session' })).toThrow();
+  });
+
+  it('validates move destinations and results', () => {
+    for (const params of [{}, { cwd: 'relative' }]) expect(() => parseClientEnvelope(request('session.move', params))).toThrow();
+    for (const state of ['moved', 'pending']) expect(parseOperationResult('session.move', { state })).toEqual({ state });
+    for (const result of [{}, { state: 'cancelled' }]) expect(() => parseOperationResult('session.move', result)).toThrow();
+    expect(parseOperationResult('session.move.cancel', {})).toEqual({});
+    expect(() => parseOperationResult('session.move.cancel', [])).toThrow();
+  });
+
+  it('parses empty worktree lists and entries with optional branch, head and missing fields', () => {
+    const listed = { root: '/fixture', entries: [
+      { path: '/fixture', branch: 'main', head: 'a'.repeat(40), main: true },
+      { path: '/fixture/worktree', main: false, missing: true },
+    ] };
+    expect(parseOperationResult('host.worktrees.list', { entries: [] })).toEqual({ entries: [] });
+    expect(parseOperationResult('host.worktrees.list', listed)).toEqual(listed);
+    expect(parseSchema(WorktreeSchema, { path: '/fixture/worktree', main: false })).toEqual({ path: '/fixture/worktree', main: false });
+    expect(() => parseClientEnvelope(request('host.worktrees.list', { cwd: 'relative' }))).toThrow();
+    for (const result of [{}, { ...listed, root: 'relative' }, { entries: [{}] }]) {
+      expect(() => parseOperationResult('host.worktrees.list', result)).toThrow();
+    }
+    for (const fields of [{ path: 'relative' }, { main: undefined }, { branch: '' }, { head: 1 }, { missing: false }]) {
+      expect(() => parseSchema(WorktreeSchema, { ...listed.entries[0], ...fields })).toThrow();
+    }
+  });
+
+  it('bounds worktree refs and validates create requests and results', () => {
+    const op = 'host.worktrees.create';
+    const params = { cwd: '/fixture', branch: 'fix/fixture' };
+    expect(parseClientEnvelope(request(op, params)).params).toEqual(params);
+    for (const fields of [{ cwd: 'relative' }, { branch: '' }, { startFrom: '' }, { branch: 'x'.repeat(257) }, { startFrom: 'é'.repeat(129) }]) {
+      expect(() => parseClientEnvelope(request(op, { ...params, ...fields }))).toThrow();
+    }
+    const result = { ...results[op], created: false };
+    expect(parseOperationResult(op, result)).toEqual(result);
+    for (const fields of [{ path: 'relative' }, { branch: 'x'.repeat(257) }, { created: 'false' }]) {
+      expect(() => parseOperationResult(op, { ...result, ...fields })).toThrow();
+    }
+  });
+
+  it('validates worktree removal paths, optional force and the dirty flag', () => {
+    const op = 'host.worktrees.remove';
+    const params = { cwd: '/fixture', path: '/fixture/worktree' };
+    expect(parseClientEnvelope(request(op, params)).params).toEqual(params);
+    for (const fields of [{ cwd: 'relative' }, { path: 'relative' }, { force: 'true' }]) {
+      expect(() => parseClientEnvelope(request(op, { ...params, ...fields }))).toThrow();
+    }
+    const result = { removed: false, dirty: true };
+    expect(parseOperationResult(op, result)).toEqual(result);
+    for (const invalid of [{ dirty: true }, { removed: true, dirty: false }, { removed: 'true' }]) {
+      expect(() => parseOperationResult(op, invalid)).toThrow();
+    }
   });
 });
 

@@ -31,7 +31,7 @@ describe('applySessionChange', () => {
   const generation = 'a'.repeat(64);
   const child = { session: 'child', parent: 'session', root: 'session', title: 'Child', state: 'open', run } as const;
   const process = { id: 'process', session: 'session', root: 'session', kind: 'foreground', state: 'exited', command: 'print',
-    startedAt: 1, controllable: false, outputOffset: 0 } as const;
+    cwd: '/old-checkout', startedAt: 1, controllable: false, outputOffset: 0 } as const;
   const otherProcess = { ...process, id: 'other' };
   const catalog = { tools: [], commands: [], models: [], cursor: 'next' };
   const nextDocument = { ...document, revision: 4 };
@@ -51,6 +51,7 @@ describe('applySessionChange', () => {
       result: { cancelled: true, reason: 'user' } } }, { interactions: [] }],
     'metadata.updated': [{ type: 'metadata.updated', title: 'New title', state: 'closed', residency: 'evicted' },
       { title: 'New title', state: 'closed', residency: 'evicted' }],
+    'cwd.updated': [{ type: 'cwd.updated', cwd: '/fixture', pendingCwd: '/fixture/worktree' }, { cwd: '/fixture', pendingCwd: '/fixture/worktree' }],
     'model.updated': [{ type: 'model.updated', model, thinking: 'high' }, { model, thinking: 'high' }],
     'branch.updated': [{ type: 'branch.updated', branch: 'new-branch', history: { revision: 5, branch: 'new-branch', entries: [message] } },
       { branch: 'new-branch', history: { revision, branch: 'new-branch', entries: [message] }, activeStreams: [], completionOnlyStreams: [] }],
@@ -72,6 +73,13 @@ describe('applySessionChange', () => {
     expect(applySessionChange(before, change, revision)).toEqual({ type: 'applied',
       snapshot: { ...original, revision, history: { ...original.history, revision }, ...expected } });
     expect(before).toEqual(original);
+  });
+
+  it.each([['cancelled', '/fixture'], ['moved', '/fixture/worktree']])('clears pendingCwd when a move is %s', (_state, cwd) => {
+    const before = { ...snapshot(1), pendingCwd: '/fixture/worktree', processes: [process] };
+    expect(applySessionChange(before, { type: 'cwd.updated', cwd }, revision)).toStrictEqual({ type: 'applied',
+      snapshot: { ...snapshot(revision), cwd, processes: [process] } });
+    expect(before.pendingCwd).toBe('/fixture/worktree');
   });
 
   it.each([document, { ...document, revision: 2 }, { id: document.id, kind: 'status' as const, key: 'status',

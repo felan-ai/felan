@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LIMITS, SessionSnapshotSchema, classifyRevision, classifyTextDelta, parseSchema, parseServerEnvelope, parseSessionEvent, parseSessionSnapshot,
-  parseStoredEventRow, trimSnapshotLists } from '../src/index.js';
+import { LIMITS, ProcessSchema, SessionSnapshotSchema, classifyRevision, classifyTextDelta, parseOperationResult, parseSchema, parseServerEnvelope,
+  parseSessionEvent, parseSessionSnapshot, parseStoredEventRow, trimSnapshotLists } from '../src/index.js';
 import { history, interaction, message, policy, process, snapshot, tool } from './fixtures.js';
 
 describe('snapshot cutover and stream convergence', () => {
@@ -43,6 +43,40 @@ describe('snapshot cutover and stream convergence', () => {
   });
 });
 
+describe('session and process directories', () => {
+  it('accepts old snapshots and validates pending directories in snapshots and attach results', () => {
+    expect(parseSessionSnapshot(snapshot)).not.toHaveProperty('pendingCwd');
+    const pending = { ...snapshot, pendingCwd: '/fixture/worktree' };
+    expect(parseSessionSnapshot(pending)).toEqual(pending);
+    expect(parseOperationResult('attach', { attachmentId: 'attachment', snapshot: pending }).snapshot).toEqual(pending);
+    for (const pendingCwd of ['relative', '/fixture\0escape', snapshot.cwd]) {
+      const invalid = { ...snapshot, pendingCwd };
+      expect(() => parseSessionSnapshot(invalid)).toThrow();
+      expect(() => parseOperationResult('attach', { attachmentId: 'attachment', snapshot: invalid })).toThrow();
+    }
+  });
+
+  it('accepts cwd updates without a pending directory and rejects invalid paths', () => {
+    const event = { v: 1, session: 'session', rev: 8, change: { type: 'cwd.updated', cwd: '/fixture/worktree' } };
+    expect(parseServerEnvelope(event)).toEqual(event);
+    for (const fields of [{ cwd: undefined }, { cwd: 'relative' }, { pendingCwd: 'relative' }, { pendingCwd: event.change.cwd }]) {
+      expect(() => parseSessionEvent({ ...event, change: { ...event.change, ...fields } })).toThrow();
+    }
+  });
+
+  it('accepts old process rows and events and validates optional process directories', () => {
+    const event = { v: 1, session: 'session', rev: 8, change: { type: 'process.updated', process } };
+    expect(parseSessionEvent(event)).toEqual(event);
+    expect(parseSchema(ProcessSchema, process)).toEqual(process);
+    const tracked = { ...process, cwd: 'C:\\worktree' };
+    expect(parseOperationResult('processes.list', { entries: [process, tracked] }).entries).toEqual([process, tracked]);
+    expect(parseSessionEvent({ ...event, change: { ...event.change, process: tracked } }).change).toEqual({ type: 'process.updated', process: tracked });
+    const invalid = { ...process, cwd: 'relative' };
+    expect(() => parseSchema(ProcessSchema, invalid)).toThrow();
+    expect(() => parseSessionEvent({ ...event, change: { ...event.change, process: invalid } })).toThrow();
+  });
+});
+
 describe('durable revisions and coalesced state changes', () => {
   const changes = [
     { type: 'message.completed', message }, { type: 'tool.updated', tool },
@@ -50,6 +84,7 @@ describe('durable revisions and coalesced state changes', () => {
     { type: 'interaction.requested', interaction },
     { type: 'interaction.resolved', interaction: { ...interaction, state: 'answered', responder: 'tui', resolvedAt: interaction.createdAt + 1, result: { kind: 'confirm', confirmed: true } } },
     { type: 'metadata.updated', title: 'title', state: 'open', residency: 'evicted' },
+    { type: 'cwd.updated', cwd: snapshot.cwd, pendingCwd: '/fixture/worktree' },
     { type: 'model.updated', model: snapshot.model, thinking: 'high' }, { type: 'branch.updated', branch: 'branch', history },
     { type: 'policy.updated', policy }, { type: 'child.updated', child: { session: 'child', parent: 'session', root: 'session', title: 'child', run: { state: 'idle' }, state: 'open' } },
     { type: 'process.updated', process }, { type: 'presentation.updated', presentation: { id: 'status', kind: 'status', key: 'working', value: { kind: 'text', text: 'working' }, fallback: 'Status' } },

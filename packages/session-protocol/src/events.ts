@@ -9,7 +9,8 @@ export const ActiveStreamSchema = Type.Object({ message: IdSchema, id: IdSchema,
 export const CompletionOnlyStreamSchema = Type.Object({ message: IdSchema, id: IdSchema, kind: enumOf(['assistant', 'thinking'] as const), reason: enumOf(['limit', 'lost'] as const) });
 export const SessionSnapshotSchema = Type.Object({
   session: IdSchema, root: IdSchema, parent: Type.Optional(IdSchema), revision: RevisionSchema,
-  cwd: AbsolutePathSchema, title: unboundedText(), state: enumOf(['open', 'closed'] as const), residency: enumOf(['warm', 'evicted'] as const),
+  cwd: AbsolutePathSchema, pendingCwd: Type.Optional(AbsolutePathSchema),
+  title: unboundedText(), state: enumOf(['open', 'closed'] as const), residency: enumOf(['warm', 'evicted'] as const),
   branch: IdSchema, history: HistoryPageSchema, model: ModelSchema, thinking: ThinkingSchema,
   queue: Type.Array(QueueItemSchema), run: RunSchema, catalog: CatalogSchema,
   policy: PolicySchema, interactions: Type.Array(InteractionSchema),
@@ -28,6 +29,7 @@ const changes = [
   Type.Object({ type: Type.Literal('interaction.requested'), interaction: InteractionSchema }),
   Type.Object({ type: Type.Literal('interaction.resolved'), interaction: InteractionSchema }),
   Type.Object({ type: Type.Literal('metadata.updated'), title: unboundedText(), state: enumOf(['open', 'closed'] as const), residency: enumOf(['warm', 'evicted'] as const) }),
+  Type.Object({ type: Type.Literal('cwd.updated'), cwd: AbsolutePathSchema, pendingCwd: Type.Optional(AbsolutePathSchema) }),
   Type.Object({ type: Type.Literal('model.updated'), model: ModelSchema, thinking: ThinkingSchema }),
   Type.Object({ type: Type.Literal('branch.updated'), branch: IdSchema, history: HistoryPageSchema }),
   Type.Object({ type: Type.Literal('policy.updated'), policy: PolicySchema }),
@@ -104,6 +106,9 @@ export function parseSessionEvent(value: unknown): SessionEvent {
   }
   const event = parseSchema(SessionEventSchema, candidate);
   const change = event.change;
+  if (change.type === 'cwd.updated' && 'pendingCwd' in change && 'cwd' in change && change.pendingCwd === change.cwd) {
+    throw new ProtocolValidationError('invalid_request', 'Pending cwd must differ from cwd');
+  }
   if (change.type === 'interaction.requested' || change.type === 'interaction.resolved') {
     const interaction = parseInteraction('interaction' in change ? change.interaction : undefined);
     const terminal = ['answered', 'cancelled', 'expired'].includes(interaction.state);

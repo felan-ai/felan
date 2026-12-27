@@ -4,6 +4,7 @@ import { parseInteraction } from './interactions.js';
 import { LIMITS, ProtocolValidationError, codePointLength, utf8Bytes } from './limits.js';
 
 export function validateSnapshotInvariants(snapshot: SessionSnapshot): void {
+  if (snapshot.pendingCwd === snapshot.cwd) throw new ProtocolValidationError('invalid_request', 'Pending cwd must differ from cwd');
   if (snapshot.history.revision !== snapshot.revision || snapshot.history.branch !== snapshot.branch) throw new ProtocolValidationError('invalid_request', 'Snapshot history cutover mismatch');
   const streams = [...snapshot.activeStreams, ...snapshot.completionOnlyStreams];
   if (streams.length > LIMITS.activeStreams || new Set(streams.map(stream => stream.id)).size !== streams.length) throw new ProtocolValidationError('invalid_request', 'Invalid snapshot stream identities');

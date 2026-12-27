@@ -59,6 +59,11 @@ export function applySessionChange(snapshot: SessionSnapshot, change: KnownSessi
     case 'interaction.requested': next.interactions = upsert(next.interactions, change.interaction, item => item.id); break;
     case 'interaction.resolved': next.interactions = next.interactions.filter(item => item.id !== change.interaction.id); break;
     case 'metadata.updated': next = { ...next, title: change.title, state: change.state, residency: change.residency }; break;
+    case 'cwd.updated':
+      next.cwd = change.cwd;
+      if (change.pendingCwd === undefined) delete next.pendingCwd;
+      else next.pendingCwd = change.pendingCwd;
+      break;
     case 'model.updated': next = { ...next, model: change.model, thinking: change.thinking }; break;
     case 'branch.updated': next = { ...next, branch: change.branch, history: { ...change.history, revision }, activeStreams: [], completionOnlyStreams: [] }; break;
     case 'policy.updated': next.policy = change.policy; break;

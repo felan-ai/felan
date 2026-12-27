@@ -95,10 +95,11 @@ wire string so clients can handle future codes with a generic fallback.
   optional `instructions`, outside any session; without `model` the host picks
   a low-tier model from the connected providers).
 - Session binding/lifetime: `attach`, `detach`, `close`.
+- Host worktrees: `host.worktrees.list`, `host.worktrees.create`, `host.worktrees.remove`.
 - Voice broker: `host.voice.models`, `host.voice.connect`, `host.voice.route`.
 - Execution: `prompt`, `steer`, `follow_up`, `cancel`, `set_model`,
   `set_thinking`, `compact`, `fork`, `command.invoke`, `interaction.answer`,
-  `ui.action`, `shell.execute`, `session.reload`.
+  `ui.action`, `shell.execute`, `session.reload`, `session.move`, `session.move.cancel`.
 - History/settings: `session.rename`, `session.tree`, `session.branch.select`,
   `session.entry.label`, `session.clone`, `session.export`, `session.delete`,
   `session.history`, `queue.update`, `config.get`, `config.set`.
