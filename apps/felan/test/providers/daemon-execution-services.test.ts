@@ -69,7 +69,9 @@ async function fixture(builtins: BuiltinExtensionName[] = ['subagents', 'askUser
 
 it('assembles real root tools and a registered root subagent host', async () => {
   const f = await fixture();
-  expect(f.root.runtime.session.getAllTools().map(tool => tool.name)).toEqual(expect.arrayContaining(['Agent', 'ask_user']));
+  expect(f.root.runtime.session.getAllTools().map(tool => tool.name)).toEqual(expect.arrayContaining(['Agent', 'ask_user', 'move_to_worktree']));
+  expect(f.root.tools.provenance).toContainEqual(expect.objectContaining({ name: 'move_to_worktree', source: 'builtin' }));
+  expect(f.root.tools.requiresApproval({ mode: 'acp-strict', generation: 0 }, 'move_to_worktree')).toBe(true);
   const host = f.host(f.root.sessionId);
   expect(f.root.runtime.session.getAllTools().find(tool => tool.name === 'Agent')?.parameters).toBeDefined();
   expect(host.hasActiveJobs()).toBe(false);

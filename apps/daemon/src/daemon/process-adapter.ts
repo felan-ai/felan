@@ -5,6 +5,7 @@ export interface ProcessRecord {
   readonly kind: 'pty' | 'detached';
   readonly status: 'running' | 'completed' | 'failed' | 'killed' | 'unknown';
   readonly command: string;
+  readonly cwd?: string;
   readonly startedAt: number;
   readonly startIdentity?: string;
   readonly outputPath: string;

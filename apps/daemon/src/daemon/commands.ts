@@ -3,7 +3,7 @@ import { registrySessionExecutions } from './session-services.js';
 import { SessionModelUnavailableError, SessionsServiceError, type AgentSession, type ModelRuntime } from '@felan-ai/agent-core';
 import { truncateTail } from '@earendil-works/pi-coding-agent';
 import { LIMITS, parseOperationResult, type ClientEnvelope, type Operation, type OperationParams, type OperationResult, type Origin, type Prompt, type Response } from '@felan-ai/session-protocol';
-import type { SessionRegistry } from './registry.js';
+import { canonicalWorkingDirectory, SessionMoveReopenError, type SessionRegistry } from './registry.js';
 import type { LegacySession } from './legacy-sessions.js';
 import { diagnosticMessage, type AdmittedCommand, type AdmissionOutcome } from './admission.js';
 import { wellFormed } from './message-sanitize.js';
@@ -13,7 +13,9 @@ import { prepareExport, prepareImport, publishExport, stageImport } from './sess
 import { canonicalPath } from './profile-storage.js';
 import { expandSkillCommand, unknownCommandMessage } from './skill-commands.js';
 import { compactionUnavailableMessage } from './compaction-admission.js';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
+import { createWorktree, listWorktrees, removeWorktree, managedWorktreePath } from './worktrees.js';
+import { pathInside } from './target.js';
 
 const NO_MODEL = 'No model is available. Log in with /login or configure a provider API key.';
 
@@ -29,7 +31,7 @@ export async function forkSession(
 }
 
 export interface RootPreparation { cwd: string; extensionPaths: readonly string[] }
-export interface CommandContext { origin: Origin; signal?: AbortSignal; remote?: { sessionId?: string }; rootPreparation?: RootPreparation; invalidateAfterResponse?(revisions: Readonly<Record<string, number>>): void }
+export interface CommandContext { origin: Origin; signal?: AbortSignal; remote?: { sessionId?: string }; rootPreparation?: RootPreparation; prepareMoveRoot?(cwd: string): Promise<RootPreparation>; invalidateAfterResponse?(revisions: Readonly<Record<string, number>>): void }
 export interface RemoteControl {
   status(): OperationResult<'remote.status'>;
   configure(params: OperationParams<'remote.configure'>): Promise<OperationResult<'remote.configure'>>;
@@ -53,7 +55,8 @@ export class SessionCommands {
   readonly operations = new Set<Operation>(['sessions.list', 'sessions.create', 'close', 'prompt', 'steer', 'follow_up', 'cancel', 'set_model', 'set_thinking',
     'compact', 'fork', 'command.invoke', 'session.rename', 'session.tree', 'session.branch.select', 'session.entry.label', 'session.history', 'session.clone', 'shell.execute',
     'config.get', 'config.set', 'processes.list', 'processes.read', 'processes.write', 'processes.stop', 'executions.list', 'executions.read', 'executions.steer', 'executions.cancel',
-    'session.delete', 'session.reload', 'session.import', 'session.export', 'queue.update', 'queue.clear', 'ui.action']);
+    'session.delete', 'session.reload', 'session.move', 'session.move.cancel', 'session.import', 'session.export', 'queue.update', 'queue.clear', 'ui.action',
+    'host.worktrees.list', 'host.worktrees.create', 'host.worktrees.remove']);
   constructor(private readonly options: CommandOptions) {
     if (options.setup) for (const op of ['host.setup.catalog', 'host.setup.status', 'host.setup.start', 'host.setup.read', 'host.setup.answer', 'host.setup.cancel', 'host.setup.open_link'] as const) this.operations.add(op);
     if (options.prepareOpenInteraction) this.operations.add('host.open_interaction');
@@ -65,6 +68,10 @@ export class SessionCommands {
   async read(request: ClientEnvelope, client?: string, signal?: AbortSignal): Promise<Response> {
     const { registry, configuration } = this.options;
     switch (request.op) {
+      case 'host.worktrees.list': {
+        registry.assertAdmission();
+        return accepted(request, await listWorktrees(await canonicalWorkingDirectory(request.params.cwd)));
+      }
       case 'remote.status': {
         if (!this.remote) throw commandError('unavailable');
         return accepted(request, this.remote.status());
@@ -195,6 +202,32 @@ export class SessionCommands {
     const { request } = command; const { registry, configuration } = this.options;
     const localClient = 'attachment' in context.origin ? context.origin.attachment : undefined;
     switch (request.op) {
+      case 'host.worktrees.create':
+      case 'host.worktrees.remove': {
+        if (!localClient) throw commandError('forbidden');
+        const cwd = await canonicalWorkingDirectory(request.params.cwd);
+        const { owner } = registry.options;
+        const agentDir = owner.target.agentDir;
+        if (request.op === 'host.worktrees.create') {
+          const { branch } = request.params;
+          const { root, entries } = await listWorktrees(cwd);
+          if (root && !entries.some(entry => entry.branch === branch && !entry.missing)) {
+            const destination = owner.assertOwnsPath(managedWorktreePath(agentDir, root, branch));
+            if (!pathInside(join(agentDir, 'worktrees'), destination)) throw commandError('forbidden', 'Worktree destination is outside the daemon worktrees directory.');
+          }
+        }
+        return { response: command.dispatch(async () => {
+          try {
+            const result = request.op === 'host.worktrees.create' ? await createWorktree({ ...request.params, cwd, agentDir })
+              : await removeWorktree({ ...request.params, cwd });
+            return accepted(request, result);
+          } catch (error) {
+            const code = (error as { code?: string }).code;
+            if (code === 'invalid_request' || code === 'not_found') return rejectedEffect(request, code, error);
+            throw error;
+          }
+        }) };
+      }
       case 'session.remote': {
         if (!this.remote) throw commandError('unavailable');
         command.assertDispatch();
@@ -269,6 +302,19 @@ export class SessionCommands {
       case 'close': return { response: registry.closeAdmitted(request.id, request.session).then(() => accepted(request, {})) };
       case 'session.delete': return { response: registry.deleteAdmitted(request.id, request.session).then(() => accepted(request, {})) };
       case 'session.reload': return { response: registry.reloadAdmitted(request.id, request.session).then(() => accepted(request, {})) };
+      case 'session.move': {
+        if (!localClient) throw commandError('forbidden');
+        return { response: registry.moveAdmitted(request.id, request.session, request.params.cwd, 'user', context.prepareMoveRoot).then(
+          result => accepted(request, result), (error: unknown) => {
+            if (error instanceof SessionMoveReopenError) return rejectedEffect(request, 'unavailable', error);
+            throw error;
+          },
+        ) };
+      }
+      case 'session.move.cancel': {
+        if (!localClient) throw commandError('forbidden');
+        return { response: command.dispatch(() => { registry.cancelMove(request.session); return accepted(request, {}); }) };
+      }
       case 'session.import': {
         const resources = await registry.options.lifecycle.resolveResources({ cwd: request.params.cwd });
         if (context.rootPreparation && context.rootPreparation.cwd !== resources.cwd) throw commandError('target_mismatch');
@@ -604,6 +650,10 @@ export class SessionCommands {
 export function commandError(code: string, message = 'Operation unavailable or rejected.'): Error & { code: string } { return Object.assign(new Error(message), { code }); }
 export function accepted(request: ClientEnvelope, value: unknown): Response {
   return { v: 1, re: request.id, outcome: 'accepted', result: parseOperationResult(request.op, value) };
+}
+
+function rejectedEffect(request: ClientEnvelope, code: string, error: unknown): Response {
+  return { v: 1, re: request.id, outcome: 'rejected', error: { code, message: diagnosticMessage(error), retryable: false } };
 }
 
 function modelRejected(request: ClientEnvelope, error: SessionModelUnavailableError): Response {

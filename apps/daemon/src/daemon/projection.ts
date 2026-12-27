@@ -26,9 +26,12 @@ export interface ProjectionOptions {
   binding: SessionBinding;
   store: DaemonControlStore;
   extras(): ProjectionExtras;
+  pendingCwd?(): SessionSnapshot['pendingCwd'];
+  reconciled?(session: DeepReadonly<ControlSessionMetadata>): void;
   publish(event: ProjectionOutput): void;
   onError(error: unknown): void;
   canSettle?(): boolean;
+  onSettled?(): void;
   onRefresh?(): void;
   coalesceMs?: number;
   commandAvailable?(name: string): boolean;
@@ -101,8 +104,12 @@ export class SessionProjection {
     this.lastScannedEntryId = entries.at(-1)?.id;
     const present = entries.filter(isMessageEntry).slice(-256).map(entry => ({ id: this.messageId(entry), entryId: entry.id }));
     const absentEntryIds = [...this.messageIds.keys()].filter(id => !allIds.has(id));
-    if (absentEntryIds.length) options.store.reconcilePi(this.id, { present: [], absentEntryIds });
-    if (present.length) options.store.reconcilePi(this.id, { present, absentEntryIds: [] });
+    const reconcile = (observation: Parameters<DaemonControlStore['reconcilePi']>[1]) => {
+      const commit = options.store.reconcilePi(this.id, observation);
+      options.reconciled?.(commit.value);
+    };
+    if (absentEntryIds.length) reconcile({ present: [], absentEntryIds });
+    if (present.length) reconcile({ present, absentEntryIds: [] });
     this.catalogKey = this.refreshCatalog().key;
     this.observePublicQueue();
     this.unsubscribe = this.session.subscribe(event => {
@@ -238,6 +245,7 @@ export class SessionProjection {
     this.transitionForSafety('idle', expectedRunId);
     const run = this.options.store.sessionMetadata(this.id).run;
     if (run.id !== expectedRunId || run.state === 'idle') this.runtimeRunId = undefined;
+    if (run.id === expectedRunId && run.state === 'idle') this.options.onSettled?.();
   }
 
   /** Only a patch is durable; live views (tools, presentations, catalog, executions) take transient revisions. */
@@ -337,12 +345,13 @@ export class SessionProjection {
   snapshot(): SessionSnapshot {
     this.refresh();
     const stored = this.options.store.sessionMetadata(this.id);
+    const pendingCwd = this.options.pendingCwd?.();
     if (!stored.model || !stored.thinking) throw new Error('Session has no selected model; select an available model before attaching.');
     const historyEntryBytes: number[] = [];
     const history = this.history(undefined, stored.revision, LIMITS.pageEntries, historyEntryBytes);
     return boundSnapshot(trimSnapshotLists({
       session: this.id, root: stored.root, ...(stored.parent ? { parent: stored.parent } : {}),
-      revision: stored.revision, cwd: stored.cwd, title: stored.title, state: stored.state, residency: stored.residency,
+      revision: stored.revision, cwd: stored.cwd, ...(pendingCwd === undefined ? {} : { pendingCwd }), title: stored.title, state: stored.state, residency: stored.residency,
       branch: history.branch, history, model: stored.model, thinking: stored.thinking, run: stored.run,
       queue: this.queue, policy: stored.policy, catalog: this.cachedCatalog.value, ...this.options.extras(),
       tools: [...this.tools.values()], presentation: [...this.presentation.values()],

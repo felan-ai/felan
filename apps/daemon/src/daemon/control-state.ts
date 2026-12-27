@@ -84,6 +84,7 @@ export const ControlResourceSchema = Type.Object({
   reference: Type.Optional(AbsolutePathSchema), pid: Type.Optional(Type.Integer({ minimum: 1, maximum: 2_147_483_647 })),
   startIdentity: Type.Optional(text(128, 1)), updatedAt: CounterSchema,
   command: Type.Optional(text(16384)), startedAt: Type.Optional(CounterSchema),
+  cwd: Type.Optional(AbsolutePathSchema),
   exitCode: Type.Optional(Type.Integer()),
   notice: Type.Optional(Type.Literal('pending')),
 });

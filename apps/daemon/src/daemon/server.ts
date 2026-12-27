@@ -347,14 +347,14 @@ export class SessionServer {
       if (request.op === 'hello') { await this.hello(connection, request); return; }
       if (!connection.kind) throw commandError('forbidden');
       if (request.op === 'ui.action' && !connection.capabilities.includes('ui.action')) throw commandError('unavailable');
-      const safety = ['cancel', 'executions.cancel', 'close', 'interaction.answer', 'processes.stop', 'host.stop', 'host.restart', 'host.setup.cancel'].includes(request.op);
+      const safety = ['cancel', 'executions.cancel', 'close', 'session.move.cancel', 'interaction.answer', 'processes.stop', 'host.stop', 'host.restart', 'host.setup.cancel'].includes(request.op);
       size = Buffer.byteLength(JSON.stringify(request));
       if (connection.pending >= LIMITS.inflightRequests - (safety ? 0 : 1) || connection.bytes + size > LIMITS.unsentBytes - (safety ? 0 : SAFETY_BYTES)) throw commandError('request_capacity');
       connection.pending++; connection.bytes += size; counted = true;
       const durable = OPERATION_CATALOG[request.op].storage === 'durable';
       const retained = durable && this.options.registry.options.store.request(request.id) !== undefined;
       if (this.stopping() && !retained
-        && !['host.status', 'remote.status', 'host.logs', 'host.stop', 'host.restart', 'cancel', 'close', 'executions.cancel', 'processes.stop', 'interaction.answer', 'detach', 'host.setup.read', 'host.setup.cancel'].includes(request.op)) throw this.stoppingError();
+        && !['host.status', 'remote.status', 'host.logs', 'host.stop', 'host.restart', 'cancel', 'close', 'session.move.cancel', 'executions.cancel', 'processes.stop', 'interaction.answer', 'detach', 'host.setup.read', 'host.setup.cancel'].includes(request.op)) throw this.stoppingError();
       if (request.op === 'attach') {
         await this.attach(connection, request); return;
       }
@@ -365,17 +365,19 @@ export class SessionServer {
         this.options.broker?.detached?.(connection.id, request.session);
         connection.out.send(accepted(request, {})); return;
       }
+      const recipient = connection.kind === 'tui' && connection.interactionKinds.includes('select') ? connection.id : undefined;
+      const rootCaller = { ...(recipient ? { recipient } : {}), signal: connection.lifetime.signal };
       if ((request.op === 'sessions.create' || request.op === 'session.import') && !retained && this.options.prepareRoot) {
-        const recipient = connection.kind === 'tui' && connection.interactionKinds.includes('select') ? connection.id : undefined;
-        ({ preparing, ownsPreparation } = this.startRootPreparation(request, { ...(recipient ? { recipient } : {}), signal: connection.lifetime.signal }));
+        ({ preparing, ownsPreparation } = this.startRootPreparation(request, rootCaller));
         rootPreparation = await preparing.work;
         if (connection.closed) return;
       }
       if (request.session && !retained && this.options.registry.options.store.findSessionMetadata(request.session)?.deletedAt !== undefined
         && request.op !== 'session.delete') throw commandError('not_found');
-      const unattached = request.op === 'session.delete' || request.op === 'session.reload';
+      const unattached = request.op === 'session.delete' || request.op === 'session.reload' || request.op === 'session.move' || request.op === 'session.move.cancel';
       if (request.session && !retained && !unattached && !connection.attachments.has(request.session)) throw commandError('forbidden');
-      if (request.session && !retained && !unattached) await this.options.registry.restore(request.session);
+      // A close during a move must not wait for the reopening that the close itself cancels.
+      if (request.session && !retained && !unattached && !(request.op === 'close' && this.options.registry.isMoving(request.session))) await this.options.registry.restore(request.session);
       if (request.op === 'host.status') { connection.out.send(await this.status(request)); return; }
       if (request.op === 'host.logs' && this.options.management) { connection.out.send(accepted(request, this.options.management.logs(request.params))); return; }
       if (request.op === 'host.setup.answer' || request.op === 'host.setup.cancel') {
@@ -393,7 +395,9 @@ export class SessionServer {
         if (this.stopping() && !safety) throw this.stoppingError();
         if (request.op === 'interaction.answer') return this.options.broker!.dispatch(command, { principal: this.principal, kind: connection.kind!, attachment: connection.id,
           interactionKinds: [...connection.interactionKinds], capabilities: [...connection.capabilities] });
-        return this.commands.prepare(command, { origin, signal: connection.lifetime.signal, ...(rootPreparation ? { rootPreparation } : {}), invalidateAfterResponse: revisions => deferred.push(revisions) });
+        return this.commands.prepare(command, { origin, signal: connection.lifetime.signal, ...(rootPreparation ? { rootPreparation } : {}),
+          ...(request.op === 'session.move' && this.options.prepareRoot ? { prepareMoveRoot: cwd => this.options.prepareRoot!({ cwd }, rootCaller) } : {}),
+          invalidateAfterResponse: revisions => deferred.push(revisions) });
       });
       connection.out.send(response, () => { invalidateAfterSend(); this.options.management?.lifecycle.afterResponse(request.id, response.outcome === 'accepted'); });
     } catch (error) {
@@ -519,7 +523,8 @@ export class SessionServer {
     connection.attachments.get(request.session)?.detach();
     let unsubscribe = () => {};
     let unsubscribeJson = () => {};
-    const attachment: Attachment = { id: binding.attachment, detach: () => { unsubscribe(); unsubscribeJson(); registry.detach(request.session, binding.attachment); } };
+    let unsubscribeResident = () => {};
+    const attachment: Attachment = { id: binding.attachment, detach: () => { unsubscribe(); unsubscribeJson(); unsubscribeResident(); registry.detach(request.session, binding.attachment); } };
     connection.attachments.set(request.session, attachment);
     this.options.broker?.attached?.(connection.id, request.session);
     try {
@@ -538,9 +543,16 @@ export class SessionServer {
           } catch { connection.out.close('resync_required'); }
         };
         const header = session.sessionManager.getHeader(); if (header) publish(header);
-        if (!connection.closed) unsubscribeJson = session.subscribe(event => {
-          try { publish(headlessJsonEvent(event)); } catch { connection.out.close('resync_required'); }
-        });
+        const bind = () => {
+          unsubscribeJson();
+          if (!connection.closed) unsubscribeJson = registry.binding(request.session)!.runtime.session.subscribe(event => {
+            try { publish(headlessJsonEvent(event)); } catch { connection.out.close('resync_required'); }
+          });
+        };
+        if (!connection.closed) {
+          bind();
+          unsubscribeResident = registry.observe(() => {}, id => { if (id === request.session) bind(); });
+        }
       }
     } catch (error) {
       attachment.detach(); connection.attachments.delete(request.session);

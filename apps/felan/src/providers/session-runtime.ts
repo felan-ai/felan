@@ -60,11 +60,12 @@ export function createLocalSessionRuntime(options: {
   const modelRuntimes = new WeakSet<ModelRuntime>();
   const toolPolicy = Object.freeze({
     approvalExemptTools: Object.freeze([...(options.approvalExemptTools ?? [])]),
-    trustedInlinePaths: Object.freeze(['<inline:@felan-ai/agent-core/runtime-tools>']),
+    trustedInlinePaths: Object.freeze(['<inline:@felan-ai/agent-core/runtime-tools>', '<inline:@felan-ai/daemon/worktree-tool>']),
   });
   const secretStorage = createDaemonSecretStorage();
   return {
     toolPolicy,
+    enableWorktreeTool: true,
     createModelRuntime: agentDir => createLocalModelRuntime(agentDir, undefined, initializeProcess),
     secretStorage,
     // A host that substitutes its own storage keeps it; only the OS keyring is shared by every daemon of this user.

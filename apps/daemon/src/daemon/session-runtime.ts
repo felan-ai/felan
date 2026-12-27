@@ -58,6 +58,7 @@ export interface SessionComposition {
 
 export interface SessionRuntime {
   readonly toolPolicy?: SessionToolPolicy;
+  readonly enableWorktreeTool?: boolean;
   createModelRuntime(agentDir: string): Promise<ModelRuntime>;
   readonly secretStorage: ProviderSecretStorage;
   /** Returns the storage an isolated daemon uses in place of `storage`; an OS-wide credential store must not be shared with test daemons. */

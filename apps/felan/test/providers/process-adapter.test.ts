@@ -26,6 +26,7 @@ it.each(['detached', 'pty', 'attached'] as const)('handles %s background job rec
   if (executionMode === 'attached') expect(record).toBeUndefined();
   else expect(record).toEqual({
     id: job.meta.id, kind: executionMode, status: 'running', command: 'synthetic detached',
+    cwd: job.meta.cwd,
     startedAt: job.meta.startedAt, startIdentity: job.meta.processToken,
     outputPath: job.meta.logPath, commandIdentity: [job.meta.runnerPath, job.meta.processToken],
   });
@@ -56,8 +57,11 @@ it('hides a foreground job until promotion and reports a pending finish notice a
     // The daemon of a Windows host relies on this identity check, because it cannot inspect a Git Bash PID itself.
     await vi.waitFor(async () => expect(await adapter.inspectDetached(runtime, job.meta.id))
       .toEqual({ status: 'running', pid: job.meta.pid, verified: true }), { timeout: 10_000 });
-    await manager.stop(job.meta.id, 'SIGKILL');
-    expect(await adapter.inspectDetached(runtime, job.meta.id)).toMatchObject({ status: 'killed', verified: false });
+    const destination = join(directory, 'moved'); await mkdir(destination);
+    const moved = new HostAgentRuntime(destination, { sessionStorageRoot: runtime.storage('session').root, agentStorageRoot: runtime.storage('agent').root });
+    expect(await adapter.inspectDetached(moved, job.meta.id)).toEqual({ status: 'running', pid: job.meta.pid, verified: true });
+    await adapter.stopDetached(moved, job.meta.id, 'SIGKILL');
+    expect(await adapter.inspectDetached(moved, job.meta.id)).toMatchObject({ status: 'killed', verified: false });
   } finally {
     await manager.stop(job.meta.id, 'SIGKILL');
   }

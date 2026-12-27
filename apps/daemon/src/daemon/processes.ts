@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
-import { join, resolve, win32 } from 'node:path';
+import { join, posix, resolve, win32 } from 'node:path';
 import { setImmediate as yieldTurn } from 'node:timers/promises';
 import { isDeepStrictEqual, stripVTControlCharacters } from 'node:util';
 import { DEFAULT_MAX_BYTES, getShellConfig, truncateTail } from '@earendil-works/pi-coding-agent';
@@ -123,13 +123,13 @@ export class RegistryProcesses {
       ...(runtime.readAgentFile ? { readAgentFile: (path: string) => checked(() => runtime.readAgentFile!(path)) } : {}),
       ...(runtime.privateRuntime ? { privateRuntime: { ensureDirectory: (name: string) => checked(() => runtime.privateRuntime!.ensureDirectory(name)) } } : {}),
       ...(runtime.processes ? { processes: {
-        startShell: (command, opts) => this.start(lifetime, 'foreground', command, () => runtime.processes!.startShell(command, opts), this.foregroundId.getStore()),
-        ...(runtime.processes.startStdio ? { startStdio: (command: string, args: readonly string[], opts?: Parameters<NonNullable<NonNullable<AgentRuntime['processes']>['startStdio']>>[2]) => this.start(lifetime, 'foreground', command, () => runtime.processes!.startStdio!(command, args, opts), undefined, true) } : {}),
+        startShell: (command, opts) => this.start(lifetime, 'foreground', command, opts?.cwd, () => runtime.processes!.startShell(command, opts), this.foregroundId.getStore()),
+        ...(runtime.processes.startStdio ? { startStdio: (command: string, args: readonly string[], opts?: Parameters<NonNullable<NonNullable<AgentRuntime['processes']>['startStdio']>>[2]) => this.start(lifetime, 'foreground', command, opts?.cwd, () => runtime.processes!.startStdio!(command, args, opts), undefined, true) } : {}),
       } } : {}),
       ...(runtime.terminals ? { terminals: {
         startShell: async (command, opts) => {
           const id = opts?.id ?? randomUUID();
-          await this.start(lifetime, 'pty', command, () => runtime.terminals!.startShell(command, opts), id);
+          await this.start(lifetime, 'pty', command, opts?.cwd, () => runtime.terminals!.startShell(command, opts), id);
           return this.terminalHandle(lifetime, id)!;
         },
         attach: id => this.terminalHandle(lifetime, id),
@@ -425,12 +425,14 @@ export class RegistryProcesses {
       let info: ProcessRecord | undefined;
       try { info = this.describeJob(runtime, row.reference, bytes); } catch { this.update(row, 'missing'); continue; }
       if (!info || info.id !== row.id || info.startIdentity !== row.startIdentity || info.kind !== 'detached') { this.update(row, 'missing'); continue; }
+      const cwd = row.cwd ?? info.cwd;
       const job = await Promise.resolve().then(() => adapter.inspectDetached(runtime, row.id)).catch(() => undefined);
       this.options.assertCurrent();
       if (!job) continue;
       if (job.status !== 'running') {
         const state = job.status === 'unknown' ? 'missing' : 'exited';
         this.update(row, state, { ...resourceView(row), state, command: boundedText(info.command, 16384), startedAt: info.startedAt,
+          ...(cwd === undefined ? {} : { cwd }),
           ...(info.exitCode === undefined ? {} : { exitCode: info.exitCode }) });
         continue;
       }
@@ -443,6 +445,7 @@ export class RegistryProcesses {
       if (verified === undefined) continue;
       this.update(row, verified ? 'running' : 'reconciling', {
         id: row.id, session: row.session, root, kind: 'detached', state: verified ? 'running' : 'interrupted',
+        ...(cwd === undefined ? {} : { cwd }),
         command: boundedText(info.command, 16384), startedAt: info.startedAt, controllable: verified, outputOffset: 0,
       });
     }
@@ -505,22 +508,27 @@ export class RegistryProcesses {
     }
   }
 
-  private start<T extends AgentRuntimeProcess>(lifetime: Lifetime, kind: ProcessView['kind'], command: string, create: () => Promise<T>, requestedId?: string, transport = false): Promise<T> {
+  private start<T extends AgentRuntimeProcess>(lifetime: Lifetime, kind: ProcessView['kind'], command: string, cwdOverride: string | undefined, create: () => Promise<T>, requestedId?: string, transport = false): Promise<T> {
     const scope = lifetime.scope;
     return this.track((async () => {
       this.assertLifetime(lifetime, true);
       const id = requestedId ?? randomUUID();
       const previous = this.options.store.resource(id);
       if (this.live.has(id) || this.starting.has(id) || previous && (previous.session !== scope.session || previous.root !== scope.root || previous.kind !== kind)) throw new Error('Process identity is already registered.');
-      this.starting.add(id);
+      const runtimeCwd = lifetime.runtime.cwd;
+      const cwd = cwdOverride === undefined ? runtimeCwd : (/^(?:[a-z]:|\\\\)/iu.test(runtimeCwd) ? win32 : posix).resolve(runtimeCwd, cwdOverride);
       const row: ControlResource = previous ?? { id, ...scope, kind, state: 'running', updatedAt: this.now() };
-      this.update(row, 'running', { id, ...scope, kind, state: 'running', command: boundedText(command, 16384), startedAt: this.now(), controllable: false, outputOffset: 0 });
+      const intent: ProcessView = { id, ...scope, kind, cwd, state: 'running', command: boundedText(command, 16384), startedAt: this.now(), controllable: false, outputOffset: 0 };
+      this.starting.add(id);
       let process: T;
-      try { process = await create(); } catch (error) { this.update(row, 'missing'); throw error; } finally { this.starting.delete(id); }
+      try {
+        this.update(row, 'running', intent);
+        try { process = await create(); } catch (error) { this.update(row, 'missing'); throw error; }
+      } finally { this.starting.delete(id); }
       try { this.options.assertCurrent(); } catch (error) {
         await process.terminate('SIGTERM'); await process.dispose(); throw error;
       }
-      const view: ProcessView = { id, ...scope, kind, state: 'running', command: boundedText(command, 16384), startedAt: this.now(), controllable: true, outputOffset: 0 };
+      const view: ProcessView = { ...intent, startedAt: this.now(), controllable: true };
       const live: LiveProcess = { raw: process, process, view, transport, settled: false, disposed: false };
       const wrapped = new Proxy(process, { get: (target, key) => {
         const closed = () => live.disposed || live.disposal !== undefined;
@@ -595,11 +603,13 @@ export class RegistryProcesses {
     const info = this.describeJob(runtime, absolute, bytes);
     if (!info) return;
     const previous = this.options.store.resource(info.id);
+    const cwd = previous?.cwd ?? info.cwd ?? (previous ? undefined : runtime.cwd);
     const row: ControlResource = previous ?? { id: info.id, ...scope, kind: info.kind, state: 'running', reference: absolute,
       ...(info.startIdentity ? { startIdentity: info.startIdentity } : {}), updatedAt: this.now() };
     if (previous && (previous.root !== scope.root || previous.reference !== absolute || previous.startIdentity !== info.startIdentity)) throw new Error('Background job identity changed.');
     this.update(row, info.status === 'running' ? 'running' : info.status === 'unknown' ? 'missing' : 'exited', {
       id: info.id, session: row.session, root: row.root, kind: row.kind as ProcessView['kind'], state: info.status === 'running' ? 'running' : info.status === 'unknown' ? 'missing' : 'exited',
+      ...(cwd === undefined ? {} : { cwd }),
       command: boundedText(info.command, 16384), startedAt: info.startedAt, controllable: this.live.has(info.id), outputOffset: 0,
       ...(info.exitCode === undefined ? {} : { exitCode: info.exitCode }),
     }, info.notice === 'pending');
@@ -630,6 +640,7 @@ export class RegistryProcesses {
     const next: ProcessView = { ...known, state: state === 'reconciling' ? 'interrupted' : state, controllable: state === 'running' && known.controllable };
     const resource: ControlResource = { ...(old ?? row), state,
       ...(view ? { command: next.command, startedAt: next.startedAt } : {}),
+      ...(next.cwd === undefined ? {} : { cwd: next.cwd }),
       ...(next.exitCode === undefined ? {} : { exitCode: next.exitCode }) };
     if (state !== 'exited') delete resource.exitCode;
     if (notice === true) resource.notice = 'pending';
@@ -650,6 +661,7 @@ export class RegistryProcesses {
 function resourceView(row: ControlResource): ProcessView {
   return { id: row.id, session: row.session, root: row.root, kind: row.kind,
     state: row.state === 'reconciling' ? 'interrupted' : row.state, command: row.command ?? '', startedAt: row.startedAt ?? row.updatedAt,
+    ...(row.cwd === undefined ? {} : { cwd: row.cwd }),
     controllable: false, outputOffset: 0, ...(row.exitCode === undefined ? {} : { exitCode: row.exitCode }) };
 }
 

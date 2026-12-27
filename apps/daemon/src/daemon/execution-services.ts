@@ -4,8 +4,11 @@ import type { InteractionBroker } from './broker.js';
 import type { RegistryOptions, SessionRegistry } from './registry.js';
 import { createRegisteredWorkerLauncher } from './worker.js';
 import { createSessionExtensionUi } from './extension-ui.js';
+import type { HostServices } from './host-services.js';
+import { createWorktreeTool } from './worktree-tool.js';
 
-export function createDaemonExecutionServices(registry: SessionRegistry, broker: InteractionBroker, composition: SessionRuntime): RegistryOptions['services'] {
+export function createDaemonExecutionServices(registry: SessionRegistry, broker: InteractionBroker, composition: SessionRuntime,
+  prepareRoot?: HostServices['prepareRoot']): RegistryOptions['services'] {
   return ({ request, getExecutionPolicy }) => ({ getExecutionPolicy, extensions: {
     configuration: packages => composition.configuration(packages),
     executionPort(context) {
@@ -49,9 +52,11 @@ export function createDaemonExecutionServices(registry: SessionRegistry, broker:
       let release: (() => void) | undefined;
       try {
         const binding = await composition.bindExtensions?.({ ...context, createExtensionUi: ui.vocabulary.createExtensionUi }, port);
+        const worktreeTool = composition.enableWorktreeTool === true && !request.parentSessionId && !request.worker
+          ? [createWorktreeTool(registry, port.current.id, prepareRoot)] : [];
         return { ...binding, importExtension: binding?.importExtension ?? context.importExtension,
           uiContext: ui.context, createExtensionUi: ui.vocabulary.createExtensionUi,
-          inlineExtensions: [broker.approvalExtension(registry), ...(binding?.inlineExtensions ?? [])],
+          inlineExtensions: [broker.approvalExtension(registry), ...worktreeTool, ...(binding?.inlineExtensions ?? [])],
           async onSession(session) {
             ui.activate(port.publish);
             release = port.registerUiActions(ui.vocabulary.prepareAction);

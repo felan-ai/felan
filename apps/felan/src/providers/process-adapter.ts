@@ -1,4 +1,5 @@
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { LIMITS } from '@felan-ai/session-protocol';
 import type { DetachedProcessInspection, ProcessAdapter, ProcessRecord } from '@felan-ai/daemon/provider';
 import { BackgroundBashManager, type BackgroundBashInfo } from '@felan-ai/ext-background-bash';
 
@@ -23,6 +24,7 @@ export function createLocalProcessAdapter(): ProcessAdapter {
       return {
         id: info.id, kind: info.executionMode === 'pty' ? 'pty' : 'detached', status: info.status,
         command: info.command, startedAt: info.startedAt, outputPath: info.logPath,
+        ...(typeof info.cwd === 'string' && isAbsolute(info.cwd) && !info.cwd.includes('\0') && Buffer.byteLength(info.cwd) <= LIMITS.pathBytes ? { cwd: info.cwd } : {}),
         commandIdentity: [info.runnerPath, ...(info.processToken ? [info.processToken] : [])],
         ...(info.processToken ? { startIdentity: info.processToken } : {}),
         ...(typeof info.exitCode === 'number' && Number.isInteger(info.exitCode) ? { exitCode: info.exitCode } : {}),
@@ -30,14 +32,14 @@ export function createLocalProcessAdapter(): ProcessAdapter {
       };
     },
     async inspectDetached(runtime, id): Promise<DetachedProcessInspection> {
-      const { job, verified } = await new BackgroundBashManager(runtime).inspect(id);
+      const { job, verified } = await new BackgroundBashManager(runtime, { rootScopedStorage: true }).inspect(id);
       return {
         status: job.status.status, verified,
         ...(job.status.pid === undefined && job.meta.pid === undefined ? {} : { pid: job.status.pid ?? job.meta.pid }),
       };
     },
     async stopDetached(runtime, id, signal): Promise<void> {
-      await new BackgroundBashManager(runtime).stop(id, signal);
+      await new BackgroundBashManager(runtime, { rootScopedStorage: true }).stop(id, signal);
     },
   };
 }

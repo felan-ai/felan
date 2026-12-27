@@ -111,7 +111,7 @@ export async function startDaemonService(target: DaemonTarget, options: {
     setup = host.setup;
     runtimeDependencies = createRuntimeDependenciesPort(setup, broker);
     const liveSetup = setup;
-    services = createDaemonExecutionServices(registry, broker, sessionRuntime);
+    services = createDaemonExecutionServices(registry, broker, sessionRuntime, host.prepareRoot?.bind(host));
     loadedProviders.maintenance.bind({ registry, agentDir: owner.target.agentDir, modelRuntime: models, configuration: host.configuration });
     await loadedProviders.activate();
     try { liveSetup.startDependencyInstalls(); } catch { /* Optional dependency setup must not block startup. */ }

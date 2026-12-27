@@ -79,7 +79,8 @@ export async function serverFixture(options: { now?: () => number; capacity?: Pa
   } as unknown as DaemonOwnership;
   try {
     let registry: SessionRegistry | undefined;
-    const store = new DaemonControlStore(owner, { now: options.now ?? (() => now), ...(options.capacity ? { capacity: options.capacity } : {}) });
+    const makeStore = () => new DaemonControlStore(owner, { now: options.now ?? (() => now), ...(options.capacity ? { capacity: options.capacity } : {}) });
+    let store = makeStore();
     await writeFile(join(agentDir, 'settings.json'), JSON.stringify({
       ...(options.compaction ? { compaction: options.compaction } : {}) }));
     const runtimeFactory: RuntimeFactory = request => registry!.wrapOpeningRuntime(new HostAgentRuntime(request.cwd, request), request.rootSessionId);
@@ -106,7 +107,7 @@ export async function serverFixture(options: { now?: () => number; capacity?: Pa
         return models;
       } });
     let installedServices: RegistryOptions['services'] | undefined;
-    registry = new SessionRegistry({ owner, store, lifecycle: profile, now: options.now ?? (() => now), idleMs: 0,
+    const makeRegistry = () => new SessionRegistry({ owner, store, lifecycle: profile, now: options.now ?? (() => now), idleMs: 0,
       ...(composition?.acquireRun ? { acquireRun: composition.acquireRun.bind(composition) } : {}),
       ...(options.processAdapter ?? composition?.processAdapter ? { processAdapter: options.processAdapter ?? composition!.processAdapter! } : {}),
       services: input => {
@@ -121,8 +122,14 @@ export async function serverFixture(options: { now?: () => number; capacity?: Pa
         },
         } };
       } });
+    registry = makeRegistry();
     const root = await registry.create({ cwd, target: { kind: 'new' }, model: offlineModel });
     return { directory, cwd, store, owner, profile, registry, root,
+      async restartRegistry() {
+        await registry!.shutdown(); store.close();
+        installedServices = undefined; store = makeStore(); registry = makeRegistry();
+        return { registry, store };
+      },
       async resetIpcOwnership() {
         if (process.platform !== 'win32') return;
         release(); lifetime = await acquireNamespaceLifetimeLock(target); released = false;

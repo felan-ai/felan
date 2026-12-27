@@ -1,10 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { closeSync, constants, existsSync, fstatSync, openSync, writeFileSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { announceRunHold, type AgentRuntime, type AgentSession, type SessionEntry } from '@felan-ai/agent-core';
-import { parseInteraction, parseSchema, type Interaction, type InteractionAnswer, type KnownSessionChange, type OperationParams, type Origin, type Policy, type SessionSnapshot } from '@felan-ai/session-protocol';
+import { AbsolutePathSchema, parseInteraction, parseSchema, type Interaction, type InteractionAnswer, type KnownSessionChange, type OperationParams, type Origin, type Policy, type SessionSnapshot } from '@felan-ai/session-protocol';
 import { RegistryExecutions, ExecutionHost } from './executions.js';
 import { executionSummaryCache } from './execution-summary-cache.js';
 import { syncDescriptor } from './durability.js';
@@ -29,6 +30,10 @@ import { HostWorkers } from './host-workers.js';
 import { assertStagedWorker } from './worker.js';
 import { syncOwnedDirectory, withSessionDirectory } from './persistence.js';
 import { installStepHold, RUN_CONTINUED_MESSAGE_TYPE, RUN_CONTINUED_TEXT, type ContinueRecord, type ParkedStep } from './run-hold.js';
+import { canonicalPath } from './profile-storage.js';
+import { describeFolder } from './worktrees.js';
+import { diagnosticMessage } from './admission.js';
+import type { RootPreparation } from './commands.js';
 
 /** @internal */
 export const PROJECTION_CLEANUP_LIMIT_MS = 30_000;
@@ -68,6 +73,13 @@ export interface RegistryMutationContext {
   assertCurrent(): void;
 }
 const nonRunMutations = new Set(['set_model', 'set_thinking', 'session.rename', 'session.entry.label', 'session.branch.select', 'session.export', 'command.invoke', 'shell.execute', 'processes.write', 'processes.stop', 'steer', 'follow_up', 'queue.update', 'queue.clear', 'executions.steer', 'executions.cancel', 'ui.action']);
+type MoveAuthor = 'user' | 'agent';
+type PrepareMoveRoot = (cwd: string) => Promise<RootPreparation>;
+type MoveState = 'pending' | 'moved';
+type MoveTarget = { cwd: string; by: MoveAuthor; extensionPaths: readonly string[] };
+type Relocation = { fromCwd: string; pendingCwd?: string; held: boolean };
+type RunTrigger = Parameters<AgentSession['sendCustomMessage']>[0];
+const restartTrigger: RunTrigger = { customType: RUN_CONTINUED_MESSAGE_TYPE, content: RUN_CONTINUED_TEXT, display: false };
 interface Entry {
   binding: SessionBinding;
   projection: SessionProjection;
@@ -91,8 +103,10 @@ interface Entry {
   command?: { runId: string; views: Set<string> };
   parked?: ParkedStep;
   held?: ContinueRecord;
+  move?: MoveTarget;
 }
 class RegistryOpeningCancelled extends Error {}
+export class SessionMoveReopenError extends Error {}
 interface StepHold { held: boolean; readonly ended: AbortController; changed(): void }
 
 export class SessionRegistry {
@@ -110,6 +124,7 @@ export class SessionRegistry {
   private readonly lifecycleWriters = new Set<Promise<unknown>>();
   private readonly lateWriters = new Map<string, Promise<void>>();
   private readonly reloadAttachments = new Map<string, Entry['attachments']>();
+  private readonly relocations = new Map<string, Relocation>();
   private readonly invalidationListeners = new Set<(revisions: Readonly<Record<string, number>>) => void>();
   private readonly observers = new Map<(event: ProjectionOutput) => void, ((session: string) => void) | undefined>();
   private readonly listeners = new Map<string, Set<(event: ProjectionOutput) => void>>();
@@ -289,7 +304,9 @@ export class SessionRegistry {
   /** True while a hold waits for or holds runs; a subagent completion then reaches only an idle parent. */
   get holdingRuns(): boolean { return this.stepHold !== undefined; }
 
-  isHeld(id: string): boolean { return this.entries.get(id)?.held !== undefined; }
+  isHeld(id: string): boolean { return this.relocations.get(id)?.held === true || this.entries.get(id)?.held !== undefined; }
+  /** True while the session's root runtime is being replaced for a move to another folder. */
+  isMoving(id: string): boolean { return this.relocations.has(id); }
   /** The eviction of a resident session that is in progress, which `restore` waits for before reopening it. */
   eviction(id: string): Promise<void> | undefined { return this.entries.get(id)?.disposing; }
 
@@ -305,7 +322,7 @@ export class SessionRegistry {
   /** True when the session is resident with no run, so a completion can start one even while runs are held. */
   idleForCompletion(id: string): boolean {
     const entry = this.entries.get(id);
-    return !!entry && !entry.parked && !entry.held && !entry.dispatches.size && !entry.writers.size && entry.binding.runtime.session.isIdle;
+    return !!entry && !this.relocations.has(id) && !entry.parked && !entry.held && !entry.dispatches.size && !entry.writers.size && entry.binding.runtime.session.isIdle;
   }
 
   /**
@@ -316,8 +333,9 @@ export class SessionRegistry {
     if (!this.stepHold) return;
     this.stepHold.ended.abort();
     this.stepHold = undefined;
-    try { this.options.store.deleteHeldRuns([...this.entries].filter(([, entry]) => entry.held).map(([id]) => id)); }
-    finally { for (const entry of this.entries.values()) { delete entry.held; entry.parked?.release('continue'); } }
+    const entries = [...this.entries].filter(([id]) => !this.relocations.has(id));
+    try { this.options.store.deleteHeldRuns(entries.filter(([, entry]) => entry.held).map(([id]) => id)); }
+    finally { for (const [, entry] of entries) { delete entry.held; entry.parked?.release('continue'); } }
   }
 
   /**
@@ -335,7 +353,7 @@ export class SessionRegistry {
   }
 
   private rootHeld(root: string): boolean {
-    return [...this.entries.values()].some(entry => entry.held && entry.binding.rootSessionId === root);
+    return this.relocations.get(root)?.held === true || [...this.entries.values()].some(entry => entry.held && entry.binding.rootSessionId === root);
   }
 
   /** Forgets one run's hold when the run is cancelled, closed or interrupted, so no later daemon continues it. */
@@ -348,7 +366,12 @@ export class SessionRegistry {
 
   private parked(id: string, entry: Entry, step: ParkedStep): void {
     const hold = this.stepHold;
-    if (!hold || this.entries.get(id) !== entry) { step.release('continue'); return; }
+    if (this.entries.get(id) !== entry) { step.release('continue'); return; }
+    if (!hold) {
+      if (entry.move && !this.closing.has(id) && !this.stopping && !entry.cancelling) this.parkForMove(id, entry, step);
+      else step.release('continue');
+      return;
+    }
     entry.parked = step;
     // A run an extension started after the hold was reported, such as for a background command's finish notice.
     if (hold.held) {
@@ -426,6 +449,7 @@ export class SessionRegistry {
     this.options.owner.assertCurrent();
     const processes = await this.processes.interruptibleCount();
     const held = new Set([...this.entries.values()].filter(entry => entry.held).map(entry => entry.binding.rootSessionId));
+    for (const [id, move] of this.relocations) if (move.held) held.add(id);
     // A root with a held run keeps that run's execution job open, so only completions this daemon can still deliver count there.
     const busy = [...this.entries].filter(([id, entry]) => !entry.held && (this.lateWriters.has(id) || !entry.binding.runtime.session.isIdle || entry.dispatches.size || entry.writers.size
       || (held.has(entry.binding.rootSessionId) ? entry.host?.hasDeliverableCompletion() : entry.host?.hasPendingWork() || entry.host?.hasActiveJobs())
@@ -536,8 +560,8 @@ export class SessionRegistry {
         // already runs under the held run's ID, so the run joins it: interrupting would leave a live run marked as stopped.
         const joins = session.isStreaming;
         if (!joins && session.sessionManager.getLeafId() !== record.leaf) throw new Error('The transcript changed after the run was held.');
-        const work = execution ? this.executionHost(record.session).resumeHeld(record.session, record.turns ?? 0, steer => this.continueFrom(entry, record, joins, steer))
-          : this.continueRoot(record.session, entry, record, joins);
+        const work = execution ? this.executionHost(record.session).resumeHeld(record.session, record.turns ?? 0, steer => this.continueFrom(entry, record, joins, restartTrigger, steer))
+          : this.continueRoot(record.session, entry, record, joins, restartTrigger);
         void work.catch(error => this.diagnostic({ scope: 'registry', session: record.session, error }));
       } catch (error) {
         this.continuing.delete(record.session);
@@ -565,7 +589,7 @@ export class SessionRegistry {
   }
 
   /** Continues a held root run as a daemon run under its original run ID. */
-  private async continueRoot(id: string, entry: Entry, record: ContinueRecord, joins: boolean): Promise<void> {
+  private async continueRoot(id: string, entry: Entry, record: ContinueRecord, joins: boolean, trigger: RunTrigger): Promise<void> {
     const origin: Origin = record.run.origin ?? { kind: 'automation', source: 'restart' };
     const key = `hold:${record.run.id}`;
     let finish!: () => void;
@@ -575,7 +599,7 @@ export class SessionRegistry {
     let failed = false;
     try {
       entry.projection.syncCursor();
-      const work = joins ? this.continueFrom(entry, record, joins) : this.executeRun(id, entry, () => this.continueFrom(entry, record, joins));
+      const work = joins ? this.continueFrom(entry, record, joins, trigger) : this.executeRun(id, entry, () => this.continueFrom(entry, record, joins, trigger));
       await work.catch((error: unknown) => {
         if (error instanceof Error && error.name === 'AbortError') return;
         failed = true; throw error;
@@ -598,7 +622,7 @@ export class SessionRegistry {
    * Re-queues the held run's user input and then `steer`, and starts the next step through Pi's normal run start, or waits for
    * the turn already in progress when the run `joins` it.
    */
-  private async continueFrom(entry: Entry, record: ContinueRecord, joins: boolean, steer?: string): Promise<void> {
+  private async continueFrom(entry: Entry, record: ContinueRecord, joins: boolean, trigger: RunTrigger, steer?: string): Promise<void> {
     this.continuing.delete(entry.binding.sessionId);
     const session = entry.binding.runtime.session;
     for (const item of record.queue) {
@@ -608,8 +632,10 @@ export class SessionRegistry {
     }
     if (steer) await session.steer(steer);
     entry.projection.clearInterruptedQueue();
-    if (joins) await session.waitForIdle();
-    else await session.sendCustomMessage({ customType: RUN_CONTINUED_MESSAGE_TYPE, content: RUN_CONTINUED_TEXT, display: false }, { triggerTurn: true });
+    if (joins) {
+      if (trigger !== restartTrigger) await session.sendCustomMessage(trigger, { triggerTurn: false });
+      await session.waitForIdle();
+    } else await session.sendCustomMessage(trigger, { triggerTurn: true });
   }
 
   restore(id: string, context: Pick<RegistryOpenRequest, 'systemPromptAppend' | 'providerContext'> = {}): Promise<SessionBinding> {
@@ -743,7 +769,9 @@ export class SessionRegistry {
   }
   detach(id: string, attachment: string): void {
     const entry = this.entries.get(id);
-    if (!entry) { this.reloadAttachments.get(id)?.delete(attachment); return; }
+    const saved = this.reloadAttachments.get(id);
+    if (saved !== entry?.attachments) saved?.delete(attachment);
+    if (!entry) return;
     const kind = entry.attachments.get(attachment)?.kind;
     if (entry.attachments.delete(attachment) && !entry.attachments.size) entry.lastDetached = this.now();
     if (kind === 'acp' && !this.stopping && !this.failure) this.relaxPolicy(this.options.store.sessionMetadata(id).root);
@@ -803,7 +831,8 @@ export class SessionRegistry {
   }
   assertRunAvailable(id: string): void {
     const stored = this.options.store.sessionMetadata(id);
-    if (stored.state !== 'open' || stored.execution && !stored.execution.completedAt || this.closing.has(id) || this.copyClaims.has(stored.piPath) || this.running(id) || this.continuing.has(id)) throw registryError('busy', 'Wait for the current run to finish.');
+    if (stored.state !== 'open' || stored.execution && !stored.execution.completedAt || this.closing.has(id) || this.copyClaims.has(stored.piPath) || this.entries.get(id)?.move
+      || this.relocations.has(id) || this.running(id) || this.continuing.has(id)) throw registryError('busy', 'Wait for the current run to finish.');
   }
 
   async runAdmitted<T>(requestId: string, id: string, origin: Origin, effect: (session: AgentSession) => Promise<T>): Promise<T> {
@@ -939,7 +968,7 @@ export class SessionRegistry {
     for (const [id, revision] of Object.entries(revisions)) {
       const stored = this.options.store.sessionMetadata(id);
       if (stored.revision !== revision) throw new Error('Checkpoint differs from the committed revision.');
-      if (this.entries.has(id)) this.publish({ v: 1, session: id, rev: revision, change: { type: 'run.updated', run: stored.run } });
+      if (this.entries.has(id) || this.relocations.has(id)) this.publish({ v: 1, session: id, rev: revision, change: { type: 'run.updated', run: stored.run } });
     }
   }
 
@@ -966,8 +995,9 @@ export class SessionRegistry {
   }
 
   /** Closes the session tree if needed, then deletes every transcript in it and records tombstones for request retries. */
-  deleteAdmitted(requestId: string, id: string): Promise<void> {
+  async deleteAdmitted(requestId: string, id: string): Promise<void> {
     this.assertAdmission();
+    if (this.relocations.has(id)) await this.close(id);
     const tree = this.descendants(id).map(session => this.options.store.sessionMetadata(session));
     const paths = tree.map(session => session.piPath);
     if (paths.some(path => this.reservations.has(path))) throw registryError('busy', 'Session has a lifecycle operation in progress.');
@@ -1010,37 +1040,250 @@ export class SessionRegistry {
     const request = this.options.store.request(requestId);
     if (request?.op !== (configuration ? 'config.set' : 'session.reload') || request.session !== id || request.phase !== 'intent') throw registryError('request_conflict', 'Reload request differs.');
     if (stored.parent) throw registryError('unavailable', 'Only root sessions can reload.');
-    if (!['idle', 'interrupted'].includes(stored.run.state) || entry && this.running(id)) throw registryError('busy', 'Wait for the current run to finish before reloading.');
-    if (this.opening.has(id) || entry?.disposing || entry?.cancelling || entry?.writers.size) throw registryError('busy', 'Session has a lifecycle operation in progress.');
+    this.assertRootIdle(stored, entry, 'reloading');
+    return this.replaceRoot(stored, entry, {
+      beforeDispose: () => {
+        if (configuration) this.options.store.configureSession(requestId, configuration.values, configuration.overrides);
+        else this.commitDispatch(requestId, id);
+      },
+      reopen: token => this.reopenInFolder(id, stored.cwd, token),
+    });
+  }
+
+  async moveAdmitted(requestId: string, id: string, cwd: string, by: MoveAuthor = 'user',
+    prepareRoot?: PrepareMoveRoot): Promise<{ state: MoveState }> {
+    this.assertAdmission();
+    const request = this.options.store.request(requestId);
+    if (request?.op !== 'session.move' || request.session !== id || request.phase !== 'intent') throw registryError('request_conflict', 'Move request differs.');
+    return { state: await this.beginMove(id, cwd, by, prepareRoot, () => this.commitDispatch(requestId, id)) };
+  }
+
+  requestMove(id: string, cwd: string, by: MoveAuthor, prepareRoot?: PrepareMoveRoot): Promise<MoveState> {
+    return this.beginMove(id, cwd, by, prepareRoot);
+  }
+
+  cancelMove(id: string): void {
+    this.assertAdmission();
+    this.clearPendingMove(id);
+  }
+
+  private clearPendingMove(id: string): void {
+    const entry = this.entries.get(id);
+    if (!entry?.move) return;
+    delete entry.move;
+    this.publishMoveCwd(id, this.options.store.sessionMetadata(id).cwd);
+  }
+
+  private async beginMove(id: string, cwd: string, by: MoveAuthor, prepareRoot?: PrepareMoveRoot, dispatch?: () => void): Promise<MoveState> {
+    this.assertAdmission();
+    if (this.options.store.sessionMetadata(id).parent) throw registryError('unavailable', 'Only root sessions can move.');
+    const target = await canonicalWorkingDirectory(cwd);
+    const check = () => {
+      this.assertAdmission();
+      const stored = this.options.store.sessionMetadata(id);
+      const relocation = this.relocations.get(id);
+      if (relocation && (target === relocation.fromCwd || target === stored.cwd)) return { stored, same: true };
+      this.assertDispatch(id);
+      this.assertNewWork();
+      if (this.opening.has(id) || this.lateWriters.has(id)) throw registryError('busy', 'Session has a lifecycle operation in progress.');
+      return { stored, same: target === stored.cwd };
+    };
+    const sameFolder = (): MoveState => { dispatch?.(); this.clearPendingMove(id); return 'moved'; };
+    if (check().same) return sameFolder();
+    const prepared = await prepareRoot?.(target);
+    if (prepared && (prepared.cwd !== target || await canonicalWorkingDirectory(cwd) !== target)) {
+      throw registryError('target_mismatch', 'The target folder changed during preparation.');
+    }
+    let { stored, same } = check();
+    if (!same && !this.entries.has(id)) { await this.restore(id); ({ stored, same } = check()); }
+    if (same) return sameFolder();
+    const entry = this.require(id);
+    const move = { cwd: target, by, extensionPaths: [...(prepared?.extensionPaths ?? [])] };
+    if (this.runInFlight(stored, entry)) {
+      dispatch?.();
+      entry.move = move;
+      this.publishMoveCwd(id, stored.cwd, target);
+      return 'pending';
+    }
+    this.assertRootIdle(stored, entry, 'moving');
+    dispatch?.();
+    await this.trackLifecycle(this.relocate(stored, entry, move));
+    return 'moved';
+  }
+
+  private runInFlight(stored: DeepReadonly<ControlSessionMetadata>, entry: Entry | undefined): boolean {
+    return !['idle', 'interrupted'].includes(stored.run.state) || !!entry && !entry.binding.runtime.session.isIdle;
+  }
+
+  private parkForMove(id: string, entry: Entry, step: ParkedStep): void {
+    try {
+      const record = this.continueRecord(id, entry, step);
+      this.options.store.putHeldRuns([record]);
+      entry.held = record;
+    } catch (error) {
+      this.diagnostic({ scope: 'registry', session: id, error });
+      step.release('continue');
+      return;
+    }
+    const stored = this.options.store.sessionMetadata(id);
+    void this.trackLifecycle(this.relocate(stored, entry, entry.move!, step)).catch(error => this.diagnostic({ scope: 'registry', session: id, error }));
+  }
+
+  private moveWhenIdle(id: string, entry: Entry): void {
+    if (!entry.move || this.entries.get(id) !== entry || this.relocations.has(id) || this.closing.has(id)
+      || this.stopping || this.failure || entry.held || entry.cancelling || entry.disposing || entry.projectionFailed) return;
+    const stored = this.options.store.sessionMetadata(id);
+    if (this.runInFlight(stored, entry) || entry.dispatches.size) return;
+    void this.trackLifecycle(this.relocate(stored, entry, entry.move)).catch(error => this.diagnostic({ scope: 'registry', session: id, error }));
+  }
+
+  private async relocate(stored: DeepReadonly<ControlSessionMetadata>, entry: Entry, move: MoveTarget, step?: ParkedStep): Promise<void> {
+    const id = stored.id;
+    const relocation: Relocation = { fromCwd: stored.cwd, ...(entry.move ? { pendingCwd: move.cwd } : {}), held: step !== undefined };
+    this.relocations.set(id, relocation);
+    delete entry.move;
+    let trigger: RunTrigger | undefined;
+    let failure: SessionMoveReopenError | undefined;
+    try {
+      await this.replaceRoot(stored, entry, {
+        moving: true,
+        beforeDispose: async () => {
+          if (step) {
+            step.release('end');
+            // Pi's session loop can start again after a step ends if it has queued input. The hold record owns that input now.
+            await entry.binding.runtime.session.abort();
+          }
+          await this.join([...entry.writers]);
+          const unknownFolder = { worktree: false };
+          const [from, to] = await Promise.all([describeFolder(stored.cwd).catch(() => unknownFolder), describeFolder(move.cwd).catch(() => unknownFolder)]);
+          trigger = moveMessage(move.by, stored.cwd, move.cwd, from, to, relocation.held);
+          this.assertAdmission();
+          if (this.closing.has(id)) throw new RegistryOpeningCancelled('Session closed during move.');
+          if (this.running(id)) throw registryError('busy', 'Wait for the current run to finish before moving.');
+        },
+        reopen: async token => {
+          const result = await this.reopenMovedRoot(stored, move, relocation, token);
+          const { binding } = result;
+          if (result.failure) {
+            failure = result.failure;
+            trigger = moveFailedMessage(move.cwd, stored.cwd, failure.cause);
+          }
+          const projection = this.projection(id);
+          projection.publish({ type: 'catalog.updated', catalog: projection.catalog() });
+          if (!failure) {
+            if (!step) {
+              await binding.runtime.session.sendCustomMessage(trigger!, { triggerTurn: false });
+              projection.refresh();
+            }
+            delete relocation.pendingCwd;
+            this.publishMoveCwd(id, move.cwd);
+          }
+          return binding;
+        },
+      });
+      if (!step) {
+        if (failure) throw failure;
+        return;
+      }
+      if (this.closing.has(id)) throw new RegistryOpeningCancelled('Session closed during move.');
+      if (this.stopping) return;
+      const reopened = this.require(id);
+      const record = entry.held!;
+      const session = reopened.binding.runtime.session;
+      // An extension may already have started the next turn while the replacement was activating.
+      const joins = session.isStreaming;
+      if (!joins && session.sessionManager.getLeafId() !== record.leaf) throw new Error('The transcript changed after the run was held.');
+      this.options.store.deleteHeldRuns([id]);
+      this.relocations.delete(id);
+      void this.continueRoot(id, reopened, record, joins, trigger!).catch(error => this.diagnostic({ scope: 'registry', session: id, error }));
+    } catch (error) {
+      step?.release('continue');
+      if (!this.failure) {
+        if (relocation.pendingCwd) {
+          delete relocation.pendingCwd;
+          this.publishMoveCwd(id, this.options.store.sessionMetadata(id).cwd);
+        }
+        if (step && (!this.stopping || this.closing.has(id))) {
+          const current = this.entries.get(id);
+          if (current) delete current.held;
+          try { this.options.store.deleteHeldRuns([id]); }
+          finally { this.interruptRun(id); }
+        }
+      }
+      if (!(error instanceof RegistryOpeningCancelled) || !step) throw error;
+    } finally {
+      this.relocations.delete(id);
+      this.stepHold?.changed();
+    }
+  }
+
+  private async reopenMovedRoot(stored: DeepReadonly<ControlSessionMetadata>, move: MoveTarget, relocation: Relocation, token: symbol):
+    Promise<{ binding: SessionBinding; failure?: SessionMoveReopenError }> {
+    const { id } = stored;
+    const oldProfile = this.options.store.sessionMetadata(id).profile;
+    const { extensionPaths: _oldPaths, ...rest } = oldProfile ?? {};
+    const profile = parseSchema(SessionProfileSchema, { ...rest, ...(move.extensionPaths.length ? { extensionPaths: move.extensionPaths } : {}) });
+    this.updateReopenMetadata(id, { cwd: move.cwd, profile: Object.keys(profile).length ? profile : undefined });
+    try { return { binding: await this.reopenInFolder(id, move.cwd, token, true) }; }
+    catch (error) {
+      if (this.failure) throw error;
+      const restored = this.options.store.updateSession(id, { cwd: stored.cwd, profile: oldProfile }).value;
+      delete relocation.pendingCwd;
+      this.publish({ v: 1, session: id, rev: restored.revision, change: { type: 'cwd.updated', cwd: restored.cwd } });
+      if (error instanceof RegistryOpeningCancelled) throw error;
+      const failure = new SessionMoveReopenError(`Could not open the session in ${move.cwd}: ${error instanceof Error ? error.message : 'Unknown error.'}`, { cause: error });
+      try { return { binding: await this.reopenInFolder(id, stored.cwd, token, true), failure }; }
+      catch (rollback) {
+        if (this.failure || rollback instanceof RegistryOpeningCancelled) throw rollback;
+        throw new SessionMoveReopenError(`${failure.message} The previous folder could not be reopened.`, { cause: new AggregateError([error, rollback]) });
+      }
+    }
+  }
+
+  private publishMoveCwd(id: string, cwd: string, pendingCwd?: string): void {
+    const rev = this.options.store.advanceTransientRevision(id);
+    this.publish({ v: 1, session: id, rev, change: { type: 'cwd.updated', cwd, ...(pendingCwd === undefined ? {} : { pendingCwd }) } });
+  }
+
+  private assertRootIdle(stored: DeepReadonly<ControlSessionMetadata>, entry: Entry | undefined, action: 'reloading' | 'moving'): void {
+    if (this.runInFlight(stored, entry) || entry?.dispatches.size) throw registryError('busy', `Wait for the current run to finish before ${action}.`);
+    if (this.opening.has(stored.id) || entry?.disposing || entry?.cancelling || entry?.writers.size) throw registryError('busy', 'Session has a lifecycle operation in progress.');
+  }
+
+  private replaceRoot(stored: DeepReadonly<ControlSessionMetadata>, entry: Entry | undefined, options: {
+    moving?: true;
+    beforeDispose(): void | Promise<void>;
+    reopen(token: symbol): Promise<SessionBinding>;
+  }): Promise<SessionBinding> {
+    const id = stored.id;
     if (!entry && this.pathClaims.has(stored.piPath)) throw registryError('busy', 'Session transcript already has a writer.');
     const token = Symbol('reload'); this.reservations.set(stored.piPath, { token, id });
     const attachments = entry?.attachments ?? new Map(); this.reloadAttachments.set(id, attachments);
     const work = (async () => {
       try {
-        if (configuration) this.options.store.configureSession(requestId, configuration.values, configuration.overrides);
-        else this.commitDispatch(requestId, id);
+        const preparing = options.beforeDispose(); if (preparing) await preparing;
         this.settleInteractions(id, 'cancel');
         // Like Pi's /reload, only the root runtime reloads: busy children and queued executions keep running and deliver to the next root runtime.
         for (const [child, value] of [...this.entries]) {
           if (child !== id && value.binding.rootSessionId === id && !value.disposing && !this.childBusy(child, value)) await this.disposeEntry(child, false, { keepTerminals: true });
         }
+        if (options.moving && entry) for (const view of entry.projection.presentations()) entry.projection.setPresentation({ id: view.id, remove: true });
         if (entry) await this.disposeEntry(id, false, { preserveView: true, keepTerminals: true, keepExecutions: true });
         this.assertAdmission();
-        if (this.closing.has(id) || this.options.store.sessionMetadata(id).state !== 'open') throw new RegistryOpeningCancelled('Session closed during reload.');
-        this.pathClaims.add(stored.piPath);
-        const current = this.options.store.sessionMetadata(id);
-        const binding = await this.open({ cwd: current.cwd, sessionDir: dirname(current.piPath), target: { kind: 'resume', sessionFile: current.piPath },
-          rootSessionId: current.root, policy: profilePolicy(current), ...profileOptions(current.profile) }, current, undefined, token);
+        if (this.closing.has(id) || this.options.store.sessionMetadata(id).state !== 'open') throw new RegistryOpeningCancelled(options.moving ? 'Session closed during move.' : 'Session closed during reload.');
+        const binding = await options.reopen(token);
         const reloaded = this.require(id); reloaded.attachments = attachments; reloaded.host?.resumeQueued();
-        const revisions = { [id]: this.options.store.sessionMetadata(id).revision };
-        for (const listener of this.invalidationListeners) listener(revisions);
+        if (!options.moving) {
+          const revisions = { [id]: this.options.store.sessionMetadata(id).revision };
+          for (const listener of this.invalidationListeners) listener(revisions);
+        }
         return binding;
       } catch (error) {
         if (!this.entries.has(id) && !this.failure) {
           try {
             const current = this.options.store.sessionMetadata(id);
             if (current.state === 'open' && current.residency !== 'evicted') this.options.store.transitionSessionForSafety(id, 'evicted');
-          } catch (cleanup) { this.fence(cleanup); throw new AggregateError([error, cleanup], 'Reload failed while restoring evicted state.'); }
+          } catch (cleanup) { this.fence(cleanup); throw new AggregateError([error, cleanup], options.moving ? 'Move failed while restoring evicted state.' : 'Reload failed while restoring evicted state.'); }
         }
         throw error;
       } finally {
@@ -1050,7 +1293,23 @@ export class SessionRegistry {
     })();
     this.opening.set(id, work);
     void work.then(() => this.opening.delete(id), () => this.opening.delete(id));
-    return this.trackLifecycle(work);
+    return options.moving ? work : this.trackLifecycle(work);
+  }
+
+  private async reopenInFolder(id: string, cwd: string, token: symbol, moving = false): Promise<SessionBinding> {
+    if (moving && await canonicalWorkingDirectory(cwd) !== cwd) throw registryError('target_mismatch', 'The target folder changed during reopening.');
+    const current = this.options.store.sessionMetadata(id);
+    this.pathClaims.add(current.piPath);
+    return this.open({ cwd, sessionDir: dirname(current.piPath), target: { kind: 'resume', sessionFile: current.piPath },
+      rootSessionId: current.root, policy: profilePolicy(current), ...profileOptions(current.profile) }, current, undefined, token, moving);
+  }
+
+  private updateReopenMetadata(id: string, patch: Parameters<DaemonControlStore['updateSession']>[1]): void {
+    this.publishReopenMetadata(this.options.store.updateSession(id, patch).value);
+  }
+
+  private publishReopenMetadata(value: DeepReadonly<ControlSessionMetadata>): void {
+    this.publish({ v: 1, session: value.id, rev: value.revision, change: { type: 'metadata.updated', title: value.title, state: value.state, residency: value.residency } });
   }
 
   private trackLifecycle<T>(work: Promise<T>): Promise<T> {
@@ -1152,6 +1411,7 @@ export class SessionRegistry {
       delete entry.cancelling;
       if (!this.draining && !this.stopping && !this.closing.has(id)) delete entry.viewCancellation;
     }
+    this.moveWhenIdle(id, entry);
     if (!this.stopping && !this.failure && !entry.projectionFailed && !this.entries.get(stored.root)?.projectionFailed && !this.closing.has(id) && !this.closing.has(stored.root)) this.entries.get(stored.root)?.host?.resumeQueued();
   }
 
@@ -1220,6 +1480,7 @@ export class SessionRegistry {
     if (pending) return pending;
     if (stored.state === 'closed') return Promise.resolve();
     this.closing.add(id);
+    this.clearPendingMove(id);
     const rows = this.list(); const descendants = new Set([id]);
     for (let changed = true; changed;) {
       changed = false;
@@ -1346,7 +1607,7 @@ export class SessionRegistry {
   private busy(id: string): boolean {
     const entry = this.require(id); const stored = this.options.store.sessionMetadata(id);
     const own = stored.parent ? new Set([id]) : undefined;
-    return this.copyClaims.has(stored.piPath) || this.reservations.has(stored.piPath) || !entry.binding.runtime.session.isIdle || entry.binding.runtime.session.pendingMessageCount > 0 || entry.dispatches.size > 0
+    return !!entry.move || this.copyClaims.has(stored.piPath) || this.reservations.has(stored.piPath) || !entry.binding.runtime.session.isIdle || entry.binding.runtime.session.pendingMessageCount > 0 || entry.dispatches.size > 0
       || ['running', 'waiting', 'cancelling'].includes(stored.run.state) || !!stored.execution?.completionPending || !!entry.host?.hasPendingWork() || !!entry.host?.hasActiveJobs() || !!entry.host?.hasExecutingJobs()
       || [...entry.services].some(service => !service.disposeWhenIdle || service.busy()) || this.processes.blocksEviction(stored.root, own)
       || this.options.store.interactions().some(item => item.scope.kind === 'session' && item.scope.root === stored.root && (!own || own.has(item.scope.session)) && item.state === 'waiting');
@@ -1365,9 +1626,10 @@ export class SessionRegistry {
 
   private hasWarmChildren(id: string): boolean { return [...this.entries].some(([child, value]) => child !== id && value.binding.rootSessionId === id); }
 
-  private async open(request: RegistryOpenRequest, restored?: DeepReadonly<ControlSessionMetadata>, copySource?: string, reservation?: symbol): Promise<SessionBinding> {
+  private async open(request: RegistryOpenRequest, restored?: DeepReadonly<ControlSessionMetadata>, copySource?: string, reservation?: symbol, moving = false): Promise<SessionBinding> {
     const resources = await this.options.lifecycle.resolveResources({ cwd: request.cwd, ...(request.sessionDir ? { sessionDir: request.sessionDir } : {}) });
     this.assertAdmission();
+    if (moving && resources.cwd !== request.cwd) throw registryError('target_mismatch', 'The target folder changed during reopening.');
     if (request.clientRoot) this.assertClientSessionDirectory(resources);
     await this.ownSessionDirectory(resources);
     for (const path of resources.writableRoots) this.options.owner.assertOwnsPath(path);
@@ -1487,20 +1749,28 @@ export class SessionRegistry {
           ...(instructions ? { instructions } : {}),
         }) } : {}),
       });
+      else if (moving) this.updateReopenMetadata(binding.sessionId, { residency: 'warm' });
       else this.options.store.updateSession(binding.sessionId, { residency: 'warm' });
       const projection = new SessionProjection({ binding, store: this.options.store, extras: () => this.extras(binding!.sessionId), publish: event => this.publish(event), onError: error => { this.projectionFailed(binding!.sessionId, error); },
+        ...(moving ? { reconciled: value => this.publishReopenMetadata(value) } : {}),
+        pendingCwd: () => this.entries.get(binding!.sessionId)?.move?.cwd ?? this.relocations.get(binding!.sessionId)?.pendingCwd,
         commandAvailable: name => this.options.commandAvailable?.(binding!.sessionId, name) === false ? false
           : this.commandDispatcher?.(binding!.sessionId, name) ?? this.options.commandAvailable?.(binding!.sessionId, name) ?? false,
-        canSettle: () => { const current = this.entries.get(binding!.sessionId); return !current?.dispatches.size && !current?.cancelling && !current?.projectionFailed && !current?.held; },
+        canSettle: () => { const id = binding!.sessionId; const current = this.entries.get(id); return !current?.dispatches.size && !current?.cancelling && !current?.projectionFailed && !this.isHeld(id); },
+        onSettled: () => {
+          if (entry.move) queueMicrotask(() => this.moveWhenIdle(binding!.sessionId, entry));
+        },
         onRefresh: () => {
           const current = this.entries.get(binding!.sessionId);
           if (current) this.updateCommandState(current);
         },
       });
-      const entry: Entry = { binding, projection, attachments: new Map(), dispatches: new Set(), writers: new Set(), services: this.retainedServices.get(binding.sessionId) ?? new Set(), lastDetached: this.now() };
+      if (this.relocations.get(binding.sessionId)?.held && restored?.run.origin) projection.setOrigin(restored.run.origin);
+      const attachments = (moving ? this.reloadAttachments.get(binding.sessionId) : undefined) ?? new Map();
+      const entry: Entry = { binding, projection, attachments, dispatches: new Set(), writers: new Set(), services: this.retainedServices.get(binding.sessionId) ?? new Set(), lastDetached: this.now() };
       this.retainedServices.delete(binding.sessionId); this.entries.set(binding.sessionId, entry);
       installStepHold(binding.runtime.session, {
-        active: () => this.stepHold !== undefined,
+        active: () => !this.relocations.has(binding!.sessionId) && (this.stepHold !== undefined || entry.move !== undefined),
         parked: step => this.parked(binding!.sessionId, entry, step),
         released: step => { if (entry.parked === step) delete entry.parked; this.stepHold?.changed(); },
       });
@@ -1525,26 +1795,39 @@ export class SessionRegistry {
     } catch (error) {
       if (binding) {
         const installed = this.entries.get(binding.sessionId);
+        const alreadyClosing = this.closing.has(binding.sessionId);
         if (installed && installed.binding === binding) { this.closing.add(binding.sessionId); installed.projection.dispose(); }
         try {
           await this.processes.withCleanup(binding.sessionId, async () => {
             if (installed && installed.binding === binding) {
               this.settleInteractions(binding!.sessionId, 'cancel');
-              await installed.host?.shutdown(); await installed.cancelling;
+              if (!moving) await installed.host?.shutdown();
+              await installed.cancelling;
             }
             await binding!.runtime.session.abort();
             if (installed && installed.binding === binding) {
               await this.join([...installed.writers]);
-              await this.processes.settle(binding!.rootSessionId, false, new Set([binding!.sessionId]));
+              await this.processes.settle(binding!.rootSessionId, false, new Set([binding!.sessionId]), moving);
               for (const service of installed.services) { await service.settle(); await service.dispose(); }
             }
             await binding!.runtime.dispose();
           });
           this.processes.revokeRuntime(binding.agentRuntime);
           if (installed && installed.binding === binding) {
-            this.options.store.transitionSessionForSafety(binding.sessionId, 'idle');
-            this.options.store.transitionSessionForSafety(binding.sessionId, 'evicted');
-            this.entries.delete(binding.sessionId); this.closing.delete(binding.sessionId);
+            if (moving) {
+              if (this.relocations.get(binding.sessionId)?.held) {
+                const commit = this.options.store.evictHeldSession(binding.sessionId);
+                if (commit.revisions[binding.sessionId] !== undefined) this.publishReopenMetadata(commit.value);
+              } else {
+                if (!['idle', 'interrupted'].includes(this.options.store.sessionMetadata(binding.sessionId).run.state)) installed.projection.transitionForSafety('idle');
+                installed.projection.transitionForSafety('evicted');
+              }
+            } else {
+              this.options.store.transitionSessionForSafety(binding.sessionId, 'idle');
+              this.options.store.transitionSessionForSafety(binding.sessionId, 'evicted');
+            }
+            this.entries.delete(binding.sessionId);
+            if (!moving || !alreadyClosing) this.closing.delete(binding.sessionId);
           }
         }
         catch (cleanup) { this.fence(cleanup); throw new AggregateError([error, cleanup], 'Registry opening cleanup failed; ownership remains held.'); }
@@ -1675,6 +1958,7 @@ export class SessionRegistry {
     if (entry.disposing) return entry.disposing;
     entry.disposing = (async () => {
       if (entry.projectionCancellation) await entry.projectionCancellation;
+      this.clearPendingMove(id);
       if (!entry.projectionFailed) entry.projection.refresh();
       if (close) this.processes.seal(id);
       for (const service of [...entry.services]) if (service.disposeWhenIdle) {
@@ -1689,7 +1973,7 @@ export class SessionRegistry {
       this.processes.revoke(id);
       this.options.owner.assertCurrent();
       const stored = this.options.store.sessionMetadata(id);
-      const closed = close || this.closes.has(id);
+      const closed = close || !this.relocations.has(id) && this.closes.has(id);
       if (entry.projectionFailed) {
         this.interruptRun(id);
         const commit = this.options.store.transitionSessionForSafety(id, closed ? 'closed' : 'evicted');
@@ -1873,6 +2157,38 @@ export class SessionRegistry {
     if (!failures && errors.length) throw new AggregateError(errors, 'Registry operation failed to settle.');
   }
 }
+export async function canonicalWorkingDirectory(path: string): Promise<string> {
+  try {
+    const cwd = await canonicalPath(parseSchema(AbsolutePathSchema, path));
+    if (!(await stat(cwd)).isDirectory()) throw registryError('invalid_request', `Not a directory: ${path}`);
+    return cwd;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') throw registryError('not_found', `Folder does not exist: ${path}`);
+    if (code === 'ENOTDIR') throw registryError('invalid_request', `Not a directory: ${path}`);
+    throw error;
+  }
+}
+
+function moveMessage(by: MoveAuthor, fromCwd: string, toCwd: string,
+  from: Awaited<ReturnType<typeof describeFolder>>, to: Awaited<ReturnType<typeof describeFolder>>, continuing: boolean): RunTrigger {
+  const place = (cwd: string, branch?: string) => branch ? `${cwd} on branch ${branch}` : cwd;
+  const target = place(toCwd, to.branch);
+  const notice = by === 'user' ? `Notice from the session host: the user moved this session to ${target}.`
+    : `Notice from the session host, not from the user: this session now runs in ${target}, as you asked.`;
+  const changes = from.uncommitted ? `, which has ${from.uncommitted} uncommitted ${from.uncommitted === 1 ? 'change' : 'changes'}` : '';
+  return { customType: 'felan.session-moved.v1', display: true,
+    content: `${notice} Your tools now run there. The session was in ${place(fromCwd, from.branch)}${changes}.${continuing ? ' Continue the task.' : ''}`,
+    details: { by, from: { cwd: fromCwd, ...(from.branch ? { branch: from.branch } : {}) },
+      to: { cwd: toCwd, ...(to.branch ? { branch: to.branch } : {}), worktree: to.worktree } } };
+}
+
+function moveFailedMessage(cwd: string, oldCwd: string, error: unknown): RunTrigger {
+  const reason = diagnosticMessage(error);
+  return { customType: 'felan.session-move-failed.v1', display: false,
+    content: `Notice from the session host, not from the user: the move to ${cwd} failed: ${reason}${/[.!?]$/u.test(reason) ? '' : '.'} This session still runs in ${oldCwd}. Continue the task.` };
+}
+
 function profileOptions(profile: DeepReadonly<SessionProfile> | undefined): Pick<RegistryOpenRequest, 'extensionPaths' | 'allowedTools' | 'extensionConfigOverrides' | 'instructions'> {
   return { ...(profile?.extensionPaths ? { extensionPaths: profile.extensionPaths } : {}), ...(profile?.allowedTools ? { allowedTools: profile.allowedTools } : {}),
     ...(profile?.extensionConfigOverrides ? { extensionConfigOverrides: profile.extensionConfigOverrides } : {}),

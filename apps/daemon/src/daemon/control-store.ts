@@ -135,12 +135,14 @@ export class DaemonControlStore {
       touched.add(session.id); return session;
     });
   }
-  updateSession(id: string, patch: DeepReadonly<Partial<Pick<ControlSession, 'state' | 'residency' | 'run' | 'policy' | 'title' | 'branch' | 'observedTip' | 'model' | 'thinking' | 'execution' | 'draft'>>>): ControlCommit<ControlSession> {
+  updateSession(id: string, patch: DeepReadonly<Partial<Pick<ControlSession, 'cwd' | 'state' | 'residency' | 'run' | 'policy' | 'title' | 'branch' | 'observedTip' | 'model' | 'thinking' | 'execution' | 'draft'>> & { profile?: SessionProfile | undefined }>): ControlCommit<ControlSession> {
     this.file.assertCurrent();
     const old = this.findSession(this.state, id);
     if (old.deletedAt !== undefined) throw new ControlStoreError('not_found', 'Session was deleted.');
     const { projections, ...metadata } = old;
-    const next: ControlSession = { ...parseSchema(ControlSessionMetadataSchema, { ...metadata, ...structuredClone(patch) }), projections };
+    const updated = { ...metadata, ...structuredClone(patch) };
+    if (updated.profile === undefined) delete updated.profile;
+    const next: ControlSession = { ...parseSchema(ControlSessionMetadataSchema, updated), projections };
     if (JSON.stringify(old.policy) !== JSON.stringify(next.policy) && next.policy.generation <= old.policy.generation) throw new ControlStoreError('invalid_request', 'A policy change must advance its generation.');
     return this.commit((state, touched, now) => {
       state.sessions[sessionPositions(state).get(id)!] = next;
