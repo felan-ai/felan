@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +9,7 @@ import {
   type AgentRuntime,
   type FelanExtensionAPI,
 } from '@felan-ai/agent-core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import extension, { CLAUDE_CODE_CONFIG, claudeCodeSettingsFromConfig } from '../src/index.js';
 import { __test as bridgeTest } from '../src/bridge/index.js';
 import { sessionCwdFor, setSessionCwdOverride } from '../src/bridge/session-cwd.js';
@@ -237,6 +237,69 @@ describe('Claude Code extension activation', () => {
     vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', 'another-team-fixture');
     await fixture('host', true);
     expect(await listings()).toBe(3);
+  });
+
+  describe.skipIf(process.platform === 'win32')('with a recorded sign-in', () => {
+    let log: string;
+    let state: string;
+    const signIn = (account: Record<string, unknown> | undefined, other = {}) =>
+      writeFile(state, JSON.stringify({ ...other, ...(account ? { oauthAccount: account } : {}) }));
+    const checks = async () => (await readFile(log, 'utf8')).split('\n').filter(line => line.includes('["auth","status"]')).length;
+
+    beforeEach(async () => {
+      const root = await mkdtemp(join(tmpdir(), 'felan-claude-account-'));
+      directories.push(root);
+      log = join(root, 'calls.jsonl');
+      state = join(root, '.claude.json');
+      vi.stubEnv('FAKE_CLAUDE_RECORD', log);
+      vi.stubEnv('CLAUDE_CONFIG_DIR', root);
+    });
+
+    it('checks the login once while the account stays the same', async () => {
+      await signIn({ accountUuid: 'a', organizationUuid: 'team' }, { numStartups: 1 });
+      await fixture('host', true);
+      await signIn({ accountUuid: 'a', organizationUuid: 'team', profileFetchedAt: 2 }, { numStartups: 2 });
+      expect((await fixture('host', true)).providers.has('claude-code')).toBe(true);
+      expect(await checks()).toBe(1);
+    });
+
+    it('checks again after an account switch, a plan change and a sign-out', async () => {
+      await signIn({ accountUuid: 'a', organizationUuid: 'team' });
+      await fixture('host', true);
+      await signIn({ accountUuid: 'b', organizationUuid: 'team' });
+      await fixture('host', true);
+      expect(await checks()).toBe(2);
+      await signIn({ accountUuid: 'b', organizationUuid: 'team', organizationType: 'claude_max' });
+      await fixture('host', true);
+      expect(await checks()).toBe(3);
+
+      await signIn(undefined);
+      vi.stubEnv('FAKE_CLAUDE_LOGIN', '');
+      expect((await fixture('host', true)).providers.size).toBe(0);
+      expect(await checks()).toBe(4);
+    });
+
+    it('checks every time while signed out or without a recorded account', async () => {
+      await signIn({ accountUuid: 'a' });
+      vi.stubEnv('FAKE_CLAUDE_LOGIN', '');
+      await fixture('host', true);
+      await fixture('host', true);
+      expect(await checks()).toBe(2);
+      vi.stubEnv('FAKE_CLAUDE_LOGIN', undefined);
+      await signIn(undefined);
+      await fixture('host', true);
+      await fixture('host', true);
+      expect(await checks()).toBe(4);
+    });
+
+    it('checks again after ten minutes', async () => {
+      await signIn({ accountUuid: 'a' });
+      await fixture('host', true);
+      const now = Date.now();
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 10 * 60_000);
+      try { await fixture('host', true); } finally { clock.mockRestore(); }
+      expect(await checks()).toBe(2);
+    });
   });
 
   it.skipIf(process.platform === 'win32')('still lists the models when Claude Code cannot report its login', async () => {

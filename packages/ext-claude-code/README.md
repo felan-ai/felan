@@ -60,8 +60,13 @@ Dated snapshot aliases are omitted.
 The first activation in a Felan process asks Claude Code for the list. Later
 sessions reuse it until the process restarts, the login, executable or version
 changes, or `inheritAnthropicEnvironment` changes. A signed-out Claude Code still
-lists its base models, so each activation also runs `claude auth status` and
-leaves the provider unregistered while signed out. If Claude Code returns an
+lists its base models, so an activation also runs `claude auth status` and
+leaves the provider unregistered while signed out. A signed-in answer is reused
+for up to 10 minutes while the account in Claude Code's `.claude.json` and the
+credential environment variables stay the same. A change to either is noticed by
+the next session, and any other change to the login after at most 10 minutes.
+Logins without a recorded account, such as an API key helper, are checked by
+every activation. If Claude Code returns an
 error or times out, Felan logs a warning, leaves the provider unregistered in
 that session, and tries again on the next activation. Callers of
 `activateClaudeCodeBridge` pass the list from `claudeCodeSupportedModels`.

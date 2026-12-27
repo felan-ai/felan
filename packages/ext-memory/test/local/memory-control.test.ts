@@ -82,6 +82,26 @@ describe('local memory controls', () => {
     ));
   });
 
+  it('starts a session without waiting for the memory status', async () => {
+    const handlers = new Map<string, (event: unknown, ctx: ExtensionContext) => unknown>();
+    const pending = deferred<ReturnType<typeof memoryStatus>>();
+    const coordinator = {
+      status: vi.fn(() => pending.promise),
+      subscribeStatusChanges: vi.fn(() => () => {}),
+    } as unknown as LocalMemoryCoordinator;
+    controlFixtureExtension({ coordinator, agentDir: '/unused' })({
+      registerCommand: () => {},
+      on: (name: string, handler: (event: unknown, ctx: ExtensionContext) => unknown) => handlers.set(name, handler),
+    } as unknown as FelanExtensionAPI);
+    const { ctx, setStatus } = memoryContext('session-1');
+
+    await handlers.get('session_start')!({}, ctx);
+    expect(setStatus).not.toHaveBeenCalled();
+
+    pending.resolve(memoryStatus(28));
+    await vi.waitFor(() => expect(setStatus).toHaveBeenLastCalledWith('memory', 'Memory: 28 pending'));
+  });
+
   it('refreshes the footer when memory status changes and stops after shutdown', async () => {
     const handlers = new Map<string, (event: unknown, ctx: ExtensionContext) => unknown>();
     const setStatus = vi.fn();
@@ -113,7 +133,7 @@ describe('local memory controls', () => {
     } as unknown as ExtensionContext;
 
     await handlers.get('session_start')!({}, ctx);
-    expect(setStatus).toHaveBeenLastCalledWith('memory', 'Memory: 28 pending');
+    await vi.waitFor(() => expect(setStatus).toHaveBeenLastCalledWith('memory', 'Memory: 28 pending'));
 
     pendingCheckpoints = 5;
     statusListener!();

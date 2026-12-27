@@ -47,7 +47,7 @@ it.each(['worker', 'lifetime', 'both', 'files'])('loads and reports disabled sch
   extension(api);
   try {
     for (const handler of handlers.get('session_start') ?? []) await handler({}, context);
-    expect(status).toHaveBeenCalledWith(expect.objectContaining({ fallback: missing === 'files' ? 'Memory unavailable' : 'Memory: disabled' }));
+    await vi.waitFor(() => expect(status).toHaveBeenCalledWith(expect.objectContaining({ fallback: missing === 'files' ? 'Memory unavailable' : 'Memory: disabled' })));
     await commands.get('memory')!.handler('run', context);
     await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining(missing === 'files' ? 'does not provide runtime files' : 'Dream scheduling is unavailable') })));
     expect(getAvailable).not.toHaveBeenCalled();

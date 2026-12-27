@@ -2,7 +2,7 @@ import { createAssistantMessageEventStream, type AssistantMessage, type Assistan
 import type { ExtensionAPI, ExtensionUIContext } from "@felan-ai/agent-core";
 import { ClaudeCliOptionsError, queryClaudeCode } from "../cli/query.js";
 import type { DetectedClaudeCodeCli } from "../cli/detect.js";
-import { claudeCodeLogin } from "../cli/login.js";
+import { claudeCodeLogin, forgetClaudeCodeLogin } from "../cli/login.js";
 import type { Query, EffortLevel, SDKMessage, SdkModelInfo, SettingSource, Base64ImageSource, ContentBlockParam } from "../sdk/types.js";
 import { createSession, deleteSession, openSession, repairToolPairing } from "cc-session-io";
 import { appendFileSync, mkdirSync, realpathSync, statSync } from "fs";
@@ -893,6 +893,7 @@ export const __test = {
 	},
 	resetSupportedModels() {
 		supportedModelsProbe = undefined;
+		forgetClaudeCodeLogin();
 	},
 	resetSharedSession(piSessionId?: string | null) {
 		// No id: full reset (the pre-map semantics — tests start from a blank slate).

@@ -126,9 +126,8 @@ export function createMemoryControlExtension(
         if (generation !== lifecycle) return;
         void refreshActiveStatus().catch(() => {});
       });
-      try {
-        await refreshActiveStatus();
-      } catch {}
+      // Reading the status runs git and opens the store; a session must not wait for a status label to start.
+      void refreshActiveStatus().catch(() => {});
     });
 
     pi.on('session_shutdown', async (_event, ctx) => {

@@ -96,8 +96,8 @@ describe('multi-process memory lifecycle', () => {
     } as unknown as ExtensionContext;
     await handlers.get('session_start')!({}, context);
     await handlers.get('session_start')!({}, context);
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce());
     expect(setStatus).toHaveBeenLastCalledWith('memory', 'Memory: disabled');
-    expect(notify).toHaveBeenCalledOnce();
     expect(notify.mock.calls[0]?.[0]).toContain('/memory run');
     await coordinator.dispose();
 
