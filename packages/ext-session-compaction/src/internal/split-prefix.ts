@@ -1,13 +1,15 @@
 import { extractTranscriptTextParts } from '@felan-ai/agent-core';
-import { sanitizeText, stableIdentifier, utf8Bytes } from './bounds.js';
+import { sanitizeHeadAndTail, sanitizeText, stableIdentifier, utf8Bytes } from './bounds.js';
 import type { EvidenceBundle, EvidenceItem, PreparedSource, PreparedSpan } from './contracts.js';
 
+const MAX_REASONING_BLOCK_BYTES = 4_096;
+
 interface PrefixCandidate {
+  readonly kind: 'narrative' | 'reasoning' | 'tool';
   readonly sourceIndex: number;
   readonly ordinal: number;
   readonly text: string;
   readonly priority: number;
-  readonly required: boolean;
 }
 
 export function renderSplitTurnPrefix(
@@ -16,7 +18,6 @@ export function renderSplitTurnPrefix(
   maxBytes: number,
   expectedMessages: number,
 ): string | undefined {
-  if (evidence.omitted.reasons.includes('required-prefix-evidence-limit')) return undefined;
   const sources = span.sources.filter((source) => source.section === 'turn_prefix');
   if (sources.length !== expectedMessages) return undefined;
   if (sources.length === 0) return '(none)';
@@ -39,32 +40,40 @@ export function renderSplitTurnPrefix(
       if (isNarrativeEvidence(source, item)) continue;
       if (item.kind === 'tool-call' && item.toolCallId && completedCalls.has(item.toolCallId)) continue;
       candidates.push({
+        kind: 'tool',
         sourceIndex,
         ordinal: toolEvidenceOrdinal(source, item, ordinal),
         text: renderToolEvidence(item),
         priority: toolEvidencePriority(item),
-        required: isRequiredToolEvidence(item),
       });
     }
   }
 
   if (candidates.length === 0) return undefined;
-  const required = candidates.filter((candidate) => candidate.required);
-  const selected = [...required];
-  let bytes = joinedBytes(selected);
+  const narrative = candidates.filter((candidate) => candidate.kind === 'narrative');
+  const selected = new Set(narrative);
+  let bytes = joinedBytes(narrative);
   if (bytes > maxBytes) return undefined;
 
-  const optional = candidates
-    .filter((candidate) => !candidate.required)
+  const ranked = (kind: PrefixCandidate['kind']): PrefixCandidate[] => candidates
+    .filter((candidate) => candidate.kind === kind)
     .sort((left, right) => right.priority - left.priority || right.sourceIndex - left.sourceIndex || right.ordinal - left.ordinal);
-  for (const candidate of optional) {
-    const added = utf8Bytes(candidate.text) + (selected.length === 0 ? 0 : 2);
-    if (bytes + added > maxBytes) continue;
-    selected.push(candidate);
-    bytes += added;
-  }
+  const admit = (ranking: readonly PrefixCandidate[], limit: number): void => {
+    for (const candidate of ranking) {
+      if (selected.has(candidate)) continue;
+      const added = utf8Bytes(candidate.text) + (selected.size === 0 ? 0 : 2);
+      if (bytes + added > limit) continue;
+      selected.add(candidate);
+      bytes += added;
+    }
+  };
+  // Reasoning and tool records each outgrow the budget in a long turn, so neither may crowd out the other.
+  const tools = ranked('tool');
+  admit(tools, bytes + Math.floor((maxBytes - bytes) / 2));
+  admit(ranked('reasoning'), maxBytes);
+  admit(tools, maxBytes);
 
-  return selected
+  return [...selected]
     .sort((left, right) => left.sourceIndex - right.sourceIndex || left.ordinal - right.ordinal)
     .map((candidate) => candidate.text)
     .join('\n\n');
@@ -81,19 +90,27 @@ function narrativeCandidates(source: PreparedSource, sourceIndex: number, maxByt
     if (!sanitized.text) return;
     if (sanitized.omittedBytes > 0) complete = false;
     candidates.push({
+      kind: 'narrative',
       sourceIndex,
       ordinal,
       text: `[${label} source=${source.sourceId}] ${sanitized.text}`,
-      priority: 1_000,
-      required: true,
+      priority: 0,
     });
   };
 
   if (message.role === 'assistant') {
     for (const [blockIndex, block] of arrayValue(message.content).entries()) {
       if (!isRecord(block)) continue;
-      if (block.type === 'thinking') add('assistant reasoning', block.thinking, blockIndex * 2);
-      else if (block.type === 'text') add('assistant', block.text, blockIndex * 2);
+      if (block.type === 'thinking' && typeof block.thinking === 'string') {
+        const reasoning = sanitizeHeadAndTail(block.thinking, MAX_REASONING_BLOCK_BYTES);
+        if (reasoning) candidates.push({
+          kind: 'reasoning',
+          sourceIndex,
+          ordinal: blockIndex * 2,
+          text: `[assistant reasoning source=${source.sourceId}] ${reasoning}`,
+          priority: 0,
+        });
+      } else if (block.type === 'text') add('assistant', block.text, blockIndex * 2);
     }
     return complete ? candidates : undefined;
   }
@@ -105,11 +122,11 @@ function narrativeCandidates(source: PreparedSource, sourceIndex: number, maxByt
     if (typeof message.output === 'string') {
       const output = sanitizeText(message.output, Math.min(maxBytes, 2_048));
       if (output.text) candidates.push({
+        kind: 'tool',
         sourceIndex,
         ordinal: 1,
         text: `[bash result source=${source.sourceId}] ${output.text}`,
         priority: 750,
-        required: false,
       });
     }
     return complete ? candidates : undefined;
@@ -165,13 +182,10 @@ function toolEvidenceOrdinal(source: PreparedSource, item: EvidenceItem, fallbac
   return blocks.length * 2 + fallback;
 }
 
-function isRequiredToolEvidence(item: EvidenceItem): boolean {
-  return item.status === 'failed' || item.kind === 'error' || item.kind === 'test';
-}
-
 function toolEvidencePriority(item: EvidenceItem): number {
   if (item.status === 'failed' || item.kind === 'error') return 950;
-  if (item.kind === 'test' || item.kind === 'file' || item.kind === 'task' || item.kind === 'background-job') return 850;
+  if (item.kind === 'test') return 900;
+  if (item.kind === 'file' || item.kind === 'task' || item.kind === 'background-job') return 850;
   if (item.kind === 'command' || item.kind === 'rtk-pointer') return 750;
   if (item.kind === 'tool-call') return 600;
   return 300;

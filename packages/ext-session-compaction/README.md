@@ -6,8 +6,8 @@ Felan hosts.
 When enabled, the extension uses the verified summary method by default through
 Pi's `session_before_compact` hook. It inherits the active session model unless a
 summary-model tier is configured. Evidence is priority-packed within bounded
-lanes. A split-turn lane preserves the actual user input, assistant text and
-reasoning, and normalized tool outcomes in chronological order. Successful file
+lanes. A split-turn lane preserves the actual user input and assistant text, plus
+bounded reasoning and normalized tool outcomes, in chronological order. Successful file
 reads retain their path rather than file contents; writes and patches retain
 affected paths and status rather than payloads; commands retain bounded output;
 and failure text remains high priority. Protected continuity and current
@@ -48,8 +48,11 @@ The local TUI identifies completed compactions as `Classifier`, `Summary`, or
 the persisted metadata-only diagnostic retains the bounded reason and error
 details for troubleshooting.
 
-The split-turn narrative is mandatory, while lower-priority tool records may be
-omitted by the central extraction bounds. Compaction reads Pi's prepared
+The user input and assistant text of a split turn are mandatory. Reasoning and
+tool records grow with the length of the turn, so they share the remaining
+budget and the oldest are omitted first. Half of the evidence budget is reserved
+for the conversation before the split turn. An oversized previous summary keeps
+its start and its end. Compaction reads Pi's prepared
 messages through Agent Core's shared lossless text-block reader, then
 applies its own status extraction, evidence ranking, deduplication and
 bounded selection. Its compacted evidence is not a lossless transcript and

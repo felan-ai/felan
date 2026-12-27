@@ -13,7 +13,7 @@ export interface ExtractionBounds {
 }
 
 export const DEFAULT_EXTRACTION_BOUNDS: ExtractionBounds = Object.freeze({
-  maxMessages: 512,
+  maxMessages: 4_096,
   maxBranchEntries: 4_096,
   maxWorkUnits: 12_000,
   maxEvidenceItems: 256,
@@ -39,6 +39,25 @@ export function sanitizeText(value: unknown, maxBytes: number): { text: string; 
   while (end > 0 && encoder.encode(clean.slice(0, end)).byteLength > maxBytes) end -= 1;
   const text = clean.slice(0, end).replace(/[\uD800-\uDBFF]$/u, '').trimEnd();
   return { text, omittedBytes: bytes.byteLength - encoder.encode(text).byteLength };
+}
+
+/** Keeps the start and the end of oversized text, since both the subject and the latest outcome matter. */
+export function sanitizeHeadAndTail(value: string, maxBytes: number): string {
+  if (!value || maxBytes <= 0) return '';
+  const clean = sanitizeText(value, utf8Bytes(value)).text;
+  if (utf8Bytes(clean) <= maxBytes) return clean;
+  const marker = '\n[... output omitted ...]\n';
+  const contentBytes = Math.max(0, maxBytes - utf8Bytes(marker));
+  const head = sanitizeText(clean, Math.ceil(contentBytes * 2 / 3)).text;
+  const tail = utf8Suffix(clean, Math.floor(contentBytes / 3));
+  return `${head}${marker}${tail}`;
+}
+
+function utf8Suffix(value: string, maxBytes: number): string {
+  let start = Math.max(0, value.length - maxBytes);
+  while (start < value.length && utf8Bytes(value.slice(start)) > maxBytes) start += 1;
+  if (/^[\uDC00-\uDFFF]/u.test(value.slice(start))) start += 1;
+  return value.slice(start);
 }
 
 export function utf8Bytes(value: string): number {

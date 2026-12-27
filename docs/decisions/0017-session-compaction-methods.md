@@ -1,7 +1,7 @@
 # ADR 0017: Provide summary and classifier session-compaction methods
 
 > Status: Accepted
-> Date: 2026-09-20; amended 2026-10-23 for summary default and classifier fallback
+> Date: 2026-09-20; amended 2026-10-23 for summary default and classifier fallback, 2026-12-27 for split-turn budgets
 > Deciders: Felan maintainers
 > Related: [ADR 0005](0005-own-verified-session-compaction-in-an-extension.md),
 > [ADR 0016](0016-jev-classifier-in-agent-core.md)
@@ -40,7 +40,16 @@ also use that method, making one additional request with the configured summary
 model; native Pi takes over only if ordinary summary compaction also fails.
 For ordinary compaction, unsafe bounds or classifier split-prefix preparation
 failures return control directly to native Pi, while cancellation remains
-cancellation.
+cancellation. The verified summary is not tried after such a failure because it
+renders the same split prefix within the same bounds and would fail identically.
+
+Amended 2026-12-27: split-prefix preparation fails only when user input and
+assistant text alone exceed the evidence budget. Reasoning and failed or test
+tool records were also mandatory, but they grow with the length of a turn, so
+long autonomous turns always exceeded the budget and delegated to native Pi. The
+same turns filled the shared evidence budget, which removed all earlier history
+from both methods. Reasoning and tool records now fill the space that remains,
+newest first, and earlier history has a reserved half of the evidence budget.
 `model` continues to select only the summary method's model; it is not overloaded
 with a classifier sentinel.
 

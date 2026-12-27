@@ -331,6 +331,106 @@ describe('verified session compaction', () => {
     expect(complete).toHaveBeenCalledOnce();
   });
 
+  describe('long split turns', () => {
+    it('summarizes instead of delegating when reasoning exceeds the evidence budget', async () => {
+      const complete = vi.fn().mockResolvedValue(assistantResponse(canonicalSummary()));
+      const handlers = install(complete);
+
+      const result = await handlers.before({ ...compactionEvent(), preparation: longTurnPreparation(100) });
+
+      expect(result.compaction.details.method).toBe('summary');
+      expect(handlers.diagnostics).toHaveLength(0);
+      const prompt = complete.mock.calls[0]?.[1].messages[0]?.content[0]?.text as string;
+      expect(prompt).toContain('EARLIER_USER_REQUEST');
+      expect(prompt).toContain('EARLIER_TOOL_RESULT');
+      expect(prompt).toContain('CURRENT_USER_REQUEST');
+      expect(prompt).toContain('CURRENT_ASSISTANT_TEXT');
+      expect(prompt).toContain('reasoning-99 ');
+      expect(prompt).not.toContain('reasoning-0 ');
+      expect(prompt).toContain('command-output-99 ');
+    });
+
+    it('offers earlier history to the classifier and keeps its transcript', async () => {
+      const complete = vi.fn();
+      const classify = vi.fn(async (_state: unknown, questions: Record<string, unknown>) => ({
+        answers: Object.fromEntries(Object.keys(questions).map((id) => [id, { type: 'choice', choice: 'exact_contents' }])),
+      }));
+      const handlers = install(complete, { method: 'classifier' }, [], [], { classify });
+
+      const result = await handlers.before({ ...compactionEvent(), preparation: longTurnPreparation(100) });
+
+      expect(classify).toHaveBeenCalledOnce();
+      expect(complete).not.toHaveBeenCalled();
+      expect(handlers.diagnostics).toHaveLength(0);
+      expect(result.compaction.details.method).toBe('classifier');
+      expect(result.compaction.summary).toContain('EARLIER_USER_REQUEST');
+      expect(result.compaction.summary).toContain('EARLIER_TOOL_RESULT');
+      expect(result.compaction.summary).toContain('reasoning-99 ');
+    });
+
+    it('handles more than 512 split-turn messages', async () => {
+      const complete = vi.fn().mockResolvedValue(assistantResponse(canonicalSummary()));
+      const handlers = install(complete);
+
+      const result = await handlers.before({ ...compactionEvent(), preparation: longTurnPreparation(300) });
+
+      expect(result.compaction.details.method).toBe('summary');
+      expect(complete.mock.calls[0]?.[1].messages[0]?.content[0]?.text).toContain('EARLIER_USER_REQUEST');
+    });
+
+    it('keeps the newest failures when they exceed the evidence budget', async () => {
+      const complete = vi.fn().mockResolvedValue(assistantResponse(canonicalSummary()));
+      const handlers = install(complete);
+
+      const result = await handlers.before({ ...compactionEvent(), preparation: longTurnPreparation(100, true) });
+
+      expect(result.compaction.details.method).toBe('summary');
+      const prompt = complete.mock.calls[0]?.[1].messages[0]?.content[0]?.text as string;
+      expect(prompt).toContain('command-output-99 ');
+      expect(prompt).not.toContain('command-output-0 ');
+    });
+  });
+
+  it('keeps an early user request ahead of later tool state', async () => {
+    const complete = vi.fn().mockResolvedValue(assistantResponse(canonicalSummary()));
+    const handlers = install(complete);
+
+    await handlers.before({
+      ...compactionEvent(),
+      preparation: {
+        ...prepared(),
+        messagesToSummarize: [
+          { role: 'user', content: 'EARLIER_USER_REQUEST' },
+          ...Array.from({ length: 600 }, (_, index) => ({
+            role: 'toolResult', toolCallId: `f${index}`, toolName: 'bash', isError: true, content: 'x',
+          })),
+        ],
+      },
+    });
+
+    expect(complete.mock.calls[0]?.[1].messages[0]?.content[0]?.text).toContain('EARLIER_USER_REQUEST');
+  });
+
+  it.each(['summary', 'classifier'] as const)('keeps both ends of an oversized previous summary (%s)', async (method) => {
+    const complete = vi.fn().mockResolvedValue(assistantResponse(canonicalSummary()));
+    const classify = vi.fn(async () => ({ answers: {} }));
+    const handlers = install(complete, { method }, [], [], { classify });
+
+    const result = await handlers.before({
+      ...compactionEvent(),
+      preparation: {
+        ...classifierPreparation(),
+        previousSummary: `ORIGINAL_GOAL ${'x'.repeat(80 * 1_024)} LATEST_STATE`,
+      },
+    });
+
+    const text = method === 'summary'
+      ? complete.mock.calls[0]?.[1].messages[0]?.content[0]?.text
+      : result.compaction.summary;
+    expect(text).toContain('ORIGINAL_GOAL');
+    expect(text).toContain('LATEST_STATE');
+  });
+
   it('uses verified summary when classifier compaction is configured without a classifier', async () => {
     const complete = vi.fn().mockResolvedValue(assistantResponse(canonicalSummary()));
     const handlers = install(complete, { method: 'classifier' });
@@ -1149,6 +1249,37 @@ function prepared() {
     fileOps: {},
     settings: {},
   } as any;
+}
+
+function longTurnPreparation(steps: number, failed = false) {
+  return {
+    ...prepared(),
+    messagesToSummarize: [
+      { role: 'user', content: 'EARLIER_USER_REQUEST' },
+      { role: 'assistant', content: [{ type: 'toolCall', id: 'earlier-call', name: 'unknown_tool', arguments: {} }] },
+      {
+        role: 'toolResult', toolCallId: 'earlier-call', toolName: 'unknown_tool', isError: false,
+        content: [{ type: 'text', text: `EARLIER_TOOL_RESULT ${'x'.repeat(120)}` }],
+      },
+    ],
+    turnPrefixMessages: [
+      { role: 'user', content: 'CURRENT_USER_REQUEST' },
+      { role: 'assistant', content: [{ type: 'text', text: 'CURRENT_ASSISTANT_TEXT' }] },
+      ...Array.from({ length: steps }, (_, index) => [
+        {
+          role: 'assistant',
+          content: [
+            { type: 'thinking', thinking: `reasoning-${index} ${'r'.repeat(2_000)}` },
+            { type: 'toolCall', id: `call-${index}`, name: 'bash', arguments: { command: `step ${index}` } },
+          ],
+        },
+        {
+          role: 'toolResult', toolCallId: `call-${index}`, toolName: 'bash', isError: failed,
+          content: [{ type: 'text', text: `command-output-${index} ${'o'.repeat(800)}` }],
+        },
+      ]).flat(),
+    ],
+  };
 }
 
 function classifierPreparation() {

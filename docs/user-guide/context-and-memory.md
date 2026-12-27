@@ -61,7 +61,9 @@ span. `inherit` is the default summary-model policy; tier values select an exact
 text-capable model from the allowed catalog, preferring the active
 provider/family. An unavailable tier falls back to inherit. Evidence is
 priority-packed while preserving chronological order. For a split turn, user
-input plus assistant text and reasoning are mandatory. Tool interactions are
+input and assistant text are mandatory, and half of the evidence budget is
+reserved for the conversation before that turn. Assistant reasoning and tool
+outcomes fill the remaining space, newest first. Tool interactions are
 reduced to attributable outcomes: file reads keep paths instead of file bodies,
 writes and patches keep affected paths and status instead of payloads, commands
 keep bounded output, and failure text remains high priority. It preserves

@@ -3,6 +3,7 @@ import {
   DEFAULT_EXTRACTION_BOUNDS,
   freezeOmission,
   omit,
+  sanitizeHeadAndTail,
   sanitizeText,
   stableIdentifier,
   utf8Bytes,
@@ -16,6 +17,8 @@ import type {
   PreparedSource,
   PreparedSpan,
 } from './contracts.js';
+
+const MAX_RECENCY = 512;
 
 interface Candidate extends Omit<EvidenceItem, 'id' | 'sourceId' | 'text'> {
   text: unknown;
@@ -141,7 +144,7 @@ function extractToolResult(
 
   if (isError) {
     const partBytes = diagnosticPartBytes(bounds);
-    const error = compactDiagnosticText(textContent(message.content).join('\n'), partBytes);
+    const error = sanitizeHeadAndTail(textContent(message.content).join('\n'), partBytes);
     const callDescription = sanitizeText(
       call ? renderToolCall(call.name, call.arguments, bounds) : toolName,
       partBytes,
@@ -173,8 +176,8 @@ function extractToolResult(
   } else if (toolName === 'bash' || toolName === 'exec_command' || toolName === 'write_stdin') {
     const rawCommand = stringValue(call?.arguments.command) ?? stringValue(call?.arguments.cmd) ?? toolName;
     const partBytes = diagnosticPartBytes(bounds);
-    const command = compactDiagnosticText(rawCommand, partBytes);
-    const text = compactDiagnosticText(textContent(message.content).join('\n'), partBytes);
+    const command = sanitizeHeadAndTail(rawCommand, partBytes);
+    const text = sanitizeHeadAndTail(textContent(message.content).join('\n'), partBytes);
     const test = looksLikeTestCommand(rawCommand);
     add(state, source, {
       provenance: 'recorded-result', kind: test ? 'test' : 'command', status: 'succeeded',
@@ -299,18 +302,13 @@ function add(
   candidate: Candidate,
   bounds: ExtractionBounds,
 ): void {
-  if (state.items.length >= bounds.maxEvidenceItems * 8) {
-    omit(state.omitted, isRequiredPrefixCandidate(source, candidate)
-      ? 'required-prefix-evidence-limit'
-      : 'evidence-item-limit');
+  if (state.items.length >= bounds.maxWorkUnits) {
+    omit(state.omitted, 'evidence-item-limit');
     return;
   }
   const sanitized = sanitizeText(candidate.text, bounds.maxTextBytes);
   if (!sanitized.text) return;
-  if (sanitized.omittedBytes > 0) {
-    omit(state.omitted, 'text-byte-limit', 0, sanitized.omittedBytes);
-    if (isRequiredPrefixCandidate(source, candidate)) omit(state.omitted, 'required-prefix-evidence-limit', 0);
-  }
+  if (sanitized.omittedBytes > 0) omit(state.omitted, 'text-byte-limit', 0, sanitized.omittedBytes);
   const ordinal = state.items.length;
   const item: EvidenceItem = {
     ...candidate,
@@ -335,40 +333,38 @@ function selectEvidence(
     const existing = unique.get(key);
     if (!existing || evidenceRank(item, sections, sourceOrder) >= evidenceRank(existing, sections, sourceOrder)) unique.set(key, item);
   }
-  const required = [...unique.values()].filter((item) => isRequiredPrefixEvidence(item, sections));
-  const ranked = [...unique.values()].filter((item) => !isRequiredPrefixEvidence(item, sections)).sort((left, right) => (
+  const ranked = [...unique.values()].sort((left, right) => (
     evidenceRank(right, sections, sourceOrder) - evidenceRank(left, sections, sourceOrder)
     || (sourceOrder.get(right.sourceId) ?? 0) - (sourceOrder.get(left.sourceId) ?? 0)
   ));
-  const selected: EvidenceItem[] = [];
+  const prefix = ranked.filter((item) => sections.get(item.sourceId) === 'turn_prefix');
+  const history = ranked.filter((item) => sections.get(item.sourceId) !== 'turn_prefix');
+  const admitted = new Set<EvidenceItem>();
   let bytes = 0;
-  const admit = (item: EvidenceItem, requiredPrefix: boolean): void => {
-    if (selected.length >= bounds.maxEvidenceItems) {
-      omit(omitted, requiredPrefix ? 'required-prefix-evidence-limit' : 'evidence-item-limit');
-      return;
+  const admit = (candidates: readonly EvidenceItem[], share: number): void => {
+    for (const item of candidates) {
+      if (admitted.has(item)) continue;
+      const size = utf8Bytes(JSON.stringify(item));
+      if (admitted.size >= bounds.maxEvidenceItems * share || bytes + size > bounds.maxEvidenceBytes * share) continue;
+      admitted.add(item);
+      bytes += size;
     }
-    const size = utf8Bytes(JSON.stringify(item));
-    if (bytes + size > bounds.maxEvidenceBytes) {
-      omit(omitted, requiredPrefix ? 'required-prefix-evidence-limit' : 'evidence-byte-limit', 1, size);
-      return;
-    }
-    selected.push(item);
-    bytes += size;
   };
-  for (const item of required) admit(item, true);
+  // A long split turn could otherwise fill the whole budget and erase everything that happened before it.
+  if (prefix.length > 0) admit(history, 0.5);
+  admit(prefix, 1);
+  admit(history, 1);
   for (const item of ranked) {
-    admit(item, false);
+    if (admitted.has(item)) continue;
+    omit(omitted, admitted.size >= bounds.maxEvidenceItems ? 'evidence-item-limit' : 'evidence-byte-limit',
+      1, utf8Bytes(JSON.stringify(item)));
   }
+  const selected = [...admitted];
   selected.sort((left, right) => (
     (sourceOrder.get(left.sourceId) ?? 0) - (sourceOrder.get(right.sourceId) ?? 0)
     || evidenceOrdinal(left) - evidenceOrdinal(right)
   ));
   return selected;
-}
-
-function isRequiredPrefixCandidate(source: PreparedSource, candidate: Candidate): boolean {
-  return source.section === 'turn_prefix'
-    && (candidate.status === 'failed' || candidate.kind === 'error' || candidate.kind === 'test');
 }
 
 function isRequiredPrefixEvidence(item: EvidenceItem, sections: ReadonlyMap<string, string>): boolean {
@@ -387,15 +383,23 @@ function evidenceRank(
   sections: ReadonlyMap<string, string>,
   sourceOrder: ReadonlyMap<string, number>,
 ): number {
-  const section = sections.get(item.sourceId);
-  const sectionWeight = section === 'turn_prefix' ? 10_000 : section === 'previous_summary' ? 2_000 : 0;
-  const kindWeight = item.kind === 'request' || item.kind === 'constraint' || item.kind === 'decision' || item.kind === 'open-loop'
-    ? 900
-    : item.kind === 'error' || item.kind === 'test' || item.kind === 'task' || item.kind === 'file'
-      ? 700
-      : item.kind === 'report' ? 500 : item.kind === 'observation' ? 100 : 300;
-  const recency = sourceOrder.get(item.sourceId) ?? 0;
-  return sectionWeight + kindWeight + recency;
+  // User direction outranks tool state from any later message, so its weight exceeds 700 plus the full recency range.
+  const kindWeight = isRequiredPrefixEvidence(item, sections)
+    ? 10_000
+    : item.kind === 'request' || item.kind === 'constraint' || item.kind === 'decision' || item.kind === 'open-loop'
+      ? 1_300
+      : item.kind === 'error' || item.kind === 'test' || item.kind === 'task' || item.kind === 'file'
+        ? 700
+        : isRenderedFromSource(item, sections)
+          ? 0
+          : item.kind === 'report' ? 500 : item.kind === 'observation' ? 100 : 300;
+  const recency = (sourceOrder.get(item.sourceId) ?? 0) * Math.min(1, MAX_RECENCY / sourceOrder.size);
+  return kindWeight + recency;
+}
+
+/** The split-turn renderer reads reports from the source messages and skips calls that have results. */
+function isRenderedFromSource(item: EvidenceItem, sections: ReadonlyMap<string, string>): boolean {
+  return sections.get(item.sourceId) === 'turn_prefix' && (item.kind === 'report' || item.kind === 'tool-call');
 }
 
 function boundedPaths(value: unknown, bounds: ExtractionBounds, omitted: MutableOmission): string[] {
@@ -481,26 +485,8 @@ function patchPaths(value: string | undefined, bounds: ExtractionBounds): string
   return [...new Set(paths)];
 }
 
-function compactDiagnosticText(value: string, maxBytes: number): string {
-  if (!value || maxBytes <= 0) return '';
-  const clean = sanitizeText(value, utf8Bytes(value)).text;
-  if (utf8Bytes(clean) <= maxBytes) return clean;
-  const marker = '\n[... output omitted ...]\n';
-  const contentBytes = Math.max(0, maxBytes - utf8Bytes(marker));
-  const head = sanitizeText(clean, Math.ceil(contentBytes * 2 / 3)).text;
-  const tail = utf8Suffix(clean, Math.floor(contentBytes / 3));
-  return `${head}${marker}${tail}`;
-}
-
 function diagnosticPartBytes(bounds: ExtractionBounds): number {
   return Math.max(0, Math.floor((bounds.maxTextBytes - 64) / 2));
-}
-
-function utf8Suffix(value: string, maxBytes: number): string {
-  let start = Math.max(0, value.length - maxBytes);
-  while (start < value.length && utf8Bytes(value.slice(start)) > maxBytes) start += 1;
-  if (/^[\uDC00-\uDFFF]/u.test(value.slice(start))) start += 1;
-  return value.slice(start);
 }
 
 function stableJson(value: unknown): string {

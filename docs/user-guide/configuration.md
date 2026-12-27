@@ -299,9 +299,10 @@ outcome, and latency; usage, cost, and `cacheShare` are included when available.
 `cacheShare` is the cache-read fraction of total input, rounded to three decimals.
 Classifier traces remain debug-level.
 
-For ordinary compaction, classifier split-prefix preparation failures go
-directly to native Pi, as do failures of the final fresh summary before Pi
-accepts a replacement. A failure after Pi accepts a replacement cannot
+For ordinary compaction, native Pi takes over directly when the user input and
+assistant text of a split turn alone exceed the evidence budget, because the
+summary shares that budget. It also takes over when the final fresh summary
+fails before Pi accepts a replacement. A failure after Pi accepts a replacement cannot
 automatically rerun native compaction. Every
 fallback to native Pi warns that it will take over and writes
 one bounded metadata-only diagnostic custom entry. The diagnostic is not shown,

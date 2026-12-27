@@ -11,7 +11,7 @@ import {
   type Model,
 } from '@felan-ai/agent-core';
 import { createCompactionDetails, mergeContinuity, readContinuityDetails, renderContinuity } from './internal/continuity.js';
-import { DEFAULT_EXTRACTION_BOUNDS, sanitizeText } from './internal/bounds.js';
+import { DEFAULT_EXTRACTION_BOUNDS, sanitizeHeadAndTail, sanitizeText } from './internal/bounds.js';
 import { extractEvidence } from './internal/evidence.js';
 import { prepareEvidenceSpan } from './internal/prepared-span.js';
 import { renderSplitTurnPrefix } from './internal/split-prefix.js';
@@ -352,11 +352,7 @@ function buildPrompt(
   const customFocus = event.customInstructions === undefined
     ? undefined
     : sanitizeText(event.customInstructions, 4_096).text;
-  let previousSummary = '(none)';
-  if (event.preparation.previousSummary !== undefined) {
-    const sanitized = sanitizeText(event.preparation.previousSummary, DEFAULT_EXTRACTION_BOUNDS.maxEvidenceBytes);
-    previousSummary = sanitized.text || '(none)';
-  }
+  const previousSummary = boundedPreviousSummary(event.preparation) || '(none)';
   const prompt = [
     '<historical-evidence>',
     evidenceText || '(none)',
@@ -384,6 +380,10 @@ function buildPrompt(
   if (Number.isFinite(model.contextWindow) && model.contextWindow > 0
     && Math.ceil(byteLength(prompt) / 4) + outputTokens > model.contextWindow) return undefined;
   return prompt;
+}
+
+function boundedPreviousSummary(preparation: CompactionPreparation): string {
+  return sanitizeHeadAndTail(preparation.previousSummary ?? '', DEFAULT_EXTRACTION_BOUNDS.maxEvidenceBytes);
 }
 
 function summaryContext(prompt: string): Context {
@@ -468,9 +468,7 @@ function buildClassifierSummary(
     .filter((item) => !prefixIds.has(item.sourceId))
     .map((item) => `[${item.provenance}/${item.kind}/${item.status} source=${item.sourceId}] ${item.text}`)
     .join('\n');
-  const previous = event.preparation.previousSummary === undefined
-    ? ''
-    : sanitizeText(event.preparation.previousSummary, DEFAULT_EXTRACTION_BOUNDS.maxEvidenceBytes).text;
+  const previous = boundedPreviousSummary(event.preparation);
   return [
     previous ? `<previous-summary>\n${previous}\n</previous-summary>` : '',
     '<classifier-compacted-conversation>',
