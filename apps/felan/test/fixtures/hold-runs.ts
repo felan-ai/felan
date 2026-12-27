@@ -34,9 +34,11 @@ const gated = (name: string) => `echo ${name} >> calls.log; while [ ! -f ${name}
 /**
  * Root A creates a task, starts a subagent and runs a gated command; its continued step lists the tasks. The subagent runs a
  * gated command. Root B runs a gated command. Root C starts a background command that waits for `c-job.go` and runs a gated
- * command. Every later request is answered with text.
+ * command. Root D starts a subagent that does the same with `d-job.go`. Every later request is answered with text, once
+ * `answering` resolves.
  */
 function scriptedModel() {
+  const script = { answering: Promise.resolve() };
   const calls: Array<{ who: string; turn: number; context: Context }> = [];
   const createModelRuntime = async () => {
     const models = await ModelRuntime.create({ modelsPath: null, credentials: new InMemoryCredentialStore(), refreshOnCreate: false });
@@ -44,8 +46,8 @@ function scriptedModel() {
       streamSimple: (_model, context) => {
         const stream = createAssistantMessageEventStream();
         const users = context.messages.filter(message => message.role === 'user').map(text).join('\n');
-        const who = users.includes('CHILD-A') ? 'child-a' : users.includes('ROOT-A') ? 'root-a' : users.includes('ROOT-B') ? 'root-b'
-          : users.includes('ROOT-C') ? 'root-c' : 'other';
+        const who = users.includes('CHILD-A') ? 'child-a' : users.includes('CHILD-D') ? 'child-d' : users.includes('ROOT-A') ? 'root-a' : users.includes('ROOT-B') ? 'root-b'
+          : users.includes('ROOT-C') ? 'root-c' : users.includes('ROOT-D') ? 'root-d' : 'other';
         const turn = context.messages.filter(message => message.role === 'assistant').length;
         calls.push({ who, turn, context: structuredClone(context) });
         let content: AssistantMessage['content'] = [{ type: 'text', text: `${who} turn ${turn}` }];
@@ -61,12 +63,19 @@ function scriptedModel() {
           { type: 'toolCall', id: 'c-job', name: 'bash', arguments: { command: 'while [ ! -f c-job.go ]; do sleep 0.05; done; echo c-job-finished', background: true } },
           { type: 'toolCall', id: 'c-bash', name: 'bash', arguments: { command: gated('root-c') } },
         ];
-        queueMicrotask(() => stream.push({ type: 'done', reason: content[0]!.type === 'toolCall' ? 'toolUse' : 'stop', message: assistant(content) }));
+        else if (who === 'root-d' && turn === 0) content = [
+          { type: 'toolCall', id: 'd-agent', name: 'Agent', arguments: { prompt: 'CHILD-D do the child step', description: 'child step', subagent_type: 'general', model: 'inherit' } },
+        ];
+        else if (who === 'child-d' && turn === 0) content = [
+          { type: 'toolCall', id: 'd-job', name: 'bash', arguments: { command: 'while [ ! -f d-job.go ]; do sleep 0.05; done; echo d-job-finished', background: true } },
+          { type: 'toolCall', id: 'd-bash', name: 'bash', arguments: { command: gated('child-d') } },
+        ];
+        void script.answering.then(() => stream.push({ type: 'done', reason: content[0]!.type === 'toolCall' ? 'toolUse' : 'stop', message: assistant(content) }));
         return stream;
       } });
     return models;
   };
-  return { calls, createModelRuntime };
+  return { calls, script, createModelRuntime };
 }
 
 export async function harness(names: readonly string[]) {

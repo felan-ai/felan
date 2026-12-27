@@ -529,9 +529,13 @@ export class SessionRegistry {
         const execution = this.options.store.sessionMetadata(record.session).execution;
         await this.restore(record.session, execution ? { systemPromptAppend: execution.request.appendSystemPrompt ?? '' } : {});
         const entry = this.require(record.session);
-        if (entry.binding.runtime.session.sessionManager.getLeafId() !== record.leaf) throw new Error('The transcript changed after the run was held.');
-        const work = execution ? this.executionHost(record.session).resumeHeld(record.session, record.turns ?? 0, steer => this.continueFrom(entry, record, steer))
-          : this.continueRoot(record.session, entry, record);
+        const { session } = entry.binding.runtime;
+        // An extension can start the next turn while the session opens, as a background command's finish notice does. That turn
+        // already runs under the held run's ID, so the run joins it: interrupting would leave a live run marked as stopped.
+        const joins = session.isStreaming;
+        if (!joins && session.sessionManager.getLeafId() !== record.leaf) throw new Error('The transcript changed after the run was held.');
+        const work = execution ? this.executionHost(record.session).resumeHeld(record.session, record.turns ?? 0, steer => this.continueFrom(entry, record, joins, steer))
+          : this.continueRoot(record.session, entry, record, joins);
         void work.catch(error => this.diagnostic({ scope: 'registry', session: record.session, error }));
       } catch (error) {
         this.continuing.delete(record.session);
@@ -559,7 +563,7 @@ export class SessionRegistry {
   }
 
   /** Continues a held root run as a daemon run under its original run ID. */
-  private async continueRoot(id: string, entry: Entry, record: ContinueRecord): Promise<void> {
+  private async continueRoot(id: string, entry: Entry, record: ContinueRecord, joins: boolean): Promise<void> {
     const origin: Origin = record.run.origin ?? { kind: 'automation', source: 'restart' };
     const key = `hold:${record.run.id}`;
     let finish!: () => void;
@@ -569,7 +573,8 @@ export class SessionRegistry {
     let failed = false;
     try {
       entry.projection.syncCursor();
-      await this.executeRun(id, entry, () => this.continueFrom(entry, record)).catch((error: unknown) => {
+      const work = joins ? this.continueFrom(entry, record, joins) : this.executeRun(id, entry, () => this.continueFrom(entry, record, joins));
+      await work.catch((error: unknown) => {
         if (error instanceof Error && error.name === 'AbortError') return;
         failed = true; throw error;
       });
@@ -587,8 +592,11 @@ export class SessionRegistry {
     }
   }
 
-  /** Re-queues the held run's user input and then `steer`, and starts the next step through Pi's normal run start. */
-  private async continueFrom(entry: Entry, record: ContinueRecord, steer?: string): Promise<void> {
+  /**
+   * Re-queues the held run's user input and then `steer`, and starts the next step through Pi's normal run start, or waits for
+   * the turn already in progress when the run `joins` it.
+   */
+  private async continueFrom(entry: Entry, record: ContinueRecord, joins: boolean, steer?: string): Promise<void> {
     this.continuing.delete(entry.binding.sessionId);
     const session = entry.binding.runtime.session;
     for (const item of record.queue) {
@@ -598,7 +606,8 @@ export class SessionRegistry {
     }
     if (steer) await session.steer(steer);
     entry.projection.clearInterruptedQueue();
-    await session.sendCustomMessage({ customType: RUN_CONTINUED_MESSAGE_TYPE, content: RUN_CONTINUED_TEXT, display: false }, { triggerTurn: true });
+    if (joins) await session.waitForIdle();
+    else await session.sendCustomMessage({ customType: RUN_CONTINUED_MESSAGE_TYPE, content: RUN_CONTINUED_TEXT, display: false }, { triggerTurn: true });
   }
 
   restore(id: string, context: Pick<RegistryOpenRequest, 'systemPromptAppend' | 'providerContext'> = {}): Promise<SessionBinding> {

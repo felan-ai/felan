@@ -310,7 +310,10 @@ export class RegistryExecutions {
       // decision is made here.
       const lastTurn = resume !== undefined && execution.request.maxTurns !== undefined && turns >= execution.request.maxTurns - 1;
       if (resume && execution.request.maxTurns !== undefined && turns >= execution.request.maxTurns) {
-        limit = true; this.registry.settleContinued(id);
+        limit = true;
+        // A turn an extension started while the session opened is past the limit.
+        if (session.isStreaming) await session.abort();
+        this.registry.settleContinued(id);
       } else {
         if (lastTurn) session.setActiveToolsByName([]);
         if (!signal.aborted) {

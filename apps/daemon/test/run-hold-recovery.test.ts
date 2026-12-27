@@ -174,7 +174,10 @@ describe('a held child whose next step fails', () => {
 });
 
 describe('a held child that used its last turn', () => {
-  it('ends with turn_limit_reached and takes no further step, as its turn_end would have ended it', async () => {
+  it.each([
+    { name: 'ends with turn_limit_reached and takes no further step, as its turn_end would have ended it', streaming: false },
+    { name: 'stops a turn that an extension started while the session opened', streaming: true },
+  ])('$name', async ({ streaming }) => {
     const f = await fixture();
     const root = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' } });
     const now = new Date().toISOString();
@@ -188,12 +191,19 @@ describe('a held child that used its last turn', () => {
     f.store.close();
     const store = new DaemonControlStore(f.owner);
     const registry = f.createRegistry(store); f.replaceRegistry(registry, store);
+    const restore = registry.restore.bind(registry);
+    vi.spyOn(registry, 'restore').mockImplementation(async (id, context) => {
+      const binding = await restore(id, context);
+      if (id === child.sessionId) Object.defineProperty(binding.runtime.session, 'isStreaming', { value: streaming });
+      return binding;
+    });
     // A step here would fail, because the fixture session cannot start one, and leave the run interrupted.
     await registry.restoreRecovered();
     await vi.waitFor(() => expect(store.sessionMetadata(child.sessionId).execution).toHaveProperty('completedAt'), WAIT);
     expect(store.sessionMetadata(child.sessionId)).toMatchObject({ run: { id: 'child-run', state: 'idle' },
       execution: { outcome: 'cancelled', error: { code: 'turn_limit_reached' }, completionPending: true } });
     expect(registry.binding(child.sessionId)!.runtime.session.sessionManager.getLeafId()).toBe(leaf);
+    expect(f.instances.get(child.sessionId)!.abort).toHaveBeenCalledTimes(streaming ? 1 : 0);
   }, TEST_TIMEOUT_MS);
 });
 
