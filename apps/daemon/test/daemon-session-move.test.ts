@@ -1,8 +1,5 @@
-import { execFile } from 'node:child_process';
 import { mkdir, readFile, stat, symlink, unlink, writeFile } from 'node:fs/promises';
-import { devNull } from 'node:os';
 import { basename, join } from 'node:path';
-import { promisify } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Type } from 'typebox';
 import { RUN_HOLD_EVENT, type Context, type RunHoldEvent } from '@felan-ai/agent-core';
@@ -15,18 +12,15 @@ import { SessionServer, type SessionServerOptions } from '../src/daemon/server.j
 import { RUN_CONTINUED_TEXT } from '../src/daemon/run-hold.js';
 import { TestHostConfiguration } from './fixtures/host-services.js';
 import { requestId } from './fixtures/registry.js';
+import { git } from './fixtures/git.js';
 import { gate, serverFixture } from './fixtures/server.js';
 import { createTestSessionRuntime } from './fixtures/session-runtime.js';
 
 const cleanups: Array<() => void | Promise<void>> = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); });
-const exec = promisify(execFile);
 
-async function git(cwd: string, ...args: string[]): Promise<string> {
-  const { stdout } = await exec('git', args, { cwd, timeout: 15_000,
-    env: { ...process.env, LC_ALL: 'C', GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1' } });
-  return stdout.trimEnd();
-}
+/** Text as it appears inside serialized messages, where JSON escapes the backslashes of a Windows path. */
+const serialized = (text: string) => JSON.stringify(text).slice(1, -1);
 
 async function initGit(cwd: string) {
   await git(cwd, '-c', 'init.defaultBranch=main', 'init', '--quiet');
@@ -431,7 +425,7 @@ describe('moving a running daemon session', { timeout: 60_000 }, () => {
     expect(movedAt).toBeGreaterThan(-1);
     expect(displayedAt).toBeGreaterThan(movedAt);
     expect(followingAssistantAt).toBeGreaterThan(displayedAt);
-    expect(JSON.stringify(f.contexts[1]!.messages)).toContain(notice);
+    expect(JSON.stringify(f.contexts[1]!.messages)).toContain(serialized(notice));
     expect(JSON.stringify(f.contexts[2]!.messages)).toContain('destination checkout');
     expect(JSON.stringify(f.contexts)).not.toContain(RUN_CONTINUED_TEXT);
   });
@@ -514,7 +508,7 @@ describe('moving a running daemon session', { timeout: 60_000 }, () => {
       { type: 'cwd.updated', cwd: f.cwd, pendingCwd: f.target }, { type: 'cwd.updated', cwd: f.cwd },
     ]);
     const messages = JSON.stringify(f.contexts[1]!.messages);
-    expect(messages).toContain(`Notice from the session host, not from the user: the move to ${f.target} failed: Cannot activate target. This session still runs in ${f.cwd}. Continue the task.`);
+    expect(messages).toContain(serialized(`Notice from the session host, not from the user: the move to ${f.target} failed: Cannot activate target. This session still runs in ${f.cwd}. Continue the task.`));
     expect(messages).not.toContain('felan.session-moved.v1');
     expect(f.heldAtRequest).toEqual([[], []]);
   });
@@ -744,7 +738,7 @@ describe('daemon session moves', { timeout: 20_000 }, () => {
 
     expect(await client.request('prompt', { text: 'Read tracked.txt' }, { session: f.session })).toMatchObject({ outcome: 'accepted' });
     await expectIdle(f, client, 'answer 3');
-    expect(JSON.stringify(contexts[1]!.messages)).toContain(notice);
+    expect(JSON.stringify(contexts[1]!.messages)).toContain(serialized(notice));
     expect(JSON.stringify(contexts[2]!.messages)).toContain('content in the worktree');
     expect(JSON.stringify(contexts[2]!.messages)).not.toContain('content that must stay in the old checkout');
   });

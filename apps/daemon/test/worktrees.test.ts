@@ -1,25 +1,15 @@
-import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
-import { devNull, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
+import { git } from './fixtures/git.js';
 import { createWorktree, describeFolder, listWorktrees, removeWorktree, managedWorktreePath } from '../src/daemon/worktrees.js';
 
-const exec = promisify(execFile);
 const tempDirectories: string[] = [];
 
 afterEach(async () => {
   await Promise.all(tempDirectories.splice(0).map(path => rm(path, { recursive: true, force: true })));
 });
-
-async function git(cwd: string, ...args: string[]): Promise<string> {
-  const { stdout } = await exec('git', args, {
-    cwd, timeout: 30_000, maxBuffer: 1024 * 1024,
-    env: { ...process.env, LC_ALL: 'C', GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1' },
-  });
-  return stdout.trimEnd();
-}
 
 async function fixture({ symlinked = false } = {}) {
   const temp = await mkdtemp(join(tmpdir(), 'felan-worktrees-'));
