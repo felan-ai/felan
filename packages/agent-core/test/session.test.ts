@@ -551,6 +551,38 @@ describe('Agent Core session composition', () => {
     }
   });
 
+  it('resolves a requested model that only an extension provides, and refuses one the session does not offer', async () => {
+    const root = await temporaryDirectory();
+    const cwd = join(root, 'workspace');
+    await mkdir(cwd, { recursive: true });
+    const start = async (id: string, offered = ['extension-model']) => createAgentCoreSession({
+      runtime: new TestAgentRuntime(cwd),
+      extensionPackages: ['@felan-ai/test-provider'],
+      importExtension: async () => ({
+        default: ((pi) => {
+          if (offered.length) pi.registerProvider('extension-provider', {
+            baseUrl: 'extension-provider', apiKey: 'not-used', api: 'extension-provider',
+            models: offered.map(model => ({
+              id: model, name: model, reasoning: false, input: ['text'],
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 200_000, maxTokens: 32_000,
+            })),
+            streamSimple: () => createAssistantMessageEventStream(),
+          });
+        }) satisfies FelanExtension,
+      }),
+      modelRuntime: await createModelRuntime(join(root, `agent-dir-${id}-${offered.length}`)),
+      settingsManager: SettingsManager.inMemory(),
+      sessionManager: SessionManager.inMemory(cwd),
+      requestedModel: { provider: 'extension-provider', id },
+    });
+    const { session } = await start('extension-model');
+    expect(session.model).toMatchObject({ provider: 'extension-provider', id: 'extension-model' });
+    session.dispose();
+    await expect(start('missing')).rejects.toMatchObject({
+      name: 'SessionModelUnavailableError', message: 'Model extension-provider/missing is not available.', noModels: false,
+    });
+  });
+
   it('selects a default model from a native provider configured only by the environment', async () => {
     const keyEnv = 'AGENT_CORE_NATIVE_PROVIDER_TEST_KEY';
     vi.stubEnv(keyEnv, 'environment-value');

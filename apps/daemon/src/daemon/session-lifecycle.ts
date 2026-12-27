@@ -192,6 +192,7 @@ export function createSessionLifecycle(options: SessionLifecycleOptions): Sessio
         return {
           ...prepared, runtime, modelRuntime: models, importExtension: bindings.importExtension,
           updateExtensionConfig,
+          ...(request.requestedModel ? { requestedModel: request.requestedModel } : {}),
           ...(request.parentSessionId === undefined && request.instructions
             ? { appendSystemPrompt: [...(prepared.appendSystemPrompt ?? []), request.instructions] } : {}),
           extensionPaths: [...new Set(paths)], inlineExtensions: [...(prepared.inlineExtensions ?? []), ...(bindings.inlineExtensions ?? [])],

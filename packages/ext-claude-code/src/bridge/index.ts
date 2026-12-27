@@ -2,6 +2,7 @@ import { createAssistantMessageEventStream, type AssistantMessage, type Assistan
 import type { ExtensionAPI, ExtensionUIContext } from "@felan-ai/agent-core";
 import { ClaudeCliOptionsError, queryClaudeCode } from "../cli/query.js";
 import type { DetectedClaudeCodeCli } from "../cli/detect.js";
+import { claudeCodeLogin } from "../cli/login.js";
 import type { Query, EffortLevel, SDKMessage, SdkModelInfo, SettingSource, Base64ImageSource, ContentBlockParam } from "../sdk/types.js";
 import { createSession, deleteSession, openSession, repairToolPairing } from "cc-session-io";
 import { appendFileSync, mkdirSync, realpathSync, statSync } from "fs";
@@ -2593,12 +2594,13 @@ function streamClaudeAgentSdk(model: Model<any>, context: Context, options?: Sim
 // Felan: Claude Code's model lineup depends on its version, the login's plan and
 // managed availableModels/deniedModels, so ask its control protocol without
 // sending a prompt. A successful answer serves every later activation in this
-// module; a failure is retried by the next activation.
+// module until the login changes; a failure is retried by the next activation.
 const SUPPORTED_MODELS_TIMEOUT_MS = 20_000;
 let supportedModelsProbe: { key: string; models: Promise<SdkModelInfo[]> } | undefined;
 
-export function claudeCodeSupportedModels(settings: ClaudeCodeSettings, cli?: DetectedClaudeCodeCli): Promise<SdkModelInfo[]> {
-	const key = JSON.stringify([settings.inheritAnthropicEnvironment ?? false, cli?.path ?? settings.pathToClaudeCodeExecutable ?? null, cli?.version]);
+export async function claudeCodeSupportedModels(settings: ClaudeCodeSettings, cli?: DetectedClaudeCodeCli): Promise<SdkModelInfo[]> {
+	const login = cli && await claudeCodeLogin(cli.path, supportedModelsEnv(settings));
+	const key = JSON.stringify([settings.inheritAnthropicEnvironment ?? false, cli?.path ?? settings.pathToClaudeCodeExecutable ?? null, cli?.version, login]);
 	if (supportedModelsProbe?.key !== key) {
 		const probe = { key, models: probeSupportedModels(settings, cli) };
 		probe.models.catch(() => {

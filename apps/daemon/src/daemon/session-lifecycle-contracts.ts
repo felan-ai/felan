@@ -72,6 +72,8 @@ export interface SessionOpenRequest {
   readonly parentSessionId?: string;
   readonly execution?: { readonly label?: string };
   readonly model?: CreateAgentSessionOptions['model'];
+  /** A client's choice, checked against the models the opened session offers. */
+  readonly requestedModel?: CreateAgentCoreSessionOptions['requestedModel'];
   readonly thinkingLevel?: CreateAgentSessionOptions['thinkingLevel'];
   readonly extensionConfigOverrides?: readonly ExtensionConfigOverride[];
   readonly extensionPaths?: readonly string[];

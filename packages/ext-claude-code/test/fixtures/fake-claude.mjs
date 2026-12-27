@@ -13,6 +13,16 @@ if (args.length === 1 && args[0] === '--version') {
   process.exit(0);
 }
 
+if (args.join(' ') === 'auth status') {
+  const login = process.env.FAKE_CLAUDE_LOGIN ?? 'fixture@example.invalid';
+  if (login === 'unsupported') {
+    writeSync(2, "error: unknown command 'auth'\n");
+    process.exit(2);
+  }
+  console.log(JSON.stringify({ loggedIn: login !== '', authMethod: login ? 'claude.ai' : 'none', email: login || undefined }, null, 2));
+  process.exit(login ? 0 : 1);
+}
+
 const switches = new Set([
   '--print', '--verbose', '--debug', '--strict-mcp-config', '--include-partial-messages', '--no-session-persistence',
 ]);
@@ -134,7 +144,7 @@ async function receive(line) {
     switch (request.subtype) {
       case 'initialize':
         initialized = true;
-        response = { models: mode === 'signed-out' ? [] : mode === 'invalid-models' ? {} : models };
+        response = { models: mode === 'no-models' ? [] : mode === 'invalid-models' ? {} : models };
         break;
       case 'interrupt':
         if (waiting) {

@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -192,7 +192,7 @@ describe('Claude Code extension activation', () => {
   });
 
   it.skipIf(process.platform === 'win32')('reports missing models without assuming sign-in state and retries after reload', async () => {
-    vi.stubEnv('FAKE_CLAUDE_MODE', 'signed-out');
+    vi.stubEnv('FAKE_CLAUDE_MODE', 'no-models');
     const h = await fixture('host', true);
     expect(h.providers.size).toBe(0);
     expect(h.handlers.size).toBe(0);
@@ -206,6 +206,41 @@ describe('Claude Code extension activation', () => {
       level: 'warning',
     });
     vi.stubEnv('FAKE_CLAUDE_MODE', undefined);
+    expect((await fixture('host', true)).providers.has('claude-code')).toBe(true);
+  });
+
+  it.skipIf(process.platform === 'win32')('registers no models while signed out, although Claude Code still lists some, and registers them after a sign-in', async () => {
+    vi.stubEnv('FAKE_CLAUDE_LOGIN', '');
+    const h = await fixture('host', true);
+    expect(h.providers.size).toBe(0);
+    await h.status();
+    expect(h.notify).toHaveBeenLastCalledWith({
+      text: expect.stringContaining('Claude Code is not signed in. Run `claude`, sign in, then run `/reload` in Felan.\nProvider: not registered'),
+      level: 'warning',
+    });
+    vi.stubEnv('FAKE_CLAUDE_LOGIN', undefined);
+    expect((await fixture('host', true)).providers.has('claude-code')).toBe(true);
+  });
+
+  it.skipIf(process.platform === 'win32')('asks for the models again only when the login changes', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'felan-claude-login-'));
+    directories.push(root);
+    const log = join(root, 'calls.jsonl');
+    vi.stubEnv('FAKE_CLAUDE_RECORD', log);
+    const listings = async () => (await readFile(log, 'utf8')).split('\n').filter(line => line.includes('"--print"')).length;
+    await fixture('host', true);
+    await fixture('host', true);
+    expect(await listings()).toBe(1);
+    vi.stubEnv('FAKE_CLAUDE_LOGIN', 'other@example.invalid');
+    await fixture('host', true);
+    expect(await listings()).toBe(2);
+    vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', 'another-team-fixture');
+    await fixture('host', true);
+    expect(await listings()).toBe(3);
+  });
+
+  it.skipIf(process.platform === 'win32')('still lists the models when Claude Code cannot report its login', async () => {
+    vi.stubEnv('FAKE_CLAUDE_LOGIN', 'unsupported');
     expect((await fixture('host', true)).providers.has('claude-code')).toBe(true);
   });
 

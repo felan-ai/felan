@@ -11,6 +11,7 @@ import {
   supportsPerTurnEffort,
 } from './bridge/index.js';
 import { inspectClaudeCodeCli } from './cli/detect.js';
+import { ClaudeCodeSignedOutError } from './cli/login.js';
 import { ClaudeCliOptionsError } from './cli/query.js';
 import { registerClaudeCodeCommand, type ClaudeCodeActivation } from './command.js';
 import { CLAUDE_CODE_CONFIG, claudeCodeSettingsFromConfig } from './config.js';
@@ -32,7 +33,8 @@ const claudeCodeExtension: FelanExtension = async (pi) => {
     try {
       supportedModels = await claudeCodeSupportedModels(settings, cli);
     } catch (error) {
-      activation = { cli, modelsListed: false, registered: false, diagnostic: error instanceof ClaudeCliOptionsError ? error.message : undefined };
+      activation = { cli, modelsListed: false, registered: false,
+        diagnostic: error instanceof ClaudeCliOptionsError || error instanceof ClaudeCodeSignedOutError ? error.message : undefined };
       pi.runtime.logger.warn(
         { error: errorMessage(error) },
         'Claude Code provider not registered: Claude Code did not list its models',

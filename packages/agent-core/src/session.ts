@@ -20,6 +20,7 @@ import { getExecutionContribution, loadFelanSessionExtensions, type ExtensionCon
 import { createTurnClassificationRegistry } from './classifier/turn-classification.js';
 import { createDynamicThinkingSession, DYNAMIC_THINKING_PRODUCER } from './dynamic-thinking/session.js';
 import { installModelSelectionPersistenceScope } from './model-selection.js';
+import { formatModelReference, type ModelReference } from './model-tiers.js';
 import {
   createAgentCoreResourceLoaderWithContextFiles,
   runtimeToolsExtensionName,
@@ -58,6 +59,8 @@ export interface CreateAgentCoreSessionOptions {
   readonly sessionManager: SessionManager;
   readonly agentDir?: string;
   readonly model?: CreateAgentSessionOptions['model'];
+  /** Resolved against the models this session offers once its extensions are loaded. Takes precedence over `model`. */
+  readonly requestedModel?: ModelReference;
   readonly thinkingLevel?: CreateAgentSessionOptions['thinkingLevel'];
   readonly dynamicThinking?: boolean;
   readonly scopedModels?: CreateAgentSessionOptions['scopedModels'];
@@ -73,6 +76,14 @@ export interface CreateAgentCoreSessionOptions {
   readonly onServiceRequirementFailure?: (packageName: string, service: string) => void;
   readonly createExtensionUi?: ExtensionUiBindingFactory;
   readonly updateExtensionConfig?: ExtensionConfigWriter;
+}
+
+export class SessionModelUnavailableError extends Error {
+  /** `noModels` is true when the session offers no model at all. */
+  constructor(readonly model: ModelReference, readonly noModels: boolean) {
+    super(`Model ${formatModelReference(model)} is not available.`);
+    this.name = 'SessionModelUnavailableError';
+  }
 }
 
 export async function createAgentCoreSession(
@@ -219,6 +230,7 @@ async function composeAgentCoreSession(
     // offline refresh after registering extension providers.
     await options.modelRuntime.refresh({ allowNetwork: false });
   }
+  const model = options.requestedModel ? await resolveRequestedModel(options.modelRuntime, options.requestedModel) : options.model;
   const result = await createAgentSession({
     cwd: options.runtime.cwd,
     agentDir,
@@ -228,7 +240,7 @@ async function composeAgentCoreSession(
     resourceLoader,
     sessionManager: options.sessionManager,
     settingsManager: options.settingsManager,
-    ...(options.model === undefined ? {} : { model: options.model }),
+    ...(model === undefined ? {} : { model }),
     ...(options.thinkingLevel === undefined ? {} : { thinkingLevel: options.thinkingLevel }),
     ...(options.scopedModels === undefined ? {} : { scopedModels: options.scopedModels }),
     ...(options.sessionStartEvent === undefined
@@ -307,6 +319,13 @@ function registerLoadedExtensionModels(
   }
   runtime.pendingVirtualModelRegistrations = [];
   return { nativeProviders };
+}
+
+async function resolveRequestedModel(modelRuntime: ModelRuntime, requested: ModelReference) {
+  const available = await modelRuntime.getAvailable();
+  const model = available.find(({ provider, id }) => provider === requested.provider && id === requested.id);
+  if (!model) throw new SessionModelUnavailableError(requested, available.length === 0);
+  return model;
 }
 
 function optionalDynamicThinkingReporter(provider: SavingsReporterProvider | undefined): SavingsReporter | undefined {

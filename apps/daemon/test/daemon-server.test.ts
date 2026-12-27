@@ -16,6 +16,7 @@ import type { HostModel, HostVoice } from '../src/daemon/host-services.js';
 import { connectLocalIpc } from '../src/daemon/ipc.js';
 import { SessionServer, type BrokerDispatchPort, type SessionServerOptions } from '../src/daemon/server.js';
 import { protocolTarget } from '../src/daemon/target.js';
+import { offlineModel } from './fixtures/registry.js';
 import { gate, serverFixture } from './fixtures/server.js';
 import { LegacySessionIndex, legacySessionDirectoryName } from '../src/daemon/legacy-sessions.js';
 import { acquireDaemonOwnership, type DaemonOwnership } from '../src/daemon/ownership.js';
@@ -1062,7 +1063,7 @@ describe('session server over private real Unix IPC with fake ownership', () => 
     expect(f.store.snapshot().sessions).toEqual(sessions); expect(await readFile(source, 'utf8')).toBe(bytes);
   });
 
-  it('creates a new session over the wire once and rejects unavailable overrides or models without opening', async () => {
+  it('creates a new session over the wire once and rejects unavailable overrides or models without storing a session', async () => {
     const f = await fixture(); const client = await f.client(); const original = await readFile(f.store.session(f.root.sessionId).piPath);
     const open = vi.spyOn(f.profile, 'openSession'); const id = newRequestId();
     const params = { cwd: f.cwd, model: { provider: 'offline', id: 'fixture' }, thinking: 'off' as const };
@@ -1075,8 +1076,26 @@ describe('session server over private real Unix IPC with fake ownership', () => 
     const retry = await f.client(); expect(await retry.request('sessions.create', params, { id })).toEqual(response);
     expect(open.mock.calls.filter(([request]) => request.target.kind === 'new')).toHaveLength(1); expect(f.store.snapshot().sessions).toHaveLength(2);
     expect(await client.request('sessions.create', { ...params, config: { autoCompact: true } })).toMatchObject({ outcome: 'rejected', error: { code: 'unavailable' } });
-    expect(await client.request('sessions.create', { ...params, model: { provider: 'offline', id: 'missing' } })).toMatchObject({ outcome: 'rejected', error: { code: 'not_found' } });
-    expect(open.mock.calls.filter(([request]) => request.target.kind === 'new')).toHaveLength(1); expect(await readFile(f.store.session(f.root.sessionId).piPath)).toEqual(original);
+    expect(open.mock.calls.filter(([request]) => request.target.kind === 'new')).toHaveLength(1);
+    const missing = { ...params, model: { provider: 'offline', id: 'missing' } }; const missingId = newRequestId();
+    const refused = await client.request('sessions.create', missing, { id: missingId });
+    expect(refused).toMatchObject({ outcome: 'rejected', error: { code: 'not_found', message: 'Model offline/missing is not available.' } });
+    expect(await retry.request('sessions.create', missing, { id: missingId })).toEqual(refused);
+    expect(f.store.snapshot().sessions).toHaveLength(2); expect(await readFile(f.store.session(f.root.sessionId).piPath)).toEqual(original);
+  });
+
+  it('starts a session on a model that only the session extensions provide', async () => {
+    let connected = false;
+    const f = await fixture({ extension: pi => {
+      if (connected) pi.registerProvider('extension-only', { api: 'openai-completions', baseUrl: offlineModel.baseUrl, apiKey: 'fixture', models: [{ ...offlineModel, id: 'late' }] });
+    } });
+    const client = await f.client(); const model = { provider: 'extension-only', id: 'late' };
+    expect(await client.request('sessions.create', { cwd: f.cwd, model })).toMatchObject({ outcome: 'rejected', error: { code: 'not_found' } });
+    connected = true;
+    expect((await f.root.runtime.session.modelRuntime.getAvailable()).some(item => item.provider === model.provider)).toBe(false);
+    const created = await client.request('sessions.create', { cwd: f.cwd, model });
+    if (created.outcome !== 'accepted') throw new Error(created.error.message);
+    expect(f.store.session(created.result.sessionId).model).toEqual(model);
   });
 
   it('performs native compaction over the wire and never repeats it for a retained retry', async () => {

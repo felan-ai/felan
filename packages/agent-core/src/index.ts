@@ -181,6 +181,7 @@ export {
   createAgentCoreSession,
   createAgentCoreSessionRuntime,
   createAgentCoreSessionRuntimeFactory,
+  SessionModelUnavailableError,
 } from './session.js';
 export type {
   AgentCoreSessionRuntimeFactoryOptions,

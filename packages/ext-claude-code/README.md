@@ -58,8 +58,10 @@ catalog lacks is not registered either; it appears after an Agent Core update.
 Dated snapshot aliases are omitted.
 
 The first activation in a Felan process asks Claude Code for the list. Later
-sessions reuse it until the process restarts, the executable or version
-changes, or `inheritAnthropicEnvironment` changes. If Claude Code returns an
+sessions reuse it until the process restarts, the login, executable or version
+changes, or `inheritAnthropicEnvironment` changes. A signed-out Claude Code still
+lists its base models, so each activation also runs `claude auth status` and
+leaves the provider unregistered while signed out. If Claude Code returns an
 error or times out, Felan logs a warning, leaves the provider unregistered in
 that session, and tries again on the next activation. Callers of
 `activateClaudeCodeBridge` pass the list from `claudeCodeSupportedModels`.

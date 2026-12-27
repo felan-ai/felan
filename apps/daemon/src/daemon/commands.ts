@@ -1,6 +1,6 @@
 import type { HostConfiguration, HostModel, HostSetup, HostSubscriptions, HostVoice } from './host-services.js';
 import { registrySessionExecutions } from './session-services.js';
-import { SessionsServiceError, type AgentSession, type ModelRuntime } from '@felan-ai/agent-core';
+import { SessionModelUnavailableError, SessionsServiceError, type AgentSession, type ModelRuntime } from '@felan-ai/agent-core';
 import { truncateTail } from '@earendil-works/pi-coding-agent';
 import { LIMITS, parseOperationResult, type ClientEnvelope, type Operation, type OperationParams, type OperationResult, type Origin, type Prompt, type Response } from '@felan-ai/session-protocol';
 import type { SessionRegistry } from './registry.js';
@@ -14,6 +14,8 @@ import { canonicalPath } from './profile-storage.js';
 import { expandSkillCommand, unknownCommandMessage } from './skill-commands.js';
 import { compactionUnavailableMessage } from './compaction-admission.js';
 import { dirname } from 'node:path';
+
+const NO_MODEL = 'No model is available. Log in with /login or configure a provider API key.';
 
 /** @internal */
 export async function forkSession(
@@ -225,21 +227,25 @@ export class SessionCommands {
         if (request.params.extensions !== undefined && !localClient) throw commandError('forbidden');
         if (context.remote?.sessionId && registry.options.store.findSessionMetadata(context.remote.sessionId)) throw commandError('request_conflict', 'Session identity is already registered.');
         const overrides = request.params.config && Object.keys(request.params.config).length ? configuration.sessionOverrides(request.params.config) : [];
-        const model = request.params.model && await this.model(request.params.model);
-        if (!request.params.model && !(await this.options.models.getAvailable()).length
-          && !(await this.options.setup?.modelProviderReady?.().catch(() => false))) throw commandError('authentication_required', 'No model is available. Log in with /login or configure a provider API key.');
+        const requestedModel = request.params.model;
+        if (!requestedModel && !(await this.options.models.getAvailable()).length
+          && !(await this.options.setup?.modelProviderReady?.().catch(() => false))) throw commandError('authentication_required', NO_MODEL);
         const resources = await registry.options.lifecycle.resolveResources({ cwd: request.params.cwd, ...(request.params.sessionDir ? { sessionDir: request.params.sessionDir } : {}) });
         if (context.rootPreparation && context.rootPreparation.cwd !== resources.cwd) throw commandError('target_mismatch');
         registry.assertClientSessionDirectory(resources);
         const extensionPaths = context.rootPreparation?.extensionPaths ?? request.params.extensions;
         const creation = { cwd: resources.cwd, target: { kind: 'new' as const, ...(context.remote?.sessionId ? { id: context.remote.sessionId } : {}) }, clientRoot: true as const,
-          sessionDir: resources.sessionDir, ...(request.params.requirePolicy === 'acp-strict' ? { policy: { mode: 'acp-strict', generation: 0 } as const } : {}), ...(model ? { model } : {}),
+          sessionDir: resources.sessionDir, ...(request.params.requirePolicy === 'acp-strict' ? { policy: { mode: 'acp-strict', generation: 0 } as const } : {}), ...(requestedModel ? { requestedModel } : {}),
           ...(request.params.thinking ? { thinkingLevel: request.params.thinking } : {}), ...(extensionPaths ? { extensionPaths } : {}),
           ...(overrides.length ? { extensionConfigOverrides: overrides } : {}), ...(request.params.instructions ? { instructions: request.params.instructions } : {}) };
         await registry.validateConfiguration(creation, resources);
         command.assertDispatch();
         const work = command.dispatch(() => registry.create(creation));
-        return { response: work.then(binding => accepted(request, { sessionId: binding.sessionId })) };
+        return { response: work.then(binding => accepted(request, { sessionId: binding.sessionId }), (error: unknown) => {
+          // The session was discarded before it was stored, so the outcome is known although the request was dispatched.
+          if (error instanceof SessionModelUnavailableError) return modelRejected(request, error);
+          throw error;
+        }) };
       }
       case 'config.set': {
         if (request.params.scope === 'session') {
@@ -578,11 +584,11 @@ export class SessionCommands {
     });
   }
 
-  private async model(reference: OperationParams<'set_model'>, session?: AgentSession) {
-    const available = await (session?.modelRuntime ?? this.options.models).getAvailable();
-    if (!available.length) throw commandError('authentication_required', 'No model is available. Log in with /login or configure a provider API key.');
+  private async model(reference: OperationParams<'set_model'>, session: AgentSession) {
+    const available = await session.modelRuntime.getAvailable();
+    if (!available.length) throw commandError('authentication_required', NO_MODEL);
     const model = available.find(model => model.provider === reference.provider && model.id === reference.id);
-    if (!model || session && session.scopedModels.length && !session.scopedModels.some(item => item.model.provider === model.provider && item.model.id === model.id)) throw commandError('not_found', `Model ${reference.provider}/${reference.id} is not available.`);
+    if (!model || session.scopedModels.length && !session.scopedModels.some(item => item.model.provider === model.provider && item.model.id === model.id)) throw commandError('not_found', `Model ${reference.provider}/${reference.id} is not available.`);
     return model;
   }
 
@@ -594,6 +600,11 @@ export class SessionCommands {
 export function commandError(code: string, message = 'Operation unavailable or rejected.'): Error & { code: string } { return Object.assign(new Error(message), { code }); }
 export function accepted(request: ClientEnvelope, value: unknown): Response {
   return { v: 1, re: request.id, outcome: 'accepted', result: parseOperationResult(request.op, value) };
+}
+
+function modelRejected(request: ClientEnvelope, error: SessionModelUnavailableError): Response {
+  return { v: 1, re: request.id, outcome: 'rejected', error: { retryable: false,
+    ...(error.noModels ? { code: 'authentication_required', message: NO_MODEL } : { code: 'not_found', message: error.message }) } };
 }
 
 function preflight<T>(prepare: () => T): T {
