@@ -92,7 +92,10 @@ export class DaemonTuiScreen {
     this.keys as unknown as KeybindingsManager, { listLocalSubagents: () => this.executions }, theme,
     id => { void options.agents?.(id).catch(error => controller.setNotice(errorText(error))); }, () => false);
     this.editor.setPaddingX(1);
-    this.editor.setAutocompleteProvider(createCommandAutocomplete(controller, options.cwd));
+    const autocomplete = createCommandAutocomplete(controller, options.cwd);
+    let completionCwd = controller.localCwd;
+    let storedCompletion = !!controller.stored;
+    this.editor.setAutocompleteProvider(autocomplete);
     this.transcript = new AgentTranscript(tui, this.keys, name => controller.stored ? undefined : options.toolPresentation?.(name), theme);
     const intro = new Container();
     intro.addChild(this.header);
@@ -191,6 +194,12 @@ export class DaemonTuiScreen {
       return undefined;
     });
     this.unsubscribe = controller.subscribe(() => {
+      const cwd = controller.localCwd;
+      const stored = !!controller.stored;
+      if (completionCwd !== cwd || storedCompletion !== stored) {
+        completionCwd = cwd; storedCompletion = stored;
+        this.editor.setAutocompleteProvider(autocomplete);
+      }
       this.editor.disableSubmit = controller.busy || !!this.restoring; this.stale = true; tui.requestRender();
     });
     this.refresh();

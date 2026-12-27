@@ -33,7 +33,8 @@ it('derives data only from versioned generic rows, leaving layout to the client'
 it('preserves a client-only footer across recovery and clears it on removal or disposal', () => {
   let live = true; let presentation: Presentation[] = [view()];
   const listeners = new Set<() => void>();
-  const client = { readAttachment: () => ({ state: { status: live ? 'live' : 'disconnected', snapshot: { ...snapshot(), presentation } } }),
+  let cwd = '/Projected footer';
+  const client = { readAttachment: () => ({ state: { status: live ? 'live' : 'disconnected', snapshot: { ...snapshot(), cwd, presentation } } }),
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; } } as unknown as SessionClient;
   const render = vi.fn(); const footer = createClientPowerlineFooter(client, 'session', {
     theme: () => ({ getFgAnsi: () => '', getBgAnsi: () => '' }), requestRender: render, extraRows: () => ['child rail'],
@@ -45,6 +46,9 @@ it('preserves a client-only footer across recovery and clears it on removal or d
   expect(footer.render(80).join('\n')).toContain('Projected footer');
   live = true; for (const listener of listeners) listener();
   expect(footer.render(80).join('\n')).toContain('Projected footer');
+  cwd = '/New checkout'; for (const listener of listeners) listener();
+  expect(footer.render(80).join('\n')).toContain('New checkout');
+  expect(footer.render(80).join('\n')).not.toContain('Projected footer');
   presentation = []; for (const listener of listeners) listener();
   expect(footer.render(80)).toEqual(['']);
   footer.dispose(); expect(listeners.size).toBe(0);
@@ -80,14 +84,14 @@ it('renders hinted Powerline statuses only in their renderer and keeps unmatched
 
 it('lets clients render identical published values with different local styles and layouts', () => {
   const presentation = [view()];
-  const client = { readAttachment: () => ({ state: { status: 'live', snapshot: { ...snapshot(), presentation } } }), subscribe: () => () => {} } as unknown as SessionClient;
+  const client = { readAttachment: () => ({ state: { status: 'live', snapshot: { ...snapshot(), cwd: '/Projected footer', presentation } } }), subscribe: () => () => {} } as unknown as SessionClient;
   const footer = (style: 'minimal' | 'capsule', enabled = true) => createClientPowerlineFooter(client, 'session', {
     theme: () => ({ getFgAnsi: () => '', getBgAnsi: () => '' }), requestRender() {},
     preferences: () => ({ style, charset: 'text', autoWrap: true, padding: 0, lines: [{ segments: { directory: { enabled, style: 'full' } } }] }),
   });
   const first = footer('minimal'); const second = footer('capsule'); const hidden = footer('minimal', false);
-  expect(first.render(80).map(stripTerminalSequences)).toEqual(['Projected footer']);
-  expect(second.render(80).map(stripTerminalSequences)).toEqual(['[Projected footer]']);
+  expect(first.render(80).map(stripTerminalSequences)).toEqual(['/Projected footer']);
+  expect(second.render(80).map(stripTerminalSequences)).toEqual(['[/Projected footer]']);
   expect(hidden.render(80)).toEqual(['']);
   expect(presentation[0]).toEqual(view());
   first.dispose(); second.dispose(); hidden.dispose();
@@ -98,12 +102,12 @@ it('keeps the released default footer lines and shows the status line only when 
   data.items.push({ id: 'model', values: { segment: 'model', data: JSON.stringify({ id: 'test-model', provider: 'test', reasoning: false, providerCount: 1 }), color: 'model' }, fallback: 'Model' },
     { id: 'version', values: { segment: 'version', data: JSON.stringify({ version: '0.30.0' }), color: 'version' }, fallback: 'Version' });
   const presentation: Presentation[] = [data];
-  const client = { readAttachment: () => ({ state: { status: 'live', snapshot: { ...snapshot(), presentation } } }), subscribe: () => () => {} } as unknown as SessionClient;
+  const client = { readAttachment: () => ({ state: { status: 'live', snapshot: { ...snapshot(), cwd: '/Projected footer', presentation } } }), subscribe: () => () => {} } as unknown as SessionClient;
   const footer = createClientPowerlineFooter(client, 'session', { theme: () => ({ getFgAnsi: () => '', getBgAnsi: () => '' }), requestRender() {} });
   try {
     const rows = footer.render(80).map(stripTerminalSequences);
     expect(rows).toHaveLength(2);
-    expect(rows[0]?.trim()).toBe('Projected footer');
+    expect(rows[0]?.trim()).toBe('/Projected footer');
     expect(rows[1]?.trim()).toBe('test-model');
     expect(rows.join('')).not.toContain('Felan');
     presentation.push({ id: 'status', kind: 'status', key: 'build', value: { kind: 'text', text: 'Ready' }, fallback: 'Ready' });

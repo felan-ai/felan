@@ -213,7 +213,7 @@ it('renders daemon-owned status and powerline data and follows terminal resize',
   f.registry.projection(f.root.sessionId).setPresentation({ id: 'status-fixture', kind: 'status', key: 'fixture', value: { kind: 'text', text: 'Index ready' }, fallback: 'Status' });
   f.registry.projection(f.root.sessionId).setPresentation({ id: 'footer-view', kind: 'view', revision: 1, title: 'Powerline',
     hint: { id: 'felan.powerline', version: '3.0.0' }, fields: ['segment', 'data', 'color'].map(id => ({ id, label: id, valueKind: 'text' as const })),
-    items: [{ id: 'directory', values: { segment: 'directory', data: JSON.stringify({ cwd: 'Projected footer' }), color: 'directory' }, fallback: 'Directory' }],
+    items: [{ id: 'model', values: { segment: 'model', data: JSON.stringify({ id: 'Projected footer', provider: 'fixture', providerCount: 1, reasoning: false }), color: 'model' }, fallback: 'Model' }],
     actions: [], fallback: 'Powerline data' });
   await vi.waitFor(() => expect(view.terminal.output).toContain('Projected footer'));
   expect(view.terminal.output).toContain('Index ready');
@@ -249,9 +249,9 @@ it('hides malformed powerline data without losing the terminal and accepts a lat
   const f = await fixture(); const view = await f.terminal();
   const footer: UiView = { id: 'footer-recovery', kind: 'view', revision: 1, title: 'Powerline',
     hint: { id: 'felan.powerline', version: '3.0.0' }, fields: ['segment', 'data', 'color'].map(id => ({ id, label: id, valueKind: 'text' as const })),
-    items: [{ id: 'directory', values: { segment: 'directory', data: JSON.stringify({ cwd: 'Recovered footer' }), color: 'directory' }, fallback: 'Directory' }],
+    items: [{ id: 'model', values: { segment: 'model', data: JSON.stringify({ id: 'Recovered footer', provider: 'fixture', providerCount: 1, reasoning: false }), color: 'model' }, fallback: 'Model' }],
     actions: [], fallback: 'Powerline data' };
-  f.registry.projection(f.root.sessionId).setPresentation({ ...footer, items: footer.items.map(item => item.id === 'directory'
+  f.registry.projection(f.root.sessionId).setPresentation({ ...footer, items: footer.items.map(item => item.id === 'model'
     ? { ...item, values: { ...item.values, color: 'untrusted-color' } } : item) });
   await vi.waitFor(() => expect(view.controller.notice).toContain('invalid powerline data'));
   expect(view.controller.state?.status).toBe('live');

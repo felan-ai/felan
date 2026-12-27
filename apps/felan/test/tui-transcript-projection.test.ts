@@ -38,6 +38,18 @@ function fixture() {
   };
 }
 
+it('shows a move with its branch as one muted line instead of the model notice', () => {
+  const f = fixture();
+  try {
+    const line = 'Moved to /worktrees/fix-test on fix/test';
+    const frame = f.render([{ id: 'moved', entryId: 'moved', role: 'custom', customType: 'felan.session-moved.v1', timestamp: 1,
+      content: [{ type: 'text', text: 'Notice from the session host. Continue the task.' }],
+      details: { by: 'agent', from: { cwd: '/fixture' }, to: { cwd: '/worktrees/fix-test', branch: 'fix/test', worktree: true } } }]);
+    expect(stripTerminalSequences(frame).split('\n').map(row => row.trim()).filter(Boolean)).toEqual([line]);
+    expect(frame).toContain(f.theme.fg('dim', line));
+  } finally { f.transcript.dispose(); }
+});
+
 it('updates streaming content without rebuilding retained transcript components', () => {
   const f = fixture();
   const rebuild = vi.spyOn(ToolActivityState.prototype, 'showSnapshot');

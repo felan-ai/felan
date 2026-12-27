@@ -61,6 +61,12 @@ export function projectTuiTranscript(snapshot: SessionSnapshot, history: readonl
   };
   placeNotes();
   for (const item of history) {
+    const moved = movedText(item);
+    if (moved) {
+      notes.push({ before: messages.length, text: moved, level: 'info' });
+      placeNotes(item.id);
+      continue;
+    }
     try {
       const echo = confirmedEchoes.get(item.id);
       // Keeping the echoed value avoids rebuilding retained transcript components for a server timestamp change.
@@ -105,6 +111,16 @@ export function projectTuiTranscript(snapshot: SessionSnapshot, history: readonl
 
 export function transcriptNoteText(note: Pick<TranscriptNote, 'text' | 'level'>): string {
   return note.level === 'info' ? note.text : `${note.level === 'warning' ? 'Warning' : 'Error'}: ${note.text}`;
+}
+
+function movedText(message: Message): string | undefined {
+  if (message.role !== 'custom' || message.customType !== 'felan.session-moved.v1') return undefined;
+  const { details } = message;
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return undefined;
+  const { to } = details;
+  if (!to || typeof to !== 'object' || Array.isArray(to) || typeof to.cwd !== 'string') return undefined;
+  const branch = typeof to.branch === 'string' && to.branch ? ` on ${to.branch}` : '';
+  return uiText(`Moved to ${to.cwd}${branch}`).replace(/[\r\n\t]/gu, ' ');
 }
 
 function messageText(message: Message): string {

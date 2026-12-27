@@ -56,7 +56,8 @@ export function createClientPowerlineFooter(
         const processes = result && processStatus(snapshot.processes);
         if (processes) statuses.push(processes);
         const display = options.preferences?.() ?? DEFAULT_CONFIG.display;
-        const segments = (result?.segments ?? []).filter(({ name }) => name !== 'version');
+        const segments = (result?.segments ?? []).filter(({ name }) => name !== 'version').map(segment =>
+          segment.name === 'directory' ? { ...segment, values: { cwd: uiText(snapshot.cwd) } } : segment);
         if (stored && !stored.unavailable.includes('model')) segments.push({ name: 'model', colorKey: 'model', values: {
           provider: uiText(snapshot.model.provider), id: uiText(snapshot.model.id), providerCount: 1,
           reasoning: snapshot.thinking !== 'off', thinkingLevel: snapshot.thinking,

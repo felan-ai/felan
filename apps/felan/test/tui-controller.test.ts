@@ -1,4 +1,6 @@
 import { configField, defineExtensionConfig, type ExtensionConfigDefinition } from '@felan-ai/agent-core';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { KeybindingsManager, TUI_KEYBINDINGS, TuiAltScreen, setKeybindings, stripTerminalSequences, visibleWidth, type ProgramStatus, type Terminal } from '@earendil-works/pi-tui';
 import { SessionClient } from '../src/client/client.js';
@@ -230,6 +232,38 @@ it('renders the real protocol session, resizes and restores the terminal on clie
     expect(tui.getScreenLines().join('\n')).toContain('Felan');
     terminal.input('\x04'); await running;
     expect(terminal.active).toBe(false); expect(f.store.session(f.root.sessionId).state).toBe('open');
+  } finally { signal.abort(); await running; }
+});
+
+it('updates the terminal title, transcript, and file completion when the daemon moves the session', async () => {
+  const f = await fixture(); const controller = f.controller(); const terminal = new TestTerminal();
+  terminal.columns = 180;
+  const tui = new TuiAltScreen(terminal); const signal = new AbortController();
+  const title = vi.spyOn(terminal, 'setTitle');
+  const cwd = join(f.directory, 'new-checkout'); await mkdir(cwd);
+  await Promise.all(['move-old-one.txt', 'move-old-two.txt'].map(file => writeFile(join(f.cwd, file), 'old checkout')));
+  await writeFile(join(cwd, 'move-new.txt'), 'new checkout');
+  const running = runDaemonTerminal(controller, { openBrowser: vi.fn(async () => undefined), cwd: f.cwd, clientConfigDir: f.owner.target.agentDir,
+    sessionId: f.root.sessionId, terminal, createTui: () => tui, signal: signal.signal });
+  try {
+    await vi.waitFor(() => expect(controller.localCwd).toBe(f.cwd));
+    expect(title).toHaveBeenLastCalledWith(basename(f.cwd));
+    terminal.input('@'); terminal.input('move-');
+    await vi.waitFor(() => expect(screenText(tui)).toContain('move-old-two.txt'), { timeout: 10_000 });
+    expect(await controller.perform('session.move', { cwd }, f.root.sessionId)).toMatchObject({ outcome: 'accepted' });
+    await vi.waitFor(() => {
+      const text = screenText(tui);
+      expect(controller.localCwd).toBe(cwd);
+      expect(text).toContain(`Moved to ${cwd}`);
+      expect(text).not.toContain('Notice from the session host');
+      expect(text).not.toContain('move-old-two.txt');
+      expect(text).not.toContain('Cannot update the screen');
+    }, { timeout: 10_000 });
+    expect(title).toHaveBeenLastCalledWith('new-checkout');
+    const completion = createCommandAutocomplete(controller, f.cwd);
+    const options = { signal: signal.signal };
+    expect((await completion.getSuggestions(['@move-'], 0, 6, options))?.items.map(item => item.value)).toEqual(['@move-new.txt']);
+    expect((await completion.getSuggestions(['move-'], 0, 5, { ...options, force: true }))?.items.map(item => item.value)).toEqual(['move-new.txt']);
   } finally { signal.abort(); await running; }
 });
 
