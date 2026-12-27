@@ -26,6 +26,8 @@ async function initGit(cwd: string) {
   await git(cwd, '-c', 'init.defaultBranch=main', 'init', '--quiet');
   await git(cwd, 'config', '--local', 'user.name', 'Session Test');
   await git(cwd, 'config', '--local', 'user.email', 'session@example.test');
+  // The code under test runs Git with the machine's configuration, which converts line endings at checkout on Windows.
+  await git(cwd, 'config', '--local', 'core.autocrlf', 'false');
   await writeFile(join(cwd, 'tracked.txt'), 'content in the worktree\n');
   await git(cwd, 'add', '--', 'tracked.txt');
   await git(cwd, 'commit', '--quiet', '-m', 'Initial commit');
