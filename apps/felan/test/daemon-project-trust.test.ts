@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -83,6 +84,81 @@ it('remembers parent trust and applies it to a later non-TUI root', async () => 
   expect(await headless.request('sessions.create', f.request)).toMatchObject({ outcome: 'accepted' });
   expect(headless.getInteractions()).toEqual([]);
 });
+
+it.each([
+  { main: true, own: null, trusted: true },
+  { main: false, own: null, trusted: false },
+  { main: true, own: false, trusted: false },
+  { main: false, own: true, trusted: true },
+])('uses worktree trust $own before the main checkout decision $main', async ({ main, own, trusted }) => {
+  const f = await fixture(); const creator = await f.client();
+  const cwd = join(f.directory, 'linked checkout');
+  addWorktree(f.cwd, cwd);
+  const extension = await addProjectExtension(cwd);
+  const store = new ProjectTrustStore(f.owner.target.agentDir);
+  store.set(f.cwd, main);
+  if (own !== null) store.set(cwd, own);
+  const prompt = vi.spyOn(f.broker, 'request');
+  const response = await creator.request('sessions.create', { cwd });
+
+  expect(response.outcome).toBe('accepted'); if (response.outcome !== 'accepted') throw new Error('Create failed');
+  expect(f.store.session(response.result.sessionId).profile?.extensionPaths).toEqual(trusted ? [extension] : undefined);
+  expect(prompt).not.toHaveBeenCalled();
+  expect(store.get(cwd)).toBe(own);
+});
+
+it('prompts for an unrelated folder even if its .git file points to a trusted worktree', async () => {
+  const f = await fixture(); const creator = await f.client();
+  const linked = join(f.directory, 'linked');
+  addWorktree(f.cwd, linked);
+  const cwd = join(f.directory, 'unrelated');
+  const extension = await addProjectExtension(cwd);
+  await writeFile(join(cwd, '.git'), await readFile(join(linked, '.git')));
+  const store = new ProjectTrustStore(f.owner.target.agentDir);
+  store.set(f.cwd, true);
+
+  const created = creator.request('sessions.create', { cwd });
+  await vi.waitFor(() => expect(creator.getInteractions()).toHaveLength(1));
+  await creator.request('interaction.answer', { interactionId: creator.getInteractions()[0]!.id, answer: { kind: 'select', choices: ['trust'] } });
+  const response = await created;
+  expect(response.outcome).toBe('accepted'); if (response.outcome !== 'accepted') throw new Error('Create failed');
+  expect(f.store.session(response.result.sessionId).profile?.extensionPaths).toEqual([extension]);
+  expect(store.get(cwd)).toBe(true);
+});
+
+it('saves an undecided worktree prompt without trusting the main checkout', async () => {
+  const f = await fixture(); const creator = await f.client();
+  const cwd = join(f.cwd, 'nested worktree');
+  addWorktree(f.cwd, cwd);
+  await addProjectExtension(cwd);
+  const store = new ProjectTrustStore(f.owner.target.agentDir);
+
+  const created = creator.request('sessions.create', { cwd });
+  await vi.waitFor(() => expect(creator.getInteractions()).toHaveLength(1));
+  const interaction = creator.getInteractions()[0]!;
+  expect(interaction.request).toMatchObject({ kind: 'select', choices: [{ id: 'trust' }, { id: 'deny' }] });
+  await creator.request('interaction.answer', { interactionId: interaction.id, answer: { kind: 'select', choices: ['trust'] } });
+  expect(await created).toMatchObject({ outcome: 'accepted' });
+  expect(store.get(cwd)).toBe(true);
+  expect(store.get(f.cwd)).toBeNull();
+});
+
+function addWorktree(main: string, cwd: string): void {
+  const git = (...args: string[]) => execFileSync('git', [
+    '-c', 'user.name=Trust Test', '-c', 'user.email=trust@example.test', '-c', 'commit.gpgSign=false', ...args,
+  ], { cwd: main, stdio: 'pipe' });
+  git('init');
+  git('commit', '--allow-empty', '-m', 'Initial commit');
+  git('worktree', 'add', '--detach', cwd);
+}
+
+async function addProjectExtension(cwd: string): Promise<string> {
+  const directory = join(cwd, '.pi', 'extensions');
+  await mkdir(directory, { recursive: true });
+  const path = join(directory, 'fixture.js');
+  await writeFile(path, 'export default function () {}');
+  return path;
+}
 
 it('does not save a trust decision after dismissal and still loads enabled user extensions', async () => {
   const f = await fixture({ user: true, project: true }); const creator = await f.client();

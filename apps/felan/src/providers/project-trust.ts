@@ -1,9 +1,13 @@
+import { execFile } from 'node:child_process';
 import { opendir, realpath, stat } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
+import { promisify } from 'node:util';
 import { ProjectTrustStore } from '@earendil-works/pi-coding-agent';
 import { LIMITS } from '@felan-ai/session-protocol';
 import { parsePiExtensionSettings, readDaemonGlobalSettings } from './global-settings.js';
 import type { HostServices, HostServicesRequest } from '@felan-ai/daemon/session-runtime';
+
+const execFileAsync = promisify(execFile);
 
 export function createRootPreparation(options: {
   agentDir: string;
@@ -22,19 +26,23 @@ export function createRootPreparation(options: {
     if (settings.project && (await existingStat(project))?.isDirectory()) {
       const store = new ProjectTrustStore(options.agentDir);
       let trusted = store.get(cwd);
+      const mainCheckout = trusted === null ? await linkedWorktreeMain(cwd, caller.signal) : undefined;
+      if (mainCheckout !== undefined) trusted = store.get(mainCheckout);
       if (trusted === null && caller.recipient !== undefined) {
         const parent = dirname(cwd);
+        const canTrustParent = parent !== cwd && parent !== mainCheckout;
+        caller.signal.throwIfAborted(); options.assertCurrent();
         const outcome = await options.broker.request({ kind: 'select', title: `Trust project Pi extensions in ${cwd}?`, multiple: false,
           choices: [
             { id: 'trust', title: 'Trust this folder', description: 'Load its project Pi extensions with your permissions. Remember this decision.' },
-            ...(parent === cwd ? [] : [{ id: 'trust-parent', title: 'Trust parent folder', description: `Trust ${parent} and its project Pi extensions. Remember this decision.` }]),
+            ...(canTrustParent ? [{ id: 'trust-parent', title: 'Trust parent folder', description: `Trust ${parent} and its project Pi extensions. Remember this decision.` }] : []),
             { id: 'deny', title: 'Do not trust', description: 'Skip project Pi extensions in this folder. Remember this decision.' },
           ] }, { kind: 'host', recipient: caller.recipient }, { signal: caller.signal });
         caller.signal.throwIfAborted(); options.assertCurrent();
         if (await realpath(request.cwd) !== cwd) throw new Error('The project path changed during trust approval.');
         if (outcome.state === 'answered' && outcome.answer.kind === 'select') {
           const choice = outcome.answer.choices[0];
-          if (choice === 'trust-parent') {
+          if (choice === 'trust-parent' && canTrustParent) {
             store.setMany([{ path: parent, decision: true }, { path: cwd, decision: null }]); trusted = true;
           } else if (choice === 'trust' || choice === 'deny') {
             trusted = choice === 'trust'; store.set(cwd, trusted);
@@ -49,6 +57,30 @@ export function createRootPreparation(options: {
     if (await realpath(request.cwd) !== cwd) throw new Error('The project path changed during preparation.');
     return { cwd, extensionPaths };
   };
+}
+
+async function linkedWorktreeMain(cwd: string, signal: AbortSignal): Promise<string | undefined> {
+  try {
+    const options = { cwd, signal, timeout: 5_000 };
+    const { stdout } = await execFileAsync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir', '--git-dir', '--show-toplevel'], options);
+    const [commonDir, gitDir, topLevel, ...extra] = stdout.replace(/\r?\n$/u, '').split(/\r?\n/u);
+    if (!commonDir || !isAbsolute(commonDir) || basename(commonDir) !== '.git' || !gitDir || !topLevel || extra.length > 0) return undefined;
+    const main = await realpath(dirname(commonDir));
+    if (main === cwd || await realpath(topLevel) !== cwd) return undefined;
+    const mainGitDir = join(main, '.git');
+    if (await realpath(commonDir) !== mainGitDir || dirname(await realpath(gitDir)) !== join(mainGitDir, 'worktrees')) return undefined;
+    const registered = await execFileAsync('git', ['--git-dir', mainGitDir, 'worktree', 'list', '--porcelain', '-z'], options);
+    const [first, ...others] = registered.stdout.split('\0\0').map(entry => entry.split('\0'));
+    if (!first?.[0]?.startsWith('worktree ') || first.includes('bare') || await realpath(first[0].slice(9)) !== main) return undefined;
+    // Git follows a .git file even when it points at another checkout's metadata.
+    for (const [path, ...attributes] of others) {
+      if (path?.startsWith('worktree ') && !attributes.some(attribute => attribute.startsWith('prunable'))
+        && await realpath(path.slice(9)).catch(() => undefined) === cwd) return main;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }
 
 async function existingStat(path: string) {
