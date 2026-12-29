@@ -539,8 +539,8 @@ Double-tap to start a call. The key works in `felan voice` only. Use `/voice set
 in the TUI to change it. Use `/voice` and `/voice stop` to start and end calls in
 the TUI.
 
-Right Option only acts while the voice terminal is focused. Felan takes priority
-over other dictation apps on a best-effort basis. Grant your terminal app one-time
+Right Option only acts while the voice terminal is focused. Other apps receive
+the key too, so do not use it for another dictation app. Grant your terminal app one-time
 access in System Settings → Privacy & Security → Accessibility. In tmux, add
 `set -g focus-events on` to `~/.tmux.conf`.
 
