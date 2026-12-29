@@ -136,6 +136,9 @@ jobs:
         if: runner.os == 'Linux'
       - run: cargo build --locked
         if: runner.os == 'macOS'
+      - name: Check the voice key monitor
+        if: runner.os == 'macOS'
+        run: swiftc -o "$RUNNER_TEMP/voice-key" tests/voice-key.swift && "$RUNNER_TEMP/voice-key" target/debug/felan-voice-helper
 
   # Branch protection requires a single check named verify.
   verify:
