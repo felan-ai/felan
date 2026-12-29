@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { stripVTControlCharacters } from 'node:util';
 import type { AgentRuntime, ModelRuntime, RuntimeDependencyInstallResult } from '@felan-ai/agent-core';
 import { SetupCatalogSchema, SetupJobSchema, SetupStartSchema, SetupStatusSchema, parseSchema, type SetupCatalog, type SetupJob, type SetupStart, type SetupStatus } from '@felan-ai/session-protocol';
-import { isBuiltinExtensionEnabled, mergeDaemonGlobalSettings, readDaemonGlobalSettings, type DaemonGlobalSettings } from '../global-settings.js';
+import { isBuiltinExtensionEnabled, mergeDaemonGlobalSettings, readDaemonGlobalSettings, updateDaemonGlobalSettings, type DaemonGlobalSettings } from '../global-settings.js';
+import { FELAN_DEFAULT_MODEL_PER_PROVIDER } from '../model-defaults.js';
 import { AuthCleanupError, startAuthWorker } from './auth-driver.js';
 import type { HostServicesRequest, HostSetup, SetupDependency } from '@felan-ai/daemon/session-runtime';
 import { commandError, redact } from '@felan-ai/daemon/provider';
@@ -19,7 +20,7 @@ interface Job {
 export interface SetupManagerOptions {
   agentDir: string;
   runtime: AgentRuntime;
-  models: Pick<ModelRuntime, 'getProviders' | 'getProviderAuthStatus' | 'isUsingOAuth' | 'listCredentials' | 'logout'>;
+  models: Pick<ModelRuntime, 'getProviders' | 'getProviderAuthStatus' | 'getAvailableSnapshot' | 'isUsingOAuth' | 'listCredentials' | 'logout'>;
   assertCurrent(): void;
   dependencyInstalls: HostServicesRequest['dependencyInstalls'];
   startupSettings?: DaemonGlobalSettings;
@@ -294,7 +295,17 @@ export class HostSetupManager implements HostSetup {
       job.control.signal.throwIfAborted();
       return 'Authentication saved. Model availability could not be refreshed; open a new session to retry.';
     }
+    try { await this.saveFirstDefaultModel(request.provider); }
+    catch { return 'Authentication saved. Could not save a default model; choose one in the settings.'; }
     return undefined;
+  }
+
+  private async saveFirstDefaultModel(provider: string): Promise<void> {
+    const id = (FELAN_DEFAULT_MODEL_PER_PROVIDER as Readonly<Record<string, string>>)[provider];
+    if (!id || !this.options.models.getAvailableSnapshot().some(model => model.provider === provider && model.id === id)) return;
+    await updateDaemonGlobalSettings(this.options.agentDir, this.options.assertCurrent, settings => {
+      if (settings.defaultProvider === undefined && settings.defaultModel === undefined) Object.assign(settings, { defaultProvider: provider, defaultModel: id });
+    });
   }
 
   private async logout(job: Job, provider: string): Promise<string> {

@@ -475,7 +475,7 @@ describe('local provider runtime', () => {
 
     const runtime = await composeLocalSession({ cwd, agentDir, homeDir: root, modelRuntime: await createLocalModelRuntime(agentDir), sessionManager: SessionManager.inMemory(cwd) });
 
-    expect(runtime.session.model).toMatchObject({ provider: 'openai', id: 'gpt-5.6-sol' });
+    expect(runtime.session.model).toMatchObject({ provider: 'openai', id: 'gpt-6.2-sol' });
     await runtime.dispose();
   });
 

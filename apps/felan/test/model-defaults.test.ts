@@ -24,9 +24,9 @@ describe('Felan model defaults', () => {
     targets.forEach((target, index) => expect(target).toEqual(originals[index]));
   });
 
-  it('covers every built-in provider and DiscreteStack', () => {
+  it('covers every built-in provider, Claude Code and DiscreteStack', () => {
     const builtinModelProviders = builtinProviders().filter((provider) => provider.getModels().length > 0).map(({ id }) => id);
-    expect(Object.keys(FELAN_DEFAULT_MODEL_PER_PROVIDER).sort()).toEqual([...builtinModelProviders, 'discretestack'].sort());
+    expect(Object.keys(FELAN_DEFAULT_MODEL_PER_PROVIDER).sort()).toEqual([...builtinModelProviders, 'claude-code', 'discretestack'].sort());
   });
 
   it('defaults DiscreteStack to its registered Max model', () => {
@@ -36,20 +36,21 @@ describe('Felan model defaults', () => {
 
   it('uses Felan current defaults for the primary frontier providers', () => {
     expect(FELAN_DEFAULT_MODEL_PER_PROVIDER).toMatchObject({
-      anthropic: 'claude-opus-5',
-      azure: 'gpt-5.6-sol',
-      google: 'gemini-3.8-flash',
-      'google-vertex': 'gemini-3.8-flash',
-      openai: 'gpt-5.6-sol',
-      'openai-codex': 'gpt-5.6-sol',
-      'vercel-ai-gateway': 'zai/glm-5.3',
+      anthropic: 'claude-opus-5-6',
+      azure: 'gpt-6.2-sol',
+      'claude-code': 'claude-opus-5-6',
+      google: 'gemini-helium',
+      'google-vertex': 'gemini-4-hydrogen',
+      openai: 'gpt-6.2-sol',
+      'openai-codex': 'gpt-6.2-sol',
+      'vercel-ai-gateway': 'zai/glm-5.4',
     });
   });
 
   it('uses available replacements for retired provider defaults', () => {
     expect(FELAN_DEFAULT_MODEL_PER_PROVIDER).toMatchObject({
       'ant-ling': 'Ling-3.1-flash',
-      mistral: 'mistral-medium-latest',
+      mistral: 'mistral-large-latest',
       radius: 'deepseek-v4.1-flash',
       'cloudflare-workers-ai': '@cf/zai-org/glm-5.3',
       'cloudflare-ai-gateway': 'workers-ai/@cf/zai-org/glm-5.3',
@@ -78,8 +79,8 @@ describe('Felan model defaults', () => {
     const releaseSecond = await acquireFelanModelDefaults();
     try {
       expect(resolver.defaultModelPerProvider).toEqual(FELAN_DEFAULT_MODEL_PER_PROVIDER);
-      expect(resolver.defaultModelPerProvider.openai).toBe('gpt-5.6-sol');
-      expect(resolver.defaultModelPerProvider['openai-codex']).toBe('gpt-5.6-sol');
+      expect(resolver.defaultModelPerProvider.openai).toBe('gpt-6.2-sol');
+      expect(resolver.defaultModelPerProvider['openai-codex']).toBe('gpt-6.2-sol');
       releaseFirst();
       expect(resolver.defaultModelPerProvider).toEqual(FELAN_DEFAULT_MODEL_PER_PROVIDER);
     } finally {

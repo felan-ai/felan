@@ -6,6 +6,7 @@ import { HostSetupManager, type SetupManagerOptions } from '../src/providers/set
 import { AuthCleanupError, type startAuthWorker } from '../src/providers/setup/auth-driver.js';
 import { DaemonConfiguration } from '../src/providers/configuration.js';
 import { mergeDaemonGlobalSettings } from '../src/providers/global-settings.js';
+import { FELAN_DEFAULT_MODEL_PER_PROVIDER } from '../src/providers/model-defaults.js';
 import { SessionServer } from '../../daemon/src/daemon/server.js';
 import { serverFixture, gate } from '../../daemon/test/fixtures/server.js';
 import type { SetupDependency } from '../../daemon/src/setup/dependencies.js';
@@ -54,6 +55,21 @@ it('refreshes the attached session model catalog after authentication and before
   expect(f.refreshModels).toHaveBeenCalledExactlyOnceWith(f.start.provider, expect.any(AbortSignal));
   await vi.waitFor(() => expect(client.getAttachment(f.root.sessionId)?.state.snapshot?.catalog.models)
     .toContainEqual(expect.objectContaining({ provider: model.provider, id: model.id })));
+});
+
+it.each([
+  ['saves the provider default on the first login', undefined, true, { defaultProvider: 'openai-codex', defaultModel: FELAN_DEFAULT_MODEL_PER_PROVIDER['openai-codex'] }],
+  ['keeps a default the user already has', { defaultProvider: 'anthropic', defaultModel: 'claude-opus-5' }, true, { defaultProvider: 'anthropic', defaultModel: 'claude-opus-5' }],
+  ['saves no default the account cannot use', undefined, false, {}],
+] as const)('%s', async (_name, saved, available, expected) => {
+  const f = await fixture(async () => ({ done: Promise.resolve(), answer: async () => {} }), [], 'ask', saved ?? {});
+  const models = f.root.runtime.session.modelRuntime;
+  const model = models.getModels().find(({ provider, id }) => provider === 'openai-codex' && id === FELAN_DEFAULT_MODEL_PER_PROVIDER['openai-codex'])!;
+  vi.spyOn(models, 'getAvailableSnapshot').mockReturnValue(available ? [model] : []);
+  const job = f.manager.start({ kind: 'login', provider: 'openai-codex', method: 'oauth' }, 'owner');
+  await vi.waitFor(() => expect(f.manager.read(job.id, 'owner')).toMatchObject({ state: 'completed', message: 'Authentication saved.' }));
+  const { defaultProvider, defaultModel } = JSON.parse(await readFile(f.settingsPath, 'utf8'));
+  expect({ ...(defaultProvider && { defaultProvider }), ...(defaultModel && { defaultModel }) }).toEqual(expected);
 });
 
 it('reports saved credentials and a refresh warning without exposing internal errors', async () => {

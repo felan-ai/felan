@@ -244,9 +244,8 @@ sessions. Disable it to keep the first prompt as the session-picker fallback.
 
 When no saved or resumed model is usable, Felan Code selects from its own
 curated provider defaults instead of Pi's defaults. Both `openai` and
-`openai-codex` currently use `gpt-5.6-sol`. A successful first login selects
-and saves that provider's Felan default only when the session does not already
-have an active model. In `/model`, Enter saves the highlighted model as the
+`openai-codex` currently use `gpt-6.2-sol`. A successful login saves
+that provider's Felan default when no default model is saved yet. In `/model`, Enter saves the highlighted model as the
 default for future sessions; Ctrl+S changes only the current session.
 
 `builtinExtensions.sessionCompaction` controls verified session compaction and

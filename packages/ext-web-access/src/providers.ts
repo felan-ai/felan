@@ -163,7 +163,7 @@ async function resolveOpenAIAuth(environment: ProviderEnvironment, signal?: Abor
     provider: 'openai',
     apiKey,
     headers: {},
-    model: modelOverride ?? 'gpt-5.6-terra',
+    model: modelOverride ?? 'gpt-6.1-terra',
   } : undefined;
 }
 

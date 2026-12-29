@@ -23,7 +23,7 @@ continues to use the ordinary Anthropic provider.
 In Felan:
 
 1. Start a new session or use `/reload` to load the provider.
-2. Run `/model claude-code/claude-opus-5-5`, or choose an available `claude-code`
+2. Run `/model claude-code/claude-opus-5-6`, or choose an available `claude-code`
    model in `/model`.
 3. Run `/claude-code status` to inspect the CLI path and version, provider
    registration, and plan/long-context settings. `/claude-code` alone also
