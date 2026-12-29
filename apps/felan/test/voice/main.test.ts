@@ -63,6 +63,7 @@ function engineFixture() {
     dispatch: vi.fn<(command: VoiceCommand) => void>(),
     close: vi.fn(async () => {}),
     onStatus: () => () => {},
+    onLevel: () => () => {},
   } satisfies RemoteVoiceEngine;
   return { handle, lose: () => lost.resolve() };
 }

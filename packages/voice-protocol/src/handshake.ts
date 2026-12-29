@@ -50,7 +50,7 @@ export function legacyClientHello(build?: string) {
 
 /**
  * The engine reads the client's answer to its greeting. Unknown feature names are ignored.
- * Grant protocol 1 clients all features. Send a mismatch and close for an unsupported integer major.
+ * Grant protocol 1 clients the `legacyFeatures` of the greeting's build. Send a mismatch and close for an unsupported integer major.
  * @see engineGreeting for the full exchange.
  */
 export function parseClientHello(value: unknown):

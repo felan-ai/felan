@@ -14,6 +14,7 @@ use crossbeam_queue::ArrayQueue;
 use tokio::sync::mpsc;
 
 use crate::codex_audio::buffers::Frame;
+use crate::level::PeakMeter;
 use crate::protocol::{AudioDevice, Event, MAX_DEVICE_BYTES, MAX_DEVICES};
 
 pub struct Capture {
@@ -23,6 +24,7 @@ pub struct Capture {
     pub generation: Arc<AtomicU64>,
     pub dropped: Arc<AtomicBool>,
     pub failed: Arc<AtomicBool>,
+    pub level: Arc<PeakMeter>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -84,6 +86,7 @@ pub struct Playback {
     pub render_dropped: Arc<AtomicBool>,
     pub sample_rate: u32,
     pub state: Arc<SpeakerState>,
+    pub level: Arc<PeakMeter>,
 }
 
 pub fn devices() -> Result<(Vec<AudioDevice>, Vec<AudioDevice>)> {

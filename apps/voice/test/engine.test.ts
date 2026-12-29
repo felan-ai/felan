@@ -1,7 +1,7 @@
 import { HostVoiceConnectParamsSchema, parseSchema } from '@felan-ai/session-protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
-  AudioPeer, VoiceAnnouncement, VoiceBroker, VoiceEngineHandle, VoiceProgress, VoiceSessions, VoiceSession, VoiceSettings, VoiceSettingsUpdate,
+  AudioPeer, VoiceAnnouncement, VoiceBroker, VoiceEngineHandle, VoiceLevel, VoiceProgress, VoiceSessions, VoiceSession, VoiceSettings, VoiceSettingsUpdate,
 } from '../src/contracts.js';
 import { voiceSessionRef, type VoiceSessionRef } from '../src/contracts.js';
 import { createVoiceEngine, type VoiceEngineOptions } from '../src/engine/index.js';
@@ -27,6 +27,7 @@ function feed<T>() {
 function fakePeer() {
   const events = feed<unknown>();
   const playback = feed<boolean>();
+  const levels = feed<VoiceLevel>();
   const states = feed<Parameters<Parameters<AudioPeer['onState']>[0]>[0]>();
   const peer = {
     createOffer: vi.fn<AudioPeer['createOffer']>().mockResolvedValue('offer'),
@@ -34,11 +35,11 @@ function fakePeer() {
     send: vi.fn<AudioPeer['send']>(),
     setInputMuted: vi.fn<AudioPeer['setInputMuted']>(),
     setSpeakerSuppressed: vi.fn<AudioPeer['setSpeakerSuppressed']>(),
-    onEvent: events.on, onPlayback: playback.on, onState: states.on,
+    onEvent: events.on, onPlayback: playback.on, onLevel: levels.on, onState: states.on,
     close: vi.fn<AudioPeer['close']>().mockResolvedValue(undefined),
   };
   return {
-    peer, event: events.emit, playback: playback.emit, state: states.emit,
+    peer, event: events.emit, playback: playback.emit, level: levels.emit, state: states.emit,
     sent: (): Wire[] => peer.send.mock.calls.map(([event]) => event),
   };
 }
@@ -482,6 +483,132 @@ describe('call lifecycle', () => {
     await tick();
     expect(createPeer).toHaveBeenCalledTimes(2);
     expect(h.engine.status().phase).toBe('listening');
+  });
+});
+
+describe('muted calls', () => {
+  const mute = (h: ReturnType<typeof setup>, muted = true) => h.engine.dispatch({ type: 'mute', muted });
+
+  it('mutes and unmutes a call, and starts the next call unmuted', async () => {
+    const h = setup();
+    await h.call();
+    expect(h.engine.status()).toMatchObject({ phase: 'listening', mode: 'call', micMuted: false });
+    mute(h);
+    expect(h.engine.status()).toMatchObject({ phase: 'listening', mode: 'call', micMuted: true });
+    mute(h, false);
+    expect(h.engine.status().micMuted).toBe(false);
+    mute(h);
+    h.engine.dispatch({ type: 'call.end' });
+    await h.call();
+    expect(h.engine.status()).toMatchObject({ mode: 'call', micMuted: false });
+    expect(h.peer.setInputMuted.mock.calls).toEqual([[false], [true], [false], [true], [false]]);
+  });
+
+  it('keeps the microphone closed when the call is muted while it connects', async () => {
+    const h = setup();
+    h.engine.dispatch({ type: 'call.start' });
+    mute(h);
+    await tick();
+    expect(h.engine.status()).toMatchObject({ phase: 'listening', mode: 'call', micMuted: true });
+    expect(h.peer.setInputMuted.mock.calls).toEqual([[true]]);
+  });
+
+  it('ignores mute outside a call, including push-to-talk', async () => {
+    const h = setup();
+    mute(h);
+    h.key('down');
+    await tick(300);
+    mute(h);
+    expect(h.engine.status()).toMatchObject({ mode: 'push-to-talk', micMuted: false });
+    await h.call();
+    expect(h.engine.status()).toMatchObject({ mode: 'call', micMuted: false });
+    expect(h.peer.setInputMuted.mock.calls).toEqual([[false]]);
+  });
+
+  it('holding the talk key in a muted call does not unmute, interrupt Felan, hold back updates or count as speech', async () => {
+    const h = setup();
+    await h.call();
+    mute(h);
+    h.playback(true);
+    h.key('down');
+    await tick(500);
+    expect(h.engine.status()).toMatchObject({ phase: 'speaking', mode: 'call', micMuted: true });
+    expect(h.peer.setSpeakerSuppressed).not.toHaveBeenCalled();
+    h.event(delegation());
+    expect(h.sent()).toEqual([decline('del-1')]);
+    h.playback(false);
+    h.announce(announcement('one'));
+    await tick();
+    expect(h.sent()).toHaveLength(2);
+    h.key('up');
+    expect(h.engine.status().micMuted).toBe(true);
+    expect(h.peer.setInputMuted.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it.each([['down', 'up', 'down', 'up'], ['tap', 'tap']] as const)('ends a muted call when the talk key is double-tapped with %s', async (...keys) => {
+    const h = setup();
+    await h.call();
+    mute(h);
+    for (const key of keys) { h.key(key); await tick(50); }
+    expect(h.engine.status()).toMatchObject({ phase: 'off', mode: 'idle' });
+  });
+
+  it('finishes a request spoken before the mute without interrupting Felan', async () => {
+    const h = setup();
+    await h.call();
+    h.playback(true);
+    mute(h);
+    h.event(talk('input', 'Deploy it'));
+    h.event(delegation());
+    await tick(1_500);
+    expect(h.peer.setSpeakerSuppressed).not.toHaveBeenCalled();
+    expect(h.engine.status()).toMatchObject({ phase: 'speaking', captions: [expect.objectContaining({ speaker: 'user', text: 'Deploy it', final: true })] });
+    expect(h.broker.route).toHaveBeenCalledOnce();
+  });
+
+  it('does not treat a user turn without words as speech while muted', async () => {
+    const h = setup();
+    await h.call();
+    h.playback(true);
+    mute(h);
+    h.event(turnCreated('user'));
+    h.event(turnDone('user'));
+    h.event(delegation());
+    await tick();
+    expect(h.peer.setSpeakerSuppressed).not.toHaveBeenCalled();
+    expect(h.sent()).toEqual([decline('del-1')]);
+    expect(h.broker.route).not.toHaveBeenCalled();
+  });
+});
+
+describe('sound levels', () => {
+  it('reports levels during a call and one silence when it ends', async () => {
+    const h = setup();
+    const levels = vi.fn();
+    const stopped = vi.fn();
+    h.engine.onLevel(levels);
+    h.engine.onLevel(stopped)();
+    await h.call();
+    h.level({ input: 0.5, output: 0.25 });
+    h.engine.dispatch({ type: 'call.end' });
+    h.level({ input: 1, output: 1 });
+    h.engine.dispatch({ type: 'call.end' });
+    expect(levels.mock.calls).toEqual([[{ input: 0.5, output: 0.25 }], [{ input: 0, output: 0 }]]);
+    expect(stopped).not.toHaveBeenCalled();
+  });
+
+  it('keeps reporting levels for the reply after push-to-talk is released', async () => {
+    const h = setup();
+    const levels = vi.fn();
+    h.engine.onLevel(levels);
+    h.key('down');
+    await tick(300);
+    h.key('up');
+    h.level({ input: 0, output: 0.75 });
+    expect(levels.mock.calls).toEqual([[{ input: 0, output: 0.75 }]]);
+    await tick(60_000);
+    expect(h.engine.status().phase).toBe('off');
+    expect(levels.mock.calls.slice(1)).toEqual([[{ input: 0, output: 0 }]]);
   });
 });
 

@@ -4,6 +4,7 @@ mod encoder;
 #[cfg(any(target_os = "macos", test))]
 mod key_press;
 mod keys;
+mod level;
 mod media;
 mod peer;
 mod peer_events;

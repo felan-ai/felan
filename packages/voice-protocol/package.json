@@ -1,6 +1,6 @@
 {
   "name": "@felan-ai/voice-protocol",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Browser-compatible Felan voice control contracts, negotiation and framing",
   "license": "MIT",
   "type": "module",

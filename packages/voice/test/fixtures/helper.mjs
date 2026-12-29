@@ -91,6 +91,7 @@ function runCall() {
         break;
       case 'set_speaker_suppressed':
         write({ type: 'playback', active: !command.suppressed });
+        write({ type: 'level', input: 0.25, output: command.suppressed ? 0 : 1 });
         break;
       case 'stop':
         state('closed');

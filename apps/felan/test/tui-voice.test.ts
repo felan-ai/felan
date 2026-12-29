@@ -45,6 +45,7 @@ function engineFixture(initial: Partial<VoiceStatus> = {}) {
     features: VOICE_FEATURES,
     status: () => status,
     onStatus: (listener: (status: VoiceStatus) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    onLevel: () => () => {},
     dispatch: vi.fn((command: VoiceCommand) => {
       if (command.type !== 'settings') return;
       const { model: selected, voice, language, ...rest } = command.settings;

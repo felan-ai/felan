@@ -2,7 +2,7 @@ import { VoiceHelperUnavailableError, type VoiceHelper, type VoiceHelperState } 
 import { describe, expect, it, vi } from 'vitest';
 import { createAudioPeer } from '../src/media/audio.js';
 import { createVoiceBroker } from '../src/runtime/broker.js';
-import type { VoiceBroker } from '../src/contracts.js';
+import type { VoiceBroker, VoiceLevel } from '../src/contracts.js';
 
 let requestSequence = 0;
 const newRequestId = () => `00000000-0000-7000-8000-${String(++requestSequence).padStart(12, '0')}`;
@@ -84,6 +84,7 @@ describe('audio peer', () => {
         return unbind;
       }),
       onPlayback: vi.fn((listener: (active: boolean) => void) => { listener(true); listener(false); return unbind; }),
+      onLevel: vi.fn((listener: (level: VoiceLevel) => void) => { listener({ input: 0.5, output: 0 }); return unbind; }),
     } satisfies VoiceHelper;
     const start = vi.fn(async () => helper);
     const audio = await createAudioPeer(start);
@@ -94,8 +95,8 @@ describe('audio peer', () => {
     audio.setInputMuted(false);
     audio.setSpeakerSuppressed(true);
     audio.send({ type: 'test' });
-    const event = vi.fn(); const state = vi.fn(); const playback = vi.fn();
-    audio.onEvent(event)(); audio.onState(state)(); audio.onPlayback(playback)();
+    const event = vi.fn(); const state = vi.fn(); const playback = vi.fn(); const level = vi.fn();
+    audio.onEvent(event)(); audio.onState(state)(); audio.onPlayback(playback)(); audio.onLevel(level)();
     await audio.close();
     expect(helper.createOffer).toHaveBeenCalledExactlyOnceWith({ inputMuted: true });
     expect(helper.applyAnswer).toHaveBeenCalledExactlyOnceWith('test answer');
@@ -105,7 +106,8 @@ describe('audio peer', () => {
     expect(event).toHaveBeenCalledExactlyOnceWith({ type: 'data' });
     expect(state.mock.calls.flat()).toEqual(['connecting', 'connected', 'disconnected', 'failed', 'closed']);
     expect(playback.mock.calls.flat()).toEqual([true, false]);
-    expect(unbind).toHaveBeenCalledTimes(3);
+    expect(level).toHaveBeenCalledExactlyOnceWith({ input: 0.5, output: 0 });
+    expect(unbind).toHaveBeenCalledTimes(4);
     expect(helper.close).toHaveBeenCalledOnce();
     expect(helper.stop).not.toHaveBeenCalled();
   });

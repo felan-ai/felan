@@ -1,5 +1,5 @@
 import { Value } from 'typebox/value';
-import type { VoiceChoices, VoiceCommand, VoiceSettings, VoiceStatus, VoiceUpdateDelivery } from './contracts.js';
+import type { VoiceChoices, VoiceCommand, VoiceLevel, VoiceSettings, VoiceStatus, VoiceUpdateDelivery } from './contracts.js';
 import type { VoiceFeature } from './features.js';
 import { commandFrameSchema, statusFrameSchema, VOICE_PROTOCOL_SCHEMAS } from './schemas.js';
 
@@ -43,9 +43,21 @@ export function parseStatusFrame(value: unknown, features: readonly VoiceFeature
   };
 }
 
+/** Send this only to a peer that negotiated `levels`. */
+export function levelFrame({ input, output }: VoiceLevel): { readonly type: 'level' } & VoiceLevel {
+  const frame = { type: 'level', input, output } as const;
+  if (!Value.Check(VOICE_PROTOCOL_SCHEMAS.levelFrame, frame)) throw new Error('Invalid voice control level.');
+  return frame;
+}
+
+export function parseLevelFrame(value: unknown): VoiceLevel | undefined {
+  return Value.Check(VOICE_PROTOCOL_SCHEMAS.levelFrame, value) ? { input: value.input, output: value.output } : undefined;
+}
+
 export function commandFrame(command: VoiceCommand, features: readonly VoiceFeature[]): { readonly type: 'command'; readonly command: VoiceCommand } {
   const frame = { type: 'command', command } as const;
-  if (!Value.Check(commandFrameSchema(features), frame) || !validSettingsKey(frame.command)) throw new Error('Invalid voice control command.');
+  if (!Value.Check(VOICE_PROTOCOL_SCHEMAS.commandFrame, frame) || !validSettingsKey(command)) throw new Error('Invalid voice control command.');
+  if (!Value.Check(commandFrameSchema(features), frame)) throw new Error(`The connected Felan Voice does not support this ${command.type} command.`);
   return frame;
 }
 

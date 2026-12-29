@@ -20,12 +20,12 @@ export class SpeechActivity {
     return this.playing || this.streaming;
   }
 
-  input(detected = false): void {
+  input(detected = false, interrupts = true): void {
     this.userSpeaking = true;
     this.voiceDetected ||= detected;
     this.clear(this.userTimer);
     this.userTimer = this.voiceDetected ? undefined : this.timers.setTimeout(() => this.inputDone(), TRANSCRIPT_QUIET_MS);
-    this.interrupt();
+    if (interrupts) this.interrupt();
     this.changed();
   }
 

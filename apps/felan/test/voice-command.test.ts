@@ -42,6 +42,7 @@ function engine(initial: Partial<VoiceStatus> = {}, build = VOICE_BUILD) {
     protocol: 2, version: '0.1.0', build, features: VOICE_FEATURES, lost: lost.promise,
     status: () => status, dispatch: vi.fn(), close: vi.fn(async () => {}),
     onStatus(listener: (status: VoiceStatus) => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    onLevel: () => () => {},
   } satisfies RemoteVoiceEngine;
   return { handle, listeners, lose: () => lost.resolve(), update(update: Partial<VoiceStatus>) {
     status = { ...status, ...update };

@@ -19,12 +19,12 @@ The protocol 2 exchange after the greeting is:
 
 ```json
 {"type":"hello","protocol":2,"features":["window","settings"]}
-{"type":"hello","protocol":2,"version":"0.1.0","build":"0.1.0+123","features":["window","settings","language","updates"]}
+{"type":"hello","protocol":2,"version":"0.1.0","build":"0.1.0+123","features":["window","settings","language","updates","mute","levels"]}
 ```
 
 Unknown feature names are ignored. Hello feature lists have at most 64 entries, each at most 64 UTF-16 code units. Engine hello versions and builds have at most 256 UTF-16 code units. Hello parsers reject extra fields except in the initial engine greeting and an unsupported client's hello.
 
-For a protocol 1 engine, a front end calls `legacyFeatures(build?)`. It gets `settings`, `language` and `updates`, plus `window` only when the build ends with `-window`. An engine talking to a protocol 1 front end uses all `VOICE_FEATURES`.
+For a protocol 1 engine, a front end calls `legacyFeatures(build?)`. It gets `settings`, `language` and `updates`, plus `window` only when the build ends with `-window`. An engine calls it with the build from its own greeting when a front end answers with protocol 1. Later features, such as `mute` and `levels`, need protocol 2.
 
 ## Features
 
@@ -36,10 +36,20 @@ For a protocol 1 engine, a front end calls `legacyFeatures(build?)`. It gets `se
 | `settings` | `status.settings`, `status.choices` and the `settings` command, including `key` in a settings update. |
 | `language` | `settings.language`, `choices.languages` and `language` in a settings update. These also require `settings`. |
 | `updates` | `settings.updates` and `updates` in a settings update. These also require `settings`. |
+| `mute` | The `mute` command. It mutes or unmutes the microphone of a running call, and `status.micMuted` reports the result. The engine ignores it outside a call, and every call starts unmuted. |
+| `levels` | Level frames from the engine. |
 
-`statusFrame` validates the full status, then omits fields that the connection did not negotiate. Parsers reject unknown fields and fields outside the negotiated set. `commandFrame` rejects invalid commands and commands that require an unshared feature. Settings updates must contain at least one field. A `key` must be a well-formed string of at most 32 UTF-8 bytes. Null clears `voice` to the provider default or `language` to automatic.
+`statusFrame` validates the full status, then omits fields that the connection did not negotiate. Parsers reject unknown fields and fields outside the negotiated set. `commandFrame` rejects invalid commands, and names the command in its error when it only requires an unshared feature. Settings updates must contain at least one field. A `key` must be a well-formed string of at most 32 UTF-8 bytes. Null clears `voice` to the provider default or `language` to automatic.
 
 `parseStatusFrame` fills missing `settings.updates` with `immediate` and missing `choices.languages` with `[]`. These defaults belong to the returned TypeScript value, not the wire frame. Pass that value through `statusFrame` before sending it again.
+
+With `levels`, the engine sends sound levels about 10 times per second while a voice connection is open and there is sound:
+
+```json
+{"type":"level","input":0.62,"output":0}
+```
+
+`input` is the microphone and `output` is the audio sent to the speaker. Both map the peak from -60 to 0 dBFS onto 0 to 1. A muted microphone reports 0. The engine does not repeat silence, and it sends one last level with both values at 0 when the connection ends. Levels are not part of the status because a status carries every caption. Level frames can arrive between any two statuses after the initial status.
 
 ## Public API
 
@@ -54,10 +64,11 @@ All exports are available through the package root:
 | `engineHello`, `parseEngineHello`, `mismatchFrame` | Protocol 2 engine reply and mismatch. |
 | `statusFrame`, `parseStatusFrame` | Status frame objects, validation, feature filtering and client defaults. |
 | `commandFrame`, `parseCommandFrame` | Command frame objects and negotiated validation. |
+| `levelFrame`, `parseLevelFrame` | Level frame objects and validation. Use them only when `levels` is shared. |
 | `MAX_VOICE_FRAME_BYTES`, `encodeVoiceFrame`, `VoiceFrameDecoder` | Byte limit, JSON encoding and incremental decoding. |
-| `VOICE_PROTOCOL_SCHEMAS` | TypeBox JSON Schemas for the greeting, both client hellos, engine hello, mismatch, command frame and status frame. Command and status schemas include all features. |
+| `VOICE_PROTOCOL_SCHEMAS` | TypeBox JSON Schemas for the greeting, both client hellos, engine hello, mismatch, command frame, status frame and level frame. Command and status schemas include all features. |
 | `VOICE_LANGUAGES`, `VoiceLanguage` | Supported pinned languages and their display labels. |
-| `VoiceStatus`, `VoiceCommand`, `VoiceKeyAction`, `VoiceSettings`, `VoiceSettingsUpdate`, `VoiceChoices`, `VoiceCaption`, `VoiceSessionSummary`, `VoiceSessionState`, `VoiceUpdateDelivery` | Readonly wire contracts. |
+| `VoiceStatus`, `VoiceLevel`, `VoiceCommand`, `VoiceKeyAction`, `VoiceSettings`, `VoiceSettingsUpdate`, `VoiceChoices`, `VoiceCaption`, `VoiceSessionSummary`, `VoiceSessionState`, `VoiceUpdateDelivery` | Readonly wire contracts. |
 
 Parsers return `undefined` for invalid input. Frame constructors throw for invalid input and return objects, not bytes. Call `encodeVoiceFrame` to serialize them. An unsupported client major returns `{ protocol, unsupported: true }`. A parsed mismatch returns `{ mismatch: true, supported }`.
 

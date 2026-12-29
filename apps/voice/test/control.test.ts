@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { clientHello, commandFrame, encodeVoiceFrame, engineGreeting, engineHello, parseClientHello, parseCommandFrame, parseEngineGreeting,
   parseEngineHello, parseStatusFrame, statusFrame, VOICE_FEATURES, VOICE_PROTOCOLS, type VoiceFeature } from '@felan-ai/voice-protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { VoiceCommand, VoiceEngineHandle, VoiceStatus } from '../src/contracts.js';
+import type { VoiceCommand, VoiceEngineHandle, VoiceLevel, VoiceStatus } from '../src/contracts.js';
 import { voiceEndpoint } from '../src/runtime/endpoint.js';
 import { connectVoiceApp, ensureVoiceApp, isVoiceAppListening, terminateVoiceApp, VoiceProtocolMismatchError } from '../src/client/index.js';
 import { serveVoiceControl } from '../src/runtime/server.js';
@@ -46,16 +46,19 @@ afterEach(async () => {
 function engineFixture() {
   let current = INITIAL;
   const listeners = new Set<(status: VoiceStatus) => void>();
+  const levels = new Set<(level: VoiceLevel) => void>();
   const engine: VoiceEngineHandle = {
     status: () => current,
     onStatus(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    onLevel(listener) { levels.add(listener); return () => { levels.delete(listener); }; },
     dispatch: vi.fn(),
     close: vi.fn(async () => {}),
   };
   return {
     engine,
     update(status: VoiceStatus) { current = status; for (const listener of listeners) listener(status); },
-    listeners: () => listeners.size,
+    level(level: VoiceLevel) { for (const listener of levels) listener(level); },
+    listeners: () => listeners.size + levels.size,
   };
 }
 
@@ -252,7 +255,8 @@ describe('voice control channel', () => {
     const commands: VoiceCommand[] = [
       { type: 'key', action: 'down' }, { type: 'key', action: 'up' }, { type: 'key', action: 'tap' }, { type: 'key', action: 'cancel' },
       { type: 'window', focused: true }, { type: 'window', focused: false },
-      { type: 'call.start' }, { type: 'call.end' }, { type: 'focus', session: 'one' }, { type: 'focus' },
+      { type: 'call.start' }, { type: 'mute', muted: true }, { type: 'mute', muted: false }, { type: 'call.end' },
+      { type: 'focus', session: 'one' }, { type: 'focus' },
       { type: 'settings', settings: { model: 'openai-codex/gpt-live', voice: null, language: 'bg', updates: 'immediate' } },
       { type: 'settings', settings: { language: null } }, { type: 'shutdown' },
     ];
@@ -306,6 +310,44 @@ describe('voice control channel', () => {
     expect(raw.frames[2]).toEqual({ type: 'status', status: UPDATE });
   });
 
+  it('sends levels only to connections that negotiated them, never to protocol 1 clients', async () => {
+    const f = await fixture();
+    const server = await f.serve();
+    const client = await f.connect();
+    const levels = vi.fn();
+    const stopped = vi.fn();
+    client.onLevel(levels);
+    client.onLevel(stopped)();
+    const legacy = await openRawClient(f.endpoint.path);
+    legacy.write(HELLO);
+    const older = await openRawClient(f.endpoint.path);
+    older.write(encodeVoiceFrame(clientHello(['window', 'settings', 'language', 'updates', 'mute'])));
+    await waitFor(() => expect(server.clients()).toBe(3));
+    f.level({ input: 0.5, output: 0 });
+    f.level({ input: 0, output: 0 });
+    f.update(UPDATE);
+    await waitFor(() => {
+      expect(client.status()).toEqual(UPDATE);
+      for (const raw of [legacy, older]) expect(raw.frames.at(-1)).toEqual({ type: 'status', status: UPDATE });
+    });
+    expect(levels.mock.calls).toEqual([[{ input: 0.5, output: 0 }], [{ input: 0, output: 0 }]]);
+    expect(stopped).not.toHaveBeenCalled();
+    expect(legacy.frames.map(frame => (frame as { type: string }).type)).toEqual(['hello', 'status', 'status']);
+    expect(older.frames.map(frame => (frame as { type: string }).type)).toEqual(['hello', 'hello', 'status', 'status']);
+  });
+
+  it('still disconnects a protocol 1 client that sends a command from a later feature', async () => {
+    const f = await fixture();
+    const server = await f.serve();
+    const raw = await openRawClient(f.endpoint.path);
+    raw.write(HELLO);
+    await waitFor(() => expect(server.clients()).toBe(1));
+    const closed = once(raw, 'close');
+    raw.write(encodeVoiceFrame({ type: 'command', command: { type: 'mute', muted: true } }));
+    await closed;
+    expect(f.engine.dispatch).not.toHaveBeenCalled();
+  });
+
   it('flushes a mismatch frame and closes for a protocol 3 client', async () => {
     const f = await fixture();
     const server = await f.serve();
@@ -334,7 +376,7 @@ describe('voice control channel', () => {
 
   it.each([
     { type: 'window', focused: true }, { type: 'settings', settings: { voice: 'alloy' } },
-    { type: 'settings', settings: { language: 'bg' } }, { type: 'settings', settings: { updates: 'immediate' } },
+    { type: 'settings', settings: { language: 'bg' } }, { type: 'settings', settings: { updates: 'immediate' } }, { type: 'mute', muted: true },
   ])('disconnects a client that sends the unshared command $type with $settings', async command => {
     const f = await fixture();
     const server = await f.serve();
@@ -380,7 +422,8 @@ describe('voice control channel', () => {
     client.dispatch({ type: 'window', focused: true });
     client.dispatch({ type: 'key', action: 'cancel' });
     await waitFor(() => expect(commands).toEqual([{ type: 'key', action: 'cancel' }]));
-    expect(() => client.dispatch({ type: 'settings', settings: { language: 'bg' } })).toThrow('Invalid voice control command.');
+    expect(() => client.dispatch({ type: 'settings', settings: { language: 'bg' } })).toThrow('The connected Felan Voice does not support this settings command.');
+    expect(() => client.dispatch({ type: 'mute', muted: true })).toThrow('The connected Felan Voice does not support this mute command.');
   });
 
   it('reports an engine protocol mismatch without reconnecting through the legacy path', async () => {
@@ -413,8 +456,9 @@ describe('voice control channel', () => {
     const window = build?.endsWith('-window') === true;
     expect(legacy.hellos).toEqual([2, 1]);
     expect(client).toMatchObject({ protocol: 1, version: undefined, build,
-      features: VOICE_FEATURES.filter(feature => feature !== 'window' || window) });
+      features: [...(window ? ['window'] : []), 'settings', 'language', 'updates'] });
     expect(client.status()).toEqual(CONFIGURED);
+    expect(() => client.dispatch({ type: 'mute', muted: true })).toThrow('The connected Felan Voice does not support this mute command.');
     const commands: VoiceCommand[] = [{ type: 'window', focused: true }, { type: 'key', action: 'cancel' }, { type: 'focus', session: 'legacy-call' }];
     for (const command of commands) client.dispatch(command);
     await waitFor(() => expect(legacy.commands).toEqual(window ? commands : commands.slice(2)));
@@ -587,6 +631,9 @@ describe('voice control channel', () => {
     await waitFor(() => expect(kept.status()).toEqual(UPDATE));
     const statuses = vi.fn();
     kept.onStatus(statuses);
+    const levels = vi.fn();
+    kept.onLevel(levels);
+    own.onLevel(levels);
     const ownLost = vi.fn();
     void own.lost.then(ownLost);
     await own.close();
@@ -596,6 +643,7 @@ describe('voice control channel', () => {
     await waitFor(() => expect(lost).toHaveBeenCalledOnce());
     const stopped = { ...UPDATE, phase: 'off', mode: 'idle', micMuted: true, error: 'The voice engine stopped.' };
     expect(statuses).toHaveBeenLastCalledWith(stopped);
+    expect(levels).toHaveBeenCalledExactlyOnceWith({ input: 0, output: 0 });
     expect(kept.status()).toEqual(stopped);
     expect(ownLost).not.toHaveBeenCalled();
   });

@@ -104,6 +104,10 @@ pub enum Event {
     Playback {
         active: bool,
     },
+    Level {
+        input: f32,
+        output: f32,
+    },
     Error {
         message: String,
     },

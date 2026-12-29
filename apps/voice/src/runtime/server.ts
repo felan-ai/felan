@@ -1,9 +1,9 @@
 import { unlinkSync } from 'node:fs';
 import { createConnection, createServer, type Socket } from 'node:net';
-import { encodeVoiceFrame, engineGreeting, engineHello, mismatchFrame, parseClientHello, parseCommandFrame, sharedFeatures, statusFrame,
-  VOICE_FEATURES, VOICE_PROTOCOLS, type VoiceFeature } from '@felan-ai/voice-protocol';
+import { encodeVoiceFrame, engineGreeting, engineHello, legacyFeatures, levelFrame, mismatchFrame, parseClientHello, parseCommandFrame,
+  sharedFeatures, statusFrame, VOICE_FEATURES, VOICE_PROTOCOLS, type VoiceFeature } from '@felan-ai/voice-protocol';
 import { VOICE_APP_VERSION } from '../version.js';
-import type { VoiceCommand, VoiceEngineHandle, VoiceStatus } from '../contracts.js';
+import type { VoiceCommand, VoiceEngineHandle, VoiceLevel, VoiceStatus } from '../contracts.js';
 import { checkVoiceDirectory, hasErrorCode, isMissingListener, voiceEndpoint, voiceSocketStat } from './endpoint.js';
 import { claimUnixListener, VoiceAlreadyRunningError } from './ownership.js';
 import { HANDSHAKE_TIMEOUT_MS, receiveVoiceFrames, sendVoiceFrame, VOICE_BUILD } from './protocol.js';
@@ -42,7 +42,8 @@ export interface VoiceControlServer {
 
 export async function serveVoiceControl(engine: VoiceEngineHandle, options: { agentDir: string; build?: string; ready?: Promise<void> }): Promise<VoiceControlServer> {
   const build = options.build ?? VOICE_BUILD;
-  const greeting = encodeVoiceFrame(engineGreeting(build));
+  const greeting = engineGreeting(build);
+  const greetingFrame = encodeVoiceFrame(greeting);
   const hello = encodeVoiceFrame(engineHello({ version: VOICE_APP_VERSION, build, features: VOICE_FEATURES }));
   const { path, directory } = voiceEndpoint(options.agentDir);
   if (directory) checkVoiceDirectory(directory, true);
@@ -51,7 +52,7 @@ export async function serveVoiceControl(engine: VoiceEngineHandle, options: { ag
   const ready = new Map<Socket, readonly VoiceFeature[]>();
   const focusedSockets = new Set<Socket>();
   const listeners = new Set<(count: number) => void>();
-  let unsubscribe: (() => void) | undefined;
+  let unsubscribe: readonly (() => void)[] = [];
   let closing: Promise<void> | undefined;
   const server = createServer(accept);
 
@@ -90,7 +91,7 @@ export async function serveVoiceControl(engine: VoiceEngineHandle, options: { ag
       if (command.type === 'key' && command.action !== 'tap') keyDown = command.action === 'down';
       engine.dispatch(command);
     }
-    sendVoiceFrame(socket, greeting);
+    sendVoiceFrame(socket, greetingFrame);
     receiveVoiceFrames(socket, frame => {
       if (mismatched) return;
       let features = ready.get(socket);
@@ -110,7 +111,7 @@ export async function serveVoiceControl(engine: VoiceEngineHandle, options: { ag
           socket.end(() => socket.destroy());
           return;
         }
-        features = client.protocol === 1 ? VOICE_FEATURES : sharedFeatures(VOICE_FEATURES, client.features);
+        features = client.protocol === 1 ? legacyFeatures(greeting.build) : sharedFeatures(VOICE_FEATURES, client.features);
         if (client.protocol === 2) sendVoiceFrame(socket, hello);
         const shared = features;
         const complete = () => {
@@ -147,6 +148,11 @@ export async function serveVoiceControl(engine: VoiceEngineHandle, options: { ag
     } catch { for (const socket of ready.keys()) socket.destroy(); }
   }
 
+  function broadcastLevel(level: VoiceLevel): void {
+    const frame = encodeVoiceFrame(levelFrame(level));
+    for (const [socket, features] of ready) if (features.includes('levels')) sendVoiceFrame(socket, frame);
+  }
+
   function close(): Promise<void> {
     return closing ??= new Promise<void>((resolve, reject) => {
       for (const socket of sockets) socket.destroy();
@@ -154,7 +160,7 @@ export async function serveVoiceControl(engine: VoiceEngineHandle, options: { ag
       else resolve();
     }).finally(() => {
       listeners.clear();
-      try { unsubscribe?.(); } finally { release?.(); }
+      try { for (const dispose of unsubscribe) dispose(); } finally { release?.(); }
     });
   }
 
@@ -165,7 +171,7 @@ export async function serveVoiceControl(engine: VoiceEngineHandle, options: { ag
       server.listen({ path, exclusive: true }, () => { server.off('error', reject); resolve(); });
     });
     server.on('error', () => { void close().catch(() => {}); });
-    unsubscribe = engine.onStatus(broadcast);
+    unsubscribe = [engine.onStatus(broadcast), engine.onLevel(broadcastLevel)];
   } catch (error) {
     await close();
     if (hasErrorCode(error, 'EADDRINUSE') || (!directory && hasErrorCode(error, 'EACCES') && await hasListener(path))) {

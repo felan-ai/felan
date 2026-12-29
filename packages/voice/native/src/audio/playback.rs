@@ -12,6 +12,7 @@ use tokio::sync::mpsc;
 
 use super::{Playback, PlaybackSample, SpeakerControl, SpeakerState, clear, validate_config};
 use crate::codex_audio::buffers::{BLOCK, Frame, FramePacker};
+use crate::level::PeakMeter;
 use crate::protocol::{Event, State};
 
 const RENDER_QUEUE_FRAMES: usize = 192;
@@ -26,6 +27,7 @@ struct OutputShared {
     rendered: Arc<ArrayQueue<Frame>>,
     render_dropped: Arc<AtomicBool>,
     state: Arc<SpeakerState>,
+    level: Arc<PeakMeter>,
     events: mpsc::Sender<Event>,
 }
 
@@ -64,6 +66,7 @@ fn playback_device(device: Device, events: mpsc::Sender<Event>) -> Result<Playba
         render_dropped: Arc::new(AtomicBool::new(false)),
         sample_rate,
         state: Arc::new(SpeakerState::new()),
+        level: Arc::new(PeakMeter::default()),
     };
     playback.restart()?;
     Ok(playback)
@@ -93,6 +96,7 @@ impl Playback {
                 rendered: Arc::clone(&self.rendered),
                 render_dropped: Arc::clone(&self.render_dropped),
                 state: Arc::clone(&self.state),
+                level: Arc::clone(&self.level),
                 events: self.events.clone(),
             },
         )?;
@@ -133,6 +137,7 @@ where
         rendered,
         render_dropped,
         state,
+        level,
         events,
     } = shared;
     let start_samples = config.sample_rate as usize * PLAYBACK_START_MS / 1_000;
@@ -202,6 +207,7 @@ where
                     *reference_sample = f32::from_sample(actual);
                     active |= reference_sample.abs() >= ACTIVITY_THRESHOLD;
                 }
+                level.record(&rendered_frame.samples[..rendered_frame.len]);
                 if !reference.push(rendered_frame, rate, &rendered) {
                     reference.reset();
                     render_dropped.store(true, Ordering::Release);

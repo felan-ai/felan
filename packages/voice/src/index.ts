@@ -1,12 +1,12 @@
 import { READY_TIMEOUT_MS, spawnVoiceHelper, subscribe, type VoiceHelperProcess } from './helper-process.js';
 import {
   MAX_DEVICE_ID_BYTES, MAX_MESSAGE_BYTES, PROTOCOL_VERSION, parseHelperEvent, withinBytes,
-  type Command, type HelperEvent, type VoiceHelperDevices, type VoiceHelperState,
+  type Command, type HelperEvent, type VoiceHelperDevices, type VoiceHelperLevel, type VoiceHelperState,
 } from './protocol.js';
 
 export { resolveVoiceHelperBinary, VoiceHelperUnavailableError } from './helper-process.js';
 export { startVoiceKeyMonitor, type VoiceKeyMonitor } from './key-monitor.js';
-export type { VoiceHelperDevice, VoiceHelperState, VoiceKeyAction, VoiceKeyMonitorStatus } from './protocol.js';
+export type { VoiceHelperDevice, VoiceHelperLevel, VoiceHelperState, VoiceKeyAction, VoiceKeyMonitorStatus } from './protocol.js';
 
 const COMMAND_TIMEOUT_MS = 5_000;
 const OFFER_TIMEOUT_MS = 15_000;
@@ -22,6 +22,8 @@ export interface VoiceHelper {
   onEvent(listener: (event: unknown) => void): () => void;
   onState(listener: (state: VoiceHelperState) => void): () => void;
   onPlayback(listener: (active: boolean) => void): () => void;
+  /** About 10 levels per second during a call. Silence is reported once, not repeated. */
+  onLevel(listener: (level: VoiceHelperLevel) => void): () => void;
   stop(): Promise<void>;
   close(): Promise<void>;
 }
@@ -67,6 +69,7 @@ class NativeVoiceHelper implements VoiceHelper {
   private readonly eventListeners = new Set<(event: unknown) => void>();
   private readonly stateListeners = new Set<(state: VoiceHelperState) => void>();
   private readonly playbackListeners = new Set<(active: boolean) => void>();
+  private readonly levelListeners = new Set<(level: VoiceHelperLevel) => void>();
   private readonly process: VoiceHelperProcess;
   private ready = false;
   private state: VoiceHelperState | undefined;
@@ -140,6 +143,10 @@ class NativeVoiceHelper implements VoiceHelper {
     return subscribe(this.playbackListeners, listener);
   }
 
+  onLevel(listener: (level: VoiceHelperLevel) => void): () => void {
+    return subscribe(this.levelListeners, listener);
+  }
+
   async stop(): Promise<void> {
     if (!this.failure) await this.request(this.replies.stopped, COMMAND_TIMEOUT_MS, { type: 'stop' });
   }
@@ -203,6 +210,7 @@ class NativeVoiceHelper implements VoiceHelper {
         break;
       case 'data': for (const listener of this.eventListeners) listener(event.message); break;
       case 'playback': for (const listener of this.playbackListeners) listener(event.active); break;
+      case 'level': for (const listener of this.levelListeners) listener({ input: event.input, output: event.output }); break;
       case 'error': this.rejectPending(new Error(event.message)); break;
       case 'stopped': this.replies.stopped.pending?.resolve(undefined); break;
     }
@@ -231,6 +239,7 @@ class NativeVoiceHelper implements VoiceHelper {
     this.eventListeners.clear();
     this.stateListeners.clear();
     this.playbackListeners.clear();
+    this.levelListeners.clear();
     return this.closing;
   }
 }

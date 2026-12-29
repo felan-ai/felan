@@ -9,10 +9,10 @@ import { UPDATE } from './fixtures.js';
 const root = resolve(import.meta.dirname, '..');
 
 describe('public package boundary', () => {
-  it('ships ESM, JSON Schema and one exact dependency at 0.1.0', () => {
+  it('ships ESM, JSON Schema and one exact dependency at 0.1.1', () => {
     const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
     expect(manifest.name).toBe('@felan-ai/voice-protocol');
-    expect(manifest.version).toBe('0.1.0');
+    expect(manifest.version).toBe('0.1.1');
     expect(manifest.type).toBe('module');
     expect(manifest.dependencies).toEqual({ typebox: '1.3.27' });
     expect(manifest.exports).toEqual({
@@ -33,7 +33,7 @@ describe('public package boundary', () => {
     const path = createRequire(import.meta.url).resolve('@felan-ai/voice-protocol/schema.json');
     expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(protocol.VOICE_PROTOCOL_SCHEMAS);
     expect(Object.keys(protocol.VOICE_PROTOCOL_SCHEMAS)).toEqual([
-      'greeting', 'legacyClientHello', 'clientHello', 'engineHello', 'mismatch', 'commandFrame', 'statusFrame',
+      'greeting', 'legacyClientHello', 'clientHello', 'engineHello', 'mismatch', 'commandFrame', 'statusFrame', 'levelFrame',
     ]);
   });
 
@@ -54,6 +54,7 @@ describe('public package boundary', () => {
       mismatch: protocol.mismatchFrame(protocol.VOICE_PROTOCOLS),
       commandFrame: protocol.commandFrame({ type: 'settings', settings: { key: 'f8', language: 'bg', updates: 'immediate' } }, protocol.VOICE_FEATURES),
       statusFrame: protocol.statusFrame(UPDATE, protocol.VOICE_FEATURES),
+      levelFrame: protocol.levelFrame({ input: 0.5, output: 0 }),
     };
     for (const key of Object.keys(samples) as (keyof typeof samples)[]) expect(Value.Check(protocol.VOICE_PROTOCOL_SCHEMAS[key], samples[key])).toBe(true);
   });

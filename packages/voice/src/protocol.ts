@@ -28,6 +28,12 @@ export interface VoiceHelperDevices {
   outputs: VoiceHelperDevice[];
 }
 
+/** Peak levels from 0 (silent, or -60 dBFS and below) to 1 (full scale). */
+export interface VoiceHelperLevel {
+  readonly input: number;
+  readonly output: number;
+}
+
 export type Command =
   | { type: 'list_devices' | 'stop' | 'shutdown' }
   | { type: 'start'; microphone?: string; speaker?: string; input_muted?: boolean }
@@ -43,6 +49,7 @@ export type HelperEvent =
   | { type: 'state'; state: VoiceHelperState }
   | { type: 'data'; message: unknown }
   | { type: 'playback'; active: boolean }
+  | ({ type: 'level' } & VoiceHelperLevel)
   | { type: 'error'; message: string }
   | { type: 'stopped' };
 
@@ -52,6 +59,10 @@ export function withinBytes(value: unknown, limit: number): value is string {
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function levelValue(value: unknown): value is number {
+  return typeof value === 'number' && value >= 0 && value <= 1;
 }
 
 function devices(value: unknown): VoiceHelperDevice[] {
@@ -94,6 +105,11 @@ export function parseHelperEvent(line: string): HelperEvent {
       break;
     case 'playback':
       if (fields === 2 && typeof event.active === 'boolean') return { type: 'playback', active: event.active };
+      break;
+    case 'level':
+      if (fields === 3 && levelValue(event.input) && levelValue(event.output)) {
+        return { type: 'level', input: event.input, output: event.output };
+      }
       break;
     case 'error':
       if (fields === 2 && typeof event.message === 'string') return { type: 'error', message: event.message };

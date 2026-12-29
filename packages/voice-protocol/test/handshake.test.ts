@@ -64,7 +64,7 @@ describe('voice handshake', () => {
     expect(sharedFeatures(features, ['updates', 'language', 'window', 'future'])).toEqual(['window', 'updates']);
     expect(legacyFeatures()).toEqual(['settings', 'language', 'updates']);
     expect(legacyFeatures('x')).toEqual(legacyFeatures());
-    expect(legacyFeatures('x-window')).toEqual(VOICE_FEATURES);
+    expect(legacyFeatures('x-window')).toEqual(['window', 'settings', 'language', 'updates']);
     expect(legacyFeatures('x-window-extra')).toEqual(legacyFeatures());
   });
 

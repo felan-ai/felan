@@ -1,14 +1,14 @@
 import type { JsonValue } from '@felan-ai/session-protocol';
-import type { VoiceCommand, VoiceSessionSummary, VoiceStatus } from '@felan-ai/voice-protocol';
+import type { VoiceCommand, VoiceLevel, VoiceSessionSummary, VoiceStatus } from '@felan-ai/voice-protocol';
 export type {
-  VoiceCaption, VoiceChoices, VoiceCommand, VoiceKeyAction, VoiceLanguage, VoiceSessionState, VoiceSessionSummary,
+  VoiceCaption, VoiceChoices, VoiceCommand, VoiceKeyAction, VoiceLanguage, VoiceLevel, VoiceSessionState, VoiceSessionSummary,
   VoiceSettings, VoiceSettingsUpdate, VoiceStatus, VoiceUpdateDelivery,
 } from '@felan-ai/voice-protocol';
 
 /**
  * Shared contracts between the Felan Voice modules: session tools (`sessions/`), the call engine
  * (`engine/`), the control channel (`runtime/`), the terminal client and the TUI.
- * Audio never crosses any of these boundaries; only call state, captions and session data do.
+ * Audio never crosses any of these boundaries; only call state, sound levels, captions and session data do.
  */
 
 /** A function tool offered to the session router. */
@@ -159,6 +159,7 @@ export interface AudioPeer {
   onState(listener: (state: AudioPeerState) => void): () => void;
   /** True while the speaker is playing provider audio. */
   onPlayback(listener: (active: boolean) => void): () => void;
+  onLevel(listener: (level: VoiceLevel) => void): () => void;
   close(): Promise<void>;
 }
 
@@ -172,6 +173,8 @@ export function voiceKeyLabel(key: string): string {
 export interface VoiceEngineHandle {
   status(): VoiceStatus;
   onStatus(listener: (status: VoiceStatus) => void): () => void;
+  /** Sound levels while a voice connection is open, then silence once when it ends. */
+  onLevel(listener: (level: VoiceLevel) => void): () => void;
   dispatch(command: VoiceCommand): void;
   close(): Promise<void>;
 }

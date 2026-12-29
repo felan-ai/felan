@@ -2,7 +2,7 @@ import type { VoiceModel } from '@felan-ai/session-protocol';
 import {
   PENDING_UPDATES_NOTICE, sameVoiceSession, voiceKeyLabel, voiceSessionKey, voiceSessionRef,
   type AudioPeer, type VoiceAnnouncement, type VoiceBroker, type VoiceChoices, type VoiceCommand,
-  type VoiceEngineHandle, type VoiceCaption, type VoiceKeyAction, type VoiceProgress, type VoiceSessions, type VoiceSettings,
+  type VoiceEngineHandle, type VoiceCaption, type VoiceKeyAction, type VoiceLevel, type VoiceProgress, type VoiceSessions, type VoiceSettings,
   type VoiceSessionRef, type VoiceSettingsUpdate, type VoiceStatus,
 } from '../contracts.js';
 import type { VoiceKeyMonitor, VoiceKeyMonitorStatus } from '@felan-ai/voice';
@@ -48,6 +48,7 @@ const MAX_VOICE_WORK = 64;
 const CONTEXT_CHUNK_BYTES = 500;
 const NEXT_CALL_NOTICE = 'Voice settings saved for the next call.';
 const CHOICES_REFRESH_MS = 5_000;
+const SILENCE: VoiceLevel = { input: 0, output: 0 };
 type Timer = ReturnType<typeof setTimeout>;
 type Event = NonNullable<ReturnType<typeof providerEvent>>;
 type Speaker = 'user' | 'felan';
@@ -75,6 +76,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
   const conversation = new Conversation();
   const memory: Exchange[] = [];
   const listeners = new Set<(status: VoiceStatus) => void>();
+  const levelListeners = new Set<(level: VoiceLevel) => void>();
   const pendingAnnouncements = new Map<string, { announcement: VoiceAnnouncement; queuedAtTurn: number }>();
   const pendingProgress = new Map<string, { progress: VoiceProgress; queuedAtTurn: number }>();
   const recentProgress = new Set<string>();
@@ -96,6 +98,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
   let shutdown: Promise<void> | undefined;
   let disposed = false;
   let inCall = false;
+  let callMuted = false;
   let gesture = initialGesture;
   let showKeyHint = false;
   let error: string | undefined;
@@ -132,6 +135,10 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
       if (!disposed) listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
+    onLevel(listener) {
+      if (!disposed) levelListeners.add(listener);
+      return () => { levelListeners.delete(listener); };
+    },
     dispatch,
     close,
   };
@@ -162,11 +169,16 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     }, 0);
   }
 
+  function publishLevel(level: VoiceLevel): void {
+    for (const listener of levelListeners) listener(level);
+  }
+
   function dispatch(command: VoiceCommand): void {
     if (disposed) return;
     switch (command.type) {
       case 'call.start': startCall(); break;
       case 'call.end': end(); break;
+      case 'mute': mute(command.muted); break;
       case 'key': nativeGesture = false; key(command.action); break;
       case 'window':
         if (windowFocused === command.focused) break;
@@ -302,10 +314,10 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
       if (inCall) end(); else startCall();
       return;
     }
-    if (next.interrupt) active?.speech.interrupt();
+    if (next.interrupt && !callMuted) active?.speech.interrupt();
     if (!active && holding(gesture)) begin();
     // Holding the key is direct evidence the user is talking, even before a transcript event arrives.
-    if (active && holding(gesture)) active.userSpoke = true;
+    if (active && talking()) active.userSpoke = true;
     if (active) syncMic(active);
     updateWarmTimer();
     if (gesture.pending?.kind === 'press') {
@@ -315,6 +327,18 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
         changed();
       }, Math.max(0, gesture.pending.until - time));
     }
+    changed();
+  }
+
+  /** In a muted call the key only ends the call. Holding it neither opens the microphone nor interrupts Felan. */
+  function talking(): boolean {
+    return holding(gesture) && !callMuted;
+  }
+
+  function mute(muted: boolean): void {
+    if (!inCall) return;
+    callMuted = muted;
+    if (active) syncMic(active);
     changed();
   }
 
@@ -386,6 +410,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
         if (playing) clearReplyWait(attempt);
         attempt.speech.playback(playing);
       }));
+      subscribe(peer.onLevel(level => { if (active === attempt) publishLevel(level); }));
       if (active !== attempt) return;
       // A release during offer/answer must never let a microphone open on a late connection.
       const offer = await peer.createOffer({ inputMuted: true });
@@ -459,7 +484,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
 
   function syncMic(attempt: Attempt): void {
     if (!attempt.ready || active !== attempt) return;
-    const muted = !inCall && !holding(gesture);
+    const muted = inCall ? callMuted : !holding(gesture);
     if (muted === attempt.micMuted) return;
     try {
       attempt.peer?.setInputMuted(muted);
@@ -552,7 +577,8 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
         if (!event.text) return;
         if (event.speaker === 'user') {
           attempt.userSpoke = true;
-          attempt.speech.input();
+          // Words that arrive while muted were spoken before the mute. They are a request, but not an interruption.
+          attempt.speech.input(false, !callMuted);
         }
         if (active !== attempt) return;
         const before = captions.entries;
@@ -581,7 +607,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
         captions.turnDone(event.speaker, event.text);
         const finished = recordTurns(event.speaker, before, event.text ? { text: event.text, folded: captions.cursor === cursor } : undefined);
         if (event.speaker === 'user') {
-          attempt.userSpoke = true;
+          if (event.text || !callMuted) attempt.userSpoke = true;
           if (finished || !attempt.inferredUserTurnEnd) finishUserTurn(attempt);
           attempt.inferredUserTurnEnd = false;
           attempt.speech.inputDone();
@@ -593,6 +619,8 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
       }
       case 'speech.started':
         if (event.speaker === 'user') {
+          // The provider hears only silence from a muted call.
+          if (callMuted) break;
           attempt.userSpoke = true;
           if (finishCaption('user')) finishUserTurn(attempt);
           attempt.inferredUserTurnEnd = false;
@@ -670,7 +698,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
   }
 
   function canFlush(attempt: Attempt | undefined): attempt is Attempt {
-    return !!attempt?.ready && !holding(gesture) && !attempt.speech.userSpeaking && !attempt.speech.speaking
+    return !!attempt?.ready && !talking() && !attempt.speech.userSpeaking && !attempt.speech.speaking
       && !attempt.delegations?.pending && attempt.replyTimer === undefined;
   }
 
@@ -682,7 +710,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     const attempt = active;
     active = undefined;
     pendingProgress.clear();
-    inCall = false;
+    inCall = callMuted = false;
     gesture = resetGesture(gesture);
     clear(hintTimer);
     clear(warmTimer);
@@ -707,6 +735,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
       if (attempt.micMuted === false) {
         try { attempt.peer?.setInputMuted(true); } catch { log?.('Could not mute the closing voice audio peer'); }
       }
+      publishLevel(SILENCE);
     }
     changed();
   }
@@ -720,6 +749,7 @@ export function createVoiceEngine(options: VoiceEngineOptions): VoiceEngineHandl
     clear(statusTimer);
     configureMonitor(false);
     end();
+    levelListeners.clear();
     const stopped = status();
     const subscribed = [...listeners];
     listeners.clear();

@@ -18,6 +18,8 @@ const engineHello = Type.Object({
   ...hello, protocol: Type.Literal(2), version: helloText(256), build, features: featureNames,
 }, strict);
 const mismatch = Type.Object({ type: Type.Literal('mismatch'), supported: Type.Array(Type.Integer()) }, strict);
+const level = Type.Number({ minimum: 0, maximum: 1 });
+const levelFrame = Type.Object({ type: Type.Literal('level'), input: level, output: level }, strict);
 
 function buildCommandFrameSchema(features: readonly VoiceFeature[]) {
   const command = Type.Union([
@@ -26,6 +28,7 @@ function buildCommandFrameSchema(features: readonly VoiceFeature[]) {
     Type.Object({ type: Type.Literal('call.end') }, strict),
     Type.Object({ type: Type.Literal('focus'), session: Type.Optional(Type.String()) }, strict),
     ...(features.includes('window') ? [Type.Object({ type: Type.Literal('window'), focused: Type.Boolean() }, strict)] : []),
+    ...(features.includes('mute') ? [Type.Object({ type: Type.Literal('mute'), muted: Type.Boolean() }, strict)] : []),
     ...(features.includes('settings') ? [Type.Object({
       type: Type.Literal('settings'),
       settings: Type.Object({
@@ -69,7 +72,7 @@ function buildStatusFrameSchema(features: readonly VoiceFeature[]) {
   return Type.Object({ type: Type.Literal('status'), status }, strict);
 }
 
-// The engine encodes a status for every caption update. Build each feature set's schema once; there are at most 16 sets.
+// The engine encodes a status for every caption update. Build each feature set's schema once; there are at most 64 sets.
 function byFeatureSet<S>(build: (features: readonly VoiceFeature[]) => S): (features: readonly VoiceFeature[]) => S {
   const cache = new Map<string, S>();
   return features => {
@@ -86,5 +89,5 @@ export const statusFrameSchema = byFeatureSet(buildStatusFrameSchema);
 
 export const VOICE_PROTOCOL_SCHEMAS = {
   greeting, legacyClientHello, clientHello, engineHello, mismatch,
-  commandFrame: commandFrameSchema(VOICE_FEATURES), statusFrame: statusFrameSchema(VOICE_FEATURES),
+  commandFrame: commandFrameSchema(VOICE_FEATURES), statusFrame: statusFrameSchema(VOICE_FEATURES), levelFrame,
 };

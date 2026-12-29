@@ -20,6 +20,7 @@ export async function createAudioPeer(start: () => Promise<VoiceHelper> = startV
     onEvent: listener => helper.onEvent(listener),
     onState: listener => helper.onState(listener),
     onPlayback: listener => helper.onPlayback(listener),
+    onLevel: listener => helper.onLevel(listener),
     close: () => helper.close(),
   };
 }

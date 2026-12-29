@@ -11,8 +11,17 @@ use crossbeam_queue::ArrayQueue;
 
 use super::{Capture, validate_config};
 use crate::codex_audio::buffers::{BLOCK, CaptureBoundary, Frame, FramePacker};
+use crate::level::PeakMeter;
 
 const CAPTURE_QUEUE_FRAMES: usize = 192;
+
+struct InputShared {
+    queue: Arc<ArrayQueue<Frame>>,
+    generation: Arc<AtomicU64>,
+    dropped: Arc<AtomicBool>,
+    failed: Arc<AtomicBool>,
+    level: Arc<PeakMeter>,
+}
 
 pub fn capture(device_id: Option<&str>, muted: bool) -> Result<Capture> {
     let host = cpal::default_host();
@@ -43,13 +52,17 @@ fn capture_device(device: Device, muted: bool) -> Result<Capture> {
     let generation = Arc::new(AtomicU64::new(u64::from(muted)));
     let dropped = Arc::new(AtomicBool::new(false));
     let failed = Arc::new(AtomicBool::new(false));
+    let level = Arc::new(PeakMeter::default());
     let stream = build_input_stream(
         &device,
         &supported,
-        Arc::clone(&frames),
-        Arc::clone(&generation),
-        Arc::clone(&dropped),
-        Arc::clone(&failed),
+        InputShared {
+            queue: Arc::clone(&frames),
+            generation: Arc::clone(&generation),
+            dropped: Arc::clone(&dropped),
+            failed: Arc::clone(&failed),
+            level: Arc::clone(&level),
+        },
     )?;
     stream.play().context("failed to start microphone")?;
     Ok(Capture {
@@ -59,29 +72,21 @@ fn capture_device(device: Device, muted: bool) -> Result<Capture> {
         generation,
         dropped,
         failed,
+        level,
     })
 }
 
 fn build_input_stream(
     device: &Device,
     supported: &SupportedStreamConfig,
-    queue: Arc<ArrayQueue<Frame>>,
-    generation: Arc<AtomicU64>,
-    dropped: Arc<AtomicBool>,
-    failed: Arc<AtomicBool>,
+    shared: InputShared,
 ) -> Result<Stream> {
     let channels = supported.channels() as usize;
     let config = (*supported).into();
     let stream = match supported.sample_format() {
-        SampleFormat::F32 => input_stream::<f32>(
-            device, &config, channels, queue, generation, dropped, failed,
-        ),
-        SampleFormat::I16 => input_stream::<i16>(
-            device, &config, channels, queue, generation, dropped, failed,
-        ),
-        SampleFormat::U16 => input_stream::<u16>(
-            device, &config, channels, queue, generation, dropped, failed,
-        ),
+        SampleFormat::F32 => input_stream::<f32>(device, &config, channels, shared),
+        SampleFormat::I16 => input_stream::<i16>(device, &config, channels, shared),
+        SampleFormat::U16 => input_stream::<u16>(device, &config, channels, shared),
         format => anyhow::bail!("unsupported microphone sample format {format}"),
     }?;
     Ok(stream)
@@ -91,15 +96,19 @@ fn input_stream<T>(
     device: &Device,
     config: &cpal::StreamConfig,
     channels: usize,
-    queue: Arc<ArrayQueue<Frame>>,
-    generation: Arc<AtomicU64>,
-    dropped: Arc<AtomicBool>,
-    failed: Arc<AtomicBool>,
+    shared: InputShared,
 ) -> Result<Stream, cpal::Error>
 where
     T: SizedSample,
     f32: FromSample<T>,
 {
+    let InputShared {
+        queue,
+        generation,
+        dropped,
+        failed,
+        level,
+    } = shared;
     let rate = f64::from(config.sample_rate);
     let failure = Arc::clone(&failed);
     let mut origin = None;
@@ -154,6 +163,7 @@ where
                         return;
                     }
                 }
+                level.record(&frame.samples[..frame.len]);
                 if !capture.push(frame, rate, &queue) {
                     capture.reset();
                     dropped.store(true, Ordering::Release);

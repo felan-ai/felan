@@ -1,15 +1,15 @@
 import { createConnection } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { clientHello, commandFrame, encodeVoiceFrame, legacyClientHello, legacyFeatures, parseEngineGreeting, parseEngineHello,
-  parseStatusFrame, sharedFeatures, VOICE_FEATURES, type VoiceFeature } from '@felan-ai/voice-protocol';
-import type { VoiceEngineHandle, VoiceStatus } from '../contracts.js';
+  parseLevelFrame, parseStatusFrame, sharedFeatures, VOICE_FEATURES, type VoiceFeature } from '@felan-ai/voice-protocol';
+import type { VoiceEngineHandle, VoiceLevel, VoiceStatus } from '../contracts.js';
 import { checkVoiceDirectory, hasErrorCode, isMissingListener, voiceEndpoint, voiceSocketStat } from '../runtime/endpoint.js';
 import { HANDSHAKE_TIMEOUT_MS, receiveVoiceFrames, sendVoiceFrame, VOICE_BUILD } from '../runtime/protocol.js';
 
 export { ensureVoiceApp, voiceLogPath, type EnsureVoiceAppOptions } from './ensure.js';
 export { terminateVoiceApp } from './lifecycle.js';
 export { VOICE_BUILD } from '../version.js';
-export type { VoiceEngineHandle, VoiceCaption, VoiceChoices, VoiceCommand, VoiceKeyAction, VoiceLanguage, VoiceSessionState,
+export type { VoiceEngineHandle, VoiceCaption, VoiceChoices, VoiceCommand, VoiceKeyAction, VoiceLanguage, VoiceLevel, VoiceSessionState,
   VoiceSessionSummary, VoiceSettings, VoiceSettingsUpdate, VoiceStatus, VoiceUpdateDelivery } from '../contracts.js';
 export { PENDING_UPDATES_NOTICE, voiceKeyLabel } from '../contracts.js';
 export { defaultVoiceKey, configuredVoiceKey, resolveVoiceSettings, voiceSettingsFromConfig } from '../runtime/settings.js';
@@ -22,6 +22,7 @@ interface VoiceConnection {
   readonly protocol: 1 | 2;
   readonly version: string | undefined;
   readonly build: string | undefined;
+  /** An older engine lacks `mute` and `levels`. Dispatching `mute` to it throws. */
   readonly features: readonly VoiceFeature[];
 }
 
@@ -117,11 +118,15 @@ async function connectEngine(options: { agentDir: string; timeoutMs?: number }, 
     let markLost!: () => void;
     const lost = new Promise<void>(done => { markLost = done; });
     const listeners = new Set<(status: VoiceStatus) => void>();
+    const levelListeners = new Set<(level: VoiceLevel) => void>();
+    const notify = <T>(observers: ReadonlySet<(value: T) => void>, value: T) => {
+      for (const observer of [...observers]) {
+        try { observer(value); } catch { /* Observers must not take down the connection. */ }
+      }
+    };
     const publish = (status: VoiceStatus) => {
       current = status;
-      for (const listener of [...listeners]) {
-        try { listener(status); } catch { /* Observers must not take down the connection. */ }
-      }
+      notify(listeners, status);
     };
     const socket = createConnection(path);
     const timeoutMs = options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS;
@@ -129,10 +134,12 @@ async function connectEngine(options: { agentDir: string; timeoutMs?: number }, 
     const disconnected = new Promise<void>(done => socket.once('close', () => {
       clearTimeout(timer);
       if (current && !closing) {
+        notify(levelListeners, { input: 0, output: 0 });
         publish({ ...current, phase: 'off', mode: 'idle', micMuted: true, error: 'The voice engine stopped.' });
         markLost();
       }
       listeners.clear();
+      levelListeners.clear();
       if (!current) {
         if (!legacy && greeting && !connection && (!failure || hasErrorCode(failure, 'ECONNRESET'))) resolve(RETRY_LEGACY);
         else if (!connected && failure && isMissingListener(failure)) resolve(undefined);
@@ -163,6 +170,8 @@ async function connectEngine(options: { agentDir: string; timeoutMs?: number }, 
         return;
       }
       const { protocol, version, build, features } = connection;
+      const level = current && features.includes('levels') ? parseLevelFrame(frame) : undefined;
+      if (level) { notify(levelListeners, level); return; }
       const status = parseStatusFrame(frame, features);
       if (!status) throw new Error('Invalid voice control status.');
       if (!current) {
@@ -175,6 +184,10 @@ async function connectEngine(options: { agentDir: string; timeoutMs?: number }, 
           onStatus(listener) {
             if (!socket.destroyed) listeners.add(listener);
             return () => { listeners.delete(listener); };
+          },
+          onLevel(listener) {
+            if (!socket.destroyed) levelListeners.add(listener);
+            return () => { levelListeners.delete(listener); };
           },
           dispatch(command) {
             if (!features.includes('window') && (command.type === 'window' || protocol === 1 && command.type === 'key' && command.action === 'cancel')) return;

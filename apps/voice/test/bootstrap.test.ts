@@ -83,10 +83,29 @@ async function configured(remote: RemoteVoiceEngine) {
 
 function peer(): AudioPeer {
   return { createOffer: vi.fn(async () => 'offer'), applyAnswer: vi.fn(async () => {}), setInputMuted: vi.fn(), setSpeakerSuppressed: vi.fn(),
-    send: vi.fn(), onEvent: () => () => {}, onState: () => () => {}, onPlayback: () => () => {}, close: vi.fn(async () => {}) };
+    send: vi.fn(), onEvent: () => () => {}, onState: () => () => {}, onPlayback: () => () => {}, onLevel: () => () => {},
+    close: vi.fn(async () => {}) };
 }
 
 describe('voice app bootstrap', () => {
+  it('relays mute and sound levels between a call and its front end', async () => {
+    const audio = peer();
+    let emit!: Parameters<AudioPeer['onLevel']>[0];
+    media.peer.mockResolvedValue({ ...audio, onLevel: listener => { emit = listener; return () => {}; } } satisfies AudioPeer);
+    const { remote } = await start();
+    await configured(remote);
+    const levels = vi.fn();
+    remote.onLevel(levels);
+    remote.dispatch({ type: 'call.start' });
+    await vi.waitFor(() => expect(remote.status()).toMatchObject({ mode: 'call', micMuted: false }), { timeout: 10_000 });
+    remote.dispatch({ type: 'mute', muted: true });
+    await vi.waitFor(() => expect(remote.status()).toMatchObject({ mode: 'call', micMuted: true }), { timeout: 10_000 });
+    expect(audio.setInputMuted).toHaveBeenLastCalledWith(true);
+    emit({ input: 0, output: 0.5 });
+    remote.dispatch({ type: 'call.end' });
+    await vi.waitFor(() => expect(levels.mock.calls).toEqual([[{ input: 0, output: 0.5 }], [{ input: 0, output: 0 }]]), { timeout: 10_000 });
+  });
+
   it('holds concurrent control handshakes until settings initialize, then accepts an immediate call', async () => {
     const daemon = new Daemon();
     const settings = Promise.withResolvers<void>();

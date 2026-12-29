@@ -208,6 +208,7 @@ async function fixture(kitty: boolean, initial = ready, agentDir = process.env.F
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
+    onLevel: () => () => {},
   } satisfies VoiceEngineHandle;
   const terminal = new TestTerminal(kitty);
   const controller = new AbortController();

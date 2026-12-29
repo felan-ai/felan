@@ -64,6 +64,14 @@ export interface VoiceStatus {
   readonly error?: string;
 }
 
+/** Sound levels from 0 (silent, or -60 dBFS and below) to 1 (full scale). */
+export interface VoiceLevel {
+  /** The microphone. 0 while it is muted. */
+  readonly input: number;
+  /** The audio sent to the speaker. */
+  readonly output: number;
+}
+
 /** Terminals that cannot report key release send tap. The engine recognizes gestures. */
 export type VoiceKeyAction = 'down' | 'up' | 'cancel' | 'tap';
 
@@ -71,6 +79,7 @@ export type VoiceCommand =
   | { readonly type: 'key'; readonly action: VoiceKeyAction }
   | { readonly type: 'call.start' }
   | { readonly type: 'call.end' }
+  | { readonly type: 'mute'; readonly muted: boolean }
   | { readonly type: 'focus'; readonly session?: string }
   | { readonly type: 'window'; readonly focused: boolean }
   | { readonly type: 'settings'; readonly settings: VoiceSettingsUpdate }

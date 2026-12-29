@@ -7,6 +7,7 @@ import {
   resolveVoiceHelperBinary, startVoiceHelper, startVoiceKeyMonitor, VoiceHelperUnavailableError,
   type VoiceHelper, type VoiceKeyAction, type VoiceKeyMonitor, type VoiceKeyMonitorStatus,
 } from '../src/index.js';
+import { parseHelperEvent } from '../src/protocol.js';
 
 vi.mock('node:child_process', async () => {
   const original = await vi.importActual<typeof import('node:child_process')>('node:child_process');
@@ -174,7 +175,7 @@ describe('Voice helper', () => {
     await expect(startFake('version')).rejects.toThrow('Unsupported Felan voice helper protocol version 2; expected 1');
   });
 
-  it('lists devices, starts muted, and forwards connection, playback and data events', async () => {
+  it('lists devices, starts muted, and forwards connection, playback, level and data events', async () => {
     const logs: string[] = [];
     helper = await startFake(undefined, (line) => logs.push(line));
     await expect(helper.listDevices()).resolves.toEqual({
@@ -191,6 +192,10 @@ describe('Voice helper', () => {
     const playback = vi.fn();
     helper.onEvent(event);
     helper.onPlayback(playback);
+    const level = vi.fn();
+    const stopLevels = vi.fn();
+    helper.onLevel(level);
+    helper.onLevel(stopLevels)();
     helper.setInputMuted(true);
     helper.setSpeakerSuppressed(false);
     helper.send({ type: 'response.create', text: 'привет' });
@@ -200,6 +205,8 @@ describe('Voice helper', () => {
       [{ muted: true }], [{ replyTo: { type: 'response.create', text: 'привет' } }],
     ]);
     expect(playback.mock.calls).toEqual([[true], [false]]);
+    expect(level.mock.calls).toEqual([[{ input: 0.25, output: 1 }], [{ input: 0.25, output: 0 }]]);
+    expect(stopLevels).not.toHaveBeenCalled();
     expect(state.mock.calls).toEqual([['connecting'], ['connected'], ['closed']]);
     unsubscribe();
     await expect(helper.createOffer()).resolves.toBe('offer   false');
@@ -255,6 +262,14 @@ describe('Voice helper', () => {
     await expect(helper.createOffer({ microphone: '💡'.repeat(129) })).rejects.toThrow('at most 512 bytes');
     await expect(helper.applyAnswer('💡'.repeat(16_385))).rejects.toThrow('at most 64 KiB');
     expect(() => helper!.send({ text: '💡'.repeat(16_385) })).toThrow('at most 64 KiB');
+  });
+
+  it('parses levels strictly', () => {
+    expect(parseHelperEvent('{"type":"level","input":0,"output":1}')).toEqual({ type: 'level', input: 0, output: 1 });
+    for (const fields of ['"input":0', '"input":0,"output":null', '"input":"0","output":0', '"input":-0.1,"output":0', '"input":0,"output":1.1',
+      '"input":0,"output":0,"extra":0']) {
+      expect(() => parseHelperEvent(`{"type":"level",${fields}}`)).toThrow('Invalid voice helper event');
+    }
   });
 
   it.each([

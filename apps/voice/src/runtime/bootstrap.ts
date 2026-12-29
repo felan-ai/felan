@@ -1,5 +1,5 @@
 import type { OperationResult } from '@felan-ai/session-protocol';
-import type { VoiceCommand, VoiceEngineHandle, VoiceSettingsUpdate, VoiceStatus } from '../contracts.js';
+import type { VoiceCommand, VoiceEngineHandle, VoiceLevel, VoiceSettingsUpdate, VoiceStatus } from '../contracts.js';
 import { createVoiceEngine } from '../engine/index.js';
 import { createAudioPeer } from '../media/audio.js';
 import { createVoiceKeys } from '../media/keys.js';
@@ -45,13 +45,14 @@ const OFF: VoiceStatus = { phase: 'off', mode: 'idle', micMuted: true, sessions:
 
 export async function runVoiceApp(options: RunVoiceAppOptions): Promise<void> {
   const listeners = new Set<(status: VoiceStatus) => void>();
+  const levelListeners = new Set<(level: VoiceLevel) => void>();
   const log = (line: string) => options.log(stripControls(line).replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim());
   let engine: VoiceEngineHandle | undefined;
   let server: VoiceControlServer | undefined;
   let store: Awaited<ReturnType<typeof openVoiceSettingsStore>>;
   let client: VoiceDaemonClient | undefined;
   let unsubscribe: (() => void) | undefined;
-  let unsubscribeEngine: (() => void) | undefined;
+  let unsubscribeEngine: readonly (() => void)[] = [];
   let retry: ReturnType<typeof setTimeout> | undefined;
   let delay = 250;
   let connecting = false;
@@ -123,7 +124,7 @@ export async function runVoiceApp(options: RunVoiceAppOptions): Promise<void> {
         broker: createVoiceBroker(client.request.bind(client), options.host.newRequestId.bind(options.host)),
         createPeer: createAudioPeer, ...(process.platform === 'darwin' ? { keys: createVoiceKeys } : {}), log,
         ...(server ? { frontEnds: { count: server.clients, onChange: server.onClients } } : {}) });
-      unsubscribeEngine = engine.onStatus(publish);
+      unsubscribeEngine = [engine.onStatus(publish), engine.onLevel(level => { for (const listener of levelListeners) listener(level); })];
       if (focus) engine.dispatch(focus);
       if (window) engine.dispatch(window);
     } finally {
@@ -168,6 +169,7 @@ export async function runVoiceApp(options: RunVoiceAppOptions): Promise<void> {
     const control: VoiceEngineHandle = {
       status, dispatch,
       onStatus(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+      onLevel(listener) { levelListeners.add(listener); return () => { levelListeners.delete(listener); }; },
       close: async () => { stop(); },
     };
     server = await serveVoiceControl(control, { agentDir: options.agentDir, ready: readiness });
@@ -189,7 +191,7 @@ export async function runVoiceApp(options: RunVoiceAppOptions): Promise<void> {
     options.signal?.removeEventListener('abort', stop);
     clearTimeout(retry);
     unsubscribe?.();
-    unsubscribeEngine?.();
+    for (const dispose of unsubscribeEngine) dispose();
     const closing = engine?.close();
     client?.close();
     try { await closing; }

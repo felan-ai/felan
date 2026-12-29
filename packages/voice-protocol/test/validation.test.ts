@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
-  VOICE_FEATURES, commandFrame, parseCommandFrame, parseStatusFrame, statusFrame,
-  type VoiceCommand, type VoiceStatus,
+  VOICE_FEATURES, commandFrame, levelFrame, parseCommandFrame, parseLevelFrame, parseStatusFrame, statusFrame,
+  type VoiceCommand, type VoiceLevel, type VoiceStatus,
 } from '../src/index.js';
 import { INITIAL, UPDATE } from './fixtures.js';
 
@@ -32,7 +32,7 @@ describe('voice status validation', () => {
   });
 
   it('round-trips every feature combination with only client-side defaults restored', () => {
-    for (let mask = 0; mask < 16; mask++) {
+    for (let mask = 0; mask < 1 << VOICE_FEATURES.length; mask++) {
       const features = VOICE_FEATURES.filter((_, index) => mask & (1 << index));
       const frame = statusFrame(UPDATE, features);
       const result = parseStatusFrame(frame, features)!;
@@ -90,11 +90,12 @@ describe('voice command validation', () => {
     expectTypeOf<ReturnType<BuiltCommandFrame>>().toEqualTypeOf<Frame>();
   });
 
-  it('round-trips every legacy command', () => {
+  it('round-trips every command', () => {
     const commands: VoiceCommand[] = [
       { type: 'key', action: 'down' }, { type: 'key', action: 'up' }, { type: 'key', action: 'tap' }, { type: 'key', action: 'cancel' },
       { type: 'window', focused: true }, { type: 'window', focused: false },
-      { type: 'call.start' }, { type: 'call.end' }, { type: 'focus', session: 'one' }, { type: 'focus' },
+      { type: 'call.start' }, { type: 'call.end' }, { type: 'mute', muted: true }, { type: 'mute', muted: false },
+      { type: 'focus', session: 'one' }, { type: 'focus' },
       { type: 'settings', settings: { model: 'openai-codex/gpt-live', voice: null, key: 'f8', language: 'bg', updates: 'immediate' } },
       { type: 'settings', settings: { language: null } }, { type: 'shutdown' },
     ];
@@ -105,6 +106,7 @@ describe('voice command validation', () => {
   it('gates commands and settings update fields on shared features', () => {
     const cases: { command: VoiceCommand; features: typeof VOICE_FEATURES[number][] }[] = [
       { command: { type: 'window', focused: true }, features: [] },
+      { command: { type: 'mute', muted: true }, features: ['window', 'settings', 'language', 'updates', 'levels'] },
       { command: { type: 'settings', settings: { voice: null } }, features: ['language', 'updates'] },
       { command: { type: 'settings', settings: { key: 'f8' } }, features: ['language', 'updates'] },
       { command: { type: 'settings', settings: { language: 'bg' } }, features: ['settings'] },
@@ -112,9 +114,10 @@ describe('voice command validation', () => {
       { command: { type: 'settings', settings: { updates: 'immediate' } }, features: ['settings'] },
     ];
     for (const { command, features } of cases) {
-      expect(() => commandFrame(command, features)).toThrow('Invalid voice control command.');
+      expect(() => commandFrame(command, features)).toThrow(`The connected Felan Voice does not support this ${command.type} command.`);
       expect(parseCommandFrame({ type: 'command', command }, features)).toBeUndefined();
     }
+    expect(parseCommandFrame(commandFrame({ type: 'mute', muted: true }, ['mute']), ['mute'])).toEqual({ type: 'mute', muted: true });
     const command = { type: 'settings', settings: { model: 'openai/test', voice: null, key: 'f8' } } as const;
     expect(parseCommandFrame(commandFrame(command, ['settings']), ['settings'])).toEqual(command);
     expect(parseCommandFrame(commandFrame({ type: 'call.end' }, []), [])).toEqual({ type: 'call.end' });
@@ -135,12 +138,36 @@ describe('voice command validation', () => {
   it.each([
     null, [], {}, { type: 'other' }, { type: 'key', action: false }, { type: 'key', action: 'hold' },
     { type: 'call.end', session: 'one' }, { type: 'focus', session: 1 },
+    { type: 'mute' }, { type: 'mute', muted: 1 }, { type: 'mute', muted: true, session: 'one' },
     { type: 'window' }, { type: 'window', focused: 'true' }, { type: 'window', focused: true, session: 'one' },
     ...[{}, { language: 'xx' }, { voice: 3 }, { updates: 'later' }, { key: null }, { key: 8 }, { model: null }]
       .map(settings => ({ type: 'settings', settings })),
   ])('rejects invalid command %# before encoding or parsing', command => {
     expect(parseCommandFrame({ type: 'command', command }, VOICE_FEATURES)).toBeUndefined();
     expect(() => commandFrame(command as VoiceCommand, VOICE_FEATURES)).toThrow('Invalid voice control command.');
+  });
+});
+
+describe('voice level validation', () => {
+  it('round-trips levels from silence to full scale', () => {
+    for (const level of [{ input: 0, output: 0 }, { input: 0.25, output: 1 }]) {
+      expect(levelFrame(level)).toEqual({ type: 'level', ...level });
+      expect(parseLevelFrame(levelFrame(level))).toEqual(level);
+    }
+  });
+
+  it.each([
+    {}, { input: 0 }, { input: 0, output: '1' }, { input: null, output: 0 }, { input: -0.1, output: 0 }, { input: 0, output: 1.1 },
+    { input: NaN, output: 0 }, { input: 0, output: Infinity },
+  ])('rejects invalid level %# before encoding or parsing', level => {
+    expect(parseLevelFrame({ type: 'level', ...level })).toBeUndefined();
+    expect(() => levelFrame(level as VoiceLevel)).toThrow('Invalid voice control level.');
+  });
+
+  it('is a separate frame that never parses as a status', () => {
+    expect(parseLevelFrame({ type: 'level', input: 0, output: 0, muted: true })).toBeUndefined();
+    expect(parseLevelFrame(statusFrame(INITIAL, VOICE_FEATURES))).toBeUndefined();
+    expect(parseStatusFrame(levelFrame({ input: 0, output: 0 }), VOICE_FEATURES)).toBeUndefined();
   });
 });
 

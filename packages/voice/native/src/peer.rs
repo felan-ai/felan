@@ -13,6 +13,7 @@ use webrtc::peer_connection::{
 
 use crate::audio::{self, Capture, Playback, SpeakerControl};
 use crate::encoder::{DeviceEncoder, InputControl, spawn_device_encoder};
+use crate::level::LevelReporter;
 use crate::media::{OutputSink, create_audio_sender, media_engine};
 use crate::peer_events::{PeerEvents, receive_data};
 use crate::protocol::{Event, MAX_MESSAGE_BYTES};
@@ -111,11 +112,22 @@ impl Call {
                 return Err(error);
             }
         };
-        workers.lock().await.spawn(receive_data(
-            Arc::clone(&channel),
-            Arc::clone(&data_open),
-            events.clone(),
-        ));
+        {
+            let mut workers = workers.lock().await;
+            workers.spawn(receive_data(
+                Arc::clone(&channel),
+                Arc::clone(&data_open),
+                events.clone(),
+            ));
+            let levels = LevelReporter::new(
+                Arc::clone(&capture.level),
+                Arc::clone(&capture.generation),
+                Arc::clone(&playback.level),
+                Arc::clone(&speaker),
+                events.clone(),
+            );
+            workers.spawn(levels.run());
+        }
         let (input, encoder_task) = spawn_device_encoder(
             track,
             DeviceEncoder {
