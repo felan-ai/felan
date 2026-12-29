@@ -223,7 +223,7 @@ export class SessionClient implements Sessions {
     return this.connecting;
   }
 
-  /** Only a fresh launch-capable client replaces an idle differing build; established clients must not bounce a newer daemon. */
+  /** Established clients never replace an idle daemon on reconnect. */
   private async open(launch: boolean): Promise<OperationResult<'hello'>> {
     const replaceIdleBuild = !this.established && launch && !!this.options.launch && !this.options.expected;
     try { return await this.openOnce(launch, replaceIdleBuild); }
@@ -284,7 +284,8 @@ export class SessionClient implements Sessions {
       assertTargetIdentity(this.target, this.verifying ?? result.identity, result.identity);
       this.pinned = structuredClone(result.identity);
       const expectedComposition = this.options.expectedComposition;
-      const versionDiffers = !!this.options.expectedDaemonVersion && result.daemonVersion !== this.options.expectedDaemonVersion;
+      const expectedVersion = this.options.expectedDaemonVersion;
+      const versionDiffers = !!expectedVersion && result.daemonVersion !== expectedVersion;
       const buildDiffers = versionDiffers || expectedComposition && (expectedComposition.managerPackage !== result.composition?.managerPackage
         || expectedComposition.managerVersion !== result.composition?.managerVersion
         || expectedComposition.providerDigest !== result.composition?.providerDigest);
@@ -292,8 +293,9 @@ export class SessionClient implements Sessions {
         const work = await this.activeWork(result.operations);
         if (this.closed || epoch !== this.epoch) throw new Error('Connection was superseded');
         const newerComposition = expectedComposition && (!result.composition || expectedComposition.managerPackage === result.composition.managerPackage
-          && isNewerVersion(expectedComposition.managerVersion, result.composition.managerVersion));
-        if (replaceIdleBuild && work === 0 && (versionDiffers || newerComposition)) {
+          && isNewerManagerVersion(expectedComposition.managerVersion, result.composition.managerVersion));
+        const upgrade = versionDiffers ? isNewerVersion(expectedVersion, result.daemonVersion) : newerComposition;
+        if (replaceIdleBuild && work === 0 && upgrade) {
           this.mismatchedWork = work;
           this.connectionState = 'incompatible';
           throw new Error('Daemon build differs from the installed package; restart it to continue.');
@@ -744,11 +746,30 @@ function deepFreeze(value: unknown): void {
   Object.freeze(value);
 }
 
-function isNewerVersion(candidate: string, current: string): boolean {
+function isNewerManagerVersion(candidate: string, current: string): boolean {
   const stable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-  if ([candidate, current].some(version => version.trim() !== version || !stable.test(version))) return false;
-  const next = candidate.split('.').map(BigInt), previous = current.split('.').map(BigInt);
-  for (let index = 0; index < 3; index++) if (next[index] !== previous[index]) return next[index]! > previous[index]!;
+  return stable.test(candidate) && stable.test(current) && isNewerVersion(candidate, current);
+}
+
+function isNewerVersion(candidate: string, current: string): boolean {
+  const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*))?(?:\+[\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*)?$/u;
+  const next = semver.exec(candidate), previous = semver.exec(current);
+  if (!next || next[0] !== candidate || !previous || previous[0] !== current) return false;
+  const nextPre = next[4]?.split('.') ?? [], previousPre = previous[4]?.split('.') ?? [];
+  if ([...nextPre, ...previousPre].some(part => /^0\d+$/u.test(part))) return false;
+  for (let index = 1; index <= 3; index++) {
+    if (next[index] !== previous[index]) return BigInt(next[index]!) > BigInt(previous[index]!);
+  }
+  if (!nextPre.length || !previousPre.length) return nextPre.length < previousPre.length;
+  for (let index = 0; index < nextPre.length; index++) {
+    const left = nextPre[index]!, right = previousPre[index];
+    if (right === undefined) return true;
+    if (left === right) continue;
+    const leftNumeric = /^\d+$/u.test(left), rightNumeric = /^\d+$/u.test(right);
+    if (leftNumeric && rightNumeric) return BigInt(left) > BigInt(right);
+    if (leftNumeric !== rightNumeric) return !leftNumeric;
+    return left > right;
+  }
   return false;
 }
 

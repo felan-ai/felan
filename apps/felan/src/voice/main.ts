@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { VOICE_INTERACTION_KINDS } from '@felan-ai/voice-app/bootstrap';
-import { connectVoiceApp, ensureVoiceApp, VOICE_BUILD, type RemoteVoiceEngine } from '@felan-ai/voice-app/client';
+import { connectVoiceApp, ensureVoiceApp, type RemoteVoiceEngine } from '@felan-ai/voice-app/client';
 import { createDaemonClient } from '../acp/daemon-session.js';
 import { clientConfigurationRoot, getClientAgentDir } from '../client-application.js';
 import type { SessionClient } from '../client/client.js';
@@ -41,16 +41,17 @@ export async function startVoiceApp(options: Pick<RunVoiceOptions, 'agentDir' | 
   await connectVoiceDaemon(options, signal);
   signal.throwIfAborted();
   const agentDir = clientConfigurationRoot(options);
-  let existing: RemoteVoiceEngine | undefined;
-  try { existing = await connectVoiceApp({ agentDir, replaceStale: false }); }
-  catch (error) { signal.throwIfAborted(); throw error; }
-  const alreadyRunning = !!existing && (existing.status().phase !== 'off' || existing.protocol === 2 && existing.build === VOICE_BUILD);
-  await existing?.close();
-  signal.throwIfAborted();
   let engine: RemoteVoiceEngine;
+  let alreadyRunning: boolean;
   try {
-    engine = await ensureVoiceApp({ agentDir, entrypoint: resolveInstalledVoiceHostEntrypoint(),
-      ...(options.daemonRuntime ? { args: ['--daemon-runtime', resolve(options.daemonRuntime)] } : {}) });
+    const existing = await connectVoiceApp({ agentDir });
+    alreadyRunning = existing !== undefined;
+    if (existing) engine = existing;
+    else {
+      signal.throwIfAborted();
+      engine = await ensureVoiceApp({ agentDir, entrypoint: resolveInstalledVoiceHostEntrypoint(),
+        ...(options.daemonRuntime ? { args: ['--daemon-runtime', resolve(options.daemonRuntime)] } : {}) });
+    }
   } catch (error) { signal.throwIfAborted(); throw error; }
   if (signal.aborted) { await engine.close(); signal.throwIfAborted(); }
   return { engine, alreadyRunning };

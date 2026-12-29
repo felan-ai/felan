@@ -180,23 +180,30 @@ describe('voice lifetime', () => {
     expect(io.writeOutput).toHaveBeenCalledExactlyOnceWith('Felan Voice started.');
   });
 
-  it('reports an app already running without replacing it', async () => {
-    const active = engine();
-    connect.mockResolvedValueOnce(active.handle);
+  it.each([
+    { name: 'the same build', build: VOICE_BUILD, version: '0.1.0', status: {} },
+    { name: 'an idle newer engine', build: '999.0.0+1', version: '999.0.0', status: {} },
+    { name: 'an older engine in a call', build: '0.0.1+1', version: '0.0.1', status: { phase: 'listening', mode: 'call' } },
+  ] as const)('reports $name as already running and reuses the connection', async ({ build, version, status }) => {
+    const active = engine(status, build);
+    connect.mockResolvedValueOnce({ ...active.handle, version });
     expect(await runVoiceCommand(['start'], io)).toBe(0);
     expect(io.writeOutput).toHaveBeenCalledExactlyOnceWith('Felan Voice is already running.');
-    expect(ensure).toHaveBeenCalledOnce();
+    expect(connect).toHaveBeenCalledExactlyOnceWith({ agentDir });
+    expect(ensure).not.toHaveBeenCalled();
+    expect(active.handle.dispatch).not.toHaveBeenCalled();
     expect(active.handle.close).toHaveBeenCalledOnce();
   });
 
-  it.each([false, true])('uses the same replacement path for an older idle build, background is %s', async background => {
-    const active = engine({}, 'old-build');
-    connect.mockResolvedValueOnce(active.handle);
+  it.each([false, true])('starts a new engine after the voice client replaces a stale one, background is %s', async background => {
+    const stale = engine({}, '0.0.1+1');
+    connect.mockImplementationOnce(async ({ replaceStale }) => replaceStale === false ? stale.handle : undefined);
     if (background) {
       const { runVoice: launchVoice } = await vi.importActual<typeof import('../src/voice/main.js')>('../src/voice/main.js');
       expect(await runVoiceCommand(['--background'], io, { launchVoice })).toBe(0);
     } else expect(await runVoiceCommand(['start'], io)).toBe(0);
-    expect(active.handle.close).toHaveBeenCalledBefore(ensure);
+    expect(connect).toHaveBeenCalledExactlyOnceWith({ agentDir });
+    expect(connect).toHaveBeenCalledBefore(ensure);
     expect(ensure).toHaveBeenCalledExactlyOnceWith({ agentDir, entrypoint: expect.stringContaining('voice-host') });
     if (background) expect(io.writeOutput).not.toHaveBeenCalled();
     else expect(io.writeOutput).toHaveBeenCalledExactlyOnceWith('Felan Voice started.');

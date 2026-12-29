@@ -15,7 +15,7 @@ import { resolveClientHostComposition } from '../../src/daemon-entrypoint.js';
 import { FELAN_VERSION } from '../../src/version.js';
 import { resolveInstalledVoiceHostEntrypoint } from '../../src/voice-entrypoint.js';
 import { runVoiceHost } from '../../src/voice-host.js';
-import { runVoice } from '../../src/voice/main.js';
+import { runVoice, startVoiceApp } from '../../src/voice/main.js';
 import { runVoiceTerminal } from '../../src/voice/terminal/index.js';
 
 vi.mock('node:fs', async importOriginal => ({
@@ -27,7 +27,7 @@ vi.mock('@felan-ai/voice-app/bootstrap', () => ({
     constructor() { super('A voice engine is already running for this agent directory.'); }
   },
 }));
-vi.mock('@felan-ai/voice-app/client', () => ({ ensureVoiceApp: vi.fn(), connectVoiceApp: vi.fn(), VOICE_BUILD: 'current-build' }));
+vi.mock('@felan-ai/voice-app/client', () => ({ ensureVoiceApp: vi.fn(), connectVoiceApp: vi.fn() }));
 vi.mock('../../src/acp/daemon-session.js', async importOriginal => ({
   ...await importOriginal<typeof import('../../src/acp/daemon-session.js')>(), createDaemonClient: vi.fn(),
 }));
@@ -201,6 +201,19 @@ it('stops cleanly when signalled before the session daemon connects', async () =
   expect(f.writeError).not.toHaveBeenCalled();
   expect(f.client.close).toHaveBeenCalledOnce();
   expect(ensureApp).not.toHaveBeenCalled();
+});
+
+it.each([true, false])('does not launch after an abort during the voice connection, kept engine is %s', async kept => {
+  const { remote } = fixture();
+  const abort = new AbortController();
+  const reason = new Error('Voice startup cancelled');
+  vi.mocked(connectVoiceApp).mockImplementationOnce(async () => {
+    abort.abort(reason);
+    return kept ? remote.handle : undefined;
+  });
+  await expect(startVoiceApp({ agentDir }, abort.signal)).rejects.toBe(reason);
+  expect(ensureApp).not.toHaveBeenCalled();
+  expect(remote.handle.close).toHaveBeenCalledTimes(kept ? 1 : 0);
 });
 
 it('closes a newly ensured connection without dispatch after a startup signal', async () => {

@@ -34,8 +34,13 @@ a warning naming the installed and running daemon versions and `/restart`.
 Sessions keep running the daemon's build and configuration. The configuration
 digest remains informational. Only an initial, launch-capable connection without
 an explicit expected daemon identity may transparently refresh a provably idle
-daemon when its daemon version differs. Composition differences alone never
-trigger replacement. An unknown active-work count is not proof of idleness.
+daemon, and only to upgrade the daemon version or the composition. A newer
+running daemon stays attached even if the installed composition is newer. A
+composition upgrade requires the daemon version to match if the client specifies
+an expected version. If the running daemon reports composition metadata, the
+manager package must match, both manager versions must be stable, and the
+installed manager version must be newer. An unknown active-work count is not
+proof of idleness.
 
 Established clients' automatic and manual reconnects never replace compatible
 builds, even when idle, so one client cannot undo another client's restart.

@@ -21,6 +21,7 @@ import { VOICE_APP_VERSION } from '../src/version.js';
 vi.mock('node:child_process', { spy: true });
 
 const HELLO = '{"type":"hello","protocol":1}\n';
+const NEXT_VOICE_MAJOR = BigInt(VOICE_APP_VERSION.split('.')[0]!) + 1n;
 const INITIAL: VoiceStatus = { phase: 'off', mode: 'idle', micMuted: true, sessions: [], captions: [] };
 const UPDATE: VoiceStatus = {
   phase: 'speaking', mode: 'call', micMuted: false, focus: 'one', notice: 'ready',
@@ -37,6 +38,7 @@ const cleanup: Array<() => Promise<unknown>> = [];
 afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.mocked(spawn).mockReset();
   vi.unstubAllEnvs();
   while (cleanup.length) await cleanup.pop()!();
 });
@@ -113,6 +115,26 @@ async function serveRawEngine(f: Awaited<ReturnType<typeof fixture>>, accept: (s
   };
   cleanup.push(close);
   return { close };
+}
+
+async function serveIdleEngine(f: Awaited<ReturnType<typeof fixture>>, version: string) {
+  const build = `${version}+1`;
+  const handshake = vi.fn(), dispatch = vi.fn();
+  const server = await serveRawEngine(f, socket => {
+    socket.write(encodeVoiceFrame(engineGreeting(build)));
+    receiveVoiceFrames(socket, frame => {
+      if (parseClientHello(frame)?.protocol === 2) {
+        handshake();
+        socket.write(encodeVoiceFrame(engineHello({ version, build, features: VOICE_FEATURES })));
+        socket.write(encodeVoiceFrame(statusFrame(INITIAL, VOICE_FEATURES)));
+      } else {
+        const command = parseCommandFrame(frame, VOICE_FEATURES);
+        dispatch(command);
+        if (command?.type === 'shutdown') void server.close();
+      }
+    });
+  });
+  return { build, handshake, dispatch };
 }
 
 async function serveLegacyEngine(f: Awaited<ReturnType<typeof fixture>>, status: VoiceStatus, build?: string) {
@@ -578,14 +600,15 @@ describe('voice control channel', () => {
     expect(ownLost).not.toHaveBeenCalled();
   });
 
-  it('replaces an idle engine from another build and keeps one that is in a call', async () => {
+  it('replaces a different build of the same version once its call ends', async () => {
     const f = await fixture();
-    const older = await serveVoiceControl(f.engine, { agentDir: f.agentDir, build: 'older' });
+    const build = `${VOICE_APP_VERSION}+${VOICE_BUILD.endsWith('+1') ? 2 : 1}`;
+    const older = await serveVoiceControl(f.engine, { agentDir: f.agentDir, build });
     cleanup.push(older.close);
     vi.mocked(f.engine.dispatch).mockImplementation(command => { if (command.type === 'shutdown') void older.close(); });
     f.update({ ...INITIAL, phase: 'listening', mode: 'call', micMuted: false });
     const inCall = await connectVoiceApp({ agentDir: f.agentDir });
-    expect(inCall?.build).toBe('older');
+    expect(inCall?.build).toBe(build);
     inCall?.dispatch({ type: 'window', focused: true });
     inCall?.dispatch({ type: 'key', action: 'cancel' });
     inCall?.dispatch({ type: 'focus', session: 'older-session' });
@@ -602,6 +625,22 @@ describe('voice control channel', () => {
     const client = await f.connect();
     expect(client.build).toBe(VOICE_BUILD);
     expect(current.clients()).toBe(1);
+  });
+
+  it.each(['0.0.0', `${VOICE_APP_VERSION.split('-')[0]}-0`])('stops idle engine %s when the installed version is newer', async version => {
+    const f = await fixture();
+    const engine = await serveIdleEngine(f, version);
+    expect(await connectVoiceApp({ agentDir: f.agentDir })).toBeUndefined();
+    expect(engine.dispatch).toHaveBeenCalledExactlyOnceWith({ type: 'shutdown' });
+  });
+
+  it.each([`${NEXT_VOICE_MAJOR}.0.0`, `${NEXT_VOICE_MAJOR}.0.0-rc.1`, 'unknown'])('keeps idle engine %s when it is not known to be older', async version => {
+    const f = await fixture();
+    const engine = await serveIdleEngine(f, version);
+    const client = await f.connect();
+    expect(client).toMatchObject({ version, build: engine.build });
+    expect(client.status()).toEqual(INITIAL);
+    expect(engine.dispatch).not.toHaveBeenCalled();
   });
 
   it('rejects concurrent and later listeners, then allows a restart', async () => {
@@ -791,6 +830,18 @@ describe('ensureVoiceApp', () => {
     const client = await ensureVoiceApp({ agentDir: f.agentDir, entrypoint: join(f.agentDir, 'does-not-exist.js') });
     cleanup.push(() => client.close());
     expect(client.status()).toEqual(INITIAL);
+  });
+
+  it('connects once to a newer idle engine without launching the host', async () => {
+    const f = await fixture();
+    const engine = await serveIdleEngine(f, `${NEXT_VOICE_MAJOR}.0.0`);
+    vi.mocked(spawn).mockImplementation(() => { throw new Error('The host must not start.'); });
+    const client = await ensureVoiceApp({ agentDir: f.agentDir, entrypoint: join(f.agentDir, 'does-not-exist.js') });
+    cleanup.push(() => client.close());
+    expect(client.build).toBe(engine.build);
+    expect(engine.handshake).toHaveBeenCalledOnce();
+    expect(engine.dispatch).not.toHaveBeenCalled();
+    expect(spawn).not.toHaveBeenCalled();
   });
 
   it('names the log path when the child exits before readiness', async () => {

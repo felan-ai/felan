@@ -43,7 +43,10 @@ Preserve the engine-first handshake:
 Ignore unknown feature names and use only shared features for protocol 2.
 The engine omits non-shared status fields per connection. Strict parsers reject
 unknown or non-shared fields and commands. The build decides replacement,
-never negotiated features. Only protocol 1 retains the `-window` convention.
+never negotiated features. A client replaces an idle engine if the installed
+version is newer or the versions match and the build timestamps differ. A client
+keeps a newer engine and never interrupts a call. Protocol 1 engines count as
+older and retain the `-window` convention.
 
 Follow the repository's 0.x SemVer rules. Compatible changes take a patch;
 breaking API or wire changes take the next minor. Breaking wire changes also

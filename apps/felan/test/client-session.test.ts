@@ -310,13 +310,13 @@ describe('shared session client', () => {
   });
   describe('replacing a daemon from another installation', () => {
     async function mismatched(work: number, stoppedState: 'stopped' | 'ready' = 'stopped') {
-      const f = await fixture({ expectedDaemonVersion: 'installed', launch: { entrypoint: '/fixture/entrypoint.js' } });
-      let version = 'previous';
+      const f = await fixture({ expectedDaemonVersion: '1.1.0', launch: { entrypoint: '/fixture/entrypoint.js' } });
+      let version = '1.0.0';
       f.fake.onSend = (request, connection) => {
         if ('control' in request) {
           const control = request as unknown as { id: string; op: string };
-          if (control.op === 'host.restart' && stoppedState === 'stopped') version = 'installed';
-          f.fake.frame({ control: 1, re: control.id, identity: f.identity, daemonVersion: 'previous', supportedProtocol: 1,
+          if (control.op === 'host.restart' && stoppedState === 'stopped') version = '1.1.0';
+          f.fake.frame({ control: 1, re: control.id, identity: f.identity, daemonVersion: '1.0.0', supportedProtocol: 1,
             state: control.op === 'host.restart' ? 'draining' : stoppedState, outcome: 'accepted' }, connection);
         } else if (request.op === 'hello') f.fake.reply(request, { attachmentId: `hello-${connection}`, principal: 'principal', daemonVersion: version,
           protocol: 1, identity: f.identity, operations: ['attach', 'host.status'], interactionKinds: [] }, connection);
@@ -328,14 +328,14 @@ describe('shared session client', () => {
     it('restarts an idle daemon by draining without asking', async () => {
       const { client, fake } = await mismatched(0);
       await client.connect();
-      expect(client.status).toBe('ready'); expect(client.capabilities?.daemonVersion).toBe('installed');
+      expect(client.status).toBe('ready'); expect(client.capabilities?.daemonVersion).toBe('1.1.0');
       expect(fake.controls).toMatchObject([{ op: 'host.restart', params: { mode: 'drain' } }, { op: 'host.status' }]);
     });
     it('reports active background work instead of restarting', async () => {
       const { client, fake } = await mismatched(1);
       await client.connect();
       expect(client.status).toBe('ready'); expect(client.incompatibleActiveWork).toBeUndefined();
-      expect(client.buildMismatch).toMatchObject({ daemonVersion: 'previous', expectedDaemonVersion: 'installed', activeWork: 1 });
+      expect(client.buildMismatch).toMatchObject({ daemonVersion: '1.0.0', expectedDaemonVersion: '1.1.0', activeWork: 1 });
       expect(fake.controls).toEqual([]);
     });
     it('fails instead of waiting when the daemon abandons its drain', async () => {

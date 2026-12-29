@@ -21,14 +21,15 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map(path => rm(path, { recursive: true, force: true })));
 });
 
-async function fixture(options: Partial<SessionClientOptions> = {}, pinned = false) {
+async function fixture(options: Partial<SessionClientOptions> = {}, flags: { pinned?: boolean; expectDaemonVersion?: boolean } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'client-build-')); roots.push(directory);
   const target = { kind: 'isolated', directory, namespaceId: 'client-build' } as const;
   const identity = identityFor(supervisor.resolveDaemonTarget(target), 'instance');
   const fake = new FakeTransport();
-  const client = new SessionClient({ target, kind: 'tui', clientVersion: 'installed', expectedDaemonVersion: 'installed',
+  const client = new SessionClient({ target, kind: 'tui', clientVersion: 'installed',
+    ...(flags.expectDaemonVersion === false ? {} : { expectedDaemonVersion: 'installed' }),
     expectedComposition: composition(), requestTimeoutMs: 20, retries: 0, reconnectAttempts: 0, reconnectDelayMs: 0,
-    connector: fake.connector, ...options, ...(pinned ? { expected: identity } : {}) });
+    connector: fake.connector, ...options, ...(flags.pinned ? { expected: identity } : {}) });
   clients.push(client);
   const host = { identity, daemonVersion: 'installed', composition: composition() as Composition | undefined, work: 1,
     operations: ['attach', 'host.status'] as Operation[], statusReply: 'accepted' as 'accepted' | 'rejected' | 'timeout',
@@ -79,13 +80,13 @@ describe('daemon build compatibility', () => {
 
   it('attaches to a busy different build and exposes copied build details', async () => {
     const expectedComposition = composition();
-    const { client, fake, host } = await fixture({ expectedComposition, launch: { entrypoint: '/fixture/entrypoint.js' } });
-    host.daemonVersion = 'previous'; host.composition!.managerVersion = 'previous'; host.composition!.providerDigest = 'd'.repeat(64);
+    const { client, fake, host } = await fixture({ expectedDaemonVersion: '2.0.0', expectedComposition, launch: { entrypoint: '/fixture/entrypoint.js' } });
+    host.daemonVersion = '1.9.9'; host.composition!.managerVersion = 'previous'; host.composition!.providerDigest = 'd'.repeat(64);
     expectedComposition.managerVersion = 'mutated';
     await client.connect();
     expect((await client.attach('session')).outcome).toBe('accepted');
     expect(client.status).toBe('ready'); expect(client.incompatibleActiveWork).toBeUndefined();
-    expect(client.buildMismatch).toEqual({ daemonVersion: 'previous', expectedDaemonVersion: 'installed', activeWork: 1,
+    expect(client.buildMismatch).toEqual({ daemonVersion: '1.9.9', expectedDaemonVersion: '2.0.0', activeWork: 1,
       composition: host.composition, expectedComposition: composition() });
     const copy = client.buildMismatch!;
     (copy.composition as Composition).managerVersion = 'mutated';
@@ -113,33 +114,58 @@ describe('daemon build compatibility', () => {
   });
 
   it.each(['unsupported', 'rejected', 'timeout'] as const)('attaches when active work is unknown because status is %s', async reason => {
-    const { client, fake, host } = await fixture({ launch: { entrypoint: '/fixture/entrypoint.js' } });
-    host.daemonVersion = 'previous'; host.work = 0;
+    const { client, fake, host } = await fixture({ expectedDaemonVersion: '2.0.0', launch: { entrypoint: '/fixture/entrypoint.js' } });
+    host.daemonVersion = '1.9.9'; host.work = 0;
     if (reason === 'unsupported') host.operations = ['attach']; else host.statusReply = reason;
     await client.connect();
-    expect(client.status).toBe('ready'); expect(client.buildMismatch?.daemonVersion).toBe('previous');
+    expect(client.status).toBe('ready'); expect(client.buildMismatch?.daemonVersion).toBe('1.9.9');
     expect(client.buildMismatch?.activeWork).toBeUndefined(); expect(fake.controls).toEqual([]);
   });
 
   it.each(['no-launch', 'pinned'] as const)('attaches to an idle old build without replacement authority: %s', async authority => {
     const launch = vi.spyOn(supervisor, 'spawnDetachedDaemon');
-    const { client, fake, host } = await fixture(authority === 'pinned' ? { launch: { entrypoint: '/fixture/entrypoint.js' } } : {}, authority === 'pinned');
-    host.daemonVersion = 'previous'; host.work = 0;
+    const { client, fake, host } = await fixture({ expectedDaemonVersion: '2.0.0',
+      ...(authority === 'pinned' ? { launch: { entrypoint: '/fixture/entrypoint.js' } } : {}) }, { pinned: authority === 'pinned' });
+    host.daemonVersion = '1.9.9'; host.work = 0;
     await client.connect();
-    expect(client.status).toBe('ready'); expect(client.buildMismatch).toMatchObject({ daemonVersion: 'previous', activeWork: 0 });
+    expect(client.status).toBe('ready'); expect(client.buildMismatch).toMatchObject({ daemonVersion: '1.9.9', activeWork: 0 });
     expect(fake.controls).toEqual([]); expect(launch).not.toHaveBeenCalled();
   });
 
-  it.each(['matching', 'different'] as const)('replaces an idle initial build once, then attaches to a %s replacement build', async replacement => {
-    const { client, fake, host } = await fixture({ launch: { entrypoint: '/fixture/entrypoint.js' } });
-    host.daemonVersion = 'previous'; host.work = 0;
-    host.onRestart = () => { host.daemonVersion = replacement === 'matching' ? 'installed' : 'another'; };
+  it.each([
+    ['2.0.0', '1.9.9', '2.0.0'],
+    ['2.0.0', '1.9.9', '1.9.8'],
+    ['2.0.0', '2.0.0-rc.2', '2.0.0'],
+    ['2.0.0-rc.10', '2.0.0-rc.2', '2.0.0-rc.10'],
+    ['2.0.0-rc.2', '2.0.0-rc', '2.0.0-rc.2'],
+    ['2.0.0-rc', '2.0.0-2', '2.0.0-rc'],
+  ])('client %s replaces idle daemon %s once and attaches to %s', async (expectedDaemonVersion, daemonVersion, replacement) => {
+    const { client, fake, host } = await fixture({ expectedDaemonVersion, launch: { entrypoint: '/fixture/entrypoint.js' } });
+    host.daemonVersion = daemonVersion; host.work = 0;
+    host.onRestart = () => { host.daemonVersion = replacement; };
     await client.connect();
     expect(client.status).toBe('ready');
     expect(fake.controls).toMatchObject([{ op: 'host.restart', params: { mode: 'drain' } }, { op: 'host.status' }]);
     expect(fake.requests.filter(request => request.op === 'hello')).toHaveLength(2);
-    if (replacement === 'matching') expect(client.buildMismatch).toBeUndefined();
-    else expect(client.buildMismatch).toMatchObject({ daemonVersion: 'another', activeWork: 0 });
+    if (replacement === expectedDaemonVersion) expect(client.buildMismatch).toBeUndefined();
+    else expect(client.buildMismatch).toMatchObject({ daemonVersion: replacement, activeWork: 0 });
+  });
+
+  it.each([
+    ['1.9.9', '2.0.0'],
+    ['2.0.0-rc.2', '2.0.0'],
+    ['2.0.0-rc.2', '2.0.0-rc.10'],
+    ['2.0.0+build-a', '2.0.0+build-b'],
+    ['2.0.0', '1.9.9-01'],
+    ['2.0.0', 'unknown'],
+  ])('client %s keeps idle daemon %s and reports the mismatch even with a newer manager', async (expectedDaemonVersion, daemonVersion) => {
+    const { client, fake, host } = await fixture({ expectedDaemonVersion,
+      expectedComposition: { ...composition(), managerVersion: '2.0.0' }, launch: { entrypoint: '/fixture/entrypoint.js' } });
+    host.daemonVersion = daemonVersion; host.work = 0; host.composition!.managerVersion = '1.9.9';
+    await client.connect();
+    expect(client.status).toBe('ready');
+    expect(client.buildMismatch).toMatchObject({ daemonVersion, expectedDaemonVersion, activeWork: 0 });
+    expect(fake.controls).toEqual([]);
   });
 
   describe.each(['managerVersion', 'providerDigest', 'absent'] as const)('composition-only %s mismatch', field => {
@@ -162,7 +188,7 @@ describe('daemon build compatibility', () => {
       'attaches without replacement when %s', async guard => {
         const launch = vi.spyOn(supervisor, 'spawnDetachedDaemon');
         const { client, fake, host } = await fixture({ expectedComposition: { ...composition(), managerVersion: '2.0.0' },
-          ...(guard === 'no-launch' ? {} : { launch: { entrypoint: '/fixture/entrypoint.js' } }) }, guard === 'pinned');
+          ...(guard === 'no-launch' ? {} : { launch: { entrypoint: '/fixture/entrypoint.js' } }) }, { pinned: guard === 'pinned' });
         host.work = guard === 'busy' ? 1 : 0;
         if (field === 'absent') host.composition = undefined;
         else { host.composition!.managerVersion = '1.9.9'; if (field === 'providerDigest') host.composition!.providerDigest = 'd'.repeat(64); }
@@ -185,6 +211,18 @@ describe('daemon build compatibility', () => {
     expect(client.status).toBe('ready'); expect(client.buildMismatch).toBeUndefined();
     expect(fake.controls).toMatchObject([{ op: 'host.restart', params: { mode: 'drain' } }, { op: 'host.status' }]);
     expect(fake.requests.filter(request => request.op === 'hello')).toHaveLength(2);
+  });
+
+  it('replaces an idle older composition without an expected daemon version', async () => {
+    const expectedComposition = { ...composition(), managerVersion: '2.0.0' };
+    const { client, fake, host } = await fixture({ expectedComposition, launch: { entrypoint: '/fixture/entrypoint.js' } },
+      { expectDaemonVersion: false });
+    host.work = 0;
+    host.composition!.managerVersion = '1.9.9';
+    host.onRestart = () => { host.composition = { ...expectedComposition }; };
+    await client.connect();
+    expect(client.status).toBe('ready'); expect(client.buildMismatch).toBeUndefined();
+    expect(fake.controls).toMatchObject([{ op: 'host.restart', params: { mode: 'drain' } }, { op: 'host.status' }]);
   });
 
   it.each([
@@ -219,10 +257,10 @@ describe('daemon build compatibility', () => {
   it.each(['daemonVersion', 'managerVersion', 'providerDigest'] as const)('launches only once after draining a differing %s even when the replacement receipt names another build', async field => {
     let connector!: TransportConnector;
     const { client, fake, host, target } = await fixture({ launch: { entrypoint: '/fixture/entrypoint.js' },
-      ...(field === 'daemonVersion' ? {} : { expectedComposition: { ...composition(), managerVersion: '2.0.0' } }),
+      ...(field === 'daemonVersion' ? { expectedDaemonVersion: '2.0.0' } : { expectedComposition: { ...composition(), managerVersion: '2.0.0' } }),
       connector: receiver => connector(receiver) });
     connector = fake.connector;
-    if (field === 'daemonVersion') host.daemonVersion = 'previous';
+    if (field === 'daemonVersion') host.daemonVersion = '1.9.9';
     else { host.composition!.managerVersion = '1.9.9'; if (field === 'providerDigest') host.composition!.providerDigest = 'd'.repeat(64); }
     host.work = 0;
     const previous = structuredClone(host.identity);
@@ -275,7 +313,7 @@ describe('daemon build compatibility', () => {
   });
 
   it('retains identity checks when the build is otherwise compatible', async () => {
-    const { client, host } = await fixture({}, true);
+    const { client, host } = await fixture({}, { pinned: true });
     host.daemonVersion = 'previous'; host.identity = { ...host.identity, instanceId: 'unexpected' };
     await expect(client.connect()).rejects.toThrow(/pinned target/);
     expect(client.status).toBe('blocked'); expect(client.buildMismatch).toBeUndefined();

@@ -73,10 +73,14 @@ bounded extension-defined payloads; built-in operations use discriminated types.
   informational. Sessions keep using the daemon's build and configuration.
 - Transparent refresh of a provably idle daemon is limited to an initial,
   launch-capable connection without an explicit expected daemon identity, and
-  only when the daemon version differs. Composition differences alone never
-  trigger replacement. Unknown active work is not proof of idleness. Established
-  clients' automatic and manual reconnects never replace the daemon, even when
-  idle, so they cannot undo another client's restart.
+  only for a newer installed daemon version or composition. For a composition
+  upgrade, the daemon version must match if the client specifies an expected
+  version. The installed composition qualifies if the daemon reports none.
+  Otherwise the manager package must match, both manager versions must be
+  stable, and the installed manager version must be newer. Unknown active work
+  is not proof of idleness.
+  Established clients' automatic and manual reconnects never replace the
+  daemon, even when idle, so they cannot undo another client's restart.
 - Protocol and authenticated target identity mismatches remain blocking. Never
   automatically replace an incompatible-protocol daemon. Its fixed bootstrap
   response includes daemon version, supported protocol, root identity and state.

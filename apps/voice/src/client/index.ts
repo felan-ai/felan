@@ -31,8 +31,8 @@ export interface RemoteVoiceEngine extends VoiceEngineHandle, VoiceConnection {
 }
 
 /**
- * Connects to this user's engine. An idle engine from another build is shut down and reported as absent, so callers
- * start a current one; an engine from another build that is in a call is kept until the call ends.
+ * Connects to this user's engine. Reports an idle engine as absent after shutting it down if it uses protocol 1,
+ * is an older version, or is a different build of the same version. Keeps active calls and newer versions.
  * Set replaceStale to false for inspection and explicit lifecycle commands.
  */
 export async function connectVoiceApp(options: { agentDir: string; timeoutMs?: number; replaceStale?: boolean }): Promise<RemoteVoiceEngine | undefined> {
@@ -41,7 +41,7 @@ export async function connectVoiceApp(options: { agentDir: string; timeoutMs?: n
   if (connection === RETRY_LEGACY) connection = await connectEngine(options, true);
   if (connection === RETRY_LEGACY) throw new Error('Voice control legacy handshake failed.');
   const engine = connection;
-  if (!engine || options.replaceStale === false || engine.protocol === 2 && engine.build === VOICE_BUILD || engine.status().phase !== 'off') return engine;
+  if (!engine || options.replaceStale === false || engine.status().phase !== 'off' || !isStaleVoiceBuild(engine)) return engine;
   engine.dispatch({ type: 'shutdown' });
   let timer: ReturnType<typeof setTimeout> | undefined;
   try { await Promise.race([engine.lost, new Promise<void>(resolve => { timer = setTimeout(resolve, STALE_SHUTDOWN_MS); })]); }
@@ -53,6 +53,37 @@ export async function connectVoiceApp(options: { agentDir: string; timeoutMs?: n
     await delay(50);
   }
   return undefined;
+}
+
+function isStaleVoiceBuild(engine: VoiceConnection): boolean {
+  if (engine.protocol === 1) return true;
+  const build = /^(.+)\+(-?\d+)$/u;
+  const installed = build.exec(VOICE_BUILD), running = build.exec(engine.build ?? '');
+  if (!installed || !running || running[0] !== engine.build) return false;
+  const order = compareVersions(installed[1]!, running[1]!);
+  return order === 1 || order === 0 && installed[2] !== running[2];
+}
+
+function compareVersions(candidate: string, current: string): -1 | 0 | 1 | undefined {
+  const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*))?(?:\+[\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*)?$/u;
+  const next = semver.exec(candidate), previous = semver.exec(current);
+  if (!next || next[0] !== candidate || !previous || previous[0] !== current) return undefined;
+  const nextPre = next[4]?.split('.') ?? [], previousPre = previous[4]?.split('.') ?? [];
+  if ([...nextPre, ...previousPre].some(part => /^0\d+$/u.test(part))) return undefined;
+  for (let index = 1; index <= 3; index++) {
+    if (next[index] !== previous[index]) return BigInt(next[index]!) > BigInt(previous[index]!) ? 1 : -1;
+  }
+  if (!nextPre.length || !previousPre.length) return nextPre.length === previousPre.length ? 0 : nextPre.length ? -1 : 1;
+  for (let index = 0; index < nextPre.length; index++) {
+    const left = nextPre[index]!, right = previousPre[index];
+    if (right === undefined) return 1;
+    if (left === right) continue;
+    const leftNumeric = /^\d+$/u.test(left), rightNumeric = /^\d+$/u.test(right);
+    if (leftNumeric && rightNumeric) return BigInt(left) > BigInt(right) ? 1 : -1;
+    if (leftNumeric !== rightNumeric) return leftNumeric ? -1 : 1;
+    return left > right ? 1 : -1;
+  }
+  return nextPre.length === previousPre.length ? 0 : -1;
 }
 
 export function isVoiceAppListening(agentDir: string): Promise<boolean> {
