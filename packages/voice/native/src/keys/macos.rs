@@ -182,7 +182,6 @@ fn run_tap(tap: &CFMachPort, state: &State, stopped: &mpsc::Receiver<()>) -> Res
         .context("could not create voice key tap run loop source")?;
     let mode = unsafe { kCFRunLoopDefaultMode };
     run_loop.add_source(Some(&source), mode);
-    CGEvent::tap_enable(tap, true);
     let _ = state.events.send(Event::Listening);
 
     while matches!(stopped.try_recv(), Err(mpsc::TryRecvError::Empty)) {
@@ -202,7 +201,7 @@ fn create_tap(context: &TapContext<'_>) -> Option<CFRetained<CFMachPort>> {
     .into_iter()
     .find_map(|location| {
         // The context outlives the tap, which is invalidated before leaving this thread.
-        unsafe {
+        let tap = unsafe {
             CGEvent::tap_create(
                 location,
                 CGEventTapPlacement::HeadInsertEventTap,
@@ -212,7 +211,14 @@ fn create_tap(context: &TapContext<'_>) -> Option<CFRetained<CFMachPort>> {
                 Some(on_event),
                 ptr::from_ref(context).cast_mut().cast(),
             )
+        }?;
+        // Without permission macOS still creates a listen-only tap, but never turns it on.
+        CGEvent::tap_enable(&tap, true);
+        if CGEvent::tap_is_enabled(&tap) {
+            return Some(tap);
         }
+        tap.invalidate();
+        None
     })
 }
 
