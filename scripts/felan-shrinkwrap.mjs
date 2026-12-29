@@ -17,11 +17,15 @@ export function createFelanShrinkwrap({ manifest, tarballs, pnpmLockfile }) {
       if (!tarball) throw new Error(`Missing packed artifact for ${name}`);
       return [name, `file:${tarball}`];
     }));
+    // This release may publish the workspace packages that other workspace packages depend on, so npm cannot fetch them yet.
+    const workspaceOverrides = Object.fromEntries([...tarballs]
+      .filter(([name]) => !Object.hasOwn(dependencies, name))
+      .map(([name, tarball]) => [name, `file:${tarball}`]));
     writeFileSync(join(directory, 'package.json'), `${JSON.stringify({
       name: manifest.name,
       version: manifest.version,
       dependencies,
-      overrides: pnpmPinnedVersions(pnpmLockfile, new Set(Object.keys(dependencies))),
+      overrides: { ...pnpmPinnedVersions(pnpmLockfile, new Set(Object.keys(dependencies))), ...workspaceOverrides },
     }, null, 2)}\n`);
     writeFileSync(join(directory, '.npmrc'), `registry=${REGISTRY}\n`);
     runNpm(['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], directory);
