@@ -76,8 +76,8 @@ Closing the terminal front end or TUI leaves the app and any call running.
 
 - The voice key works in `felan voice` only. Hold it to talk or double-tap it for a call.
   The default is right Option (`right ⌥`) on macOS and `F8` on Linux and Windows.
-  Right Option only acts while the voice terminal is focused. Felan takes priority
-  over other dictation apps for that key on a best-effort basis. Grant your terminal
+  Right Option only acts while the voice terminal is focused. Other apps
+  receive the key too, so do not use it for another dictation app. Grant your terminal
   app one-time access in System Settings → Privacy & Security → Accessibility.
 - In `felan voice`, hold-to-talk with terminal shortcuts like `F8` requires the kitty
   keyboard protocol. Without it, press once to start talking and again to stop.

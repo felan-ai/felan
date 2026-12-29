@@ -206,7 +206,8 @@ fn create_tap(context: &TapContext<'_>) -> Option<CFRetained<CFMachPort>> {
             CGEvent::tap_create(
                 location,
                 CGEventTapPlacement::HeadInsertEventTap,
-                CGEventTapOptions::Default,
+                // macOS holds back every key press until an active tap answers. A listen-only tap cannot block the keyboard.
+                CGEventTapOptions::ListenOnly,
                 mask,
                 Some(on_event),
                 ptr::from_ref(context).cast_mut().cast(),
@@ -240,17 +241,15 @@ unsafe extern "C-unwind" fn on_event(
         let event_ref = Some(unsafe { event.as_ref() });
         if CGEvent::integer_value_field(event_ref, CGEventField::KeyboardEventKeycode)
             == RIGHT_OPTION_KEYCODE
-            && let Ok(mut press) = state.press.lock()
         {
             let flags = CGEvent::flags(event_ref).bits();
-            let result = press.right_option(
-                flags & NX_DEVICERALTKEYMASK != 0,
-                flags & OTHER_MODIFIERS != 0,
-                state.armed.load(Ordering::Relaxed) && on_screen(),
-            );
-            state.key(result.action);
-            if result.swallow {
-                return ptr::null_mut();
+            let on_screen = on_screen();
+            if let Ok(mut press) = state.press.lock() {
+                state.key(press.right_option(
+                    flags & NX_DEVICERALTKEYMASK != 0,
+                    flags & OTHER_MODIFIERS != 0,
+                    state.armed.load(Ordering::Relaxed) && on_screen,
+                ));
             }
         }
     }
