@@ -9,11 +9,11 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use objc2_core_foundation::{
     CFBoolean, CFDictionary, CFMachPort, CFRetained, CFRunLoop, CFRunLoopRunResult, CFString,
-    kCFRunLoopDefaultMode,
+    CFType, kCFRunLoopDefaultMode,
 };
 use objc2_core_graphics::{
     CGEvent, CGEventField, CGEventFlags, CGEventTapLocation, CGEventTapOptions,
-    CGEventTapPlacement, CGEventTapProxy, CGEventType,
+    CGEventTapPlacement, CGEventTapProxy, CGEventType, CGSessionCopyCurrentDictionary,
 };
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -33,6 +33,18 @@ const OTHER_MODIFIERS: u64 = NX_DEVICELALTKEYMASK
 unsafe extern "C" {
     static kAXTrustedCheckOptionPrompt: &'static CFString;
     fn AXIsProcessTrustedWithOptions(options: &CFDictionary) -> u8;
+}
+
+/// Hardware key events reach every logged-in account. Only the account on screen may act on them.
+fn on_screen() -> bool {
+    let Some(session) = CGSessionCopyCurrentDictionary() else {
+        return false;
+    };
+    let session = unsafe { session.cast_unchecked::<CFString, CFType>() };
+    session
+        .get(&CFString::from_static_str("kCGSSessionOnConsoleKey"))
+        .and_then(|value| value.downcast::<CFBoolean>().ok())
+        .is_some_and(|value| value.value())
 }
 
 struct State {
@@ -234,7 +246,7 @@ unsafe extern "C-unwind" fn on_event(
             let result = press.right_option(
                 flags & NX_DEVICERALTKEYMASK != 0,
                 flags & OTHER_MODIFIERS != 0,
-                state.armed.load(Ordering::Relaxed),
+                state.armed.load(Ordering::Relaxed) && on_screen(),
             );
             state.key(result.action);
             if result.swallow {
