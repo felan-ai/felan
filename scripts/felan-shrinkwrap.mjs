@@ -21,8 +21,7 @@ export function createFelanShrinkwrap({ manifest, tarballs, pnpmLockfile }) {
       name: manifest.name,
       version: manifest.version,
       dependencies,
-      overrides: Object.fromEntries(Object.entries(pnpmPinnedVersions(pnpmLockfile))
-        .filter(([name]) => dependencies[name] === undefined)),
+      overrides: pnpmPinnedVersions(pnpmLockfile, new Set(Object.keys(dependencies))),
     }, null, 2)}\n`);
     writeFileSync(join(directory, '.npmrc'), `registry=${REGISTRY}\n`);
     runNpm(['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], directory);
@@ -70,13 +69,17 @@ export function pnpmPackageVersions(pnpmLockfile) {
   return versions;
 }
 
-// npm overrides for every third-party package that pnpm resolved to exactly one version. Packages
-// resolved to several versions keep npm's choice within their declared ranges.
-export function pnpmPinnedVersions(pnpmLockfile) {
+// npm overrides that keep transitive packages at the versions pnpm resolved. npm applies a `name@version`
+// override to every range that accepts that version, first match wins, so the newest version goes first.
+// npm rejects overrides that change a direct dependency.
+export function pnpmPinnedVersions(pnpmLockfile, directDependencies = new Set()) {
   return Object.fromEntries([...pnpmPackageVersions(pnpmLockfile)]
-    .filter(([, versions]) => versions.size === 1)
-    .map(([name, versions]) => [name, [...versions][0]])
-    .sort(([left], [right]) => left.localeCompare(right)));
+    .filter(([name]) => !directDependencies.has(name))
+    .sort(([left], [right]) => left.localeCompare(right))
+    .flatMap(([name, versions]) => versions.size === 1
+      ? [[name, [...versions][0]]]
+      : [...versions].sort((left, right) => right.localeCompare(left, 'en', { numeric: true }))
+        .map((version) => [`${name}@${version}`, version])));
 }
 
 function runNpm(args, cwd) {
