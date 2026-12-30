@@ -6,7 +6,9 @@ After the run settles, Prewalk restores the original pre-entry model and thinkin
 
 When a savings reporter is available, Prewalk reports each implementation turn as a `model-routing` saving. The observed target-model usage is the actual outcome; the estimated planner-model baseline uses two thirds of each observed input, output, and cache token class (rounded to whole tokens). The host prices both outcomes and records the dollar difference as estimated savings. Planning turns, same-model handoffs, and failed or aborted turns are not reported. Savings reporting is optional and never interrupts the Prewalk lifecycle.
 
-For complex repository work that benefits from substantial exploration, coordinated multi-file changes, dependency-aware planning, or broad verification, the model can request Prewalk by calling `enter_prewalk` for a new file-changing task. Conversation or repository activity from earlier requests does not prevent entry. The model should prefer to enter before exploring the current task; if its complexity becomes clear after read-only exploration, it can still enter before the task's first mutation. Model-requested entry is denied by default; set `entryApproval` to `ask` or `allow` to let the model enter. Small localized edits and routine one-file fixes should normally stay on the regular path. `/prewalk` remains available when the user wants to enter explicitly and does not ask for redundant approval. Read-only requests do not use Prewalk.
+By default only `/prewalk` starts Prewalk. With the default `entryApproval` of `deny`, the extension registers neither the `enter_prewalk` tool nor the static `prewalk` capability guidance, so the model cannot see or request Prewalk. Set `entryApproval` to `ask` or `allow` to register both.
+
+With `ask` or `allow`, for complex repository work that benefits from substantial exploration, coordinated multi-file changes, dependency-aware planning, or broad verification, the model can request Prewalk by calling `enter_prewalk` for a new file-changing task. Conversation or repository activity from earlier requests does not prevent entry. The model should prefer to enter before exploring the current task; if its complexity becomes clear after read-only exploration, it can still enter before the task's first mutation. Small localized edits and routine one-file fixes should normally stay on the regular path. `/prewalk` remains available when the user wants to enter explicitly and does not ask for redundant approval. Read-only requests do not use Prewalk.
 
 ## Requirements
 
@@ -34,13 +36,15 @@ Prewalk refuses to arm when no explicit mutation tool is active. Shell tools suc
 enter_prewalk {}  Enter Prewalk for complex repository work
 ```
 
-The no-argument tool requests a transition of the current run into planning, so it works while the agent is active. With the `ask` policy, the package root requests explicit entry approval through `pi.ui`, independently of Pi mode. A denial or unavailable interaction returns a tool error that directs the model to continue normally. The default `deny` rejects model-requested entry. Hosts can choose `ask` to approve each entry, or `allow` for unattended environments such as a cloud platform. Use the tool for complex repository work rather than small localized edits or routine one-file fixes. It must be called once and by itself. Conversation or repository activity from earlier requests does not prevent entry. Prefer entry before exploring the current task; if its complexity becomes clear after read-only exploration, call the tool before its first mutation. A mutation in the same model turn as a successful entry call cannot trigger handoff; the planning guidance must reach a later model turn first.
+The extension registers this tool only when `entryApproval` is `ask` or `allow`. The default `deny` leaves it unregistered. Hosts can choose `ask` to approve each entry, or `allow` for unattended environments such as a cloud platform. The host resolves the policy when it loads the extension, so a change applies to new sessions or after a reload.
+
+The no-argument tool requests a transition of the current run into planning, so it works while the agent is active. With the `ask` policy, the package root requests explicit entry approval through `pi.ui`, independently of Pi mode. A denial or unavailable interaction returns a tool error that directs the model to continue normally. Use the tool for complex repository work rather than small localized edits or routine one-file fixes. It must be called once and by itself. Conversation or repository activity from earlier requests does not prevent entry. Prefer entry before exploring the current task; if its complexity becomes clear after read-only exploration, call the tool before its first mutation. A mutation in the same model turn as a successful entry call cannot trigger handoff; the planning guidance must reach a later model turn first.
 
 The successful entry call and result are orchestration controls. They remain in the stored session transcript but are removed from model context. The `exit_plan_mode` call remains in context so the implementation model receives the approved plan argument. Current phase guidance is transient and replaced at the phase boundary, so the target receives the useful exploration, task graph, approved plan, and first valid change with implementation guidance rather than an instruction to keep planning.
 
 ## Plan review
 
-When plan review is active, the planner calls the following tool after preparing the task graph:
+The extension registers `exit_plan_mode` only when plan review resolves to `ask`. When plan review is active, the planner calls the following tool after preparing the task graph:
 
 ```text
 exit_plan_mode { plan: "<complete concise plan>" }
@@ -79,9 +83,10 @@ The handoff does not fork, summarize, or replace the session. Planning and imple
 
 This follows the [Prewalk design described by Stencil](https://stencil.so/blog/prewalk): transfer the grounded exploration, bounded work list, and first valid move rather than handing a detached plan document to a second reader.
 
-The extension also registers concise static `prewalk` capability guidance
-during initialization. Phase-specific planning and implementation instructions
-remain transient, stable-position context messages.
+When `entryApproval` is `ask` or `allow`, the extension also registers concise
+static `prewalk` capability guidance during initialization. Phase-specific
+planning and implementation instructions remain transient, stable-position
+context messages under every policy, including `/prewalk` runs under `deny`.
 
 ## Classifier guidance
 
@@ -181,9 +186,10 @@ and Agent Core's programmatic configuration API.
 ```
 
 `targetModel` defaults to `low`, `targetThinking` defaults to exact `medium`,
-`restorePlanner` defaults to `true`, `entryApproval` defaults to `ask`, and
+`restorePlanner` defaults to `true`, `entryApproval` defaults to `deny`, and
 `planReview` defaults to `inherit`. `inherit` resolves to `ask` when
-`entryApproval` is `ask`, and to `skip` otherwise. An explicit `ask` reviews
+`entryApproval` is `ask`, and to `skip` otherwise, so the default configuration
+registers no Prewalk tool. An explicit `ask` reviews
 every Prewalk run, including `/prewalk`; `skip` preserves the automatic planning
 and focused-mutation flow. An explicit `xhigh` target is available for unusually
 complex work, but does not change the `low` default.

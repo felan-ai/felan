@@ -688,7 +688,14 @@ try {
         if (prompt.includes('### web-access')) {
           throw new Error('Packed runtime retained a Web Access capability heading');
         }
-        const capabilityPositions = ['### ask-user', '### subagents', '### tasks', '### prewalk', '### browser', '### markitdown', '### progressive-context']
+        if (prompt.includes('### prewalk')
+          || runtime.session.getAllTools().some((tool) => tool.name === 'enter_prewalk' || tool.name === 'exit_plan_mode')) {
+          throw new Error('Packed runtime exposed Prewalk to the model under the default entry policy');
+        }
+        if (!runtime.session.extensionRunner?.getRegisteredCommands().some((command) => command.name === 'prewalk')) {
+          throw new Error('Packed runtime did not register the /prewalk command');
+        }
+        const capabilityPositions = ['### ask-user', '### subagents', '### tasks', '### browser', '### markitdown', '### progressive-context']
           .map((heading) => prompt.indexOf(heading));
         if (capabilityPositions.some((position) => position < 0)
           || capabilityPositions.some((position, index) => index > 0 && position <= capabilityPositions[index - 1])) {

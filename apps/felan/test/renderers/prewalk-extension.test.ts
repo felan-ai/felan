@@ -597,8 +597,23 @@ describe('flags and commands', () => {
     );
   });
 
+  it('registers only the /prewalk command when model entry is denied and review is inherited', () => {
+    const harness = createHarness({ prewalkOptions: { entryApproval: 'deny', planReview: 'inherit' } });
+
+    expect(harness.capabilities).toEqual([]);
+    expect([...harness.tools.keys()]).toEqual([]);
+    expect(harness.command.handler).toEqual(expect.any(Function));
+  });
+
+  it('keeps the review tool for /prewalk when model entry is denied and review is explicit', () => {
+    const harness = createHarness({ prewalkOptions: { entryApproval: 'deny', planReview: 'ask' } });
+
+    expect(harness.capabilities).toEqual([]);
+    expect([...harness.tools.keys()]).toEqual(['exit_plan_mode']);
+  });
+
   it('registers the sequential model-entry tool with no parameters', () => {
-    const harness = createHarness();
+    const harness = createHarness({ prewalkOptions: { planReview: 'ask' } });
     const tool = harness.tools.get('enter_prewalk');
 
     expect([...harness.tools.keys()]).toEqual(['enter_prewalk', 'exit_plan_mode']);
@@ -800,11 +815,12 @@ describe('model entry', () => {
     expect(await contextMessages(harness, [])).toEqual([]);
   });
 
-  it('denies model entry without prompting when configured deny', async () => {
+  it('denies model entry without prompting when a refreshed policy is deny', async () => {
     const harness = createHarness({
       idle: false,
-      prewalkOptions: { entryApproval: 'deny' },
+      prewalkOptions: { entryApproval: 'allow' },
     });
+    (harness.pi.config as Record<string, unknown>).entryApproval = 'deny';
 
     await expect(enterPrewalk(harness)).rejects.toThrow('disabled');
     expect(harness.ui.confirm).not.toHaveBeenCalled();
@@ -817,8 +833,8 @@ describe('model entry', () => {
       prewalkOptions: { entryApproval: 'allow' },
     });
 
-    await expect(enterPrewalk(harness)).rejects.toThrow('disabled');
-    expect(harness.ui.confirm).not.toHaveBeenCalled();
+    expect(harness.tools.has('enter_prewalk')).toBe(false);
+    expect(harness.capabilities).toEqual([]);
   });
 
   it.each(['json', 'print'] as const)('denies ask policy in non-interactive %s mode', async (mode) => {
@@ -1209,9 +1225,7 @@ describe('plan review', () => {
     await startPlanning(harness);
 
     expect((await contextMessages(harness, [])).at(-1)?.customType).toBe(PLANNING_MESSAGE_TYPE);
-    await expect(exitPlanMode(harness)).rejects.toThrow(
-      'Plan review is disabled for the active Prewalk run.',
-    );
+    expect(harness.tools.has('exit_plan_mode')).toBe(false);
   });
 
   it.each(['json', 'print'] as const)('auto-approves ask review with a trace in %s mode', async (mode) => {

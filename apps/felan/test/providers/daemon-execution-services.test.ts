@@ -85,6 +85,18 @@ it('supplies required services to package-owned execution entries', async () => 
   expect(commands).toEqual(expect.arrayContaining(['insights', 'prewalk', 'prompt-history', 'savings']));
 });
 
+it('exposes Prewalk only through /prewalk with the default configuration', async () => {
+  const f = await fixture(['tasks', 'prewalk']);
+  const session = f.root.runtime.session;
+  expect(session.extensionRunner?.getRegisteredCommands().map(command => command.name)).toContain('prewalk');
+  const tools = session.getAllTools().map(tool => tool.name);
+  expect(tools).toContain('TaskCreate');
+  expect(tools).not.toContain('enter_prewalk');
+  expect(tools).not.toContain('exit_plan_mode');
+  expect(session.systemPrompt).toContain('### tasks');
+  expect(session.systemPrompt).not.toContain('### prewalk');
+});
+
 it('assigns project scope at the known skill source and presents the savings dashboard', async () => {
   const f = await fixture(['subagents', 'askUser'], true);
   expect(f.root.runtime.session.resourceLoader.getSkills().skills.find(skill => skill.name === 'shared-test-skill')?.sourceInfo.scope).toBe('project');

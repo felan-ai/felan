@@ -28,6 +28,27 @@ describe('common-UI Prewalk root', () => {
     await h.shutdown();
   });
 
+  it('offers only the /prewalk command with the default configuration', async () => {
+    const defaults = Object.fromEntries(Object.entries(PREWALK_CONFIG.fields).map(([name, field]) => [name, field.default]));
+    const h = harness(undefined, defaults);
+    expect([...h.tools.keys()]).toEqual([]);
+    expect(h.registerCapability).not.toHaveBeenCalled();
+    expect(h.registerCommand).toHaveBeenCalledExactlyOnceWith('prewalk', expect.anything());
+    await h.shutdown();
+  });
+
+  it.each([
+    [{ entryApproval: 'deny', planReview: 'ask' }, ['exit_plan_mode'], false],
+    [{ entryApproval: 'allow', planReview: 'inherit' }, ['enter_prewalk'], true],
+    [{ entryApproval: 'ask', planReview: 'skip' }, ['enter_prewalk'], true],
+    [{ entryApproval: 'ask', planReview: 'inherit' }, ['enter_prewalk', 'exit_plan_mode'], true],
+  ])('registers the tools and entry guidance that %j can use', async (config, tools, guidance) => {
+    const h = harness(undefined, config);
+    expect([...h.tools.keys()]).toEqual(tools);
+    expect(h.registerCapability.mock.calls.map(([capability]) => capability.id)).toEqual(guidance ? ['prewalk'] : []);
+    await h.shutdown();
+  });
+
   it('withholds Prewalk from a subagent session without requesting UI', async () => {
     const h = harness(undefined, {}, { id: 'child', root: 'root', parent: 'root' });
     await h.start();
@@ -55,13 +76,6 @@ describe('common-UI Prewalk root', () => {
     Object.assign(h.context, { hasUI: false, mode: 'print' });
     expect(await h.execute('enter_prewalk', {})).toMatchObject({ details: { phase: 'planning' } });
     expect(h.select).not.toHaveBeenCalled();
-    await h.shutdown();
-  });
-
-  it('preserves deny policy without requesting UI', async () => {
-    const h = harness(undefined, { entryApproval: 'deny' });
-    await expect(h.execute('enter_prewalk', {})).rejects.toThrow('disabled');
-    expect(h.request).not.toHaveBeenCalled();
     await h.shutdown();
   });
 
@@ -225,6 +239,8 @@ function harness(request = vi.fn<ExtensionUi['request']>().mockResolvedValue(ans
     throw new Error('Feature UI service must not be read');
   });
   const setActiveTools = vi.fn();
+  const registerCapability = vi.fn<FelanExtensionAPI['registerCapability']>();
+  const registerCommand = vi.fn();
   const context = {
     model, mode: 'tui', hasUI: true, scopedModels: [],
     modelRegistry: { getAvailable: () => [model], hasConfiguredAuth: () => true },
@@ -237,13 +253,13 @@ function harness(request = vi.fn<ExtensionUi['request']>().mockResolvedValue(ans
     services: { get: getService },
     ui: { request, notify: vi.fn(), status: vi.fn(), removeStatus: vi.fn(), present: vi.fn() },
     runtime: {}, getThinkingLevel: () => 'high', getActiveTools: () => ['read', 'write', 'enter_prewalk', 'exit_plan_mode'], setActiveTools,
-    setThinkingLevel, setModel, registerCapability: vi.fn(), registerCommand: vi.fn(),
+    setThinkingLevel, setModel, registerCapability, registerCommand,
     events: { on: () => () => {}, emit: () => {} },
     registerTool: (tool: ToolDefinition) => tools.set(tool.name, tool),
     on: (name: string, handler: (event: unknown, ctx: ExtensionContext) => unknown) => handlers.set(name, [...handlers.get(name) ?? [], handler]),
   } as unknown as FelanExtensionAPI);
   return {
-    tools, context, select, request, getService, setModel, setThinkingLevel, setActiveTools,
+    tools, context, select, request, getService, setModel, setThinkingLevel, setActiveTools, registerCapability, registerCommand,
     start: async () => { for (const handler of handlers.get('session_start') ?? []) await handler({ type: 'session_start', reason: 'startup' }, context); },
     execute: (name: string, args: unknown, signal?: AbortSignal) => tools.get(name)!.execute('call', args, signal, undefined, context),
     shutdown: async () => { for (const handler of handlers.get('session_shutdown') ?? []) await handler({}, context); },

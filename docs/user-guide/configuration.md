@@ -613,9 +613,12 @@ deny the request instead of waiting for input. Explicit `/prewalk` is already
 user intent and bypasses this gate. The local `/settings` screen edits these
 values and persists them to `settings.json`.
 
-`entryApproval` accepts `ask`, `allow`, or `deny`, and defaults to `deny`. `planReview` accepts
+`entryApproval` accepts `ask`, `allow`, or `deny`, and defaults to `deny`. Under
+`deny`, Felan registers neither the `enter_prewalk` tool nor the Prewalk
+system-prompt guidance, so only `/prewalk` starts Prewalk. `planReview` accepts
 `inherit`, `ask`, or `skip`: `inherit` asks when `entryApproval` is `ask` and
-skips otherwise. The example above uses the unattended policy explicitly, so
+skips otherwise. The `exit_plan_mode` tool is registered only when plan review
+resolves to `ask`. The example above uses the unattended policy explicitly, so
 model entry is allowed and plan review is skipped.
 
 CLI session overrides use a generic JSON object, validated by the host against

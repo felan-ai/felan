@@ -99,7 +99,7 @@ export const PREWALK_CONFIG = defineExtensionConfig({
     }),
     restorePlanner: configField.boolean({ default: true, description: 'Restore the planner after implementation' }),
     entryApproval: configField.enum(['ask', 'allow', 'deny'], {
-      default: 'deny', description: 'Approval policy for model-entered Prewalk',
+      default: 'deny', description: 'Approval policy for model-entered Prewalk; deny hides the entry tool',
     }),
     planReview: configField.enum(['inherit', 'ask', 'skip'], {
       default: 'inherit', description: 'Plan review policy; inherit asks when entry approval asks',
@@ -191,7 +191,11 @@ const ExitPlanModeParams = Type.Object({
 }, { additionalProperties: false });
 
 function registerPrewalk(pi: FelanExtensionAPI, host?: PrewalkHost): void {
-  pi.registerCapability({
+  let config = pi.config as unknown as PrewalkConfig;
+  // The host resolves extension configuration once per load, so registration decides what the model sees. Under `deny`
+  // a registered entry tool can only fail, and its guidance still tells the model to call it.
+  const modelEntry = config.entryApproval !== 'deny';
+  if (modelEntry) pi.registerCapability({
     id: 'prewalk',
     instructions: 'Use Prewalk for complex repository work that benefits from substantial exploration, coordinated multi-file changes, dependency-aware planning, or broad verification. Do not use it for small localized edits, routine one-file fixes, read-only requests, or when injected planning or implementation guidance is already present. For a new complex file-changing task without that guidance, call enter_prewalk as the only tool call in the response. Conversation or repository activity from earlier requests does not prevent entry. Prefer to enter before exploring the current task; if its complexity becomes clear after read-only exploration, enter before its first mutation. Depending on the configured entry policy, the tool may ask the user for approval or decline model-requested entry; if declined, continue on the regular path. The tool is available in the root session and mutation-capable subagents. During an active run, follow the injected planning, task-tracking, implementation, and verification guidance. The user can enter explicitly with /prewalk or exit with /prewalk exit (or /prewalk off).',
   });
@@ -200,7 +204,6 @@ function registerPrewalk(pi: FelanExtensionAPI, host?: PrewalkHost): void {
   // subagents exist. A subagent cannot ask the user to approve Prewalk: its prompts would reach the user out of context.
   const current = pi.services.get(SESSIONS_SERVICE)?.current;
   const subagent = current !== undefined && current.id !== current.root;
-  let config = pi.config as unknown as PrewalkConfig;
   let targetModel = parseTargetModel(config.targetModel)!;
   let state: PrewalkState = { phase: 'idle' };
   let plannerSnapshot: PlannerSnapshot | undefined;
@@ -815,7 +818,7 @@ function registerPrewalk(pi: FelanExtensionAPI, host?: PrewalkHost): void {
     return state.phase === 'reviewing' && state.run === reviewRun;
   }
 
-  pi.registerTool({
+  if (modelEntry) pi.registerTool({
     name: ENTER_PREWALK_TOOL,
     label: 'Enter Prewalk',
     description: 'Enter same-session Prewalk for a complex repository task that requires substantial exploration, coordinated multi-file changes, dependency-aware planning, or broad verification. Do not call it for small localized edits, routine one-file fixes, read-only work, or when injected guidance already directs planning or implementation. Call this once, as the only tool call in the response. Conversation or repository activity from earlier requests does not prevent entry. Prefer to enter before exploring the current task; if its complexity becomes clear after read-only exploration, enter before its first mutation.',
@@ -861,7 +864,7 @@ function registerPrewalk(pi: FelanExtensionAPI, host?: PrewalkHost): void {
     },
   });
 
-  pi.registerTool({
+  if (effectivePlanReview(config) === 'ask') pi.registerTool({
     name: EXIT_PLAN_MODE_TOOL,
     label: 'Exit Plan Mode',
     description: 'Present the completed Prewalk plan for user review. Pass the full plan and call this as the only tool in the response. Approval returns to planning so the first focused mutation can trigger the implementation-model handoff. Feedback keeps planning active; cancellation exits Prewalk.',
