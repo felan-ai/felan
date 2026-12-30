@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import type { SessionEntry, SessionManager, SessionTreeNode } from '@earendil-works/pi-coding-agent';
 import { stopReasonOf, type OperationResult } from '@felan-ai/session-protocol';
 import { boundedText } from './projection.js';
+import { splitPromptContext } from './prompt-context.js';
 
 type TreeEntry = OperationResult<'session.tree'>['entries'][number];
 type ToolCall = { name: string; arguments: unknown };
@@ -83,7 +84,8 @@ function summary(entry: SessionEntry): string {
   switch (entry.type) {
     case 'message':
       if (entry.message.role === 'bashExecution') return entry.message.command;
-      return 'content' in entry.message ? textOf(entry.message.content) : '';
+      if (!('content' in entry.message)) return '';
+      return entry.message.role === 'user' ? splitPromptContext(textOf(entry.message.content)).text : textOf(entry.message.content);
     case 'custom_message': return textOf(entry.content);
     case 'compaction':
     case 'branch_summary': return entry.summary;

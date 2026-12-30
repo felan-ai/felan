@@ -1,6 +1,6 @@
 {
   "name": "@felan-ai/ext-prompt-history",
-  "version": "0.13.14",
+  "version": "0.13.15",
   "description": "TUI prompt-history picker for Felan",
   "license": "MIT",
   "type": "module",

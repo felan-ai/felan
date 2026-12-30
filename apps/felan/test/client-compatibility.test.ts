@@ -320,3 +320,39 @@ describe('daemon build compatibility', () => {
   });
 
 });
+
+describe('client kinds an older daemon does not know', () => {
+  const kinds = (fake: FakeTransport) => fake.requests.flatMap(request => request.op === 'hello' ? [request.params.kind] : []);
+  function rejectHello(fake: FakeTransport, rejects: (kind: string) => boolean) {
+    const send = fake.onSend;
+    fake.onSend = (request, connection) => {
+      if (!('control' in request) && request.op === 'hello' && rejects(request.params.kind)) {
+        fake.frame({ v: 1, re: request.id, outcome: 'rejected', error: { code: 'invalid_request', message: 'Schema validation failed', retryable: false } }, connection);
+      } else send(request, connection);
+    };
+  }
+
+  it('greets again as a headless client and reports that kind', async () => {
+    const { client, fake } = await fixture({ kind: 'voice' });
+    rejectHello(fake, kind => kind === 'voice');
+    await client.connect();
+    expect(client.status).toBe('ready');
+    expect(kinds(fake)).toEqual(['voice', 'headless']);
+    expect(client.kind).toBe('headless');
+  });
+
+  it('keeps the voice kind on a daemon that knows it', async () => {
+    const { client, fake } = await fixture({ kind: 'voice' });
+    expect(client.kind).toBeUndefined();
+    await client.connect();
+    expect(kinds(fake)).toEqual(['voice']);
+    expect(client.kind).toBe('voice');
+  });
+
+  it('does not greet again as a kind that every daemon knows', async () => {
+    const { client, fake } = await fixture({ kind: 'acp' });
+    rejectHello(fake, () => true);
+    await expect(client.connect()).rejects.toThrow('Daemon handshake rejected');
+    expect(kinds(fake)).toEqual(['acp']);
+  });
+});

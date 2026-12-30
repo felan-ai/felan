@@ -18,6 +18,7 @@ import { messageSize } from './message-bounds.js';
 import { boundSnapshot, decodeHistoryCursor, encodeHistoryCursor } from './snapshot-bounds.js';
 import type { HeldInput } from './run-hold.js';
 import { prepareNativeQueueEdit, type QueuedMessage, type QueuedUserMessage } from './native-queue.js';
+import { splitPromptContext, splitQueuedPrompt, withPromptContext } from './prompt-context.js';
 
 export type ProjectionOutput = SessionEvent | TextStreamEvent;
 type ProjectionExtras = Pick<SessionSnapshot, 'children' | 'processes' | 'interactions'>;
@@ -205,8 +206,10 @@ export class SessionProjection {
   }
 
   private restoreResult(requestId: string, held: readonly QueueItem[], steering: readonly string[], followUp: readonly string[]): OperationResult<'queue.clear'> {
-    const result = { steering: [...steering, ...held.filter(item => item.kind === 'steer').map(item => promptInput(item.prompt).text)],
-      followUp: [...followUp, ...held.filter(item => item.kind === 'follow_up').map(item => promptInput(item.prompt).text)] };
+    // The text goes back to an editor, where a client's context would read as the user's own words.
+    const restored = (kind: QueueItem['kind'], native: readonly string[]) => [...native.map(text => splitPromptContext(text).text),
+      ...held.filter(item => item.kind === kind).map(({ prompt: { context: _context, ...prompt } }) => promptInput(prompt).text)];
+    const result = { steering: restored('steer', steering), followUp: restored('follow_up', followUp) };
     if (result.steering.length + result.followUp.length > LIMITS.pageEntries) throw new Error('Too many queued messages.');
     const parsed = parseOperationResult('queue.clear', result);
     if (Buffer.byteLength(JSON.stringify({ v: 1, re: requestId, outcome: 'accepted', result: parsed })) > LIMITS.pageBytes / 2) throw new Error('Queued input exceeds the response byte limit.');
@@ -709,6 +712,12 @@ export function projectPiMessage(entry: MessageEntry, id = entry.id, origin?: Or
       content.splice(0, content.length, { type: 'tool_result', id: raw.toolCallId, text: resultText(raw), isError: raw.isError,
         ...(raw.details === undefined ? {} : { details: raw.details }) }, ...images);
     }
+    let context: Message['context'];
+    if (raw.role === 'user') for (const part of content as Message['content']) {
+      if (part.type !== 'text') continue;
+      const split = splitPromptContext(part.text);
+      if (split.context) { part.text = split.text; context = split.context; break; }
+    }
     const display = entry.type === 'message' ? messageDisplay(entry.message) : undefined;
     let details = 'details' in raw ? raw.details : undefined;
     if (raw.role === 'bashExecution') {
@@ -721,6 +730,7 @@ export function projectPiMessage(entry: MessageEntry, id = entry.id, origin?: Or
       ...(raw.role === 'bashExecution' ? { customType: 'bashExecution' } : {}),
       ...(details === undefined ? {} : { details }),
       ...(origin ? { origin } : {}),
+      ...(context ? { context } : {}),
     }, fallback, display);
   } catch { return fallback; }
 }
@@ -737,7 +747,7 @@ export function promptInput(prompt: QueueItem['prompt']) {
     if (part.type === 'image') images.push({ type: 'image', data: part.data, mimeType: part.mimeType });
     else text.push(part.type === 'text' ? part.text : `${part.name ?? 'Resource'}: ${part.uri}${part.description ? `\n${part.description}` : ''}`);
   }
-  return { text: text.join('\n'), images };
+  return { text: withPromptContext(text.join('\n'), prompt.context), images };
 }
 function queuedPrompt(message: QueuedMessage): QueueItem['prompt'] {
   if (message.role === 'user' || message.role === 'custom') {
@@ -746,7 +756,7 @@ function queuedPrompt(message: QueuedMessage): QueueItem['prompt'] {
       const prompt = parseSchema(PromptSchema, typeof content === 'string' ? { text: content } : { text: '', attachments: content.map(part => part.type === 'text'
         ? { type: 'text', text: part.text } : { type: 'image', mimeType: part.mimeType, data: part.data }) });
       validatePrompt(prompt);
-      if (Buffer.byteLength(JSON.stringify(prompt)) <= LIMITS.statusTextBytes) return prompt;
+      if (Buffer.byteLength(JSON.stringify(prompt)) <= LIMITS.statusTextBytes) return message.role === 'user' ? splitQueuedPrompt(prompt) : prompt;
     } catch {}
   }
   const content = 'content' in message ? message.content : undefined;

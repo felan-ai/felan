@@ -14,6 +14,7 @@ export type { VoiceEngineHandle, VoiceCaption, VoiceChoices, VoiceCommand, Voice
 export { PENDING_UPDATES_NOTICE, voiceKeyLabel } from '../contracts.js';
 export { defaultVoiceKey, configuredVoiceKey, resolveVoiceSettings, voiceSettingsFromConfig } from '../runtime/settings.js';
 export { voiceChoices, voiceLanguageLabel } from '../engine/settings.js';
+export { stripVoiceRequest } from '../sessions/voice-request.js';
 
 const STALE_SHUTDOWN_MS = 5_000;
 const RETRY_LEGACY = Symbol('legacy voice engine');

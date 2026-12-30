@@ -76,6 +76,7 @@ interface Pending {
   liveAttachGeneration?: number;
 }
 const LIVENESS_OPERATIONS = new Set<Operation>(['hello', 'host.status']);
+const KINDS_BEFORE_OPEN_ENUM: readonly SessionClientOptions['kind'][] = ['tui', 'acp', 'headless'];
 const failure = (id: string, outcome: 'rejected' | 'indeterminate', code: string, message: string): Response =>
   ({ v: 1, re: id, outcome, error: { code, message, retryable: false } });
 
@@ -114,6 +115,7 @@ export class SessionClient implements Sessions {
   private mismatchedBuild: DaemonBuildMismatch | undefined;
   private terminalConnectionError: Error | undefined;
   private negotiated: OperationResult<'hello'> | undefined;
+  private acceptedKind: SessionClientOptions['kind'] | undefined;
   private connectionState: 'disconnected' | 'connecting' | 'ready' | 'incompatible' | 'blocked' | 'closed' = 'disconnected';
 
   constructor(private readonly options: SessionClientOptions) {
@@ -141,6 +143,8 @@ export class SessionClient implements Sessions {
   }
   get identity() { return this.pinned && structuredClone(this.pinned); }
   get capabilities() { return this.negotiated && structuredClone(this.negotiated); }
+  /** The client kind the daemon took this client as. It is `headless` when a daemon before 0.13 rejected a kind it did not know. */
+  get kind() { return this.negotiated && this.acceptedKind; }
   operations(_session: string): readonly Operation[] {
     if (this.connectionState !== 'ready') return [];
     return this.negotiated!.operations.filter((op): op is Operation => Object.hasOwn(OPERATION_CATALOG, op));
@@ -274,10 +278,15 @@ export class SessionClient implements Sessions {
         this.transport ??= await this.connectTransport(receiver);
       }
       if (this.closed || epoch !== this.epoch) { this.transport?.close(); throw new Error('Connection was superseded'); }
-      const hello = await this.exchange('hello', { clientVersion: this.options.clientVersion, protocol: PROTOCOL_VERSION,
-        kind: this.options.kind, interactionKinds: this.options.interactionKinds ?? [],
+      const greet = (kind: SessionClientOptions['kind']) => this.exchange('hello', { clientVersion: this.options.clientVersion, protocol: PROTOCOL_VERSION,
+        kind, interactionKinds: this.options.interactionKinds ?? [],
         capabilities: this.options.capabilities ?? [],
         target: protocolTarget(this.target) }, undefined, undefined, true);
+      let kind = this.options.kind;
+      let hello = await greet(kind);
+      // A daemon before 0.13 rejects a client kind it does not know and keeps the connection open for another hello.
+      if (hello.outcome === 'rejected' && hello.error.code === 'invalid_request' && !KINDS_BEFORE_OPEN_ENUM.includes(kind)
+        && !this.closed && epoch === this.epoch) hello = await greet(kind = 'headless');
       if (this.closed || epoch !== this.epoch) throw new Error('Connection was superseded');
       if (hello.outcome !== 'accepted') throw new Error('Daemon handshake rejected');
       const result = hello.result;
@@ -306,7 +315,7 @@ export class SessionClient implements Sessions {
           ...(expectedComposition ? { expectedComposition: structuredClone(expectedComposition) } : {}),
           ...(work === undefined ? {} : { activeWork: work }) };
       }
-      this.negotiated = structuredClone(result);
+      this.negotiated = structuredClone(result); this.acceptedKind = kind;
       for (const interaction of this.queuedInteractions) this.acceptInteraction(interaction);
       this.queuedInteractions = []; this.queuedInteractionBytes = 0;
       for (const attachment of this.attachments.values()) {

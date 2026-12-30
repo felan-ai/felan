@@ -41,7 +41,7 @@ export async function runVoiceHost(args: readonly string[] = process.argv.slice(
         });
         const expectedComposition = await resolveClientHostComposition(target);
         const client = new SessionClient({ target, clientVersion: FELAN_VERSION, expectedDaemonVersion: DAEMON_VERSION,
-          expectedComposition, kind: 'headless', interactionKinds: kinds, reconnectDelayMs: 250, reconnectMaxDelayMs: 5_000 });
+          expectedComposition, kind: 'voice', interactionKinds: kinds, reconnectDelayMs: 250, reconnectMaxDelayMs: 5_000 });
         const account = new FelanAccount({ agentDir: clientConfigurationRoot(options), client: { kind: 'voice', version: FELAN_VERSION } });
         // Voice plays no live text. It does its session work in one queue, and Felan keeps a command for minutes, so a request to
         // another device must end early. An open and one request together stay below voice's 30-second limit for a tool call.

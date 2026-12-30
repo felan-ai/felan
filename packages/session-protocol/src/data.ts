@@ -1,6 +1,6 @@
 import { Type, type Static } from 'typebox';
 import { LIMITS, ProtocolValidationError } from './limits.js';
-import { AbsolutePathSchema, ClientKindSchema, CounterSchema, CursorSchema, IdSchema, JsonValueSchema, ModelSchema, NameSchema, ThinkingSchema, enumOf, parseSchema, text, unboundedText } from './schema.js';
+import { AbsolutePathSchema, ClientKindSchema, CounterSchema, CursorSchema, IdSchema, JsonValueSchema, LabelSchema, ModelSchema, NameSchema, ThinkingSchema, enumOf, parseSchema, text, unboundedText } from './schema.js';
 import { UiPresentationSchema, parseUiPresentation } from './ui.js';
 
 import { ActiveMessageDisplaySchema, StopReasonSchema } from './message-display.js';
@@ -10,7 +10,14 @@ export const PromptAttachmentSchema = Type.Union([
   Type.Object({ type: Type.Literal('image'), mimeType: enumOf(['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const), data: unboundedText(), name: Type.Optional(text(256)) }),
   Type.Object({ type: Type.Literal('resource_link'), uri: unboundedText(1), name: Type.Optional(text(256)), mimeType: Type.Optional(text(256)), description: Type.Optional(unboundedText()) }),
 ]);
-export const PromptSchema = Type.Object({ text: unboundedText(), attachments: Type.Optional(Type.Array(PromptAttachmentSchema)) });
+/**
+ * Text a client adds for the model that the user did not write, such as the notes of a voice call. `from` names the client
+ * that wrote it. The model reads it after the prompt, and a transcript shows it apart from the prompt's own text. A daemon
+ * before 0.13 drops the field without an error.
+ */
+export const PromptContextSchema = Type.Object({ from: LabelSchema, text: unboundedText(1) });
+export const PromptSchema = Type.Object({ text: unboundedText(), attachments: Type.Optional(Type.Array(PromptAttachmentSchema)),
+  context: Type.Optional(PromptContextSchema) });
 export const AutomationSourceSchema = text(256, 1);
 export const ChannelProviderSchema = Type.String({ minLength: 1, maxLength: 64, pattern: '^[a-z][a-z0-9_-]*$', 'x-maxBytes': 64 });
 export const OriginSchema = Type.Union([
@@ -53,6 +60,8 @@ export const MessageSchema = Type.Object({
   role: enumOf(['user', 'assistant', 'tool', 'system', 'custom'] as const),
   content: Type.Array(ContentSchema),
   timestamp: CounterSchema, customType: Type.Optional(NameSchema), details: Type.Optional(JsonValueSchema), origin: Type.Optional(OriginSchema),
+  /** A user message's prompt context. Its text is not part of `content`. */
+  context: Type.Optional(PromptContextSchema),
 });
 export const HistoryPageSchema = Type.Object({
   revision: CounterSchema, branch: IdSchema,
@@ -98,6 +107,8 @@ export const SessionSummarySchema = Type.Object({ ...sessionSummaryFields, revis
 export const SessionsPageSchema = Type.Object({ entries: Type.Array(SessionSummarySchema), cursor: Type.Optional(CursorSchema),
 });
 export type Prompt = Static<typeof PromptSchema>;
+export type PromptContext = Static<typeof PromptContextSchema>;
+export type ClientKind = Static<typeof ClientKindSchema>;
 export type PromptAttachment = Static<typeof PromptAttachmentSchema>;
 export type Origin = Static<typeof OriginSchema>;
 export type Policy = Static<typeof PolicySchema>;

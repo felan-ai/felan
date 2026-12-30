@@ -274,7 +274,7 @@ describe('voice host', () => {
     const target = { kind: 'production', agentDir, storeRoots: [] };
     expect(compose).toHaveBeenCalledExactlyOnceWith(target);
     expect(SessionClient).toHaveBeenCalledExactlyOnceWith({ target, clientVersion: FELAN_VERSION, expectedDaemonVersion: DAEMON_VERSION,
-      expectedComposition: composition, kind: 'headless', interactionKinds: [...VOICE_INTERACTION_KINDS], reconnectDelayMs: 250, reconnectMaxDelayMs: 5_000 });
+      expectedComposition: composition, kind: 'voice', interactionKinds: [...VOICE_INTERACTION_KINDS], reconnectDelayMs: 250, reconnectMaxDelayMs: 5_000 });
     const options = runApp.mock.calls[0]![0];
     expect(options.agentDir).toBe(agentDir);
     // Voice plays no live text. An open and one request to another device together stay below its 30-second limit for a tool call.

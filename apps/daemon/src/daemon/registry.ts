@@ -5,7 +5,7 @@ import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { announceRunHold, type AgentRuntime, type AgentSession, type SessionEntry } from '@felan-ai/agent-core';
-import { AbsolutePathSchema, parseInteraction, parseSchema, type Interaction, type InteractionAnswer, type KnownSessionChange, type OperationParams, type Origin, type Policy, type SessionSnapshot } from '@felan-ai/session-protocol';
+import { AbsolutePathSchema, parseInteraction, parseSchema, type ClientKind, type Interaction, type InteractionAnswer, type KnownSessionChange, type OperationParams, type Origin, type Policy, type SessionSnapshot } from '@felan-ai/session-protocol';
 import { RegistryExecutions, ExecutionHost } from './executions.js';
 import { executionSummaryCache } from './execution-summary-cache.js';
 import { syncDescriptor } from './durability.js';
@@ -83,7 +83,7 @@ const restartTrigger: RunTrigger = { customType: RUN_CONTINUED_MESSAGE_TYPE, con
 interface Entry {
   binding: SessionBinding;
   projection: SessionProjection;
-  attachments: Map<string, { principal: string; kind: 'tui' | 'acp' | 'headless' }>;
+  attachments: Map<string, { principal: string; kind: ClientKind }>;
   services: Set<RegistryService>;
   prepareUiAction?: ReturnType<typeof createUiVocabulary>['prepareAction'];
   dispatches: Set<string>;
@@ -759,7 +759,7 @@ export class SessionRegistry {
     return () => { if (this.commandDispatcher === available) this.commandDispatcher = undefined; };
   }
 
-  async attach(id: string, metadata: { principal: string; kind: 'tui' | 'acp' | 'headless' }): Promise<{ attachment: string; snapshot: SessionSnapshot }> {
+  async attach(id: string, metadata: { principal: string; kind: ClientKind }): Promise<{ attachment: string; snapshot: SessionSnapshot }> {
     await this.restore(id); this.assertAdmission();
     const entry = this.require(id); const attachment = randomUUID();
     if (entry.projectionFailed) throw registryError('unavailable', 'Session projection failed; cleanup is still in progress.');

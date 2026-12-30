@@ -71,6 +71,12 @@ describe('voice session client', () => {
     expect(local.detach).toHaveBeenCalledExactlyOnceWith('here');
   });
 
+  it.each([['voice', true], ['headless', false], [undefined, false]] as const)('sends prompt context only to a daemon that took it as a voice client (%s)', (kind, keeps) => {
+    const { local, voice } = fixture();
+    Object.assign(local, { kind });
+    expect(voice.keepsPromptContext?.()).toBe(keeps);
+  });
+
   it('reports the daemon connection, not Felan’s, and asks Felan for one short page of other sessions', async () => {
     const { local, account, voice } = fixture();
     const listener = vi.fn();

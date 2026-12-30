@@ -19,6 +19,8 @@ export interface VoiceSessionClient {
     readonly state: { readonly status: string; readonly snapshot?: SessionSnapshot | undefined };
     readonly stored?: OtherDevice | undefined;
   } | undefined;
+  /** Whether this device's daemon keeps the context of a prompt. A host that cannot tell leaves this out. */
+  keepsPromptContext?(): boolean;
   /** Recent sessions on the user's other devices. A host that cannot reach them leaves this out. */
   otherDeviceSessions?(): Promise<readonly ClientSessionSummary[]>;
 }

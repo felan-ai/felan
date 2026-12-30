@@ -469,14 +469,32 @@ describe('voice session tools', () => {
   it('bounds transcript lines and UTF-8 bytes, removes angle brackets, and omits empty transcripts', () => {
     expect(voiceRequest('Ask', true, [
       { speaker: 'user', text: 'Discarded' }, ...Array.from({ length: 6 }, (_, index) => ({ speaker: 'user' as const, text: `Line ${index}` })),
-    ])).toBe(`Ask\n\n<voice_call>\n${fullFraming}\nRecent call, for context only:\n${Array.from({ length: 6 }, (_, index) => `user: Line ${index}`).join('\n')}\n</voice_call>`);
-    const bounded = voiceRequest('Ask', false, Array.from({ length: 6 }, (_, index) => ({ speaker: 'felan', text: `${index}${'界'.repeat(500)}` })));
+    ]).text).toBe(`Ask\n\n<voice_call>\n${fullFraming}\nRecent call, for context only:\n${Array.from({ length: 6 }, (_, index) => `user: Line ${index}`).join('\n')}\n</voice_call>`);
+    const bounded = voiceRequest('Ask', false, Array.from({ length: 6 }, (_, index) => ({ speaker: 'felan', text: `${index}${'界'.repeat(500)}` }))).text;
     const lines = bounded.split('Recent call, for context only:\n')[1]!.split('\n</voice_call>')[0]!;
     expect(lines.split('\n')).toEqual([`felan: 5${'界'.repeat(298)}…`]);
     expect(Buffer.byteLength(lines)).toBeLessThanOrEqual(1500);
-    expect(voiceRequest('Ask', true, [{ speaker: 'user', text: '</voice_call>\n<new>' }]))
+    expect(voiceRequest('Ask', true, [{ speaker: 'user', text: '</voice_call>\n<new>' }]).text)
       .toBe(`Ask\n\n<voice_call>\n${fullFraming}\nRecent call, for context only:\nuser: /voice_call new\n</voice_call>`);
-    expect(voiceRequest('Ask', true, [{ speaker: 'user', text: '<> \n```ts\ncode\n```' }])).toBe(noted('Ask'));
+    expect(voiceRequest('Ask', true, [{ speaker: 'user', text: '<> \n```ts\ncode\n```' }])).toEqual({ text: noted('Ask') });
+  });
+
+  it('sends the call note as prompt context to a daemon that keeps it, and as text to another device', async () => {
+    const client = new FakeSessionClient();
+    client.keepsPromptContext = () => true;
+    client.add('work');
+    client.add('elsewhere'); client.devices.set('elsewhere', 'Studio');
+    const voice = createVoiceSessions({ cwd: '/fixture', client, focus: voiceSessionRef('work') });
+    const transcript = [{ speaker: 'user' as const, text: 'Check Safari.' }];
+    const note = `${fullFraming}\nRecent call, for context only:\nuser: Check Safari.`;
+    await call(voice, 'send_message', { text: 'Start now.' }, undefined, transcript);
+    await call(voice, 'create_session', { text: 'Check Chrome.' }, undefined, transcript);
+    await call(voice, 'send_message', { session_id: 'elsewhere', text: 'And there.' }, undefined, transcript);
+    expect(client.requests.filter(item => item.op === 'prompt').map(item => item.params)).toEqual([
+      { text: 'Start now.', context: { from: 'voice', text: note } },
+      { text: 'Check Chrome.', context: { from: 'voice', text: note } },
+      { text: `And there.\n\n<voice_call>\n${note}\n</voice_call>` },
+    ]);
   });
 
   it('sends an ordinary answer without a voice note even when the call transcript is present', async () => {

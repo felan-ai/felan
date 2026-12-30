@@ -2,6 +2,7 @@ import { shellExecutionMessage } from './shell-execution.js';
 import type { AgentViewTranscript } from '../subagents/types.js';
 import { COMPACTION_MESSAGE_TYPE, parseCompactionPresentation } from '@felan-ai/ext-session-compaction/view';
 import type { Message, SessionSnapshot } from '@felan-ai/session-protocol';
+import { stripVoiceRequest } from '@felan-ai/voice-app/client';
 import { projectedNativeMessage, projectedStreamingContent, projectedStreamingMessage } from '../client/message-display.js';
 import { uiText } from '../client/ui.js';
 import type { AttachmentState } from '../client/sessions.js';
@@ -39,6 +40,30 @@ function sanitizeStoredMessage(message: NativeMessage): NativeMessage {
   return clean;
 }
 
+const spoken = new WeakMap<Message, Message | null>();
+/**
+ * A message that Felan Voice sent, ready to show. A daemon that keeps prompt context returns the call note apart from the
+ * text. Any other daemon leaves the note in the text, where it is taken out here.
+ */
+function voiceMessage(message: Message): Message | undefined {
+  if (message.role !== 'user') return undefined;
+  if (message.context?.from === 'voice') return message;
+  let result = spoken.get(message);
+  if (result === undefined) {
+    let noted = false;
+    const content = message.content.map(part => {
+      if (part.type !== 'text') return part;
+      const text = stripVoiceRequest(part.text);
+      noted ||= text !== part.text;
+      return { ...part, text };
+    });
+    // The same object on every render keeps the transcript from rebuilding the message.
+    result = noted ? { ...message, content } : null;
+    spoken.set(message, result);
+  }
+  return result ?? undefined;
+}
+
 function promptMessage(echo: PromptEcho): AgentViewTranscript['messages'][number] {
   let message = promptMessages.get(echo);
   if (!message) {
@@ -70,8 +95,10 @@ export function projectTuiTranscript(snapshot: SessionSnapshot, history: readonl
     try {
       const echo = confirmedEchoes.get(item.id);
       // Keeping the echoed value avoids rebuilding retained transcript components for a server timestamp change.
+      const voice = voiceMessage(item);
       const message = echo && item.role === 'user' && item.content.length === 1 && item.content[0]?.type === 'text' && item.content[0].text === echo.text
-        ? promptMessage(echo) : projectedNativeMessage(item);
+        ? promptMessage(echo) : projectedNativeMessage(voice ?? item);
+      if (voice && message) notes.push({ before: messages.length, text: 'From a voice call', level: 'info' });
       if (stored && message?.role === 'custom') fallbacks.push({ before: messages.length, text: messageText(item) });
       else if (message) messages.push(stored ? sanitizeStoredMessage(message) : message);
       else if (item.customType === COMPACTION_MESSAGE_TYPE) {
