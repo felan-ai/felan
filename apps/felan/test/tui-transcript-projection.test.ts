@@ -50,6 +50,22 @@ it('shows a move with its branch as one muted line instead of the model notice',
   } finally { f.transcript.dispose(); }
 });
 
+it.each([
+  ['its call note as context', { content: [{ type: 'text' as const, text: 'Check the build.' }], context: { from: 'voice', text: 'Note for the agent.' } }],
+  ['its call note in the text', { content: [{ type: 'text' as const, text: 'Check the build.\n\n<voice_call>\nNote for the agent.\n</voice_call>' }] }],
+])('labels a message from a voice call that has %s and shows only what was said', (_case, fields) => {
+  const f = fixture();
+  try {
+    const history: Message[] = [{ id: 'spoken', entryId: 'spoken', role: 'user', timestamp: 1, ...fields },
+      { id: 'typed', entryId: 'typed', role: 'user', timestamp: 2, content: [{ type: 'text', text: 'Typed after it.' }] }];
+    const frame = f.render(history);
+    expect(stripTerminalSequences(frame).split('\n').map(row => row.trim()).filter(Boolean)).toEqual(['From a voice call', 'Check the build.', 'Typed after it.']);
+    expect(frame).toContain(f.theme.fg('dim', 'From a voice call'));
+    const first = projectTuiTranscript(f.state, history, settings).messages[0];
+    expect(projectTuiTranscript(f.state, history, settings).messages[0]).toBe(first);
+  } finally { f.transcript.dispose(); }
+});
+
 it('updates streaming content without rebuilding retained transcript components', () => {
   const f = fixture();
   const rebuild = vi.spyOn(ToolActivityState.prototype, 'showSnapshot');

@@ -8,6 +8,17 @@ export function enumOf<const T extends readonly [string, ...string[]]>(values: T
   return Type.Enum<[...T]>([...values]);
 }
 
+const LABEL = { minLength: 1, maxLength: 64, pattern: '^[a-z][a-z0-9_-]*$', 'x-maxBytes': 64 };
+export const LabelSchema = Type.String(LABEL);
+
+/**
+ * An enum that a later version may extend. A reader takes a value it does not know as `fallback`, so a new value does not
+ * make an older reader refuse the data around it.
+ */
+export function openEnumOf<const T extends readonly [string, ...string[]]>(values: T, fallback: T[number]) {
+  return Type.Unsafe<T[number]>(Type.String({ ...LABEL, 'x-openEnum': { values, fallback } }));
+}
+
 export const text = (bytes: number, minLength = 0) => Type.String({ minLength, maxLength: bytes, 'x-maxBytes': bytes });
 export const unboundedText = (minLength = 0) => Type.String({ minLength });
 export const IdSchema = text(LIMITS.idBytes, 1);
@@ -16,7 +27,7 @@ export const PathSchema = Type.String({ minLength: 1, maxLength: LIMITS.pathByte
 export const AbsolutePathSchema = Type.String({ ...PathSchema, pattern: '^(?:/|[a-zA-Z]:[\\\\/]|\\\\\\\\)[^\u0000]*$' });
 export const CounterSchema = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
 export const RevisionSchema = CounterSchema;
-export const ClientKindSchema = enumOf(['tui', 'acp', 'headless'] as const);
+export const ClientKindSchema = openEnumOf(['tui', 'acp', 'headless', 'voice'] as const, 'headless');
 export const ThinkingSchema = enumOf(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const);
 export const ModelSchema = Type.Object({ provider: IdSchema, id: IdSchema });
 export const CursorSchema = text(4096, 1);
@@ -121,7 +132,7 @@ function wellFormed(value: string): boolean {
 
 type SchemaNode = TSchema & {
   type?: string; const?: unknown; enum?: unknown[]; required?: string[]; maxLength?: number;
-  'x-jsonValue'?: boolean; 'x-maxBytes'?: number; 'x-maxEncodedBytes'?: number; anyOf?: SchemaNode[];
+  'x-jsonValue'?: boolean; 'x-openEnum'?: { values: readonly string[]; fallback: string }; 'x-maxBytes'?: number; 'x-maxEncodedBytes'?: number; anyOf?: SchemaNode[];
   items?: SchemaNode; properties?: Record<string, SchemaNode>; patternProperties?: Record<string, SchemaNode>;
   additionalProperties?: boolean | SchemaNode;
 };
@@ -198,6 +209,8 @@ function enforceLimits(schema: SchemaNode, value: unknown): void {
 function normalize(schema: SchemaNode, value: unknown, sparse: boolean): unknown {
   enforceLimits(schema, value);
   if (schema['x-jsonValue']) return cloneJson(value as JsonValue);
+  const open = schema['x-openEnum'];
+  if (open && typeof value === 'string') return open.values.includes(value) ? value : open.fallback;
   if (schema.anyOf) return normalize(selectBranch(schema, value, true, sparse), value, sparse);
   if (Array.isArray(value) && schema.items) return value.map(item => normalize(schema.items!, item, sparse));
   if (schema.type === 'object' && value !== null && typeof value === 'object') {

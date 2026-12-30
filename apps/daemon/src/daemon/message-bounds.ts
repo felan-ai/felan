@@ -14,7 +14,9 @@ export function boundMessage(message: Message): Message {
   const originalSize = bytes(message);
   if (originalSize <= messageBytes) { measured.set(message, originalSize); return message; }
   const details = message.details;
-  const projected: Message = { ...message, content: [], ...(details === undefined ? {} : {
+  const context = message.context && bytes(message.context) > LIMITS.structuredBytes
+    ? { ...message.context, text: encodedPrefix(message.context.text, LIMITS.structuredBytes) } : message.context;
+  const projected: Message = { ...message, content: [], ...(context ? { context } : {}), ...(details === undefined ? {} : {
     details: bytes(details) <= LIMITS.structuredBytes ? details : {
       ...omitted,
       ...(details && typeof details === 'object' && !Array.isArray(details) && MESSAGE_DISPLAY_KEY in details

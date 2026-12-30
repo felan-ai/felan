@@ -216,10 +216,12 @@ interface ToolContext {
   runStarted(snapshot: SessionSnapshot, runId: string, otherDevice?: boolean): void;
 }
 
-function requestFor(context: ToolContext, ref: VoiceSessionRef, text: string) {
+function requestFor(context: ToolContext, ref: VoiceSessionRef, text: string, otherDevice: boolean) {
   const last = context.fullFraming.get(voiceSessionKey(ref));
   const full = last === undefined || context.now() - last >= 30 * 60_000;
-  return { text: voiceRequest(text, full, context.transcript), full };
+  // Felan cannot tell voice what the daemon on another device keeps.
+  const asContext = !otherDevice && context.client.keepsPromptContext?.() === true;
+  return { prompt: voiceRequest(text, full, context.transcript, asContext), full };
 }
 
 export async function executeTool(context: ToolContext, call: VoiceToolCall, signal: AbortSignal) {
@@ -267,8 +269,8 @@ export async function executeTool(context: ToolContext, call: VoiceToolCall, sig
           accepted(await client.request('session.rename', { name: title }, { session }));
         }
         signal.throwIfAborted();
-        const request = requestFor(context, ref, text);
-        const { runId } = accepted(await client.request('prompt', { text: request.text }, { session }));
+        const request = requestFor(context, ref, text, false);
+        const { runId } = accepted(await client.request('prompt', request.prompt, { session }));
         if (request.full) context.fullFraming.set(voiceSessionKey(ref), context.now());
         context.runStarted(snapshot, runId);
         return { session_id: ref.session, title: sessionTitle(title ?? attachments.read(ref)?.title ?? snapshot.title) };
@@ -297,8 +299,8 @@ export async function executeTool(context: ToolContext, call: VoiceToolCall, sig
       writable();
       const delivery = args.delivery === 'follow_up' ? 'follow_up' : 'steer';
       const op = voiceState(snapshot.run) === 'idle' ? 'prompt' : delivery;
-      const request = requestFor(context, ref, body!);
-      const result = accepted(await client.request(op, { text: request.text }, target));
+      const request = requestFor(context, ref, body!, otherDevice !== undefined);
+      const result = accepted(await client.request(op, request.prompt, target));
       if (request.full) context.fullFraming.set(key, context.now());
       if ('runId' in result) context.runStarted(snapshot, result.runId, otherDevice !== undefined);
       return { session_id: ref.session, delivery: op };

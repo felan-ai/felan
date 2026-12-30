@@ -56,11 +56,14 @@ bounded extension-defined payloads; built-in operations use discriminated types.
   work; at that bound reject new mutations with `request_capacity`, keeping a
   reserve for cancellation, interaction resolution, close and drain. Never evict
   still-retryable records. Queries use the same envelope.
-- `hello` is first: client binary version, protocol 1, kind `tui|acp|headless`,
-  supported interaction kinds and presenter `{id,version}` entries. Response
-  assigns an attachment principal, daemon instance ID/version, namespace and
-  canonical agent/root-set identity, and actually available operations. Client kind is cooperative
-  same-user policy, not protection from malicious same-UID code.
+- `hello` is first: client binary version, protocol 1, kind
+  `tui|acp|headless|voice`, supported interaction kinds and presenter
+  `{id,version}` entries. Response assigns an attachment principal, daemon
+  instance ID/version, namespace and canonical agent/root-set identity, and
+  actually available operations. Client kind is cooperative
+  same-user policy, not protection from malicious same-UID code. A reader takes
+  a client kind it does not know as `headless`
+  (see [ADR 0059](../decisions/0059-carry-prompt-context-beside-the-prompt.md)).
 - Authenticate the endpoint before accepting any operation. The request cannot
   supply its own authoritative principal or responder. Session target must be
   authorized against the connection's daemon-assigned bindings.
@@ -153,7 +156,7 @@ record. Do not smuggle built-ins through an unrestricted generic `command.invoke
 | `attach` | Session ID; optional `requirePolicy:'acp-strict'` for ACP. -> attachment binding + snapshot. Unregistered IDs return `not_found`. Attaching to a registered busy session is allowed. |
 | `detach` | Attachment ID -> remove only that binding. EOF is the same operation without a required ack. |
 | `close` | Session ID -> settle the session's foreground work, child sessions and PTYs; retain history and independent detached-job records, then close. Detached jobs are not implicitly killed. ACP `session/close` instead detaches without cancelling the run. This deliberately differs from the [ACP requirement to cancel ongoing work](https://agentclientprotocol.com/protocol/v1/session-setup#closing-a-session). |
-| `prompt`, `steer`, `follow_up` | Text + typed text/image/resource attachments; origin assigned/validated by adapter. Prompt starts only while idle; steering/follow-up preserve Pi queue semantics. Rejected busy gives retryable typed error, never silently forks. |
+| `prompt`, `steer`, `follow_up` | Text + typed text/image/resource attachments and optional `context` `{from,text}`: text a client adds for the model that the user did not write. The daemon saves it after the prompt text in a `<client_context from="…">` block and projects it as `context` on the user message and queue item, apart from their text. A daemon before 0.13 drops the field without an error. Origin assigned/validated by adapter. Prompt starts only while idle; steering/follow-up preserve Pi queue semantics. Rejected busy gives retryable typed error, never silently forks. |
 | `cancel` | Run ID (optional current-run selector resolved under admission) -> abort that run's active foreground operation and related waits. Already-spawned child sessions and detached jobs require their existing explicit cancellation/stop operations; see the lifetime table in the baseline. Does not delete session or detach other clients. |
 | `set_model`, `set_thinking` | Provider/model ID or thinking enum `off|minimal|low|medium|high|xhigh|max`; validated against session model scope. Accepted during an active run, as in Pi. |
 | `compact`, `fork` | Compact instructions/method; only the `summary` method is available. Compaction starts a run and returns `busy` during an active or pending run. When Pi would find nothing to summarize (the branch ends in a compaction, or every message since the latest one is within `keepRecentTokens`), it returns `unavailable` with the reason and starts no run. Remote clients can compact shared sessions with instructions up to `LIMITS.instructionsBytes`. Fork from source entry ID/position. Fork allocates a **new** registry entry and returns its ID, preserving the source and its attachments. Inherit policy, env and bounded resource context. |

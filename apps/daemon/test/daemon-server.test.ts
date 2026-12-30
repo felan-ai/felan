@@ -49,7 +49,7 @@ async function fixture(options: { processAdapter?: ProcessAdapter; onStream?: ()
     vi.spyOn(f.owner, 'assertOwnsPath').mockImplementation(path => owner.assertOwnsPath(path));
   }
   await server.start();
-  async function client(kind: 'tui' | 'acp' | 'headless' = 'tui', interactionKinds: OperationParams<'hello'>['interactionKinds'] = []) {
+  async function client(kind: 'tui' | 'acp' | 'headless' | 'voice' = 'tui', interactionKinds: OperationParams<'hello'>['interactionKinds'] = []) {
     const client = new SessionClient({ target: { kind: 'isolated', directory: f.directory, namespaceId: f.owner.target.namespaceId, storeRoots: [f.directory] },
       expected: f.owner.identity, clientVersion: 'fixture', kind, interactionKinds, requestTimeoutMs: 1000, retries: 1, reconnectAttempts: 2, reconnectDelayMs: 0 });
     clients.push(client); await client.connect(); return client;
@@ -1893,5 +1893,52 @@ describe('session server over private real Unix IPC with fake ownership', () => 
       .toMatchObject({ outcome: 'accepted', state: 'ready' });
     expect(await peer.exchange({ control: 1, id: newRequestId(), op: 'host.stop', params: { expected: f.owner.identity, mode: 'drain' } }))
       .toMatchObject({ outcome: 'rejected', error: { code: 'unavailable' } });
+  });
+});
+
+describe('prompt context', () => {
+  const context = { from: 'voice', text: 'Said on a call.\nuser: Is the build ok?' };
+  const saved = (text: string) => `${text}\n\n<client_context from="voice">\n${context.text}\n</client_context>`;
+
+  it('gives the model the context after the prompt and clients the two apart', async () => {
+    const f = await fixture(); const client = await f.client('voice'); const session = f.root.sessionId; await client.attach(session);
+    expect(client.kind).toBe('voice');
+    expect(await client.request('prompt', { text: 'Check the build.', context }, { session })).toMatchObject({ outcome: 'accepted' });
+    await vi.waitFor(() => expect(f.store.session(session).run.state).toBe('idle'));
+    const entry = f.root.runtime.session.sessionManager.getEntries().find(entry => entry.type === 'message' && entry.message.role === 'user');
+    expect(entry?.type === 'message' && entry.message.role === 'user' && contentText(entry.message.content, '')).toBe(saved('Check the build.'));
+    const user = f.registry.projection(session).snapshot().history.entries.find(message => message.role === 'user');
+    expect(user).toMatchObject({ content: [{ type: 'text', text: 'Check the build.' }], context, origin: { kind: 'voice' } });
+    const tree = await client.request('session.tree', {}, { session });
+    expect(tree.outcome === 'accepted' && tree.result.entries.find(item => item.role === 'user')?.summary).toBe('Check the build.');
+  });
+
+  it('shows the context of queued input apart, keeps it through an edit and restores only the text', async () => {
+    const entered = gate(); const release = gate();
+    const f = await fixture({ onStream: async () => { entered.resolve(); await release.promise; }, release: release.resolve });
+    const client = await f.client('voice'); const session = f.root.sessionId; await client.attach(session);
+    await client.request('prompt', { text: 'streaming' }, { session }); await entered.promise;
+    expect(await client.request('steer', { text: 'Next.', context }, { session })).toMatchObject({ outcome: 'accepted' });
+    const runtime = f.root.runtime.session; const projection = f.registry.projection(session);
+    expect(runtime.getSteeringMessages()).toEqual([saved('Next.')]);
+    const { revision, queue: [item] } = projection.snapshot();
+    // Pi keeps queued text as a content part, which a queue item lists as a text attachment.
+    expect(item).toMatchObject({ kind: 'steer', prompt: { text: '', attachments: [{ type: 'text', text: 'Next.' }], context }, origin: { kind: 'voice' } });
+    expect(await client.request('queue.update', { kind: 'steer', expectedRevision: revision,
+      edits: [{ op: 'replace', id: item!.id, prompt: { text: 'Edited.', context } }] }, { session })).toMatchObject({ outcome: 'accepted' });
+    expect(runtime.getSteeringMessages()).toEqual([saved('Edited.')]);
+    expect(projection.snapshot().queue).toEqual([{ ...item, prompt: { text: 'Edited.', context } }]);
+    expect(await client.request('queue.clear', {}, { session })).toMatchObject({ outcome: 'accepted', result: { steering: ['Edited.'], followUp: [] } });
+    release.resolve(); await vi.waitFor(() => expect(f.store.session(session).run.state).toBe('idle'));
+  });
+
+  it('takes a client of a kind it does not know as a headless one', async () => {
+    const f = await fixture(); const { exchange } = await f.raw(); const session = f.root.sessionId;
+    expect(await exchange({ v: 1, id: newRequestId(), op: 'hello', params: { clientVersion: 'fixture', protocol: 1, kind: 'watch', interactionKinds: [],
+      target: protocolTarget(f.owner.target) } })).toMatchObject({ outcome: 'accepted' });
+    expect(await exchange({ v: 1, id: newRequestId(), op: 'attach', session, params: { expected: f.owner.identity } })).toMatchObject({ outcome: 'accepted' });
+    expect(await exchange({ v: 1, id: newRequestId(), op: 'prompt', session, params: { text: 'Hello.' } })).toMatchObject({ outcome: 'accepted' });
+    await vi.waitFor(() => expect(f.store.session(session).run.state).toBe('idle'));
+    expect(f.registry.projection(session).snapshot().history.entries.find(message => message.role === 'user')?.origin).toMatchObject({ kind: 'headless' });
   });
 });

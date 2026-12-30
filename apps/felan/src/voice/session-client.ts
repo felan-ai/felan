@@ -36,6 +36,8 @@ export function voiceSessionClient(client: SessionClient, account: Pick<FelanAcc
     get status() { return client.status; },
     get reconnection() { return client.reconnection; },
     get capabilities() { return client.capabilities; },
+    // The voice kind and prompt context came with the same daemon, so a daemon that takes one keeps the other.
+    keepsPromptContext: () => client.kind === 'voice',
     subscribe: listener => client.subscribe(listener),
     request: (op, params, target) => routed.request(op, params, target),
     // Without a sign-in there is no other device to look on, and the daemon's own answer for an unknown session stands.

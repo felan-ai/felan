@@ -73,6 +73,8 @@ export class FakeSessionClient implements VoiceSessionClient {
   readonly devices = new Map<string, string>();
   readonly readOnly = new Map<string, NonNullable<OtherDevice['readOnly']>>();
   readonly blocked = new Set<string>();
+  /** Set when the daemon of this device keeps prompt context. */
+  keepsPromptContext?: () => boolean;
   readonly recovering = new Set<string>();
   /** Opens of sessions on other devices that wait for `releaseOpens`, like a slow request to Felan. */
   holdOpens = false;
