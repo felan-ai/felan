@@ -1,6 +1,7 @@
 import { Type, type Static } from 'typebox';
 import { LIMITS, ProtocolValidationError } from './limits.js';
 import { AbsolutePathSchema, ClientKindSchema, CounterSchema, CursorSchema, IdSchema, JsonValueSchema, LabelSchema, ModelSchema, NameSchema, ThinkingSchema, enumOf, parseSchema, text, unboundedText } from './schema.js';
+import { PublishedGitSchema } from './published-git.js';
 import { UiPresentationSchema, parseUiPresentation } from './ui.js';
 
 import { ActiveMessageDisplaySchema, StopReasonSchema } from './message-display.js';
@@ -103,7 +104,7 @@ const sessionSummaryFields = {
   state: enumOf(['open', 'closed'] as const), residency: enumOf(['warm', 'evicted'] as const),
   title: unboundedText(), preview: Type.Optional(unboundedText()), model: Type.Optional(ModelSchema), lastActivity: CounterSchema, run: RunSchema, policy: PolicySchema,
 };
-export const SessionSummarySchema = Type.Object({ ...sessionSummaryFields, revision: CounterSchema });
+export const SessionSummarySchema = Type.Object({ ...sessionSummaryFields, revision: CounterSchema, git: Type.Optional(PublishedGitSchema) });
 export const SessionsPageSchema = Type.Object({ entries: Type.Array(SessionSummarySchema), cursor: Type.Optional(CursorSchema),
 });
 export type Prompt = Static<typeof PromptSchema>;

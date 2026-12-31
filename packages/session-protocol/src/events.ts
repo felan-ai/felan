@@ -1,5 +1,6 @@
 import { Type, type Static } from 'typebox';
 import { CatalogSchema, ChildSchema, HistoryPageSchema, MessageSchema, PolicySchema, PresentationSchema, ProcessSchema, QueueItemSchema, RunSchema, ToolStateSchema, parsePresentation, validatePrompt } from './data.js';
+import { PublishedGitSchema } from './published-git.js';
 import { InteractionSchema, parseInteraction } from './interactions.js';
 import { LIMITS, PROTOCOL_VERSION, ROW_SCHEMA_VERSION, ProtocolValidationError, codePointLength } from './limits.js';
 import { AbsolutePathSchema, CounterSchema, CursorSchema, IdSchema, JsonValueSchema, ModelSchema, RevisionSchema, ThinkingSchema, assertJson, enumOf, parseSchema, text, unboundedText } from './schema.js';
@@ -18,6 +19,7 @@ export const SessionSnapshotSchema = Type.Object({
   tools: Type.Array(ToolStateSchema), presentation: Type.Array(PresentationSchema),
   activeStreams: Type.Array(ActiveStreamSchema, { maxItems: LIMITS.activeStreams }),
   completionOnlyStreams: Type.Array(CompletionOnlyStreamSchema, { maxItems: LIMITS.activeStreams }),
+  git: Type.Optional(PublishedGitSchema),
   cursor: Type.Optional(CursorSchema),
   executionsGeneration: Type.Optional(text(64, 64)),
 });

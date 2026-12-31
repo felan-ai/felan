@@ -6,6 +6,8 @@ import { SessionSnapshotSchema } from './events.js';
 import { InteractionAnswerSchema, InteractionKindSchema, UserCancellationSchema } from './interactions.js';
 import { LIMITS } from './limits.js';
 import { RemoteConfigureParamsSchema, RemoteStatusSchema } from './remote.js';
+import { WorkspaceChannelSchema, WorkspaceOpenParamsSchema, WorkspaceOpenResultSchema } from './workspace.js';
+import { WorkspaceMessageSchema } from './workspace-framing.js';
 import { UiActionRequestSchema, UiCapabilitySchema } from './ui.js';
 import { SetupCatalogSchema, SetupJobSchema, SetupStartSchema, SetupStatusSchema } from './setup.js';
 import { HostSubscriptionsSchema } from './subscriptions.js';
@@ -48,6 +50,9 @@ export const OperationSchemas = {
   'host.status': empty,
   'remote.status': empty,
   'remote.configure': RemoteConfigureParamsSchema,
+  'workspace.open': WorkspaceOpenParamsSchema,
+  'workspace.send': Type.Object({ channel: WorkspaceChannelSchema, message: WorkspaceMessageSchema }),
+  'workspace.close': Type.Object({ channel: WorkspaceChannelSchema }),
   'sessions.list': Type.Object({ ...PageRequestSchema.properties, cwd: Type.Optional(AbsolutePathSchema), root: Type.Optional(IdSchema) }),
   'sessions.create': Type.Object({ cwd: AbsolutePathSchema, sessionDir: Type.Optional(AbsolutePathSchema),
     model: Type.Optional(ModelSchema), thinking: Type.Optional(ThinkingSchema), config: Type.Optional(ConfigValuesSchema),
@@ -126,6 +131,8 @@ const definition = <S extends Definition['scope']>(scope: S, mutation = true, st
 export const OPERATION_CATALOG = Object.freeze({
   hello: definition('host', false, 'connection'), 'host.status': definition('host', false, 'none'),
   'remote.status': definition('host', false, 'none'), 'remote.configure': definition('host', true, 'connection'),
+  'workspace.open': definition('session', true, 'connection'),
+  'workspace.send': definition('host', false, 'none'), 'workspace.close': definition('host', true, 'connection'),
   'sessions.list': definition('host', false, 'none'),
   'sessions.create': definition('host'), attach: definition('session', true, 'connection'),
   detach: definition('session', true, 'connection'), close: definition('session'),
@@ -168,6 +175,7 @@ const inputResult = Type.Union([
 ]);
 const emptyResult = Type.Object({});
 export const ResultSchemas = {
+  'workspace.open': WorkspaceOpenResultSchema, 'workspace.send': emptyResult, 'workspace.close': emptyResult,
   hello: HelloResultSchema, 'host.status': HostStatusSchema, 'sessions.list': SessionsPageSchema,
   'remote.status': RemoteStatusSchema, 'remote.configure': RemoteStatusSchema,
   'sessions.create': created,

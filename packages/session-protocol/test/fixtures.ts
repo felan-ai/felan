@@ -34,9 +34,13 @@ export const remoteStatus: RemoteStatus = {
   registration: { installId: '5b1f7c2e-3d4a-4b5c-8d6e-7f8091a2b3c4', name: 'Fixture', daemonVersion: '0.1.0',
     protocol: PROTOCOL_VERSION, rowSchemaVersion: ROW_SCHEMA_VERSION },
 };
+export const workspaceChannel = '5b1f7c2e-3d4a-4b5c-8d6e-7f8091a2b3c4';
+
 export const commandParams = {
   hello: { clientVersion: '0.1.0', protocol: 1, kind: 'tui', interactionKinds: ['confirm'], target: { kind: 'production' } },
   'host.status': {}, 'remote.status': {}, 'remote.configure': { action: 'logout' }, 'sessions.list': { cwd: '/fixture' },
+  'workspace.open': { access: 'view' }, 'workspace.send': { channel: workspaceChannel, message: { type: 'ack', sequence: 1 } },
+  'workspace.close': { channel: workspaceChannel },
   'sessions.create': { cwd: '/fixture' },
   attach: { expected: identity },
   detach: { attachmentId: 'attachment' }, close: {}, prompt, steer: prompt, follow_up: prompt, cancel: {},
@@ -81,6 +85,7 @@ export const results = {
     operations: Object.keys(commandParams), interactionKinds: ['confirm'] },
   'host.status': { state: 'ready', identity, daemonVersion: '0.1.0', protocol: 1, active: { sessions: 1, runs: 1, work: 1, attachments: 1 }, setupNeeds: [] },
   'remote.status': remoteStatus, 'remote.configure': remoteStatus,
+  'workspace.open': { channel: workspaceChannel }, 'workspace.send': {}, 'workspace.close': {},
   'sessions.list': { entries: [] }, 'sessions.create': { sessionId: 'session' },
   attach: { attachmentId: 'attachment', snapshot }, detach: {}, close: {},
   prompt: { runId: 'run' }, steer: { itemId: 'item' }, follow_up: { itemId: 'item' }, cancel: {}, set_model: {}, set_thinking: {}, compact: { runId: 'run' },

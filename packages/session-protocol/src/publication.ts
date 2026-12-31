@@ -1,15 +1,18 @@
 import { Type, type Static } from 'typebox';
 import { ResponseSchema } from './envelopes.js';
-import { OperationSchemas } from './commands.js';
+import { OperationSchemas, ResultSchemas, WorktreeSchema } from './commands.js';
 import { KnownSessionChangeSchema, parseSessionEvent } from './events.js';
 import { INTERACTION_KINDS, InteractionKindSchema } from './interactions.js';
 import { LIMITS, PROTOCOL_VERSION, ProtocolValidationError, ROW_SCHEMA_VERSION, utf8Bytes } from './limits.js';
-import { CounterSchema, DiagnosticTextSchema, IdSchema, ModelSchema, NameSchema, ThinkingSchema, enumOf, parseSchema, text } from './schema.js';
+import { CounterSchema, DiagnosticTextSchema, IdSchema, ModelSchema, NameSchema, PathSchema, ThinkingSchema, enumOf, parseSchema, text } from './schema.js';
 import { AutomationSourceSchema, ChannelProviderSchema, PromptSchema, validatePrompt } from './data.js';
 import { UUID_V7_PATTERN } from './request-id.js';
 import { HostTokenRequestSchema } from './host-token-request.js';
+import { PublishedGitSchema } from './published-git.js';
+import { WorkspaceCapabilitiesSchema, WorkspaceOpenParamsSchema } from './workspace.js';
 import { ClientStoredRowSchema, StoredSequenceSchema as SequenceSchema, validateStoredRows, type ClientStoredRow } from './stored-rows.js';
 
+export { PublishedGitSchema, type PublishedGit } from './published-git.js';
 export { HostTokenRequestSchema } from './host-token-request.js';
 export { ClientStoredRowSchema, parseClientStoredRow, type ClientStoredRow } from './stored-rows.js';
 
@@ -31,7 +34,24 @@ export const PUBLICATION_LIMITS = Object.freeze({
 
 const UuidSchema = Type.String({ pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' });
 const LowercaseUuidSchema = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
-export const RemoteOperationSchema = enumOf(['sessions.create', 'prompt', 'steer', 'follow_up', 'command.invoke', 'cancel', 'interaction.answer', 'set_model', 'set_thinking', 'compact'] as const);
+const remoteOperations = ['sessions.create', 'prompt', 'steer', 'follow_up', 'command.invoke', 'cancel', 'interaction.answer', 'set_model', 'set_thinking', 'compact'] as const;
+export const REMOTE_WORKSPACE_OPERATIONS = ['session.move', 'session.move.cancel', 'host.worktrees.list', 'host.worktrees.create', 'host.worktrees.remove'] as const;
+export const RemoteOperationSchema = enumOf([...remoteOperations, 'workspace.open', ...REMOTE_WORKSPACE_OPERATIONS] as const);
+export function isRemoteWorkspaceOperation(op: string): op is typeof REMOTE_WORKSPACE_OPERATIONS[number] {
+  return (REMOTE_WORKSPACE_OPERATIONS as readonly string[]).includes(op);
+}
+
+export const ProjectRelativePathSchema = Type.String({ ...PathSchema,
+  pattern: '^(?:\\.|(?![\\s\\S]*(?:^|/)\\.{1,2}(?:/|$))[^/:\\\\\u0000-\u001f\u007f-\u009f]+(?:/[^/:\\\\\u0000-\u001f\u007f-\u009f]+)*)(?![\\s\\S])',
+});
+const projectPath = { project: IdSchema, path: ProjectRelativePathSchema };
+const exact = { additionalProperties: false } as const;
+export const RemoteWorktreeResultSchemas = {
+  'host.worktrees.list': Type.Object({ root: Type.Optional(ProjectRelativePathSchema),
+    entries: Type.Array(Type.Object({ ...WorktreeSchema.properties, path: ProjectRelativePathSchema })) }),
+  'host.worktrees.create': Type.Object({ ...ResultSchemas['host.worktrees.create'].properties, path: ProjectRelativePathSchema }),
+};
+
 export const REMOTE_FEATURES = ['sessions.create.instructions', 'sessions.create.session-id'] as const;
 
 export const PublishedEventSchema = Type.Object({
@@ -67,14 +87,17 @@ export const PublishedSessionSchema = Type.Object({
   schemaVersion: Type.Literal(ROW_SCHEMA_VERSION), session: UuidSchema, parent: Type.Optional(UuidSchema),
   directory: text(256), shared: Type.Boolean(), title: text(1024),
   state: enumOf(['open', 'closed'] as const), runState: enumOf(['idle', 'running', 'waiting', 'cancelling', 'interrupted'] as const),
-  lastActivity: Type.Optional(CounterSchema),
+  lastActivity: Type.Optional(CounterSchema), git: Type.Optional(PublishedGitSchema),
   skills: Type.Optional(Type.Array(PublishedSkillSchema, { maxItems: LIMITS.pageEntries })),
   processes: Type.Optional(Type.Array(PublishedProcessSchema, { maxItems: LIMITS.pageEntries })),
   tasks: Type.Optional(Type.Array(PublishedTaskSchema, { maxItems: LIMITS.pageEntries })),
 });
 export const HostProjectSchema = Type.Object({ id: IdSchema, name: text(256, 1), path: text(LIMITS.pathBytes, 1) });
 export const HostCapabilitiesSchema = Type.Object({
-  operations: Type.Array(RemoteOperationSchema, { uniqueItems: true }),
+  // Released clients reject unknown operation names in operations.
+  operations: Type.Array(enumOf(remoteOperations), { uniqueItems: true }),
+  workspace: Type.Optional(WorkspaceCapabilitiesSchema),
+  workspaceOperations: Type.Optional(Type.Array(enumOf(REMOTE_WORKSPACE_OPERATIONS), { uniqueItems: true })),
   interactionKinds: Type.Array(InteractionKindSchema, { maxItems: INTERACTION_KINDS.length, uniqueItems: true }),
   features: Type.Optional(Type.Array(IdSchema, { maxItems: 64, uniqueItems: true })),
 });
@@ -96,11 +119,24 @@ export const RemoteCommandSchema = Type.Union([
   Type.Object({ op: Type.Literal('interaction.answer'), session: UuidSchema, params: OperationSchemas['interaction.answer'] }),
   Type.Object({ op: Type.Literal('set_model'), session: UuidSchema, params: OperationSchemas.set_model }),
   Type.Object({ op: Type.Literal('set_thinking'), session: UuidSchema, params: OperationSchemas.set_thinking }),
+  Type.Object({ op: Type.Literal('workspace.open'), session: UuidSchema, params: WorkspaceOpenParamsSchema }),
+  Type.Object({ op: Type.Literal('session.move'), session: UuidSchema, params: Type.Object(projectPath, exact) }, exact),
+  Type.Object({ op: Type.Literal('session.move.cancel'), session: UuidSchema, params: Type.Object({}, exact) }, exact),
+  Type.Object({ op: Type.Literal('host.worktrees.list'), params: Type.Object(projectPath, exact) }, exact),
+  Type.Object({ op: Type.Literal('host.worktrees.create'), params: Type.Object({ ...projectPath,
+    branch: OperationSchemas['host.worktrees.create'].properties.branch,
+    startFrom: OperationSchemas['host.worktrees.create'].properties.startFrom,
+  }, exact) }, exact),
+  Type.Object({ op: Type.Literal('host.worktrees.remove'), params: Type.Object({ ...projectPath,
+    worktree: ProjectRelativePathSchema, force: Type.Optional(Type.Boolean()),
+  }, exact) }, exact),
   Type.Object({ op: Type.Literal('compact'), session: UuidSchema, params: Type.Object({
     instructions: Type.Optional(text(LIMITS.instructionsBytes, 1)), method: Type.Optional(Type.Literal('summary')),
   }) }),
 ]);
 export const RemoteCommandOutcomeSchema = Type.Union([
+  Type.Object({ v: Type.Literal(PROTOCOL_VERSION), re: IdSchema, outcome: Type.Literal('accepted'),
+    result: Type.Union(Object.values(RemoteWorktreeResultSchemas)) }),
   ResponseSchema,
   Type.Object({ v: Type.Literal(PROTOCOL_VERSION), re: IdSchema, outcome: Type.Literal('expired') }),
 ]);
@@ -216,7 +252,14 @@ export function parseRemoteCommand(value: unknown): RemoteCommand {
 }
 
 export function parseRemoteCommandOutcome(value: unknown): RemoteCommandOutcome {
-  return parseSchema(RemoteCommandOutcomeSchema, value);
+  const outcome = parseSchema(RemoteCommandOutcomeSchema, value);
+  if (outcome.outcome === 'accepted' && 'channel' in outcome.result) {
+    if (outcome.result.channel !== outcome.re) {
+      throw new ProtocolValidationError('invalid_request', 'Workspace channel must match the remote command ID');
+    }
+    parseSchema(LowercaseUuidSchema, outcome.result.channel);
+  }
+  return outcome;
 }
 
 export function parseRealtimeNotification(value: unknown): RealtimeNotification {
