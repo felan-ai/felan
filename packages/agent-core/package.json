@@ -1,6 +1,6 @@
 {
   "name": "@felan-ai/agent-core",
-  "version": "0.19.16",
+  "version": "0.19.17",
   "description": "Portable Felan agent contracts and composition",
   "license": "MIT",
   "type": "module",
@@ -40,7 +40,11 @@
     "@earendil-works/pi-tui": "catalog:pi",
     "@felan-ai/session-protocol": "workspace:*",
     "@lydell/node-pty": "1.2.0-beta.14",
-    "typebox": "1.3.27"
+    "typebox": "1.3.27",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2"
   },
   "publishConfig": {
     "access": "public",
