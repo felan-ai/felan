@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { join, relative, sep } from 'node:path';
 import { ERROR_CODES, ProjectRelativePathSchema, RemoteWorktreeResultSchemas, canonicalRequestPayload, isRemoteWorkspaceOperation, parseClientEnvelope, parseOperationResult, parseRemoteCommand, parseRemoteCommandOutcome, parseSchema, requestTimestamp,
-  type ClientEnvelope, type HostCapabilities, type HostProject, type RemoteCommand, type RemoteCommandOutcome, type Response, type WorkspaceAccess, type WorkspaceAccessSetting } from '@felan-ai/session-protocol';
+  type ClientEnvelope, type HostCapabilities, type HostProject, type RemoteCommand, type RemoteCommandOutcome, type Response, type WorkspaceAccess, type WorkspaceAccessSetting, type WorkspaceStreamEndpoint } from '@felan-ai/session-protocol';
 import { commandError, type RemoteWorkspaceAccess } from '../daemon/commands.js';
 import { isDeferredResponse } from '../daemon/admission.js';
 import { pathInside } from '../daemon/target.js';
@@ -25,7 +25,7 @@ export interface RemoteCommandDependencies {
   capabilities: HostCapabilities;
   workspace?: {
     access(): WorkspaceAccessSetting;
-    open(channel: string, session: string, requester: string, access: WorkspaceAccess): () => void;
+    open(channel: string, session: string, requester: string, access: WorkspaceAccess, stream?: WorkspaceStreamEndpoint): () => void;
   };
   journal: CommandJournal;
   unrecordedIsIndeterminate?(): boolean;
@@ -142,7 +142,9 @@ export class RemoteCommandExecutor {
     const access = workspace.access();
     if (access === 'off') return refuse('access_off', 'Workspace access is off.');
     if (access === 'view' && command.params.access === 'control') return refuse('forbidden', 'This host permits workspace viewing only.');
-    const close = workspace.open(id, command.session, requester, command.params.access);
+    const close = command.params.stream
+      ? workspace.open(id, command.session, requester, command.params.access, command.params.stream)
+      : workspace.open(id, command.session, requester, command.params.access);
     try { return this.complete(id, identity, { v: 1, re: id, outcome: 'accepted', result: { channel: id } }); }
     catch (error) { close(); throw error; }
   }

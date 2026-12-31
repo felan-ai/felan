@@ -155,11 +155,11 @@ export class RemoteConnector {
       capabilities: this.capabilities,
       workspace: {
         access: () => this.workspaceAccess(),
-        open: (channel, session, requester, access) => {
+        open: (channel, session, requester, access, stream) => {
           const workspace = this.options.server.workspace;
           const realtime = this.platform?.realtime;
           if (!workspace || !realtime?.openWorkspace) throw commandError('unsupported_operation');
-          return realtime.openWorkspace({ channel, session, requester, access, subscribe: sink => workspace.subscribe(session, sink),
+          return realtime.openWorkspace({ channel, session, requester, access, ...(stream ? { stream } : {}), subscribe: sink => workspace.subscribe(session, sink),
             ...(this.options.workspaceLog ? { log: this.options.workspaceLog } : {}) });
         },
       },
@@ -530,7 +530,7 @@ export class RemoteConnector {
       let platform: ConnectorPlatform | undefined;
       try {
         let abandoned = false;
-        const opening = (this.options.connect ?? (source => PlatformClient.connect(source)))(token);
+        const opening = (this.options.connect ?? (source => PlatformClient.connect(source, { apiUrl: this.apiUrl() })))(token);
         void opening.then(opened => { if (abandoned) void this.bounded(opened.close()).catch(() => {}); }, () => {});
         try { platform = await this.bounded(opening); }
         catch (error) { abandoned = true; throw error; }

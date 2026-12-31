@@ -4,6 +4,7 @@
 import { Type, type Static, type TSchema } from 'typebox';
 import { LIMITS } from './limits.js';
 import { CounterSchema, DiagnosticTextSchema, IdSchema, NameSchema, PathSchema, enumOf, parseSchema, text } from './schema.js';
+import { WorkspaceStreamEndpointSchema } from './workspace-stream.js';
 
 const KiB = 1024;
 const MiB = 1024 * KiB;
@@ -32,9 +33,9 @@ export const WorkspaceCapabilitiesSchema = Type.Object({
 });
 export const WorkspaceChannelSchema = IdSchema;
 const realtimeChannel = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])' });
-// For a remote workspace.open, the command row authorizes the topic. Echo its command ID as channel.
+// A remote workspace.open uses the command ID as the channel ID, even when it runs on a separate project.
 // On the local socket, the daemon chooses the channel ID.
-export const WorkspaceOpenParamsSchema = Type.Object({ access: WorkspaceAccessSchema });
+export const WorkspaceOpenParamsSchema = Type.Object({ access: WorkspaceAccessSchema, stream: Type.Optional(WorkspaceStreamEndpointSchema) });
 export const WorkspaceOpenResultSchema = Type.Object({ channel: WorkspaceChannelSchema }, { additionalProperties: false });
 export type WorkspaceAccess = Static<typeof WorkspaceAccessSchema>;
 export type WorkspaceAccessSetting = Static<typeof WorkspaceAccessSettingSchema>;

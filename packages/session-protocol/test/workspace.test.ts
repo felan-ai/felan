@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   OPERATION_CATALOG, ROW_SCHEMA_VERSION, WORKSPACE_LIMITS, WORKSPACE_REALTIME_EVENTS, WorkspaceFrameDecoder, WorkspaceMethods, WorkspaceSendWindow,
-  encodeWorkspaceFrame, parseClientCommandOutcomes, parseClientEnvelope, parseClientSessionSummary, parseClientStoredSession, parseHostRegistration,
+  encodeWorkspaceFrame, parseClientCommandAccepted, parseClientCommandOutcomes, parseClientCommandRequest, parseClientEnvelope, parseClientSessionSummary, parseClientStoredSession, parseHostRegistration,
   parseOperationResult, parsePublishedSession, parseRemoteCommand, parseRemoteCommandOutcome, parseRemoteConfigureParams, parseRemoteStatus, parseServerEnvelope, parseSessionSnapshot,
-  parseWorkspaceFrame, parseWorkspaceMessage, parseWorkspaceParams, parseWorkspaceResult, utf8Bytes, workspaceTopic,
+  parseWorkspaceFrame, parseWorkspaceMessage, parseWorkspaceParams, parseWorkspaceResult, parseWorkspaceStreamConnection, parseWorkspaceStreamToken,
+  utf8Bytes, workspaceTopic,
   type WorkspaceEvent, type WorkspaceFrame, type WorkspaceMethod, type WorkspaceParams, type WorkspaceResult,
 } from '../src/index.js';
 import { remoteStatus, request, snapshot, workspaceChannel } from './fixtures.js';
@@ -266,6 +267,28 @@ it('parses workspace.open and requires remote results to echo the command ID as 
   expect(workspaceTopic(workspaceChannel)).toBe(`workspace:${workspaceChannel}`);
   expect(() => workspaceTopic('not-a-channel')).toThrow();
   expect(WORKSPACE_REALTIME_EVENTS).toEqual({ client: 'workspace.client', host: 'workspace.host' });
+});
+
+it('accepts a stream project from the platform and ignores one supplied by a workspace viewer', () => {
+  const id = '01961234-0000-7000-8000-000000000001';
+  const endpoint = { url: 'https://stream.example.test', key: 'stream-publishable-key' };
+  const command = { op: 'workspace.open', session, params: { access: 'view' } };
+  const claimed = { ...command, params: { ...command.params, stream: endpoint } };
+  expect(parseRemoteCommand(claimed)).toEqual(claimed);
+  expect(parseClientCommandRequest({ id, command: claimed })).toEqual({ id, command });
+  expect(parseClientCommandRequest({ id, command: { ...command, params: { ...command.params, stream: 'invalid' } } })).toEqual({ id, command });
+  const token = { token: 'test-stream-token', expiresAt: 600_000 };
+  const stream = { ...endpoint, ...token };
+  const accepted = { id, state: 'pending', expiresAt: 30_000 };
+  expect(parseClientCommandAccepted(accepted)).toEqual(accepted);
+  expect(parseClientCommandAccepted({ ...accepted, stream })).toEqual({ ...accepted, stream });
+  expect(parseWorkspaceStreamConnection(stream)).toEqual(stream);
+  expect(parseWorkspaceStreamConnection({ ...stream, url: 'http://127.0.0.1:8000' }).url).toBe('http://127.0.0.1:8000');
+  expect(parseWorkspaceStreamToken(token)).toEqual(token);
+  expect(() => parseWorkspaceStreamToken({ ...token, expiresAt: '600000' })).toThrow();
+  expect(() => parseClientCommandAccepted({ ...accepted, stream: endpoint })).toThrow();
+  expect(() => parseWorkspaceStreamConnection({ ...stream, url: 'https://viewer@stream.example.test' })).toThrow();
+  expect(() => parseWorkspaceStreamConnection({ ...stream, url: 'http://stream.example.test' })).toThrow();
 });
 
 it('carries workspace messages on the local socket without using session revisions', () => {

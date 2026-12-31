@@ -142,7 +142,7 @@ export class StoredConnection {
       return token;
     };
     const tokens: DatabaseWireTokenSource = { databaseToken, accessToken: options => scoped(() => this.account.accessToken(options)) };
-    const createClient = this.options.clientFactory ?? await loadClientFactory();
+    const createClient: NonNullable<StoredConnectionOptions['clientFactory']> = this.options.clientFactory ?? await loadClientFactory();
     await verifyAccount();
     const fetcher: typeof fetch = (input, init) => {
       const caller = init?.signal ?? (input instanceof Request ? input.signal : undefined);
@@ -160,7 +160,25 @@ export class StoredConnection {
     };
     try {
       const client = createClient(url, publishableKey, config);
-      return new ConnectedWire({ database: client, api: { origin: identity.apiUrl, fetch: fetcher }, tokens }, abort.signal);
+      const wire: ConnectedWire = new ConnectedWire({ database: client, api: { origin: identity.apiUrl, fetch: fetcher }, tokens,
+        workspaceStream: {
+          createConnection: async (stream, signal) => {
+            signal.throwIfAborted();
+            await verifyAccount();
+            signal.throwIfAborted();
+            let token = stream.token;
+            const client = createClient(stream.url, stream.key, { ...config, accessToken: async () => token });
+            return {
+              channel: (topic, options) => client.channel(topic, options),
+              removeChannel: channel => client.removeChannel(channel),
+              realtime: { setAuth: next => { token = next; return client.realtime.setAuth(next); } },
+              close: () => client.realtime.disconnect(),
+            };
+          },
+          renew: (channel, signal) => wire.renewWorkspaceStreamToken(channel, signal),
+        },
+      }, abort.signal);
+      return wire;
     } catch { throw new StoredWireError('unavailable'); }
     finally { initialToken = undefined; }
   }

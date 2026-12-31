@@ -331,6 +331,16 @@ it('opens and replays the owner workspace command without admitting it as a sess
   expect(server.hasRemoteRequest(row.id)).toBe(false);
 });
 
+it('passes the configured stream endpoint to the host without changing the outcome', async () => {
+  const f = await fixture();
+  const open = vi.fn<NonNullable<RemoteCommandDependencies['workspace']>['open']>(() => vi.fn());
+  const stream = { url: 'https://streams.example.test', key: 'stream-public' };
+  const row = { id: id(), requester, expiresAt, command: { op: 'workspace.open', session, params: { access: 'view', stream } } } as const;
+  const executor = new RemoteCommandExecutor({ ...f.options, workspace: { access: () => 'control', open } });
+  expect(await executor.execute(row)).toEqual({ v: 1, re: row.id, outcome: 'accepted', result: { channel: row.id } });
+  expect(open).toHaveBeenCalledExactlyOnceWith(row.id, session, requester, 'view', stream);
+});
+
 it.each([
   { owner: false, shared: true, access: 'control', requested: 'view', code: 'forbidden' },
   { owner: true, shared: false, access: 'control', requested: 'view', code: 'not_shared' },

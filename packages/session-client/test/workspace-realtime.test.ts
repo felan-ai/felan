@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  CLIENT_API_PATHS, CLIENT_DATABASE_FUNCTIONS, PROTOCOL_VERSION, WORKSPACE_LIMITS, WORKSPACE_REALTIME_EVENTS, WorkspaceFrameDecoder,
+  CLIENT_API_PATHS, CLIENT_DATABASE_FUNCTIONS, PROTOCOL_VERSION, WORKSPACE_LIMITS, WORKSPACE_REALTIME_EVENTS, WORKSPACE_STREAM_PATHS, WorkspaceFrameDecoder,
   encodeWorkspaceFrame, workspaceTopic, type ClientCommandRequest, type HostCapabilities, type WorkspaceFrame, type WorkspaceMessage,
-  type WorkspaceRequest, type WorkspaceResponse,
+  type WorkspaceRequest, type WorkspaceResponse, type WorkspaceStreamConnection,
 } from '@felan-ai/session-protocol';
 import {
   DatabaseWire, WorkspaceClient, type DatabaseWireChannel, type DatabaseWireClient, type DatabaseWorkspaceOptions,
-  type SessionClock, type WorkspaceState,
+  type SessionClock, type WorkspaceState, type WorkspaceStreamRealtimeConnection,
 } from '../src/index.js';
 
 const session = '0199e6a4-8c1a-7c3e-9b1d-2f4a5b6c7d8e';
+const streamEndpoint = { url: 'https://streams.example.test', key: 'stream-key' };
 const origin = 'https://app.example.test';
 const capabilities: HostCapabilities = { operations: [], interactionKinds: [], workspace: { access: 'control', views: ['files', 'terminal'] } };
 const clock: SessionClock = { now: () => Date.now(), setTimeout(callback, ms) {
@@ -59,9 +60,26 @@ class FakeChannel implements DatabaseWireChannel {
   packets(): WorkspaceMessage[] { return this.send.mock.calls.map(([{ payload }]) => payload); }
 }
 
-function make(overrides: Partial<DatabaseWorkspaceOptions> = {}) {
+function fakeStreamConnection() {
+  const channel = new FakeChannel();
+  return {
+    channel: vi.fn((_topic: string, _options: Parameters<DatabaseWireClient['channel']>[1]) => channel),
+    removeChannel: vi.fn(async () => 'ok'),
+    realtime: { setAuth: vi.fn(async (_token: string) => {}) },
+    close: vi.fn(() => channel.disconnectSocket()),
+  } satisfies WorkspaceStreamRealtimeConnection;
+}
+
+function make(overrides: Partial<DatabaseWorkspaceOptions> = {}, project?: 'configured' | 'unsupported') {
   const channels: FakeChannel[] = [];
   const submitted: ClientCommandRequest[] = [];
+  const connections: ReturnType<typeof fakeStreamConnection>[] = [];
+  const createConnection = vi.fn((_stream: WorkspaceStreamConnection, _signal: AbortSignal) => {
+    const connection = fakeStreamConnection();
+    connections.push(connection);
+    return connection;
+  });
+  const renewToken = vi.fn(async () => Response.json({ token: 'renewed-stream-token', expiresAt: Date.now() + 600_000 }));
   const outcomes = vi.fn((id: string): unknown => ({ commands: [{ id, session, op: 'workspace.open', state: 'completed',
     outcome: { v: PROTOCOL_VERSION, re: id, outcome: 'accepted', result: { channel: id } },
   }] }));
@@ -79,16 +97,22 @@ function make(overrides: Partial<DatabaseWorkspaceOptions> = {}) {
     realtime: { setAuth: vi.fn(async (_token: string) => {}) },
   } satisfies DatabaseWireClient<FakeChannel>;
   const fetch = vi.fn<typeof globalThis.fetch>(async (url, init) => {
-    expect(url).toBe(`${origin}${CLIENT_API_PATHS.commands}`);
     expect(init).toMatchObject({ method: 'POST' });
+    if (url === `${origin}${WORKSPACE_STREAM_PATHS.viewerToken}`) return renewToken();
+    expect(url).toBe(`${origin}${CLIENT_API_PATHS.commands}`);
     const request = JSON.parse(String(init?.body)) as ClientCommandRequest;
     submitted.push(request);
-    return Response.json({ id: request.id, state: 'pending', expiresAt: 60_000 });
+    return Response.json({ id: request.id, state: 'pending', expiresAt: Date.now() + 60_000,
+      ...(project ? { stream: { ...streamEndpoint, token: `stream-token-${submitted.length}`, expiresAt: Date.now() + 600_000 } } : {}),
+    });
   });
-  const databaseToken = vi.fn(async (_options?: { force?: boolean }) => ({ token: 'test-database-token', refreshAt: 10_000, expiresAt: 110_000 }));
-  const wire = new DatabaseWire({
+  const databaseToken = vi.fn(async (_options?: { force?: boolean }) => ({
+    token: 'test-database-token', refreshAt: 10_000, expiresAt: (project ? Date.now() : 0) + 110_000,
+  }));
+  const wire: DatabaseWire<FakeChannel> = new DatabaseWire({
     database, api: { origin, fetch }, tokens: { databaseToken, accessToken: async () => 'test-api-token' }, clock,
     retry: { baseMs: 20, capMs: 100, random: () => 1 },
+    ...(project === 'configured' ? { workspaceStream: { createConnection, renew: (id, signal) => wire.renewWorkspaceStreamToken(id, signal) } } : {}),
   });
   const client = new WorkspaceClient(wire.workspaceTransport({ session, capabilities, access: 'control', ...overrides }), { clock });
   const states: WorkspaceState[] = [];
@@ -101,7 +125,7 @@ function make(overrides: Partial<DatabaseWorkspaceOptions> = {}) {
     expect(client.state).toBe('ready');
     return channel;
   }
-  return { client, database, databaseToken, channels, submitted, outcomes, fetch, states, ready };
+  return { client, database, databaseToken, channels, submitted, outcomes, fetch, states, ready, createConnection, connections, renewToken };
 }
 
 const respond = (channel: FakeChannel, frame: Omit<Extract<WorkspaceResponse<'terminal.read'>, { outcome: 'accepted' }>, 'type' | 'outcome'>) =>
@@ -138,6 +162,66 @@ describe('workspace over the database wire', () => {
     client.close();
     await tick();
     expect(database.removeChannel).toHaveBeenCalledWith(channel);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([403, 404])('renews on the stream project and opens a new channel after HTTP %i', async status => {
+    const { client, database, createConnection, connections, fetch, renewToken, submitted } = make({}, 'configured');
+    client.connect();
+    await tick();
+    const { id } = submitted[0]!;
+    const connection = connections[0]!;
+    expect(createConnection).toHaveBeenCalledWith({ ...streamEndpoint, token: 'stream-token-1', expiresAt: 600_000 }, expect.any(AbortSignal));
+    expect(connection.channel).toHaveBeenCalledWith(workspaceTopic(id), expect.objectContaining({ config: expect.objectContaining({ private: true }) }));
+    expect(connection.realtime.setAuth).toHaveBeenCalledWith('stream-token-1');
+    expect(connection.realtime.setAuth.mock.invocationCallOrder[0]).toBeLessThan(connection.channel.mock.invocationCallOrder[0]!);
+    const channel = connection.channel.mock.results[0]!.value;
+    channel.subscribed();
+    channel.presence(true);
+    await tick();
+    expect(client.state).toBe('ready');
+
+    await tick(479_999);
+    expect(renewToken).not.toHaveBeenCalled();
+    await tick(1);
+    expect(renewToken).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenLastCalledWith(`${origin}${WORKSPACE_STREAM_PATHS.viewerToken}`, expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ channel: id }),
+      headers: expect.objectContaining({ authorization: 'Bearer test-api-token' }),
+    }));
+    expect(connection.realtime.setAuth.mock.calls).toEqual([['stream-token-1'], ['renewed-stream-token']]);
+    expect(connection.close).not.toHaveBeenCalled();
+
+    renewToken.mockResolvedValueOnce(new Response(null, { status }));
+    await tick(480_000);
+    expect(client.state).toBe('denied');
+    expect(connection.close).toHaveBeenCalledTimes(1);
+    expect(channel.state).toBe('closed');
+    await tick(20);
+    expect(submitted).toHaveLength(2);
+    expect(submitted[1]!.id).not.toBe(id);
+    const next = connections[1]!;
+    expect(next.channel.mock.calls[0]?.[0]).toBe(workspaceTopic(submitted[1]!.id));
+    const newChannel = next.channel.mock.results[0]!.value;
+    newChannel.subscribed();
+    newChannel.presence(true);
+    await tick();
+    expect(client.state).toBe('ready');
+    expect(database.channel).not.toHaveBeenCalled();
+    expect(database.realtime.setAuth.mock.calls).toEqual([['test-database-token']]);
+    client.close();
+    expect(next.close).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('reports an unsupported stream project without joining the main project', async () => {
+    const { client, database, createConnection } = make({}, 'unsupported');
+    client.connect();
+    await tick();
+    expect(client.state).toBe('unsupported');
+    expect(createConnection).not.toHaveBeenCalled();
+    expect(database.channel).not.toHaveBeenCalled();
+    client.close();
     expect(vi.getTimerCount()).toBe(0);
   });
 

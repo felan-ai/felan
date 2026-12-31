@@ -106,7 +106,7 @@ export const HostRegistrationSchema = Type.Object({
   capabilities: HostCapabilitiesSchema, projects: Type.Array(HostProjectSchema, { maxItems: 256 }),
 });
 
-export const RemoteCommandSchema = Type.Union([
+const remoteCommands = [
   Type.Object({ op: Type.Literal('sessions.create'), params: Type.Object({
     project: IdSchema, prompt: Type.Optional(PromptSchema), model: Type.Optional(ModelSchema), thinking: Type.Optional(ThinkingSchema),
     instructions: Type.Optional(text(LIMITS.instructionsBytes, 1)), sessionId: Type.Optional(LowercaseUuidSchema),
@@ -119,7 +119,6 @@ export const RemoteCommandSchema = Type.Union([
   Type.Object({ op: Type.Literal('interaction.answer'), session: UuidSchema, params: OperationSchemas['interaction.answer'] }),
   Type.Object({ op: Type.Literal('set_model'), session: UuidSchema, params: OperationSchemas.set_model }),
   Type.Object({ op: Type.Literal('set_thinking'), session: UuidSchema, params: OperationSchemas.set_thinking }),
-  Type.Object({ op: Type.Literal('workspace.open'), session: UuidSchema, params: WorkspaceOpenParamsSchema }),
   Type.Object({ op: Type.Literal('session.move'), session: UuidSchema, params: Type.Object(projectPath, exact) }, exact),
   Type.Object({ op: Type.Literal('session.move.cancel'), session: UuidSchema, params: Type.Object({}, exact) }, exact),
   Type.Object({ op: Type.Literal('host.worktrees.list'), params: Type.Object(projectPath, exact) }, exact),
@@ -133,6 +132,11 @@ export const RemoteCommandSchema = Type.Union([
   Type.Object({ op: Type.Literal('compact'), session: UuidSchema, params: Type.Object({
     instructions: Type.Optional(text(LIMITS.instructionsBytes, 1)), method: Type.Optional(Type.Literal('summary')),
   }) }),
+] as const;
+const workspaceOpen = { op: Type.Literal('workspace.open'), session: UuidSchema };
+export const RemoteCommandSchema = Type.Union([...remoteCommands, Type.Object({ ...workspaceOpen, params: WorkspaceOpenParamsSchema })]);
+export const ClientRemoteCommandSchema = Type.Union([
+  ...remoteCommands, Type.Object({ ...workspaceOpen, params: Type.Omit(WorkspaceOpenParamsSchema, ['stream']) }),
 ]);
 export const RemoteCommandOutcomeSchema = Type.Union([
   Type.Object({ v: Type.Literal(PROTOCOL_VERSION), re: IdSchema, outcome: Type.Literal('accepted'),

@@ -1,6 +1,9 @@
-import { parseOperationResult, workspaceTopic, type HostCapabilities, type WorkspaceAccess, type WorkspaceRequest } from '@felan-ai/session-protocol';
+import {
+  parseOperationResult, WORKSPACE_STREAM_TOKEN_LIFETIME_MS, workspaceTopic, type HostCapabilities, type WorkspaceAccess,
+  type WorkspaceRequest, type WorkspaceStreamConnection, type WorkspaceStreamToken,
+} from '@felan-ai/session-protocol';
 import { retryDelay, type SessionClock, type SessionRetryOptions } from './clock.js';
-import type { DatabaseWireChannel } from './database-channel.js';
+import type { DatabaseWireChannel, DatabaseWireRealtime } from './database-channel.js';
 import { commandId } from './stored-commands.js';
 import { StoredWireError, type StoredWire } from './stored-wire.js';
 import { WorkspaceError, type WorkspaceState, type WorkspaceTransport, type WorkspaceTransportHandlers } from './workspace-client.js';
@@ -12,6 +15,23 @@ export interface DatabaseWorkspaceOptions {
   access: WorkspaceAccess;
 }
 
+export interface WorkspaceStreamRealtimeConnection extends DatabaseWireRealtime<DatabaseWireChannel> {
+  close(): void;
+}
+
+export interface WorkspaceStreamOptions {
+  createConnection(stream: WorkspaceStreamConnection, signal: AbortSignal): WorkspaceStreamRealtimeConnection | Promise<WorkspaceStreamRealtimeConnection>;
+  /** Report HTTP 403 or 404 as a StoredWireError with code 'forbidden' or 'not_found'. */
+  renew(channel: string, signal: AbortSignal): Promise<WorkspaceStreamToken>;
+}
+
+export function workspaceChannelConfig() {
+  return { config: {
+    private: true, presence: { key: crypto.getRandomValues(new Uint32Array(4)).join('-'), enabled: true },
+    broadcast: { self: false, ack: false },
+  } } as const;
+}
+
 type Join = (topic: string, signal: AbortSignal) => Promise<{ channel: DatabaseWireChannel; close(): void }>;
 interface Attempt {
   id: string;
@@ -19,6 +39,8 @@ interface Attempt {
   cancelDeadline: () => void;
   cancelPoll?: () => void;
   closeChannel?: () => void;
+  cancelRenewal?: () => void;
+  cancelExpiry?: () => void;
   stream?: WorkspaceRealtimeStream;
   accepted: boolean;
   present: boolean;
@@ -40,6 +62,7 @@ function wireRefusal(error: unknown): WorkspaceState {
 
 const openTimeoutMs = 30_000;
 const pollMs = 1_000;
+const renewalLeadMs = WORKSPACE_STREAM_TOKEN_LIFETIME_MS / 5;
 
 export class WorkspaceRealtimeTransport implements WorkspaceTransport {
   #handlers: WorkspaceTransportHandlers | undefined;
@@ -48,7 +71,8 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
   #retryCount = 0;
 
   constructor(private readonly wire: Pick<StoredWire, 'send' | 'outcomes'>, private readonly join: Join,
-    private readonly options: DatabaseWorkspaceOptions, private readonly clock: SessionClock, private readonly retry: SessionRetryOptions) {}
+    private readonly options: DatabaseWorkspaceOptions, private readonly clock: SessionClock, private readonly retry: SessionRetryOptions,
+    private readonly streamOptions?: WorkspaceStreamOptions) {}
 
   connect(handlers: WorkspaceTransportHandlers, signal: AbortSignal): void {
     if (signal.aborted) return;
@@ -94,16 +118,36 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
       if (this.#attempt !== attempt) return;
       if (accepted.id !== id) { this.#fail(attempt, 'denied'); return; }
       // Insertion makes the topic joinable. Only enable calls after the host accepts and tracks presence.
-      void this.#joinTopic(attempt);
+      if (accepted.stream) {
+        if (!this.streamOptions) { this.#fail(attempt, 'unsupported'); return; }
+        void this.#joinTopic(attempt, { endpoint: accepted.stream, options: this.streamOptions });
+      } else void this.#joinTopic(attempt);
       void this.#poll(attempt);
     } catch (error) { this.#fail(attempt, wireRefusal(error)); }
   }
 
-  async #joinTopic(attempt: Attempt): Promise<void> {
+  async #joinTopic(attempt: Attempt, project?: { endpoint: WorkspaceStreamConnection; options: WorkspaceStreamOptions }): Promise<void> {
+    const { signal } = attempt.abort;
     try {
-      const { channel, close } = await this.join(workspaceTopic(attempt.id), attempt.abort.signal);
-      if (this.#attempt !== attempt) { close(); return; }
-      attempt.closeChannel = close;
+      const topic = workspaceTopic(attempt.id);
+      let channel: DatabaseWireChannel;
+      if (project) {
+        const { endpoint, options } = project;
+        if (endpoint.expiresAt <= this.clock.now()) throw new StoredWireError('unavailable');
+        const connection = await options.createConnection(endpoint, signal);
+        if (signal.aborted) { connection.close(); return; }
+        attempt.closeChannel = () => connection.close();
+        await connection.realtime.setAuth(endpoint.token);
+        if (signal.aborted) return;
+        if (endpoint.expiresAt <= this.clock.now()) throw new StoredWireError('unavailable');
+        channel = connection.channel(topic, workspaceChannelConfig());
+        this.#watchToken(attempt, connection, options, endpoint.expiresAt);
+      } else {
+        const joined = await this.join(topic, signal);
+        if (signal.aborted) { joined.close(); return; }
+        attempt.closeChannel = joined.close;
+        channel = joined.channel;
+      }
       const stream = new WorkspaceRealtimeStream(channel, this.clock, {
         ready: () => { attempt.present = true; this.#ready(attempt); },
         frame: frame => { if (this.#attempt === attempt && attempt.accepted && attempt.present) this.#handlers?.frame(frame); },
@@ -115,6 +159,31 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
       const state = wireRefusal(error);
       this.#fail(attempt, state, state === 'offline');
     }
+  }
+
+  #watchToken(attempt: Attempt, connection: WorkspaceStreamRealtimeConnection, options: WorkspaceStreamOptions, expiresAt: number): void {
+    attempt.cancelExpiry?.();
+    const { signal } = attempt.abort;
+    const remaining = Math.min(expiresAt - this.clock.now(), WORKSPACE_STREAM_TOKEN_LIFETIME_MS);
+    attempt.cancelExpiry = this.clock.setTimeout(() => this.#fail(attempt, 'offline', true), remaining);
+    const renew = async (retries: number) => {
+      if (signal.aborted) return;
+      try {
+        const token = await options.renew(attempt.id, signal);
+        if (signal.aborted) return;
+        if (token.expiresAt <= expiresAt || this.clock.now() >= expiresAt) throw new StoredWireError('unavailable');
+        await connection.realtime.setAuth(token.token);
+        if (!signal.aborted) this.#watchToken(attempt, connection, options, token.expiresAt);
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof StoredWireError && (error.code === 'forbidden' || error.code === 'not_found')) {
+          this.#fail(attempt, 'denied', true);
+        } else {
+          attempt.cancelRenewal = this.clock.setTimeout(() => { void renew(retries + 1); }, retryDelay(retries, this.retry));
+        }
+      }
+    };
+    attempt.cancelRenewal = this.clock.setTimeout(() => { void renew(0); }, Math.max(0, remaining - renewalLeadMs));
   }
 
   async #poll(attempt: Attempt): Promise<void> {
@@ -174,6 +243,8 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
     this.#attempt = undefined;
     attempt.cancelDeadline();
     attempt.cancelPoll?.();
+    attempt.cancelRenewal?.();
+    attempt.cancelExpiry?.();
     attempt.abort.abort();
     attempt.stream?.close();
     attempt.closeChannel?.();

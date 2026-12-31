@@ -3,7 +3,7 @@ import {
   type RealtimeNotification, type TextStreamEvent,
 } from '@felan-ai/session-protocol';
 import { retryDelay, schedule, systemClock, type RemoteClock, type RetryOptions, type TimerHandle } from './backoff.js';
-import { WorkspaceRealtimeHost, type WorkspaceRealtimeOpen } from './workspace-realtime.js';
+import { WorkspaceRealtimeHost, type WorkspaceRealtimeOpen, type WorkspaceStreamTransport } from './workspace-realtime.js';
 import { commandError } from '../daemon/commands.js';
 
 const STREAM_INTERVAL_MS = 250;
@@ -26,10 +26,11 @@ export interface RealtimeClientPort {
     private: boolean; broadcast?: { self: boolean; ack: boolean }; presence?: { enabled: boolean };
   } }): BroadcastChannel;
   removeChannel?(channel: BroadcastChannel): PromiseLike<unknown>;
-  realtime: { setAuth(token: string): PromiseLike<void> };
+  realtime: { setAuth(token: string): PromiseLike<void>; disconnect?(): void };
 }
 export interface RemoteRealtimeOptions extends RetryOptions {
   authorize: () => Promise<void>;
+  workspaceStream?: WorkspaceStreamTransport;
   clock?: RemoteClock;
   idleMs?: number;
   streamIdleMs?: number;
@@ -97,7 +98,7 @@ export class RemoteRealtime {
     this.#client = client;
     this.#options = options;
     this.#clock = options.clock ?? systemClock;
-    this.#workspaces = new WorkspaceRealtimeHost(client, this.#clock, options.authorize);
+    this.#workspaces = new WorkspaceRealtimeHost(client, this.#clock, options.authorize, options.workspaceStream);
   }
 
   subscribeCommands(hostId: string, listener: (notification: CommandNotification) => void, onSubscribed?: () => void): () => void {

@@ -1,8 +1,8 @@
 import {
   encodeWorkspaceFrame, ProtocolValidationError, WORKSPACE_LIMITS, WORKSPACE_REALTIME_EVENTS, WorkspaceFrameDecoder,
-  WorkspaceMethods, WorkspaceSendWindow, workspaceTopic,
+  WorkspaceMethods, WorkspaceSendWindow, workspaceTopic, WORKSPACE_STREAM_TOKEN_LIFETIME_MS,
   type WorkspaceAccess, type WorkspaceAck, type WorkspaceDataMessage, type WorkspaceEvent, type WorkspaceFrame, type WorkspaceMessage,
-  type WorkspaceRequest, type WorkspaceResponse,
+  type WorkspaceRequest, type WorkspaceResponse, type WorkspaceStreamConnection, type WorkspaceStreamEndpoint,
 } from '@felan-ai/session-protocol';
 import { commandError } from '../daemon/commands.js';
 import type { WorkspaceCloseReason, WorkspaceLog } from '../daemon/operational-log.js';
@@ -42,8 +42,15 @@ export interface WorkspaceRealtimeOpen {
   session: string;
   requester: string;
   access: WorkspaceAccess;
+  stream?: WorkspaceStreamEndpoint;
   log?: WorkspaceLog;
   subscribe(sink: WorkspaceEventSink): WorkspaceSubscription;
+}
+
+export interface WorkspaceStreamTransport {
+  token(channel: string): Promise<WorkspaceStreamConnection>;
+  report(channel: string): Promise<void>;
+  createClient(endpoint: WorkspaceStreamEndpoint, token: string): Promise<RealtimeClientPort>;
 }
 
 class TrafficBudget {
@@ -100,13 +107,13 @@ export class WorkspaceRealtimeHost {
   readonly #streams = new Map<string, WorkspaceRealtimeStream>();
   readonly #budget = new WorkspaceHostBudget();
 
-  constructor(private readonly client: RealtimeClientPort, private readonly clock: RemoteClock, private readonly authorize: () => Promise<void>) {}
+  constructor(private readonly client: RealtimeClientPort, private readonly clock: RemoteClock, private readonly authorize: () => Promise<void>, private readonly transport?: WorkspaceStreamTransport) {}
 
   open(options: WorkspaceRealtimeOpen): () => void {
     const existing = this.#streams.get(options.channel);
     if (existing) {
-      const { session, requester, access } = existing.options;
-      if (session !== options.session || requester !== options.requester || access !== options.access) throw commandError('request_conflict');
+      const { session, requester, access, stream } = existing.options;
+      if (session !== options.session || requester !== options.requester || access !== options.access || stream?.url !== options.stream?.url || stream?.key !== options.stream?.key) throw commandError('request_conflict');
       return () => { void existing.close('cancelled'); };
     }
     const streams = [...this.#streams.values()];
@@ -115,7 +122,7 @@ export class WorkspaceRealtimeHost {
       streams.filter(stream => stream.options.requester === options.requester).length >= WORKSPACE_STREAMS_PER_REQUESTER) {
       throw commandError('busy', 'Too many workspace streams are open.');
     }
-    const stream = new WorkspaceRealtimeStream(this.client, this.clock, this.#budget, options, () => this.#streams.delete(options.channel));
+    const stream = new WorkspaceRealtimeStream(this.client, this.clock, this.#budget, options, () => this.#streams.delete(options.channel), this.transport);
     this.#streams.set(options.channel, stream);
     try { stream.open(); }
     catch (error) { this.#streams.delete(options.channel); throw error; }
@@ -162,9 +169,15 @@ class WorkspaceRealtimeStream {
   #sendTimer: TimerHandle | undefined;
   #ackTimer: TimerHandle | undefined;
   #stallTimer: TimerHandle | undefined;
+  #renewTimer: TimerHandle | undefined;
+  #floodTimer: TimerHandle | undefined;
+  #floodCount = 0;
+  #floodSeconds = 0;
+  #expiresAt = 0;
+  #streamClient: RealtimeClientPort | undefined;
 
   constructor(private readonly client: RealtimeClientPort, private readonly clock: RemoteClock, private readonly hostBudget: WorkspaceHostBudget,
-    readonly options: WorkspaceRealtimeOpen, private readonly remove: () => void) {}
+    readonly options: WorkspaceRealtimeOpen, private readonly remove: () => void, private readonly transport?: WorkspaceStreamTransport) {}
 
   open(): void {
     this.#subscription = this.options.subscribe((event, kind) => this.#event(event, kind));
@@ -174,9 +187,21 @@ class WorkspaceRealtimeStream {
     this.options.log?.workspaceOpening(this.options.session, this.options.access, 'remote');
     this.#idle();
     try {
-      await authorize();
+      let client = this.client;
+      if (this.options.stream) {
+        if (!this.transport) throw new Error('Workspace stream transport is unavailable.');
+        const connection = await this.transport.token(this.options.channel);
+        this.#validateConnection(connection);
+        if (this.#closed) return;
+        client = await this.transport.createClient(this.options.stream, connection.token);
+        this.#streamClient = client;
+        if (this.#closed) { client.realtime.disconnect?.(); return; }
+        await client.realtime.setAuth(connection.token);
+        if (this.#closed) { client.realtime.disconnect?.(); return; }
+        this.#scheduleRenewal(connection.expiresAt);
+      } else await authorize();
       if (this.#closed) return;
-      const channel = this.client.channel(workspaceTopic(this.options.channel), { config: {
+      const channel = client.channel(workspaceTopic(this.options.channel), { config: {
         private: true, broadcast: { self: false, ack: false }, presence: { enabled: true },
       } });
       this.#channel = channel;
@@ -199,7 +224,7 @@ class WorkspaceRealtimeStream {
     this.#closed = true;
     this.options.log?.workspaceClosed(this.options.session, 'remote', reason);
     this.remove();
-    for (const timer of [this.#idleTimer, this.#sendTimer, this.#ackTimer, this.#stallTimer]) {
+    for (const timer of [this.#idleTimer, this.#sendTimer, this.#ackTimer, this.#stallTimer, this.#renewTimer, this.#floodTimer]) {
       if (timer) this.clock.clearTimeout(timer);
     }
     this.#subscription?.close();
@@ -210,9 +235,52 @@ class WorkspaceRealtimeStream {
     const channel = this.#channel;
     this.#channel = undefined;
     if (channel) {
-      try { await (this.client.removeChannel?.(channel) ?? channel.unsubscribe()); }
+      try { await ((this.#streamClient ?? this.client).removeChannel?.(channel) ?? channel.unsubscribe()); }
       catch { /* The socket can already be disconnected. */ }
     }
+    this.#streamClient?.realtime.disconnect?.();
+  }
+
+  #validateConnection(connection: WorkspaceStreamConnection): void {
+    if (connection.url !== this.options.stream?.url || connection.key !== this.options.stream.key || connection.expiresAt <= this.clock.now()) {
+      throw new Error('Invalid workspace stream endpoint or expiry.');
+    }
+  }
+
+  #scheduleRenewal(expiresAt: number): void {
+    this.#expiresAt = expiresAt;
+    this.#renewTimer = schedule(this.clock, () => { this.#renewTimer = undefined; void this.#renew(); },
+      expiresAt - this.clock.now() - WORKSPACE_STREAM_TOKEN_LIFETIME_MS * 0.2);
+  }
+
+  async #renew(): Promise<void> {
+    if (this.#closed || !this.transport || !this.#streamClient) return;
+    try {
+      const connection = await this.transport.token(this.options.channel);
+      this.#validateConnection(connection);
+      if (this.#closed) return;
+      await this.#streamClient.realtime.setAuth(connection.token);
+      if (!this.#closed) this.#scheduleRenewal(connection.expiresAt);
+    } catch (error) {
+      if (this.#closed) return;
+      const status = typeof error === 'object' && error !== null && 'httpStatus' in error ? error.httpStatus : undefined;
+      if (status === 403 || status === 404 || this.clock.now() >= this.#expiresAt) { await this.close('channel_lost'); return; }
+      this.#renewTimer = schedule(this.clock, () => { this.#renewTimer = undefined; void this.#renew(); },
+        Math.min(5_000, this.#expiresAt - this.clock.now()));
+    }
+  }
+
+  #checkFlood(): void {
+    this.#floodTimer = undefined;
+    if (this.#closed) return;
+    this.#floodSeconds = this.#floodCount > 30 ? this.#floodSeconds + 1 : 0;
+    this.#floodCount = 0;
+    if (this.#floodSeconds >= 5) {
+      void this.transport?.report(this.options.channel).catch(() => {});
+      void this.close('traffic_limit');
+      return;
+    }
+    if (this.#floodSeconds) this.#floodTimer = schedule(this.clock, () => this.#checkFlood(), 1_000);
   }
 
   async #track(channel: BroadcastChannel): Promise<void> {
@@ -238,6 +306,8 @@ class WorkspaceRealtimeStream {
   #receive(value: unknown): void {
     if (this.#closed || !this.#joined) return;
     const now = this.clock.now();
+    this.#floodCount++;
+    this.#floodTimer ??= schedule(this.clock, () => this.#checkFlood(), 1_000);
     try {
       const bytes = encodedBytes(value);
       if (bytes > WORKSPACE_LIMITS.messageBytes || this.#inbound.availableAt(bytes, now) > now) { void this.close('traffic_limit'); return; }

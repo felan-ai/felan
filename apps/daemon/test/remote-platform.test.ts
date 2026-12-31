@@ -270,3 +270,25 @@ describe('publication-specific non-PT errors', () => {
     await platform.close();
   });
 });
+
+it('requests a stream token with host auth and rejects a different endpoint', async () => {
+  const f = setup();
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
+    url: 'https://other.example.test', key: 'stream-public', token: 'stream-token', expiresAt: Date.now() + 600_000,
+  }), { status: 200 }));
+  const platform = await PlatformClient.connect(f.source, { apiUrl: 'https://api.example.test', clientFactory: f.factory, fetch: fetcher });
+  const close = vi.fn();
+  try {
+    platform.realtime.openWorkspace({ channel: id, session: id, requester: other, access: 'view',
+      stream: { url: 'https://streams.example.test', key: 'stream-public' },
+      subscribe: () => ({ call: vi.fn(), close }) });
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+    expect(fetcher).toHaveBeenCalledOnce();
+    const [url, options] = fetcher.mock.calls[0]!;
+    expect(String(url)).toBe('https://api.example.test/api/v1/hosts/workspace-streams/token');
+    expect(options).toMatchObject({ method: 'POST', redirect: 'error', headers: {
+      authorization: 'Bearer host-token', 'content-type': 'application/json',
+    }, body: JSON.stringify({ channel: id }) });
+    expect(f.factory).toHaveBeenCalledOnce();
+  } finally { await platform.close(); }
+});

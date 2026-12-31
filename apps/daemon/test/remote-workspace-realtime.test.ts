@@ -536,3 +536,62 @@ it.each(['viewer idle', 'channel error', 'sequence loss'] as const)('retires the
   await vi.advanceTimersByTimeAsync(WORKSPACE_VIEWER_IDLE_MS);
   expect(f.channels.size).toBe(1);
 });
+
+function streamSetup(tokenUrl = 'https://streams.example.test') {
+  const endpoint = { url: 'https://streams.example.test', key: 'stream-public' };
+  const mainChannel = vi.fn<RealtimeClientPort['channel']>(() => { throw new Error('main connection used'); });
+  const main: RealtimeClientPort = { channel: mainChannel, realtime: { setAuth: vi.fn(async () => {}) } };
+  const socket = new Channel();
+  const setAuth = vi.fn(async (_token: string) => {});
+  const disconnect = vi.fn();
+  const streamClient: RealtimeClientPort = { channel: vi.fn(() => socket), realtime: { setAuth, disconnect } };
+  const token = vi.fn(async (_channel: string) => ({ ...endpoint, url: tokenUrl, token: 'stream-token', expiresAt: Date.now() + 600_000 }));
+  const report = vi.fn(async (_channel: string) => {});
+  const createClient = vi.fn(async (_endpoint: typeof endpoint, _token: string) => streamClient);
+  const manager = new RemoteRealtime(main, { authorize: vi.fn(async () => {}), workspaceStream: { token, report, createClient } });
+  managers.push(manager);
+  const close = vi.fn();
+  const channel = '019a0000-0000-7000-8000-000000000001';
+  manager.openWorkspace({ channel, session, requester, access: 'view', stream: endpoint,
+    subscribe: () => ({ call: vi.fn<WorkspaceSubscription['call']>(), close }) });
+  return { endpoint, mainChannel, socket, setAuth, disconnect, token, report, createClient, close, channel };
+}
+
+it('uses a separate client and renews its token before expiry, then closes on refusal', async () => {
+  const f = streamSetup();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(f.token).toHaveBeenCalledWith(f.channel);
+  expect(f.createClient).toHaveBeenCalledExactlyOnceWith(f.endpoint, 'stream-token');
+  expect(f.mainChannel).not.toHaveBeenCalled();
+  expect(f.setAuth).toHaveBeenCalledWith('stream-token');
+  f.socket.viewer(true);
+  f.token.mockResolvedValueOnce({ ...f.endpoint, token: 'renewed-stream-token', expiresAt: 1_080_000 });
+  await vi.advanceTimersByTimeAsync(480_000);
+  expect(f.setAuth).toHaveBeenLastCalledWith('renewed-stream-token');
+  f.token.mockRejectedValueOnce(Object.assign(new Error('refused'), { httpStatus: 403 }));
+  await vi.advanceTimersByTimeAsync(480_000);
+  expect(f.close).toHaveBeenCalledOnce();
+  expect(f.disconnect).toHaveBeenCalledOnce();
+});
+
+it('rejects a host token response for a different endpoint', async () => {
+  const f = streamSetup('https://other.example.test');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(f.createClient).not.toHaveBeenCalled();
+  expect(f.mainChannel).not.toHaveBeenCalled();
+  expect(f.close).toHaveBeenCalledOnce();
+});
+
+it('closes and reports a sustained viewer flood once', async () => {
+  const f = streamSetup();
+  await vi.advanceTimersByTimeAsync(0);
+  f.socket.viewer(true);
+  for (let second = 0; second < 5; second++) {
+    for (let n = 0; n < 31; n++) f.socket.receive({ type: 'ack', sequence: 1 });
+    await vi.advanceTimersByTimeAsync(1_000);
+  }
+  expect(f.close).toHaveBeenCalledOnce();
+  expect(f.report).toHaveBeenCalledExactlyOnceWith(f.channel);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(f.report).toHaveBeenCalledOnce();
+});

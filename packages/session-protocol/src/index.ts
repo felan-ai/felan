@@ -22,4 +22,5 @@ export * from './snapshot-rules.js';
 export * from './client-api.js';
 export * from './remote.js';
 export * from './workspace.js';
+export * from './workspace-stream.js';
 export * from './workspace-framing.js';

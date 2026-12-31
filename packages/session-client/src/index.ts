@@ -11,4 +11,4 @@ export { StoredWireError, type StoredWireErrorCode, type StoredWire, type Stored
 export {
   WorkspaceClient, WorkspaceError, type WorkspaceClientOptions, type WorkspaceState, type WorkspaceTransport, type WorkspaceTransportHandlers,
 } from './workspace-client.js';
-export type { DatabaseWorkspaceOptions } from './workspace-realtime.js';
+export type { DatabaseWorkspaceOptions, WorkspaceStreamOptions, WorkspaceStreamRealtimeConnection } from './workspace-realtime.js';
