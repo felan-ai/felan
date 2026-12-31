@@ -153,7 +153,7 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
     const commands = vi.spyOn(runtime, 'exec');
     const branchReads = () => commands.mock.calls.filter(([, args]) => args.includes('symbolic-ref')).length;
     const changed = vi.fn();
-    metadata.observe((session, git) => changed(session, git));
+    metadata.observe(session => changed(session, metadata.get(session, runtime.cwd) ?? metadata.get(session, parent)));
     try {
       await metadata.bind('session', runtime);
       expect(branchReads()).toBe(1);

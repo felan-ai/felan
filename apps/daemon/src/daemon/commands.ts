@@ -159,7 +159,7 @@ export class SessionCommands {
             const summary = await registry.legacySummary(row);
             return { ...entry, title: summary.title, ...(summary.preview ? { preview: summary.preview } : {}) };
           }
-          const git = registry.sessionGit.getAndRefresh(entry.session, entry.cwd);
+          const git = registry.gitForView(entry.session, entry.cwd);
           const preview = await previews.get(entry.session)!();
           return { ...entry, ...(git ? { git } : {}), ...(preview ? { preview } : {}) };
         }));

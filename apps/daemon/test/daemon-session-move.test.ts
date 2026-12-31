@@ -2,7 +2,7 @@ import { mkdir, readFile, stat, symlink, unlink, writeFile } from 'node:fs/promi
 import { basename, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Type } from 'typebox';
-import { RUN_HOLD_EVENT, type Context, type RunHoldEvent } from '@felan-ai/agent-core';
+import { AgentSession, HostAgentRuntime, RUN_HOLD_EVENT, type Context, type RunHoldEvent } from '@felan-ai/agent-core';
 import type { KnownSessionChange } from '@felan-ai/session-protocol';
 import { SessionClient } from '../../felan/src/client/client.js';
 import { createRegistryInteractionBroker, type InteractionBroker } from '../src/daemon/broker.js';
@@ -675,7 +675,7 @@ describe('moving a running daemon session', { timeout: 60_000 }, () => {
 });
 
 describe('daemon session moves', { timeout: 20_000 }, () => {
-  it('moves an attached idle session, preserves its transcript, and reads the destination with the next tool call', async () => {
+  it.each(['ready', 'late'] as const)('moves an attached idle session when Git is %s, preserves its transcript, and reads the destination with the next tool call', async gitTiming => {
     const contexts: Context[] = [];
     const f = await fixture({ respond: context => {
       contexts.push(structuredClone(context));
@@ -686,6 +686,30 @@ describe('daemon session moves', { timeout: 20_000 }, () => {
     const target = join(f.directory, 'linked');
     await git(f.cwd, 'worktree', 'add', '-b', 'fix/read', '--', target);
     await writeFile(join(f.cwd, 'tracked.txt'), 'content that must stay in the old checkout\n');
+
+    await f.registry.sessionGit.refresh(f.session);
+    const enteredGit = gate(); const releaseGit = gate();
+    if (gitTiming === 'late') {
+      const exec = HostAgentRuntime.prototype.exec;
+      const spy = vi.spyOn(HostAgentRuntime.prototype, 'exec').mockImplementation(async function (this: HostAgentRuntime, command, args, options) {
+        if (command === 'git' && options?.cwd === target && args.includes('--show-toplevel')) {
+          enteredGit.resolve();
+          await releaseGit.promise;
+        }
+        return exec.call(this, command, args, options);
+      });
+      cleanups.push(() => spy.mockRestore(), releaseGit.resolve);
+    } else {
+      const send = AgentSession.prototype.sendCustomMessage;
+      const spy = vi.spyOn(AgentSession.prototype, 'sendCustomMessage').mockImplementation(async function (this: AgentSession, message, options) {
+        if (message.customType === 'felan.session-moved.v1') {
+          const { sessionId, agentRuntime } = f.registry.binding(f.session)!;
+          await f.registry.sessionGit.bind(sessionId, agentRuntime);
+        }
+        return send.call(this, message, options);
+      });
+      cleanups.push(() => spy.mockRestore());
+    }
 
     const client = await f.connect({ native: true });
     const nativeEvents: unknown[] = [];
@@ -732,11 +756,21 @@ describe('daemon session moves', { timeout: 20_000 }, () => {
     expect(contexts).toHaveLength(1);
     expect(events.map(event => event.rev)).toEqual(events.map((_, i) => attachment.snapshot!.revision + i + 1));
     expect(events.filter(event => event.change.type === 'run.updated').map(event => event.change)).toEqual([{ type: 'run.updated', run: old.run }]);
+    const expectedGit = { repository: true, branch: 'fix/read', worktree: true };
+    expect(events.filter(event => event.change.type === 'git.updated')).toEqual([]);
     expect(events.map(event => event.change).slice(-3)).toEqual([
       { type: 'message.completed', message: expect.objectContaining(projected) },
       { type: 'branch.updated', branch: state!.snapshot!.branch, history: expect.any(Object) },
-      { type: 'cwd.updated', cwd: target },
+      { type: 'cwd.updated', cwd: target, ...(gitTiming === 'ready' ? { git: expectedGit } : {}) },
     ]);
+    if (gitTiming === 'late') {
+      expect(state?.snapshot?.git).toBeUndefined();
+      await enteredGit.promise;
+      releaseGit.resolve();
+      await f.registry.sessionGit.bind(f.session, moved.agentRuntime);
+      expect(events.at(-1)).toEqual({ v: 1, session: f.session, rev: state!.snapshot!.revision + 1, change: { type: 'git.updated', git: expectedGit } });
+    }
+    await vi.waitFor(() => expect(client.getAttachment(f.session)?.state.snapshot?.git).toEqual(expectedGit), WAIT);
 
     expect(await client.request('prompt', { text: 'Read tracked.txt' }, { session: f.session })).toMatchObject({ outcome: 'accepted' });
     await expectIdle(f, client, 'answer 3');

@@ -1,8 +1,9 @@
 import { hostname } from 'node:os';
+import { isDeepStrictEqual } from 'node:util';
 import {
   INTERACTION_KINDS, REMOTE_FEATURES, REMOTE_WORKSPACE_OPERATIONS, ROW_SCHEMA_VERSION, isPublishedChangeType, parseRemoteConfigureParams, parseRemoteStatus,
   type HostCapabilities, type HostRegistration, type KnownSessionChange,
-  type OperationParams, type RemoteStatus, type WorkspaceAccessSetting, type WorkspaceView,
+  type OperationParams, type PublishedGit, type RemoteStatus, type WorkspaceAccessSetting, type WorkspaceView,
 } from '@felan-ai/session-protocol';
 import type { ProviderSecretStorage } from '../daemon/provider.js';
 import type { RemoteDatabase } from '../daemon/persistence.js';
@@ -114,7 +115,8 @@ export class RemoteConnector {
   private readonly reauthorizedPublications = new Set<string>();
   private readonly publicationGaps = new Map<string, { lastSeq: number; fastForwarded: boolean }>();
   private readonly rowChanged = new Set<string>();
-  private readonly publishedResources = new Map<string, { directory: string; git?: string; skills?: string; processes?: string; tasks?: string }>();
+  private readonly publishedResources = new Map<string, { directory: string; skills?: string; processes?: string; tasks?: string }>();
+  private readonly publishedGit = new Map<string, { host: string | undefined; git: PublishedGit }>();
   private readonly publishedTaskDetails = new Map<string, Map<string, string>>();
   private readonly rejectedTaskDetails = new Map<string, string | ReturnType<SessionRegistry['taskSnapshot']>>();
   private readonly taskDetailRetries = new Set<string>();
@@ -800,7 +802,7 @@ export class RemoteConnector {
     this.discardText(session); this.indexed.delete(session); this.rootIds.delete(session); this.buffered.delete(session);
     this.backfillIssues.delete(session); this.backfillRetryAt.delete(session);
     this.blocked.delete(session); this.recordingBlocked.delete(session); this.recordingIssues.delete(session); this.publicationGaps.delete(session);
-    this.rowChanged.delete(session); this.publishedResources.delete(session);
+    this.rowChanged.delete(session); this.publishedResources.delete(session); this.publishedGit.delete(session);
     this.clearTaskDetails(session);
   }
 
@@ -894,25 +896,27 @@ export class RemoteConnector {
       if (!shared && !record.unsharedPending) return false;
       const pending = shared ? this.outbox.pending(id) : [];
       const currentRow = this.options.registry.list().find(row => row.id === id) ?? row;
-      const currentGit = this.options.registry.sessionGit.getAndRefresh(id, currentRow.cwd);
+      const currentGit = shared ? this.options.registry.gitForView(id, currentRow.cwd) : undefined;
+      const lastGit = this.publishedGit.get(id);
+      const previousGit = lastGit?.host === this.host ? lastGit?.git : undefined;
+      const git = currentGit && (currentGit.repository || previousGit?.repository) && !isDeepStrictEqual(currentGit, previousGit) ? currentGit : undefined;
       const session = publishedSession({ ...currentRow, session: id, shared, lastActivity: currentRow.activityAt ?? currentRow.updatedAt,
-        ...(currentGit ? { git: currentGit } : {}),
+        ...(git ? { git } : {}),
         ...(shared ? this.rowResources(id, currentRow.root) : {}) });
       const previous = this.publishedResources.get(id);
       const skills = session.skills ? JSON.stringify(session.skills) : previous?.skills;
       const processes = session.processes ? JSON.stringify(session.processes) : previous?.processes;
       const tasks = session.tasks ? JSON.stringify(session.tasks) : previous?.tasks;
-      const git = session.git ? JSON.stringify(session.git) : previous?.git;
-      const resources = { directory: session.directory, ...(git === undefined ? {} : { git }),
+      const resources = { directory: session.directory,
         ...(skills === undefined ? {} : { skills }), ...(processes === undefined ? {} : { processes }), ...(tasks === undefined ? {} : { tasks }) };
-      const resourcesChanged = resources.directory !== previous?.directory || resources.git !== previous?.git ||
+      const resourcesChanged = resources.directory !== previous?.directory ||
         resources.skills !== previous?.skills || resources.processes !== previous?.processes || resources.tasks !== previous?.tasks;
-      if (shared && !pending.length && !record.sharedPending && this.indexed.has(id) && !resourcesChanged) {
+      if (shared && !pending.length && !record.sharedPending && this.indexed.has(id) && !resourcesChanged && !git) {
         this.publicationGaps.delete(id);
         if (id === currentRow.root) await this.publishTaskDetails(platform, id);
         return false;
       }
-      const rowOnly = rowChanged && resourcesChanged;
+      const rowOnly = rowChanged && resourcesChanged && !git;
       const batch = publicationBatches(session, rowOnly ? [] : pending.map(entry => publishedEvent(id, entry)))[0]!;
       const host = this.host; const generation = this.generation;
       try {
@@ -929,6 +933,7 @@ export class RemoteConnector {
         const next = { ...current, ...(host ? { hostId: host, indexedHostId: host } : {}), ...(!shared && !this.isShared(id) ? { unsharedPending: false } : {}), ...(shared && this.isShared(id) ? { sharedPending: false } : {}) };
         if (next.hostId !== current.hostId || next.indexedHostId !== current.indexedHostId || next.unsharedPending !== current.unsharedPending || next.sharedPending !== current.sharedPending) this.store.setSession(id, next);
         this.indexed.add(id);
+        if (git) this.publishedGit.set(id, { host, git });
         if (shared) this.publishedResources.set(id, resources);
         else if (id === currentRow.root) this.clearTaskDetails(id);
         if (batch.length) this.outbox.acknowledge(id, acknowledged);
@@ -1018,7 +1023,7 @@ export class RemoteConnector {
     this.closeWorkspaceStreams(session);
     for (const row of this.options.registry.list()) if (row.id !== session && row.root === session) this.closeWorkspaceStreams(row.id);
     this.store.setSession(session, { ...this.record(session), terminal, unsharedPending: false }); this.outbox.drop(session);
-    this.indexed.delete(session); this.publicationGaps.delete(session); this.rowChanged.delete(session); this.publishedResources.delete(session);
+    this.indexed.delete(session); this.publicationGaps.delete(session); this.rowChanged.delete(session); this.publishedResources.delete(session); this.publishedGit.delete(session);
     this.clearTaskDetails(session);
   }
 

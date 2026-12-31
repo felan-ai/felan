@@ -81,7 +81,10 @@ function applyEvent(state: SessionState, event: SessionEvent): SessionState {
   if (result.type !== 'applied') return buffer(state, event, result.type);
   const next = result.snapshot;
   if (change.type === 'git.updated' && 'git' in change) next.git = parseSchema(PublishedGitSchema, change.git);
-  if (change.type === 'cwd.updated' && next.cwd !== snapshot.cwd) delete next.git;
+  if (change.type === 'cwd.updated') {
+    if ('git' in change && change.git) next.git = parseSchema(PublishedGitSchema, change.git);
+    else if (next.cwd !== snapshot.cwd) delete next.git;
+  }
   return applySnapshotUpdate(state, next, event);
 }
 

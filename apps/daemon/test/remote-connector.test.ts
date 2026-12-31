@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { JsonLineDecoder, PROTOCOL_VERSION, PUBLICATION_LIMITS, ROW_SCHEMA_VERSION, encodeFrame, parsePublishedEvent, parsePublishedSession, type HostRegistration, type PublishedEvent, type PublishedSession, type RemoteCommandOutcome, type TextStreamEvent } from '@felan-ai/session-protocol';
+import { JsonLineDecoder, PROTOCOL_VERSION, PUBLICATION_LIMITS, ROW_SCHEMA_VERSION, encodeFrame, parsePublishedEvent, parsePublishedSession, type HostRegistration, type KnownSessionChange, type PublishedEvent, type PublishedSession, type RemoteCommandOutcome, type TextStreamEvent } from '@felan-ai/session-protocol';
 import { execFile } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -134,65 +134,100 @@ async function fixture(options: { configured?: boolean; credential?: string; tok
 }
 
 describe('RemoteConnector publication', () => {
-  it('refreshes stale Git metadata when sharing an unrelated session update', async () => {
+  it('publishes one incremental Git update after an unrelated update, and none when Git stays the same', async () => {
     const f = await fixture();
     const repository = join(f.directory, 'project');
     await mkdir(repository);
     await git(repository, 'init', '--quiet', '--initial-branch=main');
     await git(repository, 'remote', 'add', 'origin', 'https://fixture-user:fixture-password@example.test/private/repo.git');
-    const binding = await f.registry.create({ cwd: repository, target: { kind: 'new' }, model: offlineModel });
-    startedSession(binding);
-    f.connector.setShared(binding.sessionId, true);
-    const publications = () => f.platform.publications.filter(item => item.session.session === binding.sessionId);
+    const binding = startedSession(await f.registry.create({ cwd: repository, target: { kind: 'new' }, model: offlineModel }));
+    const id = binding.sessionId;
+    await f.registry.sessionGit.bind(id, binding.agentRuntime);
     const expected = { repository: true, branch: 'main', worktree: false };
-    await vi.waitFor(async () => {
-      await f.clock.tick(0);
-      expect(publications().at(-1)?.session).toMatchObject({ directory: 'project', git: expected });
-    }, { timeout: 5_000 });
-    expect(f.registry.projection(binding.sessionId).snapshot().git).toEqual(expected);
-    expect(JSON.stringify(publications())).not.toContain(repository);
-    expect(JSON.stringify(publications())).not.toContain('fixture-password');
+    const { snapshot } = await f.registry.attach(id, { principal: 'test', kind: 'tui' });
+    expect(snapshot.git).toEqual(expected);
+    const changes: KnownSessionChange[] = [];
+    f.registry.subscribe(id, event => { if ('change' in event) changes.push(event.change as KnownSessionChange); });
+    const projection = f.registry.projection(id);
+    f.connector.setShared(id, true); await f.clock.tick(0);
+    expect(f.platform.publications.filter(item => item.session.session === id).map(item => item.session.git)).toEqual([expected]);
+    f.platform.publications.length = 0;
 
-    await f.registry.sessionGit.bind(binding.sessionId, binding.agentRuntime);
-    await git(repository, 'switch', '--quiet', '-c', 'topic/next');
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const exec = HostAgentRuntime.prototype.exec;
+    const probe = vi.spyOn(HostAgentRuntime.prototype, 'exec').mockImplementation(async function (this: HostAgentRuntime, command, args, options) {
+      if (command === 'git' && options?.cwd === repository && args.includes('--show-toplevel')) {
+        entered.resolve();
+        await release.promise;
+      }
+      return exec.call(this, command, args, options);
+    });
     const now = performance.now.bind(performance);
     const clock = vi.spyOn(performance, 'now').mockImplementation(() => now() + 5_000);
+    const update = { type: 'run.updated', run: snapshot.run } as const;
     try {
-      binding.runtime.session.setSessionName('New title');
-      f.registry.projection(binding.sessionId).publish({ type: 'metadata.updated', title: 'New title', state: 'open', residency: 'warm' }, { title: 'New title' });
-      await vi.waitFor(async () => {
-        await f.clock.tick(0);
-        expect(publications().at(-1)).toMatchObject({ session: { git: { ...expected, branch: 'topic/next' } }, events: [] });
-      }, { timeout: 12_000 });
-      expect(publications().some(({ session, events }) => session.git?.branch === 'main' &&
-        events.some(event => event.change.type === 'metadata.updated' && event.change.title === 'New title'))).toBe(true);
-      expect(f.registry.projection(binding.sessionId).snapshot().git?.branch).toBe('topic/next');
-    } finally { clock.mockRestore(); }
+      await git(repository, 'switch', '--quiet', '-c', 'topic/next');
+      projection.publish(update);
+      await f.clock.tick(0);
+      await entered.promise;
+      expect(f.platform.publications).toMatchObject([{ session: { session: id, directory: 'project' }, events: [{ change: update }] }]);
+      expect(f.platform.publications[0]!.session).not.toHaveProperty('git');
+      expect(changes).toEqual([update]);
+
+      release.resolve();
+      await f.registry.sessionGit.bind(id, binding.agentRuntime);
+      await f.clock.tick(0);
+      const gitBlock = { ...expected, branch: 'topic/next' };
+      expect(f.platform.publications).toHaveLength(2);
+      expect(f.platform.publications[1]).toMatchObject({ session: { session: id, git: gitBlock }, events: [] });
+      expect(changes).toEqual([update, { type: 'git.updated', git: gitBlock }]);
+      expect(JSON.stringify(f.platform.publications)).not.toContain(repository);
+      expect(JSON.stringify(f.platform.publications)).not.toContain('fixture-password');
+
+      await f.registry.sessionGit.refresh(id);
+      await f.clock.tick(0);
+      expect(f.platform.publications).toHaveLength(2);
+      expect(changes).toHaveLength(2);
+    } finally { release.resolve(); clock.mockRestore(); probe.mockRestore(); }
   }, 20_000);
 
-  it('clears published Git metadata when a session moves outside a repository', async () => {
+  it('clears Git once on each path when a session moves outside a repository', async () => {
     const f = await fixture();
     const repository = join(f.directory, 'project');
     await mkdir(repository);
     await git(repository, 'init', '--quiet', '--initial-branch=main');
-    const binding = await f.registry.create({ cwd: repository, target: { kind: 'new' }, model: offlineModel });
-    startedSession(binding);
-    f.connector.setShared(binding.sessionId, true);
-    const publications = () => f.platform.publications.filter(item => item.session.session === binding.sessionId);
-    await vi.waitFor(async () => {
-      await f.clock.tick(0);
-      expect(publications().at(-1)?.session.git?.branch).toBe('main');
-      expect(f.registry.projection(f.id).snapshot().git).toEqual({ repository: false });
-    }, { timeout: 5_000 });
+    const binding = startedSession(await f.registry.create({ cwd: repository, target: { kind: 'new' }, model: offlineModel }));
+    const id = binding.sessionId;
+    await f.registry.sessionGit.bind(id, binding.agentRuntime);
+    const { snapshot } = await f.registry.attach(id, { principal: 'test', kind: 'tui' });
+    expect(snapshot.git?.branch).toBe('main');
+    const changes: unknown[] = [];
+    f.registry.subscribe(id, event => { if ('change' in event && 'git' in event.change) changes.push(event.change.git); });
+    f.connector.setShared(id, true); await f.clock.tick(0);
+    const publications = () => f.platform.publications.filter(item => item.session.session === id);
+    expect(publications()).toMatchObject([{ session: { git: { branch: 'main' } } }]);
 
-    await expect(f.registry.requestMove(binding.sessionId, f.cwd, 'user')).resolves.toBe('moved');
-    await vi.waitFor(async () => {
-      await f.clock.tick(0);
-      expect(publications().at(-1)?.session).toMatchObject({ directory: 'work', git: { repository: false } });
-    }, { timeout: 12_000 });
-    expect(publications().at(-1)?.session.git).toEqual({ repository: false });
-    expect(f.registry.projection(binding.sessionId).snapshot().git).toEqual({ repository: false });
+    await expect(f.registry.requestMove(id, f.cwd, 'user')).resolves.toBe('moved');
+    await f.registry.sessionGit.bind(id, f.registry.binding(id)!.agentRuntime);
+    await f.clock.tick(0);
+    const clear = { repository: false };
+    expect(changes).toEqual([clear]);
+    expect(publications().filter(({ session }) => session.git?.repository === false)).toMatchObject([{
+      session: { directory: 'work', git: clear },
+      events: expect.arrayContaining([expect.objectContaining({ change: expect.objectContaining({
+        type: 'message.completed', message: expect.objectContaining({ customType: 'felan.session-moved.v1' }),
+      }) })]),
+    }]);
+    expect(f.registry.projection(id).snapshot().git).toEqual(clear);
     expect(JSON.stringify(publications())).not.toContain(f.directory);
+
+    await f.registry.sessionGit.refresh(id);
+    f.registry.projection(id).publish({ type: 'run.updated', run: snapshot.run });
+    await f.clock.tick(0);
+    expect(changes).toEqual([clear]);
+    expect(publications().at(-1)?.session).not.toHaveProperty('git');
+    expect(publications().filter(({ session }) => session.git?.repository === false)).toHaveLength(1);
   }, 20_000);
 
   it('opens and attaches before Git finishes, then delivers Git in the local snapshot and list without reattaching', async () => {
@@ -251,7 +286,7 @@ describe('RemoteConnector publication', () => {
     expect(refresh).toHaveBeenCalledExactlyOnceWith(f.id);
   });
 
-  it('opens a session without any directory watch or active Git work when nobody views it', async () => {
+  it('keeps plain-folder Git reads quiet on open, tool completion and idle', async () => {
     const f = await fixture();
     const folder = join(f.directory, 'another-folder');
     await mkdir(folder);
@@ -259,24 +294,54 @@ describe('RemoteConnector publication', () => {
     const release = Promise.withResolvers<void>();
     const run = HostAgentRuntime.prototype.exec;
     const watch = vi.spyOn(HostAgentRuntime.prototype, 'watch');
-    vi.spyOn(HostAgentRuntime.prototype, 'exec').mockImplementation(async function (this: HostAgentRuntime, command, args, options) {
+    const commands = vi.spyOn(HostAgentRuntime.prototype, 'exec').mockImplementation(async function (this: HostAgentRuntime, command, args, options) {
       if (command === 'git' && options?.cwd === folder) {
         entered.resolve();
         await release.promise;
       }
       return run.call(this, command, args, options);
     });
-    const session = await f.registry.create({ cwd: folder, target: { kind: 'new' }, model: offlineModel });
+    const session = startedSession(await f.registry.create({ cwd: folder, target: { kind: 'new' }, model: offlineModel }));
+    const id = session.sessionId;
     try {
       await entered.promise;
-      expect(f.registry.processes.blocksEviction(session.sessionId)).toBe(false);
-    } finally {
+      expect(f.registry.processes.blocksEviction(id)).toBe(false);
+      const { snapshot } = await f.registry.attach(id, { principal: 'test', kind: 'tui' });
+      expect(snapshot.git).toBeUndefined();
+      const change = vi.fn();
+      f.registry.subscribe(id, change);
+      const projection = f.registry.projection(id);
+      const refresh = vi.spyOn(projection, 'refresh');
+      f.connector.setShared(id, true); await f.clock.tick(0);
+      expect(f.platform.publications).toHaveLength(1);
+      expect(f.platform.publications[0]!.session).not.toHaveProperty('git');
+      const revision = f.store.sessionMetadata(id).revision;
+      const refreshes = refresh.mock.calls.length;
       release.resolve();
-      await f.registry.sessionGit.bind(session.sessionId, session.agentRuntime);
-    }
-    expect(f.registry.sessionGit.get(session.sessionId, folder)).toEqual({ repository: false });
-    expect(watch).not.toHaveBeenCalled();
-    expect(await f.registry.activeWork()).toBe(0);
+      await f.registry.sessionGit.bind(id, session.agentRuntime);
+      await f.clock.tick(0);
+      expect(f.registry.sessionGit.get(id, folder)).toBeUndefined();
+      expect(f.store.sessionMetadata(id).revision).toBe(revision);
+      expect(refresh).toHaveBeenCalledTimes(refreshes);
+      expect(change).not.toHaveBeenCalled();
+      expect(f.platform.publications).toHaveLength(1);
+
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+      const tool = { type: 'tool.updated', tool: { id: 'tool', message: 'message', name: 'write', state: 'completed', output: '', truncated: false } } as const;
+      projection.publish(tool);
+      await f.registry.sessionGit.bind(id, session.agentRuntime);
+      await f.clock.tick(0);
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1_000);
+      await f.clock.tick(0);
+      expect(change.mock.calls.map(([event]) => event.change)).toEqual([tool]);
+      expect(f.platform.publications).toHaveLength(2);
+      expect(f.platform.publications[1]).toMatchObject({ events: [{ change: tool }] });
+      expect(f.platform.publications[1]!.session).not.toHaveProperty('git');
+      expect(refresh).toHaveBeenCalledTimes(refreshes);
+      expect(commands.mock.calls.filter(([command, , options]) => command === 'git' && options?.cwd === folder)).toHaveLength(2);
+      expect(watch).not.toHaveBeenCalled();
+      expect(await f.registry.activeWork()).toBe(0);
+    } finally { release.resolve(); vi.useRealTimers(); }
   });
 
   it('acknowledges later publications and retains the session record', async () => {
@@ -1456,12 +1521,26 @@ describe('RemoteConnector connection and commands', () => {
   it('creates web sessions as always shared before dispatching the initial prompt', async () => {
     const f = await fixture(); const status = await f.connector.configure({ action: 'open_project', path: f.cwd });
     const id = requestId(); f.platform.rows = [{ id, requester: user, command: { op: 'sessions.create', params: { project: status.projects[0]!.id, prompt: { text: 'from web' } } }, expiresAt: now + 1000, state: 'claimed' }];
-    const submit = vi.spyOn(f.server, 'submitRemote'); f.platform.notify(); await f.clock.tick();
-    await vi.waitFor(() => expect(f.platform.complete).toHaveBeenCalled());
-    const prompt = submit.mock.calls.find(([request]) => request.op === 'prompt')![0]; const session = prompt.session!;
+    const completed = Promise.withResolvers<RemoteCommandOutcome>();
+    const complete = f.platform.complete.getMockImplementation()!;
+    f.platform.complete.mockImplementation(async (command, outcome) => {
+      await complete(command, outcome);
+      if (command === id) completed.resolve(outcome);
+    });
+    const submit = f.server.submitRemote.bind(f.server);
+    const atPrompt = vi.fn();
+    vi.spyOn(f.server, 'submitRemote').mockImplementation((request, remote) => {
+      if (request.op === 'prompt') atPrompt(request.session, f.connector.store.session(request.session!));
+      return submit(request, remote);
+    });
+    f.platform.notify(); await f.clock.tick();
+    const outcome = await completed.promise;
+    expect(outcome).toMatchObject({ outcome: 'accepted', result: { sessionId: expect.any(String) } });
+    const [session] = atPrompt.mock.calls[0]!;
+    expect(atPrompt).toHaveBeenCalledExactlyOnceWith(session, expect.objectContaining({ origin: 'web', shared: true }));
     expect(f.connector.store.session(session)).toMatchObject({ origin: 'web', shared: true });
     expect(() => f.connector.setShared(session, false)).toThrow(/Web-created/u);
-    expect(f.platform.complete.mock.calls[0]![1]).toMatchObject({ outcome: 'accepted', result: { sessionId: session } });
+    expect(outcome).toMatchObject({ outcome: 'accepted', result: { sessionId: session } });
   });
 
   it('stops new command claims on drain, resumes on abandoned drain, closes platform and token on stop', async () => {

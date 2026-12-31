@@ -3,9 +3,10 @@ import { closeSync, constants, existsSync, fstatSync, openSync, writeFileSync } 
 import { stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { announceRunHold, type AgentRuntime, type AgentSession, type SessionEntry } from '@felan-ai/agent-core';
-import { AbsolutePathSchema, parseInteraction, parseSchema, type ClientKind, type Interaction, type InteractionAnswer, type KnownSessionChange, type OperationParams, type Origin, type Policy, type SessionSnapshot } from '@felan-ai/session-protocol';
+import { AbsolutePathSchema, parseInteraction, parseSchema, type ClientKind, type Interaction, type InteractionAnswer, type KnownSessionChange, type OperationParams, type Origin, type Policy, type PublishedGit, type SessionSnapshot } from '@felan-ai/session-protocol';
 import { RegistryExecutions, ExecutionHost } from './executions.js';
 import { executionSummaryCache } from './execution-summary-cache.js';
 import { syncDescriptor } from './durability.js';
@@ -80,7 +81,7 @@ type MoveAuthor = 'user' | 'agent';
 type PrepareMoveRoot = (cwd: string) => Promise<RootPreparation>;
 type MoveState = 'pending' | 'moved';
 type MoveTarget = { cwd: string; by: MoveAuthor; extensionPaths: readonly string[]; validate?: () => void };
-type Relocation = { fromCwd: string; pendingCwd?: string; held: boolean };
+type Relocation = { fromCwd: string; pendingCwd?: string; held: boolean; cwdPublished?: boolean };
 type RunTrigger = Parameters<AgentSession['sendCustomMessage']>[0];
 const restartTrigger: RunTrigger = { customType: RUN_CONTINUED_MESSAGE_TYPE, content: RUN_CONTINUED_TEXT, display: false };
 interface Entry {
@@ -130,6 +131,7 @@ export class SessionRegistry {
   private readonly lateWriters = new Map<string, Promise<void>>();
   private readonly reloadAttachments = new Map<string, Entry['attachments']>();
   private readonly relocations = new Map<string, Relocation>();
+  private readonly deliveredGit = new Map<string, { cwd: string; git: PublishedGit }>();
   private readonly invalidationListeners = new Set<(revisions: Readonly<Record<string, number>>) => void>();
   private readonly observers = new Map<(event: ProjectionOutput) => void, ((session: string) => void) | undefined>();
   private readonly listeners = new Map<string, Set<(event: ProjectionOutput) => void>>();
@@ -172,9 +174,7 @@ export class SessionRegistry {
     }
     this.processes = new RegistryProcesses({ ...(options.processAdapter ? { processAdapter: options.processAdapter } : {}), store: options.store, now: this.now, assertCurrent: () => options.owner.assertCurrent(),
       changed: (id, process, rev) => this.publish({ v: 1, session: id, rev, change: { type: 'process.updated', process } }) });
-    this.sessionGit.observe((id, git, previous) => {
-      if (git.repository || previous?.repository) this.publishGit(id);
-    });
+    this.sessionGit.observe(id => this.publishGit(id));
     this.hostWorkers = new HostWorkers({ owner: options.owner, processes: this.processes, lifecycle: () => this.options.lifecycle,
       assertNewWork: () => this.assertHostWork(), fail: error => this.fence(error),
       claim: (id, path) => {
@@ -774,6 +774,7 @@ export class SessionRegistry {
     const entry = this.require(id); const attachment = randomUUID();
     if (entry.projectionFailed) throw registryError('unavailable', 'Session projection failed; cleanup is still in progress.');
     const snapshot = entry.projection.snapshot();
+    if (!entry.attachments.size && snapshot.git?.repository) this.deliveredGit.set(id, { cwd: snapshot.cwd, git: snapshot.git });
     entry.attachments.set(attachment, { ...metadata });
     return { attachment, snapshot };
   }
@@ -781,9 +782,12 @@ export class SessionRegistry {
     const entry = this.entries.get(id);
     const saved = this.reloadAttachments.get(id);
     if (saved !== entry?.attachments) saved?.delete(attachment);
-    if (!entry) return;
+    if (!entry) { if (!saved?.size) this.deliveredGit.delete(id); return; }
     const kind = entry.attachments.get(attachment)?.kind;
-    if (entry.attachments.delete(attachment) && !entry.attachments.size) entry.lastDetached = this.now();
+    if (entry.attachments.delete(attachment) && !entry.attachments.size) {
+      entry.lastDetached = this.now();
+      this.deliveredGit.delete(id);
+    }
     if (kind === 'acp' && !this.stopping && !this.failure) this.relaxPolicy(this.options.store.sessionMetadata(id).root);
   }
   attachmentCount(id: string): number { return this.entries.get(id)?.attachments.size ?? this.reloadAttachments.get(id)?.size ?? 0; }
@@ -1240,6 +1244,7 @@ export class SessionRegistry {
       if (!(error instanceof RegistryOpeningCancelled) || !step) throw error;
     } finally {
       this.relocations.delete(id);
+      if (!this.failure && !this.stopping && !this.closing.has(id)) this.publishGit(id);
       this.stepHold?.changed();
     }
   }
@@ -1268,15 +1273,33 @@ export class SessionRegistry {
   }
 
   private publishMoveCwd(id: string, cwd: string, pendingCwd?: string): void {
+    const relocation = this.relocations.get(id);
+    if (relocation && pendingCwd === undefined) relocation.cwdPublished = true;
+    const git = relocation?.cwdPublished ? this.takeGitUpdate(id, cwd) : undefined;
     const rev = this.options.store.advanceTransientRevision(id);
-    this.publish({ v: 1, session: id, rev, change: { type: 'cwd.updated', cwd, ...(pendingCwd === undefined ? {} : { pendingCwd }) } });
-    if (pendingCwd === undefined && this.relocations.has(id)) this.publishGit(id);
+    this.publish({ v: 1, session: id, rev, change: { type: 'cwd.updated', cwd,
+      ...(pendingCwd === undefined ? {} : { pendingCwd }), ...(git ? { git } : {}) } });
+  }
+
+  gitForView(id: string, cwd: string): PublishedGit | undefined {
+    const relocation = this.relocations.get(id);
+    if (!relocation || relocation.cwdPublished || relocation.fromCwd === cwd) return this.sessionGit.getAndRefresh(id, cwd);
+  }
+
+  private takeGitUpdate(id: string, cwd: string): PublishedGit | undefined {
+    if (!this.attachmentCount(id)) return;
+    const git = this.sessionGit.get(id, cwd);
+    const previous = this.deliveredGit.get(id);
+    if (!git || !git.repository && !previous?.git.repository || previous?.cwd === cwd && isDeepStrictEqual(previous.git, git)) return;
+    this.deliveredGit.set(id, { cwd, git });
+    return git;
   }
 
   private publishGit(id: string): void {
-    if (!this.attachmentCount(id) || this.relocations.get(id)?.pendingCwd) return;
-    const stored = this.options.store.sessionMetadata(id);
-    const git = this.sessionGit.get(id, stored.cwd);
+    const relocation = this.relocations.get(id);
+    if (relocation && !relocation.cwdPublished || !this.attachmentCount(id)) return;
+    const cwd = this.options.store.sessionMetadata(id).cwd;
+    const git = this.takeGitUpdate(id, cwd);
     if (!git) return;
     const rev = this.options.store.advanceTransientRevision(id);
     const change = { type: 'git.updated', git };
@@ -1968,7 +1991,7 @@ export class SessionRegistry {
 
   private extras(id: string): Pick<SessionSnapshot, 'children' | 'processes' | 'interactions' | 'git'> {
     const sessions = this.options.store.sessionMetadatas(); const session = this.options.store.sessionMetadata(id);
-    const git = this.sessionGit.getAndRefresh(id, session.cwd);
+    const git = this.gitForView(id, session.cwd);
     return { children: sessions.filter(item => item.parent === id && item.deletedAt === undefined).map(item => ({ session: item.id, parent: id, root: item.root, title: item.title, state: item.state, run: item.run })),
       processes: this.processes.list(session.root), interactions: this.options.store.interactions()
         .filter(item => item.scope.kind === 'session' && item.scope.session === id && (item.state === 'waiting' || item.state === 'deferred')).map(interactionForProtocol),
@@ -2057,7 +2080,8 @@ export class SessionRegistry {
         if (commit.revisions[id] !== undefined) this.publish({ v: 1, session: id, rev: commit.value.revision,
           change: { type: 'metadata.updated', title: commit.value.title, state: commit.value.state, residency: commit.value.residency } });
       } else entry.projection.transitionForSafety(closed ? 'closed' : 'evicted');
-      entry.projection.dispose(); this.entries.delete(id); if (!preserveView) this.listeners.delete(id);
+      entry.projection.dispose(); this.entries.delete(id);
+      if (!preserveView) { this.listeners.delete(id); this.deliveredGit.delete(id); }
       if (!this.lateWriters.has(id)) this.pathClaims.delete(stored.piPath);
       if (!close && entry.services.size) this.retainedServices.set(id, entry.services);
     })();

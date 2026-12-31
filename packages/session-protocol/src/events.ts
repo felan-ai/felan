@@ -31,7 +31,7 @@ const changes = [
   Type.Object({ type: Type.Literal('interaction.requested'), interaction: InteractionSchema }),
   Type.Object({ type: Type.Literal('interaction.resolved'), interaction: InteractionSchema }),
   Type.Object({ type: Type.Literal('metadata.updated'), title: unboundedText(), state: enumOf(['open', 'closed'] as const), residency: enumOf(['warm', 'evicted'] as const) }),
-  Type.Object({ type: Type.Literal('cwd.updated'), cwd: AbsolutePathSchema, pendingCwd: Type.Optional(AbsolutePathSchema) }),
+  Type.Object({ type: Type.Literal('cwd.updated'), cwd: AbsolutePathSchema, pendingCwd: Type.Optional(AbsolutePathSchema), git: Type.Optional(PublishedGitSchema) }),
   Type.Object({ type: Type.Literal('model.updated'), model: ModelSchema, thinking: ThinkingSchema }),
   Type.Object({ type: Type.Literal('branch.updated'), branch: IdSchema, history: HistoryPageSchema }),
   Type.Object({ type: Type.Literal('policy.updated'), policy: PolicySchema }),

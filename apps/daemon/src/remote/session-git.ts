@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { AgentRuntime } from '@felan-ai/agent-core';
 import type { PublishedGit } from '@felan-ai/session-protocol';
 import { readPublishedGit } from '../workspace/git.js';
@@ -19,7 +20,7 @@ interface GitBinding {
   dirty?: boolean;
 }
 
-type SessionGitListener = (session: string, git: PublishedGit, previous: PublishedGit | undefined) => void;
+type SessionGitListener = (session: string) => void;
 
 export class SessionGit {
   private readonly entries = new Map<string, SessionGitEntry>();
@@ -108,9 +109,10 @@ export class SessionGit {
     const git = await (runtime.passive ? runtime.passive(inspect) : inspect());
     if (entry.binding !== binding) return;
     const previous = entry.snapshot;
-    if (previous?.folder !== target.folder || JSON.stringify(previous.git) !== JSON.stringify(git)) {
-      entry.snapshot = { folder: target.folder, git };
-      for (const listener of this.listeners) listener(session, git, previous?.git);
+    if (!git.repository && !previous) return;
+    entry.snapshot = { folder: target.folder, git };
+    if (!isDeepStrictEqual(previous?.git, git) || git.repository && previous?.folder !== target.folder) {
+      for (const listener of this.listeners) listener(session);
     }
   }
 }
