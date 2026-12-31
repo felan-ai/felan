@@ -10,7 +10,9 @@ export interface DatabaseWireChannel {
 }
 
 export interface DatabaseWireRealtime<Channel extends DatabaseWireChannel> {
-  channel(topic: string, options: { config: { private: true; presence: { key: string; enabled: true } } }): Channel;
+  channel(topic: string, options: { config: {
+    private: true; presence: { key: string; enabled: true }; broadcast?: { self: false; ack: false };
+  } }): Channel;
   removeChannel(channel: Channel): PromiseLike<unknown>;
   realtime: { setAuth(token: string): PromiseLike<void> };
 }

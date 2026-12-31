@@ -7,6 +7,8 @@ import { retryDelay, systemClock, type SessionClock, type SessionRetryOptions } 
 import { DatabaseChannels, type DatabaseWireChannel, type DatabaseWireRealtime } from './database-channel.js';
 import { commandFailure } from './stored-commands.js';
 import { StoredWireError, type StoredWire, type StoredWireErrorCode, type StoredWireHandlers } from './stored-wire.js';
+import type { WorkspaceTransport } from './workspace-client.js';
+import { WorkspaceRealtimeTransport, type DatabaseWorkspaceOptions } from './workspace-realtime.js';
 
 export type { DatabaseWireChannel } from './database-channel.js';
 
@@ -207,21 +209,44 @@ export class DatabaseWire<Channel extends DatabaseWireChannel = DatabaseWireChan
   }
 
   subscribe(session: string, handlers: StoredWireHandlers) {
-    if (++this.#subscriptions === 1) this.#scheduleRefresh();
+    const release = this.#retainSubscription();
     const subscription = this.#channels.subscribe(session, handlers);
-    let closed = false;
     return {
       setWatching: subscription.setWatching,
       close: () => {
-        if (closed) return;
-        closed = true;
         subscription.close();
-        if (--this.#subscriptions === 0) {
-          this.#cancelRefresh?.();
-          this.#cancelRefresh = undefined;
-          this.#refreshAttempt = 0;
-        }
+        release();
       },
+    };
+  }
+
+  workspaceTransport(options: DatabaseWorkspaceOptions): WorkspaceTransport {
+    return new WorkspaceRealtimeTransport(this, async (topic, signal) => {
+      await this.#authorize(false, signal);
+      signal.throwIfAborted();
+      const channel = this.options.database.channel(topic, { config: {
+        private: true, presence: { key: crypto.getRandomValues(new Uint32Array(4)).join('-'), enabled: true },
+        broadcast: { self: false, ack: false },
+      } });
+      const release = this.#retainSubscription();
+      return { channel, close: () => {
+        release();
+        void Promise.resolve().then(() => this.options.database.removeChannel(channel)).catch(() => {});
+      } };
+    }, options, this.#clock, this.#retry);
+  }
+
+  #retainSubscription(): () => void {
+    if (++this.#subscriptions === 1) this.#scheduleRefresh();
+    let active = true;
+    return () => {
+      if (!active) return;
+      active = false;
+      if (--this.#subscriptions === 0) {
+        this.#cancelRefresh?.();
+        this.#cancelRefresh = undefined;
+        this.#refreshAttempt = 0;
+      }
     };
   }
 
