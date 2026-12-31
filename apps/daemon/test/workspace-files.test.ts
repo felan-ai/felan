@@ -209,12 +209,91 @@ it.each(['watch stop', 'view close', 'session close', 'service close'] as const)
   service.refresh('session');
   expect(listener).toHaveBeenCalledTimes(2);
   if (close === 'watch stop') await subscription.call('watch.stop', {}, 'view');
-  else if (close === 'view close') subscription.close();
+  else if (close === 'view close') await subscription.close();
   else if (close === 'session close') await service.sessionClosed('session');
-  else service.close();
+  else await service.close();
   change?.();
   expect(listener).toHaveBeenCalledTimes(2);
   expect(stop).toHaveBeenCalledTimes(1);
+});
+
+it.each(['view', 'session', 'service'] as const)('aborts a fingerprint poll and awaits its exit when the %s closes', async close => {
+  vi.useFakeTimers();
+  const { service, exec } = virtualFixture();
+  const subscription = service.subscribe('session', vi.fn());
+  await subscription.call('watch.start', {}, 'view');
+  const release = Promise.withResolvers<void>();
+  const order: string[] = [];
+  exec.mockImplementationOnce(async (_command, args, options) => {
+    expect(args[3]).toBe('fingerprint');
+    options?.signal?.addEventListener('abort', () => { order.push('abort'); }, { once: true });
+    await release.promise;
+    order.push('exec settled');
+    return { stdout: '', stderr: '', code: 143, killed: true };
+  });
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(exec).toHaveBeenCalledTimes(2);
+  const work = close === 'view' ? subscription.close() : close === 'session' ? service.sessionClosed('session') : service.close();
+  const stopped = Promise.resolve(work).then(() => { order.push('closed'); });
+  try {
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(order).toEqual(['abort']);
+  } finally { release.resolve(); await stopped; }
+  expect(order).toEqual(['abort', 'exec settled', 'closed']);
+  await vi.advanceTimersByTimeAsync(6_000);
+  expect(exec).toHaveBeenCalledTimes(2);
+});
+
+it('closes a native watcher that opens after its view closes and awaits the release', async () => {
+  const { service, runtime } = virtualFixture();
+  const entered = Promise.withResolvers<void>();
+  const opening = Promise.withResolvers<() => Promise<void>>();
+  const release = Promise.withResolvers<void>();
+  const closing = Promise.withResolvers<void>();
+  runtime.watch = async () => { entered.resolve(); return opening.promise; };
+  const subscription = service.subscribe('session', vi.fn());
+  const started = subscription.call('watch.start', {}, 'view');
+  await entered.promise;
+  let closed = false;
+  const stopped = Promise.resolve(subscription.close()).then(() => { closed = true; });
+  opening.resolve(() => { closing.resolve(); return release.promise; });
+  try {
+    await closing.promise;
+    expect(closed).toBe(false);
+  } finally { release.resolve(); await Promise.all([started, stopped]); }
+  expect(closed).toBe(true);
+});
+
+it('aborts a viewer Git request and waits for it when the session closes', async () => {
+  const { registry, root } = await realFixture();
+  await registry.sessionGit.bind(root.sessionId, root.agentRuntime);
+  const server = new SessionServer({ registry, models: root.runtime.session.modelRuntime, version: 'fixture',
+    configuration: new TestHostConfiguration({ definitions: [], assertCurrent: () => registry.assertAdmission() }) });
+  cleanups.push(() => server.close());
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const order: string[] = [];
+  const run = HostAgentRuntime.prototype.exec;
+  const exec = vi.spyOn(HostAgentRuntime.prototype, 'exec').mockImplementation(async function (this: HostAgentRuntime, command, args, options) {
+    if (command !== 'git' || options?.cwd !== root.agentRuntime.cwd) return run.call(this, command, args, options);
+    options.signal?.addEventListener('abort', () => { order.push('abort'); }, { once: true });
+    entered.resolve();
+    await release.promise;
+    order.push('exec settled');
+    return { stdout: '', stderr: '', code: 143, killed: true };
+  });
+  try {
+    const subscription = server.workspace.subscribe(root.sessionId, vi.fn());
+    const request = expect(subscription.call('git.status', {}, 'view')).rejects.toMatchObject({ code: 'unavailable' });
+    await entered.promise;
+    const closed = registry.close(root.sessionId).then(() => { order.push('closed'); });
+    try {
+      expect(order).toEqual(['abort']);
+      await new Promise<void>(resolve => setImmediate(resolve));
+      expect(order).toEqual(['abort']);
+    } finally { release.resolve(); await Promise.all([request, closed]); }
+    expect(order).toEqual(['abort', 'exec settled', 'closed']);
+  } finally { release.resolve(); exec.mockRestore(); }
 });
 
 it('restores an open evicted session without running the agent, refreshes after a tool, and does not reopen a closed session', async () => {

@@ -104,7 +104,8 @@ export class SessionServer {
   setRemote(remote: RemoteControl): void { this.remote = remote; this.commands.setRemote(remote); }
   readonly principal: string;
   readonly workspace: WorkspaceService;
-  private readonly closeWorkspace: () => void;
+  private readonly closeWorkspace: () => Promise<void>;
+  private closing: Promise<void> | undefined;
 
   constructor(private readonly options: SessionServerOptions) {
     const { registry } = options; registry.assertAdmission();
@@ -130,16 +131,17 @@ export class SessionServer {
       this.listener = await listenLocalIpc(this.options.registry.options.owner, socket => this.acceptLocalConsole(socket));
       if (this.stopped) { this.listener.close(); throw new Error('Session server closed during startup.'); }
       this.options.registry.options.owner.assertCurrent();
-      this.unwatch = this.options.registry.options.owner.onLost(() => this.close());
-    } catch (error) { this.close(); throw error; }
+      this.unwatch = this.options.registry.options.owner.onLost(() => { void this.close().catch(() => {}); });
+    } catch (error) { await this.close(); throw error; }
     finally { this.starting = false; }
   }
 
-  close(): void {
-    if (this.stopped) return;
+  close(): Promise<void> {
+    if (this.closing) return this.closing;
     this.stopped = true; this.lifetime.abort(); this.unwatch(); this.listener?.close();
     for (const connection of [...this.connections]) connection.out.close();
-    this.unbindCommands(); this.unbindInvalidation(); this.unbindBroker(); this.closeWorkspace();
+    this.unbindCommands(); this.unbindInvalidation(); this.unbindBroker();
+    return this.closing = this.closeWorkspace();
   }
 
   sealCommands(): void { this.sealed = true; }

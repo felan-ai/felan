@@ -45,10 +45,14 @@ export async function gitOutput(folder: WorkspaceFolder, args: readonly string[]
     ...GIT_ARGS, ...(options.write ? [] : ['--no-optional-locks']),
     ...(options.literalPaths === false ? [] : ['--literal-pathspecs']), ...args,
   ];
-  const execOptions = { cwd: folder.root, maxOutputBytes, timeout: options.network ? 120_000 : 10_000 };
-  const result = options.write || folder.runtime.kind === 'host'
-    ? await folder.runtime.exec('git', gitArgs, { ...execOptions, ...(!options.write && { env: GIT_READ_ENV }) })
-    : await folder.runtime.exec('env', [...Object.entries(GIT_READ_ENV).map(([name, value]) => `${name}=${value}`), 'git', ...gitArgs], execOptions);
+  const { runtime, processes } = folder;
+  const exec = (command: string, args: readonly string[], env?: Readonly<Record<string, string>>) => {
+    const execOptions = { cwd: folder.root, maxOutputBytes, timeout: options.network ? 120_000 : 10_000, ...(env ? { env } : {}) };
+    return processes ? processes.exec(runtime, command, args, execOptions) : runtime.exec(command, args, execOptions);
+  };
+  const result = options.write || runtime.kind === 'host'
+    ? await exec('git', gitArgs, options.write ? undefined : GIT_READ_ENV)
+    : await exec('env', [...Object.entries(GIT_READ_ENV).map(([name, value]) => `${name}=${value}`), 'git', ...gitArgs]);
   const overLimit = Buffer.byteLength(result.stdout) > maxOutputBytes;
   const truncated = result.truncated === true || overLimit;
   if (!result.killed && truncated && !options.allowPartial) throw workspaceError('request_capacity', 'Git output exceeded the workspace limit.');
@@ -91,7 +95,7 @@ export async function findRepository(folder?: WorkspaceFolder): Promise<(Workspa
   const relative = paths.relative(root, folder.root);
   if (paths.isAbsolute(relative) || relative === '..' || relative.startsWith(`..${paths.sep}`)) return;
   const prefix = relative.split(paths.sep).join('/');
-  return { runtime: folder.runtime, root: paths.normalize(root), prefix };
+  return { ...folder, root: paths.normalize(root), prefix };
 }
 
 export function validGitPath(path: string): boolean {

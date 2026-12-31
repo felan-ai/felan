@@ -7,6 +7,7 @@ import { filesHandlers } from './files.js';
 import { gitHandlers } from './git.js';
 import type { WorkspaceContext, WorkspaceDispatch, WorkspaceHandler, WorkspaceModel } from './handlers.js';
 import { openFolder, type WorkspaceFolder, type WorkspaceTarget } from './paths.js';
+import { WorkspaceProcessScope } from './process-scope.js';
 import { WorkspaceTerminals, type BindTerminalSession } from './terminal.js';
 import { WorkspaceWatcher } from './watcher.js';
 
@@ -20,7 +21,7 @@ interface WorkspaceServiceOptions {
 }
 export interface WorkspaceSubscription {
   call<M extends WorkspaceMethod>(method: M, params: WorkspaceParams<M>, access: WorkspaceAccess): Promise<WorkspaceResult<M>>;
-  close(): void;
+  close(): void | Promise<void>;
 }
 
 function withFolder<M extends WorkspaceMethod>(handler: (folder: WorkspaceFolder | undefined, params: WorkspaceParams<M>, context: WorkspaceContext) =>
@@ -54,13 +55,15 @@ const dispatch: WorkspaceDispatch<Exclude<WorkspaceMethod, `terminal.${string}` 
 
 export class WorkspaceService {
   private readonly directCaller = {};
-  private readonly sinks = new Map<string, Map<object, { listener: WorkspaceEventSink; close(reason?: 'session_closed'): void }>>();
+  private readonly sinks = new Map<string, Map<object, { listener: WorkspaceEventSink; close(reason?: 'session_closed'): Promise<void> | undefined }>>();
   private readonly browser = new WorkspaceBrowserViews();
   private readonly watcher: WorkspaceWatcher;
   private readonly terminals: WorkspaceTerminals;
   private readonly dispatch: WorkspaceDispatch;
   private readonly ask: WorkspaceModel;
-  private stopped = false;
+  private readonly activeProcesses = new Map<string, { runtime: AgentRuntime; processes: WorkspaceProcessScope }>();
+  private readonly releasedRuntimes = new WeakSet<AgentRuntime>();
+  private closing: Promise<void> | undefined;
 
   constructor(private readonly options: WorkspaceServiceOptions) {
     this.terminals = new WorkspaceTerminals(options.bindTerminalSession);
@@ -86,7 +89,7 @@ export class WorkspaceService {
       if (!listeners.size) this.sinks.delete(session);
       try {
         this.browser.detach(owner);
-        this.watcher.stop(session, owner);
+        return this.watcher.stop(session, owner);
       } finally { release?.(); }
     };
     listeners.set(owner, { listener, close });
@@ -101,34 +104,44 @@ export class WorkspaceService {
 
   refresh(session: string): void { this.watcher.refresh(session); }
   rebind(session: string, runtime?: AgentRuntime): void {
-    this.watcher.rebind(session);
+    if (this.closing) return;
+    if (runtime) this.watcher.rebind(session, { runtime, folder: runtime.cwd });
     this.browser.rebind(session, runtime);
   }
+
+  async releaseRuntime(session: string, runtime: AgentRuntime): Promise<void> {
+    this.releasedRuntimes.add(runtime);
+    await Promise.all([this.stopProcesses(session), this.watcher.suspend(session)]);
+  }
+
   async sessionClosed(session: string): Promise<void> {
     const subscriptions = [...(this.sinks.get(session)?.values() ?? [])];
-    try {
-      this.watcher.stopSession(session);
-      this.browser.close(session);
-      await this.terminals.closeSession(session);
-    } finally {
-      for (const subscription of subscriptions) subscription.close('session_closed');
-    }
+    this.browser.close(session);
+    await Promise.all([this.stopProcesses(session), this.watcher.stopSession(session), this.terminals.closeSession(session),
+      ...subscriptions.map(subscription => subscription.close('session_closed'))]);
   }
 
-  close(): void {
-    this.stopped = true;
-    for (const session of this.sinks.keys()) this.closeSubscriptions(session);
-    this.watcher.close();
+  close(): Promise<void> {
+    if (this.closing) return this.closing;
     this.browser.close();
-    void this.terminals.close();
+    const sessions = new Set([...this.sinks.keys(), ...this.activeProcesses.keys()]);
+    this.closing = Promise.all([
+      ...[...sessions].flatMap(session => [this.stopProcesses(session),
+        ...[...(this.sinks.get(session)?.values() ?? [])].map(subscription => subscription.close())]),
+      this.watcher.close(), this.terminals.close(),
+    ]).then(() => {});
+    return this.closing;
   }
 
-  private closeSubscriptions(session: string): void {
-    for (const subscription of this.sinks.get(session)?.values() ?? []) subscription.close();
+  private async stopProcesses(session: string): Promise<void> {
+    const active = this.activeProcesses.get(session);
+    if (!active) return;
+    await active.processes.stop();
+    if (this.activeProcesses.get(session) === active) this.activeProcesses.delete(session);
   }
 
   private assertOpen(): void {
-    if (this.stopped) throw workspaceError('unavailable', 'The workspace service is closed.');
+    if (this.closing) throw workspaceError('unavailable', 'The workspace service is closed.');
   }
 
   private emit(session: string, event: WorkspaceEvent): void {
@@ -147,7 +160,18 @@ export class WorkspaceService {
     const input = parseWorkspaceParams(method, params);
     let target: Promise<WorkspaceTarget | undefined> | undefined;
     let folder: Promise<WorkspaceFolder | undefined> | undefined;
-    const lookup = () => target ??= this.options.lookup(session);
+    const usesFolder = /^(?:files|git)\./.test(method);
+    const lookup = () => target ??= this.options.lookup(session).then(resolved => {
+      this.assertOpen();
+      if (!resolved) return;
+      if (this.releasedRuntimes.has(resolved.runtime)) throw workspaceError('unavailable', 'The session workspace is closing.');
+      if (!usesFolder) return resolved;
+      const active = this.activeProcesses.get(session);
+      if (active && active.runtime === resolved.runtime) return { ...resolved, processes: active.processes };
+      const processes = new WorkspaceProcessScope();
+      this.activeProcesses.set(session, { runtime: resolved.runtime, processes });
+      return { ...resolved, processes };
+    });
     let result: WorkspaceResult<M>;
     try {
       const call = async () => this.dispatch[method]({ session, caller: owner, lookup, folder: () => folder ??= lookup().then(resolved => resolved ? openFolder(resolved) : undefined),
@@ -155,11 +179,11 @@ export class WorkspaceService {
         emit: event => this.emit(session, event), refresh: () => this.refresh(session), ask: this.ask, modelAvailable: this.options.ask !== undefined,
         watch: async enabled => {
           if (enabled) await this.watcher.start(session, owner);
-          else this.watcher.stop(session, owner);
+          else await this.watcher.stop(session, owner);
           return null;
         },
       }, input);
-      const runtime = WorkspaceMethods[method].access === 'view' && /^(?:files|git)\./.test(method) ? (await lookup())?.runtime : undefined;
+      const runtime = WorkspaceMethods[method].access === 'view' && usesFolder ? (await lookup())?.runtime : undefined;
       result = await (runtime?.passive ? runtime.passive(call) : call());
     } catch (error) {
       if (error instanceof WorkspaceError || error instanceof ProtocolValidationError) throw error;

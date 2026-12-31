@@ -288,7 +288,7 @@ export class HostAgentRuntime implements AgentRuntime {
     await rm(resolvedPath, { recursive: options?.recursive ?? false });
   }
 
-  async watch(directory: string, onChange: () => void): Promise<() => void> {
+  async watch(directory: string, onChange: () => void): ReturnType<NonNullable<AgentRuntime['watch']>> {
     return watchDirectory(await this.#resolvePath(directory), onChange);
   }
 

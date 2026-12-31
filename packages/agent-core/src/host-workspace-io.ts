@@ -44,7 +44,7 @@ export async function connectLoopbackWebSocket(
   };
 }
 
-export async function watchDirectory(directory: string, onChange: () => void): Promise<() => void> {
+export async function watchDirectory(directory: string, onChange: () => void): Promise<() => Promise<void>> {
   const root = await realpath(directory);
   if (!(await stat(root)).isDirectory()) throw new Error('Expected a directory to watch');
   const debounceMs = 300;
@@ -56,13 +56,16 @@ export async function watchDirectory(directory: string, onChange: () => void): P
     pending = setTimeout(onChange, debounceMs);
     pending.unref();
   });
+  const closed = new Promise<void>(resolve => { watcher.once('close', resolve); });
   const dispose = () => {
-    if (disposed) return;
-    disposed = true;
-    clearTimeout(pending);
-    watcher.close();
+    if (!disposed) {
+      disposed = true;
+      clearTimeout(pending);
+      watcher.close();
+    }
+    return closed;
   };
-  watcher.on('error', dispose);
+  watcher.on('error', () => { void dispose(); });
   return dispose;
 }
 

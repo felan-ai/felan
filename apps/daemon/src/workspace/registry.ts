@@ -24,6 +24,7 @@ export function createRegistryWorkspace(registry: SessionRegistry, model: HostMo
     }),
     ...(model ? { ask: async prompt => (await model.invoke(prompt, signal)).text } : {}),
   });
+  const unbind = registry.observeWorkspaceDisposal((session, runtime) => workspace.releaseRuntime(session, runtime));
   const unobserve = registry.observe(event => {
     if (!('change' in event)) return;
     const { change } = event;
@@ -36,5 +37,5 @@ export function createRegistryWorkspace(registry: SessionRegistry, model: HostMo
       void workspace.sessionClosed(session).catch(() => {});
     } else workspace.rebind(session, registry.binding(session)?.agentRuntime);
   });
-  return { workspace, close: () => { unobserve(); workspace.close(); } };
+  return { workspace, close: () => { unobserve(); return workspace.close().finally(unbind); } };
 }

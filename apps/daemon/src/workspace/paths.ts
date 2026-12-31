@@ -2,9 +2,10 @@ import { posix, win32 } from 'node:path';
 import type { AgentRuntime } from '@felan-ai/agent-core';
 import { parseSchema, ProtocolValidationError, WorkspacePathSchema } from '@felan-ai/session-protocol';
 import { workspaceError } from './errors.js';
+import type { WorkspaceProcessScope } from './process-scope.js';
 
-export interface WorkspaceFolder { runtime: AgentRuntime; root: string }
-export interface WorkspaceTarget { runtime: AgentRuntime; folder: string }
+export interface WorkspaceFolder { runtime: AgentRuntime; root: string; processes?: WorkspaceProcessScope }
+export interface WorkspaceTarget { runtime: AgentRuntime; folder: string; processes?: WorkspaceProcessScope }
 export type WorkspacePath = { absolute: string } & (
   { kind: 'file'; size: number; identity: string } | { kind: 'directory' } | { kind: 'missing' } | { kind: 'outside' }
 );
@@ -108,21 +109,25 @@ const result = !root || !lstat(root)?.isDirectory() ? null : operation === 'root
 process.stdout.write(JSON.stringify(result));`;
 
 async function metadata(target: WorkspaceTarget, operation: 'root' | 'paths' | 'fingerprint' | 'unlink', paths?: string[]): Promise<unknown> {
-  const { runtime, folder } = target;
+  const { runtime, folder, processes } = target;
+  processes?.signal.throwIfAborted();
   const args = ['-e', metadataProgram, '--', operation, folder, ...(paths ? [JSON.stringify(paths)] : [])];
   const command = runtime.kind === 'host' ? process.execPath : 'node';
-  const result = await runtime.exec(command, args, { cwd: runtime.cwd, timeout: 10_000, maxOutputBytes: 512 * 1024 });
+  const options = { cwd: runtime.cwd, timeout: 10_000, maxOutputBytes: 512 * 1024 };
+  const result = await (processes ? processes.exec(runtime, command, args, options) : runtime.exec(command, args, options));
   if (result.code !== 0 || result.killed || result.truncated) throw workspaceError('unavailable', 'Workspace metadata is unavailable.');
   try { return JSON.parse(result.stdout) as unknown; }
   catch { throw workspaceError('unavailable', 'Workspace metadata is unavailable.'); }
 }
 
 export async function openFolder(target: WorkspaceTarget): Promise<WorkspaceFolder | undefined> {
-  const { runtime, folder } = target;
+  const { runtime, folder, processes } = target;
+  processes?.signal.throwIfAborted();
   if (runtime.kind === 'host' && runtime.files) {
     try {
       const root = await runtime.files.canonicalPath(folder);
-      if ((await runtime.files.inspect(root)).kind === 'directory') return { runtime, root };
+      processes?.signal.throwIfAborted();
+      if ((await runtime.files.inspect(root)).kind === 'directory') return { runtime, root, ...(processes ? { processes } : {}) };
       return;
     } catch (error) {
       if (hasCode(error, 'ENOENT', 'ENOTDIR', 'ELOOP')) return;
@@ -132,7 +137,7 @@ export async function openFolder(target: WorkspaceTarget): Promise<WorkspaceFold
   const root = await metadata(target, 'root');
   if (root === null) return;
   if (typeof root !== 'string' || !runtimePath(root).isAbsolute(root)) throw workspaceError('unavailable', 'Workspace metadata is unavailable.');
-  return { runtime: target.runtime, root };
+  return { runtime, root, ...(processes ? { processes } : {}) };
 }
 
 export async function folderFingerprint(target: WorkspaceTarget): Promise<string | null> {
@@ -144,7 +149,7 @@ export async function folderFingerprint(target: WorkspaceTarget): Promise<string
 export async function removeWorkspaceFile(folder: WorkspaceFolder, path: string, expected?: string): Promise<void> {
   parseSchema(WorkspacePathSchema, path);
   const args = expected === undefined ? [path] : [path, expected];
-  const removed = await metadata({ runtime: folder.runtime, folder: folder.root }, 'unlink', args);
+  const removed = await metadata({ ...folder, folder: folder.root }, 'unlink', args);
   if (removed !== true) throw workspaceError('stale_request', 'The file changed before it could be removed.');
 }
 
@@ -164,7 +169,7 @@ export async function inspectPaths(folder: WorkspaceFolder, paths: readonly stri
   let bytes = 0;
   async function flush() {
     if (!batch.length) return;
-    const value = await metadata({ runtime: folder.runtime, folder: folder.root }, 'paths', batch);
+    const value = await metadata({ ...folder, folder: folder.root }, 'paths', batch);
     if (!Array.isArray(value) || value.length !== batch.length || !value.every(pathInfo)) {
       if (value === null) throw workspaceError('unavailable', 'The workspace folder is missing.');
       throw workspaceError('unavailable', 'Workspace metadata is unavailable.');

@@ -117,6 +117,7 @@ export class SessionRegistry {
   readonly recovery: ReturnType<DaemonControlStore['recover']>['value'] | undefined;
   readonly sessionGit = new SessionGit();
   private readonly entries = new Map<string, Entry>();
+  private readonly workspaceDisposal = new Set<(session: string, runtime: AgentRuntime) => Promise<void>>();
   private readonly executionManagers = new Map<string, RegistryExecutions>();
   private readonly runtimeOpening = new AsyncLocalStorage<{ workerSession?: string; scope?: { session: string; root: string } }>();
   private readonly hostWorkers: HostWorkers;
@@ -795,6 +796,10 @@ export class SessionRegistry {
     this.observers.set(listener, lifecycle);
     return () => { this.observers.delete(listener); };
   }
+  observeWorkspaceDisposal(listener: (session: string, runtime: AgentRuntime) => Promise<void>): () => void {
+    this.workspaceDisposal.add(listener);
+    return () => { this.workspaceDisposal.delete(listener); };
+  }
   registerService(id: string, service: RegistryService): () => void {
     const entry = this.require(id); entry.services.add(service);
     return () => entry.services.delete(service);
@@ -1017,7 +1022,7 @@ export class SessionRegistry {
       this.assertAdmission();
       const removals = paths.map(path => prepareTranscriptDeletion(this.options.owner, path));
       const commit = this.options.store.markSessionDeleted(requestId);
-      for (const session of tree) { this.previews.delete(session.id); this.sessionGit.remove(session.id); }
+      for (const session of tree) { this.previews.delete(session.id); await this.sessionGit.remove(session.id); }
       this.publishCommitted(commit.revisions);
       for (const session of tree) for (const lifecycle of this.observers.values()) { try { lifecycle?.(session.id); } catch {} }
       for (const remove of removals) remove();
@@ -1510,7 +1515,7 @@ export class SessionRegistry {
       const remove = prepareTranscriptDeletion(this.options.owner, stored.piPath);
       const commit = this.options.store.discardDraft(id);
       this.previews.delete(id);
-      this.sessionGit.remove(id);
+      await this.sessionGit.remove(id);
       this.publishCommitted(commit.revisions);
       remove();
       return true;
@@ -1532,13 +1537,15 @@ export class SessionRegistry {
       for (const row of rows) if (row.parent && descendants.has(row.parent) && !descendants.has(row.id)) { descendants.add(row.id); changed = true; }
     }
     for (const descendant of descendants) this.processes.seal(descendant);
-    const operation = this.processes.withCleanup([...descendants], () => this.performClose(id));
+    const released = this.releaseWorkspace(id);
+    const operation = this.processes.withCleanup([...descendants], () => this.performClose(id, released));
     this.closes.set(id, operation);
     void operation.then(() => { this.closes.delete(id); this.closing.delete(id); }, () => {});
     return operation;
   }
 
-  private async performClose(id: string): Promise<void> {
+  private async performClose(id: string, released: Promise<void>): Promise<void> {
+    await released;
     await this.join([...this.opening.values()], undefined, true);
     await this.entries.get(id)?.disposing;
     const stored = this.options.store.sessionMetadata(id);
@@ -1574,7 +1581,7 @@ export class SessionRegistry {
       if (row.state === 'open' && ['running', 'waiting', 'cancelling'].includes(row.run.state) && row.run.id && !this.isHeld(row.id)) this.shutdownInterruptions.set(row.id, row.run.id);
     }
     this.stopping = true;
-    this.sessionGit.close();
+    const workspace = this.releaseWorkspaces();
     // Held runs end before anything waits on them: their continue records already describe how the next daemon resumes them.
     await this.join([...this.entries.values()].filter(entry => entry.held).map(entry => shutdownStep('session-abort', () => entry.binding.runtime.session.abort(), entry.binding.sessionId)));
     if (this.failure) {
@@ -1596,7 +1603,7 @@ export class SessionRegistry {
       // Failed closes retain their intent; force retries them after in-flight closes finish.
       if (!options.interrupt || this.failure) throw error;
     });
-    await this.join([hostWorkers, ...cancellations, shutdownStep('registry-pending', () => this.join([...this.opening.values(), closing, ...this.lifecycleWriters, ...this.lateWriters.values()], undefined, true))]);
+    await this.join([workspace, hostWorkers, ...cancellations, shutdownStep('registry-pending', () => this.join([...this.opening.values(), closing, ...this.lifecycleWriters, ...this.lateWriters.values()], undefined, true))]);
     if (this.failure) await shutdownStep('registry-fenced', async () => { await this.failureSettlement; throw this.failure; });
     if (options.interrupt) {
       const retry = [...this.closes.keys()]; this.closes.clear();
@@ -1835,7 +1842,7 @@ export class SessionRegistry {
       if (this.closing.has(binding.sessionId) || request.parentSessionId && this.closing.has(request.parentSessionId)) throw new RegistryOpeningCancelled('Session closed during activation.');
       // A restored root rediscovers jobs that outlived its previous runtime or daemon.
       if (restored && !binding.parentSessionId) await this.processes.refresh(binding.rootSessionId).catch(error => { this.fence(error); throw error; });
-      void this.sessionGit.bind(binding.sessionId, binding.agentRuntime);
+      if (!binding.parentSessionId) void this.sessionGit.bind(binding.sessionId, binding.agentRuntime);
       projection.refresh();
       for (const resident of this.observers.values()) { try { resident?.(binding.sessionId); } catch {} }
       if (borrowed) this.copyClaims.delete(borrowed); return binding;
@@ -1844,11 +1851,12 @@ export class SessionRegistry {
         const installed = this.entries.get(binding.sessionId);
         const alreadyClosing = this.closing.has(binding.sessionId);
         if (installed && installed.binding === binding) {
-          this.closing.add(binding.sessionId); installed.projection.dispose(); this.sessionGit.unbind(binding.sessionId);
+          this.closing.add(binding.sessionId); installed.projection.dispose();
         }
         try {
           await this.processes.withCleanup(binding.sessionId, async () => {
             if (installed && installed.binding === binding) {
+              await this.releaseWorkspace(binding!.sessionId);
               this.settleInteractions(binding!.sessionId, 'cancel');
               if (!moving) await installed.host?.shutdown();
               await installed.cancelling;
@@ -2004,12 +2012,22 @@ export class SessionRegistry {
     else this.options.store.updateSession(id, { policy });
   }
   private require(id: string): Entry { const entry = this.entries.get(id); if (!entry) throw new Error('Session runtime is not resident.'); return entry; }
+  private async releaseWorkspace(id: string): Promise<void> {
+    const runtime = this.entries.get(id)?.binding.agentRuntime;
+    await Promise.all([
+      this.sessionGit.unbind(id),
+      ...(runtime ? [...this.workspaceDisposal].map(dispose => dispose(id, runtime)) : []),
+    ]);
+  }
+  private async releaseWorkspaces(): Promise<void> {
+    await Promise.all([this.sessionGit.close(), ...[...this.entries.keys()].map(id => this.releaseWorkspace(id))]);
+  }
   /** Reload keeps the root's PTYs running (its next runtime reattaches them by ID) and keeps the root's executions running. */
   private async disposeEntry(id: string, close: boolean, { preserveView = false, keepTerminals = false, keepExecutions = false } = {}): Promise<void> {
     const entry = this.require(id);
     if (entry.disposing) return entry.disposing;
-    this.sessionGit.unbind(id);
     entry.disposing = (async () => {
+      await this.releaseWorkspace(id);
       if (entry.projectionCancellation) await entry.projectionCancellation;
       this.clearPendingMove(id);
       if (!entry.projectionFailed) entry.projection.refresh();
@@ -2160,11 +2178,11 @@ export class SessionRegistry {
   private fence(error: unknown): void {
     this.diagnostic({ scope: 'registry', error });
     this.failure = error;
-    this.sessionGit.close();
+    const workspace = this.releaseWorkspaces();
     this.processes.sealAll();
     this.hostWorkers.interrupt();
     for (const entry of this.entries.values()) { entry.runAbort?.abort(); entry.projection.dispose(); }
-    this.failureSettlement ??= Promise.resolve().then(() => this.settleAfterLoss());
+    this.failureSettlement ??= Promise.resolve().then(() => this.settleAfterLoss(workspace));
     void this.failureSettlement.catch(() => {});
   }
   async settleWriters(): Promise<void> {
@@ -2178,10 +2196,10 @@ export class SessionRegistry {
       if (failures.length) throw new AggregateError(failures, 'Registry writers did not settle cleanly; ownership must remain held.');
     }
   }
-  private async settleAfterLoss(): Promise<void> {
+  private async settleAfterLoss(workspace: Promise<void>): Promise<void> {
     const failures: unknown[] = [];
     const roots = new Set([...this.entries.values()].map(entry => entry.binding.rootSessionId).concat(this.hostWorkers.roots(), [...this.processes.liveRoots()]));
-    const pending: Promise<unknown>[] = [this.hostWorkers.settle(), ...this.opening.values(), ...this.closes.values(), ...[...roots].map(root => this.processes.settle(root, true))];
+    const pending: Promise<unknown>[] = [workspace, this.hostWorkers.settle(), ...this.opening.values(), ...this.closes.values(), ...[...roots].map(root => this.processes.settle(root, true))];
     for (const entry of this.entries.values()) {
       pending.push(entry.binding.runtime.session.abort(), ...(entry.disposing ? [entry.disposing] : []), ...(entry.cancelling ? [entry.cancelling] : []), ...(entry.projectionCancellation ? [entry.projectionCancellation] : []));
       if (entry.host) pending.push((async () => {

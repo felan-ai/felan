@@ -120,7 +120,7 @@ async function fixture(options: { configured?: boolean; credential?: string; tok
   const createStartedSession = async (parent?: string) => {
     const binding = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel,
       ...(parent ? { parentSessionId: parent, rootSessionId: id } : {}) });
-    await f.registry.sessionGit.bind(binding.sessionId, binding.agentRuntime);
+    if (!parent) await f.registry.sessionGit.bind(binding.sessionId, binding.agentRuntime);
     return startedSession(binding);
   };
   return { ...f, id, clock, server, token, platform, secrets, change, createStartedSession,

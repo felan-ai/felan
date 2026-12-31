@@ -211,7 +211,7 @@ export interface AgentRuntime {
     url: string,
     handlers: AgentRuntimeLoopbackWebSocketHandlers,
   ): Promise<AgentRuntimeLoopbackWebSocket>;
-  watch?(directory: string, onChange: () => void): Promise<() => void>;
+  watch?(directory: string, onChange: () => void): Promise<() => void | Promise<void>>;
   readonly tasks?: {
     /** Reports the full current task graph, not incremental updates. */
     changed?(tasks: readonly AgentRuntimeTask[]): void;

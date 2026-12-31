@@ -151,7 +151,7 @@ export async function startDaemonService(target: DaemonTarget, options: {
         await connector?.stop();
         liveServer.sealCommands(); await liveServer.settleCommands();
         await agentLogs.close(); await liveSessionLifecycle.dispose(); await loadedProviders.dispose();
-        liveServer.close(); liveStore.close(); liveSink.close(); await owner.release(); finish(action);
+        await liveServer.close(); liveStore.close(); liveSink.close(); await owner.release(); finish(action);
       },
     });
     server = new SessionServer({ registry, configuration: host.configuration, models, version: DAEMON_VERSION, broker, composition,
@@ -210,7 +210,7 @@ export async function startDaemonService(target: DaemonTarget, options: {
     sink?.write('stderr', error instanceof Error ? redact(`${error.name}: ${error.message}`) : 'Daemon startup failed.');
     try {
       providers?.maintenance.close();
-      await connector?.stop(); server?.close(); await setup?.drain(); await registry?.shutdown(); await sessionLifecycle?.dispose(); await providers?.dispose(); await agentLogs.close();
+      await connector?.stop(); await server?.close(); await setup?.drain(); await registry?.shutdown(); await sessionLifecycle?.dispose(); await providers?.dispose(); await agentLogs.close();
       if (error instanceof ProviderStartupError) await error.cleanup();
       store?.close(); sink?.close(); await owner.release();
     } catch (cleanup) {

@@ -114,7 +114,13 @@ export class RegistryProcesses {
         catch (error) { connection.close(); throw error; }
         return connection;
       })(), scope) } : {}),
-      ...(runtime.watch ? { watch: (path, onChange) => checked(() => runtime.watch!(path, onChange)) } : {}),
+      ...(runtime.watch ? { watch: (path, onChange) => this.track((async () => {
+        current();
+        const close = await runtime.watch!(path, onChange);
+        try { current(); }
+        catch (error) { await close(); throw error; }
+        return close;
+      })(), scope) } : {}),
       listFiles: (path, opts) => checked(() => runtime.listFiles(path, opts)),
       mkdir: (path, opts) => checked(() => runtime.mkdir(path, opts)),
       remove: (path, opts) => checked(() => runtime.remove(path, opts)),

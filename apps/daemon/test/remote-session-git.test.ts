@@ -9,6 +9,8 @@ import type { RemoteClock, TimerHandle } from '../src/remote/backoff.js';
 import { SessionGit } from '../src/remote/session-git.js';
 import { readPublishedGit } from '../src/workspace/git.js';
 import { fixtures, offlineModel, realFixture } from './fixtures/registry.js';
+import { serverFixture } from './fixtures/server.js';
+import { createTestSessionRuntime } from './fixtures/session-runtime.js';
 
 const tempPaths: string[] = [];
 const exec = promisify(execFile);
@@ -85,6 +87,51 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
     } finally { commands.mockRestore(); }
   });
 
+  it.each(['close', 'shutdown'] as const)('aborts and awaits a session Git read on %s', async mode => {
+    const { registry, dispose } = await serverFixture({ composition: createTestSessionRuntime() });
+    fixtures.push(dispose);
+    const { root } = await repository();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const order: string[] = [];
+    const run = HostAgentRuntime.prototype.exec;
+    const commands = vi.spyOn(HostAgentRuntime.prototype, 'exec').mockImplementation(async function (this: HostAgentRuntime, command, args, options) {
+      if (command !== 'git' || options?.cwd !== root) return run.call(this, command, args, options);
+      options.signal?.addEventListener('abort', () => { order.push('abort'); }, { once: true });
+      entered.resolve();
+      await release.promise;
+      order.push('exec settled');
+      return { stdout: '', stderr: '', code: 143, killed: true };
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      const session = await registry.create({ cwd: root, target: { kind: 'new' }, model: offlineModel });
+      expect(session.agentRuntime.passive).toBeUndefined();
+      await entered.promise;
+      const closing = (mode === 'close' ? registry.close(session.sessionId) : registry.shutdown()).then(() => { order.push('disposed'); });
+      try {
+        expect(order).toEqual(['abort']);
+        await new Promise<void>(resolve => setImmediate(resolve));
+        expect(order).toEqual(['abort']);
+      } finally {
+        release.resolve();
+        await closing;
+      }
+      expect(order).toEqual(['abort', 'exec settled', 'disposed']);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(commands.mock.calls.filter(([command, , options]) => command === 'git' && options?.cwd === root)).toHaveLength(1);
+    } finally { release.resolve(); vi.useRealTimers(); commands.mockRestore(); }
+  });
+
+  it('does not start automatic Git metadata for child sessions', async () => {
+    const { registry, root } = await realFixture();
+    const bind = vi.spyOn(registry.sessionGit, 'bind');
+    const child = await registry.create({ cwd: root.agentRuntime.cwd, target: { kind: 'new' }, model: offlineModel,
+      parentSessionId: root.sessionId, rootSessionId: root.sessionId });
+    expect(bind).not.toHaveBeenCalled();
+    expect(registry.sessionGit.get(child.sessionId, child.agentRuntime.cwd)).toBeUndefined();
+  });
+
   it('reports the branch, linked worktree and divergence from a nested folder without counting changes', async () => {
     const { parent, root } = await repository();
     await writeFile(join(root, 'tracked.txt'), 'base\n');
@@ -158,10 +205,10 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
         ['session', { repository: false }],
       ]);
       const movedExec = vi.spyOn(moved, 'exec');
-      metadata.unbind('session');
+      await metadata.unbind('session');
       clock.advance(5_000);
       expect(movedExec).not.toHaveBeenCalled();
       expect(branchReads()).toBe(3);
-    } finally { metadata.close(); }
+    } finally { await metadata.close(); }
   });
 });
