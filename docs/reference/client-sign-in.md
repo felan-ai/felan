@@ -94,6 +94,9 @@ Remote commands go through the Felan API and require support from the session's
 host. Signing out or changing accounts closes the shared session connection.
 See [Resume a session](../user-guide/local-cli.md#resume-a-session) for the
 available commands and reasons a session can be read-only.
+For live Files, Changes, Terminal, and Browser, see the
+[workspace protocol](workspace-protocol.md) and the daemon's
+[workspace access setting](../user-guide/local-cli.md#workspace-access-from-other-devices).
 
 If the sign-in start endpoint returns HTTP 404, 405, or 501, the client reports
 that the server does not support client sign-in yet.

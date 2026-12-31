@@ -64,6 +64,8 @@
         "src/index.ts!",
         "src/daemon-host.ts!",
         "src/voice-host.ts!",
+        "src/client/client.ts!",
+        "src/client/routed-sessions.ts!",
         "src/providers/runtime.ts!",
         "src/providers/models.ts!",
         "src/providers/host-models.ts!",
