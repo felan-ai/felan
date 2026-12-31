@@ -103,17 +103,31 @@ function fingerprint() {
   visit(root, 0);
   return hash.digest('hex');
 }
-const result = !root || !lstat(root)?.isDirectory() ? null : operation === 'root' ? root :
-  operation === 'fingerprint' ? fingerprint() : p.relative(folder, root) ? null :
-  operation === 'unlink' ? unlink(JSON.parse(json)) : JSON.parse(json).map(inspect);
-process.stdout.write(JSON.stringify(result));`;
+async function readPaths() {
+  if (json !== undefined) return JSON.parse(json);
+  process.stdin.setEncoding('utf8');
+  let input = '';
+  for await (const chunk of process.stdin) input += chunk;
+  return JSON.parse(input);
+}
+async function main() {
+  const paths = operation === 'paths' ? await readPaths() : undefined;
+  const result = !root || !lstat(root)?.isDirectory() ? null : operation === 'root' ? root :
+    operation === 'fingerprint' ? fingerprint() : p.relative(folder, root) ? null :
+    operation === 'unlink' ? unlink(JSON.parse(json)) : paths.map(inspect);
+  process.stdout.write(JSON.stringify(result));
+}
+void main();`;
 
 async function metadata(target: WorkspaceTarget, operation: 'root' | 'paths' | 'fingerprint' | 'unlink', paths?: string[]): Promise<unknown> {
   const { runtime, folder, processes } = target;
   processes?.signal.throwIfAborted();
-  const args = ['-e', metadataProgram, '--', operation, folder, ...(paths ? [JSON.stringify(paths)] : [])];
+  const json = paths && JSON.stringify(paths);
+  const piped = runtime.kind === 'host' && operation === 'paths' && json !== undefined;
+  const args = ['-e', metadataProgram, '--', operation, folder, ...(json !== undefined && !piped ? [json] : [])];
   const command = runtime.kind === 'host' ? process.execPath : 'node';
-  const options = { cwd: runtime.cwd, timeout: 10_000, maxOutputBytes: 512 * 1024 };
+  const options = { cwd: runtime.cwd, timeout: 10_000, maxOutputBytes: piped ? 8 * 1024 * 1024 : 512 * 1024,
+    ...(piped ? { stdin: Buffer.from(json) } : {}) };
   const result = await (processes ? processes.exec(runtime, command, args, options) : runtime.exec(command, args, options));
   if (result.code !== 0 || result.killed || result.truncated) throw workspaceError('unavailable', 'Workspace metadata is unavailable.');
   try { return JSON.parse(result.stdout) as unknown; }
@@ -165,6 +179,9 @@ function pathInfo(value: unknown): value is WorkspacePath {
 export async function inspectPaths(folder: WorkspaceFolder, paths: readonly string[], { allowGitMetadata = false } = {}): Promise<WorkspacePath[]> {
   const results: WorkspacePath[] = [];
   const excluded = new Set<number>();
+  const host = folder.runtime.kind === 'host';
+  const batchBytes = host ? 1024 * 1024 : 12_000;
+  const rootBytes = host ? Buffer.byteLength(JSON.stringify(folder.root)) : 0;
   let batch: string[] = [];
   let bytes = 0;
   async function flush() {
@@ -191,8 +208,8 @@ export async function inspectPaths(folder: WorkspaceFolder, paths: readonly stri
       excluded.add(index);
       continue;
     }
-    const size = Buffer.byteLength(JSON.stringify(path)) + 1;
-    if (bytes + size > 12_000) await flush();
+    const size = Buffer.byteLength(JSON.stringify(path)) + rootBytes + 1;
+    if (bytes + size > batchBytes) await flush();
     batch.push(path); bytes += size;
   }
   await flush();

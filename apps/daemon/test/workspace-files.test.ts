@@ -27,6 +27,23 @@ async function hostFixture() {
   return { tmp, root, runtime, service };
 }
 
+it('resolves a large batch of paths through one host metadata process', async () => {
+  const { root, runtime, service } = await hostFixture();
+  await writeFile(join(root, 'present.txt'), 'present');
+  const prefix = './'.repeat(500);
+  const paths = Array.from({ length: 640 }, (_, index) => `${prefix}missing-${index}.txt`);
+  paths[320] = `${prefix}present.txt`;
+  const exec = vi.spyOn(runtime, 'exec');
+  expect(await service.call('session', 'files.resolve', { paths }, 'view')).toEqual([
+    { input: paths[320], path: 'present.txt', kind: 'file' },
+  ]);
+  expect(exec).toHaveBeenCalledOnce();
+  const [command, args, options] = exec.mock.calls[0]!;
+  expect(command).toBe(process.execPath);
+  expect(args).toEqual(['-e', expect.any(String), '--', 'paths', root]);
+  expect(JSON.parse(Buffer.from(options!.stdin!).toString('utf8'))).toEqual(paths);
+});
+
 it('bounds file reads, classifies bytes and resolves only paths inside the session folder', async () => {
   const { tmp, root, service } = await hostFixture();
   await mkdir(join(root, 'sub'));

@@ -163,14 +163,19 @@ function optionalForFiles(error: unknown): undefined {
 
 export async function ignoredEntries(folder: WorkspaceFolder, paths: string[]): Promise<Set<string>> {
   const ignored = new Set<string>();
-  if (!paths.length || !await findRepository(folder).catch(optionalForFiles)) return ignored;
-  for (const batch of pathBatches(paths.filter(validGitPath).map(path => `./${path}`))) {
-    // check-ignore rejects --literal-pathspecs. The ./ prefix prevents pathspec magic.
-    const output = await git(folder, ['-c', 'core.quotePath=true', 'check-ignore', '--', ...batch], { acceptCode: 1, literalPaths: false }).catch(optionalForFiles);
+  const candidates = paths.filter(validGitPath);
+  if (!candidates.length || !await findRepository(folder).catch(optionalForFiles)) return ignored;
+  // check-ignore rejects --literal-pathspecs. The ./ prefix prevents pathspec magic.
+  const literal = candidates.map(path => `./${path}`);
+  const host = folder.runtime.kind === 'host';
+  for (const batch of pathBatches(literal, host ? 1024 * 1024 : undefined)) {
+    const output = host
+      ? await git(folder, ['check-ignore', '--stdin', '-z'], { stdin: Buffer.from(`${batch.join('\0')}\0`), acceptCode: 1, literalPaths: false }).catch(optionalForFiles)
+      : await git(folder, ['-c', 'core.quotePath=true', 'check-ignore', '--', ...batch], { acceptCode: 1, literalPaths: false }).catch(optionalForFiles);
     if (!output) continue;
     const originals = new Set(batch.map(path => path.slice(2)));
-    for (const line of output.split('\n')) {
-      const path = unquoteGitPath(line).replace(/^\.\//, '');
+    for (const entry of host ? nulRecords(output) : output.split('\n').map(unquoteGitPath)) {
+      const path = entry.replace(/^\.\//, '');
       if (originals.has(path)) ignored.add(path);
     }
   }

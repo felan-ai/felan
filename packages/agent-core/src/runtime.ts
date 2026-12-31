@@ -9,6 +9,8 @@ export type ExecOptions = PiExecOptions;
 
 export interface AgentRuntimeExecOptions extends PiExecOptions {
   readonly env?: Readonly<Record<string, string>>;
+  /** Bytes the host adapter sends before closing the command's standard input. */
+  readonly stdin?: Uint8Array;
   /** Maximum combined stdout/stderr bytes retained by the host adapter, without terminating the command. */
   readonly maxOutputBytes?: number;
 }

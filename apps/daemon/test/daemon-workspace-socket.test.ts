@@ -55,16 +55,17 @@ async function connect(target: ResolvedDaemonTarget) {
     } catch (error) { failure = error; socket.destroy(); }
   });
 
-  const waitFor = <T>(find: () => T | undefined) => vi.waitFor(() => {
+  const waitFor = <T>(description: string, find: () => T | undefined) => vi.waitFor(() => {
     if (failure) throw failure;
     const result = find();
-    expect(result).toBeDefined();
+    expect(result, `Waiting for ${description}`).toBeDefined();
     return result!;
   }, { timeout: 10_000 });
   const send = (request: ClientEnvelope) => {
     operations.set(request.id, request.op);
     socket.write(encodeFrame(request));
-    return waitFor(() => responses.get(request.id));
+    const name = request.op === 'workspace.send' ? `${request.op} ${request.params.message.type} ${request.params.message.sequence}` : request.op;
+    return waitFor(`the daemon reply to ${name}`, () => responses.get(request.id));
   };
   const hello = await send({ v: 1, id: 'hello', op: 'hello', params: {
     target: protocolTarget(target), protocol: 1, clientVersion: 'fixture', kind: 'headless', interactionKinds: [],
@@ -76,8 +77,12 @@ async function connect(target: ResolvedDaemonTarget) {
     expect(messages).toHaveLength(1);
     return sendMessage(channel, messages[0]!);
   };
-  const nextFrame = (channel: string, match: (frame: WorkspaceFrame) => boolean) => waitFor(() => channelInbox(channel).frames.find(match));
-  return { socket, hello, send, sendMessage, sendRequest, channelInbox, nextFrame, waitFor,
+  const nextFrame = (channel: string, description: string, match: (frame: WorkspaceFrame) => boolean) =>
+    waitFor(description, () => channelInbox(channel).frames.find(match));
+  const nextResponse = (channel: string, id: string) => nextFrame(channel, `the workspace response to ${id}`, frame => frame.type === 'response' && frame.re === id);
+  const nextAck = (channel: string, sequence: number) => waitFor(`the workspace acknowledgement for inbound message ${sequence}`,
+    () => channelInbox(channel).messages.find(message => message.type === 'ack' && message.sequence === sequence));
+  return { socket, hello, send, sendMessage, sendRequest, channelInbox, nextFrame, nextResponse, nextAck, waitFor,
     open: async (session: string, access: WorkspaceAccess = 'control') => {
       const response = await send({ v: 1, id: requestId(), op: 'workspace.open', session, params: { access } });
       expect(response).toMatchObject({ outcome: 'accepted', result: { channel: expect.any(String) } });
@@ -86,9 +91,15 @@ async function connect(target: ResolvedDaemonTarget) {
     close: (channel: string) => send({ v: 1, id: requestId(), op: 'workspace.close', params: { channel } }),
     call: async (channel: string, sequence: number, request: WorkspaceRequest) => {
       expect(await sendRequest(channel, sequence, request)).toMatchObject({ outcome: 'accepted' });
-      return nextFrame(channel, frame => frame.type === 'response' && frame.re === request.id);
+      return nextResponse(channel, request.id);
     },
   };
+}
+
+function multipartResolveRequest(): WorkspaceRequest {
+  // .git paths make the request large without sending any paths to the filesystem helper.
+  const path = `.git/${'a'.repeat(LIMITS.pathBytes - 5)}`;
+  return { type: 'request', id: 'resolve', method: 'files.resolve', params: { paths: Array.from({ length: 160 }, () => path) } };
 }
 
 describe('daemon workspace channels over the local socket', { timeout: 30_000 }, () => {
@@ -153,7 +164,7 @@ describe('daemon workspace channels over the local socket', { timeout: 30_000 },
     expect(f.registry.binding(session)).toBe(draft);
     expect(f.store.sessionMetadata(session)).toMatchObject({ draft: true, state: 'open' });
     await writeFile(join(f.cwd, 'note.txt'), 'after');
-    expect(await peer.nextFrame(last, frame => frame.type === 'event')).toEqual({ type: 'event', event: 'watch.changed', data: {} });
+    expect(await peer.nextFrame(last, 'the draft file watch event', frame => frame.type === 'event')).toEqual({ type: 'event', event: 'watch.changed', data: {} });
     expect(await peer.call(last, 2, { type: 'request', id: 'read', method: 'files.read', params: { path: 'note.txt' } })).toMatchObject({
       outcome: 'accepted', result: { kind: 'text', content: 'after' },
     });
@@ -182,8 +193,8 @@ describe('daemon workspace channels over the local socket', { timeout: 30_000 },
     });
     expect(await peer.call(channel, 4, { type: 'request', id: 'watch', method: 'watch.start', params: {} })).toMatchObject({ outcome: 'accepted' });
     await writeFile(join(f.cwd, 'note.txt'), 'changed\n');
-    expect(await peer.nextFrame(channel, frame => frame.type === 'event')).toEqual({ type: 'event', event: 'watch.changed', data: {} });
-    expect(await peer.waitFor(() => peer.channelInbox(channel).messages.find(message => message.type === 'ack' && message.sequence === 4)))
+    expect(await peer.nextFrame(channel, 'the file watch event', frame => frame.type === 'event')).toEqual({ type: 'event', event: 'watch.changed', data: {} });
+    expect(await peer.nextAck(channel, 4))
       .toEqual({ type: 'ack', sequence: 4 });
     expect(f.store.sessionMetadata(f.session).revision).toBe(revision);
   });
@@ -194,21 +205,25 @@ describe('daemon workspace channels over the local socket', { timeout: 30_000 },
     await writeFile(join(f.cwd, 'large.txt'), content);
     const peer = await f.connect();
     const channel = await peer.open(f.session);
-    const inbound = encodeWorkspaceFrame({ type: 'request', id: 'resolve', method: 'files.resolve',
-      params: { paths: Array.from({ length: 640 }, () => `${'./'.repeat(500)}missing.txt`) } }, 1);
+    const inbound = encodeWorkspaceFrame(multipartResolveRequest(), 1);
     expect(inbound).toHaveLength(2);
+    const { messages, frames } = peer.channelInbox(channel);
     expect(await peer.sendMessage(channel, inbound[0]!)).toMatchObject({ outcome: 'accepted' });
-    const messages = peer.channelInbox(channel).messages;
-    await peer.waitFor(() => messages.find(message => message.type === 'ack' && message.sequence === 1));
+    await peer.nextAck(channel, 1);
+    expect(frames).toEqual([]);
     expect(await peer.sendMessage(channel, inbound[1]!)).toMatchObject({ outcome: 'accepted' });
-    expect(await peer.nextFrame(channel, frame => frame.type === 'response' && frame.re === 'resolve')).toMatchObject({ outcome: 'accepted', result: [] });
+    expect(await peer.nextResponse(channel, 'resolve')).toMatchObject({ outcome: 'accepted', result: [] });
+    const resolveCredit = { type: 'ack', sequence: 1 } as const;
+    expect(await peer.sendMessage(channel, resolveCredit)).toMatchObject({ outcome: 'accepted' });
 
     expect(await peer.sendRequest(channel, 3, { type: 'request', id: 'read', method: 'files.read', params: { path: 'large.txt' } })).toMatchObject({ outcome: 'accepted' });
-    await peer.waitFor(() => messages.find(message => message.type === 'part' && message.sequence === 3));
+    await peer.waitFor('the second outbound part of the files.read response', () => messages.find(message => message.type === 'part' && message.sequence === 3));
+    // The duplicate ACK adds no credit. Its reply follows any parts the daemon has already queued.
+    expect(await peer.sendMessage(channel, resolveCredit)).toMatchObject({ outcome: 'accepted' });
     expect(messages.filter(message => message.type === 'part').map(part => part.sequence)).toEqual([2, 3]);
-    expect(peer.channelInbox(channel).frames.map(frame => frame.type === 'response' && frame.re)).toEqual(['resolve']);
+    expect(frames.map(frame => frame.type === 'response' && frame.re)).toEqual(['resolve']);
     expect(await peer.sendMessage(channel, { type: 'ack', sequence: 3 })).toMatchObject({ outcome: 'accepted' });
-    const result = await peer.nextFrame(channel, frame => frame.type === 'response' && frame.re === 'read');
+    const result = await peer.nextResponse(channel, 'read');
     expect(result).toMatchObject({ outcome: 'accepted', method: 'files.read', result: { kind: 'text' } });
     expect((result as { result: { content: string } }).result.content === content).toBe(true);
   });
@@ -229,7 +244,7 @@ describe('daemon workspace channels over the local socket', { timeout: 30_000 },
     const extra = { type: 'request', id: 'extra', method: 'files.list', params: { path: '.' } } as const;
     expect(await peer.sendRequest(channel, capacity + 1, extra)).toMatchObject({ outcome: 'rejected', error: { code: 'request_capacity' } });
     release.resolve();
-    await peer.nextFrame(channel, frame => frame.type === 'response');
+    await peer.nextFrame(channel, 'a workspace response after releasing a request slot', frame => frame.type === 'response');
     expect(await peer.call(channel, capacity + 1, extra)).toMatchObject({ outcome: 'accepted' });
     expect(await peer.send({ v: 1, id: requestId(), op: 'prompt', session: f.session, params: { text: 'x'.repeat(LIMITS.unsentBytes) } }))
       .toMatchObject({ outcome: 'rejected', error: { code: 'request_capacity' } });
@@ -240,9 +255,7 @@ describe('daemon workspace channels over the local socket', { timeout: 30_000 },
     const peer = await f.connect();
     const channel = await peer.open(f.session);
     const exec = vi.spyOn(f.root.agentRuntime, 'exec');
-    const frame: WorkspaceRequest = { type: 'request', id: 'resolve', method: 'files.resolve', params: {
-      paths: Array.from({ length: 640 }, () => 'x'.repeat(1_000)),
-    } };
+    const frame = multipartResolveRequest();
     const whole = { type: 'frame', sequence: 1, frame } as const;
     expect(Buffer.byteLength(JSON.stringify(whole))).toBeGreaterThan(WORKSPACE_LIMITS.messageBytes);
     expect(await peer.sendMessage(channel, whole)).toMatchObject({ outcome: 'rejected', error: { code: 'invalid_request' } });
@@ -251,7 +264,7 @@ describe('daemon workspace channels over the local socket', { timeout: 30_000 },
     expect(await peer.sendMessage(channel, { ...first, size: WORKSPACE_LIMITS.frameBytes + 1 }))
       .toMatchObject({ outcome: 'rejected', error: { code: 'invalid_request' } });
     expect(await peer.sendMessage(channel, first)).toMatchObject({ outcome: 'accepted' });
-    await peer.waitFor(() => peer.channelInbox(channel).messages.find(message => message.type === 'ack' && message.sequence === 1));
+    await peer.nextAck(channel, 1);
     expect(peer.channelInbox(channel).frames).toEqual([]);
 
     const list = { type: 'request', id: 'list', method: 'files.list', params: { path: '.' } } as const;

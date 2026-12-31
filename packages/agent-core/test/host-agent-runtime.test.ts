@@ -126,6 +126,14 @@ describe('HostAgentRuntime', { timeout: 15_000 }, () => {
     expect(process.env[name]).toBe(original);
   });
 
+  it('pipes large byte input to a command and closes stdin', async () => {
+    const runtime = await createHostRuntime(await createTemporaryDirectory('workspace'));
+    const text = 'literal ☃\0input\n'.repeat(45_000);
+    const result = await runtime.exec(process.execPath, ['-e', 'process.stdin.pipe(process.stdout)'], { stdin: Buffer.from(text) });
+    expect(result).toMatchObject({ code: 0, killed: false });
+    expect(result.stdout === text).toBe(true);
+  });
+
   it('kills execution on timeout', async () => {
     const runtime = await createHostRuntime(await createTemporaryDirectory('workspace'));
     const result = await runtime.exec(

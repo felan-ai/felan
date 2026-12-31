@@ -34,6 +34,7 @@ interface GitOptions {
   maxOutputBytes?: number;
   allowPartial?: boolean;
   acceptCode?: number;
+  stdin?: Uint8Array;
 }
 
 export async function gitOutput(folder: WorkspaceFolder, args: readonly string[], options: GitOptions = {}) {
@@ -47,7 +48,8 @@ export async function gitOutput(folder: WorkspaceFolder, args: readonly string[]
   ];
   const { runtime, processes } = folder;
   const exec = (command: string, args: readonly string[], env?: Readonly<Record<string, string>>) => {
-    const execOptions = { cwd: folder.root, maxOutputBytes, timeout: options.network ? 120_000 : 10_000, ...(env ? { env } : {}) };
+    const execOptions = { cwd: folder.root, maxOutputBytes, timeout: options.network ? 120_000 : 10_000,
+      ...(env ? { env } : {}), ...(options.stdin ? { stdin: options.stdin } : {}) };
     return processes ? processes.exec(runtime, command, args, execOptions) : runtime.exec(command, args, execOptions);
   };
   const result = options.write || runtime.kind === 'host'
@@ -175,13 +177,13 @@ export async function withGitInput<T>(folder: WorkspaceFolder, content: Uint8Arr
   }
 }
 
-export function* pathBatches(paths: Iterable<string>): Generator<string[]> {
+// The default leaves room for Windows command-line quoting and the fixed Git arguments.
+export function* pathBatches(paths: Iterable<string>, maxBytes = 8_192): Generator<string[]> {
   let batch: string[] = [];
   let bytes = 0;
   for (const path of paths) {
-    // Leave room for Windows command-line quoting and the fixed Git arguments.
     const size = Buffer.byteLength(path) + 1;
-    if (batch.length && bytes + size > 8_192) {
+    if (batch.length && bytes + size > maxBytes) {
       yield batch;
       batch = [];
       bytes = 0;

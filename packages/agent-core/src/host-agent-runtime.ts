@@ -451,16 +451,20 @@ export class HostAgentRuntime implements AgentRuntime {
       ? maxOutputBytes
       : Math.min(maxOutputBytes ?? maxBuffer, maxBuffer);
     const taskkill = captureTaskkill();
+    const input = options?.stdin;
 
     return new Promise((resolveResult) => {
-      const child = spawn(shell ? command : windowsSystemCommand(command), args, {
+      const executable = shell ? command : windowsSystemCommand(command);
+      const spawnOptions = {
         cwd,
         detached: process.platform !== 'win32',
         env: env ? { ...process.env, ...env } : process.env,
         shell: shell && process.platform === 'win32' ? defaultShell() : shell,
-        stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
-      });
+      };
+      const child = input === undefined
+        ? spawn(executable, args, { ...spawnOptions, stdio: ['ignore', 'pipe', 'pipe'] })
+        : spawn(executable, args, { ...spawnOptions, stdio: ['pipe', 'pipe', 'pipe'] });
       const stdout: Uint8Array[] = [];
       const stderr: Uint8Array[] = [];
       let capturedOutputBytes = 0;
@@ -468,7 +472,7 @@ export class HostAgentRuntime implements AgentRuntime {
       let outputTruncated = false;
       let maxBufferExceeded = false;
       let killed = false;
-      let spawnError: Error | undefined;
+      let processError: Error | undefined;
       let timeout: ReturnType<typeof setTimeout> | undefined;
       let forceKillTimeout: ReturnType<typeof setTimeout> | undefined;
 
@@ -485,7 +489,7 @@ export class HostAgentRuntime implements AgentRuntime {
         if (killed) killChild(child, 'SIGKILL', taskkill);
         if (forceKillTimeout) clearTimeout(forceKillTimeout);
         options?.signal?.removeEventListener('abort', kill);
-        const exitCode = code ?? (spawnError ? 1 : 0);
+        const exitCode = code || (processError ? 1 : 0);
         const decodeOutput = (chunks: Uint8Array[]): string => {
           const output = Buffer.concat(chunks);
           return outputTruncated
@@ -494,7 +498,7 @@ export class HostAgentRuntime implements AgentRuntime {
         };
         resolveResult({
           stdout: decodeOutput(stdout),
-          stderr: spawnError?.message ?? decodeOutput(stderr),
+          stderr: decodeOutput(stderr) || processError?.message || '',
           code: maxBufferExceeded ? (exitCode || 1) : (killed ? 143 : exitCode),
           killed,
           ...(outputTruncated ? { truncated: true } : {}),
@@ -518,9 +522,11 @@ export class HostAgentRuntime implements AgentRuntime {
       child.stdout.on('data', (chunk: Uint8Array) => captureOutput(chunk, stdout));
       child.stderr.on('data', (chunk: Uint8Array) => captureOutput(chunk, stderr));
       child.once('error', (error) => {
-        spawnError = error;
+        processError = error;
       });
       child.once('close', finish);
+      child.stdin?.on('error', (error) => { processError ??= error; });
+      child.stdin?.end(input);
 
       if (options?.signal) {
         options.signal.addEventListener('abort', kill, { once: true });
