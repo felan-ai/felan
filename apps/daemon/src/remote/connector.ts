@@ -894,7 +894,7 @@ export class RemoteConnector {
       if (!shared && !record.unsharedPending) return false;
       const pending = shared ? this.outbox.pending(id) : [];
       const currentRow = this.options.registry.list().find(row => row.id === id) ?? row;
-      const currentGit = this.options.registry.sessionGit.get(id, currentRow.cwd);
+      const currentGit = this.options.registry.sessionGit.getAndRefresh(id, currentRow.cwd);
       const session = publishedSession({ ...currentRow, session: id, shared, lastActivity: currentRow.activityAt ?? currentRow.updatedAt,
         ...(currentGit ? { git: currentGit } : {}),
         ...(shared ? this.rowResources(id, currentRow.root) : {}) });

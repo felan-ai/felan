@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { HostAgentRuntime } from '@felan-ai/agent-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RemoteClock, TimerHandle } from '../src/remote/backoff.js';
 import { SessionGit } from '../src/remote/session-git.js';
 import { readPublishedGit } from '../src/workspace/git.js';
 import { fixtures, offlineModel, realFixture } from './fixtures/registry.js';
@@ -34,22 +33,6 @@ async function repository() {
   return { parent, root };
 }
 
-class Clock implements RemoteClock {
-  private time = 0;
-  private readonly jobs = new Map<TimerHandle, { at: number; run: () => void }>();
-  now = () => this.time;
-  setTimeout(run: () => void, delay: number): TimerHandle {
-    const id = {};
-    this.jobs.set(id, { at: this.time + delay, run });
-    return id;
-  }
-  clearTimeout(id: TimerHandle): void { this.jobs.delete(id); }
-  advance(ms: number): void {
-    this.time += ms;
-    for (const [id, job] of this.jobs) if (job.at <= this.time) { this.jobs.delete(id); job.run(); }
-  }
-}
-
 describe('session Git metadata', { timeout: 20_000 }, () => {
   it('opens session Git metadata without an index refresh or configured helpers', async () => {
     const { root } = await repository();
@@ -76,7 +59,7 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
       const session = await registry.create({ cwd: root, target: { kind: 'new' }, model: offlineModel });
       await registry.sessionGit.bind(session.sessionId, session.agentRuntime);
       expect(registry.sessionGit.get(session.sessionId, root)).toEqual({ repository: true, worktree: false, branch: 'main' });
-      expect(traces.length).toBeGreaterThan(0);
+      expect(traces).toHaveLength(3);
       expect(traces.join('\n')).not.toMatch(/run_command:.*(?:git --version|git hash-object)/);
       for (const [command, args, options] of commands.mock.calls) {
         if (command === 'git' && options?.cwd === root) {
@@ -161,10 +144,10 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
     expect(await readPublishedGit({ root: nested, runtime: host(nested) })).not.toHaveProperty('branch');
   });
 
-  it('polls Git metadata without a watch and coalesces tool refreshes', async () => {
+  it('runs no Git processes or watches while untouched and refreshes on demand', async () => {
     const { parent, root } = await repository();
-    const clock = new Clock();
-    const metadata = new SessionGit(clock);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    const metadata = new SessionGit();
     const runtime = host(root);
     const watch = vi.spyOn(runtime, 'watch');
     const commands = vi.spyOn(runtime, 'exec');
@@ -175,24 +158,27 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
       await metadata.bind('session', runtime);
       expect(branchReads()).toBe(1);
       expect(metadata.get('session', root)?.branch).toBe('main');
+      const initialCalls = commands.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(metadata.getAndRefresh('session', root)?.branch).toBe('main');
+      expect(metadata.bind('session', runtime)).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1_000);
+      expect(metadata.bind('session', runtime)).toBeUndefined();
+      expect(commands).toHaveBeenCalledTimes(initialCalls);
+      expect(watch).not.toHaveBeenCalled();
 
       await git(root, 'symbolic-ref', 'HEAD', 'refs/heads/topic');
-      clock.advance(5_000);
+      expect(metadata.getAndRefresh('session', root)?.branch).toBe('main');
+      expect(metadata.getAndRefresh('session', root)?.branch).toBe('main');
       await metadata.bind('session', runtime);
       expect(branchReads()).toBe(2);
-      expect(metadata.get('session', root)?.branch).toBe('topic');
+      expect(metadata.getAndRefresh('session', root)?.branch).toBe('topic');
+      expect(metadata.bind('session', runtime)).toBeUndefined();
 
       await git(root, 'symbolic-ref', 'HEAD', 'refs/heads/tool');
-      void metadata.refresh('session');
-      clock.advance(999);
-      void metadata.refresh('session');
-      expect(branchReads()).toBe(2);
-      expect(metadata.get('session', root)?.branch).toBe('topic');
-      clock.advance(1);
-      await metadata.bind('session', runtime);
+      await metadata.refresh('session');
       expect(branchReads()).toBe(3);
       expect(metadata.get('session', root)?.branch).toBe('tool');
-      expect(watch).not.toHaveBeenCalled();
 
       const moved = host(parent);
       await metadata.bind('session', moved);
@@ -206,9 +192,9 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
       ]);
       const movedExec = vi.spyOn(moved, 'exec');
       await metadata.unbind('session');
-      clock.advance(5_000);
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1_000);
       expect(movedExec).not.toHaveBeenCalled();
       expect(branchReads()).toBe(3);
-    } finally { await metadata.close(); }
+    } finally { await metadata.close(); vi.useRealTimers(); }
   });
 });

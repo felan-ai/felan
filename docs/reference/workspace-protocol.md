@@ -80,9 +80,16 @@ links. `git.diff` requires a path and a staged or unstaged side that
 list.
 
 Session Git metadata reports the branch, worktree status and divergence from
-upstream without refreshing the index. The Changes tab gets its change count
-from `git.status`. Workspace Git reads disable fsmonitor, optional locks and
-lazy fetches, and disallow Git transports as a fallback for older Git versions.
+upstream without refreshing the index. The daemon reads it when a root session
+opens or moves, after a tool finishes, or when an attach, snapshot, list or
+publication needs a value last checked at least five seconds ago. Requests use
+the cached value while the read runs in the background. Listing an evicted
+session does not restore it to read Git metadata. The daemon does not poll
+idle sessions. If you switch branches in your own terminal, the chip updates
+on the next refresh. The Changes tab always reads the current state
+and change count with `git.status`. Workspace Git reads disable fsmonitor,
+optional locks and lazy fetches, and disallow Git transports as a fallback for
+older Git versions.
 An explicit status read still uses the repository's configured clean filters.
 File and Git reads, watch startup, and watch polling use `AgentRuntime.passive`
 when the runtime supports it, regardless of the channel's access level.

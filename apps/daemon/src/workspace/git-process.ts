@@ -89,13 +89,33 @@ async function revParse(folder: WorkspaceFolder, ...args: string[]): Promise<str
 
 export async function findRepository(folder?: WorkspaceFolder): Promise<(WorkspaceFolder & { prefix: string }) | undefined> {
   if (!folder) return;
-  const root = await revParse(folder, '--show-toplevel');
+  return repositoryAt(folder, await revParse(folder, '--show-toplevel'));
+}
+
+function repositoryAt(folder: WorkspaceFolder, root: string | undefined) {
   const paths = runtimePath(folder.root);
   if (!root || !paths.isAbsolute(root)) return;
   const relative = paths.relative(root, folder.root);
   if (paths.isAbsolute(relative) || relative === '..' || relative.startsWith(`..${paths.sep}`)) return;
   const prefix = relative.split(paths.sep).join('/');
   return { ...folder, root: paths.normalize(root), prefix };
+}
+
+export async function findRepositoryGitDirs(folder: WorkspaceFolder) {
+  const output = await revParse(folder, '--path-format=absolute', '--show-toplevel', '--absolute-git-dir', '--git-common-dir');
+  if (output === undefined) return;
+  const lines = runtimePath(folder.root) === win32 ? output.replace(/\r$/, '').split(/\r?\n/) : output.split('\n');
+  const [root, gitDir, commonDir, ...extra] = lines;
+  if (root && gitDir && commonDir && !extra.length) {
+    const repository = repositoryAt(folder, root);
+    return repository ? { repository, gitDir, commonDir } : undefined;
+  }
+  // Git prints these paths unquoted, so a path with a newline needs its own command.
+  const repository = await findRepository(folder);
+  if (!repository) return;
+  const separateGitDir = await gitLine(repository, ['rev-parse', '--absolute-git-dir']);
+  const separateCommonDir = await gitLine(repository, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+  return { repository, gitDir: separateGitDir, commonDir: separateCommonDir };
 }
 
 export function validGitPath(path: string): boolean {

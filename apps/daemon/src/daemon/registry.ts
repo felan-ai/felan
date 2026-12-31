@@ -1968,7 +1968,7 @@ export class SessionRegistry {
 
   private extras(id: string): Pick<SessionSnapshot, 'children' | 'processes' | 'interactions' | 'git'> {
     const sessions = this.options.store.sessionMetadatas(); const session = this.options.store.sessionMetadata(id);
-    const git = this.sessionGit.get(id, session.cwd);
+    const git = this.sessionGit.getAndRefresh(id, session.cwd);
     return { children: sessions.filter(item => item.parent === id && item.deletedAt === undefined).map(item => ({ session: item.id, parent: id, root: item.root, title: item.title, state: item.state, run: item.run })),
       processes: this.processes.list(session.root), interactions: this.options.store.interactions()
         .filter(item => item.scope.kind === 'session' && item.scope.session === id && (item.state === 'waiting' || item.state === 'deferred')).map(interactionForProtocol),

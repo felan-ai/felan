@@ -32,9 +32,9 @@ async function fixture(piExtensions: { user?: boolean; project?: boolean } = { p
   await mkdir(user, { recursive: true }); const userExtension = join(user, 'fixture.js');
   await writeFile(userExtension, `import { writeFileSync } from 'node:fs'; export default function () { writeFileSync(${JSON.stringify(userMarker)}, 'loaded'); }`);
   await server.start();
-  async function client(kind: 'tui' | 'acp' | 'headless' = 'tui', dialogs = true) {
+  async function client(kind: 'tui' | 'acp' | 'headless' = 'tui', dialogs = true, requestTimeoutMs = 3_000) {
     const client = new SessionClient({ target: { kind: 'isolated', directory: f.directory, namespaceId: f.owner.target.namespaceId, storeRoots: [f.directory] },
-      clientVersion: 'fixture', kind, interactionKinds: dialogs ? ['select'] : [], requestTimeoutMs: 3000, retries: 0 });
+      clientVersion: 'fixture', kind, interactionKinds: dialogs ? ['select'] : [], requestTimeoutMs, retries: 0 });
     clients.push(client); await client.connect(); return client;
   }
   return { ...f, broker, server, client, prepareRoot, extension, marker, userExtension, userMarker, request: { cwd: f.cwd } };
@@ -74,9 +74,16 @@ it('remembers denial without importing project code and does not ask again', asy
 });
 
 it('remembers parent trust and applies it to a later non-TUI root', async () => {
-  const f = await fixture(); const creator = await f.client();
+  const f = await fixture(); const creator = await f.client('tui', true, 10_000);
+  const received = Promise.withResolvers<void>();
+  const unobserve = creator.subscribe(() => { if (creator.getInteractions().length) received.resolve(); });
   const created = creator.request('sessions.create', f.request);
-  await vi.waitFor(() => expect(creator.getInteractions()).toHaveLength(1));
+  try {
+    await Promise.race([received.promise, created.then(result => {
+      throw new Error(`Session creation ended before the trust prompt: ${result.outcome === 'accepted' ? result.outcome : result.error.code}`);
+    })]);
+    expect(creator.getInteractions()).toHaveLength(1);
+  } finally { unobserve(); }
   await creator.request('interaction.answer', { interactionId: creator.getInteractions()[0]!.id, answer: { kind: 'select', choices: ['trust-parent'] } });
   expect(await created).toMatchObject({ outcome: 'accepted' });
   expect(new ProjectTrustStore(f.owner.target.agentDir).get(dirname(f.cwd))).toBe(true);

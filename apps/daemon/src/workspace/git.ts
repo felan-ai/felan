@@ -6,7 +6,7 @@ import { writeCommitMessage, type AskCommitMessage } from './commit-message.js';
 import { WorkspaceError, workspaceError } from './errors.js';
 import { MISSING_FILE, readWorkingFile } from './file-text.js';
 import { diffFingerprint, readGitFile, runHunk, type FileDiff, type HunkPreview } from './git-hunks.js';
-import { findRepository, git, gitLine, gitOutput, gitTarget, gitWriteTargets, optionalGitLine, pathBatches, validGitPath, withGitInput } from './git-process.js';
+import { findRepository, findRepositoryGitDirs, git, gitLine, gitOutput, gitTarget, gitWriteTargets, optionalGitLine, pathBatches, validGitPath, withGitInput } from './git-process.js';
 import { removeWorkspaceFile, runtimePath, type WorkspaceFolder } from './paths.js';
 
 interface GitContext { readonly caller: object; readonly session: string; readonly ask: AskCommitMessage }
@@ -99,13 +99,10 @@ export function publishedGitBranch(branch?: string): string | undefined {
 }
 
 export async function readPublishedGit(folder: WorkspaceFolder): Promise<PublishedGit> {
-  const repository = await findRepository(folder);
-  if (!repository) return { repository: false };
-  const [branchRef, gitDir, commonDir] = await Promise.all([
-    optionalGitLine(repository, ['symbolic-ref', '--quiet', 'HEAD']),
-    gitLine(repository, ['rev-parse', '--absolute-git-dir']),
-    gitLine(repository, ['rev-parse', '--path-format=absolute', '--git-common-dir']),
-  ]);
+  const dirs = await findRepositoryGitDirs(folder);
+  if (!dirs) return { repository: false };
+  const { repository, gitDir, commonDir } = dirs;
+  const branchRef = await optionalGitLine(repository, ['symbolic-ref', '--quiet', 'HEAD']);
   const paths = runtimePath(repository.root);
   if (!paths.isAbsolute(gitDir) || !paths.isAbsolute(commonDir)) throw workspaceError('unavailable', 'Git metadata paths are unavailable.');
   const branch = branchRef?.startsWith('refs/heads/') ? branchRef.slice('refs/heads/'.length) : undefined;

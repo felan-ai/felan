@@ -140,11 +140,10 @@ export class SessionCommands {
         const awaitingInput = new Set(registry.options.store.interactions()
           .flatMap(item => item.scope.kind === 'session' && ['waiting', 'deferred'].includes(item.state) ? [item.scope.session, item.scope.root] : []));
         const entries = [...registry.listed().map(row => {
-          const git = registry.sessionGit.get(row.id, row.cwd);
           const entry = { session: row.id, root: row.root, ...(row.parent ? { parent: row.parent } : {}), cwd: row.cwd,
           revision: row.revision, state: row.state, residency: row.residency, title: row.title, ...(row.model ? { model: row.model } : {}), lastActivity: row.activityAt ?? row.updatedAt,
             // The stored run stays `running` while a question is open, and a child's question needs the root's user.
-            run: awaitingInput.has(row.id) && row.run.state !== 'cancelling' ? { ...row.run, state: 'waiting' as const } : row.run, policy: row.policy, ...(git ? { git } : {}) };
+            run: awaitingInput.has(row.id) && row.run.state !== 'cancelling' ? { ...row.run, state: 'waiting' as const } : row.run, policy: row.policy };
           previews.set(row.id, () => registry.preview(row)); return entry;
         }), ...(request.params.root ? [] : await registry.legacySessions(cwd)).map(row => {
           legacy.set(row.id, row);
@@ -160,8 +159,9 @@ export class SessionCommands {
             const summary = await registry.legacySummary(row);
             return { ...entry, title: summary.title, ...(summary.preview ? { preview: summary.preview } : {}) };
           }
+          const git = registry.sessionGit.getAndRefresh(entry.session, entry.cwd);
           const preview = await previews.get(entry.session)!();
-          return preview ? { ...entry, preview } : entry;
+          return { ...entry, ...(git ? { git } : {}), ...(preview ? { preview } : {}) };
         }));
         return accepted(request, { ...result, entries: page });
       }

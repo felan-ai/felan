@@ -3,11 +3,8 @@ import type { PublishedGit } from '@felan-ai/session-protocol';
 import { readPublishedGit } from '../workspace/git.js';
 import { openFolder } from '../workspace/paths.js';
 import { WorkspaceProcessScope } from '../workspace/process-scope.js';
-import { schedule, systemClock, type RemoteClock, type TimerHandle } from './backoff.js';
 
-const pollIntervalMs = 5_000;
-const minRefreshIntervalMs = 1_000;
-const refreshClock = { ...systemClock, now: () => performance.now() };
+const staleAfterMs = 5_000;
 
 interface SessionGitEntry {
   binding?: GitBinding;
@@ -18,7 +15,6 @@ interface GitBinding {
   runtime: AgentRuntime;
   processes: WorkspaceProcessScope;
   lastCheck: number;
-  timer?: TimerHandle;
   pending?: Promise<void>;
   dirty?: boolean;
 }
@@ -31,11 +27,17 @@ export class SessionGit {
   private readonly retired = new Map<string, Promise<void>>();
   private closing: Promise<void> | undefined;
 
-  constructor(private readonly clock: RemoteClock = refreshClock) {}
-
   get(session: string, folder: string): PublishedGit | undefined {
     const snapshot = this.entries.get(session)?.snapshot;
     if (snapshot?.folder === folder) return { ...snapshot.git };
+  }
+
+  getAndRefresh(session: string, folder: string): PublishedGit | undefined {
+    const binding = this.entries.get(session)?.binding;
+    if (binding?.runtime.cwd === folder && !binding.pending && performance.now() - binding.lastCheck >= staleAfterMs) {
+      void this.refresh(session);
+    }
+    return this.get(session, folder);
   }
 
   observe(listener: SessionGitListener): () => void {
@@ -58,7 +60,6 @@ export class SessionGit {
     const binding = entry?.binding;
     const previous = this.retired.get(session);
     if (!entry || !binding) return previous;
-    if (binding.timer) this.clock.clearTimeout(binding.timer);
     delete entry.binding;
     const stopped = binding.processes.stop();
     const settled = Promise.all([previous, stopped, binding.pending]).then(() => {
@@ -86,33 +87,15 @@ export class SessionGit {
     const binding = entry?.binding;
     if (!entry || !binding) return;
     if (binding.pending) { binding.dirty = true; return binding.pending; }
-    const now = this.clock.now();
-    const remaining = binding.lastCheck + minRefreshIntervalMs - now;
-    if (remaining > 0) {
-      this.schedule(session, binding, remaining);
-      return;
-    }
-    if (binding.timer) this.clock.clearTimeout(binding.timer);
-    delete binding.timer;
-    binding.lastCheck = now;
-    binding.pending = this.read(session, entry, binding).catch(() => {
-      // A missing Git installation or an unavailable runtime must not block session admission or publication.
-    }).finally(() => {
-      delete binding.pending;
-      if (entry.binding !== binding) return;
-      if (binding.dirty) {
-        delete binding.dirty;
-        this.refresh(session);
-      } else {
-        this.schedule(session, binding, pollIntervalMs);
-      }
-    });
+    binding.pending = (async () => {
+      do {
+        binding.dirty = false;
+        try { await this.read(session, entry, binding); }
+        catch { /* Missing Git or an unavailable runtime must not block session admission or publication. */ }
+        binding.lastCheck = performance.now();
+      } while (entry.binding === binding && binding.dirty);
+    })().finally(() => { delete binding.pending; });
     return binding.pending;
-  }
-
-  private schedule(session: string, binding: GitBinding, delay: number): void {
-    if (binding.timer) this.clock.clearTimeout(binding.timer);
-    binding.timer = schedule(this.clock, () => { delete binding.timer; this.refresh(session); }, delay);
   }
 
   private async read(session: string, entry: SessionGitEntry, binding: GitBinding): Promise<void> {

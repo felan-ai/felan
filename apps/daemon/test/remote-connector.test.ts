@@ -134,7 +134,7 @@ async function fixture(options: { configured?: boolean; credential?: string; tok
 }
 
 describe('RemoteConnector publication', () => {
-  it('publishes the current Git metadata and republishes a branch switch without workspace subscribers', async () => {
+  it('refreshes stale Git metadata when sharing an unrelated session update', async () => {
     const f = await fixture();
     const repository = join(f.directory, 'project');
     await mkdir(repository);
@@ -153,12 +153,21 @@ describe('RemoteConnector publication', () => {
     expect(JSON.stringify(publications())).not.toContain(repository);
     expect(JSON.stringify(publications())).not.toContain('fixture-password');
 
+    await f.registry.sessionGit.bind(binding.sessionId, binding.agentRuntime);
     await git(repository, 'switch', '--quiet', '-c', 'topic/next');
-    await vi.waitFor(async () => {
-      await f.clock.tick(0);
-      expect(publications().at(-1)).toMatchObject({ session: { git: { ...expected, branch: 'topic/next' } }, events: [] });
-    }, { timeout: 12_000 });
-    expect(f.registry.projection(binding.sessionId).snapshot().git?.branch).toBe('topic/next');
+    const now = performance.now.bind(performance);
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now() + 5_000);
+    try {
+      binding.runtime.session.setSessionName('New title');
+      f.registry.projection(binding.sessionId).publish({ type: 'metadata.updated', title: 'New title', state: 'open', residency: 'warm' }, { title: 'New title' });
+      await vi.waitFor(async () => {
+        await f.clock.tick(0);
+        expect(publications().at(-1)).toMatchObject({ session: { git: { ...expected, branch: 'topic/next' } }, events: [] });
+      }, { timeout: 12_000 });
+      expect(publications().some(({ session, events }) => session.git?.branch === 'main' &&
+        events.some(event => event.change.type === 'metadata.updated' && event.change.title === 'New title'))).toBe(true);
+      expect(f.registry.projection(binding.sessionId).snapshot().git?.branch).toBe('topic/next');
+    } finally { clock.mockRestore(); }
   }, 20_000);
 
   it('clears published Git metadata when a session moves outside a repository', async () => {

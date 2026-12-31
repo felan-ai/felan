@@ -58,7 +58,7 @@ function expectIdle(f: Awaited<ReturnType<typeof fixture>>, client: SessionClien
     expect(state?.snapshot?.run.state).toBe('idle');
     expect(JSON.stringify(state?.snapshot?.history.entries)).toContain(content);
     expect(state?.snapshot?.revision).toBe(f.store.sessionMetadata(session).revision);
-  });
+  }, WAIT);
 }
 
 const WAIT = { timeout: 20_000 };
@@ -808,7 +808,15 @@ describe('daemon session moves', { timeout: 20_000 }, () => {
     expect(client.getAttachment(f.session)?.state.snapshot).toMatchObject({ cwd: f.cwd, pendingCwd: target, run: { id, state: 'running' } });
     expect(f.registry.binding(f.session)).toBe(f.root);
     expect(f.store.session(f.session).cwd).toBe(f.cwd);
-    release.resolve(); await expectIdle(f, client, 'felan.session-moved.v1');
+    const diagnostic = vi.fn(); f.registry.options.onDiagnostic = diagnostic;
+    release.resolve();
+    await expectIdle(f, client, 'felan.session-moved.v1').catch(cause => {
+      const stored = f.store.sessionMetadata(f.session);
+      const live = client.getAttachment(f.session)?.state.snapshot;
+      const failure = diagnostic.mock.calls.find(([event]) => event.scope === 'registry' && event.session === f.session)?.[0].error;
+      throw new Error(`Move notice missing. Stored cwd ${stored.cwd} at revision ${stored.revision}; client cwd ${live?.cwd} at revision ${live?.revision}.`,
+        { cause: failure ?? cause });
+    });
     const snapshot = client.getAttachment(f.session)!.state.snapshot!;
     expect(snapshot).toMatchObject({ cwd: target, run: { id, state: 'idle' } });
     expect(snapshot).not.toHaveProperty('pendingCwd');

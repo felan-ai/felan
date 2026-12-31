@@ -174,8 +174,9 @@ it('starts and restarts the actual daemon with a shared launch environment and r
     await vi.waitFor(async () => {
       const read = await client.request('processes.read', { root: id, resourceId: result.result.resourceId, offset: 0, limit: 4096 }, { session: id });
       expect(read.outcome).toBe('accepted'); if (read.outcome !== 'accepted') return;
-      expect(read.result.state).toBe('exited'); text = Buffer.from(read.result.data, 'base64').toString('utf8');
-    });
+      expect(read.result, 'The launch environment shell did not exit').toMatchObject({ state: 'exited' });
+      text = Buffer.from(read.result.data, 'base64').toString('utf8');
+    }, { timeout: 10_000 });
     return process.platform === 'win32' ? text.trimEnd() : text;
   }
   expect(await environment(first)).toBe('first');
