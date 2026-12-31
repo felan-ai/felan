@@ -25,6 +25,7 @@ class Source implements Sessions {
   });
   readAttachment = vi.fn((id: string) => this.attachments.get(id));
   operations = vi.fn((_id: string) => this.allowed);
+  openWorkspace = vi.fn<Sessions['openWorkspace']>(() => { throw new Error('No workspace transport in this fixture'); });
   request = vi.fn<Sessions['request']>(async () => rejected(this.name, 'unavailable'));
   detach = vi.fn(async (id: string): Promise<ResponseFor<'detach'>> => {
     this.attachments.delete(id);

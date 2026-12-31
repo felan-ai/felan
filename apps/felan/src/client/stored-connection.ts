@@ -1,6 +1,6 @@
 import type { SupabaseClientOptions } from '@supabase/supabase-js';
-import { DatabaseWire, StoredWireError, type DatabaseWireClient, type DatabaseWireOptions,
-  type DatabaseWireTokenSource, type StoredSubscription, type StoredWire, type StoredWireHandlers } from '@felan-ai/session-client';
+import { DatabaseWire, StoredWireError, type DatabaseWireClient, type DatabaseWireOptions, type DatabaseWorkspaceOptions,
+  type DatabaseWireTokenSource, type StoredSubscription, type StoredWire, type StoredWireHandlers, type WorkspaceTransport } from '@felan-ai/session-client';
 import { sameAccount, type AccountIdentity } from './account/api.js';
 import { FelanAccountError } from './account/error.js';
 import type { FelanAccount } from './account/index.js';
@@ -54,6 +54,20 @@ class ConnectedWire extends DatabaseWire {
     };
     this.#subscriptions.add(managed);
     return managed;
+  }
+
+  override workspaceTransport(options: DatabaseWorkspaceOptions): WorkspaceTransport {
+    const transport = super.workspaceTransport(options);
+    return {
+      connect: (handlers, signal) => {
+        const lifetime = AbortSignal.any([signal, this.signal]);
+        if (lifetime.aborted) { handlers.state('offline'); return; }
+        transport.connect(handlers, lifetime);
+        if (lifetime.aborted) handlers.state('offline');
+        else lifetime.addEventListener('abort', () => handlers.state('offline'), { once: true });
+      },
+      send: (request, signal) => transport.send(request, signal),
+    };
   }
 
   #close(): void {

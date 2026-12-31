@@ -41,6 +41,7 @@ Options:
                      --auto-approve runs tools without asking the ACP client
   voice [command]    Open, inspect, start or stop Felan Voice (see felan voice --help)
   daemon [command]   Start, inspect, stop or restart the local daemon
+  remote [command]   Show or set workspace access for this device
   -h, --help         Show this help
   -v, --version      Print the Felan Code version
   --verbose          Show verbose startup details
@@ -59,6 +60,10 @@ export async function runCli(args: readonly string[], dependencies: CliDependenc
     if (dependencies.launchDaemon) return dependencies.launchDaemon(args.slice(1));
     const { runDaemonCommand } = await import('./daemon-command.js');
     return runDaemonCommand(args.slice(1), { writeOutput, writeError });
+  }
+  if (args[0] === 'remote') {
+    const { runRemoteCommand } = await import('./remote-command.js');
+    return runRemoteCommand(args.slice(1), { writeOutput, writeError });
   }
   if (args[0] === 'update') {
     const options = args.slice(1);
