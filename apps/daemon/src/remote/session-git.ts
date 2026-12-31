@@ -2,17 +2,20 @@ import type { AgentRuntime } from '@felan-ai/agent-core';
 import type { PublishedGit } from '@felan-ai/session-protocol';
 import { readPublishedGit } from '../workspace/git.js';
 import { openFolder } from '../workspace/paths.js';
-import { WorkspaceWatcher } from '../workspace/watcher.js';
 import { schedule, systemClock, type RemoteClock, type TimerHandle } from './backoff.js';
 
-const refreshIntervalMs = 5_000;
+const pollIntervalMs = 5_000;
+const minRefreshIntervalMs = 1_000;
 const refreshClock = { ...systemClock, now: () => performance.now() };
 
 interface SessionGitEntry {
-  runtime?: AgentRuntime;
+  binding?: GitBinding;
   snapshot?: { folder: string; git: PublishedGit };
-  watch?: { folders: string[]; watcher: WorkspaceWatcher };
-  lastCheck?: number;
+}
+
+interface GitBinding {
+  runtime: AgentRuntime;
+  lastCheck: number;
   timer?: TimerHandle;
   pending?: Promise<void>;
   dirty?: boolean;
@@ -40,22 +43,18 @@ export class SessionGit {
   bind(session: string, runtime: AgentRuntime): Promise<void> | undefined {
     if (this.closed) return;
     const entry = this.entries.get(session) ?? {};
-    if (entry.runtime === runtime) return entry.pending;
+    if (entry.binding?.runtime === runtime) return entry.binding.pending;
     this.unbind(session);
     this.entries.set(session, entry);
-    entry.runtime = runtime;
+    entry.binding = { runtime, lastCheck: -Infinity };
     return this.refresh(session);
   }
 
   unbind(session: string): void {
     const entry = this.entries.get(session);
-    if (!entry) return;
-    if (entry.timer) this.clock.clearTimeout(entry.timer);
-    entry.watch?.watcher.close();
-    delete entry.runtime;
-    delete entry.timer;
-    delete entry.watch;
-    delete entry.dirty;
+    if (!entry?.binding) return;
+    if (entry.binding.timer) this.clock.clearTimeout(entry.binding.timer);
+    delete entry.binding;
   }
 
   remove(session: string): void {
@@ -71,48 +70,51 @@ export class SessionGit {
 
   refresh(session: string): Promise<void> | undefined {
     const entry = this.entries.get(session);
-    if (!entry?.runtime) return;
-    if (entry.pending) { entry.dirty = true; return; }
-    if (entry.timer) return;
+    const binding = entry?.binding;
+    if (!entry || !binding) return;
+    if (binding.pending) { binding.dirty = true; return binding.pending; }
     const now = this.clock.now();
-    const remaining = entry.lastCheck === undefined ? 0 : entry.lastCheck + refreshIntervalMs - now;
+    const remaining = binding.lastCheck + minRefreshIntervalMs - now;
     if (remaining > 0) {
-      entry.timer = schedule(this.clock, () => { delete entry.timer; this.refresh(session); }, remaining);
-    } else {
-      entry.lastCheck = now;
-      entry.pending = this.read(session, entry, entry.runtime).catch(() => {
-        // A missing Git installation or an unavailable runtime must not block session admission or publication.
-      }).finally(() => {
-        delete entry.pending;
-        if (entry.dirty) { delete entry.dirty; this.refresh(session); }
-      });
-      return entry.pending;
+      this.schedule(session, binding, remaining);
+      return;
     }
+    if (binding.timer) this.clock.clearTimeout(binding.timer);
+    delete binding.timer;
+    binding.lastCheck = now;
+    binding.pending = this.read(session, entry, binding).catch(() => {
+      // A missing Git installation or an unavailable runtime must not block session admission or publication.
+    }).finally(() => {
+      delete binding.pending;
+      if (entry.binding !== binding) return;
+      if (binding.dirty) {
+        delete binding.dirty;
+        this.refresh(session);
+      } else {
+        this.schedule(session, binding, pollIntervalMs);
+      }
+    });
+    return binding.pending;
   }
 
-  private async read(session: string, entry: SessionGitEntry, runtime: AgentRuntime): Promise<void> {
+  private schedule(session: string, binding: GitBinding, delay: number): void {
+    if (binding.timer) this.clock.clearTimeout(binding.timer);
+    binding.timer = schedule(this.clock, () => { delete binding.timer; this.refresh(session); }, delay);
+  }
+
+  private async read(session: string, entry: SessionGitEntry, binding: GitBinding): Promise<void> {
+    const { runtime } = binding;
     const target = { runtime, folder: runtime.cwd };
     const inspect = async () => {
       const folder = await openFolder(target);
-      return folder ? readPublishedGit(folder) : { git: { repository: false }, watchFolders: [target.folder] };
+      return folder ? readPublishedGit(folder) : { repository: false };
     };
-    const { git, watchFolders } = await (runtime.passive ? runtime.passive(inspect) : inspect());
-    if (entry.runtime !== runtime) return;
-    const watch = this.watch(session, entry, runtime, watchFolders);
+    const git = await (runtime.passive ? runtime.passive(inspect) : inspect());
+    if (entry.binding !== binding) return;
     const previous = entry.snapshot;
     if (previous?.folder !== target.folder || JSON.stringify(previous.git) !== JSON.stringify(git)) {
       entry.snapshot = { folder: target.folder, git };
       for (const listener of this.listeners) listener(session, git, previous?.git);
     }
-    await watch;
-  }
-
-  private watch(session: string, entry: SessionGitEntry, runtime: AgentRuntime, folders: string[]): Promise<unknown> | undefined {
-    const previous = entry.watch;
-    if (previous && folders.length === previous.folders.length && folders.every((folder, i) => folder === previous.folders[i])) return;
-    previous?.watcher.close();
-    const watcher = new WorkspaceWatcher(async folder => ({ runtime, folder }), () => this.refresh(session));
-    entry.watch = { folders, watcher };
-    return Promise.allSettled(folders.map(folder => watcher.start(folder, entry)));
   }
 }

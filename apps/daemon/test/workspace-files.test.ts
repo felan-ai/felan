@@ -195,7 +195,7 @@ it('polls for changes only while subscriptions own a watch', async () => {
   await expect(first.call('watch.start', {}, 'view')).rejects.toMatchObject({ code: 'unavailable' });
 });
 
-it('uses the runtime watcher and still refreshes when a native watcher stops reporting', async () => {
+it.each(['watch stop', 'view close', 'session close', 'service close'] as const)('releases the native watcher on %s', async close => {
   const { runtime, service, exec, root } = virtualFixture();
   let change: (() => void) | undefined;
   const stop = vi.fn();
@@ -208,7 +208,10 @@ it('uses the runtime watcher and still refreshes when a native watcher stops rep
   change?.();
   service.refresh('session');
   expect(listener).toHaveBeenCalledTimes(2);
-  subscription.close();
+  if (close === 'watch stop') await subscription.call('watch.stop', {}, 'view');
+  else if (close === 'view close') subscription.close();
+  else if (close === 'session close') await service.sessionClosed('session');
+  else service.close();
   change?.();
   expect(listener).toHaveBeenCalledTimes(2);
   expect(stop).toHaveBeenCalledTimes(1);

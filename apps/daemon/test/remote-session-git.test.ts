@@ -105,51 +105,63 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
     await mkdir(nested);
     await writeFile(join(nested, 'untracked.txt'), 'untracked\n');
 
-    expect((await readPublishedGit({ root: nested, runtime: host(nested) })).git)
+    expect(await readPublishedGit({ root: nested, runtime: host(nested) }))
       .toEqual({ repository: true, branch: 'topic', worktree: true, ahead: 1, behind: 1 });
-    expect((await readPublishedGit({ root, runtime: host(root) })).git).toEqual({ repository: true, branch: 'main', worktree: false });
-    expect((await readPublishedGit({ root: parent, runtime: host(parent) })).git).toEqual({ repository: false });
+    expect(await readPublishedGit({ root, runtime: host(root) })).toEqual({ repository: true, branch: 'main', worktree: false });
+    expect(await readPublishedGit({ root: parent, runtime: host(parent) })).toEqual({ repository: false });
 
     await git(worktree, 'switch', '--quiet', '-c', 'topic-token=fixture-value');
-    expect((await readPublishedGit({ root: nested, runtime: host(nested) })).git).not.toHaveProperty('branch');
+    expect(await readPublishedGit({ root: nested, runtime: host(nested) })).not.toHaveProperty('branch');
   });
 
-  it('coalesces watch notifications and explicit refreshes into one read after five seconds', async () => {
-    const { root } = await repository();
+  it('polls Git metadata without a watch and coalesces tool refreshes', async () => {
+    const { parent, root } = await repository();
     const clock = new Clock();
     const metadata = new SessionGit(clock);
     const runtime = host(root);
-    const watchers = new Map<string, () => void>();
-    vi.spyOn(runtime, 'watch').mockImplementation(async (path, notify) => {
-      watchers.set(path, notify);
-      return () => { watchers.delete(path); };
-    });
+    const watch = vi.spyOn(runtime, 'watch');
     const commands = vi.spyOn(runtime, 'exec');
     const branchReads = () => commands.mock.calls.filter(([, args]) => args.includes('symbolic-ref')).length;
     const changed = vi.fn();
-    metadata.observe(session => changed(session));
+    metadata.observe((session, git) => changed(session, git));
     try {
       await metadata.bind('session', runtime);
-      await vi.waitFor(() => expect(watchers.size).toBe(2));
-      expect(branchReads()).toBe(1);
-      await git(root, 'symbolic-ref', 'HEAD', 'refs/heads/topic');
-      watchers.get(root)!();
-      clock.advance(4_999);
-      void metadata.refresh('session');
-      watchers.get(root)!();
       expect(branchReads()).toBe(1);
       expect(metadata.get('session', root)?.branch).toBe('main');
 
-      clock.advance(1);
-      await vi.waitFor(() => expect(metadata.get('session', root)?.branch).toBe('topic'));
+      await git(root, 'symbolic-ref', 'HEAD', 'refs/heads/topic');
+      clock.advance(5_000);
+      await metadata.bind('session', runtime);
       expect(branchReads()).toBe(2);
-      expect(changed.mock.calls).toEqual([['session'], ['session']]);
+      expect(metadata.get('session', root)?.branch).toBe('topic');
 
-      watchers.get(root)!();
+      await git(root, 'symbolic-ref', 'HEAD', 'refs/heads/tool');
+      void metadata.refresh('session');
+      clock.advance(999);
+      void metadata.refresh('session');
+      expect(branchReads()).toBe(2);
+      expect(metadata.get('session', root)?.branch).toBe('topic');
+      clock.advance(1);
+      await metadata.bind('session', runtime);
+      expect(branchReads()).toBe(3);
+      expect(metadata.get('session', root)?.branch).toBe('tool');
+      expect(watch).not.toHaveBeenCalled();
+
+      const moved = host(parent);
+      await metadata.bind('session', moved);
+      expect(metadata.get('session', root)).toBeUndefined();
+      expect(metadata.get('session', parent)).toEqual({ repository: false });
+      expect(changed.mock.calls).toEqual([
+        ['session', { repository: true, worktree: false, branch: 'main' }],
+        ['session', { repository: true, worktree: false, branch: 'topic' }],
+        ['session', { repository: true, worktree: false, branch: 'tool' }],
+        ['session', { repository: false }],
+      ]);
+      const movedExec = vi.spyOn(moved, 'exec');
       metadata.unbind('session');
       clock.advance(5_000);
-      expect(watchers.size).toBe(0);
-      expect(branchReads()).toBe(2);
+      expect(movedExec).not.toHaveBeenCalled();
+      expect(branchReads()).toBe(3);
     } finally { metadata.close(); }
   });
 });

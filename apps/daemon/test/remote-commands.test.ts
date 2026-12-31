@@ -460,7 +460,7 @@ it('creates, lists and removes remote worktrees without publishing paths outside
   const remove = { op: 'host.worktrees.remove', params: { ...params, worktree: path } } as const;
   await expect(f.execute(create)).resolves.toMatchObject({ outcome: 'accepted', result: { path, branch, created: true } });
   await expect(f.execute(create)).resolves.toMatchObject({ outcome: 'accepted', result: { path, branch, created: false } });
-  expect((await git('status', '--porcelain', '--untracked-files=normal')).stdout.trim()).toBe('?? outside-link');
+  expect((await git('status', '--porcelain', '--untracked-files=normal')).stdout.trim()).toMatch(/^\?\? outside-link\/?$/);
   await expect(f.execute({ op: 'host.worktrees.list', params })).resolves.toMatchObject({ outcome: 'accepted',
     result: { root: '.', entries: [{ path: '.', main: true }, { path, branch, main: false }] } });
   await writeFile(join(f.cwd, path, 'untracked.txt'), 'Keep unless forced');

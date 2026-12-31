@@ -98,9 +98,9 @@ export function publishedGitBranch(branch?: string): string | undefined {
   }
 }
 
-export async function readPublishedGit(folder: WorkspaceFolder): Promise<{ git: PublishedGit; watchFolders: string[] }> {
+export async function readPublishedGit(folder: WorkspaceFolder): Promise<PublishedGit> {
   const repository = await findRepository(folder);
-  if (!repository) return { git: { repository: false }, watchFolders: [folder.root] };
+  if (!repository) return { repository: false };
   const [branchRef, gitDir, commonDir] = await Promise.all([
     optionalGitLine(repository, ['symbolic-ref', '--quiet', 'HEAD']),
     gitLine(repository, ['rev-parse', '--absolute-git-dir']),
@@ -119,7 +119,7 @@ export async function readPublishedGit(folder: WorkspaceFolder): Promise<{ git: 
       if (Number.isSafeInteger(ahead) && Number.isSafeInteger(behind)) { git.ahead = ahead; git.behind = behind; }
     }
   }
-  return { git, watchFolders: [...new Set([repository.root, gitDir, commonDir])] };
+  return git;
 }
 
 function parseCommitFiles(output: string): CommitFile[] {

@@ -94,7 +94,7 @@ function largeTasks() {
   return Array.from({ length: 200 }, (_, index) => ({ id: `T-${String(index).padStart(6, '0')}`, title: 'Task', status: 'pending' as const, blockedBy: [], notes: '記'.repeat(8000) }));
 }
 
-async function fixture(options: { configured?: boolean; credential?: string; token?: Token; platform?: Platform; connector?: Partial<RemoteConnectorOptions>; wired?: boolean;
+async function fixture(options: { configured?: boolean; credential?: string; token?: Token; platform?: Platform; connector?: Partial<RemoteConnectorOptions> | ((cwd: string) => Partial<RemoteConnectorOptions>); wired?: boolean;
   session?: Pick<NonNullable<Parameters<typeof serverFixture>[0]>, 'skill' | 'extension'> } = {}) {
   const f = await serverFixture(options.session); const clock = new Clock();
   await f.registry.sessionGit.bind(f.root.sessionId, f.root.agentRuntime);
@@ -107,7 +107,8 @@ async function fixture(options: { configured?: boolean; credential?: string; tok
   const token = options.token ?? new Token(); const platform = options.platform ?? new Platform();
   const connectorOptions: RemoteConnectorOptions = { database: f.store.database, registry: f.registry, server, secretStorage: secrets, owner: f.owner,
     clock, heartbeatMs: 100, requestTimeoutMs: 1000, shutdownTimeoutMs: 10,
-    apiUrl, tokenSource: () => token, connect: async source => { await source.token(); return platform; }, ...options.connector };
+    apiUrl, tokenSource: () => token, connect: async source => { await source.token(); return platform; },
+    ...(typeof options.connector === 'function' ? options.connector(f.cwd) : options.connector) };
   connector = new RemoteConnector(connectorOptions); if (options.wired !== false) server.setRemote(connector);
   cleanups.push(async () => { await connector.stop(); server.close(); await f.dispose(); });
   connector.start(); await clock.tick();
@@ -116,7 +117,13 @@ async function fixture(options: { configured?: boolean; credential?: string; tok
     f.root.runtime.session.setSessionName(title);
     return f.registry.projection(id).publish({ type: 'metadata.updated', title, state: 'open', residency: 'warm' }, { title });
   };
-  return { ...f, id, clock, server, token, platform, secrets, change,
+  const createStartedSession = async (parent?: string) => {
+    const binding = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel,
+      ...(parent ? { parentSessionId: parent, rootSessionId: id } : {}) });
+    await f.registry.sessionGit.bind(binding.sessionId, binding.agentRuntime);
+    return startedSession(binding);
+  };
+  return { ...f, id, clock, server, token, platform, secrets, change, createStartedSession,
     async login(credential = pat) {
       const status = await connector.configure({ action: 'login', apiUrl, credential });
       await clock.tick(); return status;
@@ -235,23 +242,31 @@ describe('RemoteConnector publication', () => {
     expect(refresh).toHaveBeenCalledExactlyOnceWith(f.id);
   });
 
-  it('does not count Git watch setup as active session work', async () => {
+  it('opens a session without any directory watch or active Git work when nobody views it', async () => {
     const f = await fixture();
     const folder = join(f.directory, 'another-folder');
     await mkdir(folder);
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
-    vi.spyOn(HostAgentRuntime.prototype, 'watch').mockImplementation(async () => {
-      entered.resolve();
-      await release.promise;
-      return () => {};
+    const run = HostAgentRuntime.prototype.exec;
+    const watch = vi.spyOn(HostAgentRuntime.prototype, 'watch');
+    vi.spyOn(HostAgentRuntime.prototype, 'exec').mockImplementation(async function (this: HostAgentRuntime, command, args, options) {
+      if (command === 'git' && options?.cwd === folder) {
+        entered.resolve();
+        await release.promise;
+      }
+      return run.call(this, command, args, options);
     });
-    const opened = f.registry.create({ cwd: folder, target: { kind: 'new' }, model: offlineModel });
+    const session = await f.registry.create({ cwd: folder, target: { kind: 'new' }, model: offlineModel });
     try {
       await entered.promise;
-      const session = f.registry.list().find(row => row.cwd === folder)!;
-      expect(f.registry.processes.blocksEviction(session.id)).toBe(false);
-    } finally { release.resolve(); await opened; }
+      expect(f.registry.processes.blocksEviction(session.sessionId)).toBe(false);
+    } finally {
+      release.resolve();
+      await f.registry.sessionGit.bind(session.sessionId, session.agentRuntime);
+    }
+    expect(f.registry.sessionGit.get(session.sessionId, folder)).toEqual({ repository: false });
+    expect(watch).not.toHaveBeenCalled();
     expect(await f.registry.activeWork()).toBe(0);
   });
 
@@ -299,8 +314,7 @@ describe('RemoteConnector publication', () => {
   });
 
   it('publishes at most one backlog batch before another session in each round-robin pass', async () => {
-    const f = await fixture(); const other = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
-    await f.registry.sessionGit.bind(other.sessionId, other.agentRuntime);
+    const f = await fixture(); const other = await f.createStartedSession();
     const [backlog, live] = [f.id, other.sessionId].sort() as [string, string];
     f.connector.setShared(backlog, true); f.connector.setShared(live, true); await f.clock.tick(0); f.platform.publish.mockClear();
     f.connector.outbox.append(backlog, Array.from({ length: 1100 }, (_, index) => ({ rev: index + 1, occurredAt: now,
@@ -391,7 +405,7 @@ describe('RemoteConnector publication', () => {
 
   it('children follow their root and are unshared alongside it', async () => {
     const f = await fixture();
-    const child = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, parentSessionId: f.id, rootSessionId: f.id, model: offlineModel }));
+    const child = await f.createStartedSession(f.id);
     f.connector.setShared(child.sessionId, true); await f.clock.tick();
     expect(f.connector.isShared(f.id)).toBe(true); expect(f.connector.isShared(child.sessionId)).toBe(true);
     f.connector.setShared(f.id, false); await f.clock.tick();
@@ -402,7 +416,9 @@ describe('RemoteConnector publication', () => {
   it('defers backfill for evicted sessions until they become resident', async () => {
     const f = await fixture(); await f.registry.evictIdle();
     f.connector.setShared(f.id, true); await f.clock.tick(); expect(f.connector.outbox.pendingCount()).toBe(0);
-    await f.registry.restore(f.id); await f.clock.tick();
+    const binding = await f.registry.restore(f.id);
+    await f.registry.sessionGit.bind(binding.sessionId, binding.agentRuntime);
+    await f.clock.tick();
     expect(f.platform.publications.flatMap(row => row.events).some(event => event.change.type === 'model.updated')).toBe(true);
   });
 
@@ -545,8 +561,7 @@ describe('RemoteConnector publication', () => {
 
   it('publishes subagent task snapshots on every shared root row without events', async () => {
     const f = await fixture();
-    const child = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, parentSessionId: f.id, rootSessionId: f.id, model: offlineModel }));
-    await f.registry.sessionGit.bind(child.sessionId, child.agentRuntime);
+    const child = await f.createStartedSession(f.id);
     f.connector.setShared(f.id, true); await f.clock.tick(0);
     f.platform.publish.mockClear();
     const runtime = f.registry.binding(child.sessionId)!.agentRuntime;
@@ -601,7 +616,7 @@ describe('RemoteConnector publication', () => {
 
   it('never publishes task details for a child session row', async () => {
     const f = await fixture();
-    const child = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, parentSessionId: f.id, rootSessionId: f.id, model: offlineModel }));
+    const child = await f.createStartedSession(f.id);
     f.registry.binding(child.sessionId)!.agentRuntime.tasks!.changed!([{ id: 'T-ABC123', title: 'Child task', status: 'pending', blockedBy: [], description: 'Root details' }]);
     f.connector.setShared(f.id, true); await f.clock.tick(0);
     expect(f.platform.publishTasks).toHaveBeenCalledExactlyOnceWith(f.id, [{ id: 'T-ABC123', description: 'Root details' }]);
@@ -630,7 +645,7 @@ describe('RemoteConnector publication', () => {
 
   it('publishes a child notes-only change under the root without changing the row summary', async () => {
     const f = await fixture();
-    const child = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, parentSessionId: f.id, rootSessionId: f.id, model: offlineModel }));
+    const child = await f.createStartedSession(f.id);
     const runtime = f.registry.binding(child.sessionId)!.agentRuntime;
     const task = { id: 'T-ABC123', title: 'Task', status: 'pending' as const, blockedBy: [], notes: 'Initial notes', updatedAt: new Date(now).toISOString() };
     runtime.tasks!.changed!([task]); f.connector.setShared(f.id, true); await f.clock.tick(0);
@@ -961,7 +976,7 @@ describe('RemoteConnector publication', () => {
     const emit = (f.registry as unknown as { publish(value: TextStreamEvent): void }).publish.bind(f.registry);
     const event: TextStreamEvent = { v: 1, session: f.id, stream: { id: 'old-host', message: 'm', kind: 'text', offset: 0 }, text: 'hello ' };
     emit(event); expect(f.platform.realtime.sendText).not.toHaveBeenCalled();
-    const other = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
+    const other = await f.createStartedSession();
     const publish = f.platform.publish.getMockImplementation()!; let release!: () => void;
     f.platform.publish.mockImplementationOnce(async (session, events) => {
       await new Promise<void>(resolve => { release = resolve; }); return publish(session, events);
@@ -1092,8 +1107,7 @@ describe('RemoteConnector publication', () => {
 
   it('leaves the sessions of another host and their outboxes alone and resumes them on the original host', async () => {
     const f = await fixture(); f.connector.setShared(f.id, true); await f.clock.tick();
-    const second = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
-    await f.registry.sessionGit.bind(second.sessionId, second.agentRuntime);
+    const second = await f.createStartedSession();
     f.connector.setShared(second.sessionId, true); await f.clock.tick();
     const acked = f.connector.outbox.acked(f.id);
     f.change('pending on host A'); f.connector.outbox.flush();
@@ -1118,8 +1132,7 @@ describe('RemoteConnector publication', () => {
     expect(f.connector.store.session(f.id)).toEqual({ ...records[0], stateRecorded: false });
     expect(f.connector.store.session(second.sessionId)).toEqual(records[1]);
 
-    const other = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
-    await f.registry.sessionGit.bind(other.sessionId, other.agentRuntime);
+    const other = await f.createStartedSession();
     f.connector.setShared(other.sessionId, true); await f.clock.tick();
     expect(f.platform.publish).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ session: other.sessionId, shared: true }), expect.any(Array));
     expect(f.connector.store.session(other.sessionId)?.indexedHostId).toBe(hostB);
@@ -1204,7 +1217,7 @@ describe('RemoteConnector publication', () => {
   it.each(['offline', 'login later', 'restart before recording'])(
     'records only the questions changed by startup recovery, with %s', async mode => {
       const f = await fixture();
-      const unshared = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel })).sessionId;
+      const unshared = (await f.createStartedSession()).sessionId;
       f.connector.setShared(f.id, true); f.connector.setShared(unshared, true); await f.clock.tick();
       f.connector.setShared(unshared, false); await f.clock.tick();
       await f.registry.shutdown();
@@ -1329,21 +1342,28 @@ describe('RemoteConnector connection and commands', () => {
     const token = new Token(); token.userId = undefined;
     const credential = 'bzy_team_fixture_secret';
     const tokenSource = vi.fn(() => token);
-    const remote = { share: 'all' as const, projects: [{ id: 'workspace', name: 'Team workspace', path: process.cwd() }] };
-    const f = await fixture({ credential, token, connector: { tokenSource, remote } });
+    const platform = new Platform();
+    const sessions = [requestId(), requestId()];
+    const commands = new Map(sessions.map(session => [requestId(), { session, complete: Promise.withResolvers<RemoteCommandOutcome>() }]));
+    const complete = platform.complete.getMockImplementation()!;
+    platform.complete.mockImplementation(async (id, outcome) => {
+      await complete(id, outcome);
+      commands.get(id)?.complete.resolve(outcome);
+    });
+    const f = await fixture({ credential, token, platform, connector: cwd => ({ tokenSource,
+      remote: { share: 'all', projects: [{ id: 'workspace', name: 'Team workspace', path: cwd }] },
+    }) });
     expect(f.connector.status().state).toBe('connected');
     expect(f.secrets.read).toHaveBeenCalledWith('remote', 'pat');
     expect(tokenSource).toHaveBeenCalledWith(expect.objectContaining({ pat: credential }));
-    const sessions = [requestId(), requestId()];
-    f.platform.rows = sessions.map((sessionId, index) => ({ id: requestId(), ...(index ? { requester: hostB } : {}),
-      command: { op: 'sessions.create', params: { project: 'workspace', sessionId } }, automation: { source: 'nightly' }, expiresAt: now + 1000, state: 'claimed' }));
+    f.platform.rows = [...commands].map(([id, { session }], index) => ({ id, ...(index ? { requester: hostB } : {}),
+      command: { op: 'sessions.create', params: { project: 'workspace', sessionId: session } }, automation: { source: 'nightly' }, expiresAt: now + 1000, state: 'claimed' }));
     f.platform.notify(); await f.clock.tick();
-    await vi.waitFor(() => expect(f.platform.complete).toHaveBeenCalledTimes(2));
-    for (const sessionId of sessions) {
-      expect(f.store.session(sessionId).id).toBe(sessionId);
-      expect(f.connector.isShared(sessionId)).toBe(true);
+    for (const [id, { session, complete }] of commands) {
+      await expect(complete.promise).resolves.toMatchObject({ re: id, outcome: 'accepted', result: { sessionId: session } });
+      expect(f.store.session(session).id).toBe(session);
+      expect(f.connector.isShared(session)).toBe(true);
     }
-    for (const [, outcome] of f.platform.complete.mock.calls) expect(outcome).toMatchObject({ outcome: 'accepted' });
     expect(JSON.stringify(f.connector.status())).not.toContain(credential);
   });
 
@@ -1731,7 +1751,7 @@ it('returns a safe actionable status when reopening an unreadable outbox', async
 
 it.each(['invalid', 'sequence_gap'] as const)('isolates a poison %s publication until daemon restart, without starving another session', async kind => {
   const f = await fixture();
-  const other = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
+  const other = await f.createStartedSession();
   const publish = f.platform.publish.getMockImplementation()!;
   f.platform.publish.mockImplementation(async (session, events) => {
     if (session.session === f.id) throw new PlatformError(kind, pat);
@@ -1826,7 +1846,7 @@ describe('re-review regressions', () => {
   it('quarantines a non-PT check violation without reconnecting or starving sessions and commands (P1)', async () => {
     const connect = vi.fn(async (source: ConnectorTokenSource) => { await source.token(); return platform; });
     const platform = new Platform(); const f = await fixture({ platform, connector: { connect } });
-    const other = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
+    const other = await f.createStartedSession();
     const publish = platform.publish.getMockImplementation()!;
     platform.publish.mockImplementation(async (session, events) => {
       if (session.session === f.id) throw parsePlatformError({ code: '23514', message: pat }, 400);
@@ -1891,7 +1911,7 @@ describe('re-review regressions', () => {
     const platform = new Platform();
     const connect = vi.fn(async (source: ConnectorTokenSource) => { await source.token(); return platform; });
     const f = await fixture({ platform, connector: { connect } });
-    const other = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
+    const other = await f.createStartedSession();
     f.connector.setShared(f.id, true); f.connector.setShared(other.sessionId, true); await f.clock.tick();
     const insert = f.store.database.insertOutbox.bind(f.store.database);
     vi.spyOn(f.store.database, 'insertOutbox').mockImplementation((session, seq, bytes, data) => {
@@ -1998,7 +2018,7 @@ it('unshares a locally deleted session after an unacknowledged first upload befo
 });
 
 it('isolates a corrupt durable session while publishing another session after restart', async () => {
-  const f = await fixture(); const other = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
+  const f = await fixture(); const other = await f.createStartedSession();
   f.connector.setShared(f.id, true); f.connector.setShared(other.sessionId, true); await f.clock.tick();
   f.change('corrupt pending');
   f.registry.projection(other.sessionId).publish({ type: 'metadata.updated', title: 'intact backlog', state: 'open', residency: 'warm' });
