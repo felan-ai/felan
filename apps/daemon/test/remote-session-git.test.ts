@@ -1,0 +1,155 @@
+import { execFile } from 'node:child_process';
+import { mkdir, mkdtemp, realpath, rm, utimes, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { HostAgentRuntime } from '@felan-ai/agent-core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { RemoteClock, TimerHandle } from '../src/remote/backoff.js';
+import { SessionGit } from '../src/remote/session-git.js';
+import { readPublishedGit } from '../src/workspace/git.js';
+import { fixtures, offlineModel, realFixture } from './fixtures/registry.js';
+
+const tempPaths: string[] = [];
+const exec = promisify(execFile);
+const git = (cwd: string, ...args: string[]) => exec('git', args, { cwd, timeout: 10_000 });
+const host = (cwd: string) => new HostAgentRuntime(cwd, { agentStorageRoot: cwd, sessionStorageRoot: cwd, pathAccess: 'host' });
+afterEach(async () => {
+  for (const dispose of fixtures.splice(0)) await dispose();
+  await Promise.all(tempPaths.splice(0).map(path => rm(path, { recursive: true, force: true })));
+});
+
+async function repository() {
+  const temp = await mkdtemp(join(tmpdir(), 'felan-session-git-'));
+  tempPaths.push(temp);
+  const parent = await realpath(temp);
+  const root = join(parent, 'repo');
+  await mkdir(root);
+  await git(root, 'init', '--quiet', '--initial-branch=main');
+  await git(root, 'config', 'user.name', 'Session Git Test');
+  await git(root, 'config', 'user.email', 'session-git@example.test');
+  await git(root, 'config', 'commit.gpgsign', 'false');
+  return { parent, root };
+}
+
+class Clock implements RemoteClock {
+  private time = 0;
+  private readonly jobs = new Map<TimerHandle, { at: number; run: () => void }>();
+  now = () => this.time;
+  setTimeout(run: () => void, delay: number): TimerHandle {
+    const id = {};
+    this.jobs.set(id, { at: this.time + delay, run });
+    return id;
+  }
+  clearTimeout(id: TimerHandle): void { this.jobs.delete(id); }
+  advance(ms: number): void {
+    this.time += ms;
+    for (const [id, job] of this.jobs) if (job.at <= this.time) { this.jobs.delete(id); job.run(); }
+  }
+}
+
+describe('session Git metadata', { timeout: 20_000 }, () => {
+  it('opens session Git metadata without an index refresh or configured helpers', async () => {
+    const { root } = await repository();
+    await writeFile(join(root, '.gitattributes'), 'tracked.txt filter=fixture\n');
+    await writeFile(join(root, 'tracked.txt'), 'base\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '--quiet', '-m', 'base');
+    await writeFile(join(root, 'tracked.txt'), 'edit\n');
+    await utimes(join(root, 'tracked.txt'), 946_684_800, 946_684_800);
+    await git(root, 'config', 'core.fsmonitor', 'git --version');
+    await git(root, 'config', 'filter.fixture.clean', 'git hash-object --stdin');
+
+    const { registry } = await realFixture();
+    const traces: string[] = [];
+    const run = HostAgentRuntime.prototype.exec;
+    const commands = vi.spyOn(HostAgentRuntime.prototype, 'exec').mockImplementation(async function (this: HostAgentRuntime, command, args, options) {
+      if (command !== 'git' || options?.cwd !== root) return run.call(this, command, args, options);
+      expect(options.env).toEqual({ GIT_NO_LAZY_FETCH: '1', GIT_OPTIONAL_LOCKS: '0', GIT_ALLOW_PROTOCOL: '' });
+      const result = await run.call(this, command, args, { ...options, env: { ...options.env, GIT_TRACE: '1' } });
+      traces.push(result.stderr);
+      return result;
+    });
+    try {
+      const session = await registry.create({ cwd: root, target: { kind: 'new' }, model: offlineModel });
+      await registry.sessionGit.bind(session.sessionId, session.agentRuntime);
+      expect(registry.sessionGit.get(session.sessionId, root)).toEqual({ repository: true, worktree: false, branch: 'main' });
+      expect(traces.length).toBeGreaterThan(0);
+      expect(traces.join('\n')).not.toMatch(/run_command:.*(?:git --version|git hash-object)/);
+      for (const [command, args, options] of commands.mock.calls) {
+        if (command === 'git' && options?.cwd === root) {
+          expect(args).toContain('core.fsmonitor=false');
+          expect(args.find(arg => /^(?:rev-parse|rev-list|symbolic-ref)$/.test(arg))).toBeDefined();
+        }
+      }
+    } finally { commands.mockRestore(); }
+  });
+
+  it('reports the branch, linked worktree and divergence from a nested folder without counting changes', async () => {
+    const { parent, root } = await repository();
+    await writeFile(join(root, 'tracked.txt'), 'base\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '--quiet', '-m', 'base');
+    await git(root, 'branch', 'topic');
+    await git(root, 'commit', '--quiet', '--allow-empty', '-m', 'upstream change');
+    await git(root, 'remote', 'add', 'origin', 'https://fixture-user:fixture-password@example.test/project.git');
+    await git(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const worktree = join(parent, 'linked');
+    await git(root, 'worktree', 'add', '--quiet', worktree, 'topic');
+    await git(worktree, 'branch', '--set-upstream-to=origin/main');
+    await git(worktree, 'commit', '--quiet', '--allow-empty', '-m', 'local change');
+    await writeFile(join(worktree, 'tracked.txt'), 'staged\n');
+    await git(worktree, 'add', 'tracked.txt');
+    await writeFile(join(worktree, 'tracked.txt'), 'unstaged\n');
+    const nested = join(worktree, 'nested');
+    await mkdir(nested);
+    await writeFile(join(nested, 'untracked.txt'), 'untracked\n');
+
+    expect((await readPublishedGit({ root: nested, runtime: host(nested) })).git)
+      .toEqual({ repository: true, branch: 'topic', worktree: true, ahead: 1, behind: 1 });
+    expect((await readPublishedGit({ root, runtime: host(root) })).git).toEqual({ repository: true, branch: 'main', worktree: false });
+    expect((await readPublishedGit({ root: parent, runtime: host(parent) })).git).toEqual({ repository: false });
+
+    await git(worktree, 'switch', '--quiet', '-c', 'topic-token=fixture-value');
+    expect((await readPublishedGit({ root: nested, runtime: host(nested) })).git).not.toHaveProperty('branch');
+  });
+
+  it('coalesces watch notifications and explicit refreshes into one read after five seconds', async () => {
+    const { root } = await repository();
+    const clock = new Clock();
+    const metadata = new SessionGit(clock);
+    const runtime = host(root);
+    const watchers = new Map<string, () => void>();
+    vi.spyOn(runtime, 'watch').mockImplementation(async (path, notify) => {
+      watchers.set(path, notify);
+      return () => { watchers.delete(path); };
+    });
+    const commands = vi.spyOn(runtime, 'exec');
+    const branchReads = () => commands.mock.calls.filter(([, args]) => args.includes('symbolic-ref')).length;
+    const changed = vi.fn();
+    metadata.observe(session => changed(session));
+    try {
+      await metadata.bind('session', runtime);
+      await vi.waitFor(() => expect(watchers.size).toBe(2));
+      expect(branchReads()).toBe(1);
+      await git(root, 'symbolic-ref', 'HEAD', 'refs/heads/topic');
+      watchers.get(root)!();
+      clock.advance(4_999);
+      void metadata.refresh('session');
+      watchers.get(root)!();
+      expect(branchReads()).toBe(1);
+      expect(metadata.get('session', root)?.branch).toBe('main');
+
+      clock.advance(1);
+      await vi.waitFor(() => expect(metadata.get('session', root)?.branch).toBe('topic'));
+      expect(branchReads()).toBe(2);
+      expect(changed.mock.calls).toEqual([['session'], ['session']]);
+
+      watchers.get(root)!();
+      metadata.unbind('session');
+      clock.advance(5_000);
+      expect(watchers.size).toBe(0);
+      expect(branchReads()).toBe(2);
+    } finally { metadata.close(); }
+  });
+});

@@ -1,6 +1,6 @@
 {
   "name": "@felan-ai/ext-browser",
-  "version": "0.18.2",
+  "version": "0.18.3",
   "description": "Portable agent-browser tool integration for Felan",
   "license": "MIT",
   "type": "module",

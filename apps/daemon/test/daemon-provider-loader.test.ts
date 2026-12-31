@@ -4,7 +4,7 @@ import { defineServiceContract, HOST_MAINTENANCE_SERVICE, type AgentRuntime, typ
 import { parseSchema } from '@felan-ai/session-protocol';
 import { HostConfigSchema, type HostConfig } from '../src/daemon/host-config.js';
 import { createConfiguredProviders, ProviderStartupError } from '../src/daemon/provider-loader.js';
-import { defineServiceProvider, type ProviderCreateContext, type ProviderSessionContext, type ProviderSessionScope, type ServiceProviderDefinition, type ServiceProviderInstance } from '../src/daemon/provider.js';
+import { defineServiceProvider, WORKSPACE_VIEWERS_SERVICE, type WorkspaceViewers, type ProviderCreateContext, type ProviderSessionContext, type ProviderSessionScope, type ServiceProviderDefinition, type ServiceProviderInstance } from '../src/daemon/provider.js';
 
 const manager = { packageName: '@felan-ai/test-manager', version: '1.0.0', resolveFrom: 'file:///trusted/manager/entry.js' };
 const contractA = defineServiceContract<{ value(): string }>('example.a', 1);
@@ -57,6 +57,35 @@ describe('configured service providers', () => {
   it('rejects a configured replacement for daemon-owned host maintenance', async () => {
     await expect(loadFake([{ id: HOST_MAINTENANCE_SERVICE.id, major: 1, use: '@test/replacement' }]))
       .rejects.toThrow('provided by the daemon');
+  });
+
+  it('offers providers a read-only workspace viewer count and notifies them of changes', async () => {
+    let viewerService!: WorkspaceViewers;
+    const received = vi.fn();
+    let unsubscribe!: () => void;
+    providers.set('@test/workspace-viewers', defineServiceProvider({ requires: [WORKSPACE_VIEWERS_SERVICE], provides: [contractA], async create(context) {
+      viewerService = context.services.get(WORKSPACE_VIEWERS_SERVICE)!;
+      expect(Object.isFrozen(viewerService)).toBe(true);
+      expect(Object.keys(viewerService).sort()).toEqual(['count', 'subscribe']);
+      unsubscribe = viewerService.subscribe(received);
+      return instance(contractA);
+    } }));
+    const loaded = await createConfiguredProviders({ config: config([{ id: contractA.id, major: 1, use: '@test/workspace-viewers' }]),
+      manager, importModule: providerFor(''), resolveSpecifier: moduleUrl });
+    try {
+      expect(viewerService.count('session-a')).toBe(0);
+      const first = loaded.workspaceViewers.retain('session-a');
+      const last = loaded.workspaceViewers.retain('session-a');
+      const other = loaded.workspaceViewers.retain('session-b');
+      expect(viewerService.count('session-a')).toBe(2);
+      expect(viewerService.count('session-b')).toBe(1);
+      first(); first(); last();
+      expect(viewerService.count('session-a')).toBe(0);
+      unsubscribe(); other();
+      expect(viewerService.count('session-b')).toBe(0);
+      expect(received.mock.calls).toEqual([['session-a', 1], ['session-a', 2], ['session-b', 1], ['session-a', 1], ['session-a', 0]]);
+      expect(loaded.busy()).toBe(false);
+    } finally { await loaded.dispose(); }
   });
 
   it('exposes only declared read-only dependencies to provider factories', async () => {

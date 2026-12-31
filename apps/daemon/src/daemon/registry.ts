@@ -34,6 +34,8 @@ import { canonicalPath } from './profile-storage.js';
 import { describeFolder } from './worktrees.js';
 import { diagnosticMessage } from './admission.js';
 import type { RootPreparation } from './commands.js';
+import { SessionGit } from '../remote/session-git.js';
+import { WorkspaceViewerCounts } from './workspace-viewers.js';
 
 /** @internal */
 export const PROJECTION_CLEANUP_LIMIT_MS = 30_000;
@@ -61,6 +63,7 @@ export interface RegistryOptions {
   services(context: { request: RegistryOpenRequest; getExecutionPolicy(): SessionExecutionPolicy }): Omit<DaemonSessionServices, 'currentRun'>;
   now?: () => number;
   idleMs?: number;
+  workspaceViewers?: WorkspaceViewerCounts;
   processAdapter?: ProcessAdapter;
   acquireRun?: SessionRuntime['acquireRun'];
   onShutdown?(): void;
@@ -76,7 +79,7 @@ const nonRunMutations = new Set(['set_model', 'set_thinking', 'session.rename', 
 type MoveAuthor = 'user' | 'agent';
 type PrepareMoveRoot = (cwd: string) => Promise<RootPreparation>;
 type MoveState = 'pending' | 'moved';
-type MoveTarget = { cwd: string; by: MoveAuthor; extensionPaths: readonly string[] };
+type MoveTarget = { cwd: string; by: MoveAuthor; extensionPaths: readonly string[]; validate?: () => void };
 type Relocation = { fromCwd: string; pendingCwd?: string; held: boolean };
 type RunTrigger = Parameters<AgentSession['sendCustomMessage']>[0];
 const restartTrigger: RunTrigger = { customType: RUN_CONTINUED_MESSAGE_TYPE, content: RUN_CONTINUED_TEXT, display: false };
@@ -112,6 +115,7 @@ interface StepHold { held: boolean; readonly ended: AbortController; changed(): 
 export class SessionRegistry {
   readonly processes: RegistryProcesses;
   readonly recovery: ReturnType<DaemonControlStore['recover']>['value'] | undefined;
+  readonly sessionGit = new SessionGit();
   private readonly entries = new Map<string, Entry>();
   private readonly executionManagers = new Map<string, RegistryExecutions>();
   private readonly runtimeOpening = new AsyncLocalStorage<{ workerSession?: string; scope?: { session: string; root: string } }>();
@@ -131,6 +135,7 @@ export class SessionRegistry {
   private readonly interactionListeners = new Set<(interaction: Interaction) => void>();
   private readonly retainedServices = new Map<string, Set<RegistryService>>();
   private readonly shutdownInterruptions = new Map<string, string>();
+  private readonly workspaceViewers: WorkspaceViewerCounts;
   private readonly closing = new Set<string>();
   private readonly closes = new Map<string, Promise<void>>();
   private readonly now: () => number;
@@ -155,6 +160,7 @@ export class SessionRegistry {
     if (options.store.owner !== options.owner) throw new Error('Registry and store require the same held ownership.');
     this.now = options.now ?? Date.now;
     this.startedAt = this.now();
+    this.workspaceViewers = options.workspaceViewers ?? new WorkspaceViewerCounts();
     this.legacy = new LegacySessionIndex(options.owner);
     if (options.store.needsRecovery) {
       const held = options.store.heldRuns();
@@ -165,6 +171,9 @@ export class SessionRegistry {
     }
     this.processes = new RegistryProcesses({ ...(options.processAdapter ? { processAdapter: options.processAdapter } : {}), store: options.store, now: this.now, assertCurrent: () => options.owner.assertCurrent(),
       changed: (id, process, rev) => this.publish({ v: 1, session: id, rev, change: { type: 'process.updated', process } }) });
+    this.sessionGit.observe((id, git, previous) => {
+      if (git.repository || previous?.repository) this.publishGit(id);
+    });
     this.hostWorkers = new HostWorkers({ owner: options.owner, processes: this.processes, lifecycle: () => this.options.lifecycle,
       assertNewWork: () => this.assertHostWork(), fail: error => this.fence(error),
       claim: (id, path) => {
@@ -1008,7 +1017,7 @@ export class SessionRegistry {
       this.assertAdmission();
       const removals = paths.map(path => prepareTranscriptDeletion(this.options.owner, path));
       const commit = this.options.store.markSessionDeleted(requestId);
-      for (const session of tree) this.previews.delete(session.id);
+      for (const session of tree) { this.previews.delete(session.id); this.sessionGit.remove(session.id); }
       this.publishCommitted(commit.revisions);
       for (const session of tree) for (const lifecycle of this.observers.values()) { try { lifecycle?.(session.id); } catch {} }
       for (const remove of removals) remove();
@@ -1051,11 +1060,11 @@ export class SessionRegistry {
   }
 
   async moveAdmitted(requestId: string, id: string, cwd: string, by: MoveAuthor = 'user',
-    prepareRoot?: PrepareMoveRoot): Promise<{ state: MoveState }> {
+    prepareRoot?: PrepareMoveRoot, validate?: () => void): Promise<{ state: MoveState }> {
     this.assertAdmission();
     const request = this.options.store.request(requestId);
     if (request?.op !== 'session.move' || request.session !== id || request.phase !== 'intent') throw registryError('request_conflict', 'Move request differs.');
-    return { state: await this.beginMove(id, cwd, by, prepareRoot, () => this.commitDispatch(requestId, id)) };
+    return { state: await this.beginMove(id, cwd, by, prepareRoot, () => this.commitDispatch(requestId, id), validate) };
   }
 
   requestMove(id: string, cwd: string, by: MoveAuthor, prepareRoot?: PrepareMoveRoot): Promise<MoveState> {
@@ -1074,12 +1083,13 @@ export class SessionRegistry {
     this.publishMoveCwd(id, this.options.store.sessionMetadata(id).cwd);
   }
 
-  private async beginMove(id: string, cwd: string, by: MoveAuthor, prepareRoot?: PrepareMoveRoot, dispatch?: () => void): Promise<MoveState> {
+  private async beginMove(id: string, cwd: string, by: MoveAuthor, prepareRoot?: PrepareMoveRoot, dispatch?: () => void, validate?: () => void): Promise<MoveState> {
     this.assertAdmission();
     if (this.options.store.sessionMetadata(id).parent) throw registryError('unavailable', 'Only root sessions can move.');
     const target = await canonicalWorkingDirectory(cwd);
     const check = () => {
       this.assertAdmission();
+      validate?.();
       const stored = this.options.store.sessionMetadata(id);
       const relocation = this.relocations.get(id);
       if (relocation && (target === relocation.fromCwd || target === stored.cwd)) return { stored, same: true };
@@ -1098,7 +1108,7 @@ export class SessionRegistry {
     if (!same && !this.entries.has(id)) { await this.restore(id); ({ stored, same } = check()); }
     if (same) return sameFolder();
     const entry = this.require(id);
-    const move = { cwd: target, by, extensionPaths: [...(prepared?.extensionPaths ?? [])] };
+    const move: MoveTarget = { cwd: target, by, extensionPaths: [...(prepared?.extensionPaths ?? [])], ...(validate ? { validate } : {}) };
     if (this.runInFlight(stored, entry)) {
       dispatch?.();
       entry.move = move;
@@ -1115,7 +1125,17 @@ export class SessionRegistry {
     return !['idle', 'interrupted'].includes(stored.run.state) || !!entry && !entry.binding.runtime.session.isIdle;
   }
 
+  private pendingMoveIsValid(id: string, move: MoveTarget): boolean {
+    try { move.validate?.(); return true; }
+    catch (error) {
+      this.clearPendingMove(id);
+      this.diagnostic({ scope: 'registry', session: id, error });
+      return false;
+    }
+  }
+
   private parkForMove(id: string, entry: Entry, step: ParkedStep): void {
+    if (!this.pendingMoveIsValid(id, entry.move!)) { step.release('continue'); return; }
     try {
       const record = this.continueRecord(id, entry, step);
       this.options.store.putHeldRuns([record]);
@@ -1133,7 +1153,7 @@ export class SessionRegistry {
     if (!entry.move || this.entries.get(id) !== entry || this.relocations.has(id) || this.closing.has(id)
       || this.stopping || this.failure || entry.held || entry.cancelling || entry.disposing || entry.projectionFailed) return;
     const stored = this.options.store.sessionMetadata(id);
-    if (this.runInFlight(stored, entry) || entry.dispatches.size) return;
+    if (this.runInFlight(stored, entry) || entry.dispatches.size || !this.pendingMoveIsValid(id, entry.move)) return;
     void this.trackLifecycle(this.relocate(stored, entry, entry.move)).catch(error => this.diagnostic({ scope: 'registry', session: id, error }));
   }
 
@@ -1148,6 +1168,7 @@ export class SessionRegistry {
       await this.replaceRoot(stored, entry, {
         moving: true,
         beforeDispose: async () => {
+          move.validate?.();
           if (step) {
             step.release('end');
             // Pi's session loop can start again after a step ends if it has queued input. The hold record owns that input now.
@@ -1160,6 +1181,7 @@ export class SessionRegistry {
           this.assertAdmission();
           if (this.closing.has(id)) throw new RegistryOpeningCancelled('Session closed during move.');
           if (this.running(id)) throw registryError('busy', 'Wait for the current run to finish before moving.');
+          move.validate?.();
         },
         reopen: async token => {
           const result = await this.reopenMovedRoot(stored, move, relocation, token);
@@ -1224,7 +1246,7 @@ export class SessionRegistry {
     const { extensionPaths: _oldPaths, ...rest } = oldProfile ?? {};
     const profile = parseSchema(SessionProfileSchema, { ...rest, ...(move.extensionPaths.length ? { extensionPaths: move.extensionPaths } : {}) });
     this.updateReopenMetadata(id, { cwd: move.cwd, profile: Object.keys(profile).length ? profile : undefined });
-    try { return { binding: await this.reopenInFolder(id, move.cwd, token, true) }; }
+    try { return { binding: await this.reopenInFolder(id, move.cwd, token, true, move.validate) }; }
     catch (error) {
       if (this.failure) throw error;
       const restored = this.options.store.updateSession(id, { cwd: stored.cwd, profile: oldProfile }).value;
@@ -1243,6 +1265,17 @@ export class SessionRegistry {
   private publishMoveCwd(id: string, cwd: string, pendingCwd?: string): void {
     const rev = this.options.store.advanceTransientRevision(id);
     this.publish({ v: 1, session: id, rev, change: { type: 'cwd.updated', cwd, ...(pendingCwd === undefined ? {} : { pendingCwd }) } });
+    if (pendingCwd === undefined && this.relocations.has(id)) this.publishGit(id);
+  }
+
+  private publishGit(id: string): void {
+    if (!this.attachmentCount(id) || this.relocations.get(id)?.pendingCwd) return;
+    const stored = this.options.store.sessionMetadata(id);
+    const git = this.sessionGit.get(id, stored.cwd);
+    if (!git) return;
+    const rev = this.options.store.advanceTransientRevision(id);
+    const change = { type: 'git.updated', git };
+    this.publish({ v: 1, session: id, rev, change });
   }
 
   private assertRootIdle(stored: DeepReadonly<ControlSessionMetadata>, entry: Entry | undefined, action: 'reloading' | 'moving'): void {
@@ -1296,8 +1329,9 @@ export class SessionRegistry {
     return options.moving ? work : this.trackLifecycle(work);
   }
 
-  private async reopenInFolder(id: string, cwd: string, token: symbol, moving = false): Promise<SessionBinding> {
+  private async reopenInFolder(id: string, cwd: string, token: symbol, moving = false, validate?: () => void): Promise<SessionBinding> {
     if (moving && await canonicalWorkingDirectory(cwd) !== cwd) throw registryError('target_mismatch', 'The target folder changed during reopening.');
+    validate?.();
     const current = this.options.store.sessionMetadata(id);
     this.pathClaims.add(current.piPath);
     return this.open({ cwd, sessionDir: dirname(current.piPath), target: { kind: 'resume', sessionFile: current.piPath },
@@ -1430,16 +1464,26 @@ export class SessionRegistry {
     }
   }
 
+  retainWorkspace(session: string): () => void {
+    this.assertAdmission();
+    const stored = this.options.store.findSessionMetadata(session);
+    if (!stored || stored.deletedAt !== undefined) throw registryError('not_found', 'Session is not registered.');
+    if (stored.state === 'closed' || this.closing.has(session)) throw registryError('unavailable', 'The session is closing or closed.');
+    return this.workspaceViewers.retain(session);
+  }
+
   async evictIdle(): Promise<string[]> {
     this.assertAdmission(); const evicted: string[] = []; const idle = this.options.idleMs ?? 60_000;
     for (const [id, entry] of this.entries) {
-      if (this.closing.has(id) || entry.disposing || entry.attachments.size || this.hasWarmChildren(id) || this.now() - entry.lastDetached < idle || this.busy(id)) continue;
+      if (this.closing.has(id) || entry.disposing || entry.attachments.size || this.workspaceViewers.service.count(id)
+        || this.hasWarmChildren(id) || this.now() - entry.lastDetached < idle || this.busy(id)) continue;
       if (this.options.store.sessionMetadata(id).draft && await this.discardDraft(id)) { evicted.push(id); continue; }
+      if (this.workspaceViewers.service.count(id)) continue;
       await this.disposeEntry(id, false); evicted.push(id);
     }
     // A draft that was not resident at startup gets its idle window from startup, so a reconnecting client keeps it.
     for (const row of this.list()) {
-      if (!row.draft || this.entries.has(row.id) || this.opening.has(row.id) || this.closing.has(row.id) || this.now() - Math.max(row.updatedAt, this.startedAt) < idle) continue;
+      if (!row.draft || this.workspaceViewers.service.count(row.id) || this.entries.has(row.id) || this.opening.has(row.id) || this.closing.has(row.id) || this.now() - Math.max(row.updatedAt, this.startedAt) < idle) continue;
       if (await this.discardDraft(row.id)) evicted.push(row.id);
     }
     return evicted;
@@ -1455,7 +1499,7 @@ export class SessionRegistry {
     // The transcript read yields, so an attach, deletion or other lifecycle operation may have started meanwhile.
     const stored = this.options.store.findSessionMetadata(id);
     if (!stored?.draft || stored.deletedAt !== undefined || this.entries.get(id) !== entry || this.opening.has(id) || this.closing.has(id)
-      || this.reservations.has(stored.piPath) || this.copyClaims.has(stored.piPath)) return false;
+      || this.workspaceViewers.service.count(id) || this.reservations.has(stored.piPath) || this.copyClaims.has(stored.piPath)) return false;
     const engaged = this.list().some(row => row.parent === id)
       || this.options.store.interactions().some(item => item.scope.kind === 'session' && item.scope.session === id && (item.state === 'waiting' || item.state === 'deferred'))
       || this.processes.blocksEviction(stored.root);
@@ -1466,6 +1510,7 @@ export class SessionRegistry {
       const remove = prepareTranscriptDeletion(this.options.owner, stored.piPath);
       const commit = this.options.store.discardDraft(id);
       this.previews.delete(id);
+      this.sessionGit.remove(id);
       this.publishCommitted(commit.revisions);
       remove();
       return true;
@@ -1529,6 +1574,7 @@ export class SessionRegistry {
       if (row.state === 'open' && ['running', 'waiting', 'cancelling'].includes(row.run.state) && row.run.id && !this.isHeld(row.id)) this.shutdownInterruptions.set(row.id, row.run.id);
     }
     this.stopping = true;
+    this.sessionGit.close();
     // Held runs end before anything waits on them: their continue records already describe how the next daemon resumes them.
     await this.join([...this.entries.values()].filter(entry => entry.held).map(entry => shutdownStep('session-abort', () => entry.binding.runtime.session.abort(), entry.binding.sessionId)));
     if (this.failure) {
@@ -1789,6 +1835,7 @@ export class SessionRegistry {
       if (this.closing.has(binding.sessionId) || request.parentSessionId && this.closing.has(request.parentSessionId)) throw new RegistryOpeningCancelled('Session closed during activation.');
       // A restored root rediscovers jobs that outlived its previous runtime or daemon.
       if (restored && !binding.parentSessionId) await this.processes.refresh(binding.rootSessionId).catch(error => { this.fence(error); throw error; });
+      void this.sessionGit.bind(binding.sessionId, binding.agentRuntime);
       projection.refresh();
       for (const resident of this.observers.values()) { try { resident?.(binding.sessionId); } catch {} }
       if (borrowed) this.copyClaims.delete(borrowed); return binding;
@@ -1796,7 +1843,9 @@ export class SessionRegistry {
       if (binding) {
         const installed = this.entries.get(binding.sessionId);
         const alreadyClosing = this.closing.has(binding.sessionId);
-        if (installed && installed.binding === binding) { this.closing.add(binding.sessionId); installed.projection.dispose(); }
+        if (installed && installed.binding === binding) {
+          this.closing.add(binding.sessionId); installed.projection.dispose(); this.sessionGit.unbind(binding.sessionId);
+        }
         try {
           await this.processes.withCleanup(binding.sessionId, async () => {
             if (installed && installed.binding === binding) {
@@ -1909,11 +1958,13 @@ export class SessionRegistry {
     if (state !== run.state) entry.projection.publish({ type: 'run.updated', run: { ...run, state } }, { run: { ...run, state } });
   }
 
-  private extras(id: string): { children: SessionSnapshot['children']; processes: SessionSnapshot['processes']; interactions: SessionSnapshot['interactions'] } {
+  private extras(id: string): Pick<SessionSnapshot, 'children' | 'processes' | 'interactions' | 'git'> {
     const sessions = this.options.store.sessionMetadatas(); const session = this.options.store.sessionMetadata(id);
+    const git = this.sessionGit.get(id, session.cwd);
     return { children: sessions.filter(item => item.parent === id && item.deletedAt === undefined).map(item => ({ session: item.id, parent: id, root: item.root, title: item.title, state: item.state, run: item.run })),
       processes: this.processes.list(session.root), interactions: this.options.store.interactions()
-        .filter(item => item.scope.kind === 'session' && item.scope.session === id && (item.state === 'waiting' || item.state === 'deferred')).map(interactionForProtocol) };
+        .filter(item => item.scope.kind === 'session' && item.scope.session === id && (item.state === 'waiting' || item.state === 'deferred')).map(interactionForProtocol),
+      ...(git ? { git } : {}) };
   }
   private publish(event: ProjectionOutput): void {
     if ('change' in event && 'interaction' in event.change && (event.change.type === 'interaction.requested' || event.change.type === 'interaction.resolved')) {
@@ -1929,6 +1980,7 @@ export class SessionRegistry {
     const entry = this.entries.get(event.session);
     if (!entry || !('change' in event)) return;
     const change = event.change;
+    if (change.type === 'tool.updated' && 'tool' in change && change.tool.state !== 'running') void this.sessionGit.refresh(event.session);
     if (change.type === 'run.updated') { this.updateCommandState(entry); return; }
     if (change.type !== 'presentation.updated' && change.type !== 'presentation.removed') return;
     if (entry.command) {
@@ -1956,6 +2008,7 @@ export class SessionRegistry {
   private async disposeEntry(id: string, close: boolean, { preserveView = false, keepTerminals = false, keepExecutions = false } = {}): Promise<void> {
     const entry = this.require(id);
     if (entry.disposing) return entry.disposing;
+    this.sessionGit.unbind(id);
     entry.disposing = (async () => {
       if (entry.projectionCancellation) await entry.projectionCancellation;
       this.clearPendingMove(id);
@@ -2107,6 +2160,7 @@ export class SessionRegistry {
   private fence(error: unknown): void {
     this.diagnostic({ scope: 'registry', error });
     this.failure = error;
+    this.sessionGit.close();
     this.processes.sealAll();
     this.hostWorkers.interrupt();
     for (const entry of this.entries.values()) { entry.runAbort?.abort(); entry.projection.dispose(); }

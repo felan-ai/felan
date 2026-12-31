@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, relative, sep } from 'node:path';
+import { basename, dirname, isAbsolute, relative, sep, win32 } from 'node:path';
 import type { AgentRuntimeTask } from '@felan-ai/agent-core';
 import type { TSchema } from 'typebox';
 import { Value } from 'typebox/value';
@@ -11,10 +11,11 @@ import {
 import { wellFormed } from '../daemon/message-sanitize.js';
 import type { LoadedSkill } from '../daemon/projection.js';
 import { redact } from '../logger.js';
+import { publishedGitBranch } from '../workspace/git.js';
 
 export type PublishedChange = Extract<KnownSessionChange, { type: typeof PUBLISHED_CHANGE_TYPES[number] }>;
 export interface PublicationEntry { seq: number; rev: number; occurredAt: number; change: PublishedChange }
-export type PublishedSessionInput = Pick<SessionSnapshot, 'session' | 'parent' | 'cwd' | 'title' | 'state' | 'run'> & {
+export type PublishedSessionInput = Pick<SessionSnapshot, 'session' | 'parent' | 'cwd' | 'title' | 'state' | 'run' | 'git'> & {
   shared: boolean; lastActivity?: number; home?: string; skills?: readonly LoadedSkill[]; processes?: readonly Process[];
   tasks?: readonly AgentRuntimeTask[];
 };
@@ -43,6 +44,30 @@ function boundedPrefix(value: string, bytes: number, encoded = false): string {
     else high = middle - 1;
   }
   return prefix(value, low);
+}
+
+function publishedFolder(cwd: string): string {
+  return boundedPrefix(redact(win32.basename(cwd)), 256);
+}
+
+function publishedMove(change: PublishedChange): PublishedChange {
+  if (change.type !== 'message.completed' || change.message.customType !== 'felan.session-moved.v1') return change;
+  const { details, ...message } = change.message;
+  const record = (value: unknown) => value && typeof value === 'object' && !Array.isArray(value) ? value as ObjectValue : undefined;
+  const place = (value?: ObjectValue) => {
+    if (!value || typeof value.cwd !== 'string') return;
+    const branch = publishedGitBranch(typeof value.branch === 'string' ? value.branch : undefined);
+    return { cwd: publishedFolder(value.cwd) || 'the root folder', ...(branch ? { branch } : {}) };
+  };
+  const move = record(details);
+  const { by, from: originalFrom, to: originalTo } = move ?? {};
+  const destination = record(originalTo);
+  const from = place(record(originalFrom));
+  const to = place(destination);
+  const worktree = destination?.worktree;
+  const text = from && to ? `Moved from ${from.cwd} to ${to.cwd}.` : 'The session moved to another folder.';
+  return { ...change, message: { ...message, content: [{ type: 'text', text }],
+    ...(from && to && typeof worktree === 'boolean' && (by === 'user' || by === 'agent') ? { details: { by, from, to: { ...to, worktree } } } : {}) } };
 }
 
 function branch(schema: Schema, value: unknown): Schema {
@@ -110,7 +135,7 @@ function fit(change: PublishedChange): PublishedChange {
 
 export function publishableChange(change: KnownSessionChange): PublishedChange | undefined {
   if (!isPublishedChangeType(change.type)) return undefined;
-  const sanitized = sanitize(KnownSessionChangeSchema as Schema, change) as PublishedChange;
+  const sanitized = sanitize(KnownSessionChangeSchema as Schema, publishedMove(change as PublishedChange)) as PublishedChange;
   if (sanitized.type === 'tool.updated') {
     const output = Array.from(sanitized.tool.output);
     if (output.length > PUBLISHED_TOOL_OUTPUT_CHARACTERS) {
@@ -121,7 +146,7 @@ export function publishableChange(change: KnownSessionChange): PublishedChange |
 }
 
 export function publishedEvent(session: string, entry: PublicationEntry): PublishedEvent {
-  let change = entry.change; let encoded = JSON.stringify(change);
+  let change = publishedMove(entry.change); let encoded = JSON.stringify(change);
   // Older outbox rows reach this boundary without passing through the current sanitizer.
   if (encoded.includes('\\u0000')) {
     change = sanitize(KnownSessionChangeSchema as Schema, change) as PublishedChange;
@@ -171,9 +196,10 @@ export function publishedTaskDetails(tasks: readonly AgentRuntimeTask[]): Publis
 export function publishedSession(input: PublishedSessionInput): PublishedSession {
   return parsePublishedSession(sanitize(PublishedSessionSchema as Schema, {
     schemaVersion: ROW_SCHEMA_VERSION, session: input.session, ...(input.parent ? { parent: input.parent } : {}),
-    directory: boundedPrefix(redact(basename(input.cwd)), 256), shared: input.shared,
+    directory: publishedFolder(input.cwd), shared: input.shared,
     title: boundedPrefix(redact(input.title), 1024), state: input.state, runState: input.run.state,
     ...(input.lastActivity !== undefined ? { lastActivity: input.lastActivity } : {}),
+    ...(input.git ? { git: input.git } : {}),
     ...(input.skills ? { skills: publishedSkills(input.skills, input.cwd, input.home ?? homedir()) } : {}),
     ...(input.processes ? { processes: publishedProcesses(input.session, input.processes) } : {}),
     ...(input.shared && input.tasks ? { tasks: input.tasks.slice(0, LIMITS.pageEntries).map(task => {

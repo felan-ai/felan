@@ -21,7 +21,7 @@ import { prepareNativeQueueEdit, type QueuedMessage, type QueuedUserMessage } fr
 import { splitPromptContext, splitQueuedPrompt, withPromptContext } from './prompt-context.js';
 
 export type ProjectionOutput = SessionEvent | TextStreamEvent;
-type ProjectionExtras = Pick<SessionSnapshot, 'children' | 'processes' | 'interactions'>;
+type ProjectionExtras = Pick<SessionSnapshot, 'children' | 'processes' | 'interactions' | 'git'>;
 export interface LoadedSkill { name: string; description: string; filePath: string; scope: 'user' | 'project' | 'temporary' }
 export interface ProjectionOptions {
   binding: SessionBinding;

@@ -2,6 +2,7 @@ import { createExtensionServiceAccess, createFelanServiceRegistry, defineService
 import { parseSchema, type JsonValue } from '@felan-ai/session-protocol';
 import { resolveHostComposition, type HostComposition, type HostConfig } from './host-config.js';
 import { createHostMaintenance } from './maintenance.js';
+import { WORKSPACE_VIEWERS_SERVICE, WorkspaceViewerCounts } from './workspace-viewers.js';
 import {
   defineServiceProvider,
   type ProviderCreateContext,
@@ -15,6 +16,7 @@ export interface LoadedProviders {
   readonly services: FelanServiceRegistry;
   readonly composition: HostComposition;
   readonly maintenance: ReturnType<typeof createHostMaintenance>;
+  readonly workspaceViewers: WorkspaceViewerCounts;
   busy(): boolean;
   activate(): Promise<void>;
   openSession(
@@ -47,6 +49,7 @@ export async function createConfiguredProviders(options: {
   const configuredByKey = new Map(options.config.services.map(service => [`${service.id}@${service.major}`, service]));
   if (configuredByKey.size !== options.config.services.length) throw new Error('A service has more than one configured provider.');
   if (configuredByKey.has(HOST_MAINTENANCE_SERVICE.key)) throw new Error('Host maintenance is provided by the daemon.');
+  if (configuredByKey.has(WORKSPACE_VIEWERS_SERVICE.key)) throw new Error('Workspace viewers are provided by the daemon.');
   for (const required of options.requiredDaemonServices ?? []) if (!configuredByKey.has(required)) {
     throw new Error(`Required daemon service ${required} has no configured provider.`);
   }
@@ -98,7 +101,7 @@ export async function createConfiguredProviders(options: {
     for (const contract of definition.requires ?? []) {
       const key = `${contract.id}@${contract.major}`;
       mandatoryContracts.add(key);
-      if (key === HOST_MAINTENANCE_SERVICE.key) continue;
+      if (key === HOST_MAINTENANCE_SERVICE.key || key === WORKSPACE_VIEWERS_SERVICE.key) continue;
       const dependency = providerFor.get(key);
       if (!dependency) throw new Error(`Provider ${moduleUrl} requires unconfigured service ${key}.`);
       if (definition.scope !== 'session' && modules.get(dependency)!.scope === 'session') {
@@ -161,6 +164,8 @@ export async function createConfiguredProviders(options: {
   const maintenance = createHostMaintenance();
   const services = createFelanServiceRegistry();
   services.set(HOST_MAINTENANCE_SERVICE, maintenance.service);
+  const workspaceViewers = new WorkspaceViewerCounts();
+  services.set(WORKSPACE_VIEWERS_SERVICE, workspaceViewers.service);
   const daemon = createProviderScope(services);
   try {
     await start(daemon, undefined, options.signal);
@@ -174,7 +179,7 @@ export async function createConfiguredProviders(options: {
   return Object.freeze({
     services: daemon.api.services,
     composition,
-    maintenance,
+    maintenance, workspaceViewers,
     busy: () => daemon.api.busy(),
     activate() {
       if (closing) return Promise.reject(new Error('Configured providers are shutting down.'));

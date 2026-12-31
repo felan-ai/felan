@@ -89,6 +89,7 @@ export async function startDaemonService(target: DaemonTarget, options: {
     const models = await makeModels(owner.target.agentDir);
     let services: RegistryOptions['services'];
     registry = new SessionRegistry({ owner, store, lifecycle: sessionLifecycle, services: context => services(context),
+      workspaceViewers: loadedProviders.workspaceViewers,
       onShutdown: () => loadedProviders.maintenance.close(),
       onDiagnostic: event => log.failure(event),
       ...(sessionRuntime.acquireRun ? { acquireRun: sessionRuntime.acquireRun.bind(sessionRuntime) } : {}),
@@ -154,7 +155,7 @@ export async function startDaemonService(target: DaemonTarget, options: {
       },
     });
     server = new SessionServer({ registry, configuration: host.configuration, models, version: DAEMON_VERSION, broker, composition,
-      providersBusy: () => loadedProviders.busy(),
+      providersBusy: () => loadedProviders.busy(), workspaceLog: log,
       currentComposition: async () => {
         const currentConfig = await loadHostConfig({ agentDir: owner.target.agentDir,
           ...(options.hostConfigPath ? { explicitPath: options.hostConfigPath } : {}),
@@ -180,7 +181,7 @@ export async function startDaemonService(target: DaemonTarget, options: {
       } });
     const liveServer = server;
     try {
-      connector = new RemoteConnector({ database: liveStore.database, registry: liveRegistry, server: liveServer, secretStorage, owner,
+      connector = new RemoteConnector({ database: liveStore.database, registry: liveRegistry, server: liveServer, secretStorage, owner, workspaceLog: log,
         ...(hostConfig.config.remote ? { remote: hostConfig.config.remote } : {}) });
       liveServer.setRemote(connector);
     } catch { sink.write('stderr', 'Remote connector storage is unavailable; local sessions remain available.'); }

@@ -9,6 +9,10 @@ export interface SnapshotSource {
   subscribe(listener: (event: ProjectionOutput) => void): () => void;
   snapshot(): SessionSnapshot;
 }
+export interface HeldFrame {
+  publish(): void;
+  release(): void;
+}
 interface Frame {
   data?: Uint8Array;
   bytes: number;
@@ -51,6 +55,11 @@ export class SessionFanout {
     if (!frame) { afterSend?.(); return false; }
     if (frame.state === 'held') this.publish(frame);
     return !this.stopped;
+  }
+
+  hold(value: unknown): HeldFrame | undefined {
+    const frame = this.reserve(value);
+    if (frame) return { publish: () => this.publish(frame), release: () => this.release(frame) };
   }
 
   drain(): void { this.blocked = false; this.schedule(); }

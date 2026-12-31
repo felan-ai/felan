@@ -1,10 +1,12 @@
+import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import type { AgentSession } from '@felan-ai/agent-core';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { afterEach, expect, it, vi } from 'vitest';
-import { parseClientEnvelope, parseOperationResult, parseRemoteCommandOutcome, requestTimestamp, type ClientEnvelope, type HostCapabilities, type RemoteCommand, type Response } from '@felan-ai/session-protocol';
-import { RemoteCommandExecutor, remotePromptRequestId, type RemoteCommandDependencies } from '../src/remote/commands.js';
+import { REMOTE_WORKSPACE_OPERATIONS, parseClientEnvelope, parseOperationResult, parseRemoteCommandOutcome, requestTimestamp, type ClientEnvelope, type HostCapabilities, type RemoteCommand, type Response, type WorkspaceAccessSetting } from '@felan-ai/session-protocol';
+import { RemoteCommandExecutor, remotePromptRequestId, type RemoteCommandDependencies, type RemoteHostIdentity } from '../src/remote/commands.js';
 import { RemoteCommandJournal, type RemoteCommandJournalEntry } from '../src/remote/command-journal.js';
 import { SessionServer, type SessionServerOptions } from '../src/daemon/server.js';
 import { OrderedAdmission, deferredResponse } from '../src/daemon/admission.js';
@@ -309,6 +311,169 @@ async function realServer(options: Omit<Parameters<typeof serverFixture>[0], 'no
   cleanups.push(async () => { hold.resolve(); server.close(); await f.dispose(); });
   return { ...f, server, hold, streamStarted, prepareRoot };
 }
+
+it('opens and replays the owner workspace command without admitting it as a session request', async () => {
+  const command = { op: 'workspace.open', session, params: { access: 'view' } } as const;
+  const f = await fixture();
+  const open = vi.fn(() => vi.fn());
+  const options = { ...f.options, workspace: { access: () => 'control' as const, open } };
+  const row = { id: id(), requester, expiresAt, command };
+  const outcome = await new RemoteCommandExecutor(options).execute(row);
+  expect(outcome).toEqual({ v: 1, re: row.id, outcome: 'accepted', result: { channel: row.id } });
+  expect(await new RemoteCommandExecutor(options).execute(row)).toEqual(outcome);
+  expect(open).toHaveBeenCalledExactlyOnceWith(row.id, session, requester, 'view');
+  expect(f.submit).not.toHaveBeenCalled();
+
+  const { server } = await realServer();
+  const request = parseClientEnvelope({ v: 1, id: row.id, ...command });
+  await expect(server.submitRemote(request, { command: row.id, user: requester })).resolves
+    .toMatchObject({ outcome: 'rejected', error: { code: 'unsupported_operation' } });
+  expect(server.hasRemoteRequest(row.id)).toBe(false);
+});
+
+it.each([
+  { owner: false, shared: true, access: 'control', requested: 'view', code: 'forbidden' },
+  { owner: true, shared: false, access: 'control', requested: 'view', code: 'not_shared' },
+  { owner: true, shared: true, access: 'off', requested: 'view', code: 'access_off' },
+  { owner: true, shared: true, access: 'view', requested: 'control', code: 'forbidden' },
+] as const)('rejects workspace.open with $code for owner=$owner, shared=$shared, $requested on $access', async input => {
+  const f = await fixture();
+  const open = vi.fn(() => vi.fn());
+  const executor = new RemoteCommandExecutor({ ...f.options, isShared: () => input.shared,
+    workspace: { access: () => input.access, open } });
+  await expect(executor.execute({ id: id(), requester: input.owner ? requester : randomUUID(), expiresAt,
+    command: { op: 'workspace.open', session, params: { access: input.requested } } })).resolves
+    .toMatchObject({ outcome: 'rejected', error: { code: input.code } });
+  expect(open).not.toHaveBeenCalled();
+  expect(f.submit).not.toHaveBeenCalled();
+});
+
+async function workspaceFolderFixture(kind: RemoteHostIdentity['kind'] = 'personal') {
+  const f = await realServer(); const remote = await fixture();
+  const project = { id: 'open', name: 'Trusted project', path: f.cwd };
+  const settings = { access: 'control' as WorkspaceAccessSetting, shared: true, projects: [project] };
+  const options: RemoteCommandDependencies = { ...remote.options,
+    submit: (request, source) => f.server.submitRemote(request, source), lookup: request => f.server.hasRemoteRequest(request),
+    hostIdentity: () => kind === 'personal' ? { kind, userId: requester } : { kind },
+    capabilities: { ...capabilities, workspaceOperations: [...REMOTE_WORKSPACE_OPERATIONS] },
+    projects: () => settings.projects, isShared: session => settings.shared && session === f.root.sessionId,
+    workspace: { access: () => settings.access, open: () => { throw new Error('Unexpected workspace stream.'); } },
+  };
+  const executor = new RemoteCommandExecutor(options);
+  return { ...f, settings, project, options, execute: (command: RemoteCommand, user = requester) => executor.execute({ id: id(), requester: user, expiresAt, command }) };
+}
+
+it.each(['personal', 'team'] as const)('moves a shared session inside a trusted project on a %s host', async kind => {
+  const f = await workspaceFolderFixture(kind);
+  const target = join(f.cwd, 'nested', 'target'); await mkdir(target, { recursive: true });
+  await expect(f.execute({ op: 'session.move', session: f.root.sessionId, params: { project: f.project.id, path: 'nested/target' } }))
+    .resolves.toMatchObject({ outcome: 'accepted', result: { state: 'moved' } });
+  expect(f.store.sessionMetadata(f.root.sessionId).cwd).toBe(target);
+  expect(f.prepareRoot).toHaveBeenCalledWith({ cwd: target }, { signal: expect.any(AbortSignal) });
+});
+
+it('refuses remote session moves outside the trusted project before preparing the target', async () => {
+  const f = await workspaceFolderFixture();
+  const outside = join(f.directory, 'outside'); await mkdir(outside);
+  await symlink(outside, join(f.cwd, 'linked'), 'junction');
+  const move = (path: string, project = f.project.id) => f.execute({ op: 'session.move', session: f.root.sessionId, params: { project, path } });
+  await expect(move('linked')).resolves.toMatchObject({ outcome: 'rejected', error: { code: 'forbidden' } });
+  await expect(move('../outside')).resolves.toMatchObject({ outcome: 'rejected', error: { code: 'invalid_request' } });
+  await expect(move('.', 'not-open')).resolves.toMatchObject({ outcome: 'rejected', error: { code: 'not_found' } });
+  expect(f.prepareRoot).not.toHaveBeenCalled();
+  expect(f.store.sessionMetadata(f.root.sessionId).cwd).toBe(f.cwd);
+});
+
+it('cancels a queued remote move and drops a queued move if project trust is revoked before it runs', async () => {
+  const f = await workspaceFolderFixture();
+  const target = join(f.cwd, 'nested'); await mkdir(target);
+  const run = await f.server.submitRemote({ v: 1, id: id(), op: 'prompt', session: f.root.sessionId, params: { text: 'Run' } }, { user: requester, command: id() });
+  expect(run.outcome).toBe('accepted');
+  await f.streamStarted.promise;
+  const move = { op: 'session.move', session: f.root.sessionId, params: { project: f.project.id, path: 'nested' } } as const;
+  const cancel = { op: 'session.move.cancel', session: f.root.sessionId, params: {} } as const;
+  await expect(f.execute(move)).resolves.toMatchObject({ outcome: 'accepted', result: { state: 'pending' } });
+  await expect(f.execute(cancel)).resolves.toMatchObject({ outcome: 'accepted' });
+  expect(f.registry.projection(f.root.sessionId).snapshot()).not.toHaveProperty('pendingCwd');
+  await expect(f.execute(move)).resolves.toMatchObject({ outcome: 'accepted', result: { state: 'pending' } });
+  f.settings.projects = [];
+  f.hold.resolve();
+  await vi.waitFor(() => expect(f.registry.projection(f.root.sessionId).snapshot()).not.toHaveProperty('pendingCwd'));
+  expect(f.store.sessionMetadata(f.root.sessionId).cwd).toBe(f.cwd);
+});
+
+it('requires a personal owner, a shared session and control for the new remote operations', async () => {
+  const f = await workspaceFolderFixture();
+  const move = { op: 'session.move', session: f.root.sessionId, params: { project: f.project.id, path: '.' } } as const;
+  const list = { op: 'host.worktrees.list', params: { project: f.project.id, path: '.' } } as const;
+  await expect(f.execute(move, randomUUID())).resolves.toMatchObject({ outcome: 'rejected', error: { code: 'forbidden' } });
+  await expect(f.execute(list, randomUUID())).resolves.toMatchObject({ outcome: 'rejected', error: { code: 'forbidden' } });
+  f.settings.shared = false;
+  await expect(f.execute(move)).resolves.toMatchObject({ outcome: 'rejected', error: { code: 'forbidden' } });
+  f.settings.shared = true;
+  for (const access of ['view', 'off'] as const) {
+    f.settings.access = access;
+    await expect(f.execute(move)).resolves.toMatchObject({ outcome: 'rejected', error: { code: 'forbidden' } });
+    await expect(f.execute(list)).resolves.toMatchObject({ outcome: 'rejected', error: { code: 'forbidden' } });
+  }
+  expect(f.prepareRoot).not.toHaveBeenCalled();
+});
+
+it('keeps existing remote operations working on a host without workspace operation capabilities', async () => {
+  const f = await fixture();
+  await expect(f.executor.execute({ id: id(), requester, expiresAt,
+    command: { op: 'host.worktrees.list', params: { project: 'open', path: '.' } } }))
+    .resolves.toMatchObject({ outcome: 'rejected', error: { code: 'unsupported_operation' } });
+  expect(f.submit).not.toHaveBeenCalled();
+  await expect(f.executor.execute({ id: id(), requester, expiresAt, command: { op: 'cancel', session, params: {} } }))
+    .resolves.toMatchObject({ outcome: 'accepted' });
+  expect(f.submit).toHaveBeenCalledOnce();
+});
+
+it('creates, lists and removes remote worktrees without publishing paths outside the project', async () => {
+  const f = await workspaceFolderFixture('team');
+  const git = (...args: string[]) => promisify(execFile)('git', args, { cwd: f.cwd });
+  await git('init', '-b', 'main');
+  await git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '--allow-empty', '-m', 'Initial commit');
+  const outside = join(f.directory, 'other-checkout');
+  await git('worktree', 'add', '-b', 'outside', '--', outside);
+  await symlink(outside, join(f.cwd, 'outside-link'), 'junction');
+  const params = { project: f.project.id, path: '.' };
+  await expect(f.execute({ op: 'host.worktrees.list', params })).resolves.toMatchObject({ outcome: 'accepted',
+    result: { root: '.', entries: [{ path: '.', main: true }] } });
+  await expect(f.execute({ op: 'host.worktrees.remove', params: { ...params, worktree: 'outside-link', force: true } }))
+    .resolves.toMatchObject({ outcome: 'rejected', error: { code: 'forbidden' } });
+  expect((await stat(outside)).isDirectory()).toBe(true);
+
+  const branch = 'topic/test'; const path = '.git/felan-checkouts/topic-test';
+  const create = { op: 'host.worktrees.create', params: { ...params, branch } } as const;
+  const remove = { op: 'host.worktrees.remove', params: { ...params, worktree: path } } as const;
+  await expect(f.execute(create)).resolves.toMatchObject({ outcome: 'accepted', result: { path, branch, created: true } });
+  await expect(f.execute(create)).resolves.toMatchObject({ outcome: 'accepted', result: { path, branch, created: false } });
+  expect((await git('status', '--porcelain', '--untracked-files=normal')).stdout.trim()).toBe('?? outside-link');
+  await expect(f.execute({ op: 'host.worktrees.list', params })).resolves.toMatchObject({ outcome: 'accepted',
+    result: { root: '.', entries: [{ path: '.', main: true }, { path, branch, main: false }] } });
+  await writeFile(join(f.cwd, path, 'untracked.txt'), 'Keep unless forced');
+  await expect(f.execute(remove)).resolves.toMatchObject({ outcome: 'accepted', result: { removed: false, dirty: true } });
+  await expect(f.execute({ ...remove, params: { ...remove.params, force: true } })).resolves.toMatchObject({ outcome: 'accepted', result: { removed: true } });
+  await expect(stat(join(f.cwd, path))).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+it('does not use a Git repository above the trusted project or a checkout directory redirected outside it', async () => {
+  const f = await workspaceFolderFixture();
+  const git = (...args: string[]) => promisify(execFile)('git', args, { cwd: f.directory });
+  await git('init', '-b', 'main');
+  await git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '--allow-empty', '-m', 'Initial commit');
+  const params = { project: f.project.id, path: '.' };
+  await expect(f.execute({ op: 'host.worktrees.list', params })).resolves.toMatchObject({ outcome: 'rejected', error: { code: 'forbidden' } });
+  await git('-C', f.cwd, 'init', '-b', 'main');
+  await git('-C', f.cwd, '-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '--allow-empty', '-m', 'Initial commit');
+  const outside = join(f.directory, 'outside'); await mkdir(outside);
+  await symlink(outside, join(f.cwd, '.git', 'felan-checkouts'), 'junction');
+  await expect(f.execute({ op: 'host.worktrees.create', params: { ...params, branch: 'test' } }))
+    .resolves.toMatchObject({ outcome: 'rejected', error: { code: 'forbidden' } });
+  await expect(stat(join(outside, 'test'))).rejects.toMatchObject({ code: 'ENOENT' });
+});
 
 it('uses shared admission without attachments and preserves web origin on runs and queued steering', async () => {
   const f = await realServer(); const command = id(); const origin = { kind: 'web', user: requester, command };

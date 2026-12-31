@@ -3,6 +3,8 @@ import {
   type RealtimeNotification, type TextStreamEvent,
 } from '@felan-ai/session-protocol';
 import { retryDelay, schedule, systemClock, type RemoteClock, type RetryOptions, type TimerHandle } from './backoff.js';
+import { WorkspaceRealtimeHost, type WorkspaceRealtimeOpen } from './workspace-realtime.js';
+import { commandError } from '../daemon/commands.js';
 
 const STREAM_INTERVAL_MS = 250;
 const SESSION_TEXT_BYTES_PER_SECOND = 64 * 1024;
@@ -11,13 +13,18 @@ const SESSION_TEXT_BYTES_PER_SECOND = 64 * 1024;
 export interface BroadcastChannel {
   on(type: 'broadcast', filter: { event: string }, listener: (message: { payload?: unknown }) => void): BroadcastChannel;
   on(type: 'presence', filter: { event: 'sync' }, listener: () => void): BroadcastChannel;
-  presenceState(): Record<string, { presence_ref: string }[]>;
+  presenceState(): Record<string, { presence_ref: string; role?: string }[]>;
+  track?(payload: { role: 'host' }): PromiseLike<unknown>;
+  readonly state?: string;
+  readonly socket?: { isConnected(): boolean };
   subscribe(listener: (status: string) => void): BroadcastChannel;
   send(message: { type: 'broadcast'; event: string; payload: unknown }): PromiseLike<unknown>;
   unsubscribe(): PromiseLike<unknown>;
 }
 export interface RealtimeClientPort {
-  channel(topic: string, options: { config: { private: boolean } }): BroadcastChannel;
+  channel(topic: string, options: { config: {
+    private: boolean; broadcast?: { self: boolean; ack: boolean }; presence?: { enabled: boolean };
+  } }): BroadcastChannel;
   removeChannel?(channel: BroadcastChannel): PromiseLike<unknown>;
   realtime: { setAuth(token: string): PromiseLike<void> };
 }
@@ -84,11 +91,13 @@ export class RemoteRealtime {
   #streams = new Map<string, StreamState>();
   #bufferBytes = 0;
   #closed = false;
+  readonly #workspaces: WorkspaceRealtimeHost;
 
   constructor(client: RealtimeClientPort, options: RemoteRealtimeOptions) {
     this.#client = client;
     this.#options = options;
     this.#clock = options.clock ?? systemClock;
+    this.#workspaces = new WorkspaceRealtimeHost(client, this.#clock, options.authorize);
   }
 
   subscribeCommands(hostId: string, listener: (notification: CommandNotification) => void, onSubscribed?: () => void): () => void {
@@ -162,12 +171,19 @@ export class RemoteRealtime {
     for (const stream of this.#streamsOf(session)) this.#dropStream(stream);
   }
 
+  openWorkspace(options: WorkspaceRealtimeOpen): () => void {
+    if (this.#closed) throw commandError('unavailable', 'Realtime is closed.');
+    return this.#workspaces.open(options);
+  }
+
+  closeWorkspaceStreams(session?: string): Promise<void> { return this.#workspaces.close(session); }
+
   async close(): Promise<void> {
     this.#closed = true;
     for (const stream of this.#streams.values()) this.#dropStream(stream);
     const channels = [...this.#channels.values()];
     this.#channels.clear();
-    await Promise.all(channels.map(state => this.#remove(state)));
+    await Promise.all([this.closeWorkspaceStreams(), ...channels.map(state => this.#remove(state))]);
   }
 
   #channel(topic: string): ChannelState {

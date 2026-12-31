@@ -14,7 +14,7 @@ import { canonicalPath } from './profile-storage.js';
 import { expandSkillCommand, unknownCommandMessage } from './skill-commands.js';
 import { compactionUnavailableMessage } from './compaction-admission.js';
 import { dirname, join } from 'node:path';
-import { createWorktree, listWorktrees, removeWorktree, managedWorktreePath } from './worktrees.js';
+import { createWorktree, listWorktrees, removeWorktree, managedWorktreePath, workspacePath, type TrustedWorkspaceProject } from './worktrees.js';
 import { pathInside } from './target.js';
 
 const NO_MODEL = 'No model is available. Log in with /login or configure a provider API key.';
@@ -31,7 +31,8 @@ export async function forkSession(
 }
 
 export interface RootPreparation { cwd: string; extensionPaths: readonly string[] }
-export interface CommandContext { origin: Origin; signal?: AbortSignal; remote?: { sessionId?: string }; rootPreparation?: RootPreparation; prepareMoveRoot?(cwd: string): Promise<RootPreparation>; invalidateAfterResponse?(revisions: Readonly<Record<string, number>>): void }
+export interface RemoteWorkspaceAccess { authorize(): void; projectRoot?: string }
+export interface CommandContext { origin: Origin; signal?: AbortSignal; remote?: { sessionId?: string; workspace?: RemoteWorkspaceAccess }; rootPreparation?: RootPreparation; prepareMoveRoot?(cwd: string): Promise<RootPreparation>; invalidateAfterResponse?(revisions: Readonly<Record<string, number>>): void }
 export interface RemoteControl {
   status(): OperationResult<'remote.status'>;
   configure(params: OperationParams<'remote.configure'>): Promise<OperationResult<'remote.configure'>>;
@@ -65,12 +66,16 @@ export class SessionCommands {
     if (options.voice) for (const op of ['host.voice.models', 'host.voice.connect', 'host.voice.route'] as const) this.operations.add(op);
   }
 
-  async read(request: ClientEnvelope, client?: string, signal?: AbortSignal): Promise<Response> {
+  async read(request: ClientEnvelope, client?: string, signal?: AbortSignal, workspace?: RemoteWorkspaceAccess): Promise<Response> {
     const { registry, configuration } = this.options;
     switch (request.op) {
       case 'host.worktrees.list': {
         registry.assertAdmission();
-        return accepted(request, await listWorktrees(await canonicalWorkingDirectory(request.params.cwd)));
+        const project = workspaceProject(workspace);
+        const cwd = await canonicalWorkingDirectory(project ? workspacePath(project, request.params.cwd) : request.params.cwd);
+        const result = await listWorktrees(cwd, project);
+        project?.authorize();
+        return accepted(request, result);
       }
       case 'remote.status': {
         if (!this.remote) throw commandError('unavailable');
@@ -135,10 +140,11 @@ export class SessionCommands {
         const awaitingInput = new Set(registry.options.store.interactions()
           .flatMap(item => item.scope.kind === 'session' && ['waiting', 'deferred'].includes(item.state) ? [item.scope.session, item.scope.root] : []));
         const entries = [...registry.listed().map(row => {
+          const git = registry.sessionGit.get(row.id, row.cwd);
           const entry = { session: row.id, root: row.root, ...(row.parent ? { parent: row.parent } : {}), cwd: row.cwd,
           revision: row.revision, state: row.state, residency: row.residency, title: row.title, ...(row.model ? { model: row.model } : {}), lastActivity: row.activityAt ?? row.updatedAt,
             // The stored run stays `running` while a question is open, and a child's question needs the root's user.
-            run: awaitingInput.has(row.id) && row.run.state !== 'cancelling' ? { ...row.run, state: 'waiting' as const } : row.run, policy: row.policy };
+            run: awaitingInput.has(row.id) && row.run.state !== 'cancelling' ? { ...row.run, state: 'waiting' as const } : row.run, policy: row.policy, ...(git ? { git } : {}) };
           previews.set(row.id, () => registry.preview(row)); return entry;
         }), ...(request.params.root ? [] : await registry.legacySessions(cwd)).map(row => {
           legacy.set(row.id, row);
@@ -204,11 +210,12 @@ export class SessionCommands {
     switch (request.op) {
       case 'host.worktrees.create':
       case 'host.worktrees.remove': {
-        if (!localClient) throw commandError('forbidden');
-        const cwd = await canonicalWorkingDirectory(request.params.cwd);
+        const project = workspaceProject(context.remote?.workspace);
+        if (!localClient && !project) throw commandError('forbidden');
+        const cwd = await canonicalWorkingDirectory(project ? workspacePath(project, request.params.cwd) : request.params.cwd);
         const { owner } = registry.options;
         const agentDir = owner.target.agentDir;
-        if (request.op === 'host.worktrees.create') {
+        if (request.op === 'host.worktrees.create' && !project) {
           const { branch } = request.params;
           const { root, entries } = await listWorktrees(cwd);
           if (root && !entries.some(entry => entry.branch === branch && !entry.missing)) {
@@ -218,12 +225,12 @@ export class SessionCommands {
         }
         return { response: command.dispatch(async () => {
           try {
-            const result = request.op === 'host.worktrees.create' ? await createWorktree({ ...request.params, cwd, agentDir })
-              : await removeWorktree({ ...request.params, cwd });
+            const result = request.op === 'host.worktrees.create' ? await createWorktree({ ...request.params, cwd, agentDir, ...(project ? { project } : {}) })
+              : await removeWorktree({ ...request.params, cwd, ...(project ? { project } : {}) });
             return accepted(request, result);
           } catch (error) {
             const code = (error as { code?: string }).code;
-            if (code === 'invalid_request' || code === 'not_found') return rejectedEffect(request, code, error);
+            if (code === 'invalid_request' || code === 'not_found' || code === 'forbidden') return rejectedEffect(request, code, error);
             throw error;
           }
         }) };
@@ -303,8 +310,13 @@ export class SessionCommands {
       case 'session.delete': return { response: registry.deleteAdmitted(request.id, request.session).then(() => accepted(request, {})) };
       case 'session.reload': return { response: registry.reloadAdmitted(request.id, request.session).then(() => accepted(request, {})) };
       case 'session.move': {
-        if (!localClient) throw commandError('forbidden');
-        return { response: registry.moveAdmitted(request.id, request.session, request.params.cwd, 'user', context.prepareMoveRoot).then(
+        const project = workspaceProject(context.remote?.workspace);
+        if (!localClient && !project) throw commandError('forbidden');
+        const cwd = project ? workspacePath(project, request.params.cwd) : request.params.cwd;
+        const validate = project ? () => {
+          if (workspacePath(project, cwd) !== cwd) throw commandError('forbidden', 'The target folder changed.');
+        } : undefined;
+        return { response: registry.moveAdmitted(request.id, request.session, cwd, 'user', context.prepareMoveRoot, validate).then(
           result => accepted(request, result), (error: unknown) => {
             if (error instanceof SessionMoveReopenError) return rejectedEffect(request, 'unavailable', error);
             throw error;
@@ -312,7 +324,9 @@ export class SessionCommands {
         ) };
       }
       case 'session.move.cancel': {
-        if (!localClient) throw commandError('forbidden');
+        const workspace = context.remote?.workspace;
+        if (!localClient && !workspace) throw commandError('forbidden');
+        workspace?.authorize();
         return { response: command.dispatch(() => { registry.cancelMove(request.session); return accepted(request, {}); }) };
       }
       case 'session.import': {
@@ -645,6 +659,12 @@ export class SessionCommands {
   private assertRoot(session: string, root: string): void {
     if (this.options.registry.options.store.sessionMetadata(session).root !== root) throw commandError('forbidden');
   }
+}
+
+function workspaceProject(workspace?: RemoteWorkspaceAccess): TrustedWorkspaceProject | undefined {
+  if (!workspace) return;
+  if (!workspace.projectRoot) throw commandError('forbidden');
+  return { root: workspace.projectRoot, authorize: workspace.authorize };
 }
 
 export function commandError(code: string, message = 'Operation unavailable or rejected.'): Error & { code: string } { return Object.assign(new Error(message), { code }); }

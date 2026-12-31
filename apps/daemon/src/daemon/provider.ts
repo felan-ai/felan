@@ -2,6 +2,7 @@ import type { SessionExtensionContext, SessionExecutionPort } from './session-ex
 import type { TSchema } from 'typebox';
 import type { JsonValue } from '@felan-ai/session-protocol';
 import type { AgentRuntime, ExtensionServiceAccess, FelanServiceRegistry, InlineExtension, ModelReference, ModelRuntime, RuntimeDependenciesService, ServiceContract, SessionsService } from '@felan-ai/agent-core';
+export { WORKSPACE_VIEWERS_SERVICE, type WorkspaceViewers } from './workspace-viewers.js';
 export { SESSION_RUNTIME_SERVICE } from './session-runtime.js';
 export type { SessionRuntime, SessionComposition, SessionCompositionOptions, SessionCompositionRequest, SessionEnvironment, SessionEnvironmentRequest } from './session-runtime.js';
 
@@ -110,5 +111,6 @@ export { acquireLocalFileLock, withLocalFileLock } from '../lock.js';
 export type { LocalFileLock, LocalFileLockOptions } from '../lock.js';
 export { createLocalAgentLogger, redact } from '../logger.js';
 export { commandError } from './commands.js';
+export { reportWorkspaceBrowserPort } from '../workspace/browser.js';
 
 export type { ExecutionHost, ExecutionSettings, ExecutionRecord, ExecutionCompletionNotice, ExecutionParentPort } from './executions.js';

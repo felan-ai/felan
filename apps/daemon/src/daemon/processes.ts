@@ -4,7 +4,7 @@ import { join, posix, resolve, win32 } from 'node:path';
 import { setImmediate as yieldTurn } from 'node:timers/promises';
 import { isDeepStrictEqual, stripVTControlCharacters } from 'node:util';
 import { DEFAULT_MAX_BYTES, getShellConfig, truncateTail } from '@earendil-works/pi-coding-agent';
-import type { AgentRuntime, AgentRuntimeProcess, AgentRuntimeStorage, AgentRuntimeTerminationSignal } from '@felan-ai/agent-core';
+import type { AgentRuntime, AgentRuntimeInteractiveTerminalOptions, AgentRuntimeProcess, AgentRuntimeStorage, AgentRuntimeTerminationSignal } from '@felan-ai/agent-core';
 import { LIMITS, canonicalRequestPayload, type OperationParams, type Process as ProcessView } from '@felan-ai/session-protocol';
 import type { DaemonControlStore } from './control-store.js';
 import type { ControlResource } from './control-state.js';
@@ -77,7 +77,7 @@ export class RegistryProcesses {
     const wrapped: AgentRuntime = {
       kind: runtime.kind, cwd: runtime.cwd, logger: runtime.logger, ...(runtime.classifier ? { classifier: runtime.classifier } : {}),
       ...(tasks ? { tasks } : {}),
-      passive: operation => this.passiveScope.run(true, operation),
+      passive: operation => this.passiveScope.run(true, () => runtime.passive ? runtime.passive(operation) : operation()),
       storage: (kind = 'session') => {
         let result = storage.get(kind);
         if (!result) {
@@ -107,6 +107,14 @@ export class RegistryProcesses {
       shell: (command, opts) => checked(() => runtime.shell(command, opts)),
       readFile: (path, opts) => checked(() => runtime.readFile(path, opts)),
       writeFile: (path, content, opts) => checked(() => runtime.writeFile(path, content, opts)),
+      ...(runtime.connectLoopbackWebSocket ? { connectLoopbackWebSocket: (url, handlers) => this.track((async () => {
+        current();
+        const connection = await runtime.connectLoopbackWebSocket!(url, handlers);
+        try { current(); }
+        catch (error) { connection.close(); throw error; }
+        return connection;
+      })(), scope) } : {}),
+      ...(runtime.watch ? { watch: (path, onChange) => checked(() => runtime.watch!(path, onChange)) } : {}),
       listFiles: (path, opts) => checked(() => runtime.listFiles(path, opts)),
       mkdir: (path, opts) => checked(() => runtime.mkdir(path, opts)),
       remove: (path, opts) => checked(() => runtime.remove(path, opts)),
@@ -133,6 +141,15 @@ export class RegistryProcesses {
           return this.terminalHandle(lifetime, id)!;
         },
         attach: id => this.terminalHandle(lifetime, id),
+        ...(runtime.terminals.startInteractive ? {
+          startInteractive: (opts: AgentRuntimeInteractiveTerminalOptions) => this.track((async () => {
+            this.assertLifetime(lifetime, true);
+            const terminal = await runtime.terminals!.startInteractive!(opts);
+            try { this.options.assertCurrent(); }
+            catch (error) { await terminal.dispose(); throw error; }
+            return terminal;
+          })(), scope),
+        } : {}),
       } } : {}),
     };
     lifetime.runtime = wrapped; this.lifetimes.add(lifetime);

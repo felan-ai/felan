@@ -1,0 +1,169 @@
+import { randomUUID } from 'node:crypto';
+import { win32 } from 'node:path';
+import { LIMITS, ProtocolValidationError, WORKSPACE_LIMITS } from '@felan-ai/session-protocol';
+import { WorkspaceError, workspaceError } from './errors.js';
+import { inspectPaths, removeWorkspaceFile, resolveInside, runtimePath, type WorkspaceFolder, type WorkspacePath } from './paths.js';
+
+const GIT_ARGS = ['--no-pager', '--no-replace-objects', '-c', 'core.fsmonitor=false', '-c', 'core.untrackedCache=false',
+  '-c', 'credential.interactive=false', '-c', 'protocol.ext.allow=never'];
+const GIT_READ_ENV = { GIT_NO_LAZY_FETCH: '1', GIT_OPTIONAL_LOCKS: '0', GIT_ALLOW_PROTOCOL: '' };
+const REPOSITORY_OVERRIDES = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_NAMESPACE'];
+export const OBJECT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
+class GitError extends WorkspaceError {
+  readonly notWorkTree: boolean;
+
+  constructor(exitCode: number, stderr: string, stdout: string, killed: boolean) {
+    const lines = (stderr.trim() || stdout).split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('hint:'));
+    const last = lines.at(-1);
+    const rejection = last?.startsWith('error: failed to push some refs') ? lines.slice().reverse().find(line => /^!\s+\[.*rejected\]/.test(line)) : undefined;
+    const message = killed ? 'The Git command did not finish in time.' : rejection ?? last ?? 'The Git command failed.';
+    super('unavailable', message.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi, '[remote URL]')
+      .replace(/[^\s"'<>]+@([\w.-]+):[^\s"'<>]+/g, '[remote URL]')
+      .replace(/\b(?:authorization\s*:\s*\S+\s+|(?:password|token|secret)\s*[:=]\s*)\S+/gi, '[redacted]')
+      .replace(/[\x00-\x1f\x7f-\x9f]/g, ' ').slice(0, 1000), killed);
+    this.notWorkTree = exitCode === 128 && /not a git repository|must be run in a work tree/i.test(stderr);
+  }
+}
+
+interface GitOptions {
+  write?: boolean;
+  network?: boolean;
+  literalPaths?: boolean;
+  maxOutputBytes?: number;
+  allowPartial?: boolean;
+  acceptCode?: number;
+}
+
+export async function gitOutput(folder: WorkspaceFolder, args: readonly string[], options: GitOptions = {}) {
+  if (REPOSITORY_OVERRIDES.some(key => folder.runtime.getEnvironmentVariable?.(key))) {
+    throw workspaceError('unavailable', 'Git repository overrides are not supported for workspace requests.');
+  }
+  const maxOutputBytes = options.maxOutputBytes ?? WORKSPACE_LIMITS.gitOutputBytes;
+  const gitArgs = [
+    ...GIT_ARGS, ...(options.write ? [] : ['--no-optional-locks']),
+    ...(options.literalPaths === false ? [] : ['--literal-pathspecs']), ...args,
+  ];
+  const execOptions = { cwd: folder.root, maxOutputBytes, timeout: options.network ? 120_000 : 10_000 };
+  const result = options.write || folder.runtime.kind === 'host'
+    ? await folder.runtime.exec('git', gitArgs, { ...execOptions, ...(!options.write && { env: GIT_READ_ENV }) })
+    : await folder.runtime.exec('env', [...Object.entries(GIT_READ_ENV).map(([name, value]) => `${name}=${value}`), 'git', ...gitArgs], execOptions);
+  const overLimit = Buffer.byteLength(result.stdout) > maxOutputBytes;
+  const truncated = result.truncated === true || overLimit;
+  if (!result.killed && truncated && !options.allowPartial) throw workspaceError('request_capacity', 'Git output exceeded the workspace limit.');
+  if (result.killed || (result.code !== 0 && result.code !== options.acceptCode)) {
+    throw new GitError(result.code, result.stderr, result.stdout, result.killed);
+  }
+  return { stdout: overLimit ? Buffer.from(result.stdout).subarray(0, maxOutputBytes).toString('utf8') : result.stdout, truncated };
+}
+
+export async function git(folder: WorkspaceFolder, args: readonly string[], options?: GitOptions): Promise<string> {
+  return (await gitOutput(folder, args, options)).stdout;
+}
+
+function stripGitNewline(output: string): string {
+  return output.endsWith('\n') ? output.slice(0, -1) : output;
+}
+
+export async function gitLine(folder: WorkspaceFolder, args: readonly string[]): Promise<string> {
+  return stripGitNewline(await git(folder, args));
+}
+
+export async function optionalGitLine(folder: WorkspaceFolder, args: readonly string[]): Promise<string | undefined> {
+  const result = await gitOutput(folder, args, { acceptCode: 1 });
+  return stripGitNewline(result.stdout) || undefined;
+}
+
+async function revParse(folder: WorkspaceFolder, ...args: string[]): Promise<string | undefined> {
+  try {
+    return await gitLine(folder, ['rev-parse', ...args]);
+  } catch (error) {
+    if (!(error instanceof GitError && error.notWorkTree)) throw error;
+  }
+}
+
+export async function findRepository(folder?: WorkspaceFolder): Promise<(WorkspaceFolder & { prefix: string }) | undefined> {
+  if (!folder) return;
+  const root = await revParse(folder, '--show-toplevel');
+  const paths = runtimePath(folder.root);
+  if (!root || !paths.isAbsolute(root)) return;
+  const relative = paths.relative(root, folder.root);
+  if (paths.isAbsolute(relative) || relative === '..' || relative.startsWith(`..${paths.sep}`)) return;
+  const prefix = relative.split(paths.sep).join('/');
+  return { runtime: folder.runtime, root: paths.normalize(root), prefix };
+}
+
+export function validGitPath(path: string): boolean {
+  return path.length > 0 && Buffer.byteLength(path) <= LIMITS.pathBytes && !/[\\\0]/.test(path)
+    && !/^[a-z]:/i.test(path) && path.split('/').every(part => part && part !== '.' && part !== '..'
+      && !/^\.git$/i.test(part.replace(/[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g, '')));
+}
+
+function validatePath(folder: WorkspaceFolder, path: string): void {
+  if (!validGitPath(path)) throw new ProtocolValidationError('invalid_request', 'Choose a file inside the Git repository.');
+  if (runtimePath(folder.root) === win32 && path.split('/').some(part => /[:"<>|?*]|[. ]$|^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)|^\.?git~[1-9]/i.test(part))) {
+    throw new ProtocolValidationError('invalid_request', 'Choose a valid Windows file path.');
+  }
+}
+
+function safeTarget(folder: WorkspaceFolder, path: string, target: WorkspacePath, forWrite: boolean) {
+  const paths = runtimePath(folder.root);
+  const relative = paths.relative(folder.root, target.absolute).split(paths.sep).join('/');
+  if (target.kind === 'outside' || !validGitPath(relative)) {
+    throw new ProtocolValidationError('invalid_request', 'Path must stay inside the Git repository.');
+  }
+  if (forWrite && (target.kind === 'directory' || paths.relative(paths.resolve(folder.root, path), target.absolute))) {
+    throw new ProtocolValidationError('invalid_request', 'Git actions require a file path without symbolic links.');
+  }
+  return target;
+}
+
+export async function gitTarget(folder: WorkspaceFolder, path: string, forWrite = false) {
+  validatePath(folder, path);
+  return safeTarget(folder, path, await resolveInside(folder, path), forWrite);
+}
+
+export async function gitWriteTargets(folder: WorkspaceFolder, files: string[]) {
+  for (const path of files) validatePath(folder, path);
+  const targets = await inspectPaths(folder, files);
+  return targets.map((target, i) => ({ path: files[i]!, ...safeTarget(folder, files[i]!, target, true) }));
+}
+
+export async function withGitInput<T>(folder: WorkspaceFolder, content: Uint8Array, use: (path: string) => Promise<T>): Promise<T> {
+  const name = `.felan-git-${randomUUID()}.tmp`;
+  const paths = runtimePath(folder.root);
+  const metadata = await resolveInside(folder, '.git', { allowGitMetadata: true }).catch((error: unknown) => {
+    if (!(error instanceof ProtocolValidationError)) throw error;
+  });
+  // Standard worktrees can hide the input from status and hooks. Linked worktrees may keep metadata outside the runtime's root.
+  const relative = metadata?.kind === 'directory' && !paths.relative(paths.join(folder.root, '.git'), metadata.absolute) ? `.git/${name}` : name;
+  const target = await resolveInside(folder, relative, { allowGitMetadata: true });
+  if (target.kind !== 'missing' || paths.relative(paths.resolve(folder.root, relative), target.absolute)) {
+    throw workspaceError('unavailable', 'Could not reserve a Git input file.');
+  }
+  const { absolute } = target;
+  await folder.runtime.writeFile(absolute, content, { exclusive: true, noFollow: true });
+  try {
+    return await use(`./${relative}`);
+  } finally {
+    await removeWorkspaceFile(folder, relative);
+  }
+}
+
+export function* pathBatches(paths: Iterable<string>): Generator<string[]> {
+  let batch: string[] = [];
+  let bytes = 0;
+  for (const path of paths) {
+    // Leave room for Windows command-line quoting and the fixed Git arguments.
+    const size = Buffer.byteLength(path) + 1;
+    if (batch.length && bytes + size > 8_192) {
+      yield batch;
+      batch = [];
+      bytes = 0;
+    }
+    batch.push(path);
+    bytes += size;
+  }
+  if (batch.length) yield batch;
+}

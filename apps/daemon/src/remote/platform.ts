@@ -116,7 +116,7 @@ function claimed(value: unknown): ClaimedCommand | InvalidClaimedCommand {
       op: Reflect.get(value, 'op'), params: Reflect.get(value, 'params'),
       ...(session === null || session === undefined ? {} : { session }),
     });
-    if (command.op === 'sessions.create' && session !== null && session !== undefined) throw new Error();
+    if (!('session' in command) && session != null) throw new Error();
     const provider = Reflect.get(value, 'channel_provider');
     const requester = Reflect.get(value, 'requester_user_id');
     const automationSource = Reflect.get(value, 'automation_source');

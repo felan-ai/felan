@@ -41,6 +41,7 @@ class Token implements ConnectorTokenSource {
 
 async function fixture(options: { credential?: string; revoked?: boolean; remote?: RemoteConnectorOptions['remote'] } = {}) {
   const f = await serverFixture(); startedSession(f.root);
+  await f.registry.sessionGit.bind(f.root.sessionId, f.root.agentRuntime);
   const clock = new Clock(); const token = new Token();
   if (options.revoked) token.failure = new HostTokenExchangeError('host_revoked', 'revoked');
   let secret = options.credential;
@@ -80,6 +81,7 @@ describe('RemoteConnector sharing after login', () => {
     expect(f.connector.status()).toMatchObject({ configured: false, state: 'off', share: 'all' });
     startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
     const ids = f.registry.list().map(row => row.id).sort();
+    await Promise.all(ids.map(id => f.registry.sessionGit.bind(id, f.registry.binding(id)!.agentRuntime)));
     expect(f.connector.outbox.pendingCount()).toBe(0);
     release(); await login; await f.clock.tick();
     expect(f.secrets.read).toHaveBeenCalledExactlyOnceWith('remote', 'pat');
