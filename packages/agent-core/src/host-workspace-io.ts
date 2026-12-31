@@ -2,11 +2,10 @@ import { watch } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
 import { Agent } from 'node:http';
 import { sep } from 'node:path';
-import WebSocket from 'ws';
 import type { AgentRuntimeLoopbackWebSocket, AgentRuntimeLoopbackWebSocketHandlers } from './runtime.js';
 
 // Do not let the process-wide HTTP agent proxy the loopback connection.
-const loopbackAgent = new Agent();
+let loopbackAgent: Agent | undefined;
 
 export async function connectLoopbackWebSocket(
   url: string,
@@ -17,7 +16,8 @@ export async function connectLoopbackWebSocket(
     throw new Error('Expected a loopback WebSocket URL on 127.0.0.1');
   }
 
-  const socket = new WebSocket(target, { agent: loopbackAgent, followRedirects: false, handshakeTimeout: 10_000 });
+  const { default: WebSocket } = await import('ws');
+  const socket = new WebSocket(target, { agent: loopbackAgent ??= new Agent(), followRedirects: false, handshakeTimeout: 10_000 });
   socket.on('message', (data, isBinary) => {
     if (isBinary) socket.close(1003);
     else handlers.onMessage(data.toString());

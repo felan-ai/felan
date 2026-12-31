@@ -11,8 +11,6 @@ import { WorkspaceProcessScope } from './process-scope.js';
 import { WorkspaceTerminals, type BindTerminalSession } from './terminal.js';
 import { WorkspaceWatcher } from './watcher.js';
 
-export { WorkspaceError } from './errors.js';
-
 interface WorkspaceServiceOptions {
   lookup(session: string): Promise<WorkspaceTarget | undefined>;
   retainSession?(session: string): () => void;

@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { Type } from 'typebox';
+import { Value } from 'typebox/value';
+import { deferredUnion } from '../src/deferred-union.js';
 import {
   OPERATION_CATALOG, ROW_SCHEMA_VERSION, WORKSPACE_LIMITS, WORKSPACE_REALTIME_EVENTS, WorkspaceFrameDecoder, WorkspaceMethods, WorkspaceSendWindow,
   encodeWorkspaceFrame, parseClientCommandAccepted, parseClientCommandOutcomes, parseClientCommandRequest, parseClientEnvelope, parseClientSessionSummary, parseClientStoredSession, parseHostRegistration,
@@ -41,6 +44,17 @@ const methods = {
   'browser.detach': ['view', { id: 'view' }, null],
   'browser.status': ['view', {}, 'reported'],
 } satisfies { [M in WorkspaceMethod]: [(typeof WorkspaceMethods)[M]['access'], WorkspaceParams<M>, WorkspaceResult<M>] };
+
+it('builds a deferred union only when used and preserves it when TypeBox copies a containing schema', () => {
+  const build = vi.fn(() => [Type.Literal('ready'), Type.Literal('closed')]);
+  const schema = Type.Object({ state: deferredUnion<'ready' | 'closed'>(2, build) });
+  expect(build).not.toHaveBeenCalled();
+  const copy = Type.Unsafe<unknown>(schema);
+  expect(Value.Check(copy, { state: 'ready' })).toBe(true);
+  expect(Value.Check(copy, { state: 'unknown' })).toBe(false);
+  expect(JSON.parse(JSON.stringify(schema))).toEqual(JSON.parse(JSON.stringify(copy)));
+  expect(build).toHaveBeenCalledOnce();
+});
 
 describe('workspace methods', () => {
   it.each(Object.keys(methods) as WorkspaceMethod[])('validates %s params and result and declares its access', method => {

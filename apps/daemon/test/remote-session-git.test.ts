@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { HostAgentRuntime } from '@felan-ai/agent-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SessionGit } from '../src/remote/session-git.js';
-import { readPublishedGit } from '../src/workspace/git.js';
+import { readPublishedGit } from '../src/workspace/git-metadata.js';
 import { fixtures, offlineModel, realFixture } from './fixtures/registry.js';
 import { serverFixture } from './fixtures/server.js';
 import { createTestSessionRuntime } from './fixtures/session-runtime.js';

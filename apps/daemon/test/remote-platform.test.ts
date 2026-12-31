@@ -279,7 +279,7 @@ it('requests a stream token with host auth and rejects a different endpoint', as
   const platform = await PlatformClient.connect(f.source, { apiUrl: 'https://api.example.test', clientFactory: f.factory, fetch: fetcher });
   const close = vi.fn();
   try {
-    platform.realtime.openWorkspace({ channel: id, session: id, requester: other, access: 'view',
+    await platform.realtime.openWorkspace({ channel: id, session: id, requester: other, access: 'view',
       stream: { url: 'https://streams.example.test', key: 'stream-public' },
       subscribe: () => ({ call: vi.fn(), close }) });
     await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());

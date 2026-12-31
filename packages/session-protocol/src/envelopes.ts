@@ -1,4 +1,5 @@
 import { Type, type Static } from 'typebox';
+import { deferredUnion } from './deferred-union.js';
 import { OPERATION_CATALOG, OperationSchemas, ResultSchemas, type Operation, type OperationParams, type OperationResult } from './commands.js';
 import { parsePresentation, validateBase64, validatePrompt } from './data.js';
 import { SessionEventSchema, TextStreamEventSchema, parseSessionEvent } from './events.js';
@@ -24,16 +25,16 @@ export type ClientEnvelope = { [O in Operation]: {
   v: typeof PROTOCOL_VERSION; id: string; op: O; params: OperationParams<O>;
 } & (typeof OPERATION_CATALOG[O]['scope'] extends 'session' ? { session: string }
   : typeof OPERATION_CATALOG[O]['scope'] extends 'host' ? { session?: never } : { session?: string }) }[Operation];
-export const ClientEnvelopeSchema = Type.Unsafe<ClientEnvelope>(Type.Union(Object.entries(OperationSchemas).map(([op, params]) => Type.Object({
+export const ClientEnvelopeSchema = deferredUnion<ClientEnvelope>(Object.keys(OperationSchemas).length, () => Object.entries(OperationSchemas).map(([op, params]) => Type.Object({
   v: Type.Literal(PROTOCOL_VERSION), id: OPERATION_CATALOG[op as Operation].mutation ? Type.String({ pattern: UUID_V7_PATTERN }) : IdSchema, op: Type.Literal(op as Operation),
   ...(OPERATION_CATALOG[op as Operation].scope === 'session' ? { session: IdSchema }
     : OPERATION_CATALOG[op as Operation].scope === 'either' ? { session: Type.Optional(IdSchema) } : {}), params,
-}))));
+})));
 
 const AcceptedResponseHeaderSchema = Type.Object({ v: Type.Literal(PROTOCOL_VERSION), re: IdSchema, outcome: Type.Literal('accepted') });
 const RejectedResponseSchema = Type.Object({ v: Type.Literal(PROTOCOL_VERSION), re: IdSchema, outcome: enumOf(['rejected', 'indeterminate'] as const), error: ProtocolErrorSchema });
 export const ResponseSchema = Type.Union([
-  Type.Object({ ...AcceptedResponseHeaderSchema.properties, result: Type.Unsafe<OperationResult<Operation>>(Type.Union(Object.values(ResultSchemas))) }),
+  Type.Object({ ...AcceptedResponseHeaderSchema.properties, result: deferredUnion<OperationResult<Operation>>(Object.keys(ResultSchemas).length, () => Object.values(ResultSchemas)) }),
   RejectedResponseSchema,
 ]);
 export const InteractionNotificationSchema = Type.Object({ v: Type.Literal(PROTOCOL_VERSION), interaction: InteractionSchema });

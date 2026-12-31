@@ -2,6 +2,7 @@
 // envelope pushes host messages on the same socket, so terminal output does not wait for a poll or change the session revision.
 // Files methods use paths relative to the session folder. Git methods use paths relative to the repository root, as Git reports them.
 import { Type, type Static, type TSchema } from 'typebox';
+import { deferredUnion } from './deferred-union.js';
 import { LIMITS } from './limits.js';
 import { CounterSchema, DiagnosticTextSchema, IdSchema, NameSchema, PathSchema, enumOf, parseSchema, text } from './schema.js';
 import { WorkspaceStreamEndpointSchema } from './workspace-stream.js';
@@ -109,42 +110,51 @@ function gitOutput<S extends TSchema>(schema: S): S {
   return { ...schema, 'x-maxEncodedBytes': WORKSPACE_LIMITS.gitOutputBytes };
 }
 
-export const WorkspaceMethods = Object.freeze({
-  'files.list': method('view', Type.Object(path), Type.Union([
+function deferMethods<const M extends Record<string, () => { access: WorkspaceAccess; params: TSchema; result: TSchema }>>(methods: M) {
+  const definitions = {} as { [K in keyof M]: ReturnType<M[K]> };
+  for (const [name, build] of Object.entries(methods)) {
+    let value: ReturnType<typeof build> | undefined;
+    Object.defineProperty(definitions, name, { get: () => value ??= build(), enumerable: true });
+  }
+  return Object.freeze(definitions);
+}
+
+export const WorkspaceMethods = deferMethods({
+  'files.list': () => method('view', Type.Object(path), Type.Union([
     folderMissing, Type.Object({ available: Type.Literal(true), entries: Type.Array(WorkspaceDirectoryEntrySchema, directoryEntries) }),
   ])),
-  'files.read': method('view', Type.Object(path), WorkspaceFileTextSchema),
-  'files.find': method('view', Type.Object({ query: text(LIMITS.pathBytes) }), Type.Array(WorkspaceDirectoryEntrySchema, directoryEntries)),
-  'files.resolve': method('view', Type.Object({ paths: Type.Array(WorkspacePathSchema, directoryEntries) }),
+  'files.read': () => method('view', Type.Object(path), WorkspaceFileTextSchema),
+  'files.find': () => method('view', Type.Object({ query: text(LIMITS.pathBytes) }), Type.Array(WorkspaceDirectoryEntrySchema, directoryEntries)),
+  'files.resolve': () => method('view', Type.Object({ paths: Type.Array(WorkspacePathSchema, directoryEntries) }),
     Type.Array(Type.Object({ input: WorkspacePathSchema, ...path, kind: WorkspaceDirectoryEntrySchema.properties.type }), directoryEntries)),
-  'git.status': method('view', empty, gitOutput(WorkspaceGitStatusSchema)),
-  'git.diff': method('view', Type.Object({ ...path, staged: Type.Boolean() }), gitOutput(diff)),
-  'git.log': method('view', Type.Object({ limit: Type.Integer({ minimum: 1, maximum: WORKSPACE_LIMITS.directoryEntries }) }), gitOutput(Type.Object({
+  'git.status': () => method('view', empty, gitOutput(WorkspaceGitStatusSchema)),
+  'git.diff': () => method('view', Type.Object({ ...path, staged: Type.Boolean() }), gitOutput(diff)),
+  'git.log': () => method('view', Type.Object({ limit: Type.Integer({ minimum: 1, maximum: WORKSPACE_LIMITS.directoryEntries }) }), gitOutput(Type.Object({
     commits: Type.Array(Type.Object({ hash: revision, parents: Type.Array(revision), refs: Type.Array(Type.Object(gitRef)),
       subject: text(WORKSPACE_LIMITS.gitOutputBytes), message: text(WORKSPACE_LIMITS.gitOutputBytes), author: text(4096), time: CounterSchema,
       stats: Type.Optional(Type.Object({ files: CounterSchema, insertions: CounterSchema, deletions: CounterSchema })) })),
     more: Type.Boolean(), current: historyRef, upstream: historyRef, base: historyRef, mergeBase: Type.Optional(revision),
   }))),
-  'git.branches': method('view', empty, gitOutput(Type.Array(Type.Object({ name: refName, current: Type.Boolean(), remote: Type.Optional(Type.Literal(true)) })))),
-  'git.commitFiles': method('view', Type.Object({ commit: commitId }), gitOutput(Type.Array(Type.Object(gitFile)))),
-  'git.commitDiff': method('view', Type.Object({ commit: commitId, ...path, ...oldPath }), gitOutput(diff)),
-  'git.pullRequestUrl': method('view', empty, Type.Union([Type.String({ ...text(4096, 1), pattern: '^https?://[^\\s]+$' }), Type.Null()])),
-  'git.commitMessage': method('control', empty, text(LIMITS.instructionsBytes)),
-  'git.action': method('control', WorkspaceGitActionSchema, Type.Null()),
-  'watch.start': method('view', empty, Type.Null()),
-  'watch.stop': method('view', empty, Type.Null()),
-  'terminal.open': method('control', Type.Object(terminalSize), WorkspaceTerminalInfoSchema),
-  'terminal.list': method('control', empty, Type.Array(WorkspaceTerminalInfoSchema, { maxItems: WORKSPACE_LIMITS.terminalsPerSession })),
-  'terminal.read': method('control', Type.Object({ id: IdSchema, inspectChild: Type.Optional(Type.Boolean()) }), Type.Union([
+  'git.branches': () => method('view', empty, gitOutput(Type.Array(Type.Object({ name: refName, current: Type.Boolean(), remote: Type.Optional(Type.Literal(true)) })))),
+  'git.commitFiles': () => method('view', Type.Object({ commit: commitId }), gitOutput(Type.Array(Type.Object(gitFile)))),
+  'git.commitDiff': () => method('view', Type.Object({ commit: commitId, ...path, ...oldPath }), gitOutput(diff)),
+  'git.pullRequestUrl': () => method('view', empty, Type.Union([Type.String({ ...text(4096, 1), pattern: '^https?://[^\\s]+$' }), Type.Null()])),
+  'git.commitMessage': () => method('control', empty, text(LIMITS.instructionsBytes)),
+  'git.action': () => method('control', WorkspaceGitActionSchema, Type.Null()),
+  'watch.start': () => method('view', empty, Type.Null()),
+  'watch.stop': () => method('view', empty, Type.Null()),
+  'terminal.open': () => method('control', Type.Object(terminalSize), WorkspaceTerminalInfoSchema),
+  'terminal.list': () => method('control', empty, Type.Array(WorkspaceTerminalInfoSchema, { maxItems: WORKSPACE_LIMITS.terminalsPerSession })),
+  'terminal.read': () => method('control', Type.Object({ id: IdSchema, inspectChild: Type.Optional(Type.Boolean()) }), Type.Union([
     Type.Object({ ...terminalInfo, output: text(WORKSPACE_LIMITS.scrollbackBytes), offset: CounterSchema, hasChild: Type.Optional(Type.Boolean()) }), Type.Null(),
   ])),
-  'terminal.write': method('control', Type.Object({ id: IdSchema, data: text(WORKSPACE_LIMITS.terminalWriteBytes) }), Type.Null()),
-  'terminal.resize': method('control', Type.Object({ id: IdSchema, ...terminalSize }), Type.Null()),
-  'terminal.close': method('control', Type.Object({ id: IdSchema }), Type.Null()),
-  'browser.attach': method('view', Type.Object({ id: IdSchema }), Type.Null()),
-  'browser.send': method('control', Type.Object({ id: IdSchema, data: text(WORKSPACE_LIMITS.browserInputBytes) }), Type.Null()),
-  'browser.detach': method('view', Type.Object({ id: IdSchema }), Type.Null()),
-  'browser.status': method('view', empty, WorkspaceBrowserStatusSchema),
+  'terminal.write': () => method('control', Type.Object({ id: IdSchema, data: text(WORKSPACE_LIMITS.terminalWriteBytes) }), Type.Null()),
+  'terminal.resize': () => method('control', Type.Object({ id: IdSchema, ...terminalSize }), Type.Null()),
+  'terminal.close': () => method('control', Type.Object({ id: IdSchema }), Type.Null()),
+  'browser.attach': () => method('view', Type.Object({ id: IdSchema }), Type.Null()),
+  'browser.send': () => method('control', Type.Object({ id: IdSchema, data: text(WORKSPACE_LIMITS.browserInputBytes) }), Type.Null()),
+  'browser.detach': () => method('view', Type.Object({ id: IdSchema }), Type.Null()),
+  'browser.status': () => method('view', empty, WorkspaceBrowserStatusSchema),
 });
 
 export const WorkspaceEventSchemas = Object.freeze({
@@ -186,7 +196,7 @@ export type WorkspaceEvent<E extends WorkspaceEventName = WorkspaceEventName> = 
 } }[E];
 export type WorkspaceFrame = WorkspaceRequest | WorkspaceResponse | WorkspaceEvent;
 
-export const WorkspaceFrameSchema = Type.Unsafe<WorkspaceFrame>(Type.Union([
+export const WorkspaceFrameSchema = deferredUnion<WorkspaceFrame>(3 * Object.keys(WorkspaceMethods).length + Object.keys(WorkspaceEventSchemas).length, () => [
   ...Object.entries(WorkspaceMethods).flatMap(([name, { params, result }]) => {
     const reply = { type: Type.Literal('response'), re: IdSchema, method: Type.Literal(name) };
     return [Type.Object({ type: Type.Literal('request'), id: IdSchema, method: Type.Literal(name), params }),
@@ -194,7 +204,7 @@ export const WorkspaceFrameSchema = Type.Unsafe<WorkspaceFrame>(Type.Union([
       Type.Object({ ...reply, outcome: Type.Literal('rejected'), error })];
   }),
   ...Object.entries(WorkspaceEventSchemas).map(([event, data]) => Type.Object({ type: Type.Literal('event'), event: Type.Literal(event), data })),
-], { 'x-maxEncodedBytes': WORKSPACE_LIMITS.frameBytes }));
+], { 'x-maxEncodedBytes': WORKSPACE_LIMITS.frameBytes });
 export function parseWorkspaceFrame(value: unknown): WorkspaceFrame {
   return parseSchema(WorkspaceFrameSchema, value);
 }

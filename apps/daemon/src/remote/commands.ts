@@ -25,7 +25,7 @@ export interface RemoteCommandDependencies {
   capabilities: HostCapabilities;
   workspace?: {
     access(): WorkspaceAccessSetting;
-    open(channel: string, session: string, requester: string, access: WorkspaceAccess, stream?: WorkspaceStreamEndpoint): () => void;
+    open(channel: string, session: string, requester: string, access: WorkspaceAccess, stream?: WorkspaceStreamEndpoint): Promise<() => void>;
   };
   journal: CommandJournal;
   unrecordedIsIndeterminate?(): boolean;
@@ -83,7 +83,7 @@ export class RemoteCommandExecutor {
       if ((!entry || entry.deferred && !entry.createdSession) && previouslyClaimed && row.expiresAt <= batch.receivedAt - 5_000) {
         return this.complete(id, identity, failure(id, 'expired', 'Remote command expired before admission.'));
       }
-      if (command.op === 'workspace.open') return this.openWorkspace(id, identity, command, requester);
+      if (command.op === 'workspace.open') return await this.openWorkspace(id, identity, command, requester);
       const replay = entry !== undefined && !entry.deferred;
       const workspace = isRemoteWorkspaceOperation(command.op)
         ? this.authorizeWorkspace(command, requester, row.channel !== undefined || row.automation !== undefined) : undefined;
@@ -133,7 +133,7 @@ export class RemoteCommandExecutor {
     }
   }
 
-  private openWorkspace(id: string, identity: string, command: Extract<RemoteCommand, { op: 'workspace.open' }>, requester: string | undefined): RemoteCommandOutcome {
+  private async openWorkspace(id: string, identity: string, command: Extract<RemoteCommand, { op: 'workspace.open' }>, requester: string | undefined): Promise<RemoteCommandOutcome> {
     const workspace = this.options.workspace;
     const refuse = (code: string, message: string) => this.complete(id, identity, failure(id, code, message));
     if (!workspace) return refuse('unsupported_operation', 'Workspace streams are not available on this host.');
@@ -142,9 +142,9 @@ export class RemoteCommandExecutor {
     const access = workspace.access();
     if (access === 'off') return refuse('access_off', 'Workspace access is off.');
     if (access === 'view' && command.params.access === 'control') return refuse('forbidden', 'This host permits workspace viewing only.');
-    const close = command.params.stream
+    const close = await (command.params.stream
       ? workspace.open(id, command.session, requester, command.params.access, command.params.stream)
-      : workspace.open(id, command.session, requester, command.params.access);
+      : workspace.open(id, command.session, requester, command.params.access));
     try { return this.complete(id, identity, { v: 1, re: id, outcome: 'accepted', result: { channel: id } }); }
     catch (error) { close(); throw error; }
   }

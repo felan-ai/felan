@@ -1,6 +1,7 @@
 import { encodeWorkspaceFrame, ProtocolValidationError, WORKSPACE_LIMITS, WorkspaceFrameDecoder, WorkspaceSendWindow,
   type WorkspaceDataMessage, type WorkspaceFrame, type WorkspaceMessage, type WorkspaceRequest, type WorkspaceResponse } from '@felan-ai/session-protocol';
-import { WorkspaceError, type WorkspaceService, type WorkspaceSubscription } from '../workspace/index.js';
+import { WorkspaceError } from '../workspace/errors.js';
+import type { WorkspaceService, WorkspaceSubscription } from '../workspace/index.js';
 import { diagnosticMessage } from './admission.js';
 import { commandError } from './commands.js';
 import type { HeldFrame, SessionFanout } from './fanout.js';

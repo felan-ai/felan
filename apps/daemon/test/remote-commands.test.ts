@@ -315,7 +315,7 @@ async function realServer(options: Omit<Parameters<typeof serverFixture>[0], 'no
 it('opens and replays the owner workspace command without admitting it as a session request', async () => {
   const command = { op: 'workspace.open', session, params: { access: 'view' } } as const;
   const f = await fixture();
-  const open = vi.fn(() => vi.fn());
+  const open = vi.fn(async () => vi.fn());
   const options = { ...f.options, workspace: { access: () => 'control' as const, open } };
   const row = { id: id(), requester, expiresAt, command };
   const outcome = await new RemoteCommandExecutor(options).execute(row);
@@ -333,7 +333,7 @@ it('opens and replays the owner workspace command without admitting it as a sess
 
 it('passes the configured stream endpoint to the host without changing the outcome', async () => {
   const f = await fixture();
-  const open = vi.fn<NonNullable<RemoteCommandDependencies['workspace']>['open']>(() => vi.fn());
+  const open = vi.fn<NonNullable<RemoteCommandDependencies['workspace']>['open']>(async () => vi.fn());
   const stream = { url: 'https://streams.example.test', key: 'stream-public' };
   const row = { id: id(), requester, expiresAt, command: { op: 'workspace.open', session, params: { access: 'view', stream } } } as const;
   const executor = new RemoteCommandExecutor({ ...f.options, workspace: { access: () => 'control', open } });
@@ -348,7 +348,7 @@ it.each([
   { owner: true, shared: true, access: 'view', requested: 'control', code: 'forbidden' },
 ] as const)('rejects workspace.open with $code for owner=$owner, shared=$shared, $requested on $access', async input => {
   const f = await fixture();
-  const open = vi.fn(() => vi.fn());
+  const open = vi.fn(async () => vi.fn());
   const executor = new RemoteCommandExecutor({ ...f.options, isShared: () => input.shared,
     workspace: { access: () => input.access, open } });
   await expect(executor.execute({ id: id(), requester: input.owner ? requester : randomUUID(), expiresAt,

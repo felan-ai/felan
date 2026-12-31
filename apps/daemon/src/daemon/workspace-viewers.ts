@@ -10,15 +10,16 @@ export interface WorkspaceViewers {
 export const WORKSPACE_VIEWERS_SERVICE = defineServiceContract<WorkspaceViewers>('felan.workspace-viewers', 1);
 
 export class WorkspaceViewerCounts {
-  private readonly counts = new Map<string, number>();
-  private readonly listeners = new Set<Listener>();
+  private counts?: Map<string, number>;
+  private listeners?: Set<Listener>;
 
   readonly service: WorkspaceViewers = Object.freeze({
-    count: (session: string) => this.counts.get(session) ?? 0,
+    count: (session: string) => this.counts?.get(session) ?? 0,
     subscribe: (listener: Listener) => {
       const notify: Listener = (session, count) => listener(session, count);
-      this.listeners.add(notify);
-      return () => { this.listeners.delete(notify); };
+      const listeners = this.listeners ??= new Set();
+      listeners.add(notify);
+      return () => { listeners.delete(notify); };
     },
   });
 
@@ -33,9 +34,9 @@ export class WorkspaceViewerCounts {
   }
 
   private update(session: string, count: number): void {
-    if (count) this.counts.set(session, count);
-    else this.counts.delete(session);
-    for (const listener of [...this.listeners]) {
+    if (count) (this.counts ??= new Map()).set(session, count);
+    else this.counts?.delete(session);
+    for (const listener of [...this.listeners ?? []]) {
       try { void Promise.resolve(listener(session, count)).catch(() => {}); } catch {}
     }
   }

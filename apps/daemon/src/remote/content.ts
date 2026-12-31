@@ -11,7 +11,7 @@ import {
 import { wellFormed } from '../daemon/message-sanitize.js';
 import type { LoadedSkill } from '../daemon/projection.js';
 import { redact } from '../logger.js';
-import { publishedGitBranch } from '../workspace/git.js';
+import { publishedGitBranch } from '../workspace/git-metadata.js';
 
 export type PublishedChange = Extract<KnownSessionChange, { type: typeof PUBLISHED_CHANGE_TYPES[number] }>;
 export interface PublicationEntry { seq: number; rev: number; occurredAt: number; change: PublishedChange }

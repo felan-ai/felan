@@ -283,7 +283,7 @@ it('aborts a viewer Git request and waits for it when the session closes', async
     return { stdout: '', stderr: '', code: 143, killed: true };
   });
   try {
-    const subscription = server.workspace.subscribe(root.sessionId, vi.fn());
+    const subscription = (await server.getWorkspace()).subscribe(root.sessionId, vi.fn());
     const request = expect(subscription.call('git.status', {}, 'view')).rejects.toMatchObject({ code: 'unavailable' });
     await entered.promise;
     const closed = registry.close(root.sessionId).then(() => { order.push('closed'); });
@@ -307,7 +307,7 @@ it('restores an open evicted session without running the agent, refreshes after 
     configuration: new TestHostConfiguration({ definitions: [], assertCurrent: () => f.registry.assertAdmission() }) });
   cleanups.push(() => server.close());
   const listener = vi.fn();
-  const subscription = server.workspace.subscribe(id, listener);
+  const subscription = (await server.getWorkspace()).subscribe(id, listener);
   expect(await subscription.call('files.read', { path: 'evicted.md' }, 'view')).toEqual({ kind: 'text', content: 'still here\n', language: 'markdown' });
   expect(f.store.sessionMetadata(id)).toMatchObject({ state: 'open', residency: 'warm', run: { state: 'idle' } });
   expect(turn).not.toHaveBeenCalled();

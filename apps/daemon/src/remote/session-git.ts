@@ -1,8 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { AgentRuntime } from '@felan-ai/agent-core';
 import type { PublishedGit } from '@felan-ai/session-protocol';
-import { readPublishedGit } from '../workspace/git.js';
-import { openFolder } from '../workspace/paths.js';
+import { readPublishedGit } from '../workspace/git-metadata.js';
 import { WorkspaceProcessScope } from '../workspace/process-scope.js';
 
 const staleAfterMs = 5_000;
@@ -103,6 +102,7 @@ export class SessionGit {
     const { runtime } = binding;
     const target = { runtime, folder: runtime.cwd, processes: binding.processes };
     const inspect = async () => {
+      const { openFolder } = await import('../workspace/paths.js');
       const folder = await openFolder(target);
       return folder ? readPublishedGit(folder) : { repository: false };
     };

@@ -92,10 +92,32 @@ async function connect(target: ResolvedDaemonTarget) {
 }
 
 describe('daemon workspace channels over the local socket', { timeout: 30_000 }, () => {
+  it('starts without a workspace service and creates it once for concurrent opens', async () => {
+    const f = await fixture();
+    const observe = vi.spyOn(f.registry, 'observeWorkspaceDisposal');
+    expect(observe).not.toHaveBeenCalled();
+    const peer = await f.connect();
+    expect(observe).not.toHaveBeenCalled();
+    const first = f.server.getWorkspace();
+    const channel = await peer.open(f.session, 'view');
+    expect(await f.server.getWorkspace()).toBe(await first);
+    expect(observe).toHaveBeenCalledOnce();
+    expect(await peer.close(channel)).toMatchObject({ outcome: 'accepted' });
+  });
+
+  it('does not hand out a workspace service when shutdown wins the first open', async () => {
+    const f = await fixture();
+    const opening = f.server.getWorkspace();
+    const closed = f.server.close();
+    await expect(opening).rejects.toMatchObject({ code: 'unavailable' });
+    await closed;
+    await expect(f.server.getWorkspace()).rejects.toMatchObject({ code: 'unavailable' });
+  });
+
   it('records local stream lifecycle and unexpected call failures in the operational log', async () => {
     const f = await fixture();
     const call = vi.fn().mockRejectedValue(new Error('private data from /checkout/file.txt'));
-    vi.spyOn(f.server.workspace, 'subscribe').mockReturnValueOnce({ call, close() {} });
+    vi.spyOn(await f.server.getWorkspace(), 'subscribe').mockReturnValueOnce({ call, close() {} });
     const peer = await f.connect();
     const channel = await peer.open(f.session, 'view');
     const request = { type: 'request', id: 'list', method: 'files.list', params: { path: 'private-file.txt' } } as const;

@@ -1,5 +1,6 @@
 import type { AgentRuntime, AgentRuntimeLoopbackWebSocket } from '@felan-ai/agent-core';
 import { LIMITS, WORKSPACE_LIMITS, type WorkspaceBrowserEvent, type WorkspaceBrowserStatus, type WorkspaceEvent, type WorkspaceMethod } from '@felan-ai/session-protocol';
+import { portState, prunePort, reports, type PortListener } from './browser-port.js';
 import { workspaceError } from './errors.js';
 import type { WorkspaceContext, WorkspaceDispatch } from './handlers.js';
 
@@ -9,38 +10,6 @@ const waiting = '{"type":"waiting"}';
 
 /** Return a promise for a replaceable browser frame if the transport cannot accept the next frame yet. */
 export type WorkspaceEventSink = (event: WorkspaceEvent, kind?: 'browser-frame') => unknown;
-
-type PortListener = (port: number | undefined) => void;
-interface BrowserPort {
-  port: number | undefined;
-  listeners: Set<PortListener>;
-}
-const reports = new WeakMap<AgentRuntime, Map<string, BrowserPort>>();
-
-function portState(runtime: AgentRuntime, session: string): BrowserPort {
-  const sessions = reports.get(runtime) ?? new Map<string, BrowserPort>();
-  reports.set(runtime, sessions);
-  const state = sessions.get(session) ?? { port: undefined, listeners: new Set<PortListener>() };
-  sessions.set(session, state);
-  return state;
-}
-
-function prunePort(runtime: AgentRuntime, session: string, state: BrowserPort): void {
-  const sessions = reports.get(runtime);
-  if (state.port === undefined && !state.listeners.size && sessions?.get(session) === state) sessions.delete(session);
-}
-
-export function reportWorkspaceBrowserPort(runtime: AgentRuntime, session: string, port?: number): void {
-  if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65_535)) {
-    throw new Error('Invalid browser live view port.');
-  }
-  const state = portState(runtime, session);
-  if (state.port !== port) {
-    state.port = port;
-    for (const listener of [...state.listeners]) listener(port);
-  }
-  prunePort(runtime, session, state);
-}
 
 function messageType(data: string): string {
   try {

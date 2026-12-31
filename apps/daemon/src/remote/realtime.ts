@@ -3,7 +3,7 @@ import {
   type RealtimeNotification, type TextStreamEvent,
 } from '@felan-ai/session-protocol';
 import { retryDelay, schedule, systemClock, type RemoteClock, type RetryOptions, type TimerHandle } from './backoff.js';
-import { WorkspaceRealtimeHost, type WorkspaceRealtimeOpen, type WorkspaceStreamTransport } from './workspace-realtime.js';
+import type { WorkspaceRealtimeHost, WorkspaceRealtimeOpen, WorkspaceStreamTransport } from './workspace-realtime.js';
 import { commandError } from '../daemon/commands.js';
 
 const STREAM_INTERVAL_MS = 250;
@@ -92,13 +92,13 @@ export class RemoteRealtime {
   #streams = new Map<string, StreamState>();
   #bufferBytes = 0;
   #closed = false;
-  readonly #workspaces: WorkspaceRealtimeHost;
+  #workspaces?: WorkspaceRealtimeHost;
+  #workspaceLoading?: Promise<WorkspaceRealtimeHost>;
 
   constructor(client: RealtimeClientPort, options: RemoteRealtimeOptions) {
     this.#client = client;
     this.#options = options;
     this.#clock = options.clock ?? systemClock;
-    this.#workspaces = new WorkspaceRealtimeHost(client, this.#clock, options.authorize, options.workspaceStream);
   }
 
   subscribeCommands(hostId: string, listener: (notification: CommandNotification) => void, onSubscribed?: () => void): () => void {
@@ -172,12 +172,17 @@ export class RemoteRealtime {
     for (const stream of this.#streamsOf(session)) this.#dropStream(stream);
   }
 
-  openWorkspace(options: WorkspaceRealtimeOpen): () => void {
+  async openWorkspace(options: WorkspaceRealtimeOpen): Promise<() => void> {
     if (this.#closed) throw commandError('unavailable', 'Realtime is closed.');
-    return this.#workspaces.open(options);
+    const host = this.#workspaces ?? await (this.#workspaceLoading ??= import('./workspace-realtime.js').then(({ WorkspaceRealtimeHost }) =>
+      this.#workspaces = new WorkspaceRealtimeHost(this.#client, this.#clock, this.#options.authorize, this.#options.workspaceStream)));
+    if (this.#closed) throw commandError('unavailable', 'Realtime is closed.');
+    return host.open(options);
   }
 
-  closeWorkspaceStreams(session?: string): Promise<void> { return this.#workspaces.close(session); }
+  closeWorkspaceStreams(session?: string): Promise<void> {
+    return this.#workspaces?.close(session) ?? this.#workspaceLoading?.then(host => host.close(session), () => {}) ?? Promise.resolve();
+  }
 
   async close(): Promise<void> {
     this.#closed = true;

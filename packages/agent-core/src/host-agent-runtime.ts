@@ -49,7 +49,6 @@ import type {
   ExecResult,
 } from './runtime.js';
 import { fileListingGlobMatcher, normalizeFileListingPath } from './file-listing.js';
-import { connectLoopbackWebSocket, watchDirectory } from './host-workspace-io.js';
 import type { Classifier } from './classifier/index.js';
 import { createSilentLogger, type Logger } from './logger.js';
 import type { RuntimeFiles, RuntimeFileInfo } from './runtime-files.js';
@@ -83,7 +82,10 @@ export class HostAgentRuntime implements AgentRuntime {
   readonly processes: AgentRuntimeProcesses;
   readonly privateRuntime: AgentRuntimePrivateRuntime;
   readonly terminals: AgentRuntimeTerminals & Required<Pick<AgentRuntimeTerminals, 'startInteractive'>>;
-  readonly connectLoopbackWebSocket = connectLoopbackWebSocket;
+  readonly connectLoopbackWebSocket: NonNullable<AgentRuntime['connectLoopbackWebSocket']> = async (url, handlers) => {
+    const { connectLoopbackWebSocket } = await import('./host-workspace-io.js');
+    return connectLoopbackWebSocket(url, handlers);
+  };
   readonly userHome?: string;
   readonly files: RuntimeFiles;
 
@@ -289,6 +291,7 @@ export class HostAgentRuntime implements AgentRuntime {
   }
 
   async watch(directory: string, onChange: () => void): ReturnType<NonNullable<AgentRuntime['watch']>> {
+    const { watchDirectory } = await import('./host-workspace-io.js');
     return watchDirectory(await this.#resolvePath(directory), onChange);
   }
 

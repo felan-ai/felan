@@ -16,9 +16,9 @@ import type { HostLifecycle, HostMode } from './lifecycle.js';
 import type { HostCompositionInfo } from './host-config.js';
 import { headlessJsonEvent } from './headless-json.js';
 import type { WorkspaceService } from '../workspace/index.js';
-import { createRegistryWorkspace } from '../workspace/registry.js';
+import type { createRegistryWorkspace } from '../workspace/registry.js';
 import type { WorkspaceLog } from './operational-log.js';
-import { WorkspaceSocketChannel } from './workspace-socket.js';
+import type { WorkspaceSocketChannel } from './workspace-socket.js';
 
 type Kind = OperationParams<'hello'>['kind'];
 const workspaceOperations = ['workspace.open', 'workspace.send', 'workspace.close'] as const;
@@ -103,8 +103,7 @@ export class SessionServer {
   private remote: RemoteControl | undefined;
   setRemote(remote: RemoteControl): void { this.remote = remote; this.commands.setRemote(remote); }
   readonly principal: string;
-  readonly workspace: WorkspaceService;
-  private readonly closeWorkspace: () => Promise<void>;
+  private workspace?: Promise<ReturnType<typeof createRegistryWorkspace>>;
   private closing: Promise<void> | undefined;
 
   constructor(private readonly options: SessionServerOptions) {
@@ -114,8 +113,6 @@ export class SessionServer {
     this.admission = new OrderedAdmission(registry.options.store, { committed: revisions => this.invalidateConnections(revisions), dispatched: revisions => registry.publishCommitted(revisions) });
     this.unbindCommands = registry.bindCommandDispatcher(() => true);
     this.unbindInvalidation = registry.subscribeInvalidation(revisions => this.invalidate(revisions));
-    const { workspace, close } = createRegistryWorkspace(registry, options.model, this.lifetime.signal);
-    this.workspace = workspace; this.closeWorkspace = close;
     this.unbindBroker = registry.subscribeInteractions(interaction => {
       options.broker?.observe?.(interaction);
       if (interaction.scope.kind === 'host') {
@@ -141,7 +138,15 @@ export class SessionServer {
     this.stopped = true; this.lifetime.abort(); this.unwatch(); this.listener?.close();
     for (const connection of [...this.connections]) connection.out.close();
     this.unbindCommands(); this.unbindInvalidation(); this.unbindBroker();
-    return this.closing = this.closeWorkspace();
+    return this.closing = this.workspace?.then(binding => binding.close(), () => {}) ?? Promise.resolve();
+  }
+
+  async getWorkspace(): Promise<WorkspaceService> {
+    if (this.stopped) throw commandError('unavailable', 'The workspace service is closed.');
+    const binding = await (this.workspace ??= import('../workspace/registry.js').then(({ createRegistryWorkspace }) =>
+      createRegistryWorkspace(this.options.registry, this.options.model, this.lifetime.signal)));
+    if (this.stopped) throw commandError('unavailable', 'The workspace service is closed.');
+    return binding.workspace;
   }
 
   sealCommands(): void { this.sealed = true; }
@@ -448,9 +453,12 @@ export class SessionServer {
   private async workspaceRequest(connection: Connection, request: WorkspaceCommand): Promise<void> {
     const channels = connection.workspaceChannels;
     if (request.op === 'workspace.open') {
+      const [workspace, { WorkspaceSocketChannel }] = await Promise.all([this.getWorkspace(), import('./workspace-socket.js')]);
+      if (connection.closed) return;
+      if (this.admissionClosed()) throw this.stoppingError();
       if (channels.size >= LIMITS.inflightRequests) throw commandError('request_capacity');
       const channel = randomUUID();
-      channels.set(channel, new WorkspaceSocketChannel(channel, connection.out, this.workspace, request.session, this.options.workspaceLog));
+      channels.set(channel, new WorkspaceSocketChannel(channel, connection.out, workspace, request.session, this.options.workspaceLog));
       connection.out.send(accepted(request, { channel })); return;
     }
     const { channel } = request.params;

@@ -101,16 +101,25 @@ function setup(log?: WorkspaceLog, authorization?: Promise<void>) {
   } });
   managers.push(manager);
   const id = (index = 1) => `019a0000-0000-7000-8000-${index.toString(16).padStart(12, '0')}`;
-  function open({ access = 'view', channel = id(), target = session, requestedBy = requester }:
+  async function open({ access = 'view', channel = id(), target = session, requestedBy = requester }:
     { access?: WorkspaceAccess; channel?: string; target?: string; requestedBy?: string } = {}) {
     const call = vi.fn<WorkspaceSubscription['call']>().mockResolvedValue({ available: true, entries: [] });
     const close = vi.fn();
     let emit: ((event: WorkspaceEvent, kind?: 'browser-frame') => unknown) | undefined;
-    const cancel = manager.openWorkspace({ channel, session: target, requester: requestedBy, access, ...(log ? { log } : {}), subscribe: sink => { emit = sink; return { call, close }; } });
+    const cancel = await manager.openWorkspace({ channel, session: target, requester: requestedBy, access, ...(log ? { log } : {}), subscribe: sink => { emit = sink; return { call, close }; } });
     return { call, cancel, close, emit: (event: WorkspaceEvent, kind?: 'browser-frame') => emit?.(event, kind), socket: () => channels.get(`workspace:${channel}`)! };
   }
   return { manager, channels, order, open, id };
 }
+
+it('does not join a workspace if Realtime closes during the first open', async () => {
+  const f = setup();
+  const opening = f.open();
+  const closed = f.manager.close();
+  await expect(opening).rejects.toMatchObject({ code: 'unavailable' });
+  await closed;
+  expect(f.channels.size).toBe(0);
+});
 
 it('keeps a session on the host while a remote workspace is joining or open', async () => {
   vi.useRealTimers();
@@ -124,7 +133,7 @@ it('keeps a session on the host while a remote workspace is joining or open', as
   const target = draft.sessionId;
   const channel = remote.id();
   try {
-    remote.manager.openWorkspace({ channel, session: target, requester, access: 'view', subscribe: sink => ws.workspace.subscribe(target, sink) });
+    await remote.manager.openWorkspace({ channel, session: target, requester, access: 'view', subscribe: sink => ws.workspace.subscribe(target, sink) });
     expect(workspaceViewers.service.count(target)).toBe(1);
     expect(await f.registry.evictIdle()).not.toContain(target);
     expect(f.registry.binding(target)).toBe(draft);
@@ -155,7 +164,7 @@ it('keeps a session on the host while a remote workspace is joining or open', as
 
 it('logs remote stream activity and unexpected calls without request or error details', async () => {
   const log = { workspaceOpening: vi.fn(), workspaceClosed: vi.fn(), workspaceFailure: vi.fn() };
-  const f = setup(log); const stream = f.open();
+  const f = setup(log); const stream = await f.open();
   stream.call.mockRejectedValueOnce(new Error('private data from /checkout/file.txt'));
   await vi.advanceTimersByTimeAsync(0);
   const socket = stream.socket(); socket.viewer(true); socket.request(request);
@@ -178,7 +187,7 @@ function diffResponse(): WorkspaceResult<'git.diff'> {
 const diff = { type: 'request', id: 'diff', method: 'git.diff', params: { path: 'file.txt', staged: false } } as const;
 
 it('joins the private topic with host auth and limits a view stream to view methods and events', async () => {
-  const f = setup(); const stream = f.open();
+  const f = setup(); const stream = await f.open();
   await vi.advanceTimersByTimeAsync(0);
   const socket = stream.socket();
   expect(f.order).toEqual(['auth', `workspace:${f.id()}`]);
@@ -206,7 +215,7 @@ it('joins the private topic with host auth and limits a view stream to view meth
 });
 
 it('lets a control stream list and read terminals and receive terminal events', async () => {
-  const f = setup(); const stream = f.open({ access: 'control' });
+  const f = setup(); const stream = await f.open({ access: 'control' });
   const snapshot = { ...terminalInfo, output: 'hello', offset: 0 };
   stream.call.mockResolvedValueOnce([terminalInfo]).mockResolvedValueOnce(snapshot);
   await vi.advanceTimersByTimeAsync(0);
@@ -226,7 +235,7 @@ it('lets a control stream list and read terminals and receive terminal events', 
 });
 
 it('delivers a diff with a 16 MiB encoded result intact through acknowledged parts', async () => {
-  const f = setup(); const stream = f.open(); const result = diffResponse();
+  const f = setup(); const stream = await f.open(); const result = diffResponse();
   expect(Buffer.byteLength(JSON.stringify(result))).toBe(16 * 1024 * 1024);
   stream.call.mockResolvedValue(result);
   await vi.advanceTimersByTimeAsync(0);
@@ -245,7 +254,7 @@ it('delivers a diff with a 16 MiB encoded result intact through acknowledged par
 }, 15_000);
 
 it('retains one response, limits unacknowledged bytes and closes a viewer that stops acknowledging', async () => {
-  const f = setup(); const stream = f.open(); stream.call.mockResolvedValue(diffResponse());
+  const f = setup(); const stream = await f.open(); stream.call.mockResolvedValue(diffResponse());
   await vi.advanceTimersByTimeAsync(0);
   const socket = stream.socket(); socket.acknowledge = false; socket.decode = false; socket.viewer(true); socket.request(diff);
   for (let index = 0; index < 20; index++) socket.request({ ...request, id: `list-${index}` });
@@ -271,7 +280,7 @@ function largeResolveRequest(id: string): WorkspaceRequest {
 }
 
 it.each(['whole message', 'declared frame size'] as const)('closes before dispatch when the %s is oversized', async kind => {
-  const f = setup(); const stream = f.open();
+  const f = setup(); const stream = await f.open();
   await vi.advanceTimersByTimeAsync(0);
   const socket = stream.socket(); socket.viewer(true);
   const frame = largeResolveRequest('oversized');
@@ -293,7 +302,7 @@ it.each(['whole message', 'declared frame size'] as const)('closes before dispat
 });
 
 it.each(['count', 'bytes'] as const)('bounds queued requests by %s even while one request cannot finish', async limit => {
-  const f = setup(); const stream = f.open();
+  const f = setup(); const stream = await f.open();
   const release = Promise.withResolvers<void>();
   stream.call.mockImplementationOnce(async () => { await release.promise; return { available: true, entries: [] }; });
   await vi.advanceTimersByTimeAsync(0);
@@ -325,7 +334,7 @@ it.each(['count', 'bytes'] as const)('bounds queued requests by %s even while on
 });
 
 it('caps repeated inbound messages even if they do not consume frame sequence numbers', async () => {
-  const f = setup(); const stream = f.open({ access: 'control' }); stream.call.mockResolvedValue(null);
+  const f = setup(); const stream = await f.open({ access: 'control' }); stream.call.mockResolvedValue(null);
   await vi.advanceTimersByTimeAsync(0);
   const socket = stream.socket(); socket.viewer(true);
   socket.request({ type: 'request', id: 'write', method: 'terminal.write', params: { id: terminal, data: 'hello' } });
@@ -338,7 +347,7 @@ it('caps repeated inbound messages even if they do not consume frame sequence nu
 });
 
 it('closes on an inbound byte flood before a multipart frame finishes', async () => {
-  const f = setup(); const stream = f.open();
+  const f = setup(); const stream = await f.open();
   await vi.advanceTimersByTimeAsync(0);
   const socket = stream.socket(); socket.viewer(true);
   const parts = encodeWorkspaceFrame({ type: 'response', re: 'diff', method: 'git.diff', outcome: 'accepted', result: diffResponse() }, 1);
@@ -357,46 +366,46 @@ it('closes on an inbound byte flood before a multipart frame finishes', async ()
 it('reserves no more than eight streams per session or 32 per host, including streams still joining', async () => {
   const f = setup();
   for (let index = 0; index < WORKSPACE_STREAMS_PER_HOST; index++) {
-    f.open({ channel: f.id(index + 1), target: f.id(100 + Math.floor(index / WORKSPACE_STREAMS_PER_SESSION)), requestedBy: f.id(200 + index) });
+    await f.open({ channel: f.id(index + 1), target: f.id(100 + Math.floor(index / WORKSPACE_STREAMS_PER_SESSION)), requestedBy: f.id(200 + index) });
     if (index === WORKSPACE_STREAMS_PER_SESSION - 1) {
-      expect(() => f.open({ channel: f.id(1000), target: f.id(100) })).toThrow(expect.objectContaining({ code: 'busy' }));
+      await expect(f.open({ channel: f.id(1000), target: f.id(100) })).rejects.toMatchObject({ code: 'busy' });
     }
   }
-  expect(() => f.open({ channel: f.id(1001) })).toThrow(expect.objectContaining({ code: 'busy' }));
+  await expect(f.open({ channel: f.id(1001) })).rejects.toMatchObject({ code: 'busy' });
   await vi.advanceTimersByTimeAsync(0);
   expect(f.channels.size).toBe(WORKSPACE_STREAMS_PER_HOST);
   await f.manager.closeWorkspaceStreams(f.id(100));
   expect([...f.channels.values()].filter(channel => channel.state === 'closed')).toHaveLength(WORKSPACE_STREAMS_PER_SESSION);
-  expect(() => f.open({ channel: f.id(1001), target: f.id(100) })).not.toThrow();
+  await expect(f.open({ channel: f.id(1001), target: f.id(100) })).resolves.toBeDefined();
 });
 
 it('caps concurrent streams per requester across sessions, including reservations that have not joined', async () => {
   const ready = gate(); const f = setup(undefined, ready.promise);
-  const reservations = Array.from({ length: WORKSPACE_STREAMS_PER_REQUESTER }, (_, index) =>
-    f.open({ channel: f.id(index + 1), target: f.id(100 + index), access: index % 2 ? 'control' : 'view' }));
+  const reservations = await Promise.all(Array.from({ length: WORKSPACE_STREAMS_PER_REQUESTER }, (_, index) =>
+    f.open({ channel: f.id(index + 1), target: f.id(100 + index), access: index % 2 ? 'control' : 'view' })));
   const excess = { channel: f.id(20), target: f.id(120) };
   try {
     expect(f.channels.size).toBe(0);
-    expect(() => f.open({ channel: f.id(), target: f.id(100) })).not.toThrow();
-    expect(() => f.open(excess)).toThrow(expect.objectContaining({ code: 'busy' }));
-    expect(() => f.open({ ...excess, requestedBy: f.id(200) })).not.toThrow();
+    await expect(f.open({ channel: f.id(), target: f.id(100) })).resolves.toBeDefined();
+    await expect(f.open(excess)).rejects.toMatchObject({ code: 'busy' });
+    await expect(f.open({ ...excess, requestedBy: f.id(200) })).resolves.toBeDefined();
     reservations[0]!.cancel();
-    expect(() => f.open({ ...excess, channel: f.id(21) })).not.toThrow();
+    await expect(f.open({ ...excess, channel: f.id(21) })).resolves.toBeDefined();
     ready.resolve();
     await vi.advanceTimersByTimeAsync(0);
     expect(f.channels.size).toBe(WORKSPACE_STREAMS_PER_REQUESTER + 1);
-    expect(() => f.open({ ...excess, channel: f.id(22) })).toThrow(expect.objectContaining({ code: 'busy' }));
+    await expect(f.open({ ...excess, channel: f.id(22) })).rejects.toMatchObject({ code: 'busy' });
   } finally { ready.resolve(); }
 });
 
 it('caps the host at 100 sends per second under a multi-stream flood and echoes input within 10 ms', async () => {
   const f = setup();
-  const bulk = Array.from({ length: 16 }, (_, index) => f.open({
+  const bulk = await Promise.all(Array.from({ length: 16 }, (_, index) => f.open({
     channel: f.id(index + 1), target: f.id(100 + Math.floor(index / WORKSPACE_STREAMS_PER_SESSION)),
     requestedBy: f.id(200 + Math.floor(index / WORKSPACE_STREAMS_PER_REQUESTER)), access: 'control',
-  }));
-  const interactive = f.open({ channel: f.id(50), target: f.id(150), access: 'control' });
-  const browser = f.open({ channel: f.id(51), target: f.id(151), access: 'control' });
+  })));
+  const interactive = await f.open({ channel: f.id(50), target: f.id(150), access: 'control' });
+  const browser = await f.open({ channel: f.id(51), target: f.id(151), access: 'control' });
   await vi.advanceTimersByTimeAsync(0);
   const sockets = [...bulk, interactive, browser].map(stream => stream.socket());
   for (const socket of sockets) socket.viewer(true);
@@ -451,7 +460,7 @@ it('caps the host at 100 sends per second under a multi-stream flood and echoes 
 });
 
 it('sends a burst immediately and delays the rest without exceeding the sustained rate', async () => {
-  const f = setup(); const stream = f.open();
+  const f = setup(); const stream = await f.open();
   await vi.advanceTimersByTimeAsync(0);
   const socket = stream.socket(); socket.viewer(true);
   const count = 3 * WORKSPACE_STREAM_MESSAGES_PER_SECOND;
@@ -472,7 +481,7 @@ it('sends a burst immediately and delays the rest without exceeding the sustaine
 });
 
 it('sends individual terminal events while tokens are available and coalesces delayed output without changing offsets', async () => {
-  const f = setup(); const stream = f.open({ access: 'control' });
+  const f = setup(); const stream = await f.open({ access: 'control' });
   await vi.advanceTimersByTimeAsync(0);
   const socket = stream.socket(); socket.viewer(true);
   for (let offset = 0; offset < 100; offset++) stream.emit(terminalEvent(offset, 'x'));
@@ -485,7 +494,7 @@ it('sends individual terminal events while tokens are available and coalesces de
 });
 
 it('sends a queued reply and terminal echo before the newest waiting browser frame', async () => {
-  const f = setup(); const stream = f.open({ access: 'control' });
+  const f = setup(); const stream = await f.open({ access: 'control' });
   await vi.advanceTimersByTimeAsync(0);
   const socket = stream.socket(); socket.viewer(true);
   for (let index = 0; index < WORKSPACE_STREAM_MESSAGE_BURST; index++) stream.emit(watchEvent);
@@ -503,7 +512,7 @@ it('sends a queued reply and terminal echo before the newest waiting browser fra
 });
 
 it('sends the newest browser image at no more than eight frames a second', async () => {
-  const f = setup(); const stream = f.open();
+  const f = setup(); const stream = await f.open();
   await vi.advanceTimersByTimeAsync(0);
   const socket = stream.socket(); socket.viewer(true);
   stream.emit(picture(0), 'browser-frame');
@@ -518,7 +527,7 @@ it('sends the newest browser image at no more than eight frames a second', async
 });
 
 it.each(['viewer idle', 'channel error', 'sequence loss'] as const)('retires the topic on %s and leaves the workspace session alive', async reason => {
-  const f = setup(); const stream = f.open();
+  const f = setup(); const stream = await f.open();
   await vi.advanceTimersByTimeAsync(0);
   const socket = stream.socket(); socket.viewer(true);
   await vi.advanceTimersByTimeAsync(WORKSPACE_VIEWER_IDLE_MS);
@@ -537,7 +546,7 @@ it.each(['viewer idle', 'channel error', 'sequence loss'] as const)('retires the
   expect(f.channels.size).toBe(1);
 });
 
-function streamSetup(tokenUrl = 'https://streams.example.test') {
+async function streamSetup(tokenUrl = 'https://streams.example.test') {
   const endpoint = { url: 'https://streams.example.test', key: 'stream-public' };
   const mainChannel = vi.fn<RealtimeClientPort['channel']>(() => { throw new Error('main connection used'); });
   const main: RealtimeClientPort = { channel: mainChannel, realtime: { setAuth: vi.fn(async () => {}) } };
@@ -552,13 +561,13 @@ function streamSetup(tokenUrl = 'https://streams.example.test') {
   managers.push(manager);
   const close = vi.fn();
   const channel = '019a0000-0000-7000-8000-000000000001';
-  manager.openWorkspace({ channel, session, requester, access: 'view', stream: endpoint,
+  await manager.openWorkspace({ channel, session, requester, access: 'view', stream: endpoint,
     subscribe: () => ({ call: vi.fn<WorkspaceSubscription['call']>(), close }) });
   return { endpoint, mainChannel, socket, setAuth, disconnect, token, report, createClient, close, channel };
 }
 
 it('uses a separate client and renews its token before expiry, then closes on refusal', async () => {
-  const f = streamSetup();
+  const f = await streamSetup();
   await vi.advanceTimersByTimeAsync(0);
   expect(f.token).toHaveBeenCalledWith(f.channel);
   expect(f.createClient).toHaveBeenCalledExactlyOnceWith(f.endpoint, 'stream-token');
@@ -575,7 +584,7 @@ it('uses a separate client and renews its token before expiry, then closes on re
 });
 
 it('rejects a host token response for a different endpoint', async () => {
-  const f = streamSetup('https://other.example.test');
+  const f = await streamSetup('https://other.example.test');
   await vi.advanceTimersByTimeAsync(0);
   expect(f.createClient).not.toHaveBeenCalled();
   expect(f.mainChannel).not.toHaveBeenCalled();
@@ -583,7 +592,7 @@ it('rejects a host token response for a different endpoint', async () => {
 });
 
 it('closes and reports a sustained viewer flood once', async () => {
-  const f = streamSetup();
+  const f = await streamSetup();
   await vi.advanceTimersByTimeAsync(0);
   f.socket.viewer(true);
   for (let second = 0; second < 5; second++) {

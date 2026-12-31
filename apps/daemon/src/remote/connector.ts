@@ -46,7 +46,7 @@ export type ConnectorPlatform = Pick<PlatformClient, 'register' | 'heartbeat' | 
 export interface RemoteConnectorOptions {
   database: RemoteDatabase;
   registry: SessionRegistry;
-  server: Pick<SessionServer, 'submitRemote' | 'hasRemoteRequest'> & { workspace?: Pick<SessionServer['workspace'], 'subscribe'> };
+  server: Pick<SessionServer, 'submitRemote' | 'hasRemoteRequest'> & { getWorkspace?(): Promise<Pick<Awaited<ReturnType<SessionServer['getWorkspace']>>, 'subscribe'>> };
   secretStorage: ProviderSecretStorage;
   owner: { assertCurrent(): void };
   remote?: HostConfig['remote'];
@@ -157,11 +157,25 @@ export class RemoteConnector {
       capabilities: this.capabilities,
       workspace: {
         access: () => this.workspaceAccess(),
-        open: (channel, session, requester, access, stream) => {
-          const workspace = this.options.server.workspace;
-          const realtime = this.platform?.realtime;
-          if (!workspace || !realtime?.openWorkspace) throw commandError('unsupported_operation');
-          return realtime.openWorkspace({ channel, session, requester, access, ...(stream ? { stream } : {}), subscribe: sink => workspace.subscribe(session, sink),
+        open: async (channel, session, requester, access, stream) => {
+          const platform = this.platform;
+          const realtime = platform?.realtime;
+          if (!this.options.server.getWorkspace || !realtime?.openWorkspace) throw commandError('unsupported_operation');
+          const workspace = await this.options.server.getWorkspace();
+          const authorize = () => {
+            if (this.platform !== platform || this.stopped || this.draining) throw commandError('unavailable');
+            const identity = this.hostIdentity;
+            if (!identity || identity.kind === 'personal' && requester !== identity.userId.toLowerCase()) throw commandError('forbidden');
+            if (!this.isShared(session)) throw commandError('not_shared');
+            const allowed = this.workspaceAccess();
+            if (allowed === 'off') throw commandError('access_off');
+            if (allowed === 'view' && access === 'control') throw commandError('forbidden');
+          };
+          authorize();
+          return realtime.openWorkspace({ channel, session, requester, access, ...(stream ? { stream } : {}), subscribe: sink => {
+            authorize();
+            return workspace.subscribe(session, sink);
+          },
             ...(this.options.workspaceLog ? { log: this.options.workspaceLog } : {}) });
         },
       },
@@ -472,7 +486,7 @@ export class RemoteConnector {
   }
   private registration(platform: ConnectorPlatform): HostRegistration {
     const { workspace, workspaceOperations, ...capabilities } = this.capabilities;
-    const workspaceCapability = this.options.server.workspace && platform.realtime.openWorkspace
+    const workspaceCapability = this.options.server.getWorkspace && platform.realtime.openWorkspace
       ? { workspace: { access: this.workspaceAccess(), views: workspace?.views ?? WORKSPACE_VIEWS } } : {};
     return { name: Array.from(this.options.name ?? hostname()).reduce((name, char) => Buffer.byteLength(name + char) <= 128 ? name + char : name, ''),
       daemonVersion: this.options.daemonVersion ?? DAEMON_VERSION, rowSchemaVersion: ROW_SCHEMA_VERSION,

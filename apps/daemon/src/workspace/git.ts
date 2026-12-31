@@ -1,13 +1,12 @@
 import type { AgentRuntime } from '@felan-ai/agent-core';
-import { ProtocolValidationError, WORKSPACE_LIMITS, type PublishedGit, type WorkspaceMethod, type WorkspaceParams,
+import { ProtocolValidationError, WORKSPACE_LIMITS, type WorkspaceMethod, type WorkspaceParams,
   type WorkspaceResult } from '@felan-ai/session-protocol';
-import { redact } from '../logger.js';
 import { writeCommitMessage, type AskCommitMessage } from './commit-message.js';
 import { WorkspaceError, workspaceError } from './errors.js';
 import { MISSING_FILE, readWorkingFile } from './file-text.js';
 import { diffFingerprint, readGitFile, runHunk, type FileDiff, type HunkPreview } from './git-hunks.js';
-import { findRepository, findRepositoryGitDirs, git, gitLine, gitOutput, gitTarget, gitWriteTargets, optionalGitLine, pathBatches, validGitPath, withGitInput } from './git-process.js';
-import { removeWorkspaceFile, runtimePath, type WorkspaceFolder } from './paths.js';
+import { findRepository, git, gitLine, gitOutput, gitTarget, gitWriteTargets, optionalGitLine, pathBatches, validGitPath, withGitInput } from './git-process.js';
+import { removeWorkspaceFile, type WorkspaceFolder } from './paths.js';
 
 interface GitContext { readonly caller: object; readonly session: string; readonly ask: AskCommitMessage }
 
@@ -90,33 +89,6 @@ async function readStatus(repository: WorkspaceFolder) {
   }
   return { branch: branch === '(detached)' ? undefined : branch, upstream, counts, changes,
     ...(!truncated && { changeCount }), ...((truncated || changeCount > changes.length) && { truncated: true as const }) };
-}
-
-export function publishedGitBranch(branch?: string): string | undefined {
-  if (branch && !branch.startsWith('/') && !/[:\\\x00-\x20\x7f]/.test(branch) && Buffer.byteLength(branch) <= 1024 && redact(branch) === branch) {
-    return branch;
-  }
-}
-
-export async function readPublishedGit(folder: WorkspaceFolder): Promise<PublishedGit> {
-  const dirs = await findRepositoryGitDirs(folder);
-  if (!dirs) return { repository: false };
-  const { repository, gitDir, commonDir } = dirs;
-  const branchRef = await optionalGitLine(repository, ['symbolic-ref', '--quiet', 'HEAD']);
-  const paths = runtimePath(repository.root);
-  if (!paths.isAbsolute(gitDir) || !paths.isAbsolute(commonDir)) throw workspaceError('unavailable', 'Git metadata paths are unavailable.');
-  const branch = branchRef?.startsWith('refs/heads/') ? branchRef.slice('refs/heads/'.length) : undefined;
-  const name = publishedGitBranch(branch);
-  const git: PublishedGit = { repository: true, worktree: paths.relative(gitDir, commonDir) !== '', ...(name ? { branch: name } : {}) };
-  if (branch) {
-    const { stdout } = await gitOutput(repository, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}', '--'], { acceptCode: 128 });
-    const counts = /^(\d+)\s+(\d+)\s*$/.exec(stdout);
-    if (counts) {
-      const ahead = Number(counts[1]); const behind = Number(counts[2]);
-      if (Number.isSafeInteger(ahead) && Number.isSafeInteger(behind)) { git.ahead = ahead; git.behind = behind; }
-    }
-  }
-  return git;
 }
 
 function parseCommitFiles(output: string): CommitFile[] {
