@@ -1,7 +1,7 @@
 export const DAEMON_COMMANDS = ['status', 'start', 'foreground', 'stop', 'restart', 'logs'] as const;
 export const VOICE_COMMANDS = ['status', 'start', 'foreground', 'stop', 'restart', 'logs'] as const;
 
-const TOP_LEVEL_COMMANDS = ['daemon', 'update', 'savings', 'acp', 'voice'] as const;
+const TOP_LEVEL_COMMANDS = ['daemon', 'remote', 'update', 'savings', 'acp', 'voice'] as const;
 
 export function suggestCommand(input: string, candidates: readonly string[]): string | undefined {
   if (!/^[a-z]{3,}$/u.test(input) || candidates.includes(input)) return undefined;
@@ -21,6 +21,11 @@ export function suggestTopLevelCommand(args: readonly string[]): string | undefi
     const options = args.slice(hasAction ? 2 : 1);
     if (!hasAction && options.length === 0) return undefined;
     return hasOnlyOptions(options, ['--force', '--help', '-h'], ['--daemon-runtime', '--host-config']) ? candidate : undefined;
+  }
+  if (candidate === 'remote') {
+    const [, action, access] = args;
+    return args.length === 2 && ['status', 'workspace', '--help', '-h'].includes(action!)
+      || args.length === 3 && action === 'workspace' && ['off', 'view', 'control'].includes(access!) ? candidate : undefined;
   }
   if (candidate === 'savings') {
     return hasOnlyOptions(args.slice(1), ['--project', '--daily', '--monthly', '--help'], ['--session', '--format']) ? candidate : undefined;

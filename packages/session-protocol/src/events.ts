@@ -1,5 +1,6 @@
 import { Type, type Static } from 'typebox';
 import { CatalogSchema, ChildSchema, HistoryPageSchema, MessageSchema, PolicySchema, PresentationSchema, ProcessSchema, QueueItemSchema, RunSchema, ToolStateSchema, parsePresentation, validatePrompt } from './data.js';
+import { PublishedGitSchema } from './published-git.js';
 import { InteractionSchema, parseInteraction } from './interactions.js';
 import { LIMITS, PROTOCOL_VERSION, ROW_SCHEMA_VERSION, ProtocolValidationError, codePointLength } from './limits.js';
 import { AbsolutePathSchema, CounterSchema, CursorSchema, IdSchema, JsonValueSchema, ModelSchema, RevisionSchema, ThinkingSchema, assertJson, enumOf, parseSchema, text, unboundedText } from './schema.js';
@@ -18,6 +19,7 @@ export const SessionSnapshotSchema = Type.Object({
   tools: Type.Array(ToolStateSchema), presentation: Type.Array(PresentationSchema),
   activeStreams: Type.Array(ActiveStreamSchema, { maxItems: LIMITS.activeStreams }),
   completionOnlyStreams: Type.Array(CompletionOnlyStreamSchema, { maxItems: LIMITS.activeStreams }),
+  git: Type.Optional(PublishedGitSchema),
   cursor: Type.Optional(CursorSchema),
   executionsGeneration: Type.Optional(text(64, 64)),
 });
@@ -29,7 +31,7 @@ const changes = [
   Type.Object({ type: Type.Literal('interaction.requested'), interaction: InteractionSchema }),
   Type.Object({ type: Type.Literal('interaction.resolved'), interaction: InteractionSchema }),
   Type.Object({ type: Type.Literal('metadata.updated'), title: unboundedText(), state: enumOf(['open', 'closed'] as const), residency: enumOf(['warm', 'evicted'] as const) }),
-  Type.Object({ type: Type.Literal('cwd.updated'), cwd: AbsolutePathSchema, pendingCwd: Type.Optional(AbsolutePathSchema) }),
+  Type.Object({ type: Type.Literal('cwd.updated'), cwd: AbsolutePathSchema, pendingCwd: Type.Optional(AbsolutePathSchema), git: Type.Optional(PublishedGitSchema) }),
   Type.Object({ type: Type.Literal('model.updated'), model: ModelSchema, thinking: ThinkingSchema }),
   Type.Object({ type: Type.Literal('branch.updated'), branch: IdSchema, history: HistoryPageSchema }),
   Type.Object({ type: Type.Literal('policy.updated'), policy: PolicySchema }),

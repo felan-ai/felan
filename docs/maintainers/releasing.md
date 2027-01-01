@@ -74,6 +74,27 @@ the dependency order defined by `scripts/package-paths.mjs`. Stable versions use
 the `latest` tag and prereleases use `next`. Reruns skip versions already
 published by a partially successful attempt. Releases require no Git tag.
 
+## Workspace views release prerequisites
+
+This release does not add an npm package and needs no bootstrap. Confirm the
+existing trusted publishers before merging. The [changelog](../../CHANGELOG.md)
+lists the versions to publish together. All changes are compatible with the
+existing operations, and the session wire version stays at 1. Clients negotiate
+workspace support separately and can still use a host that does not offer it.
+
+Publish in the order in `scripts/package-paths.mjs`. The protocol patch changes
+exact packed pins in session-client, Agent Core, the daemon, voice-app,
+ext-ask-user, ext-fusion, ext-prompt-history, ext-background-bash and Felan.
+Agent Core remains in the same peer range, so unchanged extensions that only
+peer-depend on Agent Core do not need a release. Felan also changes its exact
+pins for the daemon and voice-app. Rerun `pnpm check:proposed-version` after
+publication to confirm the published pins.
+
+Update platform pins only after the release publishes. In particular, the
+desktop app installs `@felan-ai/felan@0.47.23`. See the
+[workspace protocol reference](../reference/workspace-protocol.md) and
+[access settings](../user-guide/local-cli.md#workspace-access-from-other-devices).
+
 ## Session client release prerequisites
 
 Complete the [new-package bootstrap](#bootstrap-a-new-npm-package) before CI

@@ -1,6 +1,6 @@
 import { applySessionChange, applySessionText, completionOnly } from '@felan-ai/session-client';
 import {
-  LIMITS, classifyRevision, utf8Bytes,
+  LIMITS, PublishedGitSchema, classifyRevision, parseSchema, utf8Bytes,
   type KnownSessionChange, type SessionEvent, type SessionSnapshot, type TextStreamEvent,
 } from '@felan-ai/session-protocol';
 
@@ -76,8 +76,16 @@ function applyEvent(state: SessionState, event: SessionEvent): SessionState {
   const order = classifyRevision(snapshot.revision, event.rev);
   if (order === 'duplicate') return state;
   if (order === 'gap') return buffer(state, event, 'revision_gap');
-  const result = applySessionChange(snapshot, event.change as KnownSessionChange, event.rev);
-  return result.type === 'applied' ? applySnapshotUpdate(state, result.snapshot, event) : buffer(state, event, result.type);
+  const { change } = event;
+  const result = applySessionChange(snapshot, change as KnownSessionChange, event.rev);
+  if (result.type !== 'applied') return buffer(state, event, result.type);
+  const next = result.snapshot;
+  if (change.type === 'git.updated' && 'git' in change) next.git = parseSchema(PublishedGitSchema, change.git);
+  if (change.type === 'cwd.updated') {
+    if ('git' in change && change.git) next.git = parseSchema(PublishedGitSchema, change.git);
+    else if (next.cwd !== snapshot.cwd) delete next.git;
+  }
+  return applySnapshotUpdate(state, next, event);
 }
 
 export function reduceSession(state: SessionState, action: SessionAction): SessionState {

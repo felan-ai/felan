@@ -51,7 +51,8 @@
       "@earendil-works/pi-mcp": "catalog:pi",
       "@earendil-works/pi-schema": "catalog:pi",
       "@earendil-works/pi-telemetry": "catalog:pi",
-      "@earendil-works/pi-tui": "catalog:pi"
+      "@earendil-works/pi-tui": "catalog:pi",
+      "ws": "8.23.4"
     }
   }
 }

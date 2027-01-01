@@ -1,6 +1,6 @@
 import type { SupabaseClientOptions } from '@supabase/supabase-js';
-import { DatabaseWire, StoredWireError, type DatabaseWireClient, type DatabaseWireOptions,
-  type DatabaseWireTokenSource, type StoredSubscription, type StoredWire, type StoredWireHandlers } from '@felan-ai/session-client';
+import { DatabaseWire, StoredWireError, type DatabaseWireClient, type DatabaseWireOptions, type DatabaseWorkspaceOptions,
+  type DatabaseWireTokenSource, type StoredSubscription, type StoredWire, type StoredWireHandlers, type WorkspaceTransport } from '@felan-ai/session-client';
 import { sameAccount, type AccountIdentity } from './account/api.js';
 import { FelanAccountError } from './account/error.js';
 import type { FelanAccount } from './account/index.js';
@@ -54,6 +54,20 @@ class ConnectedWire extends DatabaseWire {
     };
     this.#subscriptions.add(managed);
     return managed;
+  }
+
+  override workspaceTransport(options: DatabaseWorkspaceOptions): WorkspaceTransport {
+    const transport = super.workspaceTransport(options);
+    return {
+      connect: (handlers, signal) => {
+        const lifetime = AbortSignal.any([signal, this.signal]);
+        if (lifetime.aborted) { handlers.state('offline'); return; }
+        transport.connect(handlers, lifetime);
+        if (lifetime.aborted) handlers.state('offline');
+        else lifetime.addEventListener('abort', () => handlers.state('offline'), { once: true });
+      },
+      send: (request, signal) => transport.send(request, signal),
+    };
   }
 
   #close(): void {
@@ -128,7 +142,7 @@ export class StoredConnection {
       return token;
     };
     const tokens: DatabaseWireTokenSource = { databaseToken, accessToken: options => scoped(() => this.account.accessToken(options)) };
-    const createClient = this.options.clientFactory ?? await loadClientFactory();
+    const createClient: NonNullable<StoredConnectionOptions['clientFactory']> = this.options.clientFactory ?? await loadClientFactory();
     await verifyAccount();
     const fetcher: typeof fetch = (input, init) => {
       const caller = init?.signal ?? (input instanceof Request ? input.signal : undefined);
@@ -146,7 +160,25 @@ export class StoredConnection {
     };
     try {
       const client = createClient(url, publishableKey, config);
-      return new ConnectedWire({ database: client, api: { origin: identity.apiUrl, fetch: fetcher }, tokens }, abort.signal);
+      const wire: ConnectedWire = new ConnectedWire({ database: client, api: { origin: identity.apiUrl, fetch: fetcher }, tokens,
+        workspaceStream: {
+          createConnection: async (stream, signal) => {
+            signal.throwIfAborted();
+            await verifyAccount();
+            signal.throwIfAborted();
+            let token = stream.token;
+            const client = createClient(stream.url, stream.key, { ...config, accessToken: async () => token });
+            return {
+              channel: (topic, options) => client.channel(topic, options),
+              removeChannel: channel => client.removeChannel(channel),
+              realtime: { setAuth: next => { token = next; return client.realtime.setAuth(next); } },
+              close: () => client.realtime.disconnect(),
+            };
+          },
+          renew: (channel, signal) => wire.renewWorkspaceStreamToken(channel, signal),
+        },
+      }, abort.signal);
+      return wire;
     } catch { throw new StoredWireError('unavailable'); }
     finally { initialToken = undefined; }
   }

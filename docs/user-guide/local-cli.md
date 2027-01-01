@@ -333,6 +333,26 @@ this device, the client associated with each sign-in, and devices that share
 sessions. Select a device, choose **Remove device**, and confirm. Removing this
 device also signs you out locally and stops sharing its sessions.
 
+#### Workspace access from other devices
+
+Run `felan remote workspace` on the device that owns the session to see its
+current workspace access. Set it with `felan remote workspace off`,
+`felan remote workspace view`, or `felan remote workspace control`.
+
+| Setting | What a remote client can do in a shared session |
+| --- | --- |
+| `off` | Cannot open workspace views. This is the default on a personal device. |
+| `view` | Browse Files and Changes and watch the session's managed browser. Cannot see terminals or their output, send browser input, or change the Git repository. |
+| `control` | Also use terminals and read their output, send browser input, and make Git changes. Remote session moves and worktree changes also require this setting and a shared project where applicable. |
+
+On a personal device, only the owner can use this access from a signed-in
+client. A registered team host defaults to `control` for people who can open
+the session, unless you set another level. Changing this setting does not share
+an unshared session, stop transcript sharing, or change local access. Use `off`
+if another device should not see workspace content. The
+[workspace protocol reference](../reference/workspace-protocol.md) lists the
+operations and connection rules.
+
 ### Resume a session
 
 `felan --resume` opens a selection-only picker. It opens on the newest sessions

@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { JsonLineDecoder, PROTOCOL_VERSION, PUBLICATION_LIMITS, ROW_SCHEMA_VERSION, encodeFrame, parsePublishedEvent, parsePublishedSession, type HostRegistration, type PublishedEvent, type PublishedSession, type RemoteCommandOutcome, type TextStreamEvent } from '@felan-ai/session-protocol';
+import { JsonLineDecoder, PROTOCOL_VERSION, PUBLICATION_LIMITS, ROW_SCHEMA_VERSION, encodeFrame, parsePublishedEvent, parsePublishedSession, type HostRegistration, type KnownSessionChange, type PublishedEvent, type PublishedSession, type RemoteCommandOutcome, type TextStreamEvent } from '@felan-ai/session-protocol';
+import { execFile } from 'node:child_process';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { HostAgentRuntime, type AgentRuntime } from '@felan-ai/agent-core';
 import type { Process } from '@felan-ai/session-protocol';
+import { SessionClient } from '../../felan/src/client/client.js';
 import { RemoteConnector, type ConnectorPlatform, type ConnectorTokenSource, type RemoteConnectorOptions } from '../src/remote/connector.js';
 import type { LoadedSkill, ProjectionOutput } from '../src/daemon/projection.js';
 import { HostTokenExchangeError, type HostTokenInfo } from '../src/remote/token.js';
@@ -14,6 +19,7 @@ import { DaemonControlStore } from '../src/daemon/control-store.js';
 import { SessionRegistry } from '../src/daemon/registry.js';
 import { TestHostConfiguration } from './fixtures/host-services.js';
 import { serverFixture, startedSession, requestId, now } from './fixtures/server.js';
+import { createTestSessionRuntime } from './fixtures/session-runtime.js';
 import { offlineModel } from './fixtures/registry.js';
 import { RemoteStorageError } from '../src/remote/state.js';
 import { RemoteOutbox, RemoteOutboxCapacityError } from '../src/remote/outbox.js';
@@ -26,6 +32,8 @@ const hostB = '019a0000-0000-7000-8000-000000000002';
 const user = '019a0000-0000-7000-8000-000000000003';
 const pat = 'fln_pat_connector_fixture_secret';
 const apiUrl = 'https://api.example.test';
+const exec = promisify(execFile);
+const git = (cwd: string, ...args: string[]) => exec('git', args, { cwd, timeout: 10_000 });
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { vi.restoreAllMocks(); for (const dispose of cleanups.splice(0).reverse()) await dispose(); });
 
@@ -87,9 +95,10 @@ function largeTasks() {
   return Array.from({ length: 200 }, (_, index) => ({ id: `T-${String(index).padStart(6, '0')}`, title: 'Task', status: 'pending' as const, blockedBy: [], notes: '記'.repeat(8000) }));
 }
 
-async function fixture(options: { configured?: boolean; credential?: string; token?: Token; platform?: Platform; connector?: Partial<RemoteConnectorOptions>; wired?: boolean;
-  session?: Pick<NonNullable<Parameters<typeof serverFixture>[0]>, 'skill' | 'extension'> } = {}) {
+async function fixture(options: { configured?: boolean; credential?: string; token?: Token; platform?: Platform; connector?: Partial<RemoteConnectorOptions> | ((cwd: string) => Partial<RemoteConnectorOptions>); wired?: boolean;
+  session?: Pick<NonNullable<Parameters<typeof serverFixture>[0]>, 'skill' | 'extension' | 'createComposition'> } = {}) {
   const f = await serverFixture(options.session); const clock = new Clock();
+  await f.registry.sessionGit.bind(f.root.sessionId, f.root.resources.cwd, f.root.agentRuntime);
   startedSession(f.root);
   const configuration = new TestHostConfiguration({ definitions: [], assertCurrent: () => f.registry.assertAdmission() });
   let connector!: RemoteConnector;
@@ -99,7 +108,8 @@ async function fixture(options: { configured?: boolean; credential?: string; tok
   const token = options.token ?? new Token(); const platform = options.platform ?? new Platform();
   const connectorOptions: RemoteConnectorOptions = { database: f.store.database, registry: f.registry, server, secretStorage: secrets, owner: f.owner,
     clock, heartbeatMs: 100, requestTimeoutMs: 1000, shutdownTimeoutMs: 10,
-    apiUrl, tokenSource: () => token, connect: async source => { await source.token(); return platform; }, ...options.connector };
+    apiUrl, tokenSource: () => token, connect: async source => { await source.token(); return platform; },
+    ...(typeof options.connector === 'function' ? options.connector(f.cwd) : options.connector) };
   connector = new RemoteConnector(connectorOptions); if (options.wired !== false) server.setRemote(connector);
   cleanups.push(async () => { await connector.stop(); server.close(); await f.dispose(); });
   connector.start(); await clock.tick();
@@ -108,7 +118,13 @@ async function fixture(options: { configured?: boolean; credential?: string; tok
     f.root.runtime.session.setSessionName(title);
     return f.registry.projection(id).publish({ type: 'metadata.updated', title, state: 'open', residency: 'warm' }, { title });
   };
-  return { ...f, id, clock, server, token, platform, secrets, change,
+  const createStartedSession = async (parent?: string) => {
+    const binding = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel,
+      ...(parent ? { parentSessionId: parent, rootSessionId: id } : {}) });
+    if (!parent) await f.registry.sessionGit.bind(binding.sessionId, binding.resources.cwd, binding.agentRuntime);
+    return startedSession(binding);
+  };
+  return { ...f, id, clock, server, token, platform, secrets, change, createStartedSession,
     async login(credential = pat) {
       const status = await connector.configure({ action: 'login', apiUrl, credential });
       await clock.tick(); return status;
@@ -119,6 +135,400 @@ async function fixture(options: { configured?: boolean; credential?: string; tok
 }
 
 describe('RemoteConnector publication', () => {
+  it('publishes one incremental Git update after an unrelated update, and none when Git stays the same', async () => {
+    const f = await fixture();
+    const repository = join(f.directory, 'project');
+    await mkdir(repository);
+    await git(repository, 'init', '--quiet', '--initial-branch=main');
+    await git(repository, 'remote', 'add', 'origin', 'https://fixture-user:fixture-password@example.test/private/repo.git');
+    const binding = startedSession(await f.registry.create({ cwd: repository, target: { kind: 'new' }, model: offlineModel }));
+    const id = binding.sessionId;
+    await f.registry.sessionGit.bind(id, binding.resources.cwd, binding.agentRuntime);
+    const expected = { repository: true, branch: 'main', worktree: false };
+    const { snapshot } = await f.registry.attach(id, { principal: 'test', kind: 'tui' });
+    expect(snapshot.git).toEqual(expected);
+    const changes: KnownSessionChange[] = [];
+    f.registry.subscribe(id, event => { if ('change' in event) changes.push(event.change as KnownSessionChange); });
+    const projection = f.registry.projection(id);
+    f.connector.setShared(id, true); await f.clock.tick(0);
+    expect(f.platform.publications.filter(item => item.session.session === id).map(item => item.session.git)).toEqual([expected]);
+    f.platform.publications.length = 0;
+
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const exec = HostAgentRuntime.prototype.exec;
+    const probe = vi.spyOn(HostAgentRuntime.prototype, 'exec').mockImplementation(async function (this: HostAgentRuntime, command, args, options) {
+      if (command === 'git' && options?.cwd === repository && args.includes('--show-toplevel')) {
+        entered.resolve();
+        await release.promise;
+      }
+      return exec.call(this, command, args, options);
+    });
+    const now = performance.now.bind(performance);
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now() + 5_000);
+    const update = { type: 'run.updated', run: snapshot.run } as const;
+    try {
+      await git(repository, 'switch', '--quiet', '-c', 'topic/next');
+      projection.publish(update);
+      await f.clock.tick(0);
+      await entered.promise;
+      expect(f.platform.publications).toMatchObject([{ session: { session: id, directory: 'project' }, events: [{ change: update }] }]);
+      expect(f.platform.publications[0]!.session).not.toHaveProperty('git');
+      expect(changes).toEqual([update]);
+
+      release.resolve();
+      await f.registry.sessionGit.bind(id, binding.resources.cwd, binding.agentRuntime);
+      await f.clock.tick(0);
+      const gitBlock = { ...expected, branch: 'topic/next' };
+      expect(f.platform.publications).toHaveLength(2);
+      expect(f.platform.publications[1]).toMatchObject({ session: { session: id, git: gitBlock }, events: [] });
+      expect(changes).toEqual([update, { type: 'git.updated', git: gitBlock }]);
+      expect(JSON.stringify(f.platform.publications)).not.toContain(repository);
+      expect(JSON.stringify(f.platform.publications)).not.toContain('fixture-password');
+
+      await f.registry.sessionGit.refresh(id);
+      await f.clock.tick(0);
+      expect(f.platform.publications).toHaveLength(2);
+      expect(changes).toHaveLength(2);
+    } finally { release.resolve(); clock.mockRestore(); probe.mockRestore(); }
+  }, 20_000);
+
+  it('publishes the branch on watch startup and after an external switch without waiting for another session event', async () => {
+    const f = await fixture();
+    const repository = join(f.directory, 'project');
+    await mkdir(repository);
+    await git(repository, 'init', '--quiet', '--initial-branch=main');
+    await git(repository, '-c', 'user.name=Watch Test', '-c', 'user.email=watch@example.test', '-c', 'commit.gpgsign=false', 'commit', '--quiet', '--allow-empty', '-m', 'base');
+    const binding = startedSession(await f.registry.create({ cwd: repository, target: { kind: 'new' }, model: offlineModel }));
+    const { sessionId: id, agentRuntime: runtime } = binding;
+    await f.registry.sessionGit.bind(id, repository, runtime);
+    const { snapshot } = await f.registry.attach(id, { principal: 'test', kind: 'tui' });
+    expect(snapshot.git?.branch).toBe('main');
+    f.connector.setShared(id, true); await f.clock.tick(0);
+    const publications = () => f.platform.publications.filter(item => item.session.session === id);
+    expect(publications()).toMatchObject([{ session: { git: { branch: 'main' } } }]);
+    const events: ProjectionOutput[] = [];
+    const opened = Promise.withResolvers<void>();
+    const switched = Promise.withResolvers<number>();
+    let switchStartedAt = 0;
+    const off = f.registry.subscribe(id, event => {
+      events.push(event);
+      if (!('change' in event) || event.change.type !== 'git.updated' || !('git' in event.change)) return;
+      if (event.change.git.branch === 'before-watch') opened.resolve();
+      if (event.change.git.branch === 'other') switched.resolve(performance.now() - switchStartedAt);
+    });
+    const commands = vi.spyOn(runtime, 'exec');
+    const reads = () => commands.mock.calls.filter(([command, args]) => command === 'git' && args.includes('--absolute-git-dir')).length;
+    const watch = vi.spyOn(runtime, 'watch');
+    const viewer = (await f.server.getWorkspace()).subscribe(id, vi.fn());
+    try {
+      await git(repository, 'switch', '--quiet', '-c', 'before-watch');
+      expect(reads()).toBe(0);
+      expect(f.registry.sessionGit.get(id, repository)?.branch).toBe('main');
+      await viewer.call('watch.start', {}, 'view');
+      await opened.promise;
+      await f.registry.sessionGit.bind(id, repository, runtime);
+      await f.clock.tick(0);
+
+      switchStartedAt = performance.now();
+      await git(repository, 'switch', '--quiet', '-c', 'other');
+      const elapsed = await switched.promise;
+      console.info(`External git switch to git.updated: ${elapsed.toFixed(1)} ms`);
+      await f.registry.sessionGit.bind(id, repository, runtime);
+      await f.clock.tick(0);
+      const gitBlock = (branch: string) => ({ repository: true, worktree: false, branch });
+      expect(events).toEqual(['before-watch', 'other'].map((branch, index) => ({ v: 1, session: id, rev: snapshot.revision + index + 1,
+        change: { type: 'git.updated', git: gitBlock(branch) } })));
+      expect(publications().slice(1)).toMatchObject(['before-watch', 'other'].map(branch => ({ session: { git: gitBlock(branch) }, events: [] })));
+
+      await viewer.call('watch.stop', {}, 'view');
+      await f.registry.sessionGit.bind(id, repository, runtime);
+      const before = reads();
+      await git(repository, 'switch', '--quiet', '-c', 'after-watch');
+      watch.mock.calls[0]![1]();
+      await f.registry.sessionGit.bind(id, repository, runtime);
+      await f.clock.tick(0);
+      expect(reads()).toBe(before);
+      expect(events).toHaveLength(2);
+      expect(publications()).toHaveLength(3);
+    } finally { off(); await viewer.close(); }
+  }, 30_000);
+
+  it('publishes Git for a distinct session cwd across watcher changes and moves', async () => {
+    const runtimeCwd = '/work';
+    const branches = new Map<string, string>();
+    const notices = new Map<string, () => void>();
+    const releaseDestination = Promise.withResolvers<void>();
+    let blockedDestination: string | undefined;
+    const f = await fixture({ session: { createComposition: runtimeFactory => createTestSessionRuntime({ runtimeFactory: request => {
+      const runtime = runtimeFactory(request);
+      const { cwd: sessionCwd } = request;
+      const exec: AgentRuntime['exec'] = async (command, args, options) => {
+        expect(options?.cwd).toBe(runtimeCwd);
+        const result = (stdout: string, code = 0, stderr = '') => ({ stdout, code, stderr, killed: false });
+        if (command === 'node') {
+          expect(args.slice(3, 5)).toEqual(['root', runtimeCwd]);
+          if (blockedDestination === sessionCwd) await releaseDestination.promise;
+          return result(JSON.stringify(runtimeCwd));
+        }
+        expect(command).toBe('env');
+        const branch = branches.get(sessionCwd);
+        if (args.includes('--absolute-git-dir')) {
+          return branch ? result(`${runtimeCwd}\n${runtimeCwd}/.git\n${runtimeCwd}/.git\n`) : result('', 128, 'not a git repository');
+        }
+        if (args.includes('symbolic-ref')) return result(`refs/heads/${branch}\n`);
+        if (args.includes('rev-list')) return result('', 128);
+        throw new Error('Unexpected Git command');
+      };
+      return { ...runtime, kind: 'daytona', cwd: runtimeCwd, exec, async watch(directory, notice) {
+        expect(directory).toBe(runtimeCwd);
+        notices.set(sessionCwd, notice);
+        return () => { notices.delete(sessionCwd); };
+      } };
+    } }) } });
+    const source = join(f.directory, 'project');
+    const destination = join(f.directory, 'destination');
+    await mkdir(source); await mkdir(destination);
+    branches.set(source, 'cloud-branch');
+    branches.set(destination, 'destination-branch');
+    const initialGit = Promise.withResolvers<string>();
+    const stopInitial = f.registry.sessionGit.observe(id => {
+      if (f.store.sessionMetadata(id).cwd === source) initialGit.resolve(id);
+    });
+    cleanups.push(async () => { stopInitial(); });
+    const binding = startedSession(await f.registry.create({ cwd: source, target: { kind: 'new' }, model: offlineModel }));
+    const { sessionId: id } = binding;
+    expect(await initialGit.promise).toBe(id);
+    const gitBlock = (branch: string) => ({ repository: true, worktree: false, branch });
+    expect(binding.agentRuntime.cwd).toBe(runtimeCwd);
+    expect(f.registry.gitForView(id, source)).toEqual(gitBlock('cloud-branch'));
+    expect(f.registry.gitForView(id, runtimeCwd)).toBeUndefined();
+    const { snapshot } = await f.registry.attach(id, { principal: 'test', kind: 'tui' });
+    expect(snapshot.git).toEqual(gitBlock('cloud-branch'));
+    f.connector.setShared(id, true); await f.clock.tick(0);
+    const publications = () => f.platform.publications.filter(item => item.session.session === id);
+    expect(publications()).toMatchObject([{ session: { git: gitBlock('cloud-branch') } }]);
+
+    const switched = Promise.withResolvers<void>();
+    const movedGit = Promise.withResolvers<void>();
+    const changes: unknown[] = [];
+    const off = f.registry.subscribe(id, event => {
+      if ('change' in event && event.change.type === 'git.updated') {
+        changes.push(event.change);
+        if (f.registry.sessionGit.get(id, source)?.branch === 'other') switched.resolve();
+        if (f.registry.sessionGit.get(id, destination)?.branch === 'destination-branch') movedGit.resolve();
+      }
+    });
+    const viewer = (await f.server.getWorkspace()).subscribe(id, vi.fn());
+    try {
+      await viewer.call('watch.start', {}, 'view');
+      await f.registry.sessionGit.bind(id, source, binding.agentRuntime);
+      branches.set(source, 'other');
+      const notify = notices.get(source)!;
+      notify();
+      await switched.promise;
+      await f.clock.tick(0);
+      expect(changes).toEqual([{ type: 'git.updated', git: gitBlock('other') }]);
+      expect(publications().slice(1)).toMatchObject([{ session: { git: gitBlock('other') }, events: [] }]);
+
+      const refresh = vi.spyOn(f.registry.sessionGit, 'refresh');
+      const move = requestId();
+      f.store.admit({ v: 1, id: move, op: 'session.move', session: id, params: { cwd: destination } }, 'client');
+      blockedDestination = destination;
+      let guarded = 0;
+      await expect(f.registry.moveAdmitted(move, id, destination, 'user', undefined, () => {
+        if (f.store.request(move)?.phase !== 'dispatch_intent') return;
+        guarded++;
+        const before = refresh.mock.calls.length;
+        notify();
+        expect(refresh).toHaveBeenCalledTimes(before);
+        expect(f.registry.gitForView(id, source)).toEqual(gitBlock('other'));
+        expect(f.registry.gitForView(id, destination)).toBeUndefined();
+      })).resolves.toEqual({ state: 'moved' });
+      expect(guarded).toBeGreaterThan(0);
+      expect(f.registry.binding(id)?.agentRuntime.cwd).toBe(runtimeCwd);
+      expect(f.registry.gitForView(id, destination)).toBeUndefined();
+      releaseDestination.resolve();
+      await movedGit.promise;
+      await f.clock.tick(0);
+      expect(f.registry.gitForView(id, destination)).toEqual(gitBlock('destination-branch'));
+      expect(f.registry.gitForView(id, source)).toBeUndefined();
+      expect(publications().at(-1)?.session.git).toEqual(gitBlock('destination-branch'));
+    } finally { releaseDestination.resolve(); off(); await viewer.close(); }
+  }, 30_000);
+
+  it('clears Git once on each path when a session moves outside a repository', async () => {
+    const f = await fixture();
+    const repository = join(f.directory, 'project');
+    await mkdir(repository);
+    await git(repository, 'init', '--quiet', '--initial-branch=main');
+    const binding = startedSession(await f.registry.create({ cwd: repository, target: { kind: 'new' }, model: offlineModel }));
+    const id = binding.sessionId;
+    await f.registry.sessionGit.bind(id, binding.resources.cwd, binding.agentRuntime);
+    const { snapshot } = await f.registry.attach(id, { principal: 'test', kind: 'tui' });
+    expect(snapshot.git?.branch).toBe('main');
+    const changes: unknown[] = [];
+    f.registry.subscribe(id, event => { if ('change' in event && 'git' in event.change) changes.push(event.change.git); });
+    f.connector.setShared(id, true); await f.clock.tick(0);
+    const publications = () => f.platform.publications.filter(item => item.session.session === id);
+    expect(publications()).toMatchObject([{ session: { git: { branch: 'main' } } }]);
+
+    await expect(f.registry.requestMove(id, f.cwd, 'user')).resolves.toBe('moved');
+    await f.registry.sessionGit.bind(id, f.store.sessionMetadata(id).cwd, f.registry.binding(id)!.agentRuntime);
+    await f.clock.tick(0);
+    const clear = { repository: false };
+    expect(changes).toEqual([clear]);
+    expect(publications().filter(({ session }) => session.git?.repository === false)).toMatchObject([{
+      session: { directory: 'work', git: clear },
+      events: expect.arrayContaining([expect.objectContaining({ change: expect.objectContaining({
+        type: 'message.completed', message: expect.objectContaining({ customType: 'felan.session-moved.v1' }),
+      }) })]),
+    }]);
+    expect(f.registry.projection(id).snapshot().git).toEqual(clear);
+    expect(JSON.stringify(publications())).not.toContain(f.directory);
+
+    await f.registry.sessionGit.refresh(id);
+    f.registry.projection(id).publish({ type: 'run.updated', run: snapshot.run });
+    await f.clock.tick(0);
+    expect(changes).toEqual([clear]);
+    expect(publications().at(-1)?.session).not.toHaveProperty('git');
+    expect(publications().filter(({ session }) => session.git?.repository === false)).toHaveLength(1);
+  }, 20_000);
+
+  it('opens and attaches before Git finishes, then delivers Git in the local snapshot and list without reattaching', async () => {
+    const f = await fixture();
+    const repository = join(f.directory, 'project');
+    await mkdir(repository);
+    await git(repository, 'init', '--quiet', '--initial-branch=main');
+    await f.server.start();
+    const client = new SessionClient({ target: { kind: 'isolated', directory: f.directory, namespaceId: f.owner.target.namespaceId, storeRoots: [f.directory] },
+      clientVersion: 'fixture', kind: 'headless', expected: f.owner.identity });
+    cleanups.push(async () => { client.close(); });
+    await client.connect();
+
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const run = HostAgentRuntime.prototype.exec;
+    vi.spyOn(HostAgentRuntime.prototype, 'exec').mockImplementation(async function (this: HostAgentRuntime, command, args, options) {
+      if (command === 'git' && args.includes('symbolic-ref') && options?.cwd === repository) {
+        entered.resolve();
+        await release.promise;
+      }
+      return run.call(this, command, args, options);
+    });
+    let ready = false;
+    const opened = f.registry.create({ cwd: repository, target: { kind: 'new' }, model: offlineModel });
+    void opened.then(() => { ready = true; }, () => {});
+    try {
+      await vi.waitFor(() => expect(ready).toBe(true), { timeout: 5_000 });
+      const { sessionId } = await opened;
+      await entered.promise;
+      f.registry.projection(sessionId).materialize();
+      const attach = await client.attach(sessionId);
+      expect(attach.outcome).toBe('accepted');
+      if (attach.outcome !== 'accepted') throw new Error(attach.error.message);
+      const { revision, git: initial } = attach.result.snapshot;
+      const attachment = client.getAttachment(sessionId)?.binding;
+      expect(initial).toBeUndefined();
+      release.resolve();
+
+      const expected = { repository: true, branch: 'main', worktree: false };
+      await vi.waitFor(() => expect(client.getAttachment(sessionId)).toMatchObject({ binding: attachment,
+        state: { status: 'live', snapshot: { revision: revision + 1, git: expected } } }), { timeout: 5_000 });
+      expect(await client.request('sessions.list', { root: sessionId })).toMatchObject({ outcome: 'accepted',
+        result: { entries: [{ session: sessionId, revision: revision + 1, git: expected }] } });
+    } finally { release.resolve(); await opened; }
+  }, 15_000);
+
+  it('requests a Git refresh when an agent tool finishes', async () => {
+    const f = await fixture();
+    const refresh = vi.spyOn(f.registry.sessionGit, 'refresh');
+    const tool = { id: 'tool', message: 'message', name: 'write', output: '', truncated: false };
+    const projection = f.registry.projection(f.id);
+    projection.publish({ type: 'tool.updated', tool: { ...tool, state: 'running' } });
+    expect(refresh).not.toHaveBeenCalled();
+    projection.publish({ type: 'tool.updated', tool: { ...tool, state: 'completed' } });
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(f.id);
+  });
+
+  it('keeps plain-folder Git reads quiet on open, tool completion and idle', async () => {
+    const f = await fixture();
+    const folder = join(f.directory, 'another-folder');
+    await mkdir(folder);
+    const watch = vi.spyOn(HostAgentRuntime.prototype, 'watch');
+    const commands = vi.spyOn(HostAgentRuntime.prototype, 'exec');
+    const session = startedSession(await f.registry.create({ cwd: folder, target: { kind: 'new' }, model: offlineModel }));
+    const id = session.sessionId;
+    try {
+      await f.registry.sessionGit.bind(id, session.resources.cwd, session.agentRuntime);
+      expect(f.registry.processes.blocksEviction(id)).toBe(false);
+      const { snapshot } = await f.registry.attach(id, { principal: 'test', kind: 'tui' });
+      expect(snapshot.git).toBeUndefined();
+      const change = vi.fn();
+      f.registry.subscribe(id, change);
+      const projection = f.registry.projection(id);
+      const refresh = vi.spyOn(projection, 'refresh');
+      f.connector.setShared(id, true); await f.clock.tick(0);
+      expect(f.platform.publications).toHaveLength(1);
+      expect(f.platform.publications[0]!.session).not.toHaveProperty('git');
+      const revision = f.store.sessionMetadata(id).revision;
+      const refreshes = refresh.mock.calls.length;
+      await f.clock.tick(0);
+      expect(f.registry.sessionGit.get(id, folder)).toBeUndefined();
+      expect(f.store.sessionMetadata(id).revision).toBe(revision);
+      expect(refresh).toHaveBeenCalledTimes(refreshes);
+      expect(change).not.toHaveBeenCalled();
+      expect(f.platform.publications).toHaveLength(1);
+
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+      const tool = { type: 'tool.updated', tool: { id: 'tool', message: 'message', name: 'write', state: 'completed', output: '', truncated: false } } as const;
+      projection.publish(tool);
+      await f.registry.sessionGit.bind(id, session.resources.cwd, session.agentRuntime);
+      await f.clock.tick(0);
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1_000);
+      await f.clock.tick(0);
+      expect(change.mock.calls.map(([event]) => event.change)).toEqual([tool]);
+      expect(f.platform.publications).toHaveLength(2);
+      expect(f.platform.publications[1]).toMatchObject({ events: [{ change: tool }] });
+      expect(f.platform.publications[1]!.session).not.toHaveProperty('git');
+      expect(refresh).toHaveBeenCalledTimes(refreshes);
+      expect(commands.mock.calls.filter(([command, , options]) => command === 'git' && options?.cwd === folder)).toHaveLength(0);
+      expect(watch).not.toHaveBeenCalled();
+      expect(await f.registry.activeWork()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('does not send a Git event or publication when a plain folder watch starts or reports a change', async () => {
+    const f = await fixture();
+    const { id, cwd, registry } = f;
+    const runtime = f.root.agentRuntime;
+    const { snapshot } = await registry.attach(id, { principal: 'test', kind: 'tui' });
+    expect(snapshot.git).toBeUndefined();
+    f.connector.setShared(id, true); await f.clock.tick(0);
+    expect(f.platform.publications).toHaveLength(1);
+    const change = vi.fn();
+    const off = registry.subscribe(id, change);
+    const watch = vi.spyOn(runtime, 'watch').mockResolvedValue(() => {});
+    const exec = vi.spyOn(runtime, 'exec');
+    const inspect = vi.spyOn(runtime.files!, 'inspect');
+    const watchChanged = vi.fn();
+    const viewer = (await f.server.getWorkspace()).subscribe(id, watchChanged);
+    try {
+      await viewer.call('watch.start', {}, 'view');
+      await registry.sessionGit.bind(id, cwd, runtime);
+      await writeFile(join(cwd, 'changed.txt'), 'new');
+      watch.mock.calls[0]![1]();
+      await registry.sessionGit.bind(id, cwd, runtime);
+      await f.clock.tick(0);
+      expect(watchChanged).toHaveBeenCalledExactlyOnceWith({ type: 'event', event: 'watch.changed', data: {} });
+      expect(inspect.mock.calls.filter(([path]) => path === join(cwd, '.git'))).toHaveLength(2);
+      expect(exec.mock.calls.filter(([command]) => command === 'git')).toHaveLength(0);
+      expect(change).not.toHaveBeenCalled();
+      expect(registry.sessionGit.get(id, cwd)).toBeUndefined();
+      expect(f.platform.publications).toHaveLength(1);
+    } finally { off(); await viewer.close(); }
+  }, 20_000);
+
   it('acknowledges later publications and retains the session record', async () => {
     const f = await fixture(); f.connector.setShared(f.id, true); await f.clock.tick(0);
     const record = f.connector.store.session(f.id); const acked = f.connector.outbox.acked(f.id);
@@ -163,7 +573,7 @@ describe('RemoteConnector publication', () => {
   });
 
   it('publishes at most one backlog batch before another session in each round-robin pass', async () => {
-    const f = await fixture(); const other = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
+    const f = await fixture(); const other = await f.createStartedSession();
     const [backlog, live] = [f.id, other.sessionId].sort() as [string, string];
     f.connector.setShared(backlog, true); f.connector.setShared(live, true); await f.clock.tick(0); f.platform.publish.mockClear();
     f.connector.outbox.append(backlog, Array.from({ length: 1100 }, (_, index) => ({ rev: index + 1, occurredAt: now,
@@ -254,7 +664,7 @@ describe('RemoteConnector publication', () => {
 
   it('children follow their root and are unshared alongside it', async () => {
     const f = await fixture();
-    const child = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, parentSessionId: f.id, rootSessionId: f.id, model: offlineModel }));
+    const child = await f.createStartedSession(f.id);
     f.connector.setShared(child.sessionId, true); await f.clock.tick();
     expect(f.connector.isShared(f.id)).toBe(true); expect(f.connector.isShared(child.sessionId)).toBe(true);
     f.connector.setShared(f.id, false); await f.clock.tick();
@@ -265,7 +675,9 @@ describe('RemoteConnector publication', () => {
   it('defers backfill for evicted sessions until they become resident', async () => {
     const f = await fixture(); await f.registry.evictIdle();
     f.connector.setShared(f.id, true); await f.clock.tick(); expect(f.connector.outbox.pendingCount()).toBe(0);
-    await f.registry.restore(f.id); await f.clock.tick();
+    const binding = await f.registry.restore(f.id);
+    await f.registry.sessionGit.bind(binding.sessionId, binding.resources.cwd, binding.agentRuntime);
+    await f.clock.tick();
     expect(f.platform.publications.flatMap(row => row.events).some(event => event.change.type === 'model.updated')).toBe(true);
   });
 
@@ -408,7 +820,7 @@ describe('RemoteConnector publication', () => {
 
   it('publishes subagent task snapshots on every shared root row without events', async () => {
     const f = await fixture();
-    const child = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, parentSessionId: f.id, rootSessionId: f.id, model: offlineModel }));
+    const child = await f.createStartedSession(f.id);
     f.connector.setShared(f.id, true); await f.clock.tick(0);
     f.platform.publish.mockClear();
     const runtime = f.registry.binding(child.sessionId)!.agentRuntime;
@@ -463,7 +875,7 @@ describe('RemoteConnector publication', () => {
 
   it('never publishes task details for a child session row', async () => {
     const f = await fixture();
-    const child = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, parentSessionId: f.id, rootSessionId: f.id, model: offlineModel }));
+    const child = await f.createStartedSession(f.id);
     f.registry.binding(child.sessionId)!.agentRuntime.tasks!.changed!([{ id: 'T-ABC123', title: 'Child task', status: 'pending', blockedBy: [], description: 'Root details' }]);
     f.connector.setShared(f.id, true); await f.clock.tick(0);
     expect(f.platform.publishTasks).toHaveBeenCalledExactlyOnceWith(f.id, [{ id: 'T-ABC123', description: 'Root details' }]);
@@ -492,7 +904,7 @@ describe('RemoteConnector publication', () => {
 
   it('publishes a child notes-only change under the root without changing the row summary', async () => {
     const f = await fixture();
-    const child = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, parentSessionId: f.id, rootSessionId: f.id, model: offlineModel }));
+    const child = await f.createStartedSession(f.id);
     const runtime = f.registry.binding(child.sessionId)!.agentRuntime;
     const task = { id: 'T-ABC123', title: 'Task', status: 'pending' as const, blockedBy: [], notes: 'Initial notes', updatedAt: new Date(now).toISOString() };
     runtime.tasks!.changed!([task]); f.connector.setShared(f.id, true); await f.clock.tick(0);
@@ -823,7 +1235,7 @@ describe('RemoteConnector publication', () => {
     const emit = (f.registry as unknown as { publish(value: TextStreamEvent): void }).publish.bind(f.registry);
     const event: TextStreamEvent = { v: 1, session: f.id, stream: { id: 'old-host', message: 'm', kind: 'text', offset: 0 }, text: 'hello ' };
     emit(event); expect(f.platform.realtime.sendText).not.toHaveBeenCalled();
-    const other = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
+    const other = await f.createStartedSession();
     const publish = f.platform.publish.getMockImplementation()!; let release!: () => void;
     f.platform.publish.mockImplementationOnce(async (session, events) => {
       await new Promise<void>(resolve => { release = resolve; }); return publish(session, events);
@@ -954,7 +1366,7 @@ describe('RemoteConnector publication', () => {
 
   it('leaves the sessions of another host and their outboxes alone and resumes them on the original host', async () => {
     const f = await fixture(); f.connector.setShared(f.id, true); await f.clock.tick();
-    const second = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
+    const second = await f.createStartedSession();
     f.connector.setShared(second.sessionId, true); await f.clock.tick();
     const acked = f.connector.outbox.acked(f.id);
     f.change('pending on host A'); f.connector.outbox.flush();
@@ -979,7 +1391,7 @@ describe('RemoteConnector publication', () => {
     expect(f.connector.store.session(f.id)).toEqual({ ...records[0], stateRecorded: false });
     expect(f.connector.store.session(second.sessionId)).toEqual(records[1]);
 
-    const other = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
+    const other = await f.createStartedSession();
     f.connector.setShared(other.sessionId, true); await f.clock.tick();
     expect(f.platform.publish).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ session: other.sessionId, shared: true }), expect.any(Array));
     expect(f.connector.store.session(other.sessionId)?.indexedHostId).toBe(hostB);
@@ -1064,7 +1476,7 @@ describe('RemoteConnector publication', () => {
   it.each(['offline', 'login later', 'restart before recording'])(
     'records only the questions changed by startup recovery, with %s', async mode => {
       const f = await fixture();
-      const unshared = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel })).sessionId;
+      const unshared = (await f.createStartedSession()).sessionId;
       f.connector.setShared(f.id, true); f.connector.setShared(unshared, true); await f.clock.tick();
       f.connector.setShared(unshared, false); await f.clock.tick();
       await f.registry.shutdown();
@@ -1173,7 +1585,7 @@ describe('RemoteConnector connection and commands', () => {
     const f = await fixture({ connector: { remote } });
     expect(f.connector.status()).toMatchObject({ share: 'all', projects: remote.projects });
     expect(f.connector.isShared(f.id)).toBe(true);
-    expect(f.platform.registration.at(-1)?.projects).toEqual(remote.projects);
+    expect(f.platform.registration.at(-1)?.projects).toEqual(remote.projects.map(project => ({ ...project, path: '.' })));
     for (const action of [
       { action: 'share', share: 'on-request' },
       { action: 'open_project', path: f.cwd },
@@ -1189,21 +1601,28 @@ describe('RemoteConnector connection and commands', () => {
     const token = new Token(); token.userId = undefined;
     const credential = 'bzy_team_fixture_secret';
     const tokenSource = vi.fn(() => token);
-    const remote = { share: 'all' as const, projects: [{ id: 'workspace', name: 'Team workspace', path: process.cwd() }] };
-    const f = await fixture({ credential, token, connector: { tokenSource, remote } });
+    const platform = new Platform();
+    const sessions = [requestId(), requestId()];
+    const commands = new Map(sessions.map(session => [requestId(), { session, complete: Promise.withResolvers<RemoteCommandOutcome>() }]));
+    const complete = platform.complete.getMockImplementation()!;
+    platform.complete.mockImplementation(async (id, outcome) => {
+      await complete(id, outcome);
+      commands.get(id)?.complete.resolve(outcome);
+    });
+    const f = await fixture({ credential, token, platform, connector: cwd => ({ tokenSource,
+      remote: { share: 'all', projects: [{ id: 'workspace', name: 'Team workspace', path: cwd }] },
+    }) });
     expect(f.connector.status().state).toBe('connected');
     expect(f.secrets.read).toHaveBeenCalledWith('remote', 'pat');
     expect(tokenSource).toHaveBeenCalledWith(expect.objectContaining({ pat: credential }));
-    const sessions = [requestId(), requestId()];
-    f.platform.rows = sessions.map((sessionId, index) => ({ id: requestId(), ...(index ? { requester: hostB } : {}),
-      command: { op: 'sessions.create', params: { project: 'workspace', sessionId } }, automation: { source: 'nightly' }, expiresAt: now + 1000, state: 'claimed' }));
+    f.platform.rows = [...commands].map(([id, { session }], index) => ({ id, ...(index ? { requester: hostB } : {}),
+      command: { op: 'sessions.create', params: { project: 'workspace', sessionId: session } }, automation: { source: 'nightly' }, expiresAt: now + 1000, state: 'claimed' }));
     f.platform.notify(); await f.clock.tick();
-    await vi.waitFor(() => expect(f.platform.complete).toHaveBeenCalledTimes(2));
-    for (const sessionId of sessions) {
-      expect(f.store.session(sessionId).id).toBe(sessionId);
-      expect(f.connector.isShared(sessionId)).toBe(true);
+    for (const [id, { session, complete }] of commands) {
+      await expect(complete.promise).resolves.toMatchObject({ re: id, outcome: 'accepted', result: { sessionId: session } });
+      expect(f.store.session(session).id).toBe(session);
+      expect(f.connector.isShared(session)).toBe(true);
     }
-    for (const [, outcome] of f.platform.complete.mock.calls) expect(outcome).toMatchObject({ outcome: 'accepted' });
     expect(JSON.stringify(f.connector.status())).not.toContain(credential);
   });
 
@@ -1214,12 +1633,13 @@ describe('RemoteConnector connection and commands', () => {
     expect(f.clock.now()).toBe(time); expect(f.platform.heartbeat).not.toHaveBeenCalled();
   });
 
-  it('registers capabilities and canonical projects, then re-registers edits and heartbeats', async () => {
+  it('registers capabilities and canonical projects, without publishing absolute paths, then re-registers edits and heartbeats', async () => {
     const f = await fixture(); expect(f.platform.registration[0]).toMatchObject({ rowSchemaVersion: 1, capabilities: {
       operations: ['sessions.create', 'prompt', 'steer', 'follow_up', 'cancel', 'interaction.answer', 'set_model', 'set_thinking', 'command.invoke', 'compact'], interactionKinds: ['select', 'confirm', 'input', 'editor', 'tool_approval', 'dependency', 'form'], features: ['sessions.create.instructions', 'sessions.create.session-id'],
     } });
     const status = await f.connector.configure({ action: 'open_project', path: f.cwd }); await f.clock.tick();
-    expect(status.projects[0]).toMatchObject({ path: f.cwd, name: 'work' }); expect(f.platform.registration.at(-1)!.projects).toEqual(status.projects);
+    expect(status.projects[0]).toMatchObject({ path: f.cwd, name: 'work' });
+    expect(f.platform.registration.at(-1)!.projects).toEqual(status.projects.map(project => ({ ...project, path: '.' })));
     await f.connector.configure({ action: 'close_project', id: status.projects[0]!.id }); await f.clock.tick();
     expect(f.platform.registration.at(-1)!.projects).toEqual([]); await f.clock.tick(100); expect(f.platform.heartbeat).toHaveBeenCalled();
   });
@@ -1286,12 +1706,26 @@ describe('RemoteConnector connection and commands', () => {
   it('creates web sessions as always shared before dispatching the initial prompt', async () => {
     const f = await fixture(); const status = await f.connector.configure({ action: 'open_project', path: f.cwd });
     const id = requestId(); f.platform.rows = [{ id, requester: user, command: { op: 'sessions.create', params: { project: status.projects[0]!.id, prompt: { text: 'from web' } } }, expiresAt: now + 1000, state: 'claimed' }];
-    const submit = vi.spyOn(f.server, 'submitRemote'); f.platform.notify(); await f.clock.tick();
-    await vi.waitFor(() => expect(f.platform.complete).toHaveBeenCalled());
-    const prompt = submit.mock.calls.find(([request]) => request.op === 'prompt')![0]; const session = prompt.session!;
+    const completed = Promise.withResolvers<RemoteCommandOutcome>();
+    const complete = f.platform.complete.getMockImplementation()!;
+    f.platform.complete.mockImplementation(async (command, outcome) => {
+      await complete(command, outcome);
+      if (command === id) completed.resolve(outcome);
+    });
+    const submit = f.server.submitRemote.bind(f.server);
+    const atPrompt = vi.fn();
+    vi.spyOn(f.server, 'submitRemote').mockImplementation((request, remote) => {
+      if (request.op === 'prompt') atPrompt(request.session, f.connector.store.session(request.session!));
+      return submit(request, remote);
+    });
+    f.platform.notify(); await f.clock.tick();
+    const outcome = await completed.promise;
+    expect(outcome).toMatchObject({ outcome: 'accepted', result: { sessionId: expect.any(String) } });
+    const [session] = atPrompt.mock.calls[0]!;
+    expect(atPrompt).toHaveBeenCalledExactlyOnceWith(session, expect.objectContaining({ origin: 'web', shared: true }));
     expect(f.connector.store.session(session)).toMatchObject({ origin: 'web', shared: true });
     expect(() => f.connector.setShared(session, false)).toThrow(/Web-created/u);
-    expect(f.platform.complete.mock.calls[0]![1]).toMatchObject({ outcome: 'accepted', result: { sessionId: session } });
+    expect(outcome).toMatchObject({ outcome: 'accepted', result: { sessionId: session } });
   });
 
   it('stops new command claims on drain, resumes on abandoned drain, closes platform and token on stop', async () => {
@@ -1590,7 +2024,7 @@ it('returns a safe actionable status when reopening an unreadable outbox', async
 
 it.each(['invalid', 'sequence_gap'] as const)('isolates a poison %s publication until daemon restart, without starving another session', async kind => {
   const f = await fixture();
-  const other = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
+  const other = await f.createStartedSession();
   const publish = f.platform.publish.getMockImplementation()!;
   f.platform.publish.mockImplementation(async (session, events) => {
     if (session.session === f.id) throw new PlatformError(kind, pat);
@@ -1685,7 +2119,7 @@ describe('re-review regressions', () => {
   it('quarantines a non-PT check violation without reconnecting or starving sessions and commands (P1)', async () => {
     const connect = vi.fn(async (source: ConnectorTokenSource) => { await source.token(); return platform; });
     const platform = new Platform(); const f = await fixture({ platform, connector: { connect } });
-    const other = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
+    const other = await f.createStartedSession();
     const publish = platform.publish.getMockImplementation()!;
     platform.publish.mockImplementation(async (session, events) => {
       if (session.session === f.id) throw parsePlatformError({ code: '23514', message: pat }, 400);
@@ -1750,7 +2184,7 @@ describe('re-review regressions', () => {
     const platform = new Platform();
     const connect = vi.fn(async (source: ConnectorTokenSource) => { await source.token(); return platform; });
     const f = await fixture({ platform, connector: { connect } });
-    const other = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
+    const other = await f.createStartedSession();
     f.connector.setShared(f.id, true); f.connector.setShared(other.sessionId, true); await f.clock.tick();
     const insert = f.store.database.insertOutbox.bind(f.store.database);
     vi.spyOn(f.store.database, 'insertOutbox').mockImplementation((session, seq, bytes, data) => {
@@ -1857,7 +2291,7 @@ it('unshares a locally deleted session after an unacknowledged first upload befo
 });
 
 it('isolates a corrupt durable session while publishing another session after restart', async () => {
-  const f = await fixture(); const other = startedSession(await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, model: offlineModel }));
+  const f = await fixture(); const other = await f.createStartedSession();
   f.connector.setShared(f.id, true); f.connector.setShared(other.sessionId, true); await f.clock.tick();
   f.change('corrupt pending');
   f.registry.projection(other.sessionId).publish({ type: 'metadata.updated', title: 'intact backlog', state: 'open', residency: 'warm' });

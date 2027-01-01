@@ -1,12 +1,12 @@
 import type { SupabaseClientOptions } from '@supabase/supabase-js';
 import {
-  PUBLICATION_LIMITS, RemoteCommandRowSchema, UUID_V7_PATTERN, parseHostRegistration, parsePublishedEvent,
+  WORKSPACE_STREAM_PATHS, parseWorkspaceStreamConnection, PUBLICATION_LIMITS, RemoteCommandRowSchema, UUID_V7_PATTERN, parseHostRegistration, parsePublishedEvent,
   parsePublishedSession, parsePublishedTaskDetails, parseRemoteCommand, parseRemoteCommandOutcome, parseSchema,
   type HostRegistration, type PublishedEvent, type PublishedSession, type PublishedTaskDetail, type PublishedTaskDetails, type RemoteCommand, type RemoteCommandOutcome,
 } from '@felan-ai/session-protocol';
 import { redact } from '../logger.js';
 import { RemoteRealtime, type RealtimeClientPort, type RemoteRealtimeOptions } from './realtime.js';
-import type { HostTokenProvider } from './token.js';
+import { PLAIN_HTTP_API_HOSTS, type HostTokenProvider } from './token.js';
 
 export type PlatformErrorKind = 'session_deleted' | 'forbidden' | 'sequence_gap' | 'revoked' | 'unsupported_schema' | 'conflict' | 'invalid' | 'retry';
 export class PlatformError extends Error {
@@ -22,8 +22,9 @@ export interface RemoteSupabaseClient extends RealtimeClientPort {
 export type SupabaseClientFactory = (url: string, key: string, options: SupabaseClientOptions<'public'>) => RemoteSupabaseClient;
 export interface PlatformClientOptions {
   clientFactory?: SupabaseClientFactory;
+  apiUrl?: string;
   fetch?: typeof fetch;
-  realtime?: Omit<RemoteRealtimeOptions, 'authorize'>;
+  realtime?: Omit<RemoteRealtimeOptions, 'authorize' | 'workspaceStream'>;
 }
 export interface ClaimedCommand {
   id: string;
@@ -116,7 +117,7 @@ function claimed(value: unknown): ClaimedCommand | InvalidClaimedCommand {
       op: Reflect.get(value, 'op'), params: Reflect.get(value, 'params'),
       ...(session === null || session === undefined ? {} : { session }),
     });
-    if (command.op === 'sessions.create' && session !== null && session !== undefined) throw new Error();
+    if (!('session' in command) && session != null) throw new Error();
     const provider = Reflect.get(value, 'channel_provider');
     const requester = Reflect.get(value, 'requester_user_id');
     const automationSource = Reflect.get(value, 'automation_source');
@@ -148,7 +149,49 @@ export class PlatformClient {
   private constructor(source: HostTokenProvider, client: RemoteSupabaseClient, options: PlatformClientOptions) {
     this.#client = client;
     this.#source = source;
-    this.realtime = new RemoteRealtime(client, { ...options.realtime, authorize: async () => this.#setAuth(await source.token()) });
+    const request = async (path: string, body: object): Promise<Response> => {
+      if (!options.apiUrl) throw new PlatformError('invalid', 'Platform API URL is unavailable.');
+      const base = new URL(options.apiUrl);
+      if (base.username || base.password || base.search || base.hash ||
+        base.protocol !== 'https:' && !(base.protocol === 'http:' && PLAIN_HTTP_API_HOSTS.includes(base.hostname))) {
+        throw new PlatformError('invalid', 'Invalid platform API URL.');
+      }
+      const token = await source.token();
+      return (options.fetch ?? fetch)(new URL(path, base), {
+        method: 'POST', redirect: 'error', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    };
+    this.realtime = new RemoteRealtime(client, { ...options.realtime, authorize: async () => this.#setAuth(await source.token()),
+      workspaceStream: {
+        token: async channel => {
+          const response = await request(WORKSPACE_STREAM_PATHS.hostToken, { channel });
+          if (!response.ok) throw new PlatformError(response.status === 403 || response.status === 404 ? 'forbidden' : 'retry',
+            'Workspace stream token request failed.', undefined, undefined, false, response.status);
+          return parseWorkspaceStreamConnection(await response.json());
+        },
+        report: async channel => { await request(WORKSPACE_STREAM_PATHS.report, { channel, reason: 'flood' }); },
+        createClient: async (endpoint, initialToken) => {
+          let token = initialToken;
+          const config: SupabaseClientOptions<'public'> = {
+            accessToken: async () => token,
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+            realtime: { heartbeatIntervalMs: 25_000 },
+            ...(options.fetch ? { global: { fetch: options.fetch } } : {}),
+          };
+          const streamClient = options.clientFactory ? options.clientFactory(endpoint.url, endpoint.key, config)
+            : await createSupabaseClient(endpoint.url, endpoint.key, config);
+          return {
+            channel: (topic, channelOptions) => streamClient.channel(topic, channelOptions),
+            removeChannel: channel => streamClient.removeChannel?.(channel) ?? channel.unsubscribe(),
+            realtime: {
+              setAuth: async next => { token = next; await streamClient.realtime.setAuth(next); },
+              disconnect: () => streamClient.realtime.disconnect?.(),
+            },
+          };
+        },
+      },
+    });
     this.#unsubscribe = source.onChange(token => { void this.#setAuth(token).catch(() => {}); });
   }
 

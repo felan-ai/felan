@@ -8,3 +8,7 @@ export {
   type StoredTimelineView, type UnavailablePart, type UnreadableRows,
 } from './stored-reader.js';
 export { StoredWireError, type StoredWireErrorCode, type StoredWire, type StoredWireHandlers, type StoredSubscription } from './stored-wire.js';
+export {
+  WorkspaceClient, WorkspaceError, type WorkspaceClientOptions, type WorkspaceState, type WorkspaceTransport, type WorkspaceTransportHandlers,
+} from './workspace-client.js';
+export type { DatabaseWorkspaceOptions, WorkspaceStreamOptions, WorkspaceStreamRealtimeConnection } from './workspace-realtime.js';

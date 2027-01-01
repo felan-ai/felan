@@ -6,7 +6,7 @@ import { acpDaemonFixture } from './acp-daemon-fixture.js';
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); });
 
-it.each([false, true])('recovers an attached session after projection failure, including a missed revision (%s)', async missedRevision => {
+it.for([false, true])('recovers an attached session after projection failure, including a missed revision (%s)', async (missedRevision, { signal }) => {
   const stream = gate(); const started = gate();
   const f = await acpDaemonFixture({ onStream: async () => { started.resolve(); await stream.promise; } });
   cleanups.push(() => f.dispose()); cleanups.push(async () => stream.resolve());
@@ -19,7 +19,7 @@ it.each([false, true])('recovers an attached session after projection failure, i
   await started.promise;
   await vi.waitFor(() => expect(client.getAttachment(id)?.state.snapshot?.run.state).toBe('running'));
   const finished = vi.fn();
-  const waiting = waitForDaemonRun(client, id, runId).then(snapshot => finished({ state: snapshot.run.state }), error => finished({ error }));
+  const waiting = waitForDaemonRun(client, id, runId, signal).then(snapshot => finished({ state: snapshot.run.state }), error => finished({ error }));
   const failure = new Error('unhandled attached projection failure');
   const diagnostic = vi.fn(); f.registry.options.onDiagnostic = diagnostic;
   const projection = f.registry.projection(id);
@@ -34,8 +34,8 @@ it.each([false, true])('recovers an attached session after projection failure, i
   stream.resolve();
   await vi.waitFor(() => expect(diagnostic).toHaveBeenCalledWith({ scope: 'projection', session: id, error: failure }));
   await f.registry.settleWriters();
-  await vi.waitFor(() => expect(finished).toHaveBeenCalledTimes(1));
   await waiting;
+  expect(finished).toHaveBeenCalledTimes(1);
   expect(finished).toHaveBeenCalledWith({ state: 'idle' });
   expect(f.store.session(id).run.state).toBe('idle');
   expect(f.registry.fenced).toBe(false);

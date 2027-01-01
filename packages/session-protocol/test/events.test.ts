@@ -64,6 +64,13 @@ describe('session and process directories', () => {
     }
   });
 
+  it('retains and validates Git metadata carried on a cwd update', () => {
+    const event = { v: 1, session: 'session', rev: 8, change: { type: 'cwd.updated', cwd: '/fixture/worktree',
+      git: { repository: true, branch: 'topic', worktree: true } } };
+    expect(parseSessionEvent(event)).toEqual(event);
+    expect(() => parseSessionEvent({ ...event, change: { ...event.change, git: { repository: 'true' } } })).toThrow();
+  });
+
   it('accepts old process rows and events and validates optional process directories', () => {
     const event = { v: 1, session: 'session', rev: 8, change: { type: 'process.updated', process } };
     expect(parseSessionEvent(event)).toEqual(event);

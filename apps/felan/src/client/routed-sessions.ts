@@ -1,4 +1,4 @@
-import type { Operation, OperationParams, ResponseFor } from '@felan-ai/session-protocol';
+import type { Operation, OperationParams, ResponseFor, WorkspaceAccess } from '@felan-ai/session-protocol';
 import type { Sessions } from './sessions.js';
 
 export class RoutedSessions implements Sessions {
@@ -21,6 +21,7 @@ export class RoutedSessions implements Sessions {
     } finally { this.attaching.delete(session); }
   }
 
+  openWorkspace(session: string, access: WorkspaceAccess = 'view') { return this.source(session).openWorkspace(session, access); }
   detach(session: string) { return this.source(session).detach(session); }
   retryAttach(session: string) { return this.source(session).retryAttach(session); }
   readAttachment(session: string) { return this.stored?.readAttachment(session) ?? this.local.readAttachment(session); }

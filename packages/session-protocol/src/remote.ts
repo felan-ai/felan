@@ -2,6 +2,7 @@ import { Type, type Static } from 'typebox';
 import { HostTokenRequestSchema } from './host-token-request.js';
 import { LIMITS, ProtocolValidationError } from './limits.js';
 import { AbsolutePathSchema, CounterSchema, DiagnosticTextSchema, IdSchema, enumOf, parseSchema, text } from './schema.js';
+import { WorkspaceAccessSettingSchema } from './workspace.js';
 
 const RemoteShareSchema = enumOf(['all', 'on-request'] as const);
 const RemoteApiUrlSchema = Type.String({ ...text(2048, 1), pattern: '^https?://[^\\s/?#@]+(?:[/?#][^\\s]*)?$' });
@@ -10,13 +11,14 @@ export const RemoteConfigureParamsSchema = Type.Union([
   Type.Object({ action: Type.Literal('login'), apiUrl: RemoteApiUrlSchema, credential: MachineCredentialSchema }),
   Type.Object({ action: Type.Literal('logout') }),
   Type.Object({ action: Type.Literal('share'), share: RemoteShareSchema }),
+  Type.Object({ action: Type.Literal('workspace'), access: WorkspaceAccessSettingSchema }),
   Type.Object({ action: Type.Literal('open_project'), path: AbsolutePathSchema, name: Type.Optional(text(256, 1)) }),
   Type.Object({ action: Type.Literal('close_project'), id: IdSchema }),
 ]);
 export type RemoteConfigureParams = Static<typeof RemoteConfigureParamsSchema>;
 
 export const RemoteStatusSchema = Type.Object({
-  configured: Type.Boolean(), share: RemoteShareSchema,
+  configured: Type.Boolean(), share: RemoteShareSchema, workspaceAccess: Type.Optional(WorkspaceAccessSettingSchema),
   state: enumOf(['off', 'connecting', 'connected', 'offline', 'stopped'] as const),
   reason: Type.Optional(enumOf(['invalid_pat', 'not_a_member', 'host_revoked', 'unsupported_schema', 'rate_limited', 'unavailable'] as const)),
   message: Type.Optional(DiagnosticTextSchema),

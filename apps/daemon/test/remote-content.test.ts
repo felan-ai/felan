@@ -137,6 +137,23 @@ describe('remote publication content', () => {
       expect(parsePublishedSession(value)).toEqual(value);
     }
   });
+  it('keeps only folder labels in Windows directory metadata and persisted move notices', () => {
+    const from = String.raw`C:\Users\private\project`;
+    const to = String.raw`\\host\share\private\linked`;
+    const row = publishedSession({ session, cwd: to, title: 'T', state: 'open', run: { state: 'idle' }, shared: true,
+      git: { repository: true, branch: 'topic', worktree: true } });
+    expect(row).toMatchObject({ directory: 'linked', git: { repository: true, branch: 'topic', worktree: true } });
+    const change: Extract<KnownSessionChange, { type: 'message.completed' }> = { type: 'message.completed', message: {
+      id: 'm', entryId: 'e', role: 'custom', timestamp: 1, customType: 'felan.session-moved.v1',
+      content: [{ type: 'text', text: `Moved from ${from} to ${to}.` }],
+      details: { by: 'user', from: { cwd: from, branch: 'main' }, to: { cwd: to, branch: 'topic', worktree: true } },
+    } };
+    const persisted = publishedEvent(session, { seq: 1, rev: 1, occurredAt: 1, change });
+    expect(persisted.change).toEqual(publishableChange(change));
+    expect(persisted.change).toMatchObject({ message: { content: [{ text: 'Moved from project to linked.' }],
+      details: { by: 'user', from: { cwd: 'project', branch: 'main' }, to: { cwd: 'linked', branch: 'topic', worktree: true } } } });
+    expect(JSON.stringify({ row, persisted })).not.toContain('private');
+  });
   it('replaces NUL throughout session rows and bounds the replacement text in UTF-8', () => {
     const value = publishedSession({
       session, cwd: `/work/${'\0'.repeat(300)}`, title: `Title\0${'\0'.repeat(1024)}`, state: 'open', run: { state: 'idle' }, shared: true,

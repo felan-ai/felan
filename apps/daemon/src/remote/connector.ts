@@ -1,8 +1,9 @@
 import { hostname } from 'node:os';
+import { isDeepStrictEqual } from 'node:util';
 import {
-  INTERACTION_KINDS, REMOTE_FEATURES, ROW_SCHEMA_VERSION, isPublishedChangeType, parseRemoteConfigureParams, parseRemoteStatus,
+  INTERACTION_KINDS, REMOTE_FEATURES, REMOTE_WORKSPACE_OPERATIONS, ROW_SCHEMA_VERSION, isPublishedChangeType, parseRemoteConfigureParams, parseRemoteStatus,
   type HostCapabilities, type HostRegistration, type KnownSessionChange,
-  type OperationParams, type RemoteStatus,
+  type OperationParams, type PublishedGit, type RemoteStatus, type WorkspaceAccessSetting, type WorkspaceView,
 } from '@felan-ai/session-protocol';
 import type { ProviderSecretStorage } from '../daemon/provider.js';
 import type { RemoteDatabase } from '../daemon/persistence.js';
@@ -13,6 +14,7 @@ import type { ProjectionOutput } from '../daemon/projection.js';
 import { commandError } from '../daemon/commands.js';
 import { interactionForProtocol } from '../daemon/interaction-protocol.js';
 import { redact } from '../logger.js';
+import type { WorkspaceLog } from '../daemon/operational-log.js';
 import { DAEMON_VERSION } from '../version.js';
 import { retryDelay, schedule, systemClock, type RemoteClock, type TimerHandle } from './backoff.js';
 import { publicationBatches, taskDetailBatches } from './batch.js';
@@ -30,24 +32,28 @@ const REMOTE_CAPABILITIES: HostCapabilities = {
   operations: ['sessions.create', 'prompt', 'steer', 'follow_up', 'cancel', 'interaction.answer', 'set_model', 'set_thinking', 'command.invoke', 'compact'],
   interactionKinds: [...INTERACTION_KINDS],
   features: [...REMOTE_FEATURES],
+  workspaceOperations: [...REMOTE_WORKSPACE_OPERATIONS],
 };
+const WORKSPACE_VIEWS: WorkspaceView[] = ['files', 'changes', 'terminal', 'browser'];
 const BACKFILL_SLICE_MS = 20;
 const BACKFILL_SLICE_SESSIONS = 8;
 interface BackfillQueue { sessions: Set<string>; timer?: TimerHandle }
 export type ConnectorTokenSource = HostTokenProvider & Pick<HostTokenSource, 'stop' | 'invalidate'>;
 export type ConnectorPlatform = Pick<PlatformClient, 'register' | 'heartbeat' | 'publish' | 'publishTasks' | 'claim' | 'complete' | 'close'> & {
-  realtime: Pick<PlatformClient['realtime'], 'subscribeCommands' | 'sendText' | 'completeText' | 'discardText'>;
+  realtime: Pick<PlatformClient['realtime'], 'subscribeCommands' | 'sendText' | 'completeText' | 'discardText'>
+    & Partial<Pick<PlatformClient['realtime'], 'openWorkspace' | 'closeWorkspaceStreams'>>;
 };
 export interface RemoteConnectorOptions {
   database: RemoteDatabase;
   registry: SessionRegistry;
-  server: Pick<SessionServer, 'submitRemote' | 'hasRemoteRequest'>;
+  server: Pick<SessionServer, 'submitRemote' | 'hasRemoteRequest'> & { getWorkspace?(): Promise<Pick<Awaited<ReturnType<SessionServer['getWorkspace']>>, 'subscribe'>> };
   secretStorage: ProviderSecretStorage;
   owner: { assertCurrent(): void };
   remote?: HostConfig['remote'];
   apiUrl?: string;
   name?: string;
   daemonVersion?: string;
+  workspaceLog?: WorkspaceLog;
   capabilities?: HostCapabilities;
   clock?: RemoteClock;
   heartbeatMs?: number;
@@ -90,6 +96,7 @@ export class RemoteConnector {
   private heartbeatTimer: TimerHandle | undefined;
   private publishTimer: TimerHandle | undefined;
   private unobserve = () => {};
+  private unobserveGit = () => {};
   private unsubscribeCommands = () => {};
   private publishWork: Promise<void> | undefined;
   private claimWork: Promise<void> | undefined;
@@ -108,7 +115,8 @@ export class RemoteConnector {
   private readonly reauthorizedPublications = new Set<string>();
   private readonly publicationGaps = new Map<string, { lastSeq: number; fastForwarded: boolean }>();
   private readonly rowChanged = new Set<string>();
-  private readonly publishedResources = new Map<string, { skills?: string; processes?: string; tasks?: string }>();
+  private readonly publishedResources = new Map<string, { directory: string; skills?: string; processes?: string; tasks?: string }>();
+  private readonly publishedGit = new Map<string, { host: string | undefined; git: PublishedGit }>();
   private readonly publishedTaskDetails = new Map<string, Map<string, string>>();
   private readonly rejectedTaskDetails = new Map<string, string | ReturnType<SessionRegistry['taskSnapshot']>>();
   private readonly taskDetailRetries = new Set<string>();
@@ -131,7 +139,7 @@ export class RemoteConnector {
     this.boundHost = this.store.lastConnectedHost();
     this.outbox = new RemoteOutbox(options.database);
     this.outbox.setErrorHandler((id, error) => this.recordingFailure(id, error));
-    this.lastStatus = { configured: false, share: this.settings().share, state: 'off', registration: this.hostTokenRegistration(), apiUrl: this.apiOrigin(), projects: [], pending: 0, sessions: 0 };
+    this.lastStatus = { configured: false, share: this.settings().share, workspaceAccess: this.workspaceAccess(), state: 'off', registration: this.hostTokenRegistration(), apiUrl: this.apiOrigin(), projects: [], pending: 0, sessions: 0 };
     options.owner.assertCurrent();
     const journal = new RemoteCommandJournal(options.database);
     this.executor = new RemoteCommandExecutor({
@@ -147,6 +155,30 @@ export class RemoteConnector {
         this.backfill(id); this.wakePublish();
       },
       capabilities: this.capabilities,
+      workspace: {
+        access: () => this.workspaceAccess(),
+        open: async (channel, session, requester, access, stream) => {
+          const platform = this.platform;
+          const realtime = platform?.realtime;
+          if (!this.options.server.getWorkspace || !realtime?.openWorkspace) throw commandError('unsupported_operation');
+          const workspace = await this.options.server.getWorkspace();
+          const authorize = () => {
+            if (this.platform !== platform || this.stopped || this.draining) throw commandError('unavailable');
+            const identity = this.hostIdentity;
+            if (!identity || identity.kind === 'personal' && requester !== identity.userId.toLowerCase()) throw commandError('forbidden');
+            if (!this.isShared(session)) throw commandError('not_shared');
+            const allowed = this.workspaceAccess();
+            if (allowed === 'off') throw commandError('access_off');
+            if (allowed === 'view' && access === 'control') throw commandError('forbidden');
+          };
+          authorize();
+          return realtime.openWorkspace({ channel, session, requester, access, ...(stream ? { stream } : {}), subscribe: sink => {
+            authorize();
+            return workspace.subscribe(session, sink);
+          },
+            ...(this.options.workspaceLog ? { log: this.options.workspaceLog } : {}) });
+        },
+      },
       unrecordedIsIndeterminate: () => options.database.rebuilt && options.database.record('command_recovery', this.host ?? '') === undefined,
       journal: {
         get: id => { options.owner.assertCurrent(); return journal.get(id); },
@@ -160,6 +192,9 @@ export class RemoteConnector {
     if (this.started || this.stopped) return;
     this.started = true;
     this.unobserve = this.options.registry.observe(event => this.observe(event), id => this.safelyBackfill(id));
+    this.unobserveGit = this.options.registry.sessionGit.observe(id => {
+      try { this.markRowChanged(id); } catch (error) { this.recordingFailure(id, error); }
+    });
     // Startup recovery committed changes before any observer existed.
     for (const id of this.options.registry.recovery?.changedSessions ?? []) this.markStateUnrecorded(id);
     this.loadRecoveredInteractions();
@@ -179,7 +214,7 @@ export class RemoteConnector {
   async stop(): Promise<void> {
     if (this.stopped) return;
     this.stopped = true; this.generation++; this.clearBackfills();
-    this.unobserve(); this.clearTimers(); this.token?.stop(); this.token = undefined;
+    this.unobserve(); this.unobserveGit(); this.clearTimers(); this.token?.stop(); this.token = undefined;
     const close = this.disconnect();
     await this.bounded(Promise.allSettled([close, ...this.work]), this.options.shutdownTimeoutMs ?? 2_000).catch(() => {});
     try { this.outbox.flush(); }
@@ -226,7 +261,7 @@ export class RemoteConnector {
       : foreign ? `${foreign} sessions were shared from another team or server and are not shared here.` : undefined;
     const message = [this.message, foreignMessage, issues.length ? `${issues.length} session issue(s). ${issues.slice(0, 3).join('; ')}` : undefined,
       ...omissions.slice(0, 3)].filter(Boolean).join(' ');
-    this.lastStatus = parseRemoteStatus({ configured: this.configured, share: settings.share, state: this.state,
+    this.lastStatus = parseRemoteStatus({ configured: this.configured, share: settings.share, workspaceAccess: this.workspaceAccess(), state: this.state,
       ...(this.reason ? { reason: this.reason } : {}), ...(message ? { message: redact(message) } : {}),
       registration: this.hostTokenRegistration(), ...(this.host ? { host: { id: this.host } } : {}), apiUrl: this.apiOrigin(),
       projects: settings.projects.map(project => ({ id: project.id, name: redact(project.name), path: redact(project.path) })),
@@ -266,7 +301,13 @@ export class RemoteConnector {
             this.store.configure({ share: params.share });
             this.applySharing(previous, params.share);
           } else {
-            if (params.action === 'open_project') this.store.addProject(params.path, params.name);
+            if (params.action === 'workspace') {
+              const previous = this.workspaceAccess();
+              this.store.setWorkspaceAccess(params.access);
+              if (params.access === 'off' || params.access === 'view' && previous === 'control') {
+                this.closeWorkspaceStreams();
+              }
+            } else if (params.action === 'open_project') this.store.addProject(params.path, params.name);
             else this.store.removeProject(params.id);
             const platform = this.platform;
             if (platform) this.track(this.register(platform).catch(error => this.failed(error, platform)));
@@ -356,6 +397,13 @@ export class RemoteConnector {
     this.rootIds.set(session, row.root);
     return row.root;
   }
+  private workspaceAccess(): WorkspaceAccessSetting {
+    return this.store.workspaceAccess() ?? (this.hostIdentity?.kind === 'team' ? 'control' : 'off');
+  }
+  private closeWorkspaceStreams(session?: string): void {
+    const close = this.platform?.realtime.closeWorkspaceStreams?.(session);
+    if (close) this.track(close);
+  }
   private settings() { return { ...this.store.settings(), ...this.options.remote }; }
   private applySharing(previous: SharingInput['share'], next: SharingInput['share']): void {
     if (previous !== next) {
@@ -402,6 +450,7 @@ export class RemoteConnector {
     this.platform?.realtime.discardText(session);
   }
   private markUnshared(session: string): void {
+    this.closeWorkspaceStreams(session);
     this.discardText(session);
     this.buffered.delete(session); this.backfillIssues.delete(session); this.backfillRetryAt.delete(session);
     this.clearTaskDetails(session);
@@ -435,18 +484,22 @@ export class RemoteConnector {
     return hostTokenRegistration({ installId: this.store.settings().installId, name: this.options.name ?? hostname(),
       daemonVersion: this.options.daemonVersion ?? DAEMON_VERSION });
   }
-  private registration(): HostRegistration {
+  private registration(platform: ConnectorPlatform): HostRegistration {
+    const { workspace, workspaceOperations, ...capabilities } = this.capabilities;
+    const workspaceCapability = this.options.server.getWorkspace && platform.realtime.openWorkspace
+      ? { workspace: { access: this.workspaceAccess(), views: workspace?.views ?? WORKSPACE_VIEWS } } : {};
     return { name: Array.from(this.options.name ?? hostname()).reduce((name, char) => Buffer.byteLength(name + char) <= 128 ? name + char : name, ''),
       daemonVersion: this.options.daemonVersion ?? DAEMON_VERSION, rowSchemaVersion: ROW_SCHEMA_VERSION,
-      capabilities: this.capabilities, projects: this.settings().projects };
+      capabilities: { ...capabilities, ...workspaceCapability, ...(workspaceOperations && this.workspaceAccess() === 'control' ? { workspaceOperations } : {}) },
+      projects: this.settings().projects.map(project => ({ ...project, path: '.' })) };
   }
   private register(platform: ConnectorPlatform): Promise<void> {
     const generation = this.generation;
     const work = this.registrationWork.catch(() => {}).then(async () => {
       while (this.current(generation)) {
-        const registration = this.registration();
+        const registration = this.registration(platform);
         await this.bounded(platform.register(registration));
-        if (JSON.stringify(registration) === JSON.stringify(this.registration())) return;
+        if (JSON.stringify(registration) === JSON.stringify(this.registration(platform))) return;
       }
     });
     this.registrationWork = work;
@@ -477,7 +530,11 @@ export class RemoteConnector {
   }
 
   private rememberHostIdentity(info: HostTokenInfo): void {
-    this.hostIdentity = info.host.userId === undefined ? { kind: 'team' } : { kind: 'personal', userId: info.host.userId };
+    const previous = this.hostIdentity;
+    const identity: RemoteHostIdentity = info.host.userId === undefined ? { kind: 'team' } : { kind: 'personal', userId: info.host.userId };
+    if (previous && (previous.kind !== identity.kind || info.host.id !== this.host ||
+      previous.kind === 'personal' && identity.kind === 'personal' && previous.userId !== identity.userId)) this.closeWorkspaceStreams();
+    this.hostIdentity = identity;
   }
 
   private connect(): void {
@@ -489,7 +546,7 @@ export class RemoteConnector {
       let platform: ConnectorPlatform | undefined;
       try {
         let abandoned = false;
-        const opening = (this.options.connect ?? (source => PlatformClient.connect(source)))(token);
+        const opening = (this.options.connect ?? (source => PlatformClient.connect(source, { apiUrl: this.apiUrl() })))(token);
         void opening.then(opened => { if (abandoned) void this.bounded(opened.close()).catch(() => {}); }, () => {});
         try { platform = await this.bounded(opening); }
         catch (error) { abandoned = true; throw error; }
@@ -546,8 +603,7 @@ export class RemoteConnector {
       if (stateChange && !this.stopped && (!this.configured || this.recordingBlocked.has(event.session)
         || this.foreign(this.store.session(event.session)))) this.markStateUnrecorded(event.session);
       if (this.stopped || !this.configured || !('change' in event) && (!this.platform || this.state !== 'connected')) return;
-      // Skills and processes are published as current values on the session row, never as events.
-      if ('change' in event && (event.change.type === 'catalog.updated' || event.change.type === 'process.updated' || event.change.type === 'tasks.updated')) { this.markRowChanged(event.session); return; }
+      if ('change' in event && (event.change.type === 'catalog.updated' || event.change.type === 'process.updated' || event.change.type === 'tasks.updated' || event.change.type === 'cwd.updated')) { this.markRowChanged(event.session); return; }
       if ('change' in event && !isPublishedChangeType(event.change.type)) return;
       if (this.recordingBlocked.has(event.session)) return;
       const root = this.rootId(event.session);
@@ -746,6 +802,7 @@ export class RemoteConnector {
     this.buffered.delete(session); this.backfillIssues.delete(session); this.backfillRetryAt.delete(session); this.wakePublish();
   }
   private removeLocalSession(session: string, unshared = false): void {
+    this.closeWorkspaceStreams(session);
     const record = this.store.session(session);
     const attempted = record?.hostId || record?.uploadAttempted || this.outbox.acked(session) > 0;
     if (attempted && !record?.terminal && !unshared) {
@@ -759,7 +816,7 @@ export class RemoteConnector {
     this.discardText(session); this.indexed.delete(session); this.rootIds.delete(session); this.buffered.delete(session);
     this.backfillIssues.delete(session); this.backfillRetryAt.delete(session);
     this.blocked.delete(session); this.recordingBlocked.delete(session); this.recordingIssues.delete(session); this.publicationGaps.delete(session);
-    this.rowChanged.delete(session); this.publishedResources.delete(session);
+    this.rowChanged.delete(session); this.publishedResources.delete(session); this.publishedGit.delete(session);
     this.clearTaskDetails(session);
   }
 
@@ -853,20 +910,27 @@ export class RemoteConnector {
       if (!shared && !record.unsharedPending) return false;
       const pending = shared ? this.outbox.pending(id) : [];
       const currentRow = this.options.registry.list().find(row => row.id === id) ?? row;
+      const currentGit = shared ? this.options.registry.gitForView(id, currentRow.cwd) : undefined;
+      const lastGit = this.publishedGit.get(id);
+      const previousGit = lastGit?.host === this.host ? lastGit?.git : undefined;
+      const git = currentGit && (currentGit.repository || previousGit?.repository) && !isDeepStrictEqual(currentGit, previousGit) ? currentGit : undefined;
       const session = publishedSession({ ...currentRow, session: id, shared, lastActivity: currentRow.activityAt ?? currentRow.updatedAt,
+        ...(git ? { git } : {}),
         ...(shared ? this.rowResources(id, currentRow.root) : {}) });
       const previous = this.publishedResources.get(id);
       const skills = session.skills ? JSON.stringify(session.skills) : previous?.skills;
       const processes = session.processes ? JSON.stringify(session.processes) : previous?.processes;
       const tasks = session.tasks ? JSON.stringify(session.tasks) : previous?.tasks;
-      const resources = { ...(skills === undefined ? {} : { skills }), ...(processes === undefined ? {} : { processes }), ...(tasks === undefined ? {} : { tasks }) };
-      const resourcesChanged = resources.skills !== previous?.skills || resources.processes !== previous?.processes || resources.tasks !== previous?.tasks;
-      if (shared && !pending.length && !record.sharedPending && this.indexed.has(id) && !resourcesChanged) {
+      const resources = { directory: session.directory,
+        ...(skills === undefined ? {} : { skills }), ...(processes === undefined ? {} : { processes }), ...(tasks === undefined ? {} : { tasks }) };
+      const resourcesChanged = resources.directory !== previous?.directory ||
+        resources.skills !== previous?.skills || resources.processes !== previous?.processes || resources.tasks !== previous?.tasks;
+      if (shared && !pending.length && !record.sharedPending && this.indexed.has(id) && !resourcesChanged && !git) {
         this.publicationGaps.delete(id);
         if (id === currentRow.root) await this.publishTaskDetails(platform, id);
         return false;
       }
-      const rowOnly = rowChanged && resourcesChanged;
+      const rowOnly = rowChanged && resourcesChanged && !git;
       const batch = publicationBatches(session, rowOnly ? [] : pending.map(entry => publishedEvent(id, entry)))[0]!;
       const host = this.host; const generation = this.generation;
       try {
@@ -883,6 +947,7 @@ export class RemoteConnector {
         const next = { ...current, ...(host ? { hostId: host, indexedHostId: host } : {}), ...(!shared && !this.isShared(id) ? { unsharedPending: false } : {}), ...(shared && this.isShared(id) ? { sharedPending: false } : {}) };
         if (next.hostId !== current.hostId || next.indexedHostId !== current.indexedHostId || next.unsharedPending !== current.unsharedPending || next.sharedPending !== current.sharedPending) this.store.setSession(id, next);
         this.indexed.add(id);
+        if (git) this.publishedGit.set(id, { host, git });
         if (shared) this.publishedResources.set(id, resources);
         else if (id === currentRow.root) this.clearTaskDetails(id);
         if (batch.length) this.outbox.acknowledge(id, acknowledged);
@@ -969,8 +1034,10 @@ export class RemoteConnector {
     this.taskDetailRetryAt.delete(root); this.taskDetailIssues.delete(root); this.taskDetailCache.delete(root);
   }
   private terminate(session: string, terminal: 'deleted' | 'forbidden'): void {
+    this.closeWorkspaceStreams(session);
+    for (const row of this.options.registry.list()) if (row.id !== session && row.root === session) this.closeWorkspaceStreams(row.id);
     this.store.setSession(session, { ...this.record(session), terminal, unsharedPending: false }); this.outbox.drop(session);
-    this.indexed.delete(session); this.publicationGaps.delete(session); this.rowChanged.delete(session); this.publishedResources.delete(session);
+    this.indexed.delete(session); this.publicationGaps.delete(session); this.rowChanged.delete(session); this.publishedResources.delete(session); this.publishedGit.delete(session);
     this.clearTaskDetails(session);
   }
 
@@ -1065,6 +1132,7 @@ export class RemoteConnector {
     this.publishedTaskDetails.clear(); this.rejectedTaskDetails.clear(); this.taskDetailRetries.clear();
     this.taskDetailRetryAt.clear(); this.taskDetailIssues.clear(); this.taskDetailCache.clear();
     this.unsubscribeCommands(); this.unsubscribeCommands = () => {};
+    this.closeWorkspaceStreams();
     const platform = this.platform; this.platform = undefined;
     return platform ? platform.close().catch(() => {}) : Promise.resolve();
   }

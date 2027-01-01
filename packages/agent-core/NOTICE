@@ -16,3 +16,9 @@ https://github.com/lydell/node-pty, licensed under the MIT License.
 Copyright (c) 2026 Simon Lydell. Its platform binaries retain the MIT-licensed
 node-pty copyrights of Christopher Jeffrey, Daniel Imms, and Microsoft
 Corporation.
+
+This package uses ws 8.23.4 from https://github.com/websockets/ws under the
+MIT License.
+Copyright (c) 2011 Einar Otto Stangvik <einaros@gmail.com>
+Copyright (c) 2013 Arnout Kazemier and contributors
+Copyright (c) 2016 Luigi Pinca and contributors

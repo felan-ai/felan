@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { StoredSessionReader, StoredWireError, type StoredReaderState, type StoredWire, type StoredWireErrorCode } from '@felan-ai/session-client';
+import { StoredSessionReader, StoredWireError, WorkspaceClient, WorkspaceError,
+  type DatabaseWire, type StoredReaderState, type StoredWire, type StoredWireErrorCode, type WorkspaceTransport } from '@felan-ai/session-client';
 import {
   ClientStoredSessionSchema, LIMITS, OperationSchemas, PROTOCOL_VERSION, parseOperationResult, parseRemoteCommand, parseSchema, requestTimestamp, utf8Bytes,
-  type KnownErrorCode, type Operation, type OperationParams, type ProtocolError, type RemoteOperation, type ResponseFor,
+  type HostCapabilities, type KnownErrorCode, type Operation, type OperationParams, type ProtocolError, type ResponseFor, type WorkspaceAccess,
 } from '@felan-ai/session-protocol';
 import { newRequestId } from './client.js';
 import { OWN_DEVICE, type AttachmentState, type Sessions } from './sessions.js';
@@ -10,7 +11,7 @@ import { OWN_DEVICE, type AttachmentState, type Sessions } from './sessions.js';
 const remoteOperations = {
   prompt: true, steer: true, follow_up: true, cancel: true, set_model: true, set_thinking: true, compact: true,
   'command.invoke': true, 'interaction.answer': true,
-} satisfies Record<Exclude<RemoteOperation, 'sessions.create'>, true>;
+} satisfies Record<Exclude<HostCapabilities['operations'][number], 'sessions.create'>, true>;
 const wireCodes: Record<StoredWireErrorCode, KnownErrorCode> = {
   unauthorized: 'authentication_required', forbidden: 'forbidden', not_found: 'not_found', unsupported: 'unsupported_operation',
   invalid_request: 'invalid_request', conflict: 'request_conflict', not_shared: 'forbidden', host_offline: 'unavailable',
@@ -23,7 +24,10 @@ const statuses = {
 interface Entry {
   attachment: StoredAttachment;
   reader?: StoredSessionReader;
+  wire?: StoredSessionWire;
+  workspace: AbortController;
 }
+type StoredSessionWire = StoredWire & Partial<Pick<DatabaseWire, 'workspaceTransport'>>;
 type StoredAttachment = AttachmentState & Required<Pick<AttachmentState, 'stored'>>;
 
 export interface StoredSessionsOptions {
@@ -42,7 +46,7 @@ export class StoredSessions implements Sessions {
   private closed = false;
 
   /** `supplyWire` runs for each attach, because the connection changes with the signed-in account. */
-  constructor(private readonly supplyWire: () => StoredWire | Promise<StoredWire>, private readonly options: StoredSessionsOptions = {}) {}
+  constructor(private readonly supplyWire: () => StoredSessionWire | Promise<StoredSessionWire>, private readonly options: StoredSessionsOptions = {}) {}
 
   async attach(session: string, options?: Parameters<Sessions['attach']>[1]): Promise<ResponseFor<'attach'>> {
     const re = newRequestId();
@@ -52,7 +56,7 @@ export class StoredSessions implements Sessions {
     catch { return rejected(re, wireError(new StoredWireError('not_found'), true)); }
     const key = session.toLowerCase();
     if (this.attachments.has(key)) throw new Error('Session already attached');
-    const entry: Entry = { attachment: freeze({ id: randomUUID(), session, state: { status: 'awaiting_snapshot' },
+    const entry: Entry = { workspace: new AbortController(), attachment: freeze({ id: randomUUID(), session, state: { status: 'awaiting_snapshot' },
       stored: { partial: false, unavailable: [], unreadable: { newer: false, invalid: false } } }) };
     this.attachments.set(key, entry);
     const reply = await this.waitForAttach(entry, re, async () => {
@@ -62,6 +66,7 @@ export class StoredSessions implements Sessions {
       if (this.attachments.get(key) !== entry || this.closed) return;
       const reader = new StoredSessionReader(this.options.presence === false ? withoutPresence(wire) : wire, key);
       entry.reader = reader;
+      entry.wire = wire;
       const update = () => { entry.attachment = view(entry.attachment, reader.state); this.emit(); };
       reader.subscribe(update);
       update();
@@ -73,6 +78,30 @@ export class StoredSessions implements Sessions {
       this.stop(entry);
     }
     return reply;
+  }
+
+  openWorkspace(session: string, access: WorkspaceAccess = 'view'): WorkspaceClient {
+    let stream: WorkspaceTransport | undefined;
+    return new WorkspaceClient({
+      connect: (handlers, signal) => {
+        const entry = this.attachments.get(session.toLowerCase());
+        const state = entry?.reader?.state;
+        if (!entry || !state || entry.workspace.signal.aborted) { handlers.state('offline'); return; }
+        if (state.readOnly === 'not_shared') { handlers.state('not-shared'); return; }
+        if (state.readOnly === 'revoked') { handlers.state('denied'); return; }
+        if (state.readOnly === 'closed' || !state.host) { handlers.state('offline'); return; }
+        if (!entry.wire?.workspaceTransport) { handlers.state('unsupported'); return; }
+        const lifetime = AbortSignal.any([signal, entry.workspace.signal]);
+        const transport = entry.wire.workspaceTransport({ session: state.session, capabilities: state.host.capabilities, access });
+        stream = transport;
+        lifetime.addEventListener('abort', () => { stream = undefined; handlers.state('offline'); }, { once: true });
+        transport.connect(handlers, lifetime);
+      },
+      send: (request, signal) => {
+        if (!stream) throw new WorkspaceError('offline', 'The workspace stream is not open.', true);
+        return stream.send(request, signal);
+      },
+    });
   }
 
   async detach(session: string): Promise<ResponseFor<'detach'>> {
@@ -184,6 +213,7 @@ export class StoredSessions implements Sessions {
   }
 
   private stop(entry: Entry): void {
+    entry.workspace.abort();
     if (entry.reader) entry.reader.close();
     else {
       entry.attachment = freeze({ ...entry.attachment, state: { status: 'disconnected' }, stored: { ...entry.attachment.stored, readOnly: 'closed' } });
@@ -225,7 +255,8 @@ function view({ id, session }: StoredAttachment, { status, snapshot, error: code
   const blocked = status === 'blocked' ? wireError(new StoredWireError(code ?? 'unavailable'), true) : undefined;
   return freeze({ id, session, binding: id, state: { status: statuses[status], ...(snapshot ? { snapshot } : {}) },
     ...(blocked ? { blocked: { kind: 'attach_failed', outcome: 'rejected', code: blocked.code, message: blocked.message } } : {}),
-    stored: { ...(host ? { host: { name: host.name, kind: host.kind, status: host.status } } : {}),
+    stored: { ...(host ? { host: { name: host.name, kind: host.kind, status: host.status,
+      ...(host.capabilities.workspace ? { workspace: host.capabilities.workspace } : {}) } } : {}),
       ...(readOnly ? { readOnly } : {}), partial, unavailable, unreadable } });
 }
 

@@ -1,16 +1,14 @@
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import type { DaemonIdentity } from '@felan-ai/session-protocol';
-import { SessionClient, type SessionClientOptions } from './client/client.js';
-import { clientDaemonTarget } from './client-application.js';
+import type { SessionClient, SessionClientOptions } from './client/client.js';
+import { clientDaemonTarget } from './client-daemon-target.js';
 import { resolveClientHostComposition, resolveInstalledDaemonEntrypoint } from './daemon-entrypoint.js';
 import { FELAN_VERSION } from './version.js';
-import { DAEMON_VERSION } from '@felan-ai/daemon';
-import { holdRefusal, requestDaemonRestart, waitForDaemonStop } from './client/daemon-stop.js';
+import { DAEMON_VERSION } from '@felan-ai/daemon/version';
 import { formatHostBlocked, hostBlockedRejection, type DaemonRecovery } from './client/daemon-blocked.js';
 import { DAEMON_COMMANDS, suggestCommand } from './cli-command-suggestions.js';
 import { formatDaemonBuildMismatch } from './client/build-mismatch.js';
-import { resolveDaemonTarget } from '@felan-ai/daemon/client';
 
 const usage = 'Usage: felan daemon [status|start|foreground|stop|restart|logs] [--daemon-runtime <dir>] [--host-config <path>] [--force] [--json]';
 const absent = (error: unknown) => ['ENOENT', 'stale_endpoint', 'unavailable'].includes((error as { code?: string }).code ?? '');
@@ -44,11 +42,12 @@ export async function runDaemonCommand(args: readonly string[], io: { writeOutpu
   const restartCommand = ['felan', 'daemon', 'restart', ...(daemonRuntime ? ['--daemon-runtime', quote(daemonRuntime)] : []),
     ...(hostConfigPath ? ['--host-config', quote(hostConfigPath)] : [])].join(' ');
   const target = clientDaemonTarget(daemonRuntime ? { daemonRuntime } : {});
-  // One JSON object line on stdout, for status bars and scripts.
+  if (action === 'foreground') return (dependencies.foreground ?? foreground)(target, hostConfigPath);
+  const [{ resolveDaemonTarget }, { holdRefusal, requestDaemonRestart, waitForDaemonStop }] = await Promise.all([
+    import('@felan-ai/daemon/client'), import('./client/daemon-stop.js'),
+  ]);
   const report = (running: boolean, fields: Record<string, unknown> = {}) => io.writeOutput(JSON.stringify({ running,
     endpoint: resolveDaemonTarget(target).endpoint, clientVersion: FELAN_VERSION, ...fields }));
-  if (action === 'foreground') return (dependencies.foreground ?? foreground)(target, hostConfigPath);
-  const makeClient = dependencies.createClient ?? (options => new SessionClient(options));
   let client: SessionClient | undefined;
   const lifetime = new AbortController();
   const interrupt = () => { lifetime.abort(); client?.close(); };
@@ -57,9 +56,10 @@ export async function runDaemonCommand(args: readonly string[], io: { writeOutpu
     const connect = async (launch = false, replacing?: DaemonIdentity) => {
       client?.close();
       const expectedComposition = dependencies.createClient ? undefined : await resolveClientHostComposition(target, hostConfigPath);
-      client = makeClient({ target, clientVersion: FELAN_VERSION, expectedDaemonVersion: DAEMON_VERSION, ...(expectedComposition ? { expectedComposition } : {}), kind: 'tui', reconnectAttempts: 0,
+      const options: SessionClientOptions = { target, clientVersion: FELAN_VERSION, expectedDaemonVersion: DAEMON_VERSION, ...(expectedComposition ? { expectedComposition } : {}), kind: 'tui', reconnectAttempts: 0,
         diagnostics: event => { if (event.event === 'daemon.launch.elevated') io.writeError(event.message); },
-        ...(launch ? { launch: { entrypoint: resolveInstalledDaemonEntrypoint(), ...(hostConfigPath ? { hostConfigPath } : {}), ...(replacing ? { replacing } : {}) } } : {}) });
+        ...(launch ? { launch: { entrypoint: resolveInstalledDaemonEntrypoint(), ...(hostConfigPath ? { hostConfigPath } : {}), ...(replacing ? { replacing } : {}) } } : {}) };
+      client = dependencies.createClient ? dependencies.createClient(options) : new (await import('./client/client.js')).SessionClient(options);
       try { await client.connect(); }
       catch (error) { if (client.status !== 'incompatible' || !client.identity) throw error; }
       return client;
@@ -127,6 +127,9 @@ export async function runDaemonCommand(args: readonly string[], io: { writeOutpu
 }
 
 async function foreground(target: ReturnType<typeof clientDaemonTarget>, hostConfigPath?: string): Promise<number> {
+  if (target.kind === 'isolated' && process.env.FELAN_DAEMON_STARTUP_TRACE === '1') {
+    process.stderr.write(`Daemon foreground launcher ${performance.now().toFixed(1)} ms: spawning host\n`);
+  }
   const child = spawn(process.execPath, [resolveInstalledDaemonEntrypoint(), JSON.stringify(target), ...(hostConfigPath ? ['--host-config', hostConfigPath] : []), '--foreground'], { stdio: 'inherit', ...(process.platform === 'win32' ? {} : { windowsHide: true }) });
   // Windows delivers Ctrl+C to the shared console; child.kill would call TerminateProcess.
   const stop = () => { if (process.platform !== 'win32') child.kill('SIGINT'); };

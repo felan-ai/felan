@@ -3,7 +3,8 @@ import { mkdtemp, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, aroundEach, expect, it, vi } from 'vitest';
+import { daemonProcessTiming, daemonTestTiming } from '../../../scripts/daemon-process-timing.mjs';
 import { acquireDaemonOwnership } from '../../daemon/src/daemon/ownership.js';
 import { clientDaemonTarget } from '../src/client-application.js';
 import { SessionClient } from '../src/client/client.js';
@@ -102,6 +103,7 @@ export const sessionProvider = defineServiceProvider({
 `;
 
 const cleanups: Array<() => Promise<void>> = [];
+aroundEach((runTest, { task }) => daemonTestTiming('headless-manager', task.name, runTest));
 afterEach(async () => {
   const errors: unknown[] = [];
   for (const cleanup of cleanups.splice(0).reverse()) {
@@ -118,25 +120,35 @@ function deadline<T>(work: Promise<T>, label: string): Promise<T> {
 }
 
 function launch(script: string, root: string) {
+  const timing = daemonProcessTiming('headless-manager');
   const child: ChildProcess = spawn(process.execPath, ['--input-type=module', '-e', script], {
     cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, HEADLESS_MANAGER_ROOT: root, HOME: root, FELAN_AGENT_DIR: join(root, 'agent'),
-      PI_CODING_AGENT_DIR: join(root, 'agent'), PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1' },
+      PI_CODING_AGENT_DIR: join(root, 'agent'), PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_DAEMON_STARTUP_TRACE: '1' },
   });
   let output = ''; let finished = false;
   const append = (bytes: Buffer) => { output = (output + bytes.toString()).slice(-32 * 1024); };
-  child.stdout!.on('data', append); child.stderr!.on('data', append);
+  child.stdout!.on('data', bytes => { timing.firstOutput('stdout'); append(bytes); });
+  child.stderr!.on('data', bytes => {
+    timing.firstOutput('stderr'); append(bytes);
+    if (output.includes(': IPC listening\n')) timing.mark('listening');
+  });
   const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve, reject) => {
-    child.once('error', error => { finished = true; reject(error); });
-    child.once('close', (code, signal) => { finished = true; resolve({ code, signal }); });
+    child.once('error', error => { timing.finishStart('spawn-error'); finished = true; reject(error); });
+    child.once('close', (code, signal) => {
+      if (child.pid !== undefined) timing.exit(code, signal);
+      finished = true; resolve({ code, signal });
+    });
   });
   cleanups.push(async () => {
-    if (finished) return;
-    child.kill('SIGTERM');
-    try { await deadline(exited, 'cleanup SIGTERM'); }
-    catch (error) { child.kill('SIGKILL'); await deadline(exited, 'cleanup SIGKILL'); throw error; }
+    try {
+      if (finished) return;
+      timing.stopRequest('cleanup SIGTERM'); child.kill('SIGTERM');
+      try { await deadline(exited, 'cleanup SIGTERM'); }
+      catch (error) { timing.stopRequest('cleanup SIGKILL'); child.kill('SIGKILL'); await deadline(exited, 'cleanup SIGKILL'); throw error; }
+    } finally { timing.finishStop(); }
   });
-  return { child, exited, output: () => output, finished: () => finished };
+  return { child, exited, timing, output: () => output, finished: () => finished };
 }
 
 /** Starts the public custom-manager bootstrap in a child process with a cloud-like manager and waits until it is ready. */
@@ -197,12 +209,24 @@ async function startHeadlessManager() {
     assert.deepEqual(signals.map(signal => process.listenerCount(signal)), before);
     record('process-stopped');
   `, root);
-  await vi.waitFor(() => {
-    expect(worker.finished(), worker.output()).toBe(false);
-    expect(worker.output()).toContain('Felan daemon');
-    expect(worker.output()).toContain(': ready');
-  }, { timeout: 10_000 });
+  try {
+    await vi.waitFor(() => {
+      expect(worker.finished(), worker.output()).toBe(false);
+      expect(worker.output()).toContain('Felan daemon');
+      expect(worker.output()).toContain(': ready');
+    }, { timeout: 10_000 });
+  } catch (error) { worker.timing.finishStart('readiness-error'); throw error; }
+  worker.timing.finishStart('ready');
   return { root, target, worker, providerPaths };
+}
+
+async function stopManager(worker: ReturnType<typeof launch>, client: SessionClient, viaControl: boolean) {
+  worker.timing.stopRequest(viaControl ? 'host.stop drain' : 'SIGTERM');
+  if (viaControl) {
+    const stopped = await client.control('host.stop', 'drain');
+    worker.timing.stopAck(stopped.outcome);
+    expect(stopped.outcome).toBe('accepted');
+  } else expect(worker.child.kill('SIGTERM')).toBe(true);
 }
 
 it('runs the public custom-manager bootstrap without a TTY or keyring, then drains and releases ownership', async () => {
@@ -220,8 +244,7 @@ it('runs the public custom-manager bootstrap without a TTY or keyring, then drai
   const created = await client.request('sessions.create', { cwd: root, model: { provider: 'offline', id: 'fixture' } });
   expect(created.outcome, JSON.stringify(created)).toBe('accepted');
   if (created.outcome !== 'accepted') throw new Error('Headless session unavailable');
-  if (process.platform === 'win32') expect((await client.control('host.stop', 'drain')).outcome).toBe('accepted');
-  else expect(worker.child.kill('SIGTERM')).toBe(true);
+  await stopManager(worker, client, process.platform === 'win32');
   client.close();
   expect(await deadline(worker.exited, 'foreground shutdown'), worker.output()).toEqual({ code: 0, signal: null });
 
@@ -256,8 +279,7 @@ it.each(['SIGTERM', 'host.stop'] as const)('exits a daemon that holds an idle re
   expect(held, JSON.stringify(held)).toMatchObject({ outcome: 'accepted', state: 'draining', held: { action: 'restart' } });
   expect(await client.control('host.status')).toMatchObject({ state: 'draining', held: held.held });
   const started = performance.now();
-  if (signal === 'host.stop' || process.platform === 'win32') expect((await client.control('host.stop', 'drain')).outcome).toBe('accepted');
-  else expect(worker.child.kill('SIGTERM')).toBe(true);
+  await stopManager(worker, client, signal === 'host.stop' || process.platform === 'win32');
   client.close();
   expect(await deadline(worker.exited, 'held shutdown'), worker.output()).toEqual({ code: 0, signal: null });
   expect(performance.now() - started, worker.output()).toBeLessThan(10_000);

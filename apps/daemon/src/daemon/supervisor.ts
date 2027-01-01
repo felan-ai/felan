@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { closeSync, fstatSync, ftruncateSync, readSync, realpathSync, writeSync } from 'node:fs';
+import { closeSync, fstatSync, ftruncateSync, openSync, readSync, realpathSync, rmSync, writeSync } from 'node:fs';
 import { Socket } from 'node:net';
 import { isAbsolute, join } from 'node:path';
 import { encodeFrame, type DaemonIdentity } from '@felan-ai/session-protocol';
@@ -30,14 +31,29 @@ export async function spawnDetachedDaemon(options: {
   if (options.hostConfigPath !== undefined && (!isAbsolute(options.hostConfigPath) || Buffer.byteLength(options.hostConfigPath) > 4096 || options.hostConfigPath.includes('\0')))
     throw new DaemonSecurityError('invalid_launch', 'Explicit host configuration must be a bounded absolute path.');
   if (options.replacing) assertTargetIdentity(target, options.replacing, options.replacing);
-  const child = spawn(executable, [entrypoint, JSON.stringify(options.target), ...(options.hostConfigPath ? ['--host-config', options.hostConfigPath] : []),
-    ...(options.replacing ? ['--replace', JSON.stringify(options.replacing)] : [])], {
-    cwd: process.cwd(),
-    env: process.env,
-    detached: true,
-    windowsHide: true,
-    stdio: ['ignore', 'ignore', 'ignore', process.platform === 'win32' ? 'overlapped' : 'pipe'],
-  });
+  const tracePath = options.target.kind === 'isolated' && process.env.FELAN_DAEMON_STARTUP_TRACE === '1'
+    ? join(options.target.directory, `.daemon-startup-${randomUUID()}.log`) : undefined;
+  const traceFd = tracePath === undefined ? undefined : openSync(tracePath, 'wx+', 0o600);
+  const closeTrace = () => {
+    if (traceFd !== undefined) closeSync(traceFd);
+    if (tracePath !== undefined) {
+      try { rmSync(tracePath, { force: true }); } catch { /* An isolated Windows child may still hold the file. */ }
+    }
+  };
+  const launch = performance.now();
+  let phase = 'waiting for the readiness frame';
+  const child = (() => {
+    try {
+      return spawn(executable, [entrypoint, JSON.stringify(options.target), ...(options.hostConfigPath ? ['--host-config', options.hostConfigPath] : []),
+        ...(options.replacing ? ['--replace', JSON.stringify(options.replacing)] : [])], {
+        cwd: process.cwd(),
+        env: process.env,
+        detached: true,
+        windowsHide: true,
+        stdio: ['ignore', traceFd ?? 'ignore', traceFd ?? 'ignore', process.platform === 'win32' ? 'overlapped' : 'pipe'],
+      });
+    } catch (error) { closeTrace(); throw error; }
+  })();
   const deadline = performance.now() + timeoutMs;
   const channel = child.stdio[3] as Socket;
   let exitError: ((error: Error) => void) | undefined;
@@ -48,11 +64,15 @@ export async function spawnDetachedDaemon(options: {
   channel.on('error', () => {});
   try {
     const ready = await Promise.race([readControlFrame(channel, timeoutMs), exited]);
+    const frameMs = Math.round(performance.now() - launch);
+    phase = `verifying the readiness frame received at ${frameMs} ms`;
     assertTargetIdentity(target, ready.identity, ready.identity);
     if (ready.re !== 'launch' || ready.state !== 'ready' || ready.outcome !== 'accepted') throw new DaemonSecurityError('invalid_readiness', 'Child did not report an available daemon.');
     const remaining = deadline - performance.now();
     if (remaining <= 0) throw new DaemonSecurityError('readiness_timeout', 'Daemon did not become ready before the deadline.');
+    phase = `probing authenticated IPC after the ${frameMs} ms readiness frame`;
     await probeDaemon(target, ready.identity, Math.min(remaining, 2_000));
+    phase = `acknowledging readiness after the authenticated probe at ${Math.round(performance.now() - launch)} ms`;
     await new Promise<void>((resolve, reject) => channel.write(Buffer.from([1]), error => error ? reject(error) : resolve()));
     channel.end(); channel.unref(); child.unref();
     return Object.freeze({ target: options.target, identity: ready.identity, daemonVersion: ready.daemonVersion });
@@ -60,7 +80,17 @@ export async function spawnDetachedDaemon(options: {
     if (error instanceof DaemonSecurityError && error.code === 'unavailable' && channel.readableEnded) {
       let timer: NodeJS.Timeout | undefined;
       try { await Promise.race([exited, new Promise<void>(resolve => { timer = setTimeout(resolve, Math.max(0, Math.min(100, deadline - performance.now()))); })]); }
+      catch (exit) { error = exit; }
       finally { clearTimeout(timer); }
+    }
+    if (traceFd !== undefined && error instanceof Error) {
+      let text = '';
+      try {
+        const { size } = fstatSync(traceFd);
+        const bytes = Buffer.alloc(Math.min(size, 8192));
+        text = bytes.subarray(0, readSync(traceFd, bytes, 0, bytes.length, size - bytes.length)).toString().trim();
+      } catch { /* The phase is still useful if output could not be collected. */ }
+      error.message += `\nAfter ${Math.round(performance.now() - launch)} ms, ${phase}. Child output:\n${text || '(none)'}`;
     }
     throw error;
   } finally {
@@ -68,6 +98,7 @@ export async function spawnDetachedDaemon(options: {
     // Closing the launch channel aborts an unacknowledged cooperative child. Never signal a PID from a receipt.
     if (!channel.writableEnded) channel.destroy();
     child.unref();
+    closeTrace();
   }
 }
 

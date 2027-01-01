@@ -115,6 +115,32 @@ it.each(['user', 'apiUrl', 'sign-out'] as const)('closes the old wire when it se
   await connection.close();
 });
 
+it('cancels a workspace open when the signed-in connection closes', async () => {
+  const f = fixture();
+  const started = Promise.withResolvers<AbortSignal>();
+  f.fetcher.mockImplementation(async (_url, init) => new Promise((_resolve, reject) => {
+    const signal = init!.signal!;
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    started.resolve(signal);
+  }));
+  const { StoredConnection } = await import('../src/client/stored-connection.js');
+  const { DatabaseWire, WorkspaceClient } = await import('@felan-ai/session-client');
+  const connection = new StoredConnection(f.account, f);
+  const wire = await connection.connect();
+  if (!(wire instanceof DatabaseWire)) throw new Error('Expected a database wire');
+  const workspace = new WorkspaceClient(wire.workspaceTransport({ session, access: 'view', capabilities: {
+    operations: [], interactionKinds: [], workspace: { access: 'view', views: ['files'] },
+  } }));
+  try {
+    workspace.connect();
+    const signal = await started.promise;
+    await connection.close();
+    expect(workspace.state).toBe('offline');
+    expect(signal.aborted).toBe(true);
+    expect(f.database.channel).not.toHaveBeenCalled();
+  } finally { workspace.close(); await connection.close(); }
+});
+
 it('discards an opening connection if it closes during token exchange', async () => {
   const f = fixture(); const started = Promise.withResolvers<void>(); const release = Promise.withResolvers<ClientDatabaseTokenResponse>();
   f.account.databaseToken.mockImplementationOnce(() => { started.resolve(); return release.promise; });

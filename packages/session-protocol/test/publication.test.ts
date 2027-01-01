@@ -1,7 +1,7 @@
 import { Type } from 'typebox';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
-  LIMITS, OriginSchema, PUBLICATION_LIMITS, PUBLISHED_TASK_TEXT_BYTES, PUBLISHED_TOOL_OUTPUT_CHARACTERS, ProtocolValidationError, PublishedTaskDetailSchema, REMOTE_FEATURES, ROW_SCHEMA_VERSION, RemoteCommandRowSchema, RemoteOperationSchema, parseClientEnvelope, parseClientStoredRow,
+  LIMITS, OriginSchema, PUBLICATION_LIMITS, PUBLISHED_TASK_TEXT_BYTES, PUBLISHED_TOOL_OUTPUT_CHARACTERS, ProtocolValidationError, PublishedTaskDetailSchema, REMOTE_FEATURES, REMOTE_WORKSPACE_OPERATIONS, ROW_SCHEMA_VERSION, RemoteCommandRowSchema, RemoteOperationSchema, parseClientEnvelope, parseClientStoredRow,
   SNAPSHOT_RULES, isPublishedChangeType, parseHostRegistration, parseHostTokenClaims, parseHostTokenRequest, parseHostTokenResponse, parseOperationResult, parsePublishedEvent,
   parsePublishedSession, parsePublishedTaskDetails, parseRealtimeNotification, parseRemoteCommand, parseRemoteCommandOutcome, parseSchema, parseServerEnvelope, readStoredRow, utf8Bytes,
   type HostTokenClaims, type HostTokenResponse, type OperationParams, type PublishedTaskDetail, type PublishedTaskDetails, type RemoteCommand, type RemoteCommandRow,
@@ -180,6 +180,19 @@ describe('remote commands', () => {
     expect(parseRemoteCommand({ op: 'interaction.answer', session, params: { interactionId: 'i', answer: { kind: 'confirm', confirmed: true } } }).op).toBe('interaction.answer');
     expect(() => parseRemoteCommand({ op: 'close', session, params: {} })).toThrow();
     expect(() => parseRemoteCommand({ op: 'prompt', params: { text: 'hi' } })).toThrow();
+  });
+  it('advertises workspace folder operations without changing the legacy operation list', () => {
+    const registration = { name: 'host', daemonVersion: '0.3.0', rowSchemaVersion: 1, projects: [],
+      capabilities: { operations: ['cancel'], interactionKinds: [] } };
+    expect(parseHostRegistration(registration)).toEqual(registration);
+    const updated = { ...registration, capabilities: { ...registration.capabilities, workspaceOperations: REMOTE_WORKSPACE_OPERATIONS } };
+    expect(parseHostRegistration(updated)).toEqual(updated);
+    expect(() => parseHostRegistration({ ...updated, capabilities: { ...updated.capabilities, operations: ['session.move'] } })).toThrow();
+    expect(() => parseHostRegistration({ ...updated, capabilities: { ...updated.capabilities, workspaceOperations: ['cancel'] } })).toThrow();
+    for (const op of REMOTE_WORKSPACE_OPERATIONS) {
+      const notification = { event: 'command', payload: { id: command, op } };
+      expect(parseRealtimeNotification(notification)).toEqual(notification);
+    }
   });
   it('accepts follow-up commands, notifications and correlated queue results', () => {
     const input = { op: 'follow_up', session, params: { text: 'Continue', attachments: [{ type: 'image', mimeType: 'image/png', data: 'YQ==' }] } };

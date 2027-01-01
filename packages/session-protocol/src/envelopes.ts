@@ -1,4 +1,5 @@
 import { Type, type Static } from 'typebox';
+import { deferredUnion } from './deferred-union.js';
 import { OPERATION_CATALOG, OperationSchemas, ResultSchemas, type Operation, type OperationParams, type OperationResult } from './commands.js';
 import { parsePresentation, validateBase64, validatePrompt } from './data.js';
 import { SessionEventSchema, TextStreamEventSchema, parseSessionEvent } from './events.js';
@@ -9,6 +10,8 @@ import { requestTimestamp, UUID_V7_PATTERN } from './request-id.js';
 import { PresentationEventSchema } from './presentation.js';
 import { validateSnapshotInvariants } from './snapshot-invariants.js';
 import { parseRemoteConfigureParams, parseRemoteStatus } from './remote.js';
+import { WorkspaceChannelSchema } from './workspace.js';
+import { WorkspaceMessageSchema, parseWorkspaceMessage } from './workspace-framing.js';
 
 export const ERROR_CODES = Object.freeze(['invalid_request', 'unsupported_operation', 'protocol_mismatch', 'unavailable', 'authentication_required', 'busy',
   'request_conflict', 'stale_request', 'expired', 'not_found', 'forbidden', 'already_resolved', 'storage_failure',
@@ -22,20 +25,24 @@ export type ClientEnvelope = { [O in Operation]: {
   v: typeof PROTOCOL_VERSION; id: string; op: O; params: OperationParams<O>;
 } & (typeof OPERATION_CATALOG[O]['scope'] extends 'session' ? { session: string }
   : typeof OPERATION_CATALOG[O]['scope'] extends 'host' ? { session?: never } : { session?: string }) }[Operation];
-export const ClientEnvelopeSchema = Type.Unsafe<ClientEnvelope>(Type.Union(Object.entries(OperationSchemas).map(([op, params]) => Type.Object({
+export const ClientEnvelopeSchema = deferredUnion<ClientEnvelope>(Object.keys(OperationSchemas).length, () => Object.entries(OperationSchemas).map(([op, params]) => Type.Object({
   v: Type.Literal(PROTOCOL_VERSION), id: OPERATION_CATALOG[op as Operation].mutation ? Type.String({ pattern: UUID_V7_PATTERN }) : IdSchema, op: Type.Literal(op as Operation),
   ...(OPERATION_CATALOG[op as Operation].scope === 'session' ? { session: IdSchema }
     : OPERATION_CATALOG[op as Operation].scope === 'either' ? { session: Type.Optional(IdSchema) } : {}), params,
-}))));
+})));
 
 const AcceptedResponseHeaderSchema = Type.Object({ v: Type.Literal(PROTOCOL_VERSION), re: IdSchema, outcome: Type.Literal('accepted') });
 const RejectedResponseSchema = Type.Object({ v: Type.Literal(PROTOCOL_VERSION), re: IdSchema, outcome: enumOf(['rejected', 'indeterminate'] as const), error: ProtocolErrorSchema });
 export const ResponseSchema = Type.Union([
-  Type.Object({ ...AcceptedResponseHeaderSchema.properties, result: Type.Unsafe<OperationResult<Operation>>(Type.Union(Object.values(ResultSchemas))) }),
+  Type.Object({ ...AcceptedResponseHeaderSchema.properties, result: deferredUnion<OperationResult<Operation>>(Object.keys(ResultSchemas).length, () => Object.values(ResultSchemas)) }),
   RejectedResponseSchema,
 ]);
 export const InteractionNotificationSchema = Type.Object({ v: Type.Literal(PROTOCOL_VERSION), interaction: InteractionSchema });
-export const ServerEnvelopeSchema = Type.Union([ResponseSchema, SessionEventSchema, TextStreamEventSchema, InteractionNotificationSchema, PresentationEventSchema]);
+export const WorkspaceSocketEnvelopeSchema = Type.Object({
+  v: Type.Literal(PROTOCOL_VERSION), workspace: WorkspaceChannelSchema, message: WorkspaceMessageSchema,
+});
+export type WorkspaceSocketEnvelope = Static<typeof WorkspaceSocketEnvelopeSchema>;
+export const ServerEnvelopeSchema = Type.Union([ResponseSchema, SessionEventSchema, TextStreamEventSchema, InteractionNotificationSchema, PresentationEventSchema, WorkspaceSocketEnvelopeSchema]);
 export type ProtocolError = Static<typeof ProtocolErrorSchema>;
 export type Response = Static<typeof ResponseSchema>;
 export type ServerEnvelope = Static<typeof ServerEnvelopeSchema>;
@@ -68,6 +75,7 @@ export function parseClientEnvelope(value: unknown): ClientEnvelope {
     for (const edit of parsed.params.edits) if (edit.op === 'replace') validatePrompt(edit.prompt);
   }
   if (parsed.op === 'processes.write') validateBase64(parsed.params.data, LIMITS.processWriteBytes);
+  if (parsed.op === 'workspace.send') parseWorkspaceMessage(parsed.params.message);
   if (parsed.op === 'remote.configure') parseRemoteConfigureParams(parsed.params);
   if (parsed.op === 'config.set' && Object.keys(parsed.params.values).length === 0) throw new ProtocolValidationError('invalid_request', 'Empty configuration update');
   if ((parsed.op === 'config.get' || parsed.op === 'config.set') && parsed.params.scope === 'session' && !parsed.session) throw new ProtocolValidationError('invalid_request', 'Session configuration requires a session');
@@ -114,6 +122,10 @@ export function parseServerEnvelope(value: unknown, responseOperation?: Operatio
       return { ...response, result: parseOperationResult(responseOperation, 'result' in value ? value.result : undefined) } as ServerEnvelope;
     }
     return parseSchema(RejectedResponseSchema, value);
+  }
+  if (value !== null && typeof value === 'object' && 'workspace' in value) {
+    const envelope = parseSchema(WorkspaceSocketEnvelopeSchema, value);
+    return { ...envelope, message: parseWorkspaceMessage(envelope.message) };
   }
   if (value !== null && typeof value === 'object' && 'stream' in value) return parseSchema(TextStreamEventSchema, value);
   if (value !== null && typeof value === 'object' && 'presentationEvent' in value) return parseSchema(PresentationEventSchema, value);

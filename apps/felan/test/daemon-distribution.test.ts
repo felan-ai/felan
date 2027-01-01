@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, it, vi } from 'vitest';
 import { HOST_RUNTIME_SERVICE } from '@felan-ai/agent-core';
@@ -11,8 +12,10 @@ import { acquireDaemonOwnership } from '../../daemon/src/daemon/ownership.js';
 import { resolveDaemonTarget } from '../../daemon/src/daemon/target.js';
 import { SessionClient } from '../src/client/client.js';
 import { FELAN_VERSION } from '../src/version.js';
+import { createDaemonTiming, logDaemonTestDurations, observeDetachedLaunch } from '../../daemon/test/fixtures/daemon-timing.js';
 
 const cleanups: Array<() => Promise<void>> = [];
+logDaemonTestDurations('daemon-distribution');
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); });
 async function target() {
   const root = await mkdtemp(join(tmpdir(), 'felan-dist-'));
@@ -44,9 +47,16 @@ it('loads the packaged Felan runtime provider from its trusted managing-package 
 
 it('launches the emitted installed entrypoint and remains alive after a client detaches', async () => {
   const { target: input } = await target();
+  const timing = createDaemonTiming('daemon-distribution/detached', input.directory);
+  const exits: Promise<unknown>[] = [];
   let receipt: DaemonLaunchReceipt;
-  try { receipt = await spawnDetachedDaemon({ target: input, entrypoint: fileURLToPath(new URL('../dist/daemon-host.js', import.meta.url)) }); }
+  try {
+    receipt = await observeDetachedLaunch(timing, exits, () => spawnDetachedDaemon({
+      target: input, entrypoint: fileURLToPath(new URL('../dist/daemon-host.js', import.meta.url)),
+    }));
+  }
   catch (error) {
+    timing.flush();
     const resolved = resolveDaemonTarget(input);
     const stderr = await readFile(join(resolved.runtimeDirectory, 'stderr.log'), 'utf8').catch(() => '');
     throw new Error(`${error instanceof Error ? error.message : String(error)}\n${stderr}`);
@@ -55,10 +65,14 @@ it('launches the emitted installed entrypoint and remains alive after a client d
   cleanups.push(async () => {
     try {
       await cleanup.connect();
-      expect((await cleanup.control('host.stop', 'force')).outcome).toBe('accepted');
+      const acknowledge = timing.stopRequest('host.stop:force');
+      const stopped = await cleanup.control('host.stop', 'force');
+      acknowledge(stopped.outcome);
+      expect(stopped.outcome).toBe('accepted');
       await vi.waitFor(async () => { const owner = await acquireDaemonOwnership(input); await owner.release(); }, { timeout: 5_000 });
+      await Promise.race([Promise.all(exits), delay(5_000, undefined, { ref: false })]);
     }
-    finally { cleanup.close(); }
+    finally { cleanup.close(); timing.flush(); }
   });
   const client = new SessionClient({ target: input, expected: receipt.identity, clientVersion: 'fixture', kind: 'tui' });
   await client.connect(); client.close();

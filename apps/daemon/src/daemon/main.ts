@@ -28,8 +28,13 @@ export async function runDaemonProcess(args: readonly string[], manager?: HostMa
   }
   const activeManager: HostManager = manager ?? { packageName: '@felan-ai/daemon', version: DAEMON_VERSION,
     resolveFrom: new URL('../index.js', import.meta.url).href };
+  const trace = target.kind === 'isolated' && process.env.FELAN_DAEMON_STARTUP_TRACE === '1' ? (phase: string) => {
+    process.stderr.write(`Daemon startup ${performance.now().toFixed(1)} ms: ${phase}\n`);
+  } : undefined;
+  trace?.('loading service modules');
   const { startDaemonService } = await import('./service.js');
-  const service = await startDaemonService(target, { ...(replacing ? { replacing } : {}), ...(hostConfigPath ? { hostConfigPath } : {}), manager: activeManager });
+  trace?.('service modules loaded');
+  const service = await startDaemonService(target, { ...(replacing ? { replacing } : {}), ...(hostConfigPath ? { hostConfigPath } : {}), manager: activeManager, ...(trace ? { trace } : {}) });
   let failed = false;
   let removedRuntimeExit: Promise<void> | undefined;
   const exitIfRuntimeRemoved = (): boolean => {
@@ -56,9 +61,10 @@ export async function runDaemonProcess(args: readonly string[], manager?: HostMa
   const fail = () => { failed = true; stop(); };
   process.on('SIGINT', stop); process.on('SIGTERM', stop); process.on('uncaughtException', fail); process.on('unhandledRejection', fail);
   try {
+    trace?.(foreground ? 'printing foreground readiness' : 'sending readiness frame');
     if (foreground) process.stdout.write(`Felan daemon ${DAEMON_VERSION}: ${service.lifecycle.state}\n`);
     else {
-      try { await publishDaemonReadiness(service.owner, DAEMON_VERSION, 10_000); }
+      try { await publishDaemonReadiness(service.owner, DAEMON_VERSION, 10_000); trace?.('launcher acknowledged readiness'); }
       catch { failed = true; stop(); }
     }
     await service.stopped;

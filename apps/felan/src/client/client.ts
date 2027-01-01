@@ -1,10 +1,11 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
+import { WorkspaceClient } from '@felan-ai/session-client';
 import {
   CONTROL_VERSION, LIMITS, OPERATION_CATALOG, PROTOCOL_VERSION, canonicalRequestPayload, encodeFrame,
   parseClientEnvelope, parseControlRequest, parseControlResponse, parseServerEnvelope,
   type ClientEnvelope, type ControlRequest, type ControlResponse, type DaemonIdentity, type Interaction,
-  type Operation, type OperationParams, type OperationResult, type PresentationEvent, type Response, type ResponseFor,
+  type Operation, type OperationParams, type OperationResult, type PresentationEvent, type Response, type ResponseFor, type WorkspaceMessage,
 } from '@felan-ai/session-protocol';
 import { spawnDetachedDaemon, windowsProcessElevated } from '@felan-ai/daemon/client';
 import { assertTargetIdentity, protocolTarget, resolveDaemonTarget, type DaemonTarget, type ResolvedDaemonTarget } from '@felan-ai/daemon/client';
@@ -13,7 +14,10 @@ import { createSessionState, reduceSession, type SessionState } from './reducer.
 import { ELEVATED_DAEMON_WARNING, diagnosticText, type AttachTrigger, type BlockedReason, type ClientDiagnostic } from './diagnostics.js';
 import type { AttachmentState, Sessions } from './sessions.js';
 import { localConnector, type ClientTransport, type TransportConnector } from './transport.js';
+import { WorkspaceSocketTransport } from './workspace-socket.js';
 
+export { WorkspaceClient, WorkspaceError, type WorkspaceState } from '@felan-ai/session-client';
+export type { WorkspaceAccess, WorkspaceAccessSetting, WorkspaceCapabilities } from '@felan-ai/session-protocol';
 export type { AttachmentState } from './sessions.js';
 
 interface LocalAttachmentState extends AttachmentState {
@@ -74,7 +78,10 @@ interface Pending {
   internal: boolean;
   localAttachmentId: string | undefined;
   liveAttachGeneration?: number;
+  workspaceOpened?: (channel: string) => void;
 }
+const workspaceOperations = ['workspace.open', 'workspace.send', 'workspace.close'] as const;
+const isWorkspaceOperation = (op: Operation): op is typeof workspaceOperations[number] => workspaceOperations.some(candidate => candidate === op);
 const LIVENESS_OPERATIONS = new Set<Operation>(['hello', 'host.status']);
 const KINDS_BEFORE_OPEN_ENUM: readonly SessionClientOptions['kind'][] = ['tui', 'acp', 'headless'];
 const failure = (id: string, outcome: 'rejected' | 'indeterminate', code: string, message: string): Response =>
@@ -101,6 +108,7 @@ export class SessionClient implements Sessions {
   private readyAt = 0;
   private records = new Map<string, Pending>();
   private attachments = new Map<string, LocalAttachmentState>();
+  private readonly workspaceChannels = new Map<string, (message: WorkspaceMessage) => void>();
   private readonly interactionNotifications = new Map<string, Interaction>();
   private queuedInteractions: Interaction[] = [];
   private queuedInteractionBytes = 0;
@@ -353,7 +361,35 @@ export class SessionClient implements Sessions {
     return this.exchange(op, params, options.session, options.id, false);
   }
 
-  private exchange<O extends Operation>(op: O, params: OperationParams<O>, session?: string, suppliedId?: string, internal = false, liveAttachGeneration?: number): Promise<ResponseFor<O>> {
+  openWorkspace(session: string): WorkspaceClient {
+    return new WorkspaceClient(new WorkspaceSocketTransport({
+      ready: () => this.connectionState === 'ready',
+      subscribe: listener => this.subscribe(listener),
+      open: (bind, receive) => {
+        if (!workspaceOperations.every(op => this.negotiated?.operations.includes(op))) {
+          return Promise.resolve(failure(newRequestId(), 'rejected', 'unsupported_operation', 'The daemon does not support workspace sockets.') as ResponseFor<'workspace.open'>);
+        }
+        const epoch = this.epoch;
+        return this.exchange('workspace.open', { access: 'control' }, session, undefined, true, undefined, channel => {
+          if (epoch !== this.epoch) return;
+          if (this.workspaceChannels.has(channel)) throw new Error('Duplicate workspace channel');
+          this.workspaceChannels.set(channel, receive);
+          bind({
+            send: async message => this.workspaceChannels.get(channel) === receive
+              && (await this.exchange('workspace.send', { channel, message }, undefined, undefined, true)).outcome === 'accepted',
+            close: () => {
+              if (this.workspaceChannels.get(channel) !== receive) return;
+              this.workspaceChannels.delete(channel);
+              void this.exchange('workspace.close', { channel }, undefined, undefined, true);
+            },
+          });
+        });
+      },
+    }));
+  }
+
+  private exchange<O extends Operation>(op: O, params: OperationParams<O>, session?: string, suppliedId?: string, internal = false,
+    liveAttachGeneration?: number, workspaceOpened?: (channel: string) => void): Promise<ResponseFor<O>> {
     const id = OPERATION_CATALOG[op].mutation ? (suppliedId ?? newRequestId()).toLowerCase() : suppliedId ?? randomUUID();
     const previous = this.records.get(id);
     const envelope = parseClientEnvelope({ v: 1, id, op, params, ...(session === undefined ? {} : { session }) });
@@ -376,7 +412,7 @@ export class SessionClient implements Sessions {
     const promise = new Promise<Response>(done => { resolve = done; });
     const record: Pending = { envelope, payload, bytes, attempts: 0, resolve, promise, internal,
       localAttachmentId: session === undefined ? undefined : this.attachments.get(session)?.id,
-      ...(liveAttachGeneration === undefined ? {} : { liveAttachGeneration }) };
+      ...(liveAttachGeneration === undefined ? {} : { liveAttachGeneration }), ...(workspaceOpened ? { workspaceOpened } : {}) };
     this.records.set(id, record); this.transmit(record); this.emit();
     return promise as Promise<ResponseFor<O>>;
   }
@@ -416,6 +452,14 @@ export class SessionClient implements Sessions {
         ? value.replace(/fln_pat_[A-Za-z0-9_-]+/gu, '[redacted]') : value)) as Response;
     }
     record.response = structuredClone(response); record.resolve(structuredClone(response));
+    if (record.internal && isWorkspaceOperation(record.envelope.op)) {
+      this.records.delete(record.envelope.id);
+      if (response.outcome === 'accepted' && record.workspaceOpened) {
+        // The socket can deliver the first workspace frame in the same read as the open reply.
+        record.workspaceOpened((response.result as OperationResult<'workspace.open'>).channel);
+      }
+      return;
+    }
     record.bytes += encodeFrame(response).byteLength;
     const completed = [...this.records].filter(([, item]) => item.response);
     let retainedBytes = [...this.records.values()].reduce((sum, item) => sum + item.bytes, 0);
@@ -489,6 +533,11 @@ export class SessionClient implements Sessions {
         if (event.sequence !== (this.presentationSequences.get(message.session) ?? -1) + 1) throw new Error('Native event sequence gap.');
         this.presentationSequences.set(message.session, event.sequence);
         for (const listener of [...this.presentationListeners]) listener(structuredClone(message));
+        return;
+      }
+      if ('workspace' in message) {
+        if (!this.negotiated?.operations.includes('workspace.open')) throw new Error('Unexpected workspace message');
+        this.workspaceChannels.get(message.workspace)?.(message.message);
         return;
       }
       if (!this.negotiated) throw new Error('Session update before handshake');
@@ -665,6 +714,7 @@ export class SessionClient implements Sessions {
     this.mismatchedBuild = undefined;
     ++this.epoch; const transport = this.transport; this.transport = undefined; transport?.close();
     this.connectionState = reason === 'invalid_frame' ? 'blocked' : 'disconnected';
+    this.workspaceChannels.clear();
     this.interactionNotifications.clear();
     this.queuedInteractions = []; this.queuedInteractionBytes = 0;
     for (const [session, attachment] of this.attachments) this.attachments.set(session, { ...attachment, state: reduceSession(attachment.state, { type: 'disconnected' }) });
@@ -738,6 +788,7 @@ export class SessionClient implements Sessions {
     this.closed = true; this.connectionState = 'closed'; ++this.epoch;
     this.mismatchedBuild = undefined;
     this.lifetime.abort();
+    this.workspaceChannels.clear();
     this.interactionNotifications.clear();
     this.presentationSequences.clear(); this.presentationListeners.clear();
     this.queuedInteractions = []; this.queuedInteractionBytes = 0;

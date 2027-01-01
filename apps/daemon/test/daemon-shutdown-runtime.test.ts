@@ -5,7 +5,8 @@ import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { aroundEach, describe, expect, it } from 'vitest';
+import { daemonProcessTiming, daemonTestTiming } from '../../../scripts/daemon-process-timing.mjs';
 import { canonicalProspectivePath } from '../src/daemon/target.js';
 
 const daemon = new URL('../dist/daemon/', import.meta.url);
@@ -75,10 +76,18 @@ async function fixture(settlementFails = false) {
       resolveProvider: () => ${JSON.stringify(pathToFileURL(providerPath).href)},
     });
   `;
-  const child = spawn(process.execPath, ['--input-type=module', '-e', script, JSON.stringify(target)], { stdio: 'pipe', windowsHide: true });
+  const timing = daemonProcessTiming('daemon-shutdown-runtime');
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script, JSON.stringify(target)], {
+    stdio: 'pipe', windowsHide: true, env: { ...process.env, FELAN_DAEMON_STARTUP_TRACE: '1' },
+  });
   let stdout = ''; let stderr = '';
-  child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
-  child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+  child.stdout.setEncoding('utf8').on('data', chunk => { timing.firstOutput('stdout'); stdout += chunk; });
+  child.stderr.setEncoding('utf8').on('data', chunk => {
+    timing.firstOutput('stderr'); stderr += chunk;
+    if (stderr.includes(': IPC listening\n')) timing.mark('listening');
+  });
+  child.once('error', () => timing.finishStart('spawn-error'));
+  child.once('close', (code, signal) => { if (child.pid !== undefined) timing.exit(code, signal); });
   const exited = once(child, 'close');
   const wait = async (condition: () => boolean, description: string) => {
     const deadline = performance.now() + 15_000;
@@ -89,22 +98,28 @@ async function fixture(settlementFails = false) {
     }
   };
   const cleanup = async () => {
-    if (child.exitCode === null && child.signalCode === null) { child.kill('SIGKILL'); await exited; }
-    await rm(directory, { recursive: true, force: true });
+    try {
+      if (child.exitCode === null && child.signalCode === null) { timing.stopRequest('cleanup SIGKILL'); child.kill('SIGKILL'); }
+      await exited;
+      await rm(directory, { recursive: true, force: true });
+    } finally { timing.finishStop(); }
   };
   try { await wait(() => stdout.includes(': ready\n'), 'Daemon did not become ready'); }
-  catch (error) { await cleanup(); throw error; }
-  return { child, agentDir, runtimeDirectory, wait, cleanup, exited, stderr: () => stderr, stdout: () => stdout };
+  catch (error) { timing.finishStart('readiness-error'); await cleanup(); throw error; }
+  timing.finishStart('ready');
+  return { child, timing, agentDir, runtimeDirectory, wait, cleanup, exited, stderr: () => stderr, stdout: () => stdout };
 }
 
 describe.runIf(process.platform === 'darwin' || process.platform === 'linux')('daemon with a removed runtime directory', () => {
+  aroundEach((runTest, { task }) => daemonTestTiming('daemon-shutdown-runtime', task.name, runTest));
   it.each([{ term: false, when: 'while idle' }, { term: true, when: 'after SIGTERM' }])('exits without changing its stores after removal $when', async ({ term }) => {
     const f = await fixture();
     try {
       f.child.kill('SIGSTOP');
       const before = await snapshot(f.agentDir);
+      if (!term) f.timing.stopRequest('remove runtime directory');
       await rm(f.runtimeDirectory, { recursive: true });
-      if (term) f.child.kill('SIGTERM');
+      if (term) { f.timing.stopRequest('SIGTERM'); f.child.kill('SIGTERM'); }
       f.child.kill('SIGCONT');
       await f.wait(() => f.child.exitCode !== null || f.child.signalCode !== null, 'Daemon did not exit after runtime removal');
       expect(await f.exited).toEqual([1, null]);
@@ -120,7 +135,9 @@ describe.runIf(process.platform === 'darwin' || process.platform === 'linux')('d
       f.child.kill('SIGSTOP'); const before = await snapshot(f.agentDir);
       await rename(f.runtimeDirectory, `${f.runtimeDirectory}.old`); await mkdir(f.runtimeDirectory, { mode: 0o700 });
       f.child.kill('SIGCONT'); await f.wait(() => f.stdout().includes('blocked\n'), 'Daemon did not fence the replacement');
-      f.child.kill('SIGTERM'); await f.wait(() => f.stderr().includes('Daemon shutdown is blocked.'), 'Daemon did not reject SIGTERM');
+      f.timing.stopRequest('SIGTERM'); f.child.kill('SIGTERM');
+      await f.wait(() => f.stderr().includes('Daemon shutdown is blocked.'), 'Daemon did not reject SIGTERM');
+      f.timing.stopped('blocked');
       expect(f.child.exitCode).toBeNull(); expect(f.child.signalCode).toBeNull();
       expect(await snapshot(f.agentDir)).toEqual(before);
     } finally { await f.cleanup(); }
@@ -130,8 +147,10 @@ describe.runIf(process.platform === 'darwin' || process.platform === 'linux')('d
     const f = await fixture(true);
     try {
       f.child.kill('SIGSTOP'); const before = await snapshot(f.agentDir);
+      f.timing.stopRequest('remove runtime directory');
       await rm(f.runtimeDirectory, { recursive: true }); f.child.kill('SIGCONT');
       await f.wait(() => f.stderr().includes('Local writers did not settle'), 'Daemon did not report failed writer settlement');
+      f.timing.stopped('settlement-failed');
       expect(f.child.exitCode).toBeNull(); expect(f.child.signalCode).toBeNull();
       expect(await snapshot(f.agentDir)).toEqual(before);
     } finally { await f.cleanup(); }

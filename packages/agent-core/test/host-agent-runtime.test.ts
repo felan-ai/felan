@@ -116,6 +116,24 @@ describe('HostAgentRuntime', { timeout: 15_000 }, () => {
     expect(failure).toMatchObject({ stderr: 'expected failure', code: 17, killed: false });
   });
 
+  it('passes explicit environment values to exec without changing the parent environment', async () => {
+    const runtime = await createHostRuntime(await createTemporaryDirectory('workspace'));
+    const name = 'FELAN_TEST_LITERAL_EXEC_ENV';
+    const original = process.env[name];
+    const value = 'two words; $HOME';
+    const result = await runtime.exec(process.execPath, ['-e', `process.stdout.write(process.env.${name})`], { env: { [name]: value } });
+    expect(result).toMatchObject({ stdout: value, code: 0 });
+    expect(process.env[name]).toBe(original);
+  });
+
+  it('pipes large byte input to a command and closes stdin', async () => {
+    const runtime = await createHostRuntime(await createTemporaryDirectory('workspace'));
+    const text = 'literal ☃\0input\n'.repeat(45_000);
+    const result = await runtime.exec(process.execPath, ['-e', 'process.stdin.pipe(process.stdout)'], { stdin: Buffer.from(text) });
+    expect(result).toMatchObject({ code: 0, killed: false });
+    expect(result.stdout === text).toBe(true);
+  });
+
   it('kills execution on timeout', async () => {
     const runtime = await createHostRuntime(await createTemporaryDirectory('workspace'));
     const result = await runtime.exec(
@@ -846,6 +864,50 @@ describe('HostAgentRuntime', { timeout: 15_000 }, () => {
       expect(completed).toMatchObject({ running: false, exitCode: 0 });
     } finally {
       await terminal.dispose();
+    }
+  });
+
+  it.skipIf(process.platform === 'win32')('echoes interactive login input, resizes the PTY and replays earlier output', async () => {
+    const cwd = await createTemporaryDirectory('workspace');
+    const runtime = await createHostRuntime(cwd);
+    const folder = join(cwd, 'terminal-folder');
+    const init = join(cwd, 'terminal-init');
+    await mkdir(folder);
+    await writeFile(init, "PS1='felan-ready> '\n");
+    vi.stubEnv('SHELL', '/bin/sh');
+    vi.stubEnv('FELAN_TEST_INTERACTIVE', 'inherited-runtime-env');
+    try {
+      const terminal = await runtime.terminals.startInteractive({
+        cols: 81, rows: 27, cwd: 'terminal-folder', env: { HOME: cwd, ENV: init },
+      });
+      try {
+        const encode = (input: string) => new TextEncoder().encode(input);
+        const decode = (output: Uint8Array) => new TextDecoder().decode(output);
+        await readUntil(terminal, snapshot => decode(snapshot.output).includes('felan-ready> '));
+        const command = `printf 'runtime:%s:%s\\n' "$FELAN_TEST_INTERACTIVE" "$PWD"; stty size`;
+        await terminal.write(encode(`${command}\n`));
+        const first = await readUntil(terminal, snapshot => decode(snapshot.output).includes('27 81'));
+        expect(decode(first.output)).toContain(command);
+        expect(decode(first.output)).toContain(`runtime:inherited-runtime-env:${await realpath(folder)}`);
+
+        await expect(terminal.resize(0, 40)).rejects.toThrow('Invalid terminal size');
+        await terminal.resize(103, 40);
+        await terminal.write(encode('stty size\n'));
+        const resized = await readUntil(terminal, snapshot => decode(snapshot.output).includes('40 103'));
+        expect(resized.nextOffset).toBeGreaterThan(first.nextOffset);
+
+        const secondReader = await terminal.read(first.nextOffset);
+        expect(decode(secondReader.output)).toContain('40 103');
+        expect(decode(secondReader.output)).not.toContain('27 81');
+        expect(decode((await terminal.read(0)).output)).toContain('27 81');
+
+        await terminal.terminate();
+        await expect(terminal.read(secondReader.nextOffset)).resolves.toMatchObject({ running: false });
+      } finally {
+        await terminal.dispose();
+      }
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 

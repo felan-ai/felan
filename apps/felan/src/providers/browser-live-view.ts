@@ -1,6 +1,6 @@
 import { lstat, mkdir, open, readdir, rename, rm } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { defineServiceProvider } from '@felan-ai/daemon/provider';
+import { defineServiceProvider, reportWorkspaceBrowserPort } from '@felan-ai/daemon/provider';
 import { BROWSER_LIVE_VIEW_SERVICE, type BrowserLiveViewService } from '@felan-ai/ext-browser/service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
@@ -44,15 +44,20 @@ export default defineServiceProvider({
   scope: 'session',
   provides: [BROWSER_LIVE_VIEW_SERVICE],
   async create({ runtime, execution, sessionId, signal }) {
-    // POSIX modes do not restrict access on Windows. Do not publish without a private ACL.
-    if (runtime.kind !== 'host' || process.platform === 'win32') return { implementations: [], async dispose() {} };
-    if (!execution) throw new Error('Browser live view requires a session execution port.');
-    const directory = join(execution.context.resources.agentDir, 'browser-live-view');
-    await prepareDirectory(directory);
+    // POSIX modes do not restrict access on Windows. Do not write a report file there without a private ACL.
+    const writesLegacyReport = runtime.kind === 'host' && process.platform !== 'win32';
+    const reportsInProcess = typeof runtime.connectLoopbackWebSocket === 'function';
+    if (!writesLegacyReport && !reportsInProcess) return { implementations: [], async dispose() {} };
+
+    let legacy: { path: string; temporary: string } | undefined;
+    if (writesLegacyReport) {
+      if (!execution) throw new Error('Browser live view requires a session execution port.');
+      const directory = join(execution.context.resources.agentDir, 'browser-live-view');
+      await prepareDirectory(directory);
+      legacy = { path: join(directory, `${sessionId}.json`), temporary: join(directory, `${sessionId}.tmp`) };
+    }
 
     const validSession = isSessionId(sessionId);
-    const path = join(directory, `${sessionId}.json`);
-    const temporary = join(directory, `${sessionId}.tmp`);
     let state: 'created' | 'active' | 'closed' = 'created';
     let tail = Promise.resolve();
     const enqueue = (callback: () => Promise<void>) => {
@@ -64,12 +69,15 @@ export default defineServiceProvider({
       if (state !== 'active') throw new Error('Browser live view is unavailable.');
       if (!validSession || requested !== sessionId) throw new Error('Invalid browser live view session.');
     };
-    const withdraw = () => rm(path, { force: true });
+    const withdrawLegacy = (path: string) => enqueue(() => rm(path, { force: true }));
     const value: BrowserLiveViewService = {
       report(request) {
         assertSession(request?.sessionId);
         const { port } = request;
         if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Error('Invalid browser live view port.');
+        if (reportsInProcess) reportWorkspaceBrowserPort(runtime, sessionId, port);
+        if (!legacy) return;
+        const { path, temporary } = legacy;
         return enqueue(async () => {
           const file = await open(temporary, 'wx', 0o600);
           try {
@@ -88,15 +96,18 @@ export default defineServiceProvider({
       },
       withdraw(request) {
         assertSession(request?.sessionId);
-        return enqueue(withdraw);
+        if (reportsInProcess) reportWorkspaceBrowserPort(runtime, sessionId);
+        if (legacy) return withdrawLegacy(legacy.path);
       },
     };
     return {
       implementations: [{ contract: BROWSER_LIVE_VIEW_SERVICE, value }],
       async activate() { signal.throwIfAborted(); if (state === 'created') state = 'active'; },
-      dispose() {
+      async dispose() {
+        const wasActive = state === 'active';
         state = 'closed';
-        return validSession ? enqueue(withdraw) : Promise.resolve();
+        if (wasActive && reportsInProcess && validSession) reportWorkspaceBrowserPort(runtime, sessionId);
+        if (legacy && validSession) await withdrawLegacy(legacy.path);
       },
     };
   },

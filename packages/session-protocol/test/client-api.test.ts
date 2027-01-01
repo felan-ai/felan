@@ -293,7 +293,7 @@ describe('client commands and outcomes', () => {
   const commandId = (index: number) => `0199e6a4-8c1a-7c3e-9b1d-${index.toString(16).padStart(12, '0')}`;
   const id = commandId(0);
 
-  it('requires a client UUIDv7 and a host for create only, and validates remote params', () => {
+  it('requires a client UUIDv7 and a host only for commands without a session, and validates remote params', () => {
     const create = { id, host: hostId, command: { op: 'sessions.create', params: { project: 'p1' } } };
     const prompt = { id, command: { op: 'prompt', session: sessionId, params: { text: 'Hi' } } };
     expect(protocol.parseClientCommandRequest(create)).toEqual(create);
@@ -308,6 +308,32 @@ describe('client commands and outcomes', () => {
     const badAttachment = { type: 'image', mimeType: 'image/png', data: 'invalid' };
     expect(() => protocol.parseClientCommandRequest({ ...prompt, command: { ...prompt.command,
       params: { ...prompt.command.params, attachments: [badAttachment] } } })).toThrow(/base64/);
+  });
+
+  it('validates project-relative workspace commands and worktree results', () => {
+    const params = { project: 'p1', path: 'nested/repo' };
+    const move = { id, command: { op: 'session.move', session: sessionId, params } };
+    const list = { id, host: hostId, command: { op: 'host.worktrees.list', params: { ...params, path: '.' } } };
+    const create = { id, host: hostId, command: { op: 'host.worktrees.create', params: { ...params, branch: 'topic' } } };
+    const remove = { id, host: hostId, command: { op: 'host.worktrees.remove', params: { ...params, worktree: 'checkout', force: true } } };
+    for (const request of [move, list, create, remove, { id, command: { op: 'session.move.cancel', session: sessionId, params: {} } }]) {
+      expect(protocol.parseClientCommandRequest(request)).toEqual(request);
+    }
+    expect(() => protocol.parseClientCommandRequest({ id, command: list.command })).toThrow(/Host is required/);
+    expect(() => protocol.parseClientCommandRequest({ ...list, command: { ...list.command, session: sessionId } })).toThrow();
+    for (const path of ['../other', 'nested/../other', './nested', '/etc', 'C:/Users/test', 'nested/C:drive', 'nested\\other', 'trailing\n']) {
+      expect(() => protocol.parseClientCommandRequest({ ...move, command: { ...move.command, params: { ...params, path } } })).toThrow();
+      expect(() => protocol.parseClientCommandRequest({ ...remove, command: { ...remove.command, params: { ...remove.command.params, worktree: path } } })).toThrow();
+    }
+    const listed = { root: '.', entries: [{ path: '.', main: true }, { path: 'checkout', main: false }] };
+    const created = { path: 'checkout', branch: 'topic', created: true };
+    for (const [op, result] of [['host.worktrees.list', listed], ['host.worktrees.create', created]] as const) {
+      const answer = { commands: [{ id, op, state: 'completed', outcome: { v: 1, re: id, outcome: 'accepted', result } }] };
+      expect(protocol.parseClientCommandOutcomes(answer)).toEqual(answer);
+    }
+    const invalid = { commands: [{ id, op: 'host.worktrees.create', state: 'completed',
+      outcome: { v: 1, re: id, outcome: 'accepted', result: { ...created, path: '/private/checkout' } } }] };
+    expect(() => protocol.parseClientCommandOutcomes(invalid)).toThrow(protocol.ProtocolValidationError);
   });
 
   it('accepts a pending receipt and all command errors', () => {

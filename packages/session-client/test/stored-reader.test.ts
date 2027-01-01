@@ -765,6 +765,24 @@ describe('StoredSessionReader commands and operations', () => {
     reader.close();
   });
 
+  it('sends advertised session moves but does not send host-scoped worktree commands', async () => {
+    const { wire, reader, start } = fixture({ ...opened(), host: { ...host, capabilities: { ...host.capabilities,
+      workspaceOperations: ['session.move', 'session.move.cancel', 'host.worktrees.list'] } } });
+    await start();
+    expect(reader.state.operations).toEqual(['prompt', 'cancel', 'session.move', 'session.move.cancel']);
+    await expect(reader.send({ op: 'host.worktrees.list', params: { project: 'p', path: '.' } })).resolves
+      .toMatchObject({ error: { code: 'unsupported_operation' } });
+    const command = { op: 'session.move', session, params: { project: 'p', path: 'subdir' } } as const;
+    const outcome = { v: 1, re: id, outcome: 'accepted', result: { state: 'moved' } } as const;
+    wire.outcomes.mockResolvedValue({ commands: [{ id, session, op: command.op, state: 'completed', outcome }] });
+    const pending = reader.send(command, { id });
+    await flush();
+    wire.handlers.outcome({ id, state: 'completed' });
+    await expect(pending).resolves.toEqual(outcome);
+    expect(wire.send).toHaveBeenCalledWith({ id, command }, { signal: expect.any(AbortSignal) });
+    reader.close();
+  });
+
   it('derives allowed operations from the latest host and session rows and rejects commands outside them locally', async () => {
     const { reader, wire, start } = fixture();
     await start();

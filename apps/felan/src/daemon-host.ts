@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { runDaemonProcess, skipWorkerJoinOnExit, type HostManager } from '@felan-ai/daemon/daemon-bootstrap';
+import type { HostManager } from '@felan-ai/daemon/daemon-bootstrap';
 import { daemonTargetAgentDir, loadAgentEnvironment } from './agent-environment.js';
 import { FELAN_VERSION } from './version.js';
 
@@ -12,6 +12,11 @@ const manager: HostManager = {
 };
 
 const agentDir = daemonTargetAgentDir(process.argv[2]);
+if (process.env.FELAN_DAEMON_STARTUP_TRACE === '1') {
+  process.stderr.write(`Daemon startup ${performance.now().toFixed(1)} ms: loading bootstrap modules\n`);
+}
+const { runDaemonProcess, skipWorkerJoinOnExit } = await import('@felan-ai/daemon/daemon-bootstrap');
+
 if (agentDir && !loadAgentEnvironment(agentDir)) {
   process.stderr.write('Felan daemon could not read .env; using the inherited environment.\n');
 }

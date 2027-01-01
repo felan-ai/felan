@@ -2,10 +2,10 @@ import type { HostConfiguration, HostModel, HostSetup, HostSubscriptions, HostVo
 import { randomUUID } from 'node:crypto';
 import type { Socket } from 'node:net';
 import type { ModelRuntime } from '@felan-ai/agent-core';
-import { BootstrapHelloSchema, OriginSchema, ERROR_CODES, IdSchema, JsonLineDecoder, LIMITS, OPERATION_CATALOG, PresentationEventSchema, UI_CAPABILITIES, canonicalRequestPayload, parseClientEnvelope, parseControlRequest, parseControlResponse, parseRemoteCommand,
+import { BootstrapHelloSchema, OriginSchema, ERROR_CODES, IdSchema, JsonLineDecoder, LIMITS, OPERATION_CATALOG, PresentationEventSchema, UI_CAPABILITIES, canonicalRequestPayload, isRemoteWorkspaceOperation, parseClientEnvelope, parseControlRequest, parseControlResponse, parseRemoteCommand,
   parseSchema, type ClientEnvelope, type HostBlocked, type HostHeld, type Interaction, type Operation, type OperationParams, type OperationResult, type Origin, type Response } from '@felan-ai/session-protocol';
 import { AdmissionWithdrawn, OrderedAdmission, SAFETY_BYTES, deferredResponse, diagnosticMessage, type AdmittedCommand, type AdmissionHandler, type AdmissionOutcome } from './admission.js';
-import { accepted, commandError, SessionCommands, type RemoteControl, type RootPreparation } from './commands.js';
+import { accepted, commandError, SessionCommands, type RemoteControl, type RemoteWorkspaceAccess, type RootPreparation } from './commands.js';
 import { SessionFanout } from './fanout.js';
 import { listenLocalIpc, type LocalIpcListener } from './ipc.js';
 import type { SessionRegistry } from './registry.js';
@@ -15,11 +15,18 @@ import type { DeepReadonly } from './control-store.js';
 import type { HostLifecycle, HostMode } from './lifecycle.js';
 import type { HostCompositionInfo } from './host-config.js';
 import { headlessJsonEvent } from './headless-json.js';
+import type { WorkspaceService } from '../workspace/index.js';
+import type { createRegistryWorkspace } from '../workspace/registry.js';
+import type { WorkspaceLog } from './operational-log.js';
+import type { WorkspaceSocketChannel } from './workspace-socket.js';
 
 type Kind = OperationParams<'hello'>['kind'];
+const workspaceOperations = ['workspace.open', 'workspace.send', 'workspace.close'] as const;
+type WorkspaceCommand = Extract<ClientEnvelope, { op: typeof workspaceOperations[number] }>;
 export interface RemoteSubmission {
   user?: string; command: string; requireRetained?: boolean; channel?: { provider: string }; automation?: { source: string }; sessionId?: string;
   interactionKinds?: OperationParams<'hello'>['interactionKinds'];
+  workspace?: RemoteWorkspaceAccess;
 }
 /** @internal */
 export interface BrokerDispatchPort {
@@ -51,6 +58,7 @@ export interface SessionServerOptions {
   broker?: BrokerDispatchPort;
   management?: { lifecycle: HostLifecycle; logs(params: OperationParams<'host.logs'>): OperationResult<'host.logs'> };
   setupNeeds?(): OperationResult<'host.status'>['setupNeeds'] | Promise<OperationResult<'host.status'>['setupNeeds']>;
+  workspaceLog?: WorkspaceLog;
   providersBusy?(): boolean;
   currentComposition?(): Promise<HostCompositionInfo>;
   prepareRoot?(request: { cwd: string; extensions?: readonly string[] }, caller: { recipient?: string; signal: AbortSignal }): Promise<RootPreparation>;
@@ -70,6 +78,7 @@ interface Connection {
   overdue?: boolean;
   bytes: number;
   attachments: Map<string, Attachment>;
+  workspaceChannels: Map<string, WorkspaceSocketChannel>;
   interactionKinds: OperationParams<'hello'>['interactionKinds'];
   capabilities: NonNullable<OperationParams<'hello'>['capabilities']>;
   lifetime: AbortController;
@@ -94,6 +103,8 @@ export class SessionServer {
   private remote: RemoteControl | undefined;
   setRemote(remote: RemoteControl): void { this.remote = remote; this.commands.setRemote(remote); }
   readonly principal: string;
+  private workspace?: Promise<ReturnType<typeof createRegistryWorkspace>>;
+  private closing: Promise<void> | undefined;
 
   constructor(private readonly options: SessionServerOptions) {
     const { registry } = options; registry.assertAdmission();
@@ -117,16 +128,25 @@ export class SessionServer {
       this.listener = await listenLocalIpc(this.options.registry.options.owner, socket => this.acceptLocalConsole(socket));
       if (this.stopped) { this.listener.close(); throw new Error('Session server closed during startup.'); }
       this.options.registry.options.owner.assertCurrent();
-      this.unwatch = this.options.registry.options.owner.onLost(() => this.close());
-    } catch (error) { this.close(); throw error; }
+      this.unwatch = this.options.registry.options.owner.onLost(() => { void this.close().catch(() => {}); });
+    } catch (error) { await this.close(); throw error; }
     finally { this.starting = false; }
   }
 
-  close(): void {
-    if (this.stopped) return;
+  close(): Promise<void> {
+    if (this.closing) return this.closing;
     this.stopped = true; this.lifetime.abort(); this.unwatch(); this.listener?.close();
     for (const connection of [...this.connections]) connection.out.close();
     this.unbindCommands(); this.unbindInvalidation(); this.unbindBroker();
+    return this.closing = this.workspace?.then(binding => binding.close(), () => {}) ?? Promise.resolve();
+  }
+
+  async getWorkspace(): Promise<WorkspaceService> {
+    if (this.stopped) throw commandError('unavailable', 'The workspace service is closed.');
+    const binding = await (this.workspace ??= import('../workspace/registry.js').then(({ createRegistryWorkspace }) =>
+      createRegistryWorkspace(this.options.registry, this.options.model, this.lifetime.signal)));
+    if (this.stopped) throw commandError('unavailable', 'The workspace service is closed.');
+    return binding.workspace;
   }
 
   sealCommands(): void { this.sealed = true; }
@@ -157,7 +177,12 @@ export class SessionServer {
     let preparing: RootPreparationWork | undefined; let ownsPreparation = false;
     try {
       const request = parseClientEnvelope(value);
-      if (!['sessions.create', 'prompt', 'steer', 'follow_up', 'cancel', 'interaction.answer', 'set_model', 'set_thinking', 'command.invoke', 'compact'].includes(request.op)) throw commandError('forbidden');
+      if (request.op === 'workspace.open') throw commandError('unsupported_operation');
+      const workspace = isRemoteWorkspaceOperation(request.op) ? remote.workspace : undefined;
+      if (!workspace && !['sessions.create', 'prompt', 'steer', 'follow_up', 'cancel', 'interaction.answer', 'set_model', 'set_thinking', 'command.invoke', 'compact'].includes(request.op)) {
+        throw commandError('forbidden');
+      }
+      if (workspace) workspace.authorize();
       const user = remote.user === undefined ? undefined : parseSchema(IdSchema, remote.user); const commandId = parseSchema(IdSchema, remote.command);
       const origin: Origin = parseSchema(OriginSchema, remote.automation ? { kind: 'automation', source: remote.automation.source }
         : remote.channel ? { kind: 'channel', provider: remote.channel.provider, ...(user ? { user } : {}), command: commandId }
@@ -170,6 +195,7 @@ export class SessionServer {
       if (remote.requireRetained && !retained) throw commandError('indeterminate');
       if (this.admissionClosed() && !retained) { refused = true; throw commandError('busy'); }
       if (request.op === 'sessions.create' && request.params.extensions !== undefined) throw commandError('forbidden');
+      if (request.op === 'host.worktrees.list') return await this.commands.read(request, undefined, this.lifetime.signal, workspace);
       if (request.session && !retained) {
         if (this.options.registry.options.store.findSessionMetadata(request.session)?.deletedAt !== undefined) throw commandError('not_found');
         await this.options.registry.restore(request.session);
@@ -189,7 +215,10 @@ export class SessionServer {
             if (!this.options.broker?.dispatchRemote) throw commandError('unavailable');
             return await this.options.broker.dispatchRemote(admitted, { ...(user ? { user } : {}), command: commandId, interactionKinds: remote.interactionKinds ?? [] });
           }
-          return await this.commands.prepare(admitted, { origin, remote: { ...(remote.sessionId ? { sessionId: remote.sessionId } : {}) }, ...(rootPreparation ? { rootPreparation } : {}) });
+          return await this.commands.prepare(admitted, { origin, remote: { ...(remote.sessionId ? { sessionId: remote.sessionId } : {}), ...(workspace ? { workspace } : {}) },
+            ...(rootPreparation ? { rootPreparation } : {}),
+            ...(request.op === 'session.move' && this.options.prepareRoot ? { prepareMoveRoot: cwd => this.options.prepareRoot!({ cwd }, { signal: this.lifetime.signal }) } : {}),
+          });
         } catch (error) {
           // The remote command stays claimed, so the request must not keep a final outcome that a later claim would replay.
           if (this.admissionClosed() && error !== null && typeof error === 'object' && 'code' in error && error.code === 'busy') {
@@ -253,11 +282,14 @@ export class SessionServer {
 
   private acceptLocalConsole(socket: Socket): void {
     if (this.stopped) { socket.destroy(); return; }
-    const connection: Connection = { id: randomUUID(), socket, closed: false, pending: 0, controls: 0, bytes: 0, attachments: new Map(), interactionKinds: [], capabilities: [], lifetime: new AbortController(),
+    const connection: Connection = { id: randomUUID(), socket, closed: false, pending: 0, controls: 0, bytes: 0, attachments: new Map(), workspaceChannels: new Map(),
+      interactionKinds: [], capabilities: [], lifetime: new AbortController(),
       out: new SessionFanout({ write: (data, done) => socket.write(data, done), close: reason => {
         if (connection.closed) return;
         connection.closed = true;
         connection.lifetime.abort();
+        for (const channel of connection.workspaceChannels.values()) channel.close(reason === 'closed' ? 'socket_closed' : reason);
+        connection.workspaceChannels.clear();
         this.options.setup?.disconnected(connection.id);
         for (const attachment of connection.attachments.values()) attachment.detach();
         this.options.broker?.disconnected?.(connection.id);
@@ -347,14 +379,18 @@ export class SessionServer {
       if (request.op === 'hello') { await this.hello(connection, request); return; }
       if (!connection.kind) throw commandError('forbidden');
       if (request.op === 'ui.action' && !connection.capabilities.includes('ui.action')) throw commandError('unavailable');
-      const safety = ['cancel', 'executions.cancel', 'close', 'session.move.cancel', 'interaction.answer', 'processes.stop', 'host.stop', 'host.restart', 'host.setup.cancel'].includes(request.op);
+      const workspaceCleanup = request.op === 'workspace.close' || (request.op === 'workspace.send' && request.params.message.type === 'ack');
+      const safety = workspaceCleanup || ['cancel', 'executions.cancel', 'close', 'session.move.cancel', 'interaction.answer', 'processes.stop', 'host.stop', 'host.restart', 'host.setup.cancel'].includes(request.op);
       size = Buffer.byteLength(JSON.stringify(request));
       if (connection.pending >= LIMITS.inflightRequests - (safety ? 0 : 1) || connection.bytes + size > LIMITS.unsentBytes - (safety ? 0 : SAFETY_BYTES)) throw commandError('request_capacity');
       connection.pending++; connection.bytes += size; counted = true;
       const durable = OPERATION_CATALOG[request.op].storage === 'durable';
       const retained = durable && this.options.registry.options.store.request(request.id) !== undefined;
-      if (this.stopping() && !retained
+      if (this.stopping() && !retained && !workspaceCleanup
         && !['host.status', 'remote.status', 'host.logs', 'host.stop', 'host.restart', 'cancel', 'close', 'session.move.cancel', 'executions.cancel', 'processes.stop', 'interaction.answer', 'detach', 'host.setup.read', 'host.setup.cancel'].includes(request.op)) throw this.stoppingError();
+      if (request.op === 'workspace.open' || request.op === 'workspace.send' || request.op === 'workspace.close') {
+        await this.workspaceRequest(connection, request); return;
+      }
       if (request.op === 'attach') {
         await this.attach(connection, request); return;
       }
@@ -414,6 +450,32 @@ export class SessionServer {
     }
   }
 
+  private async workspaceRequest(connection: Connection, request: WorkspaceCommand): Promise<void> {
+    const channels = connection.workspaceChannels;
+    if (request.op === 'workspace.open') {
+      const [workspace, { WorkspaceSocketChannel }] = await Promise.all([this.getWorkspace(), import('./workspace-socket.js')]);
+      if (connection.closed) return;
+      if (this.admissionClosed()) throw this.stoppingError();
+      if (channels.size >= LIMITS.inflightRequests) throw commandError('request_capacity');
+      const channel = randomUUID();
+      channels.set(channel, new WorkspaceSocketChannel(channel, connection.out, workspace, request.session, this.options.workspaceLog));
+      connection.out.send(accepted(request, { channel })); return;
+    }
+    const { channel } = request.params;
+    const stream = channels.get(channel);
+    if (!stream) throw commandError('forbidden');
+    if (request.op === 'workspace.close') {
+      channels.delete(channel); stream.close('client_closed');
+      connection.out.send(accepted(request, {})); return;
+    }
+    let frame;
+    try { frame = stream.receive(request.params.message); }
+    catch (error) {
+      channels.delete(channel); stream.close('invalid_message'); throw error;
+    }
+    if (connection.out.send(accepted(request, {})) && frame) await stream.call(frame);
+  }
+
   /** Safety operations stay available while admission is closed. */
   private stopping(): boolean {
     const state = this.options.management?.lifecycle.state;
@@ -426,7 +488,7 @@ export class SessionServer {
   }
 
   private available(capabilities: readonly string[] = []): Operation[] {
-    const operations: Operation[] = ['hello', 'host.status', 'attach', 'detach', ...this.commands.operations];
+    const operations: Operation[] = ['hello', 'host.status', 'attach', 'detach', ...workspaceOperations, ...this.commands.operations];
     if (this.remote) operations.push('remote.status', 'remote.configure');
     if (this.options.management) operations.push('host.stop', 'host.restart', 'host.logs');
     if (this.options.broker) operations.push('interaction.answer');

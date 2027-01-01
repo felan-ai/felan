@@ -3,7 +3,7 @@ import { realpathSync, statSync } from 'node:fs';
 import { basename, isAbsolute, resolve } from 'node:path';
 import type { RemoteDatabase } from '../daemon/persistence.js';
 import { Type, type Static } from 'typebox';
-import { HostProjectSchema, parseSchema, text, type HostProject } from '@felan-ai/session-protocol';
+import { HostProjectSchema, parseSchema, text, WorkspaceAccessSettingSchema, type HostProject, type WorkspaceAccessSetting } from '@felan-ai/session-protocol';
 
 const REMOTE_UUID_PATTERN = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
 const uuid = Type.String({ pattern: REMOTE_UUID_PATTERN });
@@ -79,6 +79,16 @@ export class RemoteStore {
   setLastConnectedHost(host: string): void {
     const value = parseSchema(uuid, host);
     storage(() => this.database.transaction(() => this.database.putRecord('publication_host', 'current', JSON.stringify(value))));
+  }
+  workspaceAccess(): WorkspaceAccessSetting | undefined {
+    const bytes = storage(() => this.database.record('workspace_access', 'current'));
+    if (bytes === undefined) return;
+    try { return parseSchema(WorkspaceAccessSettingSchema, JSON.parse(bytes)); }
+    catch { return 'off'; }
+  }
+  setWorkspaceAccess(access: WorkspaceAccessSetting): void {
+    const value = parseSchema(WorkspaceAccessSettingSchema, access);
+    storage(() => this.database.transaction(() => this.database.putRecord('workspace_access', 'current', JSON.stringify(value))));
   }
   session(session: string): RemoteSessionRecord | undefined {
     storage(() => this.database.assertCurrent());

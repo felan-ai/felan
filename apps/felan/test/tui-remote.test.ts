@@ -63,7 +63,7 @@ function accountFixture(currentUser?: typeof user, apiUrl = status.apiUrl) {
 
 describe('/remote', () => {
   it.each(['/remote', '/remote status'])('shows a compact status for %s without requiring a session', async text => {
-    const f = fixture({ attached: false, status: { state: 'stopped', reason: 'unsupported_schema', message: 'Update Felan to resume sharing.', supported: { protocol: [1], rowSchemaVersion: [1] } } });
+    const f = fixture({ attached: false, status: { workspaceAccess: 'view', state: 'stopped', reason: 'unsupported_schema', message: 'Update Felan to resume sharing.', supported: { protocol: [1], rowSchemaVersion: [1] } } });
     expect(await f.submit(text)).toBe(true);
     expect(f.request).toHaveBeenCalledExactlyOnceWith('remote.status', {}, {});
     expect(f.dialogs.select).toHaveBeenCalledWith('Remote stopped · unsupported_schema', expect.arrayContaining([
@@ -71,6 +71,7 @@ describe('/remote', () => {
       { value: 'sign-in', label: 'Not signed in' },
       { value: 'host', label: 'Host: 12345678 · paired' },
       { value: 'share', label: 'Share: on-request' },
+      { value: 'workspace', label: 'Workspace access: view' },
       { value: 'summary', label: '3 pending events · 2 shared sessions' },
       { value: 'project', label: 'Project: Example · /fixture' },
       { value: 'api', label: 'API: https://app.felan.ai' },

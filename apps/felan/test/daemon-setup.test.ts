@@ -309,7 +309,9 @@ it('drains native install work before releasing it without recording cancellatio
   const started = gate(); const stopped = gate(); const release = gate();
   const install = vi.fn<NonNullable<SetupDependency['install']>>().mockImplementationOnce(async runtime => { await runtime.exec('fake-installer', []); });
   const f = await fixture(undefined, [dependency('rtk', 'rtkOptimizer', { install })], 'allow'); cleanup.push(async () => release.resolve());
-  vi.spyOn(f.root.agentRuntime, 'exec').mockImplementationOnce(async (_command, _args, options) => {
+  const exec = f.root.agentRuntime.exec.bind(f.root.agentRuntime);
+  vi.spyOn(f.root.agentRuntime, 'exec').mockImplementation(async (command, args, options) => {
+    if (command !== 'fake-installer') return exec(command, args, options);
     options!.signal!.addEventListener('abort', () => stopped.resolve(), { once: true });
     started.resolve(); await release.promise; throw new Error('Fake installer stopped.');
   });

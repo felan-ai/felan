@@ -3,10 +3,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createExtensionServiceAccess, createFelanServiceRegistry, type AgentRuntime, type ModelRuntime } from '@felan-ai/agent-core';
 import { resolveDaemonTarget } from '@felan-ai/daemon/client';
-import type { ProviderSessionContext } from '@felan-ai/daemon/provider';
+import { reportWorkspaceBrowserPort, type ProviderSessionContext } from '@felan-ai/daemon/provider';
 import { BROWSER_LIVE_VIEW_SERVICE, type BrowserLiveViewService } from '@felan-ai/ext-browser/service';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import provider from '../../src/providers/browser-live-view.js';
+
+vi.mock('@felan-ai/daemon/provider', { spy: true });
 
 const sessionId = 'cfe11628-a6e2-7f57-bca6-01d2e0a333af';
 const otherSessionId = '117adb7d-2f46-7702-aac3-ea13ed24ab14';
@@ -50,12 +52,29 @@ async function activate(agentDir: string, id = sessionId) {
   return view;
 }
 
-it('does not publish the port of a browser in a remote runtime', async () => {
+it('does not publish the port of a browser in a remote runtime without loopback support', async () => {
   const agentDir = await directory();
   const instance = await provider.create(context(agentDir, sessionId, 'daytona'));
   expect(instance.implementations).toEqual([]);
   expect(await readdir(agentDir)).toEqual([]);
   await instance.dispose();
+});
+
+it('reports and withdraws in process without writing a file on a remote runtime', async () => {
+  const agentDir = await directory();
+  const scoped = context(agentDir, sessionId, 'daytona');
+  const runtime = { ...scoped.runtime, connectLoopbackWebSocket: vi.fn() };
+  const instance = await provider.create({ ...scoped, runtime });
+  const service = instance.implementations[0]!.value as BrowserLiveViewService;
+  const report = vi.mocked(reportWorkspaceBrowserPort);
+  report.mockClear();
+  await instance.activate!();
+  await service.report({ sessionId, port: 9222 });
+  await service.withdraw({ sessionId });
+  await service.report({ sessionId, port: 9223 });
+  await instance.dispose();
+  expect(report.mock.calls).toEqual([[runtime, sessionId, 9222], [runtime, sessionId], [runtime, sessionId, 9223], [runtime, sessionId]]);
+  expect(await readdir(agentDir)).toEqual([]);
 });
 
 it.skipIf(process.platform !== 'win32')('does not publish without private permissions on Windows', async () => {
@@ -67,6 +86,22 @@ it.skipIf(process.platform !== 'win32')('does not publish without private permis
 });
 
 describe.skipIf(process.platform === 'win32')('local browser live view', () => {
+  it('keeps the released desktop record while reporting the port in process', async () => {
+    const agentDir = await directory();
+    const scoped = context(agentDir);
+    const runtime = { ...scoped.runtime, connectLoopbackWebSocket: vi.fn() };
+    const instance = await provider.create({ ...scoped, runtime });
+    const service = instance.implementations[0]!.value as BrowserLiveViewService;
+    const record = join(agentDir, 'browser-live-view', `${sessionId}.json`);
+    await instance.activate!();
+    await service.report({ sessionId, port: 9222 });
+    expect(reportWorkspaceBrowserPort).toHaveBeenLastCalledWith(runtime, sessionId, 9222);
+    expect(JSON.parse(await readFile(record, 'utf8'))).toEqual({ version: 1, sessionId, port: 9222 });
+    await instance.dispose();
+    expect(reportWorkspaceBrowserPort).toHaveBeenLastCalledWith(runtime, sessionId);
+    await expect(readFile(record)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it('creates its private directory before the session activates or reports', async () => {
     const { instance, service, path } = await create(await directory());
     expect((await lstat(path)).mode & 0o777).toBe(0o700);

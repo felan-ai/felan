@@ -8,6 +8,9 @@ import type { RuntimeFiles } from './runtime-files.js';
 export type ExecOptions = PiExecOptions;
 
 export interface AgentRuntimeExecOptions extends PiExecOptions {
+  readonly env?: Readonly<Record<string, string>>;
+  /** Bytes the host adapter sends before closing the command's standard input. */
+  readonly stdin?: Uint8Array;
   /** Maximum combined stdout/stderr bytes retained by the host adapter, without terminating the command. */
   readonly maxOutputBytes?: number;
 }
@@ -23,7 +26,6 @@ export type AgentRuntimeShellFlavor = 'default' | 'posix';
 export type AgentRuntimeTerminationSignal = 'SIGTERM' | 'SIGKILL';
 
 export interface AgentRuntimeShellOptions extends AgentRuntimeExecOptions {
-  readonly env?: Readonly<Record<string, string>>;
   readonly shellFlavor?: AgentRuntimeShellFlavor;
 }
 
@@ -107,6 +109,28 @@ export interface AgentRuntimeTerminals {
     command: string,
     options?: AgentRuntimeTerminalOptions,
   ): Promise<AgentRuntimeProcess>;
+  startInteractive?(options: AgentRuntimeInteractiveTerminalOptions): Promise<AgentRuntimeInteractiveTerminal>;
+}
+
+export interface AgentRuntimeInteractiveTerminalOptions {
+  readonly cols: number;
+  readonly rows: number;
+  readonly cwd?: string;
+  readonly env?: Readonly<Record<string, string>>;
+}
+
+export interface AgentRuntimeInteractiveTerminal extends AgentRuntimeProcess {
+  resize(cols: number, rows: number): Promise<void>;
+}
+
+export interface AgentRuntimeLoopbackWebSocketHandlers {
+  onMessage(message: string): void;
+  onClose(): void;
+}
+
+export interface AgentRuntimeLoopbackWebSocket {
+  send(message: string): Promise<void>;
+  close(): void;
 }
 
 export interface AgentRuntimeStorage {
@@ -184,6 +208,12 @@ export interface AgentRuntime {
   readonly privateRuntime?: AgentRuntimePrivateRuntime;
   readonly terminals?: AgentRuntimeTerminals;
   readonly files?: RuntimeFiles;
+  /** The handlers can receive messages as soon as the connection opens. */
+  connectLoopbackWebSocket?(
+    url: string,
+    handlers: AgentRuntimeLoopbackWebSocketHandlers,
+  ): Promise<AgentRuntimeLoopbackWebSocket>;
+  watch?(directory: string, onChange: () => void): Promise<() => void | Promise<void>>;
   readonly tasks?: {
     /** Reports the full current task graph, not incremental updates. */
     changed?(tasks: readonly AgentRuntimeTask[]): void;

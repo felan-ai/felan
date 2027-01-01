@@ -18,6 +18,7 @@ export interface BrowserLiveViewSession {
 
 /**
  * Hosts receive reports only for the Felan-owned browser, never for an attachment from `browser_authorize`.
+ * A report is local to the reporting session's runtime. The same port in another runtime is unrelated.
  * `withdraw` can follow a report that failed, and the daemon may still exit on its idle timeout without a withdrawal.
  * Each call has five seconds before Felan logs it as failed and moves on. When a timed-out call settles later and
  * the session's state has changed meanwhile, Felan repeats the current report or withdrawal, so the last call wins.

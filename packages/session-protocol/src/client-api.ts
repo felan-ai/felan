@@ -4,12 +4,13 @@ import { LIMITS, PROTOCOL_VERSION, ProtocolValidationError, ROW_SCHEMA_VERSION }
 import { CounterSchema, DiagnosticTextSchema, enumOf, parseSchema, text } from './schema.js';
 import { HostTokenRequestSchema } from './host-token-request.js';
 import {
-  HostCapabilitiesSchema, HostTokenResponseSchema, PublishedSessionSchema, RemoteCommandOutcomeSchema, RemoteCommandSchema, RemoteOperationSchema,
-  parsePublishedSession, parseRemoteCommand,
+  ClientRemoteCommandSchema, HostCapabilitiesSchema, HostTokenResponseSchema, PublishedGitSchema, PublishedSessionSchema, RemoteCommandOutcomeSchema, RemoteOperationSchema, RemoteWorktreeResultSchemas,
+  parsePublishedSession, parseRemoteCommand, parseRemoteCommandOutcome,
 } from './publication.js';
 import { MachineCredentialSchema } from './remote.js';
 import { UUID_V7_PATTERN } from './request-id.js';
 import { ClientStoredRowSchema, StoredSequenceSchema, validateStoredRows } from './stored-rows.js';
+import { WorkspaceStreamConnectionSchema } from './workspace-stream.js';
 
 export const CLIENT_API_PATHS = Object.freeze({
   signInStart: '/api/v1/clients/sign-ins',
@@ -106,7 +107,7 @@ export const ClientSessionSummarySchema = Type.Object({
   host: Type.Object({ id: UuidSchema, name: text(128, 1), kind: enumOf(['workstation', 'cloud'] as const), teamId: UuidSchema }),
   title: text(1024), directory: text(256), state: enumOf(['open', 'closed'] as const),
   runState: enumOf(['idle', 'running', 'waiting', 'cancelling', 'interrupted'] as const),
-  lastActivity: Type.Optional(CounterSchema), updatedAt: CounterSchema,
+  lastActivity: Type.Optional(CounterSchema), updatedAt: CounterSchema, git: Type.Optional(PublishedGitSchema),
 });
 export const ClientSessionsPageSchema = Type.Object({
   sessions: Type.Array(ClientSessionSummarySchema, { maxItems: LIMITS.pageEntries }), cursor: Type.Optional(ClientCursorSchema),
@@ -157,10 +158,11 @@ export const ClientSessionArchiveSchema = Type.Object(rowPage(CLIENT_ROW_LIMITS.
 
 const ClientCommandIdSchema = Type.String({ ...UuidSchema, pattern: UUID_V7_PATTERN });
 export const ClientCommandRequestSchema = Type.Object({
-  id: ClientCommandIdSchema, host: Type.Optional(UuidSchema), command: RemoteCommandSchema,
+  id: ClientCommandIdSchema, host: Type.Optional(UuidSchema), command: ClientRemoteCommandSchema,
 });
 export const ClientCommandAcceptedSchema = Type.Object({
   id: ClientCommandIdSchema, state: Type.Literal('pending'), expiresAt: CounterSchema,
+  stream: Type.Optional(WorkspaceStreamConnectionSchema),
 });
 export const ClientCommandErrorSchema = Type.Object({
   code: enumOf(['unauthorized', 'forbidden', 'not_found', 'invalid_request', 'conflict', 'not_shared', 'host_offline',
@@ -388,11 +390,11 @@ export function parseClientSessionArchive(value: unknown, session: string, posit
 
 export function parseClientCommandRequest(value: unknown): ClientCommandRequest {
   const request = parseSchema(ClientCommandRequestSchema, value);
-  const command = parseRemoteCommand(request.command);
-  if ((command.op === 'sessions.create') !== (request.host !== undefined)) {
-    throw new ProtocolValidationError('invalid_request', 'Host is required only for sessions.create');
+  parseRemoteCommand(request.command);
+  if (('session' in request.command) === (request.host !== undefined)) {
+    throw new ProtocolValidationError('invalid_request', 'Host is required only for commands without a session');
   }
-  return { ...request, command };
+  return request;
 }
 
 export function parseClientCommandAccepted(value: unknown): ClientCommandAccepted {
@@ -415,7 +417,9 @@ export function parseClientCommandOutcomes(value: unknown): ClientCommandOutcome
     // The generic response union can normalize a nonempty result using an empty result schema.
     const outcome = (value as ClientCommandOutcomes).commands[index]!.outcome;
     if (outcome?.outcome === 'accepted' && command.outcome?.outcome === 'accepted') {
-      command.outcome.result = parseOperationResult(command.op, outcome.result);
+      command.outcome.result = command.op === 'host.worktrees.list' || command.op === 'host.worktrees.create'
+        ? parseSchema(RemoteWorktreeResultSchemas[command.op], outcome.result) : parseOperationResult(command.op, outcome.result);
+      if (command.op === 'workspace.open') parseRemoteCommandOutcome(command.outcome);
     }
   }
   return reply;

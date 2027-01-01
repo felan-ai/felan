@@ -81,6 +81,15 @@ it('accepts the same hold again and refuses a hold for the other action', async 
   expect(await client.control('host.restart', 'hold')).toMatchObject({ outcome: 'rejected', error: { code: 'busy' }, held: first.held });
 });
 
+it('lets the daemon hold and drain when an open workspace is its only activity', async () => {
+  const f = await fixture(); const client = await f.client();
+  expect(await client.request('workspace.open', { access: 'control' }, { session: f.root.sessionId })).toMatchObject({ outcome: 'accepted' });
+  expect(await f.server.activity()).toMatchObject({ runs: 0, work: 0 });
+  expect(await client.control('host.stop', 'hold')).toMatchObject({ outcome: 'accepted', state: 'draining', held: { action: 'stop' } });
+  expect(await client.control('host.stop', 'drain')).toMatchObject({ outcome: 'accepted', state: 'draining' });
+  await vi.waitFor(() => expect(f.complete).toHaveBeenCalledExactlyOnceWith('stop'), { timeout: 5_000 });
+});
+
 it('rejects a hold as busy while a run is active and leaves admission open when the daemon does not hold runs', async () => {
   const f = await fixture({ holdRuns: false }); const client = await f.client();
   expect(await client.control('host.status')).not.toHaveProperty('holdsRuns');
@@ -151,6 +160,8 @@ it('reopens admission and claims again when no stop arrives before the hold expi
 
 it('cancels the hold deadline once a stop replaces the hold', async () => {
   const f = await fixture();
+  // The fake settlement clock cannot model in-flight Git I/O.
+  await f.registry.sessionGit.bind(f.root.sessionId, f.root.resources.cwd, f.root.agentRuntime);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   await f.server.requestManagement({ v: 1, id: requestIdNow(), op: 'host.restart', params: { expected: f.owner.identity, mode: 'hold' } });
   await f.server.requestManagement({ v: 1, id: requestIdNow(), op: 'host.restart', params: { expected: f.owner.identity, mode: 'drain' } });

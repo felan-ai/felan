@@ -20,7 +20,7 @@ import {
   utimes,
   writeFile,
 } from 'node:fs/promises';
-import { constants as osConstants, homedir } from 'node:os';
+import { constants as osConstants, homedir, userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -31,6 +31,8 @@ import type {
   AgentRuntimeFileReadOptions,
   AgentRuntimeFileWriteOptions,
   AgentRuntimeListFilesOptions,
+  AgentRuntimeInteractiveTerminal,
+  AgentRuntimeInteractiveTerminalOptions,
   AgentRuntimeProcess,
   AgentRuntimeProcesses,
   AgentRuntimeProcessReadOptions,
@@ -79,7 +81,11 @@ export class HostAgentRuntime implements AgentRuntime {
   readonly logger: Logger;
   readonly processes: AgentRuntimeProcesses;
   readonly privateRuntime: AgentRuntimePrivateRuntime;
-  readonly terminals: AgentRuntimeTerminals;
+  readonly terminals: AgentRuntimeTerminals & Required<Pick<AgentRuntimeTerminals, 'startInteractive'>>;
+  readonly connectLoopbackWebSocket: NonNullable<AgentRuntime['connectLoopbackWebSocket']> = async (url, handlers) => {
+    const { connectLoopbackWebSocket } = await import('./host-workspace-io.js');
+    return connectLoopbackWebSocket(url, handlers);
+  };
   readonly userHome?: string;
   readonly files: RuntimeFiles;
 
@@ -106,6 +112,7 @@ export class HostAgentRuntime implements AgentRuntime {
     this.privateRuntime = { ensureDirectory: async (namespace) => this.#ensurePrivateRuntimeDirectory(namespace) };
     this.terminals = {
       startShell: async (command, terminalOptions) => this.#startShellTerminal(command, terminalOptions),
+      startInteractive: async (terminalOptions) => this.#startInteractiveTerminal(terminalOptions),
     };
     const path = (value: string, allowRoot = true) => this.#resolveFilePath(value, allowRoot);
     this.files = {
@@ -177,7 +184,7 @@ export class HostAgentRuntime implements AgentRuntime {
   ): Promise<ExecResult> {
     const literalArgs = [...args];
     const cwd = await this.#resolvePath(options?.cwd ?? this.#cwd);
-    return this.#spawn(command, literalArgs, cwd, options, false);
+    return this.#spawn(command, literalArgs, cwd, options, false, options?.env);
   }
 
   async shell(command: string, options?: HostShellOptions): Promise<ExecResult> {
@@ -283,6 +290,11 @@ export class HostAgentRuntime implements AgentRuntime {
     await rm(resolvedPath, { recursive: options?.recursive ?? false });
   }
 
+  async watch(directory: string, onChange: () => void): ReturnType<NonNullable<AgentRuntime['watch']>> {
+    const { watchDirectory } = await import('./host-workspace-io.js');
+    return watchDirectory(await this.#resolvePath(directory), onChange);
+  }
+
   async readAgentFile(path: string): Promise<Uint8Array> {
     if (!this.#agentDir) {
       throw Object.assign(new Error('Runtime agent directory is unavailable'), { code: 'ENOENT' });
@@ -362,17 +374,37 @@ export class HostAgentRuntime implements AgentRuntime {
       ? await this.#resolvePosixShell(cwd)
       : windowsSystemCommand(options?.shell ?? defaultShell());
     const args = shellArguments(shell, command, options?.login ?? true);
-    const env = terminalEnvironment(options?.env);
-    const pty = await loadPty();
     const terminalArgs = process.platform === 'win32' && isCmdShell(shell)
       ? `/d /s /c "${command}"`
       : args;
-    const terminal = pty.spawn(shell, terminalArgs, {
+    return this.#spawnTerminal(shell, terminalArgs, cwd, terminalEnvironment(options?.env), 80, 24);
+  }
+
+  async #startInteractiveTerminal(options: AgentRuntimeInteractiveTerminalOptions): Promise<AgentRuntimeInteractiveTerminal> {
+    const { cols, rows } = options;
+    validateTerminalSize(cols, rows);
+    const cwd = await this.#resolvePath(options.cwd ?? this.#cwd);
+    const shell = process.platform === 'win32' ? defaultShell() : process.env.SHELL || userInfo().shell || '/bin/sh';
+    // The viewer is always an xterm emulator. A daemon started without a terminal, or under TERM=dumb, must not pass that on.
+    const env = { ...terminalEnvironment(), TERM: 'xterm-256color', ...options.env };
+    return this.#spawnTerminal(shell, interactiveShellArguments(shell), cwd, env, cols, rows);
+  }
+
+  async #spawnTerminal(
+    shell: string,
+    args: string[] | string,
+    cwd: string,
+    env: Record<string, string>,
+    cols: number,
+    rows: number,
+  ): Promise<HostRuntimeTerminal> {
+    const pty = await loadPty();
+    const terminal = pty.spawn(shell, args, {
       cwd,
       env,
       name: env.TERM ?? 'xterm-256color',
-      cols: 80,
-      rows: 24,
+      cols,
+      rows,
       encoding: null,
     });
     const handle = new HostRuntimeTerminal(terminal);
@@ -419,16 +451,20 @@ export class HostAgentRuntime implements AgentRuntime {
       ? maxOutputBytes
       : Math.min(maxOutputBytes ?? maxBuffer, maxBuffer);
     const taskkill = captureTaskkill();
+    const input = options?.stdin;
 
     return new Promise((resolveResult) => {
-      const child = spawn(shell ? command : windowsSystemCommand(command), args, {
+      const executable = shell ? command : windowsSystemCommand(command);
+      const spawnOptions = {
         cwd,
         detached: process.platform !== 'win32',
         env: env ? { ...process.env, ...env } : process.env,
         shell: shell && process.platform === 'win32' ? defaultShell() : shell,
-        stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
-      });
+      };
+      const child = input === undefined
+        ? spawn(executable, args, { ...spawnOptions, stdio: ['ignore', 'pipe', 'pipe'] })
+        : spawn(executable, args, { ...spawnOptions, stdio: ['pipe', 'pipe', 'pipe'] });
       const stdout: Uint8Array[] = [];
       const stderr: Uint8Array[] = [];
       let capturedOutputBytes = 0;
@@ -436,7 +472,7 @@ export class HostAgentRuntime implements AgentRuntime {
       let outputTruncated = false;
       let maxBufferExceeded = false;
       let killed = false;
-      let spawnError: Error | undefined;
+      let processError: Error | undefined;
       let timeout: ReturnType<typeof setTimeout> | undefined;
       let forceKillTimeout: ReturnType<typeof setTimeout> | undefined;
 
@@ -453,7 +489,7 @@ export class HostAgentRuntime implements AgentRuntime {
         if (killed) killChild(child, 'SIGKILL', taskkill);
         if (forceKillTimeout) clearTimeout(forceKillTimeout);
         options?.signal?.removeEventListener('abort', kill);
-        const exitCode = code ?? (spawnError ? 1 : 0);
+        const exitCode = code || (processError ? 1 : 0);
         const decodeOutput = (chunks: Uint8Array[]): string => {
           const output = Buffer.concat(chunks);
           return outputTruncated
@@ -462,7 +498,7 @@ export class HostAgentRuntime implements AgentRuntime {
         };
         resolveResult({
           stdout: decodeOutput(stdout),
-          stderr: spawnError?.message ?? decodeOutput(stderr),
+          stderr: decodeOutput(stderr) || processError?.message || '',
           code: maxBufferExceeded ? (exitCode || 1) : (killed ? 143 : exitCode),
           killed,
           ...(outputTruncated ? { truncated: true } : {}),
@@ -486,9 +522,11 @@ export class HostAgentRuntime implements AgentRuntime {
       child.stdout.on('data', (chunk: Uint8Array) => captureOutput(chunk, stdout));
       child.stderr.on('data', (chunk: Uint8Array) => captureOutput(chunk, stderr));
       child.once('error', (error) => {
-        spawnError = error;
+        processError = error;
       });
       child.once('close', finish);
+      child.stdin?.on('error', (error) => { processError ??= error; });
+      child.stdin?.end(input);
 
       if (options?.signal) {
         options.signal.addEventListener('abort', kill, { once: true });
@@ -721,7 +759,7 @@ class HostRuntimeStdioProcess extends HostBufferedProcess implements AgentRuntim
   }
 }
 
-class HostRuntimeTerminal extends HostBufferedProcess {
+class HostRuntimeTerminal extends HostBufferedProcess implements AgentRuntimeInteractiveTerminal {
   readonly #terminal: IPty;
   readonly #dataSubscription: IDisposable;
   readonly #exitSubscription: IDisposable;
@@ -767,6 +805,12 @@ class HostRuntimeTerminal extends HostBufferedProcess {
 
   get pid(): number {
     return this.#terminal.pid;
+  }
+
+  async resize(cols: number, rows: number): Promise<void> {
+    validateTerminalSize(cols, rows);
+    if (!this.running) throw new Error('Process has exited');
+    this.#terminal.resize(cols, rows);
   }
 
   async write(content: Uint8Array): Promise<void> {
@@ -1146,6 +1190,19 @@ function shellArguments(shell: string, command: string, login: boolean): string[
 
 function isCmdShell(shell: string): boolean {
   return /(?:^|[\\/])cmd(?:\.exe)?$/iu.test(shell);
+}
+
+function interactiveShellArguments(shell: string): string[] {
+  if (process.platform === 'win32') return [];
+  const name = basename(shell);
+  if (name === 'csh' || name === 'tcsh') return ['-l'];
+  if (name === 'zsh') return ['-l', '-i', '-o', 'interactivecomments'];
+  return ['-l', '-i'];
+}
+
+function validateTerminalSize(cols: number, rows: number): void {
+  const valid = (value: number) => Number.isInteger(value) && value >= 1 && value <= 32_767;
+  if (!valid(cols) || !valid(rows)) throw new Error('Invalid terminal size');
 }
 
 function stripWindowsPtyStartup(value: string): string | undefined {

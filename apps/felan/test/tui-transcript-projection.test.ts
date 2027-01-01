@@ -91,8 +91,9 @@ const nativeAssistant = (timestamp: number, content: Extract<AgentViewTranscript
 });
 
 it.each(['grouped', 'full'] as const)('appends and replaces streaming tails in %s mode exactly like fresh projections', toolMode => {
+  const theme = defaultClientTheme();
   vi.useFakeTimers();
-  const create = () => new AgentTranscript({ requestRender: vi.fn() } as unknown as TUI, createClientKeybindings(), undefined, defaultClientTheme);
+  const create = () => new AgentTranscript({ requestRender: vi.fn() } as unknown as TUI, createClientKeybindings(), undefined, () => theme);
   const incremental = create();
   const detach = vi.spyOn(incremental, 'detach');
   const update = vi.spyOn(TranscriptAssistant.prototype, 'updateContent');

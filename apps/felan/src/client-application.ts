@@ -1,7 +1,6 @@
-import { createHash } from 'node:crypto';
-import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { DaemonTarget } from '@felan-ai/daemon/client';
+import { clientDaemonTarget, getClientAgentDir } from './client-daemon-target.js';
 import { SessionClient, type SessionClientOptions } from './client/client.js';
 import { resolveClientHostComposition, resolveInstalledClientBuild, resolveInstalledDaemonEntrypoint, type InstalledClientBuild } from './daemon-entrypoint.js';
 import { daemonMatchesInstalledBuild } from './client/build-mismatch.js';
@@ -35,15 +34,7 @@ export interface RunDaemonFelanOptions extends Omit<TuiSessionOptions, 'cwd' | '
   signal?: AbortSignal;
 }
 
-export function getClientAgentDir(): string { return resolve(process.env.FELAN_AGENT_DIR ?? join(homedir(), '.felan')); }
-
-export function clientDaemonTarget(options: RunDaemonFelanOptions): DaemonTarget {
-  if (options.daemonRuntime) {
-    const directory = resolve(options.daemonRuntime);
-    return { kind: 'isolated', directory, namespaceId: `cli-${createHash('sha256').update(directory).digest('hex').slice(0, 32)}`, storeRoots: [directory] };
-  }
-  return { kind: 'production', agentDir: resolve(options.agentDir ?? getClientAgentDir()), storeRoots: [] };
-}
+export { clientDaemonTarget, getClientAgentDir } from './client-daemon-target.js';
 
 export function clientConfigurationRoot(options: RunDaemonFelanOptions): string {
   return options.daemonRuntime ? join(resolve(options.daemonRuntime), 'client') : resolve(options.agentDir ?? getClientAgentDir());

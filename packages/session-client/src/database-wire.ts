@@ -1,12 +1,15 @@
 import {
   CLIENT_API_PATHS, CLIENT_DATABASE_FUNCTIONS, clientSessionArchivePath, parseClientCommandAccepted, parseClientCommandError,
   parseClientCommandOutcomes, parseClientCommandRequest, parseClientOpenSession, parseClientRowsAfter, parseClientRowsBefore,
-  parseClientSessionArchive, PROTOCOL_VERSION, type ClientCommandOutcomes, type ClientCommandRequest, type ClientDatabaseFunctionArgs,
+  parseClientSessionArchive, parseSchema, parseWorkspaceStreamToken, PROTOCOL_VERSION, WORKSPACE_STREAM_PATHS, WorkspaceStreamTokenRequestSchema,
+  type ClientCommandOutcomes, type ClientCommandRequest, type ClientDatabaseFunctionArgs,
 } from '@felan-ai/session-protocol';
 import { retryDelay, systemClock, type SessionClock, type SessionRetryOptions } from './clock.js';
 import { DatabaseChannels, type DatabaseWireChannel, type DatabaseWireRealtime } from './database-channel.js';
 import { commandFailure } from './stored-commands.js';
 import { StoredWireError, type StoredWire, type StoredWireErrorCode, type StoredWireHandlers } from './stored-wire.js';
+import type { WorkspaceTransport } from './workspace-client.js';
+import { workspaceChannelConfig, WorkspaceRealtimeTransport, type DatabaseWorkspaceOptions, type WorkspaceStreamOptions } from './workspace-realtime.js';
 
 export type { DatabaseWireChannel } from './database-channel.js';
 
@@ -32,6 +35,7 @@ export interface DatabaseWireOptions<Channel extends DatabaseWireChannel = Datab
   database: DatabaseWireClient<Channel>;
   api: { origin: string; fetch: typeof fetch };
   tokens: DatabaseWireTokenSource;
+  workspaceStream?: WorkspaceStreamOptions;
   clock?: SessionClock;
   retry?: SessionRetryOptions;
   requestTimeoutMs?: number;
@@ -206,22 +210,47 @@ export class DatabaseWire<Channel extends DatabaseWireChannel = DatabaseWireChan
     return this.#http(CLIENT_API_PATHS.commands, { method: 'POST', body }, parseClientCommandAccepted, options?.signal);
   }
 
+  renewWorkspaceStreamToken(channel: string, signal?: AbortSignal) {
+    const body = parseRequest(() => JSON.stringify(parseSchema(WorkspaceStreamTokenRequestSchema, { channel })));
+    return this.#http(WORKSPACE_STREAM_PATHS.viewerToken, { method: 'POST', body }, parseWorkspaceStreamToken, signal);
+  }
+
   subscribe(session: string, handlers: StoredWireHandlers) {
-    if (++this.#subscriptions === 1) this.#scheduleRefresh();
+    const release = this.#retainSubscription();
     const subscription = this.#channels.subscribe(session, handlers);
-    let closed = false;
     return {
       setWatching: subscription.setWatching,
       close: () => {
-        if (closed) return;
-        closed = true;
         subscription.close();
-        if (--this.#subscriptions === 0) {
-          this.#cancelRefresh?.();
-          this.#cancelRefresh = undefined;
-          this.#refreshAttempt = 0;
-        }
+        release();
       },
+    };
+  }
+
+  workspaceTransport(options: DatabaseWorkspaceOptions): WorkspaceTransport {
+    return new WorkspaceRealtimeTransport(this, async (topic, signal) => {
+      await this.#authorize(false, signal);
+      signal.throwIfAborted();
+      const channel = this.options.database.channel(topic, workspaceChannelConfig());
+      const release = this.#retainSubscription();
+      return { channel, close: () => {
+        release();
+        void Promise.resolve().then(() => this.options.database.removeChannel(channel)).catch(() => {});
+      } };
+    }, options, this.#clock, this.#retry, this.options.workspaceStream);
+  }
+
+  #retainSubscription(): () => void {
+    if (++this.#subscriptions === 1) this.#scheduleRefresh();
+    let active = true;
+    return () => {
+      if (!active) return;
+      active = false;
+      if (--this.#subscriptions === 0) {
+        this.#cancelRefresh?.();
+        this.#cancelRefresh = undefined;
+        this.#refreshAttempt = 0;
+      }
     };
   }
 
@@ -281,6 +310,10 @@ export class DatabaseWire<Channel extends DatabaseWireChannel = DatabaseWireChan
         cancelBody(response);
         signal.throwIfAborted();
         throw new StoredWireError(response.status === 401 ? 'unauthorized' : 'unavailable');
+      }
+      if (path === WORKSPACE_STREAM_PATHS.viewerToken && (response.status === 403 || response.status === 404)) {
+        cancelBody(response);
+        throw new StoredWireError(response.status === 403 ? 'forbidden' : 'not_found');
       }
       const data = await readJson(response, this.#maxReplyBytes, signal);
       if (!response.ok) throw apiError(data, response.status);

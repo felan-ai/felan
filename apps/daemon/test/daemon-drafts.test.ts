@@ -2,6 +2,7 @@ import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DaemonControlStore } from '../src/daemon/control-store.js';
+import { createRegistryWorkspace } from '../src/workspace/registry.js';
 import { fixture, fixtures, now, offlineModel } from './fixtures/registry.js';
 
 const transcripts = vi.hoisted(() => ({ reading: undefined as (() => void) | undefined, gate: undefined as Promise<void> | undefined }));
@@ -95,4 +96,29 @@ it('keeps a draft that a client attaches while its transcript is being checked',
   expect(store.session(id)).toMatchObject({ draft: true, state: 'open' });
   expect(store.session(id).deletedAt).toBeUndefined();
   expect(await readFile(path, 'utf8')).toContain(id);
+});
+
+it('keeps a nonresident draft when a workspace opens during the discard check', async () => {
+  let clock = now; const f = await fixture({ now: () => clock });
+  const draft = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, clientRoot: true, sessionDir: join(f.directory, 'client-sessions'), model: offlineModel });
+  const id = draft.sessionId;
+  await f.registry.shutdown(); f.store.close();
+  const store = new DaemonControlStore(f.owner, { now: () => clock });
+  const reopened = f.createRegistry(store, 60_000); f.replaceRegistry(reopened, store);
+  const ws = createRegistryWorkspace(reopened, undefined, new AbortController().signal);
+  clock += 60_000;
+  const checking = Promise.withResolvers<void>(); const checked = Promise.withResolvers<void>();
+  transcripts.reading = checking.resolve; transcripts.gate = checked.promise;
+  try {
+    const eviction = reopened.evictIdle();
+    await checking.promise;
+    const viewer = ws.workspace.subscribe(id, () => {});
+    checked.resolve();
+    expect(await eviction).toEqual([]);
+    expect(reopened.binding(id)).toBeUndefined();
+    expect(store.session(id)).toMatchObject({ draft: true, state: 'open' });
+    viewer.close();
+    expect(await reopened.evictIdle()).toEqual([id]);
+    expect(store.session(id).deletedAt).toBeDefined();
+  } finally { checked.resolve(); ws.close(); }
 });

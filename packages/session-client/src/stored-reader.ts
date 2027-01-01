@@ -178,7 +178,7 @@ export class StoredSessionReader {
 
   /** Sending a command again with the same `id` never runs it twice. */
   async send(command: RemoteCommand, { id = this.createId() }: { id?: string } = {}): Promise<Response> {
-    if (command.op === 'sessions.create' || !this.state.operations.includes(command.op)) {
+    if (!('session' in command) || !this.state.operations.includes(command.op)) {
       return commandFailure(id, 'unsupported_operation', 'This operation is not available for the stored session.');
     }
     if (command.session.toLowerCase() !== this.state.session.toLowerCase()) {
@@ -191,7 +191,7 @@ export class StoredSessionReader {
   }
 
   async follow(id: string, command: RemoteCommand): Promise<Response> {
-    if (command.op === 'sessions.create' || command.session.toLowerCase() !== this.state.session.toLowerCase()) {
+    if (!('session' in command) || command.session.toLowerCase() !== this.state.session.toLowerCase()) {
       return commandFailure(id, 'target_mismatch', 'The command belongs to another session.');
     }
     let validated: RemoteCommand;
@@ -236,7 +236,11 @@ export class StoredSessionReader {
       : host && host.status !== 'online' ? host.status
       : stored?.shared === false || error === 'not_shared' ? 'not_shared'
       : error === 'host_offline' ? 'offline' : undefined;
-    const operations = readOnly ? [] : host?.capabilities.operations.filter(op => op !== 'sessions.create') ?? [];
+    const capabilities = host?.capabilities;
+    const operations: RemoteOperation[] = readOnly || !capabilities ? [] : [
+      ...capabilities.operations.filter(op => op !== 'sessions.create'),
+      ...(capabilities.workspaceOperations?.filter(op => op === 'session.move' || op === 'session.move.cancel') ?? []),
+    ];
     this.current = Object.freeze({ ...next, operations: Object.freeze(operations), ...(error ? { error } : {}), ...(readOnly ? { readOnly } : {}) });
     for (const listener of [...this.listeners]) {
       try { listener(this.current); } catch { /* Listener failures must not stop the reader. */ }

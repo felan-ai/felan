@@ -284,6 +284,7 @@ async function showStatus(dialogs: TuiDialogHost, status: RemoteStatus, account:
     { value: 'sign-in', label: signIn ? `Signed in as ${userLabel(signIn.user)}` : 'Not signed in' },
     { value: 'host', label: `Host: ${status.host?.id.slice(0, 8) ?? 'not registered'} · ${status.configured ? 'paired' : 'not paired'}` },
     { value: 'share', label: `Share: ${status.share}` },
+    ...(status.workspaceAccess === undefined ? [] : [{ value: 'workspace', label: `Workspace access: ${status.workspaceAccess}` }]),
     { value: 'summary', label: `${status.pending} pending events · ${status.sessions} shared sessions` },
     ...status.projects.map(project => ({ value: project.id, label: `Project: ${project.name} · ${project.path}` })),
     ...(!status.projects.length ? [{ value: 'projects', label: 'No remote projects open' }] : []),

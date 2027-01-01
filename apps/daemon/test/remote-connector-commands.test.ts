@@ -1,11 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { join } from 'node:path';
 import { writeFile } from 'node:fs/promises';
-import type { RemoteCommandOutcome, Response } from '@felan-ai/session-protocol';
+import { REMOTE_WORKSPACE_OPERATIONS, encodeWorkspaceFrame, type HostRegistration, type RemoteCommandOutcome, type Response } from '@felan-ai/session-protocol';
 import { RemoteConnector, type ConnectorPlatform, type ConnectorTokenSource, type RemoteConnectorOptions } from '../src/remote/connector.js';
 import { RemoteCommandJournal } from '../src/remote/command-journal.js';
 import { deferredResponse } from '../src/daemon/admission.js';
 import { PlatformError, parsePlatformError, type ClaimedCommand } from '../src/remote/platform.js';
+import { RemoteRealtime, type BroadcastChannel } from '../src/remote/realtime.js';
 import { HostTokenExchangeError, type HostTokenInfo } from '../src/remote/token.js';
 import type { RemoteClock, TimerHandle } from '../src/remote/backoff.js';
 import { serverFixture, startedSession, requestId, now } from './fixtures/server.js';
@@ -53,15 +54,21 @@ async function fixture(overrides: Partial<RemoteConnectorOptions> = {}, recovery
   };
   let rows: ClaimedCommand[] = recovery ? [{ id: requestId(), requester: user, command: { op: 'cancel', session: f.root.sessionId, params: {} }, expiresAt: now + 60_000, state: 'claimed' }] : []; let notify = () => {};
   const platform = {
-    register: vi.fn(async () => {}), heartbeat: vi.fn(async () => {}),
+    register: vi.fn(async (_registration: HostRegistration) => {}), heartbeat: vi.fn(async () => {}),
     publish: vi.fn<ConnectorPlatform['publish']>(async (_session, events) => events.at(-1)?.seq ?? 0),
     publishTasks: vi.fn(async () => {}),
     claim: vi.fn(async () => rows),
     complete: vi.fn(async (id: string, _outcome: RemoteCommandOutcome) => { rows = rows.filter(row => row.id !== id); }),
     close: vi.fn(async () => {}),
-    realtime: { subscribeCommands: vi.fn((_host: string, listener: () => void) => { notify = listener; return () => { notify = () => {}; }; }), sendText: vi.fn(), completeText: vi.fn(), discardText: vi.fn() },
+    realtime: { subscribeCommands: vi.fn((_host: string, listener: () => void) => { notify = listener; return () => { notify = () => {}; }; }),
+      sendText: vi.fn(), completeText: vi.fn(), discardText: vi.fn(),
+      openWorkspace: vi.fn<NonNullable<ConnectorPlatform['realtime']['openWorkspace']>>(async () => () => {}),
+      closeWorkspaceStreams: vi.fn(async (_session?: string) => {}),
+    },
   } satisfies ConnectorPlatform;
-  const server = { submitRemote: vi.fn<RemoteConnectorOptions['server']['submitRemote']>(async request => ({ v: 1, re: request.id, outcome: 'accepted', result: {} } as Response)), hasRemoteRequest: vi.fn(() => true) };
+  const workspace = { subscribe: vi.fn(() => ({ call: vi.fn(), close: vi.fn() })) };
+  const server = { submitRemote: vi.fn<RemoteConnectorOptions['server']['submitRemote']>(async request => ({ v: 1, re: request.id, outcome: 'accepted', result: {} } as Response)), hasRemoteRequest: vi.fn(() => true),
+    getWorkspace: async () => workspace };
   const secrets = { read: vi.fn(async () => pat), write: vi.fn(async (_ns: string, _key: string, _pat: string) => {}), remove: vi.fn(async () => {}) };
   const tokenSource = vi.fn(() => token);
   const connect = vi.fn(async (source: ConnectorTokenSource) => { await source.token(); return platform; });
@@ -73,7 +80,7 @@ async function fixture(overrides: Partial<RemoteConnectorOptions> = {}, recovery
   connector.start(); await clock.tick();
   const journal = new RemoteCommandJournal(f.store.database);
   const row = (requester = user): ClaimedCommand => ({ id: requestId(), requester, command: { op: 'cancel', session: f.root.sessionId, params: {} }, expiresAt: clock.now() + 60_000, state: 'claimed' });
-  return { ...f, clock, get connector() { return connector; }, platform, token, tokenSource, connect, server, secrets, journal, row,
+  return { ...f, workspace, clock, get connector() { return connector; }, platform, token, tokenSource, connect, server, secrets, journal, row,
     async restart() { await connector.stop(); connector = new RemoteConnector(connectorOptions); connector.start(); await clock.tick(); },
     setRows(value: ClaimedCommand[]) { rows = value; }, notify: () => notify(),
   };
@@ -280,4 +287,96 @@ it('completes a busy rejection that the server did not mark as deferred', async 
   f.server.submitRemote.mockImplementationOnce(async request => ({ v: 1, re: request.id, outcome: 'rejected', error: { code: 'busy', message: 'Session is busy.', retryable: false } }));
   f.notify(); await f.clock.tick();
   expect(f.platform.complete).toHaveBeenCalledWith(row.id, expect.objectContaining({ outcome: 'rejected', error: expect.objectContaining({ code: 'busy' }) }));
+});
+
+it.each(['personal', 'team'] as const)('registers the %s workspace default and persists remote.configure changes', async kind => {
+  const f = await fixture({}, false, { id: host, teamId: user, ...(kind === 'personal' ? { userId: user } : {}) });
+  expect(f.connector.status().workspaceAccess).toBe(kind === 'personal' ? 'off' : 'control');
+  const capabilities = f.platform.register.mock.lastCall?.[0].capabilities;
+  expect(capabilities?.workspace).toEqual({ access: kind === 'personal' ? 'off' : 'control', views: ['files', 'changes', 'terminal', 'browser'] });
+  expect(capabilities?.workspaceOperations).toEqual(kind === 'team' ? REMOTE_WORKSPACE_OPERATIONS : undefined);
+  for (const op of ['workspace.open', ...REMOTE_WORKSPACE_OPERATIONS]) expect(capabilities?.operations).not.toContain(op);
+  await expect(f.connector.configure({ action: 'workspace', access: 'view' })).resolves.toMatchObject({ workspaceAccess: 'view' });
+  await f.clock.tick();
+  expect(f.platform.register.mock.lastCall?.[0].capabilities.workspace?.access).toBe('view');
+  expect(f.platform.register.mock.lastCall?.[0].capabilities.workspaceOperations).toBeUndefined();
+  await f.restart();
+  expect(f.connector.status().workspaceAccess).toBe('view');
+  expect(f.platform.register.mock.lastCall?.[0].capabilities.workspace?.access).toBe('view');
+});
+
+it('retires the claimed workspace topic on unshare and drops queued and late traffic', async () => {
+  const f = await fixture(); const session = f.root.sessionId;
+  const release = Promise.withResolvers<void>();
+  const call = vi.fn(async () => { await release.promise; return { available: true, entries: [] }; });
+  const close = vi.fn();
+  f.workspace.subscribe.mockReturnValue({ call, close });
+  let receive: ((message: { payload?: unknown }) => void) | undefined;
+  const unsubscribe = vi.fn(async () => 'ok');
+  const send = vi.fn(async () => 'ok');
+  const channel: BroadcastChannel = {
+    state: 'joined', socket: { isConnected: () => true },
+    on(type, _filter, listener) { if (type === 'broadcast') receive = listener; return this; },
+    presenceState: () => ({ viewer: [{ presence_ref: 'viewer', role: 'viewer' }] }),
+    subscribe(listener) { listener('SUBSCRIBED'); return this; },
+    track: async () => 'ok', send, unsubscribe,
+  };
+  const join = vi.fn(() => channel);
+  const realtime = new RemoteRealtime({ channel: join, realtime: { setAuth: async () => {} } }, { clock: f.clock, authorize: async () => {} });
+  cleanups.push(() => realtime.close());
+  f.platform.realtime.openWorkspace.mockImplementation(open => realtime.openWorkspace(open));
+  f.platform.realtime.closeWorkspaceStreams.mockImplementation(target => realtime.closeWorkspaceStreams(target));
+  await f.connector.configure({ action: 'workspace', access: 'control' });
+  f.connector.setShared(session, true);
+  const row: ClaimedCommand = { ...f.row(), command: { op: 'workspace.open', session, params: { access: 'view' } } };
+  const completed = Promise.withResolvers<RemoteCommandOutcome>();
+  const complete = f.platform.complete.getMockImplementation()!;
+  f.platform.complete.mockImplementation(async (id, outcome) => {
+    await complete(id, outcome);
+    if (id === row.id) completed.resolve(outcome);
+  });
+  f.setRows([row]); f.notify(); await f.clock.tick();
+  await completed.promise;
+  expect(f.platform.realtime.openWorkspace).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ channel: row.id, requester: user, session, access: 'view' }));
+  expect(join).toHaveBeenCalledExactlyOnceWith(`workspace:${row.id}`, expect.objectContaining({ config: expect.objectContaining({ private: true }) }));
+  expect(f.workspace.subscribe).toHaveBeenCalledExactlyOnceWith(session, expect.any(Function));
+  expect(f.platform.complete).toHaveBeenCalledWith(row.id, { v: 1, re: row.id, outcome: 'accepted', result: { channel: row.id } });
+  const request = (sequence: number) => receive!({ payload: encodeWorkspaceFrame({ type: 'request', id: `list-${sequence}`,
+    method: 'files.list', params: { path: '.' } }, sequence)[0] });
+  try {
+    request(1);
+    request(2);
+    request(3);
+    expect(call.mock.calls).toEqual(Array.from({ length: 2 }, () => ['files.list', { path: '.' }, 'view']));
+    f.connector.setShared(session, false);
+    expect(f.platform.realtime.closeWorkspaceStreams).toHaveBeenCalledExactlyOnceWith(session);
+    expect(close).toHaveBeenCalledOnce();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    request(4);
+  } finally { release.resolve(); }
+
+  const reopen = { ...row, id: requestId() };
+  f.setRows([reopen]); f.notify(); await f.clock.tick();
+  expect(f.platform.complete).toHaveBeenCalledWith(reopen.id, expect.objectContaining({ outcome: 'rejected', error: expect.objectContaining({ code: 'not_shared' }) }));
+  expect(f.platform.realtime.openWorkspace).toHaveBeenCalledOnce();
+  expect(call).toHaveBeenCalledTimes(2);
+  expect(send).not.toHaveBeenCalled();
+  expect(f.server.submitRemote).not.toHaveBeenCalled();
+});
+
+it('closes all workspace streams on access downgrade and host revocation', async () => {
+  const f = await fixture({}, false, { id: host, teamId: user });
+  const close = f.platform.realtime.closeWorkspaceStreams;
+  await f.connector.configure({ action: 'workspace', access: 'view' });
+  expect(close).toHaveBeenCalledExactlyOnceWith(undefined);
+  close.mockClear();
+  await f.connector.configure({ action: 'workspace', access: 'off' });
+  expect(close).toHaveBeenCalledExactlyOnceWith(undefined);
+  close.mockClear();
+  vi.mocked(f.token.token).mockRejectedValueOnce(new HostTokenExchangeError('host_revoked', 'Host is revoked.'));
+  f.platform.heartbeat.mockRejectedValueOnce(new PlatformError('revoked', 'Host is revoked.'));
+  await f.clock.tick(100);
+  expect(close).toHaveBeenCalledExactlyOnceWith(undefined);
+  expect(f.platform.close).toHaveBeenCalledOnce();
+  expect(f.connector.status()).toMatchObject({ state: 'stopped', reason: 'host_revoked' });
 });

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { DiagnosticTextSchema, PageRequestSchema, parseSchema, type HostBlocked, type OperationParams, type OperationResult } from '@felan-ai/session-protocol';
+import { DiagnosticTextSchema, PageRequestSchema, parseSchema, type HostBlocked, type OperationParams, type OperationResult, type WorkspaceAccess, type WorkspaceMethod } from '@felan-ai/session-protocol';
 import { commandError } from './commands.js';
 import { BoundedDaemonLogs } from './supervisor.js';
 import { shutdownMessage, shutdownStack, shutdownText } from './shutdown-error.js';
@@ -20,6 +20,15 @@ const messages = {
 type Entry = OperationResult<'host.logs'>['entries'][number];
 const blockedPrefix = 'Daemon shutdown failed at ';
 const diagnosticPrefix = 'Daemon failure in ';
+const workspaceOpeningPrefix = 'Opening workspace stream ';
+const workspaceClosedPrefix = 'Closed workspace stream ';
+const workspaceFailurePrefix = 'Workspace call ';
+const workspacePrefixes = [workspaceOpeningPrefix, workspaceClosedPrefix, workspaceFailurePrefix];
+const normalWorkspaceCloses = ['client_closed', 'socket_closed', 'cancelled', 'host_closed', 'viewer_idle', 'viewer_left', 'replaced'] as const;
+export type WorkspaceCloseReason = typeof normalWorkspaceCloses[number] | 'transport_error' | 'resync_required' | 'invalid_message'
+  | 'join_failed' | 'channel_lost' | 'traffic_limit' | 'acknowledgement_timeout' | 'queue_full' | 'send_failed';
+type WorkspaceLocation = 'local' | 'remote';
+export type WorkspaceLog = Pick<DaemonOperationalLog, 'workspaceOpening' | 'workspaceClosed' | 'workspaceFailure'>;
 
 export class DaemonOperationalLog {
   constructor(private readonly sink: BoundedDaemonLogs, private readonly now: () => number = Date.now) {}
@@ -40,6 +49,24 @@ export class DaemonOperationalLog {
     this.sink.write('stdout', JSON.stringify({ timestamp: this.now(), level: 'error', message } satisfies Entry));
   }
 
+  workspaceOpening(session: string, access: WorkspaceAccess, location: WorkspaceLocation): void {
+    this.tryWorkspaceEntry('info', `${workspaceOpeningPrefix}over the ${location} connection for session ${session} with ${access} access.`);
+  }
+
+  workspaceClosed(session: string, location: WorkspaceLocation, reason: WorkspaceCloseReason): void {
+    const level = normalWorkspaceCloses.some(normal => normal === reason) ? 'info' : 'warning';
+    this.tryWorkspaceEntry(level, `${workspaceClosedPrefix}over the ${location} connection for session ${session}: ${reason}.`);
+  }
+
+  workspaceFailure(method: WorkspaceMethod, code: 'unavailable'): void {
+    this.tryWorkspaceEntry('error', `${workspaceFailurePrefix}${method} failed: ${code}.`);
+  }
+
+  private tryWorkspaceEntry(level: Entry['level'], message: string): void {
+    try { this.sink.write('stdout', JSON.stringify({ timestamp: this.now(), level, message: shutdownText(message, 2000) } satisfies Entry)); }
+    catch {}
+  }
+
   page(input: OperationParams<'host.logs'>): OperationResult<'host.logs'> {
     const params = parseSchema(PageRequestSchema, input);
     const known = new Set<string>(Object.values(messages));
@@ -50,7 +77,9 @@ export class DaemonOperationalLog {
       const row = value as Partial<Entry>;
       if (!Number.isSafeInteger(row.timestamp) || row.timestamp! < 0 || !['info', 'warning', 'error'].includes(row.level ?? '')) continue;
       if (!known.has(row.message ?? '')) {
-        if (row.level !== 'error' || typeof row.message !== 'string' || ![blockedPrefix, diagnosticPrefix].some(prefix => row.message!.startsWith(prefix)) || row.message.length > 2000) continue;
+        if (typeof row.message !== 'string' || row.message.length > 2000) continue;
+        if (!workspacePrefixes.some(prefix => row.message!.startsWith(prefix))
+          && (row.level !== 'error' || ![blockedPrefix, diagnosticPrefix].some(prefix => row.message!.startsWith(prefix)))) continue;
         try { parseSchema(DiagnosticTextSchema, row.message); } catch { continue; }
         if (shutdownText(row.message, 2000) !== row.message) continue;
       }

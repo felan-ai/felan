@@ -6,7 +6,7 @@ import { closeSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { HostAgentRuntime, InMemoryCredentialStore, ModelRuntime, createAssistantMessageEventStream, type AssistantMessage, type Context, type ExtensionAPI, type ExtensionConfigDefinition } from '@felan-ai/agent-core';
-import { DaemonControlStore, type ControlCapacity } from '../../src/daemon/control-store.js';
+import { DaemonControlStore } from '../../src/daemon/control-store.js';
 import { createTestSessionLifecycle } from './session-runtime.js';
 import type { SessionExtensionBindings as ProfileExtensionBindings, SessionExtensionContext as ProfileExtensionContext } from '../../src/daemon/session-execution.js';
 import { acquireNamespaceLifetimeLock, type DaemonOwnership } from '../../src/daemon/ownership.js';
@@ -29,7 +29,7 @@ export function gate() {
   return { promise, resolve };
 }
 
-export async function serverFixture(options: { now?: () => number; capacity?: Partial<ControlCapacity>; onStream?: () => Promise<void>; extension?: (pi: ExtensionAPI) => void;
+export async function serverFixture(options: { now?: () => number; workspaceViewers?: RegistryOptions['workspaceViewers']; onStream?: () => Promise<void>; extension?: (pi: ExtensionAPI) => void;
   /** Scripts the model: the content of each response, given the request context. Tool calls end the response with `toolUse`. */
   respond?: (context: Context) => AssistantMessage['content'];
   namespace?: (directory: string) => string;
@@ -79,7 +79,7 @@ export async function serverFixture(options: { now?: () => number; capacity?: Pa
   } as unknown as DaemonOwnership;
   try {
     let registry: SessionRegistry | undefined;
-    const makeStore = () => new DaemonControlStore(owner, { now: options.now ?? (() => now), ...(options.capacity ? { capacity: options.capacity } : {}) });
+    const makeStore = () => new DaemonControlStore(owner, { now: options.now ?? (() => now) });
     let store = makeStore();
     await writeFile(join(agentDir, 'settings.json'), JSON.stringify({
       ...(options.compaction ? { compaction: options.compaction } : {}) }));
@@ -108,6 +108,7 @@ export async function serverFixture(options: { now?: () => number; capacity?: Pa
       } });
     let installedServices: RegistryOptions['services'] | undefined;
     const makeRegistry = () => new SessionRegistry({ owner, store, lifecycle: profile, now: options.now ?? (() => now), idleMs: 0,
+      ...(options.workspaceViewers ? { workspaceViewers: options.workspaceViewers } : {}),
       ...(composition?.acquireRun ? { acquireRun: composition.acquireRun.bind(composition) } : {}),
       ...(options.processAdapter ?? composition?.processAdapter ? { processAdapter: options.processAdapter ?? composition!.processAdapter! } : {}),
       services: input => {
