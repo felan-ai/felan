@@ -151,12 +151,13 @@ function fingerprint() {
       for (const name of ['HEAD', 'index']) visit(p.join(path, name), level + 1);
       return;
     }
+    if (path === root) visit(p.join(root, '.git'), level + 1);
     let dir;
     try { dir = fs.opendirSync(path); }
     catch (error) { if (!missing(error) && error.code !== 'EACCES' && error.code !== 'EPERM') throw error; return; }
     try {
       for (let entry; remaining > 0 && (entry = dir.readSync()); ) {
-        if (entry.name !== 'node_modules') visit(p.join(path, entry.name), level + 1);
+        if (entry.name !== 'node_modules' && (path !== root || entry.name !== '.git')) visit(p.join(path, entry.name), level + 1);
       }
     } finally { dir.closeSync(); }
   }
