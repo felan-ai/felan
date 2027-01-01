@@ -23,9 +23,18 @@ function isWorkspaceChannel(channel: DatabaseWireChannel): channel is WorkspaceC
     'isConnected' in channel.socket && typeof channel.socket.isConnected === 'function';
 }
 
-function hostPresent(state: unknown): boolean {
-  return !!state && typeof state === 'object' && Object.values(state).some(entries => Array.isArray(entries) &&
-    entries.some(entry => entry && typeof entry === 'object' && entry.role === 'host'));
+function hostPresence(state: unknown): 'present' | 'replaced' | 'absent' {
+  if (!state || typeof state !== 'object') return 'absent';
+  let present = false;
+  for (const entries of Object.values(state)) {
+    if (!Array.isArray(entries)) continue;
+    for (const entry of entries) {
+      if (!entry || typeof entry !== 'object' || entry.role !== 'host') continue;
+      if (entry.reason === 'replaced') return 'replaced';
+      present = true;
+    }
+  }
+  return present ? 'present' : 'absent';
 }
 
 type Send = {
@@ -50,7 +59,7 @@ export class WorkspaceRealtimeStream {
   #cancelAck: (() => void) | undefined;
 
   constructor(channel: DatabaseWireChannel, private readonly clock: SessionClock,
-    private readonly handlers: Pick<WorkspaceTransportHandlers, 'frame'> & { ready(): void; lost(denied?: boolean): void }) {
+    private readonly handlers: Pick<WorkspaceTransportHandlers, 'frame'> & { ready(): void; lost(state?: 'denied' | 'replaced'): void }) {
     if (!isWorkspaceChannel(channel)) throw new WorkspaceError('unsupported', 'This database channel cannot stream workspace views.', false);
     this.#channel = channel;
   }
@@ -67,7 +76,7 @@ export class WorkspaceRealtimeStream {
       } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
         // The database can refuse a rejoin to a topic whose command is more than 15 minutes old.
         const denied = !this.#joined && status === 'CHANNEL_ERROR' && /\b(?:unauthorized|forbidden|permissions?)\b/i.test(error?.message ?? '');
-        this.handlers.lost(denied);
+        this.handlers.lost(denied ? 'denied' : undefined);
       }
     });
   }
@@ -112,8 +121,11 @@ export class WorkspaceRealtimeStream {
   }
 
   #presence(): void {
-    if (!this.#active || !this.#tracked) return;
-    if (hostPresent(this.#channel.presenceState())) {
+    if (!this.#active) return;
+    const presence = hostPresence(this.#channel.presenceState());
+    if (presence === 'replaced') { this.handlers.lost('replaced'); return; }
+    if (!this.#tracked) return;
+    if (presence === 'present') {
       if (!this.#ready) {
         this.#ready = true;
         this.handlers.ready();

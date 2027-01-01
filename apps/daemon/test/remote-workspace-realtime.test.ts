@@ -47,7 +47,7 @@ class Channel implements BroadcastChannel {
   readonly decoder = new WorkspaceFrameDecoder();
   acknowledge = true;
   decode = true;
-  track = vi.fn(async (_payload: { role: 'host' }) => 'ok');
+  track = vi.fn(async (_payload: { role: 'host'; reason?: 'replaced' }) => 'ok');
   unsubscribe = vi.fn(async () => { this.state = 'closed'; this.status?.('CLOSED'); return 'ok'; });
 
   on(type: 'broadcast' | 'presence', filter: { event: string }, callback: (message: { payload?: unknown }) => void): this {
@@ -57,7 +57,7 @@ class Channel implements BroadcastChannel {
   }
   presenceState() { return this.#viewer ? { viewer: [{ presence_ref: 'viewer', role: 'viewer' }] } : {}; }
   subscribe(listener: (status: string) => void): this { this.status = listener; this.state = 'joined'; listener('SUBSCRIBED'); return this; }
-  viewer(present: boolean): void { this.#viewer = present; this.#sync?.(); }
+  viewer(present: boolean, notify = true): void { this.#viewer = present; if (notify) this.#sync?.(); }
   receive(payload: WorkspaceMessage): void { this.#broadcast?.({ payload }); }
   request(frame: WorkspaceRequest): void {
     for (const payload of encodeWorkspaceFrame(frame, this.#sequence)) { this.#sequence++; this.receive(payload); }
@@ -379,23 +379,108 @@ it('reserves no more than eight streams per session or 32 per host, including st
   await expect(f.open({ channel: f.id(1001), target: f.id(100) })).resolves.toBeDefined();
 });
 
-it('caps concurrent streams per requester across sessions, including reservations that have not joined', async () => {
+it('replaces the least recent reservation for the requester before any topic has joined', async () => {
   const ready = gate(); const f = setup(undefined, ready.promise);
   const reservations = await Promise.all(Array.from({ length: WORKSPACE_STREAMS_PER_REQUESTER }, (_, index) =>
     f.open({ channel: f.id(index + 1), target: f.id(100 + index), access: index % 2 ? 'control' : 'view' })));
-  const excess = { channel: f.id(20), target: f.id(120) };
   try {
     expect(f.channels.size).toBe(0);
     await expect(f.open({ channel: f.id(), target: f.id(100) })).resolves.toBeDefined();
-    await expect(f.open(excess)).rejects.toMatchObject({ code: 'busy' });
-    await expect(f.open({ ...excess, requestedBy: f.id(200) })).resolves.toBeDefined();
-    reservations[0]!.cancel();
-    await expect(f.open({ ...excess, channel: f.id(21) })).resolves.toBeDefined();
+    await expect(f.open({ channel: f.id(20), target: f.id(120) })).resolves.toBeDefined();
+    expect(reservations[0]!.close).toHaveBeenCalledOnce();
+    await expect(f.open({ channel: f.id(21), target: f.id(120), requestedBy: f.id(200) })).resolves.toBeDefined();
     ready.resolve();
     await vi.advanceTimersByTimeAsync(0);
     expect(f.channels.size).toBe(WORKSPACE_STREAMS_PER_REQUESTER + 1);
-    await expect(f.open({ ...excess, channel: f.id(22) })).rejects.toMatchObject({ code: 'busy' });
+    expect(reservations[0]!.socket()).toBeUndefined();
+    expect(reservations.slice(1).every(stream => !!stream.socket())).toBe(true);
   } finally { ready.resolve(); }
+});
+
+it('accepts five opens and tells the first viewer it was replaced without affecting another requester', async () => {
+  const log = { workspaceOpening: vi.fn(), workspaceClosed: vi.fn(), workspaceFailure: vi.fn() };
+  const f = setup(log);
+  const other = await f.open({ channel: f.id(7), target: f.id(70), requestedBy: f.id(90) });
+  const streams = [];
+  for (let index = 1; index <= 5; index++) {
+    const stream = await f.open({ channel: f.id(index) });
+    await vi.advanceTimersByTimeAsync(0);
+    stream.socket().viewer(true);
+    streams.push(stream);
+  }
+  const [first, ...remaining] = streams;
+  const socket = first!.socket();
+  expect(socket.track).toHaveBeenLastCalledWith({ role: 'host', reason: 'replaced' });
+  expect(socket.track.mock.invocationCallOrder.at(-1)).toBeLessThan(socket.unsubscribe.mock.invocationCallOrder[0]!);
+  expect(first!.close).toHaveBeenCalledOnce();
+  expect(log.workspaceClosed).toHaveBeenCalledExactlyOnceWith(session, 'remote', 'replaced');
+  expect(remaining.every(stream => stream.socket().state === 'joined')).toBe(true);
+  expect(other.socket().state).toBe('joined');
+});
+
+it('preserves an older topic when its viewer was active more recently', async () => {
+  const f = setup();
+  const streams = [];
+  for (let index = 1; index <= 4; index++) {
+    const stream = await f.open({ channel: f.id(index) });
+    await vi.advanceTimersByTimeAsync(1);
+    stream.socket().viewer(true);
+    streams.push(stream);
+  }
+  streams[0]!.socket().request(request);
+  await vi.advanceTimersByTimeAsync(0);
+  await f.open({ channel: f.id(5) });
+  expect(streams[0]!.close).not.toHaveBeenCalled();
+  expect(streams[1]!.close).toHaveBeenCalledOnce();
+});
+
+it('releases each of nine abandoned topics as presence leaves and keeps the tenth', async () => {
+  const closeAt: number[] = [];
+  const f = setup({ workspaceOpening: vi.fn(), workspaceFailure: vi.fn(), workspaceClosed: (_session, _location, reason) => {
+    if (reason === 'viewer_left') closeAt.push(Date.now());
+  } });
+  const delays: number[] = [];
+  for (let index = 1; index <= 10; index++) {
+    const stream = await f.open({ channel: f.id(index) });
+    await vi.advanceTimersByTimeAsync(0);
+    const socket = stream.socket();
+    socket.viewer(true);
+    if (index === 10) break;
+    const left = Date.now();
+    socket.viewer(false);
+    await vi.advanceTimersByTimeAsync(1_250);
+    expect(stream.close).toHaveBeenCalledOnce();
+    delays.push(closeAt.at(-1)! - left);
+  }
+  expect([...f.channels.values()].filter(channel => channel.state === 'joined')).toHaveLength(1);
+  expect(delays).toEqual(Array(9).fill(1_250));
+  console.info(`Abandoned workspace topics: ${delays.length} closed in ${Math.max(...delays)} ms each, one remained open`);
+  await f.manager.close();
+});
+
+it('keeps a topic if viewer presence returns during the leave grace period', async () => {
+  const f = setup();
+  const stream = await f.open();
+  await vi.advanceTimersByTimeAsync(0);
+  const socket = stream.socket();
+  socket.viewer(true);
+  socket.viewer(false);
+  await vi.advanceTimersByTimeAsync(1_249);
+  socket.viewer(true);
+  await vi.advanceTimersByTimeAsync(1_250);
+  expect(stream.close).not.toHaveBeenCalled();
+});
+
+it('checks current viewer presence at the idle deadline if it missed a sync notification', async () => {
+  const f = setup(); const stream = await f.open();
+  await vi.advanceTimersByTimeAsync(0);
+  const socket = stream.socket();
+  socket.viewer(true);
+  socket.viewer(false, false);
+  await vi.advanceTimersByTimeAsync(WORKSPACE_VIEWER_IDLE_MS - 1);
+  expect(stream.close).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1 + 1_250);
+  expect(stream.close).toHaveBeenCalledOnce();
 });
 
 it('caps the host at 100 sends per second under a multi-stream flood and echoes input within 10 ms', async () => {
@@ -457,6 +542,130 @@ it('caps the host at 100 sends per second under a multi-stream flood and echoes 
   }
   expect(browser.socket().frames.at(-1)).toEqual(picture(79));
   for (const socket of sockets) expect(socket.unsubscribe).not.toHaveBeenCalled();
+});
+
+const keyFrame = (index: number, data: string): WorkspaceRequest<'terminal.write'> => ({ type: 'request', id: `key-${index}`,
+  method: 'terminal.write', params: { id: terminal, data, inlineOutput: true } });
+
+function deliveredTerminal(socket: Channel) {
+  return socket.sent.flatMap(({ at, payload }) => {
+    if (payload.type !== 'frame') return [];
+    const { frame } = payload;
+    if (frame.type === 'event' && frame.event === 'terminal.data') return [{ at, ...frame.data }];
+    if (frame.type === 'response' && frame.method === 'terminal.write' && frame.outcome === 'accepted' && frame.output) return [{ at, ...frame.output }];
+    return [];
+  });
+}
+
+function rollingPeak(sockets: Channel[], include: (entry: Channel['sent'][number]) => boolean = () => true) {
+  const sends = sockets.flatMap(socket => socket.sent.filter(include).map(({ at }) => at)).sort((a, b) => a - b);
+  let first = 0;
+  let peak = 0;
+  for (const [last, at] of sends.entries()) {
+    while (sends[first]! <= at - 1_000) first++;
+    peak = Math.max(peak, last - first + 1);
+  }
+  return peak;
+}
+
+it.each([12, 20, 30])('echoes 60 quiet keys at %i Hz without delay from the bulk budget', async rate => {
+  const f = setup(); const stream = await f.open({ access: 'control' });
+  await vi.advanceTimersByTimeAsync(0);
+  const socket = stream.socket(); socket.viewer(true);
+  let offset = 0;
+  stream.call.mockImplementation(async (_method, params) => {
+    const key = (params as WorkspaceRequest<'terminal.write'>['params']).data;
+    stream.emit(terminalEvent(offset++, key));
+    return null;
+  });
+  const keys = Array.from({ length: 60 }, (_, index) => String.fromCharCode(0x410 + index));
+  const times: number[] = [];
+  for (const [index, key] of keys.entries()) {
+    await vi.advanceTimersByTimeAsync(Math.round(index * 1_000 / rate) - Date.now());
+    times.push(Date.now());
+    socket.request(keyFrame(index, key));
+  }
+  await vi.advanceTimersByTimeAsync(20);
+  const output = deliveredTerminal(socket);
+  expect(output.map(({ data }) => data)).toEqual(keys);
+  expect(output.map(({ offset }) => offset)).toEqual(keys.map((_, index) => index));
+  const delays = output.map(({ at }, index) => at - times[index]!);
+  const p95 = [...delays].sort((a, b) => a - b)[56]!;
+  expect(p95).toBeLessThan(20);
+  expect(delays.at(-1)).toBe(delays[0]);
+  expect(socket.sent.filter(({ payload }) => payload.type !== 'ack')).toHaveLength(60);
+  console.info(`Quiet terminal ${rate} Hz: p95 ${p95} ms, max ${Math.max(...delays)} ms, ${rollingPeak([socket])} peak sends/s`);
+});
+
+it.each([[8, 0], [12, 0], [12, 4]] as const)('keeps %i Hz echoes ordered with continuous output and %i other flooding streams', async (rate, floodStreams) => {
+  const f = setup();
+  const stream = await f.open({ access: 'control' });
+  const bulk = await Promise.all(Array.from({ length: floodStreams }, (_, index) => f.open({
+    channel: f.id(index + 2), target: f.id(index + 20), requestedBy: f.id(index + 40), access: 'control',
+  })));
+  await vi.advanceTimersByTimeAsync(0);
+  const socket = stream.socket(); socket.viewer(true);
+  for (const other of bulk) other.socket().viewer(true);
+  let expected = '';
+  const emit = (data: string) => {
+    stream.emit(terminalEvent(expected.length, data));
+    expected += data;
+  };
+  let offset = 0;
+  const prints = setInterval(() => {
+    if (bulk.length) {
+      for (const other of bulk) other.emit(terminalEvent(offset, 'x'));
+      offset++;
+    } else emit('x');
+  }, 5);
+  stream.call.mockImplementation(async (_method, params) => {
+    const key = (params as WorkspaceRequest<'terminal.write'>['params']).data;
+    setTimeout(() => emit(key), 6);
+    return null;
+  });
+  const keys = Array.from({ length: rate * 2 }, (_, index) => String.fromCharCode(0x410 + index));
+  const times: number[] = [];
+  try {
+    for (const [index, key] of keys.entries()) {
+      await vi.advanceTimersByTimeAsync(1_000 + Math.round(index * 1_000 / rate) - Date.now());
+      times.push(Date.now());
+      socket.request(keyFrame(index, key));
+    }
+  } finally { clearInterval(prints); }
+  await vi.advanceTimersByTimeAsync(1_200);
+  const output = deliveredTerminal(socket);
+  let received = '';
+  for (const { offset, data } of output) { expect(offset).toBe(received.length); received += data; }
+  expect(received).toBe(expected);
+  const delays = keys.map((key, index) => output.find(({ data }) => data.includes(key))!.at - times[index]!);
+  expect(Math.max(...delays)).toBeLessThan(100);
+  if (!floodStreams) expect(Math.max(...delays) - 6).toBeLessThanOrEqual(50);
+  const bulkPeaks = bulk.map(other => rollingPeak([other.socket()]));
+  for (const peak of bulkPeaks) expect(peak).toBeLessThanOrEqual(20);
+  const peak = rollingPeak([socket, ...bulk.map(other => other.socket())]);
+  expect(peak).toBeLessThanOrEqual(100);
+  console.info(`Terminal ${rate} Hz, ${floodStreams} other flooding streams: max echo ${Math.max(...delays)} ms, host peak ${peak} sends/s${bulkPeaks.length ? `, bulk peak ${Math.max(...bulkPeaks)} sends/s` : ''}`);
+});
+
+it('bounds sends from a terminal flood at the client input limit', async () => {
+  const f = setup(); const stream = await f.open({ access: 'control' });
+  await vi.advanceTimersByTimeAsync(0);
+  const socket = stream.socket(); socket.viewer(true);
+  stream.call.mockResolvedValue(null);
+  let offset = 0;
+  const prints = setInterval(() => stream.emit(terminalEvent(offset++, 'x')), 1);
+  try {
+    for (let index = 0; index < 120; index++) {
+      await vi.advanceTimersByTimeAsync(Math.round(index * 1_000 / 60) - Date.now());
+      socket.request(keyFrame(index, 'k'));
+    }
+  } finally { clearInterval(prints); }
+  await vi.advanceTimersByTimeAsync(1_200);
+  const peak = rollingPeak([socket]);
+  const terminalPeak = rollingPeak([socket], ({ at, payload }) => at < 2_000 && payload.type !== 'ack');
+  expect(terminalPeak).toBe(60);
+  expect(peak).toBeLessThanOrEqual(80);
+  console.info(`Terminal abuse at 60 writes/s: ${terminalPeak} terminal and ${peak} total peak sends/s on one stream`);
 });
 
 it('sends a burst immediately and delays the rest without exceeding the sustained rate', async () => {
@@ -529,16 +738,18 @@ it('sends the newest browser image at no more than eight frames a second', async
 it.each(['viewer idle', 'channel error', 'sequence loss'] as const)('retires the topic on %s and leaves the workspace session alive', async reason => {
   const f = setup(); const stream = await f.open();
   await vi.advanceTimersByTimeAsync(0);
-  const socket = stream.socket(); socket.viewer(true);
-  await vi.advanceTimersByTimeAsync(WORKSPACE_VIEWER_IDLE_MS);
-  expect(socket.unsubscribe).not.toHaveBeenCalled();
+  const socket = stream.socket();
   if (reason === 'viewer idle') {
-    socket.viewer(false);
     await vi.advanceTimersByTimeAsync(WORKSPACE_VIEWER_IDLE_MS - 1);
     expect(socket.unsubscribe).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
-  } else if (reason === 'channel error') socket.status?.('CHANNEL_ERROR');
-  else socket.receive(encodeWorkspaceFrame(request, WORKSPACE_LIMITS.reorderMessages + 2)[0]!);
+  } else {
+    socket.viewer(true);
+    await vi.advanceTimersByTimeAsync(WORKSPACE_VIEWER_IDLE_MS);
+    expect(socket.unsubscribe).not.toHaveBeenCalled();
+    if (reason === 'channel error') socket.status?.('CHANNEL_ERROR');
+    else socket.receive(encodeWorkspaceFrame(request, WORKSPACE_LIMITS.reorderMessages + 2)[0]!);
+  }
   expect(stream.close).toHaveBeenCalledOnce();
   expect(socket.unsubscribe).toHaveBeenCalledOnce();
   expect(stream.call).not.toHaveBeenCalled();

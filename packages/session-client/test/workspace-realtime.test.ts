@@ -5,9 +5,10 @@ import {
   type WorkspaceRequest, type WorkspaceResponse, type WorkspaceStreamConnection,
 } from '@felan-ai/session-protocol';
 import {
-  DatabaseWire, WorkspaceClient, type DatabaseWireChannel, type DatabaseWireClient, type DatabaseWorkspaceOptions,
+  DatabaseWire, WorkspaceClient, WorkspaceError, type DatabaseWireChannel, type DatabaseWireClient, type DatabaseWorkspaceOptions,
   type SessionClock, type WorkspaceState, type WorkspaceStreamRealtimeConnection,
 } from '../src/index.js';
+import { WorkspaceRealtimeTransport } from '../src/workspace-realtime.js';
 
 const session = '0199e6a4-8c1a-7c3e-9b1d-2f4a5b6c7d8e';
 const streamEndpoint = { url: 'https://streams.example.test', key: 'stream-key' };
@@ -17,12 +18,13 @@ const clock: SessionClock = { now: () => Date.now(), setTimeout(callback, ms) {
   const timer = setTimeout(callback, ms);
   return () => clearTimeout(timer);
 } };
+const retry = { baseMs: 20, capMs: 100, random: () => 1 };
 const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 
 class FakeChannel implements DatabaseWireChannel {
   state = 'joining';
   #connected = true;
-  #present = false;
+  #host: { role: 'host'; reason?: string } | undefined;
   #status?: (status: string, error?: Error) => void;
   #sync?: () => void;
   #broadcast = new Map<string, (value: unknown) => void>();
@@ -37,8 +39,11 @@ class FakeChannel implements DatabaseWireChannel {
     else this.#broadcast.set(event, callback);
   }
   subscribe(callback: (status: string, error?: Error) => void) { this.#status = callback; }
-  presenceState() { return this.#present ? { host: [{ role: 'host' }] } : { viewer: [{ role: 'viewer' }] }; }
-  presence(present: boolean) { this.#present = present; this.#sync?.(); }
+  presenceState() { return this.#host ? { host: [this.#host] } : { viewer: [{ role: 'viewer' }] }; }
+  presence(present: boolean, reason?: string) {
+    this.#host = present ? { role: 'host', ...(reason === undefined ? {} : { reason }) } : undefined;
+    this.#sync?.();
+  }
   subscribed() { this.state = 'joined'; this.#status?.('SUBSCRIBED'); }
   lost() { this.disconnectSocket(); this.#status?.('CHANNEL_ERROR'); }
   denied() { this.#status?.('CHANNEL_ERROR', new Error('You are not authorized. Unauthorized')); }
@@ -111,7 +116,7 @@ function make(overrides: Partial<DatabaseWorkspaceOptions> = {}, project?: 'conf
   }));
   const wire: DatabaseWire<FakeChannel> = new DatabaseWire({
     database, api: { origin, fetch }, tokens: { databaseToken, accessToken: async () => 'test-api-token' }, clock,
-    retry: { baseMs: 20, capMs: 100, random: () => 1 },
+    retry,
     ...(project === 'configured' ? { workspaceStream: { createConnection, renew: (id, signal) => wire.renewWorkspaceStreamToken(id, signal) } } : {}),
   });
   const client = new WorkspaceClient(wire.workspaceTransport({ session, capabilities, access: 'control', ...overrides }), { clock });
@@ -130,6 +135,30 @@ function make(overrides: Partial<DatabaseWorkspaceOptions> = {}, project?: 'conf
 
 const respond = (channel: FakeChannel, frame: Omit<Extract<WorkspaceResponse<'terminal.read'>, { outcome: 'accepted' }>, 'type' | 'outcome'>) =>
   channel.host({ type: 'response', outcome: 'accepted', ...frame });
+const busyOutcome = (id: string) => ({ commands: [{ id, session, op: 'workspace.open', state: 'completed',
+  outcome: { v: PROTOCOL_VERSION, re: id, outcome: 'rejected', error: { code: 'busy', message: 'Refused', retryable: true } },
+}] });
+
+async function expectBusyRetries(client: WorkspaceClient, submitted: () => ClientCommandRequest[], states: WorkspaceState[]) {
+  client.connect();
+  await tick();
+  expect(submitted()).toHaveLength(1);
+  let attempts = 1;
+  for (const delay of [20, 40, 80]) {
+    expect(client.state).toBe('busy');
+    await tick(delay - 1);
+    expect(submitted()).toHaveLength(attempts);
+    await tick(1);
+    expect(submitted()).toHaveLength(++attempts);
+  }
+  await tick(60_000);
+  expect(submitted()).toHaveLength(4);
+  expect(new Set(submitted().map(command => command.id)).size).toBe(4);
+  expect(states).toEqual(['connecting', 'busy', 'connecting', 'busy', 'connecting', 'busy', 'connecting', 'busy']);
+  await expect(client.call('git.status', {})).rejects.toMatchObject({ code: 'busy', retryable: true });
+  expect(vi.getTimerCount()).toBe(0);
+  client.close();
+}
 
 beforeEach(() => vi.useFakeTimers({ now: 0 }));
 afterEach(() => vi.useRealTimers());
@@ -342,6 +371,87 @@ describe('workspace over the database wire', () => {
     client.close();
   });
 
+  it('cancels the replaced stream and pending calls, and opens again only after close and connect', async () => {
+    const { client, connections, renewToken, states, submitted } = make({}, 'configured');
+    client.connect();
+    await tick();
+    const first = connections[0]!;
+    const channel = first.channel.mock.results[0]!.value;
+    channel.subscribed();
+    channel.presence(true);
+    await tick();
+    expect(client.state).toBe('ready');
+
+    const pending = expect(client.call('watch.start', {})).rejects.toMatchObject({ code: 'replaced', retryable: false });
+    channel.host({ type: 'event', event: 'watch.changed', data: {} });
+    channel.presence(true, 'replaced');
+    channel.presence(false);
+    channel.lost();
+    await pending;
+    expect(states).toEqual(['connecting', 'ready', 'replaced']);
+    expect(first.close).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+    await expect(client.call('watch.start', {})).rejects.toMatchObject({ code: 'replaced', retryable: false });
+    client.connect();
+    await tick(600_000);
+    expect(submitted).toHaveLength(1);
+    expect(renewToken).not.toHaveBeenCalled();
+    expect(client.state).toBe('replaced');
+
+    client.close();
+    client.connect();
+    await tick();
+    expect(submitted).toHaveLength(2);
+    expect(submitted[1]!.id).not.toBe(submitted[0]!.id);
+    const next = connections[1]!.channel.mock.results[0]!.value;
+    next.subscribed();
+    next.presence(true);
+    await tick();
+    expect(client.state).toBe('ready');
+    client.close();
+  });
+
+  it('reads replacement presence before viewer track acknowledges or the open is accepted', async () => {
+    const { client, database, channels, outcomes, states, submitted } = make();
+    outcomes.mockReturnValueOnce({ commands: [] });
+    client.connect();
+    await tick();
+    const channel = channels[0]!;
+    let acknowledgeTrack!: () => void;
+    channel.track.mockImplementationOnce(() => new Promise(resolve => { acknowledgeTrack = () => resolve('ok'); }));
+    channel.subscribed();
+    channel.presence(true, 'replaced');
+    expect(client.state).toBe('replaced');
+    channel.presence(false);
+    acknowledgeTrack();
+    await tick(60_000);
+    expect(states).toEqual(['connecting', 'replaced']);
+    expect(submitted).toHaveLength(1);
+    expect(outcomes).toHaveBeenCalledTimes(1);
+    expect(database.removeChannel).toHaveBeenCalledWith(channel);
+    expect(vi.getTimerCount()).toBe(0);
+    client.close();
+  });
+
+  it('does not open again when an accepted command reaches its deadline without host presence', async () => {
+    const { client, database, databaseToken, channels, states, submitted } = make();
+    databaseToken.mockResolvedValue({ token: 'test-database-token', refreshAt: 100_000, expiresAt: 110_000 });
+    client.connect();
+    await tick();
+    const channel = channels[0]!;
+    channel.subscribed();
+    await tick(29_999);
+    expect(channel.track).toHaveBeenCalledWith({ role: 'viewer' });
+    expect(client.state).toBe('connecting');
+    await tick(1);
+    expect(states).toEqual(['connecting', 'offline']);
+    expect(database.removeChannel).toHaveBeenCalledWith(channel);
+    await tick(60_000);
+    expect(submitted).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+    client.close();
+  });
+
   it('resynchronises when the decoder reports a lost message', async () => {
     const { client, ready, submitted } = make();
     client.connect();
@@ -416,6 +526,45 @@ describe('workspace over the database wire', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it.each(['send', 'outcomes'] as const)('retries busy returned by wire.%s and stops after four attempts', async method => {
+    const wire = {
+      send: vi.fn(async (request: ClientCommandRequest) => ({ id: request.id, state: 'pending' as const, expiresAt: Date.now() + 60_000 })),
+      outcomes: vi.fn(async () => ({ commands: [] })),
+    };
+    wire[method].mockRejectedValue(new WorkspaceError('busy', 'Refused', true));
+    const join = vi.fn(async () => ({ channel: new FakeChannel(), close: vi.fn() }));
+    const client = new WorkspaceClient(new WorkspaceRealtimeTransport(wire, join, { session, capabilities, access: 'control' }, clock, retry), { clock });
+    const states: WorkspaceState[] = [];
+    client.onState(state => states.push(state));
+    await expectBusyRetries(client, () => wire.send.mock.calls.map(([request]) => request), states);
+    expect(join).toHaveBeenCalledTimes(method === 'send' ? 0 : 4);
+  });
+
+  it('retries busy command outcomes and retires each refused topic', async () => {
+    const { client, database, channels, outcomes, states, submitted } = make();
+    outcomes.mockImplementation(busyOutcome);
+    await expectBusyRetries(client, () => submitted, states);
+    expect(outcomes).toHaveBeenCalledTimes(4);
+    expect(channels).toHaveLength(4);
+    expect(database.removeChannel.mock.calls).toEqual(channels.map(channel => [channel]));
+  });
+
+  it.each(['lost', 'denied'] as const)('reports the busy command outcome when the topic is %s first', async failure => {
+    const { client, channels, outcomes, states, submitted } = make();
+    outcomes.mockReturnValueOnce({ commands: [] }).mockImplementationOnce(busyOutcome);
+    client.connect();
+    await tick();
+    channels[0]![failure]();
+    await tick(999);
+    expect(states).toEqual(['connecting']);
+    expect(submitted).toHaveLength(1);
+    await tick(1);
+    expect(states).toEqual(['connecting', 'busy']);
+    await tick(20);
+    expect(submitted).toHaveLength(2);
+    client.close();
+  });
+
   it.each([
     ['forbidden', 'denied'], ['access_off', 'access-off'], ['not_shared', 'not-shared'],
     ['unsupported_operation', 'unsupported'], ['host_offline', 'offline'],
@@ -436,11 +585,16 @@ describe('workspace over the database wire', () => {
       client.close();
   });
 
-  it('maps a private topic authorization failure to denied and does not retry', async () => {
-    const { client, channels, submitted } = make();
+  it.each(['before', 'after'] as const)('maps a private topic authorization failure %s acceptance to denied and does not retry', async timing => {
+    const { client, channels, outcomes, submitted } = make();
+    if (timing === 'before') outcomes.mockReturnValueOnce({ commands: [] });
     client.connect();
     await tick();
     channels[0]!.denied();
+    if (timing === 'before') {
+      expect(client.state).toBe('connecting');
+      await tick(1_000);
+    }
     expect(client.state).toBe('denied');
     await tick(1_000);
     expect(submitted).toHaveLength(1);

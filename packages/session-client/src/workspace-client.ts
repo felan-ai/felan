@@ -5,7 +5,7 @@ import {
 import { systemClock, type SessionClock } from './clock.js';
 import { commandId } from './stored-commands.js';
 
-export type WorkspaceState = 'connecting' | 'ready' | 'offline' | 'access-off' | 'not-shared' | 'unsupported' | 'denied';
+export type WorkspaceState = 'connecting' | 'ready' | 'offline' | 'busy' | 'replaced' | 'access-off' | 'not-shared' | 'unsupported' | 'denied';
 
 export interface WorkspaceTransportHandlers {
   state(state: WorkspaceState): void;
@@ -44,7 +44,7 @@ function notify<T>(listener: (value: T) => void, value: T): void {
 }
 
 function unavailable(state: WorkspaceState): WorkspaceError {
-  return new WorkspaceError(state, 'The workspace stream is not ready.', state === 'connecting' || state === 'offline');
+  return new WorkspaceError(state, 'The workspace stream is not ready.', state === 'connecting' || state === 'offline' || state === 'busy');
 }
 
 export class WorkspaceClient {
@@ -113,8 +113,10 @@ export class WorkspaceClient {
     if (this.state !== 'ready') throw unavailable(this.state);
     const id = commandId(this.#clock.now());
     let request: WorkspaceRequest;
-    try { request = { type: 'request', id, method, params: parseWorkspaceParams(method, params) } as WorkspaceRequest; }
-    catch { throw new WorkspaceError('invalid_request', 'Invalid workspace request.', false); }
+    try {
+      const parsed = parseWorkspaceParams(method, params);
+      request = { type: 'request', id, method, params: method === 'terminal.write' ? { ...parsed, inlineOutput: true } : parsed } as WorkspaceRequest;
+    } catch { throw new WorkspaceError('invalid_request', 'Invalid workspace request.', false); }
     const response = await new Promise<WorkspaceResponse>((resolve, reject) => {
       const abort = new AbortController();
       const cancel = this.#clock.setTimeout(() => {
@@ -128,7 +130,13 @@ export class WorkspaceClient {
       };
       const pending: Pending = {
         method,
-        resolve: value => { if (finish()) resolve(value); },
+        resolve: value => {
+          if (!finish()) return;
+          if (value.method === 'terminal.write' && value.outcome === 'accepted' && value.output) {
+            this.#receive({ type: 'event', event: 'terminal.data', data: value.output });
+          }
+          resolve(value);
+        },
         reject: error => { if (finish()) { abort.abort(); reject(error); } },
       };
       this.#pending.set(id, pending);

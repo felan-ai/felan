@@ -148,7 +148,9 @@ export const WorkspaceMethods = deferMethods({
   'terminal.read': () => method('control', Type.Object({ id: IdSchema, inspectChild: Type.Optional(Type.Boolean()) }), Type.Union([
     Type.Object({ ...terminalInfo, output: text(WORKSPACE_LIMITS.scrollbackBytes), offset: CounterSchema, hasChild: Type.Optional(Type.Boolean()) }), Type.Null(),
   ])),
-  'terminal.write': () => method('control', Type.Object({ id: IdSchema, data: text(WORKSPACE_LIMITS.terminalWriteBytes) }), Type.Null()),
+  'terminal.write': () => method('control', Type.Object({
+    id: IdSchema, data: text(WORKSPACE_LIMITS.terminalWriteBytes), inlineOutput: Type.Optional(Type.Literal(true)),
+  }), Type.Null()),
   'terminal.resize': () => method('control', Type.Object({ id: IdSchema, ...terminalSize }), Type.Null()),
   'terminal.close': () => method('control', Type.Object({ id: IdSchema }), Type.Null()),
   'browser.attach': () => method('view', Type.Object({ id: IdSchema }), Type.Null()),
@@ -190,7 +192,10 @@ export type WorkspaceRequest<M extends WorkspaceMethod = WorkspaceMethod> = { [K
 } }[M];
 export type WorkspaceResponse<M extends WorkspaceMethod = WorkspaceMethod> = { [K in M]: {
   type: 'response'; re: string; method: K;
-} & ({ outcome: 'accepted'; result: WorkspaceResult<K> } | { outcome: 'rejected'; error: Static<typeof error> }) }[M];
+} & (
+  | ({ outcome: 'accepted'; result: WorkspaceResult<K> } & (K extends 'terminal.write' ? { output?: WorkspaceEventData<'terminal.data'> } : unknown))
+  | { outcome: 'rejected'; error: Static<typeof error> }
+) }[M];
 export type WorkspaceEvent<E extends WorkspaceEventName = WorkspaceEventName> = { [K in E]: {
   type: 'event'; event: K; data: WorkspaceEventData<K>;
 } }[E];
@@ -199,8 +204,9 @@ export type WorkspaceFrame = WorkspaceRequest | WorkspaceResponse | WorkspaceEve
 export const WorkspaceFrameSchema = deferredUnion<WorkspaceFrame>(3 * Object.keys(WorkspaceMethods).length + Object.keys(WorkspaceEventSchemas).length, () => [
   ...Object.entries(WorkspaceMethods).flatMap(([name, { params, result }]) => {
     const reply = { type: Type.Literal('response'), re: IdSchema, method: Type.Literal(name) };
+    const accepted = { ...reply, outcome: Type.Literal('accepted'), result };
     return [Type.Object({ type: Type.Literal('request'), id: IdSchema, method: Type.Literal(name), params }),
-      Type.Object({ ...reply, outcome: Type.Literal('accepted'), result }),
+      name === 'terminal.write' ? Type.Object({ ...accepted, output: Type.Optional(WorkspaceEventSchemas['terminal.data']) }) : Type.Object(accepted),
       Type.Object({ ...reply, outcome: Type.Literal('rejected'), error })];
   }),
   ...Object.entries(WorkspaceEventSchemas).map(([event, data]) => Type.Object({ type: Type.Literal('event'), event: Type.Literal(event), data })),

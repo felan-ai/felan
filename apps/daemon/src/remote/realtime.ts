@@ -14,7 +14,7 @@ export interface BroadcastChannel {
   on(type: 'broadcast', filter: { event: string }, listener: (message: { payload?: unknown }) => void): BroadcastChannel;
   on(type: 'presence', filter: { event: 'sync' }, listener: () => void): BroadcastChannel;
   presenceState(): Record<string, { presence_ref: string; role?: string }[]>;
-  track?(payload: { role: 'host' }): PromiseLike<unknown>;
+  track?(payload: { role: 'host'; reason?: 'replaced' }): PromiseLike<unknown>;
   readonly state?: string;
   readonly socket?: { isConnected(): boolean };
   subscribe(listener: (status: string) => void): BroadcastChannel;

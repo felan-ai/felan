@@ -42,6 +42,7 @@ interface Attempt {
   cancelRenewal?: () => void;
   cancelExpiry?: () => void;
   stream?: WorkspaceRealtimeStream;
+  topicFailure?: { state: WorkspaceState; reconnect: boolean };
   accepted: boolean;
   present: boolean;
 }
@@ -51,7 +52,8 @@ function refusal(code: string): WorkspaceState {
     case 'unsupported': case 'unsupported_operation': case 'unsupported_schema': case 'protocol_mismatch': return 'unsupported';
     case 'access_off': return 'access-off';
     case 'not_shared': return 'not-shared';
-    case 'host_offline': case 'unavailable': case 'expired': case 'indeterminate': case 'busy': case 'rate_limited': return 'offline';
+    case 'busy': return 'busy';
+    case 'host_offline': case 'unavailable': case 'expired': case 'indeterminate': case 'rate_limited': return 'offline';
     default: return 'denied';
   }
 }
@@ -62,6 +64,7 @@ function wireRefusal(error: unknown): WorkspaceState {
 
 const openTimeoutMs = 30_000;
 const pollMs = 1_000;
+const maxBusyRetries = 3;
 const renewalLeadMs = WORKSPACE_STREAM_TOKEN_LIFETIME_MS / 5;
 
 export class WorkspaceRealtimeTransport implements WorkspaceTransport {
@@ -69,6 +72,7 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
   #attempt: Attempt | undefined;
   #cancelRetry: (() => void) | undefined;
   #retryCount = 0;
+  #busyRetryCount = 0;
 
   constructor(private readonly wire: Pick<StoredWire, 'send' | 'outcomes'>, private readonly join: Join,
     private readonly options: DatabaseWorkspaceOptions, private readonly clock: SessionClock, private readonly retry: SessionRetryOptions,
@@ -83,6 +87,7 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
       this.#cancelRetry?.();
       this.#cancelRetry = undefined;
       this.#retryCount = 0;
+      this.#busyRetryCount = 0;
       this.#retire();
     }, { once: true });
     const { capabilities: { workspace }, access } = this.options;
@@ -103,7 +108,11 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
   #open(): void {
     const attempt: Attempt = {
       id: commandId(this.clock.now()), abort: new AbortController(), accepted: false, present: false,
-      cancelDeadline: this.clock.setTimeout(() => this.#fail(attempt, 'offline', true), openTimeoutMs),
+      cancelDeadline: this.clock.setTimeout(() => {
+        if (this.#applyTopicFailure(attempt)) return;
+        // The host may have replaced an accepted stream before the viewer saw its presence.
+        this.#fail(attempt, 'offline', !attempt.accepted || attempt.present);
+      }, openTimeoutMs),
     };
     this.#attempt = attempt;
     this.#handlers?.state('connecting');
@@ -151,13 +160,13 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
       const stream = new WorkspaceRealtimeStream(channel, this.clock, {
         ready: () => { attempt.present = true; this.#ready(attempt); },
         frame: frame => { if (this.#attempt === attempt && attempt.accepted && attempt.present) this.#handlers?.frame(frame); },
-        lost: denied => this.#fail(attempt, denied ? 'denied' : 'offline', !denied),
+        lost: state => this.#failTopic(attempt, state ?? 'offline', state === undefined),
       });
       attempt.stream = stream;
       stream.subscribe();
     } catch (error) {
       const state = wireRefusal(error);
-      this.#fail(attempt, state, state === 'offline');
+      this.#failTopic(attempt, state, state === 'offline');
     }
   }
 
@@ -165,7 +174,7 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
     attempt.cancelExpiry?.();
     const { signal } = attempt.abort;
     const remaining = Math.min(expiresAt - this.clock.now(), WORKSPACE_STREAM_TOKEN_LIFETIME_MS);
-    attempt.cancelExpiry = this.clock.setTimeout(() => this.#fail(attempt, 'offline', true), remaining);
+    attempt.cancelExpiry = this.clock.setTimeout(() => this.#failTopic(attempt, 'offline', true), remaining);
     const renew = async (retries: number) => {
       if (signal.aborted) return;
       try {
@@ -177,7 +186,7 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
       } catch (error) {
         if (signal.aborted) return;
         if (error instanceof StoredWireError && (error.code === 'forbidden' || error.code === 'not_found')) {
-          this.#fail(attempt, 'denied', true);
+          this.#failTopic(attempt, 'denied', true);
         } else {
           attempt.cancelRenewal = this.clock.setTimeout(() => { void renew(retries + 1); }, retryDelay(retries, this.retry));
         }
@@ -201,7 +210,7 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
           this.#fail(attempt, 'denied'); return;
         }
         attempt.accepted = true;
-        this.#ready(attempt);
+        if (!this.#applyTopicFailure(attempt)) this.#ready(attempt);
         return;
       }
       if (reply) {
@@ -222,17 +231,34 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
     if (this.#attempt !== attempt || !attempt.accepted || !attempt.present) return;
     attempt.cancelDeadline();
     this.#retryCount = 0;
+    this.#busyRetryCount = 0;
     this.#handlers?.state('ready');
+  }
+
+  #failTopic(attempt: Attempt, state: WorkspaceState, reconnect: boolean): void {
+    if (this.#attempt !== attempt) return;
+    // The host can reject the command even if the viewer joined the topic first.
+    if (!attempt.accepted && state !== 'replaced') attempt.topicFailure ??= { state, reconnect };
+    else this.#fail(attempt, state, reconnect);
+  }
+
+  #applyTopicFailure(attempt: Attempt): boolean {
+    const failure = attempt.topicFailure;
+    if (!failure) return false;
+    this.#fail(attempt, failure.state, failure.reconnect);
+    return true;
   }
 
   #fail(attempt: Attempt, state: WorkspaceState, reconnect = false): void {
     if (this.#attempt !== attempt) return;
     this.#retire();
-    if (reconnect) {
+    const retryBusy = state === 'busy' && this.#busyRetryCount < maxBusyRetries;
+    if (retryBusy || reconnect) {
+      const retries = retryBusy ? this.#busyRetryCount++ : this.#retryCount++;
       this.#cancelRetry = this.clock.setTimeout(() => {
         this.#cancelRetry = undefined;
         this.#open();
-      }, retryDelay(this.#retryCount++, this.retry));
+      }, retryDelay(retries, this.retry));
     }
     this.#handlers?.state(state);
   }

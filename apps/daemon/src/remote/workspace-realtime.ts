@@ -15,7 +15,12 @@ import type { BroadcastChannel, RealtimeClientPort } from './realtime.js';
 const WORKSPACE_HOST_MESSAGES_PER_SECOND = 100;
 const WORKSPACE_HOST_REGULAR_MESSAGES_PER_SECOND = 80;
 const WORKSPACE_HOST_REGULAR_BURST = 16;
+// One stream can send 20 bulk + 60 terminal messages per rolling second. The host
+// still sends at most 100 total, including ACKs. At one delivery per broadcast those
+// ceilings cost 160 and 200 events/s respectively, before viewer traffic. A tenant
+// rated for 100 events/s cannot sustain either ceiling.
 const WORKSPACE_STREAM_MESSAGES_PER_SECOND = 20;
+const WORKSPACE_TERMINAL_MESSAGES_PER_SECOND = 60;
 const WORKSPACE_STREAM_MESSAGE_BURST = 8;
 const WORKSPACE_BROWSER_FRAMES_PER_SECOND = 8;
 const WORKSPACE_STREAMS_PER_SESSION = 8;
@@ -24,11 +29,15 @@ const WORKSPACE_STREAMS_PER_HOST = 32;
 const WORKSPACE_CLIENT_MESSAGES_PER_SECOND = 60;
 const WORKSPACE_STREAM_BYTES_PER_SECOND = 8 * 1024 * 1024;
 const WORKSPACE_VIEWER_IDLE_MS = 30_000;
+const WORKSPACE_VIEWER_LEAVE_MS = 1_250;
+const WORKSPACE_REPLACEMENT_NOTICE_MS = 1_000;
 
 const hostRefillMs = 1_000 / WORKSPACE_HOST_REGULAR_MESSAGES_PER_SECOND;
 const streamRefillMs = 1_000 / WORKSPACE_STREAM_MESSAGES_PER_SECOND;
 const browserIntervalMs = 1_000 / WORKSPACE_BROWSER_FRAMES_PER_SECOND;
 const terminalEchoPriorityMs = 250;
+const terminalOutputIntervalMs = 25;
+const inlineOutputWaitMs = 8;
 const ackTimeoutMs = 10_000;
 const maxQueuedRequests = 32;
 const maxQueuedEvents = 64;
@@ -78,7 +87,7 @@ class TrafficBudget {
   }
 }
 
-type SendPriority = 'interactive' | 'regular' | 'browser';
+type SendPriority = 'terminal' | 'interactive' | 'regular' | 'browser';
 
 class WorkspaceHostBudget {
   readonly #sends: number[] = [];
@@ -86,12 +95,12 @@ class WorkspaceHostBudget {
 
   availableAt(now: number, priority: SendPriority, ahead = 0): number {
     while (this.#sends.length && this.#sends[0]! <= now - 1_000) this.#sends.shift();
-    // Each broadcast also has a delivery. Keep 20 of the 100 sends for interactive traffic under load.
-    const limit = priority === 'interactive' ? WORKSPACE_HOST_MESSAGES_PER_SECOND : WORKSPACE_HOST_REGULAR_MESSAGES_PER_SECOND;
+    const interactive = priority === 'interactive' || priority === 'terminal';
+    const limit = interactive ? WORKSPACE_HOST_MESSAGES_PER_SECOND : WORKSPACE_HOST_REGULAR_MESSAGES_PER_SECOND;
     const tokens = ahead + (priority === 'browser' ? 2 : 1);
     const oldest = this.#sends[this.#sends.length + tokens - 1 - limit];
     const rollingAt = oldest === undefined ? now : oldest + 1_000;
-    if (priority === 'interactive') return rollingAt;
+    if (interactive) return rollingAt;
     // Starting a browser frame needs a spare token so it gives way to other streams under load.
     const tokenAt = Math.max(this.#nextTokenAt, now) + (tokens - WORKSPACE_HOST_REGULAR_BURST) * hostRefillMs;
     return Math.max(rollingAt, Math.ceil(tokenAt));
@@ -117,15 +126,17 @@ export class WorkspaceRealtimeHost {
       return () => { void existing.close('cancelled'); };
     }
     const streams = [...this.#streams.values()];
-    if (streams.length >= WORKSPACE_STREAMS_PER_HOST ||
-      streams.filter(stream => stream.options.session === options.session).length >= WORKSPACE_STREAMS_PER_SESSION ||
-      streams.filter(stream => stream.options.requester === options.requester).length >= WORKSPACE_STREAMS_PER_REQUESTER) {
+    const requester = streams.filter(stream => stream.options.requester === options.requester);
+    const replaced = requester.length >= WORKSPACE_STREAMS_PER_REQUESTER
+      ? requester.reduce((oldest, stream) => stream.lastActive < oldest.lastActive ? stream : oldest) : undefined;
+    if (streams.length - Number(!!replaced) >= WORKSPACE_STREAMS_PER_HOST ||
+      streams.filter(stream => stream !== replaced && stream.options.session === options.session).length >= WORKSPACE_STREAMS_PER_SESSION) {
       throw commandError('busy', 'Too many workspace streams are open.');
     }
     const stream = new WorkspaceRealtimeStream(this.client, this.clock, this.#budget, options, () => this.#streams.delete(options.channel), this.transport);
+    stream.open();
+    if (replaced) void replaced.close('replaced');
     this.#streams.set(options.channel, stream);
-    try { stream.open(); }
-    catch (error) { this.#streams.delete(options.channel); throw error; }
     void stream.join(this.authorize);
     return () => { void stream.close('cancelled'); };
   }
@@ -136,9 +147,9 @@ export class WorkspaceRealtimeHost {
   }
 }
 
-type Outgoing = { messages: WorkspaceDataMessage[]; kind: 'response' | 'event' | 'browser'; priority: SendPriority };
+type Outgoing = { messages: WorkspaceDataMessage[]; kind: 'response' | 'event' | 'browser'; priority: SendPriority; terminalOutput?: true };
 
-type EventEntry = { event: WorkspaceEvent; bytes: number; interactive: boolean };
+type EventEntry = { event: WorkspaceEvent; bytes: number };
 
 function encodedBytes(value: unknown): number { return Buffer.byteLength(JSON.stringify(value)); }
 
@@ -147,6 +158,7 @@ class WorkspaceRealtimeStream {
   readonly #window = new WorkspaceSendWindow();
   readonly #inbound = new TrafficBudget(WORKSPACE_CLIENT_MESSAGES_PER_SECOND);
   readonly #outbound = new TrafficBudget(WORKSPACE_STREAM_MESSAGES_PER_SECOND);
+  readonly #terminalBudget = new TrafficBudget(WORKSPACE_TERMINAL_MESSAGES_PER_SECOND);
   readonly #requests: { request: WorkspaceRequest; bytes: number }[] = [];
   readonly #events: EventEntry[] = [];
   #requestBytes = 0;
@@ -154,6 +166,8 @@ class WorkspaceRealtimeStream {
   #channel: BroadcastChannel | undefined;
   #subscription: WorkspaceSubscription | undefined;
   #started = false;
+  #viewerPresent = false;
+  #lastActive: number;
   #closed = false;
   #joined = false;
   #sending = false;
@@ -161,11 +175,15 @@ class WorkspaceRealtimeStream {
   #nextStreamTokenAt = -Infinity;
   #nextBrowserAt = -Infinity;
   #terminalInput: { id: string; until: number } | undefined;
+  #inlineReplyId: string | undefined;
+  #inlineOutputUntil = -Infinity;
+  #nextTerminalOutputAt = -Infinity;
   #ack: WorkspaceAck | undefined;
   #response: WorkspaceResponse | undefined;
   #browser: WorkspaceEvent<'browser.event'> | undefined;
   #outgoing: Outgoing | undefined;
   #idleTimer: TimerHandle | undefined;
+  #viewerLeaveTimer: TimerHandle | undefined;
   #sendTimer: TimerHandle | undefined;
   #ackTimer: TimerHandle | undefined;
   #stallTimer: TimerHandle | undefined;
@@ -177,7 +195,11 @@ class WorkspaceRealtimeStream {
   #streamClient: RealtimeClientPort | undefined;
 
   constructor(private readonly client: RealtimeClientPort, private readonly clock: RemoteClock, private readonly hostBudget: WorkspaceHostBudget,
-    readonly options: WorkspaceRealtimeOpen, private readonly remove: () => void, private readonly transport?: WorkspaceStreamTransport) {}
+    readonly options: WorkspaceRealtimeOpen, private readonly remove: () => void, private readonly transport?: WorkspaceStreamTransport) {
+    this.#lastActive = clock.now();
+  }
+
+  get lastActive(): number { return this.#lastActive; }
 
   open(): void {
     this.#subscription = this.options.subscribe((event, kind) => this.#event(event, kind));
@@ -224,7 +246,7 @@ class WorkspaceRealtimeStream {
     this.#closed = true;
     this.options.log?.workspaceClosed(this.options.session, 'remote', reason);
     this.remove();
-    for (const timer of [this.#idleTimer, this.#sendTimer, this.#ackTimer, this.#stallTimer, this.#renewTimer, this.#floodTimer]) {
+    for (const timer of [this.#idleTimer, this.#viewerLeaveTimer, this.#sendTimer, this.#ackTimer, this.#stallTimer, this.#renewTimer, this.#floodTimer]) {
       if (timer) this.clock.clearTimeout(timer);
     }
     this.#subscription?.close();
@@ -235,10 +257,21 @@ class WorkspaceRealtimeStream {
     const channel = this.#channel;
     this.#channel = undefined;
     if (channel) {
+      if (reason === 'replaced') await this.#notifyReplacement(channel);
       try { await ((this.#streamClient ?? this.client).removeChannel?.(channel) ?? channel.unsubscribe()); }
       catch { /* The socket can already be disconnected. */ }
     }
     this.#streamClient?.realtime.disconnect?.();
+  }
+
+  async #notifyReplacement(channel: BroadcastChannel): Promise<void> {
+    if (channel.state !== 'joined' || !channel.socket?.isConnected() || !channel.track) return;
+    let timer: TimerHandle | undefined;
+    try {
+      await Promise.race([channel.track({ role: 'host', reason: 'replaced' }),
+        new Promise<void>(resolve => { timer = schedule(this.clock, resolve, WORKSPACE_REPLACEMENT_NOTICE_MS); })]);
+    } catch { /* A disconnected viewer cannot receive the retirement notice. */ }
+    finally { if (timer) this.clock.clearTimeout(timer); }
   }
 
   #validateConnection(connection: WorkspaceStreamConnection): void {
@@ -290,17 +323,38 @@ class WorkspaceRealtimeStream {
     } catch { await this.close('join_failed'); }
   }
 
+  #hasViewer(): boolean {
+    return !!this.#channel && Object.values(this.#channel.presenceState()).some(entries => entries.some(entry => entry.role === 'viewer'));
+  }
+
   #presence(): void {
     if (this.#closed || !this.#joined || !this.#channel) return;
-    if (Object.values(this.#channel.presenceState()).some(entries => entries.some(entry => entry.role === 'viewer'))) {
+    if (this.#hasViewer()) {
+      if (!this.#viewerPresent) this.#lastActive = this.clock.now();
+      this.#viewerPresent = true;
       this.#started = true;
+      if (this.#viewerLeaveTimer) this.clock.clearTimeout(this.#viewerLeaveTimer);
+      this.#viewerLeaveTimer = undefined;
+      this.#idle();
+    } else if (this.#viewerPresent) {
+      this.#viewerPresent = false;
       if (this.#idleTimer) this.clock.clearTimeout(this.#idleTimer);
       this.#idleTimer = undefined;
-    } else this.#idle();
+      this.#viewerLeaveTimer = schedule(this.clock, () => {
+        this.#viewerLeaveTimer = undefined;
+        if (this.#hasViewer()) this.#presence();
+        else void this.close('viewer_left');
+      }, WORKSPACE_VIEWER_LEAVE_MS);
+    } else if (!this.#viewerLeaveTimer) this.#idle();
   }
 
   #idle(): void {
-    this.#idleTimer ??= schedule(this.clock, () => { void this.close('viewer_idle'); }, WORKSPACE_VIEWER_IDLE_MS);
+    this.#idleTimer ??= schedule(this.clock, () => {
+      this.#idleTimer = undefined;
+      if (!this.#joined || !this.#viewerPresent && !this.#hasViewer()) { void this.close('viewer_idle'); return; }
+      if (this.#channel?.socket && !this.#channel.socket.isConnected()) { void this.close('channel_lost'); return; }
+      this.#presence();
+    }, WORKSPACE_VIEWER_IDLE_MS);
   }
 
   #receive(value: unknown): void {
@@ -315,7 +369,7 @@ class WorkspaceRealtimeStream {
       const before = this.#decoder.lostMessages;
       const decoded = this.#decoder.push(value, now);
       if (decoded.type === 'ack') {
-        if (this.#window.acknowledge(decoded)) { this.#watchForStalledWindow(); void this.#flush(); }
+        if (this.#window.acknowledge(decoded)) { this.#lastActive = now; this.#watchForStalledWindow(); void this.#flush(); }
         return;
       }
       if (this.#decoder.lostMessages > before) { void this.close('resync_required'); return; }
@@ -324,6 +378,7 @@ class WorkspaceRealtimeStream {
       if (!decoded.frame) return;
       if (decoded.frame.type !== 'request') { void this.close('invalid_message'); return; }
       this.#started = true;
+      this.#lastActive = now;
       this.#enqueue(decoded.frame);
     } catch { void this.close('invalid_message'); }
   }
@@ -364,7 +419,10 @@ class WorkspaceRealtimeStream {
         throw new WorkspaceError('forbidden', 'This workspace method requires control access.');
       }
       if (entry.request.method === 'terminal.write' && entry.request.params.data.length) {
-        this.#terminalInput = { id: entry.request.params.id, until: this.clock.now() + terminalEchoPriorityMs };
+        const { id } = entry.request.params;
+        const now = this.clock.now();
+        this.#terminalInput = { id, until: now + terminalEchoPriorityMs };
+        this.#inlineOutputUntil = now + inlineOutputWaitMs;
       }
       const result = await subscription.call(method, params, this.options.access);
       response = { ...header, outcome: 'accepted', result } as WorkspaceResponse;
@@ -377,6 +435,9 @@ class WorkspaceRealtimeStream {
           : { code: 'unavailable', message: 'The workspace operation could not finish.', retryable: true } };
     }
     if (this.#closed) return;
+    this.#inlineOutputUntil = -Infinity;
+    const request = entry.request;
+    this.#inlineReplyId = request.method === 'terminal.write' && request.params.inlineOutput && request.params.data.length ? request.params.id : undefined;
     this.#response = response;
     void this.#flush();
   }
@@ -390,62 +451,88 @@ class WorkspaceRealtimeStream {
       if (event.event === 'browser.event' && event.data.type === 'close' && this.#browser?.data.id === event.data.id) this.#browser = undefined;
       const tail = this.#events.at(-1);
       let bytes = encodedBytes(event);
-      let interactive = false;
-      if (event.event === 'terminal.data' && this.#terminalInput?.id === event.data.id) {
-        interactive = this.clock.now() <= this.#terminalInput.until;
-        this.#terminalInput = undefined;
-      }
       if (event.event === 'terminal.data' && tail?.event.event === 'terminal.data' && event.data.id === tail.event.data.id &&
         event.data.offset === tail.event.data.offset + tail.event.data.data.length && tail.bytes + bytes <= maxTerminalBatchBytes &&
-        this.#tailRateLimited(tail.interactive)) {
+        this.#tailRateLimited(tail)) {
         const combined = { ...tail.event, data: { ...tail.event.data, data: tail.event.data.data + event.data.data } };
-        interactive ||= tail.interactive;
         this.#eventBytes -= tail.bytes;
         this.#events.pop();
         event = combined;
         bytes = encodedBytes(event);
       }
       if (this.#events.length >= maxQueuedEvents || this.#eventBytes + bytes > queueBytes) { void this.close('queue_full'); return; }
-      this.#events.push({ event, bytes, interactive });
+      this.#events.push({ event, bytes });
       this.#eventBytes += bytes;
     }
     void this.#flush();
   }
 
-  #tailRateLimited(interactive: boolean): boolean {
+  #isTerminalOutput(event: WorkspaceEvent | undefined, now: number): event is WorkspaceEvent<'terminal.data'> {
+    const input = this.#terminalInput;
+    return event?.event === 'terminal.data' && input !== undefined && event.data.id === input.id && now <= input.until;
+  }
+
+  #tailRateLimited(tail: EventEntry): boolean {
     const now = this.clock.now();
     const ahead = this.#events.length - 1 + (this.#outgoing?.messages.length ?? 0) + Number(!!this.#ack) + Number(!!this.#response);
-    return this.#availableAt(WORKSPACE_LIMITS.messageBytes, now, interactive ? 'interactive' : 'regular', ahead) > now;
+    if (this.#isTerminalOutput(tail.event, now)) {
+      return now < this.#nextTerminalOutputAt || now < this.#inlineOutputUntil ||
+        this.#availableAt(WORKSPACE_LIMITS.messageBytes, now, 'terminal', ahead) > now;
+    }
+    return this.#availableAt(WORKSPACE_LIMITS.messageBytes, now, 'regular', ahead) > now;
   }
 
   #availableAt(bytes: number, now: number, priority: SendPriority, ahead = 0): number {
+    const hostAt = this.hostBudget.availableAt(now, priority, ahead);
+    if (priority === 'terminal') return Math.max(hostAt, this.#terminalBudget.availableAt(bytes, now));
     // The bucket refills one token per interval, up to one burst.
     const tokenAt = Math.max(this.#nextStreamTokenAt, now) + (ahead + 1 - WORKSPACE_STREAM_MESSAGE_BURST) * streamRefillMs;
-    return Math.max(tokenAt, this.#outbound.availableAt(bytes, now), this.hostBudget.availableAt(now, priority, ahead));
+    return Math.max(tokenAt, this.#outbound.availableAt(bytes, now), hostAt);
   }
 
-  #nextPriority(): SendPriority {
+  #nextPriority(now: number): SendPriority {
     if (this.#ack) return 'interactive';
     if (this.#outgoing) return this.#outgoing.priority;
     if (this.#response) {
       const { method } = this.#response;
-      return method === 'terminal.write' || method === 'terminal.resize' || method === 'browser.send' ? 'interactive' : 'regular';
+      if (method === 'terminal.write' && this.options.access === 'control') return 'terminal';
+      return method === 'terminal.resize' || method === 'browser.send' ? 'interactive' : 'regular';
     }
-    if (this.#events.length) return this.#events[0]!.interactive ? 'interactive' : 'regular';
+    if (this.#events.length) return this.#terminalEventIndex(now) >= 0 ? 'terminal' : 'regular';
     return 'browser';
   }
 
-  #nextFrame(now: number): { frame: WorkspaceFrame; kind: Outgoing['kind'] } | undefined {
+  #terminalEventIndex(now: number): number {
+    const input = this.#terminalInput;
+    if (!input || now > input.until) return -1;
+    const index = this.#events.findIndex(({ event }) => (event.event === 'terminal.data' || event.event === 'terminal.exit') && event.data.id === input.id);
+    return this.#events[index]?.event.event === 'terminal.data' ? index : -1;
+  }
+
+  #takeEvent(index: number): EventEntry | undefined {
+    const [next] = this.#events.splice(index, 1);
+    if (next) this.#eventBytes -= next.bytes;
+    return next;
+  }
+
+  #nextFrame(now: number): { frame: WorkspaceFrame; kind: Outgoing['kind']; terminalOutput?: true } | undefined {
     if (this.#response) {
-      const frame = this.#response;
+      const reply = this.#response;
       this.#response = undefined;
-      return { frame, kind: 'response' };
+      const terminal = this.#inlineReplyId;
+      this.#inlineReplyId = undefined;
+      const index = terminal ? this.#terminalEventIndex(now) : -1;
+      const first = this.#events[index];
+      if (reply.method === 'terminal.write' && reply.outcome === 'accepted' && first &&
+        first.bytes <= WORKSPACE_LIMITS.messageBytes - 1024 && first.event.event === 'terminal.data' && first.event.data.id === terminal) {
+        this.#takeEvent(index);
+        return { frame: { ...reply, output: first.event.data }, kind: 'response', terminalOutput: true };
+      }
+      return { frame: reply, kind: 'response' };
     }
-    const next = this.#events.shift();
-    if (next) {
-      this.#eventBytes -= next.bytes;
-      return { frame: next.event, kind: 'event' };
-    }
+    const terminalIndex = this.#terminalEventIndex(now);
+    const next = this.#takeEvent(Math.max(0, terminalIndex));
+    if (next) return { frame: next.event, kind: 'event', ...(terminalIndex >= 0 ? { terminalOutput: true } : {}) };
     if (this.#browser && now >= this.#nextBrowserAt) {
       const frame = this.#browser;
       this.#browser = undefined;
@@ -466,18 +553,19 @@ class WorkspaceRealtimeStream {
     try {
       while (!this.#closed && (this.#ack || this.#outgoing || this.#response || this.#events.length || this.#browser)) {
         const now = this.clock.now();
-        const priority = this.#nextPriority();
+        const priority = this.#nextPriority(now);
         let message: WorkspaceMessage;
         if (this.#ack) message = this.#ack;
         else {
           if (!this.#outgoing) {
             // Wait before encoding so the newest browser image can replace one that has not started sending.
-            if (this.#window.unacknowledgedBytes + WORKSPACE_LIMITS.messageBytes > WORKSPACE_LIMITS.unacknowledgedBytes) return;
-            const available = this.#availableAt(WORKSPACE_LIMITS.messageBytes, now, priority);
+            if (priority !== 'terminal' && this.#window.unacknowledgedBytes + WORKSPACE_LIMITS.messageBytes > WORKSPACE_LIMITS.unacknowledgedBytes) return;
+            const outputAt = priority === 'terminal' && !this.#response ? Math.max(this.#nextTerminalOutputAt, this.#inlineOutputUntil) : now;
+            const available = Math.max(outputAt, this.#availableAt(WORKSPACE_LIMITS.messageBytes, now, priority));
             if (available > now) { this.#wakeAt(available); return; }
             const next = this.#nextFrame(now);
             if (!next) { this.#wakeAt(this.#nextBrowserAt); return; }
-            this.#outgoing = { kind: next.kind, priority, messages: encodeWorkspaceFrame(next.frame, this.#window.nextSequence) };
+            this.#outgoing = { kind: next.kind, priority, ...(next.terminalOutput ? { terminalOutput: true } : {}), messages: encodeWorkspaceFrame(next.frame, this.#window.nextSequence) };
           }
           message = this.#outgoing.messages[0]!;
         }
@@ -491,9 +579,14 @@ class WorkspaceRealtimeStream {
           this.#stallTimer ??= schedule(this.clock, () => { void this.close('acknowledgement_timeout'); }, ackTimeoutMs);
         }
         const sentAt = this.clock.now();
-        this.#outbound.charge(bytes, sentAt);
+        if (priority === 'terminal') {
+          this.#terminalBudget.charge(bytes, sentAt);
+          if (this.#outgoing?.terminalOutput) this.#nextTerminalOutputAt = sentAt + terminalOutputIntervalMs;
+        } else {
+          this.#outbound.charge(bytes, sentAt);
+          this.#nextStreamTokenAt = Math.max(this.#nextStreamTokenAt, sentAt) + streamRefillMs;
+        }
         this.hostBudget.charge(sentAt);
-        this.#nextStreamTokenAt = Math.max(this.#nextStreamTokenAt, sentAt) + streamRefillMs;
         if (this.#outgoing?.kind === 'browser' && (message.type === 'frame' || message.type === 'part' && message.sequence === message.first)) {
           this.#nextBrowserAt = sentAt + browserIntervalMs;
           this.#outgoing.priority = 'regular';

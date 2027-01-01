@@ -51,3 +51,45 @@ it('preserves a method refusal and rejects invalid input without calling the tra
   await expect(pending).rejects.toMatchObject({ code: 'forbidden', message: 'Git writes are disabled.', retryable: false });
   client.close();
 });
+
+it('opts in to inline terminal output and dispatches it before resolving the matching write', async () => {
+  const { client, handlers, send } = make();
+  const calls: string[] = [];
+  const output = { id: 'terminal', data: 'a', offset: 2 };
+  const attachment = vi.fn(() => { calls.push('attachment'); });
+  const listener = vi.fn(() => { calls.push('event'); });
+  client.attachTerminal(output.id, attachment, { offset: output.offset });
+  client.on('terminal.data', listener);
+  const read = send.mock.calls[0]![0];
+  expect(read).toMatchObject({ method: 'terminal.read', params: { id: output.id } });
+  const pending = client.call('terminal.write', { id: output.id, data: 'a' }).then(result => { calls.push('reply'); return result; });
+  const write = send.mock.calls[1]![0];
+  expect(write).toEqual({ type: 'request', id: write.id, method: 'terminal.write', params: { id: output.id, data: 'a', inlineOutput: true } });
+
+  const reply = { type: 'response', re: write.id, method: 'terminal.write', outcome: 'accepted', result: null, output } as const;
+  handlers.frame({ ...reply, re: read.id });
+  expect(calls).toEqual([]);
+  handlers.frame({ type: 'response', re: read.id, method: 'terminal.read', outcome: 'accepted', result: null });
+  handlers.frame(reply);
+  handlers.frame(reply);
+  expect(attachment).toHaveBeenCalledExactlyOnceWith(output);
+  expect(listener).toHaveBeenCalledExactlyOnceWith(output);
+  expect(calls).toEqual(['attachment', 'event']);
+  await expect(pending).resolves.toBeNull();
+  expect(calls).toEqual(['attachment', 'event', 'reply']);
+  client.close();
+});
+
+it('still receives separate terminal events when a host returns a plain write reply', async () => {
+  const { client, handlers, send } = make();
+  const output = { id: 'terminal', data: 'a', offset: 0 };
+  const listener = vi.fn();
+  client.on('terminal.data', listener);
+  const pending = client.call('terminal.write', { id: output.id, data: 'a' });
+  handlers.frame({ type: 'response', re: send.mock.calls[0]![0].id, method: 'terminal.write', outcome: 'accepted', result: null });
+  await expect(pending).resolves.toBeNull();
+  expect(listener).not.toHaveBeenCalled();
+  handlers.frame({ type: 'event', event: 'terminal.data', data: output });
+  expect(listener).toHaveBeenCalledExactlyOnceWith(output);
+  client.close();
+});

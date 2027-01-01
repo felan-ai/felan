@@ -81,16 +81,20 @@ list.
 
 Session Git metadata reports the branch, worktree status and divergence from
 upstream without refreshing the index. The daemon reads it when a root session
-opens or moves, after a tool finishes, or when an attach, snapshot, list or
-publication needs a value last checked at least five seconds ago. Requests use
-the cached value while the read runs in the background. Listing an evicted
-session does not restore it to read Git metadata. The daemon does not poll
-idle sessions. A plain folder has no Git block. The daemon sends
+opens or moves, after a tool finishes, when a workspace watch starts or reports
+a change, or when an attach, snapshot, list or publication needs a value last
+checked at least five seconds ago. Requests use the cached value while the read
+runs in the background. Listing an evicted session does not restore it to read
+Git metadata. The daemon does not poll idle sessions for Git metadata. A plain
+folder has no Git block. If a repository appears in a watched folder, the next
+reported change can publish its first Git block. The daemon sends
 `repository: false` to clear a block it already sent. If Git metadata is ready
 when a move finishes, the local folder change carries it. Otherwise a small
 Git event follows the folder change. If you switch branches in your own
-terminal, the chip updates on the next refresh. The Changes tab always reads
-the current state and change count with `git.status`. Workspace Git reads disable fsmonitor,
+terminal, the chip updates when the active workspace watch reports the change.
+If nobody is watching, the chip updates on the next refresh, including when a
+viewer starts watching again. The Changes tab always reads the current state
+and change count with `git.status`. Workspace Git reads disable fsmonitor,
 optional locks and lazy fetches, and disallow Git transports as a fallback for
 older Git versions.
 An explicit status read still uses the repository's configured clean filters.

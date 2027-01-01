@@ -24,7 +24,7 @@ const workspaceOpeningPrefix = 'Opening workspace stream ';
 const workspaceClosedPrefix = 'Closed workspace stream ';
 const workspaceFailurePrefix = 'Workspace call ';
 const workspacePrefixes = [workspaceOpeningPrefix, workspaceClosedPrefix, workspaceFailurePrefix];
-const normalWorkspaceCloses = ['client_closed', 'socket_closed', 'cancelled', 'host_closed', 'viewer_idle'] as const;
+const normalWorkspaceCloses = ['client_closed', 'socket_closed', 'cancelled', 'host_closed', 'viewer_idle', 'viewer_left', 'replaced'] as const;
 export type WorkspaceCloseReason = typeof normalWorkspaceCloses[number] | 'transport_error' | 'resync_required' | 'invalid_message'
   | 'join_failed' | 'channel_lost' | 'traffic_limit' | 'acknowledgement_timeout' | 'queue_full' | 'send_failed';
 type WorkspaceLocation = 'local' | 'remote';

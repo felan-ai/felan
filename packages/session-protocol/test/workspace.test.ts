@@ -8,7 +8,7 @@ import {
   parseOperationResult, parsePublishedSession, parseRemoteCommand, parseRemoteCommandOutcome, parseRemoteConfigureParams, parseRemoteStatus, parseServerEnvelope, parseSessionSnapshot,
   parseWorkspaceFrame, parseWorkspaceMessage, parseWorkspaceParams, parseWorkspaceResult, parseWorkspaceStreamConnection, parseWorkspaceStreamToken,
   utf8Bytes, workspaceTopic,
-  type WorkspaceEvent, type WorkspaceFrame, type WorkspaceMethod, type WorkspaceParams, type WorkspaceResult,
+  type WorkspaceEvent, type WorkspaceFrame, type WorkspaceMethod, type WorkspaceParams, type WorkspaceRequest, type WorkspaceResponse, type WorkspaceResult,
 } from '../src/index.js';
 import { remoteStatus, request, snapshot, workspaceChannel } from './fixtures.js';
 
@@ -117,6 +117,34 @@ describe('workspace methods', () => {
     const failure = { type: 'response', re: '1', method: 'git.action', outcome: 'rejected', error: { code: 'forbidden', message: 'Read only', retryable: false } };
     expect(parseWorkspaceFrame(failure)).toEqual(failure);
     expect(() => parseWorkspaceFrame({ ...failure, method: 'git.unknown' })).toThrow();
+  });
+
+  it('accepts only literal true for the terminal write inline output opt-in', () => {
+    const request = { type: 'request', id: '1', method: 'terminal.write',
+      params: { id: terminal.id, data: 'a', inlineOutput: true },
+    } satisfies WorkspaceRequest<'terminal.write'>;
+    expect(parseWorkspaceFrame(request)).toEqual(request);
+    for (const inlineOutput of [false, null, 'true', 1]) {
+      expect(() => parseWorkspaceFrame({ ...request, params: { ...request.params, inlineOutput } })).toThrow();
+    }
+  });
+
+  it('carries terminal data on an accepted terminal write reply without changing its result', () => {
+    const response = { type: 'response', re: '1', method: 'terminal.write', outcome: 'accepted', result: null } as const;
+    const output = { id: terminal.id, data: 'é', offset: 2 };
+    const inline = { ...response, output } satisfies WorkspaceResponse<'terminal.write'>;
+    expect(parseWorkspaceFrame(response)).toEqual(response);
+    expect(parseWorkspaceFrame(inline)).toEqual(inline);
+    expect(parseWorkspaceMessage(encodeWorkspaceFrame(inline, 1)[0])).toEqual({ type: 'frame', sequence: 1, frame: inline });
+    expect(() => parseWorkspaceFrame({ ...inline, output: { ...output, offset: -1 } })).toThrow();
+    expect(() => parseWorkspaceFrame({ ...inline, output: { ...output, data: 'é'.repeat(WORKSPACE_LIMITS.scrollbackBytes / 2 + 1) } })).toThrow('UTF-8 field limit');
+    expect(() => parseWorkspaceFrame({ ...response, result: output })).toThrow();
+
+    const other = { ...response, method: 'terminal.resize' };
+    const refused = { type: 'response', re: response.re, method: response.method, outcome: 'rejected',
+      error: { code: 'forbidden', message: 'Read only', retryable: false } };
+    expect(parseWorkspaceFrame({ ...other, output })).toEqual(other);
+    expect(parseWorkspaceFrame({ ...refused, output })).toEqual(refused);
   });
 });
 
