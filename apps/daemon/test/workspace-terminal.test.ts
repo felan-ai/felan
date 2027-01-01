@@ -43,7 +43,7 @@ function fakeTerminal() {
   return { handle, print, exit: (code: number) => { exitCode = code; wake?.(); }, drop: (bytes: number) => { pending = Buffer.alloc(0); offset += bytes; } };
 }
 
-function fixture(supported = true) {
+function fixture(supported = true, onTerminalActivity?: (session: string, runtime: AgentRuntime) => Promise<boolean>) {
   const terminals: ReturnType<typeof fakeTerminal>[] = [];
   const start = vi.fn(async (_options: AgentRuntimeInteractiveTerminalOptions): Promise<AgentRuntimeInteractiveTerminal> => {
     const terminal = fakeTerminal();
@@ -51,12 +51,152 @@ function fixture(supported = true) {
     return terminal.handle;
   });
   const runtime = { kind: 'docker', cwd, ...(supported ? { terminals: { startInteractive: start } } : {}) } as unknown as AgentRuntime;
-  const service = new WorkspaceService({ lookup: async () => ({ runtime, folder: cwd }) });
+  const service = new WorkspaceService({ lookup: async () => ({ runtime, folder: cwd }), onTerminalActivity });
   cleanups.push(async () => { await Promise.all(['session', 'other'].map(session => service.sessionClosed(session))); service.close(); });
   const open = (session = 'session') => service.call(session, 'terminal.open', size, 'control');
   const snapshot = (id: string) => service.call('session', 'terminal.read', { id }, 'control');
   return { service, open, snapshot, start, terminals };
 }
+
+it.each(['repository', 'plain folder'] as const)('refreshes unwatched Git state after Enter in a %s', async mode => {
+  const { registry, root, cwd } = await realFixture();
+  const { sessionId: session, agentRuntime: runtime } = root;
+  const git = async (...args: string[]) => {
+    expect(await runtime.exec('git', args, { cwd, timeout: 10_000 })).toMatchObject({ code: 0 });
+  };
+  if (mode === 'repository') await git('init', '--quiet', '--initial-branch=main');
+  await registry.sessionGit.refresh(session);
+  const { snapshot } = await registry.attach(session, { principal: 'test', kind: 'tui' });
+  expect(snapshot.git?.branch).toBe(mode === 'repository' ? 'main' : undefined);
+  const changes = vi.fn();
+  registry.subscribe(session, event => { if ('change' in event && event.change.type === 'git.updated') changes(event.change); });
+  const refresh = vi.spyOn(registry, 'refreshTerminalGit');
+  const watch = vi.spyOn(runtime, 'watch');
+  const terminal = fakeTerminal();
+  vi.spyOn(runtime.terminals!, 'startInteractive').mockResolvedValue(terminal.handle);
+  const { workspace, close } = createRegistryWorkspace(registry, undefined, new AbortController().signal);
+  cleanups.push(close);
+  const notices = vi.fn();
+  const viewer = workspace.subscribe(session, event => { if (event.event === 'watch.changed') notices(event); });
+  const { id } = await viewer.call('terminal.open', size, 'control');
+  terminal.handle.write.mockImplementation(async () => {
+    if (mode === 'repository') await git('switch', '--quiet', '-c', 'other');
+    terminal.print('prompt>');
+  });
+  vi.useFakeTimers();
+  const input = mode === 'repository' ? 'git switch -c other\r' : 'printf done\r';
+  await viewer.call('terminal.write', { id, data: input }, 'control');
+  await vi.advanceTimersByTimeAsync(399);
+  const read = await viewer.call('terminal.read', { id, inspectChild: true }, 'control');
+  expect(read).toMatchObject({ output: 'prompt>' });
+  expect(read).not.toHaveProperty('hasChild');
+  expect(refresh).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(refresh).toHaveBeenCalledExactlyOnceWith(session, runtime);
+  expect(await refresh.mock.results[0]!.value).toBe(mode === 'repository');
+  if (mode === 'repository') {
+    expect(changes.mock.calls).toEqual([[{ type: 'git.updated', git: { repository: true, branch: 'other', worktree: false } }]]);
+    expect(notices).toHaveBeenCalledExactlyOnceWith({ type: 'event', event: 'watch.changed', data: {} });
+  } else {
+    expect(changes).not.toHaveBeenCalled();
+    expect(notices).not.toHaveBeenCalled();
+  }
+  expect(watch).not.toHaveBeenCalled();
+});
+
+it('does not refresh on output or a write without Enter', async () => {
+  vi.useFakeTimers();
+  const activity = vi.fn(async () => true);
+  const { service, terminals, open } = fixture(true, activity);
+  const { id } = await open();
+  terminals[0]!.print('hello\n');
+  await service.call('session', 'terminal.write', { id, data: 'no enter' }, 'control');
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect(activity).not.toHaveBeenCalled();
+});
+
+it('waits for output quiet on a non-host runtime after a newline write', async () => {
+  vi.useFakeTimers();
+  const activity = vi.fn(async () => true);
+  const { service, terminals, open } = fixture(true, activity);
+  const { id } = await open();
+  const changes = vi.fn();
+  const viewer = service.subscribe('session', event => { if (event.event === 'watch.changed') changes(); });
+  await viewer.call('terminal.write', { id, data: 'build\n' }, 'control');
+  for (let i = 0; i < 10; i++) {
+    await vi.advanceTimersByTimeAsync(300);
+    terminals[0]!.print('build output\n');
+    await vi.advanceTimersByTimeAsync(0);
+  }
+  await vi.advanceTimersByTimeAsync(399);
+  expect(activity).not.toHaveBeenCalled();
+  expect(changes).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(activity).toHaveBeenCalledExactlyOnceWith('session', expect.objectContaining({ kind: 'docker' }));
+  expect(changes).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(4_000);
+  expect(activity).toHaveBeenCalledOnce();
+});
+
+it('coalesces five Enters across terminals and reads the final state on the trailing edge', async () => {
+  vi.useFakeTimers();
+  let state = 0;
+  const reads = vi.fn(() => state);
+  const { service, open } = fixture(true, async () => { reads(); return true; });
+  const first = await open();
+  const second = await open();
+  const enter = async (id: string) => {
+    state++;
+    await service.call('session', 'terminal.write', { id, data: '\r' }, 'control');
+  };
+  await enter(first.id);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(reads.mock.results.map(result => result.value)).toEqual([1]);
+  for (const { id } of [second, first, second, first]) {
+    await enter(id);
+    await vi.advanceTimersByTimeAsync(100);
+  }
+  await vi.advanceTimersByTimeAsync(1_499);
+  expect(reads.mock.results.map(result => result.value)).toEqual([1]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(reads.mock.results.map(result => result.value)).toEqual([1, 5]);
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(reads).toHaveBeenCalledTimes(2);
+});
+
+it('refreshes an armed terminal on natural exit without waiting for quiet', async () => {
+  vi.useFakeTimers();
+  const activity = vi.fn(async () => true);
+  const { service, terminals, open } = fixture(true, activity);
+  const { id } = await open();
+  await service.call('session', 'terminal.write', { id, data: 'exit\r' }, 'control');
+  terminals[0]!.exit(0);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(activity).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(activity).toHaveBeenCalledOnce();
+});
+
+it.each(['terminal', 'session', 'service'] as const)('clears quiet and trailing refreshes on %s close', async mode => {
+  vi.useFakeTimers();
+  const activity = vi.fn(async () => true);
+  const { service, open } = fixture(true, activity);
+  const first = await open();
+  const second = mode === 'terminal' ? first : await open();
+  const enter = (id: string) => service.call('session', 'terminal.write', { id, data: '\r' }, 'control');
+  await enter(first.id);
+  await vi.advanceTimersByTimeAsync(400);
+  expect(activity).toHaveBeenCalledOnce();
+  await enter(first.id);
+  await vi.advanceTimersByTimeAsync(400);
+  if (second !== first) await enter(second.id);
+  if (mode === 'terminal') await service.call('session', 'terminal.close', { id: first.id }, 'control');
+  else if (mode === 'session') await service.sessionClosed('session');
+  else await service.close();
+  expect(vi.getTimerCount()).toBe(0);
+  await vi.advanceTimersByTimeAsync(4_000);
+  expect(activity).toHaveBeenCalledOnce();
+});
 
 it('batches split UTF-8 output and lets a second viewer catch up by UTF-16 offset', async () => {
   vi.useFakeTimers();

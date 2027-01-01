@@ -1282,12 +1282,21 @@ export class SessionRegistry {
       ...(pendingCwd === undefined ? {} : { pendingCwd }), ...(git ? { git } : {}) } });
   }
 
-  refreshWatchedGit(id: string, runtime: AgentRuntime): void {
+  private canRefreshWorkspaceGit(id: string, runtime: AgentRuntime): boolean {
     const entry = this.entries.get(id);
     const move = this.relocations.get(id);
-    if (!entry || entry.binding.agentRuntime !== runtime || entry.disposing || this.closing.has(id) || this.stopping || this.failure
-      || move && !move.cwdPublished && move.fromRuntime === runtime) return;
-    void this.sessionGit.refresh(id);
+    return entry?.binding.agentRuntime === runtime && !entry.disposing && !this.closing.has(id) && !this.stopping && !this.failure
+      && !(move && !move.cwdPublished && move.fromRuntime === runtime);
+  }
+
+  refreshWatchedGit(id: string, runtime: AgentRuntime): void {
+    if (this.canRefreshWorkspaceGit(id, runtime)) void this.sessionGit.refresh(id);
+  }
+
+  async refreshTerminalGit(id: string, runtime: AgentRuntime): Promise<boolean> {
+    if (!this.canRefreshWorkspaceGit(id, runtime)) return false;
+    await this.sessionGit.refresh(id);
+    return this.canRefreshWorkspaceGit(id, runtime) && this.sessionGit.get(id, this.options.store.sessionMetadata(id).cwd)?.repository === true;
   }
 
   gitForView(id: string, cwd: string): PublishedGit | undefined {

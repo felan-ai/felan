@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { AgentRuntimeInteractiveTerminal } from '@felan-ai/agent-core';
+import type { AgentRuntime, AgentRuntimeInteractiveTerminal } from '@felan-ai/agent-core';
 import { WORKSPACE_LIMITS, type WorkspaceMethod, type WorkspaceParams, type WorkspaceTerminalInfo } from '@felan-ai/session-protocol';
 import { workspaceError } from './errors.js';
 import type { WorkspaceContext, WorkspaceDispatch } from './handlers.js';
 
 const batchMs = 16;
+// Give command echo and short gaps in output time to pass. Silence is not proof of exit.
+const commandQuietMs = 400;
+const commandRefreshSpacingMs = 2_000;
 const { scrollbackBytes, terminalsPerSession } = WORKSPACE_LIMITS;
 
 type TerminalMethod = Extract<WorkspaceMethod, `terminal.${string}`>;
@@ -13,6 +16,8 @@ type TerminalMethod = Extract<WorkspaceMethod, `terminal.${string}`>;
 interface Terminal {
   info: WorkspaceTerminalInfo;
   runtime: AgentRuntimeInteractiveTerminal;
+  owner: AgentRuntime;
+  quietTimer?: ReturnType<typeof setTimeout>;
   emit: WorkspaceContext['emit'];
   abort: AbortController;
   disposal?: Promise<void>;
@@ -27,6 +32,8 @@ interface Terminal {
 interface TerminalSession {
   terminals: Map<string, Terminal>;
   opening: Set<Promise<WorkspaceTerminalInfo>>;
+  pendingRefreshes: Set<Terminal>;
+  refreshTimer?: ReturnType<typeof setTimeout>;
   unbind?: () => void;
   closing?: Promise<void>;
 }
@@ -38,7 +45,7 @@ async function terminalTarget(context: WorkspaceContext) {
   if (!target) throw workspaceError('unavailable', 'The session folder is unavailable.');
   const terminals = target.runtime.terminals;
   if (!terminals?.startInteractive) throw workspaceError('unsupported_operation', 'Workspace terminals are unavailable.');
-  return { start: terminals.startInteractive.bind(terminals), cwd: target.folder };
+  return { start: terminals.startInteractive.bind(terminals), cwd: target.folder, owner: target.runtime };
 }
 
 function cutAtByte(text: string, target: number, ascii: boolean) {
@@ -100,10 +107,11 @@ function dispose(terminal: Terminal, terminate: boolean): Promise<void> {
 function stop(terminal: Terminal): Promise<void> {
   terminal.abort.abort();
   clearTimeout(terminal.timer);
+  clearTimeout(terminal.quietTimer);
   return dispose(terminal, terminal.info.exitCode === undefined);
 }
 
-async function collect(terminal: Terminal) {
+async function collect(terminal: Terminal, exited: () => void) {
   const { signal } = terminal.abort;
   let cursor = 0;
   let decoder = new TextDecoder('utf-8', { ignoreBOM: true });
@@ -124,6 +132,7 @@ async function collect(terminal: Terminal) {
         terminal.bytes = 0;
         decoder = new TextDecoder('utf-8', { ignoreBOM: true });
       }
+      if (snapshot.output.byteLength || snapshot.nextOffset > cursor) terminal.quietTimer?.refresh();
       append(terminal, decoder.decode(snapshot.output, { stream: snapshot.running }));
       cursor = snapshot.nextOffset;
       if (!snapshot.running) {
@@ -143,13 +152,16 @@ async function collect(terminal: Terminal) {
   terminal.info = { ...terminal.info, exitCode };
   const disposal = dispose(terminal, failed);
   terminal.emit({ type: 'event', event: 'terminal.exit', data: terminal.info });
+  exited();
   await disposal.catch(() => {});
 }
 
 export class WorkspaceTerminals {
   private readonly sessions = new Map<string, TerminalSession>();
+  private readonly lastRefresh = new WeakMap<AgentRuntime, Map<string, number>>();
 
-  constructor(private readonly bindSession?: BindTerminalSession) { }
+  constructor(private readonly bindSession?: BindTerminalSession,
+    private readonly onCommandActivity?: (session: string, runtime: AgentRuntime) => void) {}
 
   readonly handlers: WorkspaceDispatch<TerminalMethod> = {
     'terminal.open': (context, size) => this.open(context, size),
@@ -168,6 +180,12 @@ export class WorkspaceTerminals {
       if (terminal && terminal.info.exitCode === undefined) {
         if (data.length) terminal.flushAfterInput = true;
         await terminal.runtime.write(Buffer.from(data));
+        const session = this.sessions.get(context.session);
+        if (this.onCommandActivity && session && !session.closing && !terminal.abort.signal.aborted && /[\r\n]/.test(data)) {
+          this.cancelRefresh(session, terminal);
+          if (terminal.info.exitCode !== undefined) this.queueRefresh(session, terminal);
+          else terminal.quietTimer = setTimeout(() => this.queueRefresh(session, terminal), commandQuietMs).unref();
+        }
       }
       return null;
     },
@@ -181,6 +199,7 @@ export class WorkspaceTerminals {
       const session = this.sessions.get(context.session);
       const terminal = session?.terminals.get(id);
       if (session && terminal) {
+        this.cancelRefresh(session, terminal);
         try { await stop(terminal); }
         finally { session.terminals.delete(id); this.releaseEmpty(context.session, session); }
       }
@@ -192,6 +211,8 @@ export class WorkspaceTerminals {
     const session = this.sessions.get(id);
     if (!session) return Promise.resolve();
     return session.closing ??= Promise.resolve().then(async () => {
+      clearTimeout(session.refreshTimer);
+      session.pendingRefreshes.clear();
       const stopped = await Promise.allSettled([...session.terminals.values()].map(stop));
       await Promise.allSettled(session.opening);
       const errors = stopped.flatMap(result => result.status === 'rejected' ? [result.reason] : []);
@@ -206,6 +227,45 @@ export class WorkspaceTerminals {
     await Promise.allSettled([...this.sessions.keys()].map(id => this.closeSession(id)));
   }
 
+  private cancelRefresh(session: TerminalSession, terminal: Terminal): void {
+    clearTimeout(terminal.quietTimer);
+    delete terminal.quietTimer;
+    session.pendingRefreshes.delete(terminal);
+    if (!session.pendingRefreshes.size) {
+      clearTimeout(session.refreshTimer);
+      delete session.refreshTimer;
+    }
+  }
+
+  private queueRefresh(session: TerminalSession, terminal: Terminal): void {
+    clearTimeout(terminal.quietTimer);
+    delete terminal.quietTimer;
+    if (session.closing || terminal.abort.signal.aborted) return;
+    session.pendingRefreshes.add(terminal);
+    this.flushRefresh(session);
+  }
+
+  private flushRefresh(session: TerminalSession): void {
+    if (session.closing || session.refreshTimer) return;
+    const [terminal] = session.pendingRefreshes;
+    if (!terminal) return;
+    const { owner, info: { session: id } } = terminal;
+    const now = performance.now();
+    const delayMs = (this.lastRefresh.get(owner)?.get(id) ?? -Infinity) + commandRefreshSpacingMs - now;
+    if (delayMs > 0) {
+      session.refreshTimer = setTimeout(() => {
+        delete session.refreshTimer;
+        this.flushRefresh(session);
+      }, delayMs).unref();
+      return;
+    }
+    session.pendingRefreshes.clear();
+    const last = this.lastRefresh.get(owner) ?? new Map<string, number>();
+    last.set(id, now);
+    this.lastRefresh.set(owner, last);
+    this.onCommandActivity?.(id, owner);
+  }
+
   private async find(context: WorkspaceContext, id: string) {
     await terminalTarget(context);
     const terminal = this.sessions.get(context.session)?.terminals.get(id);
@@ -213,7 +273,7 @@ export class WorkspaceTerminals {
   }
 
   private open(context: WorkspaceContext, size: WorkspaceParams<'terminal.open'>): Promise<WorkspaceTerminalInfo> {
-    const session: TerminalSession = this.sessions.get(context.session) ?? { terminals: new Map(), opening: new Set() };
+    const session: TerminalSession = this.sessions.get(context.session) ?? { terminals: new Map(), opening: new Set(), pendingRefreshes: new Set() };
     if (session.closing) throw workspaceError('unavailable', 'The session terminals are closing.');
     if (session.terminals.size + session.opening.size >= terminalsPerSession) {
       throw workspaceError('request_capacity', 'Close a terminal before opening another.');
@@ -228,7 +288,7 @@ export class WorkspaceTerminals {
   }
 
   private async start(context: WorkspaceContext, session: TerminalSession, size: WorkspaceParams<'terminal.open'>) {
-    const { start, cwd } = await terminalTarget(context);
+    const { start, cwd, owner } = await terminalTarget(context);
     const cancelled = () => workspaceError('unavailable', 'The terminal was cancelled.');
     if (session.closing) throw cancelled();
     if (this.bindSession) session.unbind ??= this.bindSession(context.session, () => this.closeSession(context.session));
@@ -239,9 +299,11 @@ export class WorkspaceTerminals {
       throw cancelled();
     }
     const info = { id: randomUUID(), session: context.session };
-    const terminal: Terminal = { info, runtime, emit: context.emit, abort: new AbortController(), output: '', bytes: 0, offset: 0, delivered: 0, flushAfterInput: false };
+    const terminal: Terminal = { info, runtime, owner, emit: context.emit, abort: new AbortController(), output: '', bytes: 0, offset: 0, delivered: 0, flushAfterInput: false };
     session.terminals.set(info.id, terminal);
-    void collect(terminal);
+    void collect(terminal, () => {
+      if (terminal.quietTimer) this.queueRefresh(session, terminal);
+    });
     return info;
   }
 

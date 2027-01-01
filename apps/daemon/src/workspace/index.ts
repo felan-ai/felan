@@ -18,6 +18,7 @@ interface WorkspaceServiceOptions {
   lookup(session: string): Promise<WorkspaceTarget | undefined>;
   retainSession?(session: string): () => void;
   onWatchActivity?(session: string, runtime: AgentRuntime): void;
+  onTerminalActivity?(session: string, runtime: AgentRuntime): Promise<boolean>;
   ask?: WorkspaceModel;
   bindTerminalSession?: BindTerminalSession;
 }
@@ -69,7 +70,11 @@ export class WorkspaceService {
   private closing: Promise<void> | undefined;
 
   constructor(private readonly options: WorkspaceServiceOptions) {
-    this.terminals = new WorkspaceTerminals(options.bindTerminalSession);
+    this.terminals = new WorkspaceTerminals(options.bindTerminalSession, (session, runtime) => {
+      void options.onTerminalActivity?.(session, runtime).then(changed => {
+        if (changed && !this.closing) this.emit(session, { type: 'event', event: 'watch.changed', data: {} });
+      }).catch(() => {});
+    });
     this.dispatch = { ...dispatch, ...this.terminals.handlers, ...this.browser.handlers };
     this.watcher = new WorkspaceWatcher(session => this.options.lookup(session),
       session => this.emit(session, { type: 'event', event: 'watch.changed', data: {} }), options.onWatchActivity);

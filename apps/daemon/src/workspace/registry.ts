@@ -8,6 +8,7 @@ export function createRegistryWorkspace(registry: SessionRegistry, model: HostMo
   const workspace = new WorkspaceService({
     retainSession: session => registry.retainWorkspace(session),
     onWatchActivity: (session, runtime) => registry.refreshWatchedGit(session, runtime),
+    onTerminalActivity: (session, runtime) => registry.refreshTerminalGit(session, runtime),
     async lookup(session) {
       const metadata = registry.options.store.findSessionMetadata(session);
       if (!metadata || metadata.deletedAt !== undefined) throw workspaceError('not_found', 'Session is not registered.');
