@@ -4,11 +4,13 @@ import { join } from 'node:path';
 import childProcess, { execFile, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { syncBuiltinESMExports } from 'node:module';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveDaemonTarget, windowsProcessElevated } from '@felan-ai/daemon/client';
 import { FELAN_VERSION } from '../src/version.js';
 import { acquireDaemonOwnership } from '../../daemon/src/daemon/ownership.js';
+import { createDaemonTiming, logDaemonTestDurations, observeDetachedLaunch } from '../../daemon/test/fixtures/daemon-timing.js';
 import { builtinExtensionPackages } from '../src/providers/extensions.js';
 import { clientDaemonTarget } from '../src/client-application.js';
 import { SessionClient, type SessionClientOptions } from '../src/client/client.js';
@@ -16,12 +18,29 @@ import { runCli } from '../src/cli-main.js';
 import { runDaemonCommand } from '../src/daemon-command.js';
 import { ELEVATED_DAEMON_WARNING } from '../src/client/diagnostics.js';
 
+logDaemonTestDurations('daemon-command');
+
 const cleanup: Array<() => Promise<void>> = [];
 afterEach(async () => { for (const dispose of cleanup.splice(0).reverse()) await dispose(); vi.restoreAllMocks(); syncBuiltinESMExports(); vi.unstubAllEnvs(); });
 const output = () => ({ writeOutput: vi.fn(), writeError: vi.fn() });
 async function runSuccessfully(args: readonly string[], io = output()): Promise<void> {
   const code = await runDaemonCommand(args, io);
   expect(code, [args.join(' '), ...io.writeError.mock.calls.flat(), ...io.writeOutput.mock.calls.flat()].join('\n')).toBe(0);
+}
+
+type Timing = ReturnType<typeof createDaemonTiming>;
+
+async function observeShutdown(timing: Timing, run: () => Promise<void>): Promise<void> {
+  const control = SessionClient.prototype.control;
+  const spy = vi.spyOn(SessionClient.prototype, 'control').mockImplementation(async function (this: SessionClient, op, mode, timeout) {
+    if (op === 'host.status') return control.call(this, op, mode, timeout);
+    const acknowledge = timing.stopRequest(`${op}:${mode ?? '-'}`);
+    const response = await control.call(this, op, mode, timeout);
+    acknowledge(response.outcome);
+    return response;
+  });
+  try { await run(); }
+  finally { spy.mockRestore(); }
 }
 
 it('rejects --force outside stop/restart before constructing a client', async () => {
@@ -145,6 +164,10 @@ it.skipIf(process.platform === 'win32')('forwards foreground interrupts as SIGIN
 it('starts and restarts the actual daemon with a shared launch environment and retained session IDs', async () => {
   const directory = await mkdtemp(join(tmpdir(), 's14c-')); cleanup.push(() => rm(directory, { recursive: true, force: true }));
   const target = clientDaemonTarget({ daemonRuntime: directory }); const args = ['--daemon-runtime', directory];
+  const detached = createDaemonTiming('detached', directory);
+  const restarted = createDaemonTiming('restart', directory);
+  let activeTiming = detached;
+  const exits: Promise<unknown>[] = [];
   const owner = await acquireDaemonOwnership(target);
   try {
     await writeFile(join(owner.target.agentDir, 'settings.json'), JSON.stringify({ builtinExtensions: Object.fromEntries(Object.keys(builtinExtensionPackages).map(key => [key, false])),
@@ -153,12 +176,15 @@ it('starts and restarts the actual daemon with a shared launch environment and r
       models: [{ id: 'fixture', name: 'Fixture', reasoning: false, input: ['text'], contextWindow: 8192, maxTokens: 1024, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }] } } }), { mode: 0o600 });
   } finally { await owner.release(); }
   cleanup.push(async () => {
-    await runSuccessfully(['stop', '--force', ...args]);
-    await vi.waitFor(async () => { const lock = await acquireDaemonOwnership(target); await lock.release(); }, { timeout: 5000 });
+    try {
+      await observeShutdown(activeTiming, () => runSuccessfully(['stop', '--force', ...args]));
+      await vi.waitFor(async () => { const lock = await acquireDaemonOwnership(target); await lock.release(); }, { timeout: 5000 });
+      await Promise.race([Promise.all(exits), delay(5000, undefined, { ref: false })]);
+    } finally { detached.flush(); restarted.flush(); }
   });
-  vi.stubEnv('FELAN_DAEMON_STARTUP_TRACE', '1');
   vi.stubEnv('FELAN_DAEMON_TEST_LAUNCH', 'first');
-  const io = output(); await runSuccessfully(['start', ...args], io);
+  const io = output();
+  await observeDetachedLaunch(detached, exits, () => runSuccessfully(['start', ...args], io));
   await runSuccessfully(['status', ...args], io);
   await runSuccessfully(['logs', ...args], io);
   const first = new SessionClient({ target, clientVersion: 'fixture', kind: 'tui' }); cleanup.push(async () => first.close()); await first.connect();
@@ -183,7 +209,9 @@ it('starts and restarts the actual daemon with a shared launch environment and r
   expect(await environment(first)).toBe('first');
   vi.stubEnv('FELAN_DAEMON_TEST_LAUNCH', 'second');
   expect(await environment(first)).toBe('first');
-  first.close(); await runSuccessfully(['restart', ...args], io);
+  first.close();
+  await observeDetachedLaunch(restarted, exits, () => observeShutdown(detached, () => runSuccessfully(['restart', ...args], io)));
+  activeTiming = restarted;
   const second = new SessionClient({ target, clientVersion: 'fixture', kind: 'tui' }); cleanup.push(async () => second.close()); await second.connect();
   expect(second.identity?.instanceId).not.toBe(original?.instanceId); await second.attach(id);
   expect(second.getAttachment(id)?.state.snapshot?.session).toBe(id);
@@ -195,32 +223,39 @@ it('starts and restarts the actual daemon with a shared launch environment and r
 it('runs the emitted foreground command until its daemon is explicitly stopped', async () => {
   const directory = await mkdtemp(join(tmpdir(), 's14f-')); cleanup.push(() => rm(directory, { recursive: true, force: true }));
   const args = ['--daemon-runtime', directory]; const target = clientDaemonTarget({ daemonRuntime: directory });
+  const timing = createDaemonTiming('foreground', directory);
   const started = performance.now();
+  timing.startRequest();
   const child = spawn(process.execPath, [fileURLToPath(new URL('../dist/cli.js', import.meta.url)), 'daemon', 'foreground', ...args], {
-    stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, FELAN_DAEMON_STARTUP_TRACE: '1' },
+    stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: timing.env(),
   });
   let stdout = ''; let stderr = ''; let finished = false;
   child.stdout.on('data', bytes => { stdout = (stdout + String(bytes)).slice(-8192); });
   child.stderr.on('data', bytes => { stderr = (stderr + String(bytes)).slice(-8192); });
   const ready = () => /^Felan daemon [^\r\n]+: ready$/m.test(stdout);
   const diagnostics = () => `Foreground ${finished ? 'exited' : 'not ready'} after ${Math.round(performance.now() - started)} ms.\nstdout:\n${stdout || '(none)'}\nstderr:\n${stderr || '(none)'}`;
-  const exited = new Promise<number>(resolve => {
-    child.once('exit', code => { finished = true; resolve(code ?? 1); });
-    child.once('error', error => { stderr = error.message; finished = true; resolve(1); });
+  const exited = timing.observeChild(child, 'launcher', started).then(result => {
+    finished = true;
+    if ('error' in result) { stderr = result.error.message; return 1; }
+    return result.code ?? 1;
   });
   cleanup.push(async () => {
-    if (!finished) {
-      if (ready()) await runSuccessfully(['stop', '--force', ...args]);
-      else if (process.platform === 'win32' && child.pid) {
-        // The isolated launcher does not forward signals on Windows. End its process tree if it never became ready.
-        const taskkill = join(process.env.SystemRoot!, 'System32', 'taskkill.exe');
-        await new Promise<void>(resolve => { execFile(taskkill, ['/T', '/F', '/PID', String(child.pid)], { timeout: 5000, windowsHide: true }, () => resolve()); });
-      } else child.kill('SIGTERM');
-      await exited;
-    }
-    await vi.waitFor(async () => { const owner = await acquireDaemonOwnership(target); await owner.release(); }, { timeout: 5000 });
+    try {
+      if (!finished) {
+        if (ready()) await observeShutdown(timing, () => runSuccessfully(['stop', '--force', ...args]));
+        else if (process.platform === 'win32' && child.pid) {
+          // The isolated launcher does not forward signals on Windows. End its process tree if it never became ready.
+          timing.stopRequest('taskkill');
+          const taskkill = join(process.env.SystemRoot!, 'System32', 'taskkill.exe');
+          await new Promise<void>(resolve => { execFile(taskkill, ['/T', '/F', '/PID', String(child.pid)], { timeout: 5000, windowsHide: true }, () => resolve()); });
+        } else { timing.stopRequest('SIGTERM'); child.kill('SIGTERM'); }
+        await exited;
+      }
+      await vi.waitFor(async () => { const owner = await acquireDaemonOwnership(target); await owner.release(); }, { timeout: 5000 });
+    } finally { timing.flush(); }
   });
   await vi.waitFor(() => { if (!ready() || finished) throw new Error(diagnostics()); }, { timeout: 10_000 });
-  await runSuccessfully(['stop', ...args]);
+  timing.ready();
+  await observeShutdown(timing, () => runSuccessfully(['stop', ...args]));
   expect(await exited, diagnostics()).toBe(0);
 }, 20_000);

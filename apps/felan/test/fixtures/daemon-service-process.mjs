@@ -79,6 +79,7 @@ async function stop(mode = 'force') {
   return stopping ??= (async () => {
     if (service.lifecycle.state !== 'stopped') {
       const response = await service.requestStop('stop', mode);
+      event('stop-ack', response.outcome);
       if (response.outcome !== 'accepted') throw new Error(`Stop refused: ${JSON.stringify(response)}`);
       await service.stopped;
     }
@@ -105,7 +106,7 @@ process.on('message', command => {
 });
 
 try {
-  service = await startDaemonService(target, { createModelRuntime: createModels, manager: {
+  service = await startDaemonService(target, { trace: phase => { if (phase === 'IPC listening') event('listening'); }, createModelRuntime: createModels, manager: {
     packageName: '@felan-ai/felan', version: FELAN_VERSION,
     resolveFrom: new URL('../../dist/daemon-entrypoint.js', import.meta.url).href,
     resolveProvider: specifier => import.meta.resolve(specifier),

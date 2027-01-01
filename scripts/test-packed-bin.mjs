@@ -15,6 +15,7 @@ import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { pnpmPackageVersions, pnpmPinnedVersions } from './felan-shrinkwrap.mjs';
 import { packagePaths } from './package-paths.mjs';
+import { daemonProcessTiming, reportDaemonTiming } from './daemon-process-timing.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const artifacts = resolve(root, '.artifacts');
@@ -78,7 +79,9 @@ Object.assign(cleanEnvironment, {
   PACKED_SMOKE_WORKSPACE: workspace,
 });
 
+const smokeStarted = performance.now();
 let failure;
+let autoStartTiming;
 try {
   mkdirSync(cleanHome);
   mkdirSync(workspace);
@@ -755,9 +758,11 @@ try {
   ) {
     throw new Error('Packed felan --help did not start the local TUI CLI');
   }
+  autoStartTiming = daemonProcessTiming('packed-bin/headless-auto-start');
   const headless = runFelanAllowFailure([
     '--daemon-runtime', daemonRuntime, '--mode', 'text', '--provider', 'missing-provider', '--model', 'missing-model', 'packed smoke prompt',
   ], cleanEnvironment);
+  autoStartTiming.mark('headless-cli-exit', headless.signal ?? `code=${headless.status}`);
   if (headless.status !== 1 || headless.stdout.trim() !== '' || !/No model is available|is not available|Unknown provider/.test(headless.stderr)) {
     throw new Error(`Packed headless Felan invocation did not fail cleanly without credentials: ${JSON.stringify({
       status: headless.status, signal: headless.signal, stdout: headless.stdout.slice(0, 4096), stderr: headless.stderr.slice(0, 4096),
@@ -768,6 +773,7 @@ try {
     || !unconfiguredDaemon.stdout.includes('Configure a local model provider. A Felan account is not required.')) {
     throw new Error(`Packed credential-free daemon state is invalid: ${unconfiguredDaemon.stdout}`);
   }
+  autoStartTiming.finishStart(/^Felan daemon .+: ready$/mu.test(unconfiguredDaemon.stdout) ? 'ready-status' : 'status-received');
   await assertPackedAcpWire();
   const update = runFelanAllowFailure(['update'], cleanEnvironment);
   if (update.status === 0 || !update.stderr.includes('Could not verify the running Felan Code package')) {
@@ -792,17 +798,24 @@ try {
   throw error;
 } finally {
   try {
+    autoStartTiming?.finishStart('smoke-error');
     if (existsSync(felan) && existsSync(daemonRuntime)) stopPackedDaemon();
     rmSync(installDir, { recursive: true, force: true });
   } catch (cleanup) {
     throw new AggregateError([...(failure ? [failure] : []), cleanup], `Packed smoke cleanup failed; retained ${installDir}`);
-  }
+  } finally { reportDaemonTiming('packed-bin', 'test', performance.now() - smokeStarted, 'name="packed install smoke"'); }
 }
 
 function stopPackedDaemon() {
-  runFelan(['daemon', 'stop', '--daemon-runtime', daemonRuntime, '--force'], cleanEnvironment);
-  const status = runFelan(['daemon', 'status', '--daemon-runtime', daemonRuntime], cleanEnvironment);
-  if (!status.stdout.includes('Daemon is not running.')) throw new Error('Packed smoke daemon remained running');
+  const timing = autoStartTiming ?? daemonProcessTiming('packed-bin/headless-auto-start', { reportStart: false });
+  timing.stopRequest('daemon stop --force');
+  try {
+    const stop = runFelan(['daemon', 'stop', '--daemon-runtime', daemonRuntime, '--force'], cleanEnvironment);
+    if (stop.stdout.includes('Daemon stopped.')) timing.stopped('stop-confirmed', 'cli');
+    const status = runFelan(['daemon', 'status', '--daemon-runtime', daemonRuntime], cleanEnvironment);
+    if (!status.stdout.includes('Daemon is not running.')) throw new Error('Packed smoke daemon remained running');
+    timing.stopped('not-running-status');
+  } finally { timing.finishStop(); }
 }
 
 async function assertPackedDaemonOnly(tarballs) {
@@ -830,21 +843,25 @@ async function assertPackedDaemonOnly(tarballs) {
     }
     return result.stdout;
   };
-  const start = (entrypoint, target) => {
+  const start = (entrypoint, target, cycle) => {
+    const timing = daemonProcessTiming(`packed-bin/daemon-only/${cycle}`);
     const child = spawn(process.execPath, [entrypoint, JSON.stringify(target), '--foreground'], {
-      cwd: prefix, env: environment, stdio: ['ignore', 'pipe', 'pipe'], shell: false,
+      cwd: prefix, env: { ...environment, FELAN_DAEMON_STARTUP_TRACE: '1' }, stdio: ['ignore', 'pipe', 'pipe'], shell: false,
     });
-    const record = { child, stdout: '', stderr: '', bytes: { stdout: 0, stderr: 0 }, listeners: new Set(), result: undefined, fault: undefined };
+    const record = { child, timing, stdout: '', stderr: '', bytes: { stdout: 0, stderr: 0 }, listeners: new Set(), result: undefined, fault: undefined };
     records.push(record);
     const notify = () => { for (const listener of record.listeners) listener(); };
     for (const name of ['stdout', 'stderr']) child[name].on('data', chunk => {
+      timing.firstOutput(name);
       record.bytes[name] += chunk.byteLength;
       record[name] = (record[name] + chunk.toString('utf8')).slice(-65_536);
+      if (name === 'stderr' && record.stderr.includes(': IPC listening\n')) timing.mark('listening');
       if (record.bytes[name] > 65_536) record.fault ??= new Error(`Daemon-only ${name} exceeded 64 KiB`);
       notify();
     });
-    child.on('error', error => { record.fault ??= error; notify(); });
+    child.on('error', error => { timing.finishStart('spawn-error'); record.fault ??= error; notify(); });
     record.closed = new Promise(resolveClose => child.once('close', (code, signal) => {
+      if (child.pid !== undefined) timing.exit(code, signal);
       record.result = { code, signal }; notify(); resolveClose(record.result);
     }));
     return record;
@@ -859,8 +876,9 @@ async function assertPackedDaemonOnly(tarballs) {
       };
       record.listeners.add(check); check();
     });
-    try { await deadline(work, 'readiness', 15_000); }
+    try { await deadline(work, 'readiness', 15_000); record.timing.finishStart('ready'); }
     catch (error) {
+      record.timing.finishStart('readiness-error');
       const diagnostics = runtimeDirectory ? ['stderr.log', 'stdout.log'].flatMap(name => {
         const path = join(runtimeDirectory, name);
         if (!existsSync(path)) return [];
@@ -1027,31 +1045,38 @@ async function assertPackedDaemonOnly(tarballs) {
     if (typeof installed.runtimeDirectory !== 'string' || !installed.runtimeDirectory.startsWith(`${prefix}${sep}`)) throw new Error('Daemon diagnostic directory escaped the isolated prefix');
     runtimeDirectory = installed.runtimeDirectory;
     for (let cycle = 0; cycle < 2; cycle++) {
-      const record = start(installed.entrypoint, target);
+      const record = start(installed.entrypoint, target, cycle + 1);
       await ready(record, installed.version);
       if (runHere(process.execPath, [probe, 'busy']).trim() !== 'busy') throw new Error('Missing live ownership proof');
       if (record.child.exitCode !== null || record.child.signalCode !== null) throw new Error('Foreground daemon did not remain alive until shutdown');
       // Windows terminates a process on SIGTERM without running its shutdown handlers.
       if (process.platform === 'win32') {
+        record.timing.stopRequest('host.stop drain');
         if (runHere(process.execPath, [probe, 'stop']).trim() !== 'stopped') throw new Error('Daemon control stop was not acknowledged');
-      } else if (!record.child.kill('SIGTERM')) throw new Error('Foreground daemon did not receive SIGTERM');
+        record.timing.stopAck('accepted');
+      } else {
+        record.timing.stopRequest('SIGTERM');
+        if (!record.child.kill('SIGTERM')) throw new Error('Foreground daemon did not receive SIGTERM');
+      }
       const result = await deadline(record.closed, 'shutdown join', 15_000);
       if (record.fault || result.code !== 0 || result.signal !== null) throw record.fault ?? new Error(`Daemon-only stop failed: ${JSON.stringify(result)}\n${record.stderr}`);
       if (runHere(process.execPath, [probe, 'released']).trim() !== 'released') throw new Error('Daemon ownership was not released');
+      record.timing.stopped('owner-released');
+      record.timing.finishStop();
     }
     report = `Daemon-only packed install: ${selected.length} packages; client absent; two foreground cycles passed; transitive pi-tui remains.`;
   } catch (error) { failure = error; }
   const cleanupErrors = [];
   for (const record of records) {
-    if (record.result) continue;
     try {
-      if (record.child.pid) record.child.kill('SIGTERM');
+      if (record.result) continue;
+      if (record.child.pid) { record.timing.stopRequest('cleanup SIGTERM'); record.child.kill('SIGTERM'); }
       try { await deadline(record.closed, 'cleanup SIGTERM join', 5_000); }
       catch {
-        if (record.child.pid) record.child.kill('SIGKILL');
+        if (record.child.pid) { record.timing.stopRequest('cleanup SIGKILL'); record.child.kill('SIGKILL'); }
         await deadline(record.closed, 'cleanup SIGKILL join', 5_000);
       }
-    } catch (error) { cleanupErrors.push(error); }
+    } catch (error) { cleanupErrors.push(error); } finally { record.timing.finishStop(); }
   }
   if (records.length && !cleanupErrors.length) {
     try { if (runHere(process.execPath, [probe, 'released']).trim() !== 'released') throw new Error('Cleanup ownership release was not verified'); }

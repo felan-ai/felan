@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, aroundEach, expect, it, vi } from 'vitest';
+import { daemonProcessTiming, daemonTestTiming } from '../../../scripts/daemon-process-timing.mjs';
 import type { DaemonIdentity, Operation, OperationParams, OperationResult, ResponseFor, SessionSnapshot } from '@felan-ai/session-protocol';
 import { acquireDaemonOwnership } from '../../daemon/src/daemon/ownership.js';
 import { builtinExtensionPackages } from '../src/providers/extensions.js';
@@ -31,22 +32,31 @@ class Worker {
   private readonly pending = new Map<number, { resolve(value: unknown): void; reject(error: Error): void }>();
   private readonly events: Wire[] = [];
   private readonly listeners = new Set<() => void>();
+  private readonly timing: ReturnType<typeof daemonProcessTiming> | undefined;
 
   constructor(file: string, argument: unknown, home: string, environment: string) {
+    if (file === 'daemon-service-process.mjs') this.timing = daemonProcessTiming(`process-composition/${environment}`);
     this.child = spawn(process.execPath, [fileURLToPath(new URL(`./fixtures/${file}`, import.meta.url)), JSON.stringify(argument)], {
       cwd: home, stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       env: { PATH: process.env.PATH ?? '', HOME: home, TMPDIR: home, XDG_CACHE_HOME: join(home, 'cache'),
         PI_SKIP_VERSION_CHECK: '1', FELAN_PROCESS_ENV: environment },
     });
     const fail = (error: Error) => { for (const pending of this.pending.values()) pending.reject(error); this.pending.clear(); };
-    this.child.stdout!.on('data', () => {});
-    this.child.stderr!.on('data', (data: Buffer) => { this.stderr = (this.stderr + data.toString()).slice(-16 * 1024); });
-    this.child.on('error', fail);
+    this.child.stdout!.on('data', () => this.timing?.firstOutput('stdout'));
+    this.child.stderr!.on('data', (data: Buffer) => {
+      this.timing?.firstOutput('stderr');
+      this.stderr = (this.stderr + data.toString()).slice(-16 * 1024);
+    });
+    this.child.on('error', error => { this.timing?.finishStart('spawn-error'); fail(error); });
     this.child.on('message', value => {
       if (!value || typeof value !== 'object' || Buffer.byteLength(JSON.stringify(value)) > 2 * 1024 * 1024) {
         fail(new Error('Invalid or oversized worker reply')); return;
       }
       const message = value as Wire;
+      this.timing?.firstOutput('ipc');
+      if (message.event === 'listening') this.timing?.mark('listening');
+      if (message.event === 'ready') this.timing?.finishStart('ready');
+      if (message.event === 'stop-ack' && typeof message.value === 'string') this.timing?.stopAck(message.value);
       if (message.event) {
         if (this.events.length >= 256) { fail(new Error('Worker event limit exceeded')); return; }
         this.events.push(message); for (const listener of this.listeners) listener();
@@ -56,6 +66,7 @@ class Worker {
       }
     });
     this.exited = new Promise(resolve => this.child.once('close', (code, signal) => {
+      if (this.child.pid !== undefined) this.timing?.exit(code, signal);
       this.exit = { code, signal }; fail(new Error(`Worker exited: ${code ?? signal}\n${this.stderr}`));
       for (const listener of this.listeners) listener(); resolve(this.exit);
     }));
@@ -63,6 +74,7 @@ class Worker {
 
   call<T = unknown>(op: string, params: Record<string, unknown> = {}): Promise<T> {
     if (this.exit) return Promise.reject(new Error(`Worker already exited: ${JSON.stringify(this.exit)}`));
+    if (op === 'shutdown') this.timing?.stopRequest(typeof params.mode === 'string' ? params.mode : 'shutdown');
     const id = ++this.sequence;
     const reply = new Promise<T>((resolve, reject) => {
       this.pending.set(id, { resolve: value => resolve(value as T), reject });
@@ -85,9 +97,12 @@ class Worker {
   }
 
   async kill(): Promise<Exit> {
-    if (!this.exit) this.child.kill('SIGKILL');
+    if (!this.exit) { this.timing?.stopRequest('SIGKILL'); this.child.kill('SIGKILL'); }
     return deadline(this.exited, 'worker SIGKILL join');
   }
+  finishTiming(): void { this.timing?.finishStart(); this.timing?.finishStop(); }
+  failedReadiness(): void { this.timing?.finishStart('readiness-error'); }
+
   async stop(): Promise<void> {
     if (this.exit) return;
     try { await this.call('shutdown'); expect((await deadline(this.exited, 'worker shutdown join')).code).toBe(0); }
@@ -102,7 +117,8 @@ class ProcessFixture {
   async start(file: string, role: string, argument: unknown): Promise<{ worker: Worker; ready: Ready }> {
     const home = join(this.directory, role); await mkdir(home, { recursive: true, mode: 0o700 });
     const worker = new Worker(file, argument, home, role); this.workers.push(worker);
-    return { worker, ready: await worker.event<Ready>('ready', 10_000) };
+    try { return { worker, ready: await worker.event<Ready>('ready', 10_000) }; }
+    catch (error) { worker.failedReadiness(); throw error; }
   }
   daemon(role: string) { return this.start('daemon-service-process.mjs', role, { target: this.target, journal: join(this.directory, 'provider-calls.jsonl') }); }
   client(role: string) { return this.start('session-client-process.mjs', role, this.target); }
@@ -111,7 +127,9 @@ class ProcessFixture {
   }
   async dispose(): Promise<void> {
     const errors: unknown[] = [];
-    for (const worker of [...this.workers].reverse()) { try { await worker.stop(); } catch (error) { errors.push(error); } }
+    for (const worker of [...this.workers].reverse()) {
+      try { await worker.stop(); } catch (error) { errors.push(error); } finally { worker.finishTiming(); }
+    }
     if (this.workers.every(worker => worker.exit)) {
       try { const owner = await acquireDaemonOwnership(this.target); await owner.release(); }
       catch (error) { errors.push(error); }
@@ -121,6 +139,7 @@ class ProcessFixture {
   }
 }
 const fixtures: ProcessFixture[] = [];
+aroundEach((runTest, { task }) => daemonTestTiming('process-composition', task.name, runTest));
 afterEach(async () => { const results = await Promise.allSettled(fixtures.splice(0).map(fixture => fixture.dispose()));
   const errors = results.flatMap(result => result.status === 'rejected' ? [result.reason] : []);
   if (errors.length) throw new AggregateError(errors, 'Process fixtures failed to clean up'); });
