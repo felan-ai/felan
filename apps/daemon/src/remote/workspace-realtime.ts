@@ -37,7 +37,9 @@ const streamRefillMs = 1_000 / WORKSPACE_STREAM_MESSAGES_PER_SECOND;
 const browserIntervalMs = 1_000 / WORKSPACE_BROWSER_FRAMES_PER_SECOND;
 const terminalEchoPriorityMs = 250;
 const terminalOutputIntervalMs = 25;
-const inlineOutputWaitMs = 8;
+// Paired shell echoes typically arrive 1 ms after the write completes. Wait briefly
+// for that output without adding a full terminal batch interval to silent writes.
+const inlineOutputWaitMs = 5;
 const ackTimeoutMs = 10_000;
 const maxConcurrentReads = 2;
 const maxQueuedRequests = 32;
@@ -458,8 +460,8 @@ class WorkspaceRealtimeStream {
     }
     if (this.#closed) return;
     if (request.method === 'terminal.write') {
-      this.#inlineOutputUntil = -Infinity;
-      this.#inlineReplyId = request.params.inlineOutput && request.params.data.length ? request.params.id : undefined;
+      this.#inlineReplyId = response.outcome === 'accepted' && request.params.inlineOutput && request.params.data.length ? request.params.id : undefined;
+      this.#inlineOutputUntil = this.#inlineReplyId ? this.clock.now() + inlineOutputWaitMs : -Infinity;
     }
     this.#responses.push(response);
     void this.#flush();
@@ -539,17 +541,23 @@ class WorkspaceRealtimeStream {
     return next;
   }
 
+  #inlineOutput(now: number) {
+    const index = this.#inlineReplyId ? this.#terminalEventIndex(now) : -1;
+    const first = this.#events[index];
+    if (first?.event.event === 'terminal.data' && first.bytes <= WORKSPACE_LIMITS.messageBytes - 1024) {
+      return { index, output: first.event.data };
+    }
+  }
+
   #nextFrame(now: number): { frame: WorkspaceFrame; kind: Outgoing['kind']; terminalOutput?: true } | undefined {
     const reply = this.#responses.shift();
     if (reply) {
-      const terminal = this.#inlineReplyId;
+      const inline = this.#inlineOutput(now);
       this.#inlineReplyId = undefined;
-      const index = terminal ? this.#terminalEventIndex(now) : -1;
-      const first = this.#events[index];
-      if (reply.method === 'terminal.write' && reply.outcome === 'accepted' && first &&
-        first.bytes <= WORKSPACE_LIMITS.messageBytes - 1024 && first.event.event === 'terminal.data' && first.event.data.id === terminal) {
-        this.#takeEvent(index);
-        return { frame: { ...reply, output: first.event.data }, kind: 'serial-response', terminalOutput: true };
+      this.#inlineOutputUntil = -Infinity;
+      if (reply.method === 'terminal.write' && reply.outcome === 'accepted' && inline) {
+        this.#takeEvent(inline.index);
+        return { frame: { ...reply, output: inline.output }, kind: 'serial-response', terminalOutput: true };
       }
       return { frame: reply, kind: isConcurrentRead(reply.method) ? 'read-response' : 'serial-response' };
     }
@@ -583,6 +591,9 @@ class WorkspaceRealtimeStream {
           if (!this.#outgoing) {
             // Wait before encoding so the newest browser image can replace one that has not started sending.
             if (priority !== 'terminal' && this.#window.unacknowledgedBytes + WORKSPACE_LIMITS.messageBytes > WORKSPACE_LIMITS.unacknowledgedBytes) return;
+            if (this.#inlineReplyId && now < this.#inlineOutputUntil && !this.#inlineOutput(now)) {
+              this.#wakeAt(this.#inlineOutputUntil); return;
+            }
             const outputAt = priority === 'terminal' && !this.#responses.length ? Math.max(this.#nextTerminalOutputAt, this.#inlineOutputUntil) : now;
             const available = Math.max(outputAt, this.#availableAt(WORKSPACE_LIMITS.messageBytes, now, priority));
             if (available > now) { this.#wakeAt(available); return; }

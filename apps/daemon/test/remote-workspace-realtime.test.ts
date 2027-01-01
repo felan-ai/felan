@@ -681,14 +681,14 @@ function rollingPeak(sockets: Channel[], include: (entry: Channel['sent'][number
   return peak;
 }
 
-it.each([12, 20, 30])('echoes 60 quiet keys at %i Hz without delay from the bulk budget', async rate => {
+it.each([12, 20, 30])('echoes 60 quiet keys at %i Hz in 60 replies when the shell echoes after 1 ms', async rate => {
   const f = setup(); const stream = await f.open({ access: 'control' });
   await vi.advanceTimersByTimeAsync(0);
   const socket = stream.socket(); socket.viewer(true);
   let offset = 0;
   stream.call.mockImplementation(async (_method, params) => {
     const key = (params as WorkspaceRequest<'terminal.write'>['params']).data;
-    stream.emit(terminalEvent(offset++, key));
+    setTimeout(() => stream.emit(terminalEvent(offset++, key)), 1);
     return null;
   });
   const keys = Array.from({ length: 60 }, (_, index) => String.fromCharCode(0x410 + index));
@@ -704,10 +704,28 @@ it.each([12, 20, 30])('echoes 60 quiet keys at %i Hz without delay from the bulk
   expect(output.map(({ offset }) => offset)).toEqual(keys.map((_, index) => index));
   const delays = output.map(({ at }, index) => at - times[index]!);
   const p95 = [...delays].sort((a, b) => a - b)[56]!;
-  expect(p95).toBeLessThan(20);
+  expect(p95).toBe(1);
   expect(delays.at(-1)).toBe(delays[0]);
-  expect(socket.sent.filter(({ payload }) => payload.type !== 'ack')).toHaveLength(60);
+  const data = socket.sent.filter(({ payload }) => payload.type !== 'ack');
+  expect(data).toHaveLength(60);
+  expect(data.every(({ payload }) => payload.type === 'frame' && payload.frame.type === 'response' &&
+    payload.frame.method === 'terminal.write' && payload.frame.outcome === 'accepted' && !!payload.frame.output)).toBe(true);
   console.info(`Quiet terminal ${rate} Hz: p95 ${p95} ms, max ${Math.max(...delays)} ms, ${rollingPeak([socket])} peak sends/s`);
+});
+
+it('sends an accepted write without output after 5 ms when the shell does not echo', async () => {
+  const f = setup(); const stream = await f.open({ access: 'control' });
+  await vi.advanceTimersByTimeAsync(0);
+  const socket = stream.socket(); socket.viewer(true);
+  stream.call.mockResolvedValueOnce(null);
+  const started = Date.now();
+  socket.request(keyFrame(0, 'k'));
+  await vi.advanceTimersByTimeAsync(4);
+  expect(socket.frames).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(socket.frames).toEqual([{ type: 'response', method: 'terminal.write', outcome: 'accepted', re: 'key-0', result: null }]);
+  expect(socket.sent[0]!.at - started).toBe(5);
+  console.info(`Silent terminal write: ${socket.sent[0]!.at - started} ms reply delay`);
 });
 
 it.each([[8, 0], [12, 0], [12, 4]] as const)('keeps %i Hz echoes ordered with continuous output and %i other flooding streams', async (rate, floodStreams) => {
