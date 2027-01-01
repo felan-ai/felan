@@ -21,6 +21,12 @@ const clock: SessionClock = { now: () => Date.now(), setTimeout(callback, ms) {
 const retry = { baseMs: 20, capMs: 100, random: () => 1 };
 const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
+  return { promise, resolve };
+}
+
 class FakeChannel implements DatabaseWireChannel {
   state = 'joining';
   #connected = true;
@@ -255,19 +261,111 @@ describe('workspace over the database wire', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('does not open for calls when host presence arrives before the command outcome', async () => {
+  it('opens at 150 ms with three outcome reads when the host joins after the second poll', async () => {
     const { client, channels, outcomes } = make();
-    outcomes.mockReturnValueOnce({ commands: [] });
+    const accepted = outcomes.getMockImplementation()!;
+    const checks: number[] = [];
+    outcomes.mockImplementation(id => {
+      checks.push(Date.now());
+      return Date.now() >= 150 ? accepted(id) : { commands: [] };
+    });
+    const readyAt = vi.fn();
+    client.onState(state => { if (state === 'ready') readyAt(Date.now()); });
     client.connect();
     await tick();
     const channel = channels[0]!;
     channel.subscribed();
+    await tick(150);
+    expect(checks).toEqual([0, 100]);
     channel.presence(true);
     await tick();
+    expect(checks).toEqual([0, 100, 150]);
+    expect(readyAt).toHaveBeenCalledExactlyOnceWith(150);
+    await tick(150);
+    expect(outcomes).toHaveBeenCalledTimes(3);
+    client.close();
+  });
+
+  it('checks presence before viewer track acknowledges and still waits for the accepted outcome', async () => {
+    const { client, channels, outcomes } = make();
+    outcomes.mockReturnValueOnce({ commands: [] }).mockReturnValueOnce({ commands: [] });
+    client.connect();
+    await tick();
+    const channel = channels[0]!;
+    const tracking = deferred<string>();
+    channel.track.mockReturnValueOnce(tracking.promise);
+    channel.subscribed();
+    await tick(50);
+    channel.presence(true);
+    await tick();
+    expect(outcomes).toHaveBeenCalledTimes(2);
     expect(channel.track).toHaveBeenCalledWith({ role: 'viewer' });
     expect(client.state).toBe('connecting');
-    await tick(1_000);
+    tracking.resolve('ok');
+    await tick();
+    await expect(client.call('git.status', {})).rejects.toMatchObject({ code: 'connecting' });
+    await tick(50);
+    expect(outcomes).toHaveBeenCalledTimes(3);
     expect(client.state).toBe('ready');
+    client.close();
+  });
+
+  it('does not overlap an outcome read already in flight when presence arrives', async () => {
+    const { client, channels, database, outcomes } = make();
+    const first = deferred<{ data: unknown; error: null }>();
+    const rpc = vi.spyOn(database, 'rpc').mockReturnValueOnce(first.promise);
+    client.connect();
+    await tick();
+    const channel = channels[0]!;
+    channel.subscribed();
+    await tick(50);
+    channel.presence(true);
+    await tick();
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(client.state).toBe('connecting');
+    first.resolve({ data: { commands: [] }, error: null });
+    await tick();
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(outcomes).toHaveBeenCalledOnce();
+    expect(client.state).toBe('ready');
+    client.close();
+  });
+
+  it.each([false, true])('keeps the previous outcome request budget through the deadline with late presence %s', async latePresence => {
+    const { client, channels, outcomes, submitted } = make();
+    const checks: number[] = [];
+    outcomes.mockImplementation(() => { checks.push(Date.now()); return { commands: [] }; });
+    client.connect();
+    await tick();
+    channels[0]!.subscribed();
+    await tick(29_500);
+    if (latePresence) channels[0]!.presence(true);
+    await tick(499);
+    expect(checks.slice(0, 6)).toEqual([0, 100, 300, 700, 1_500, 2_650]);
+    expect(checks).toHaveLength(latePresence ? 30 : 29);
+    expect(submitted).toHaveLength(1);
+    expect(client.state).toBe('connecting');
+    await tick(1);
+    expect(checks).toHaveLength(latePresence ? 30 : 29);
+    client.close();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(['forbidden', 'expired'])('still maps a %s outcome after an early host presence check', async code => {
+    const { client, channels, outcomes, states } = make();
+    outcomes.mockReturnValueOnce({ commands: [] }).mockImplementationOnce(id => ({ commands: [{ id, session, op: 'workspace.open',
+      ...(code === 'expired' ? { state: 'expired' } : { state: 'completed',
+        outcome: { v: PROTOCOL_VERSION, re: id, outcome: 'rejected', error: { code, message: 'Refused', retryable: false } } }),
+    }] }));
+    client.connect();
+    await tick();
+    const channel = channels[0]!;
+    channel.subscribed();
+    await tick(50);
+    channel.presence(true);
+    await tick();
+    expect(states).toEqual(['connecting', code === 'expired' ? 'offline' : 'denied']);
+    expect(outcomes).toHaveBeenCalledTimes(2);
     client.close();
   });
 
@@ -651,7 +749,7 @@ describe('workspace over the database wire', () => {
     client.connect();
     await tick();
     channels[0]![failure]();
-    await tick(999);
+    await tick(99);
     expect(states).toEqual(['connecting']);
     expect(submitted).toHaveLength(1);
     await tick(1);

@@ -39,6 +39,10 @@ interface Attempt {
   cancelDeadline: () => void;
   cancelReconnectGrace?: () => void;
   cancelPoll?: () => void;
+  outcomeChecks: number;
+  pollBackoff: number;
+  checking?: true;
+  checkOnPresence?: true;
   closeChannel?: () => void;
   cancelRenewal?: () => void;
   cancelExpiry?: () => void;
@@ -65,7 +69,10 @@ function wireRefusal(error: unknown): WorkspaceState {
 
 const openTimeoutMs = 30_000;
 const reconnectGraceMs = 3_000;
-const pollMs = 1_000;
+const pollBackoffMs = [100, 200, 400, 800];
+// Keep the previous 30-query budget, with one query available for host presence.
+const maxOutcomeChecks = 30;
+const steadyPollMs = 1_150;
 const maxBusyRetries = 3;
 const renewalLeadMs = WORKSPACE_STREAM_TOKEN_LIFETIME_MS / 5;
 
@@ -109,7 +116,7 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
 
   #open(reconnect?: 'grace' | 'offline'): void {
     const attempt: Attempt = {
-      id: commandId(this.clock.now()), abort: new AbortController(), accepted: false, present: false,
+      id: commandId(this.clock.now()), abort: new AbortController(), accepted: false, present: false, outcomeChecks: 0, pollBackoff: 0,
       cancelDeadline: this.clock.setTimeout(() => {
         if (this.#applyTopicFailure(attempt)) return;
         // The host may have replaced an accepted stream before the viewer saw its presence.
@@ -166,6 +173,10 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
         channel = joined.channel;
       }
       const stream = new WorkspaceRealtimeStream(channel, this.clock, {
+        hostPresent: () => {
+          if (attempt.checking) attempt.checkOnPresence = true;
+          else void this.#poll(attempt);
+        },
         ready: () => { attempt.present = true; this.#ready(attempt); },
         frame: frame => { if (this.#attempt === attempt && attempt.accepted && attempt.present) this.#handlers?.frame(frame); },
         lost: state => this.#failTopic(attempt, state ?? 'offline', state === undefined),
@@ -204,6 +215,9 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
   }
 
   async #poll(attempt: Attempt): Promise<void> {
+    if (this.#attempt !== attempt || attempt.accepted || attempt.checking || attempt.outcomeChecks >= maxOutcomeChecks) return;
+    attempt.checking = true;
+    attempt.outcomeChecks++;
     try {
       const { commands } = await this.wire.outcomes([attempt.id], { signal: attempt.abort.signal });
       if (this.#attempt !== attempt) return;
@@ -218,6 +232,8 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
           this.#fail(attempt, 'denied'); return;
         }
         attempt.accepted = true;
+        attempt.cancelPoll?.();
+        delete attempt.cancelPoll;
         if (!this.#applyTopicFailure(attempt)) this.#ready(attempt);
         return;
       }
@@ -231,8 +247,18 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
         this.#fail(attempt, state);
         return;
       }
+    } finally { delete attempt.checking; }
+    if (this.#attempt !== attempt || attempt.outcomeChecks >= maxOutcomeChecks) return;
+    if (attempt.checkOnPresence) {
+      delete attempt.checkOnPresence;
+      void this.#poll(attempt);
+    } else if (!attempt.cancelPoll) {
+      const delay = pollBackoffMs[attempt.pollBackoff++] ?? steadyPollMs;
+      attempt.cancelPoll = this.clock.setTimeout(() => {
+        delete attempt.cancelPoll;
+        void this.#poll(attempt);
+      }, delay);
     }
-    if (this.#attempt === attempt) attempt.cancelPoll = this.clock.setTimeout(() => { void this.#poll(attempt); }, pollMs);
   }
 
   #ready(attempt: Attempt): void {

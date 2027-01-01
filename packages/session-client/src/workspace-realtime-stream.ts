@@ -55,11 +55,12 @@ export class WorkspaceRealtimeStream {
   #joined = false;
   #tracked = false;
   #ready = false;
+  #seenHost = false;
   #sending = false;
   #cancelAck: (() => void) | undefined;
 
   constructor(channel: DatabaseWireChannel, private readonly clock: SessionClock,
-    private readonly handlers: Pick<WorkspaceTransportHandlers, 'frame'> & { ready(): void; lost(state?: 'denied' | 'replaced'): void }) {
+    private readonly handlers: Pick<WorkspaceTransportHandlers, 'frame'> & { hostPresent(): void; ready(): void; lost(state?: 'denied' | 'replaced'): void }) {
     if (!isWorkspaceChannel(channel)) throw new WorkspaceError('unsupported', 'This database channel cannot stream workspace views.', false);
     this.#channel = channel;
   }
@@ -124,9 +125,12 @@ export class WorkspaceRealtimeStream {
     if (!this.#active) return;
     const presence = hostPresence(this.#channel.presenceState());
     if (presence === 'replaced') { this.handlers.lost('replaced'); return; }
-    if (!this.#tracked) return;
     if (presence === 'present') {
-      if (!this.#ready) {
+      if (!this.#seenHost) {
+        this.#seenHost = true;
+        this.handlers.hostPresent();
+      }
+      if (this.#active && this.#tracked && !this.#ready) {
         this.#ready = true;
         this.handlers.ready();
       }
