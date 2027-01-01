@@ -260,7 +260,7 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
         this.#open();
       }, retryDelay(retries, this.retry));
     }
-    this.#handlers?.state(state);
+    this.#handlers?.state(retryBusy ? 'connecting' : state);
   }
 
   #retire(): void {

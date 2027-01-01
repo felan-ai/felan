@@ -145,7 +145,8 @@ async function expectBusyRetries(client: WorkspaceClient, submitted: () => Clien
   expect(submitted()).toHaveLength(1);
   let attempts = 1;
   for (const delay of [20, 40, 80]) {
-    expect(client.state).toBe('busy');
+    expect(client.state).toBe('connecting');
+    expect(states).toEqual(['connecting']);
     await tick(delay - 1);
     expect(submitted()).toHaveLength(attempts);
     await tick(1);
@@ -154,7 +155,7 @@ async function expectBusyRetries(client: WorkspaceClient, submitted: () => Clien
   await tick(60_000);
   expect(submitted()).toHaveLength(4);
   expect(new Set(submitted().map(command => command.id)).size).toBe(4);
-  expect(states).toEqual(['connecting', 'busy', 'connecting', 'busy', 'connecting', 'busy', 'connecting', 'busy']);
+  expect(states).toEqual(['connecting', 'busy']);
   await expect(client.call('git.status', {})).rejects.toMatchObject({ code: 'busy', retryable: true });
   expect(vi.getTimerCount()).toBe(0);
   client.close();
@@ -549,7 +550,37 @@ describe('workspace over the database wire', () => {
     expect(database.removeChannel.mock.calls).toEqual(channels.map(channel => [channel]));
   });
 
-  it.each(['lost', 'denied'] as const)('reports the busy command outcome when the topic is %s first', async failure => {
+  it('stays connecting through three busy refusals if the fourth open succeeds', async () => {
+    const { client, outcomes, ready, states, submitted } = make();
+    for (let count = 0; count < 3; count++) outcomes.mockImplementationOnce(busyOutcome);
+    client.connect();
+    for (const delay of [0, 20, 40, 80]) {
+      await tick(delay);
+      expect(states).toEqual(['connecting']);
+    }
+    expect(submitted).toHaveLength(4);
+    await ready(3);
+    expect(states).toEqual(['connecting', 'ready']);
+    client.close();
+  });
+
+  it('starts a new busy retry budget on manual reconnect after four refusals', async () => {
+    const { client, outcomes, ready, states, submitted } = make();
+    for (let count = 0; count < 7; count++) outcomes.mockImplementationOnce(busyOutcome);
+    await expectBusyRetries(client, () => submitted, states);
+    states.length = 0;
+    client.connect();
+    for (const delay of [0, 20, 40, 80]) {
+      await tick(delay);
+      expect(states).toEqual(['connecting']);
+    }
+    expect(submitted).toHaveLength(8);
+    await ready(7);
+    expect(states).toEqual(['connecting', 'ready']);
+    client.close();
+  });
+
+  it.each(['lost', 'denied'] as const)('retries the busy command outcome when the topic is %s first', async failure => {
     const { client, channels, outcomes, states, submitted } = make();
     outcomes.mockReturnValueOnce({ commands: [] }).mockImplementationOnce(busyOutcome);
     client.connect();
@@ -559,7 +590,7 @@ describe('workspace over the database wire', () => {
     expect(states).toEqual(['connecting']);
     expect(submitted).toHaveLength(1);
     await tick(1);
-    expect(states).toEqual(['connecting', 'busy']);
+    expect(states).toEqual(['connecting']);
     await tick(20);
     expect(submitted).toHaveLength(2);
     client.close();
