@@ -7,6 +7,7 @@ import { HostAgentRuntime } from '@felan-ai/agent-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SessionGit } from '../src/remote/session-git.js';
 import { readPublishedGit } from '../src/workspace/git-metadata.js';
+import { createRegistryWorkspace } from '../src/workspace/registry.js';
 import { fixtures, offlineModel, realFixture } from './fixtures/registry.js';
 import { serverFixture } from './fixtures/server.js';
 import { createTestSessionRuntime } from './fixtures/session-runtime.js';
@@ -104,6 +105,145 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
       await vi.advanceTimersByTimeAsync(15_000);
       expect(commands.mock.calls.filter(([command, , options]) => command === 'git' && options?.cwd === root)).toHaveLength(1);
     } finally { release.resolve(); vi.useRealTimers(); commands.mockRestore(); }
+  });
+
+  it('discovers a repository created after a runtime-backed folder watch starts', async () => {
+    const f = await serverFixture({ createComposition: runtimeFactory => createTestSessionRuntime({ runtimeFactory: request => {
+      const host = runtimeFactory(request);
+      const { watch: _watch, files: _files, ...runtime } = host;
+      return { ...runtime, kind: 'daytona', exec(command, args, options) {
+        if (command === 'node') return host.exec(process.execPath, args, options);
+        if (command === 'env') {
+          const git = args.indexOf('git');
+          expect(git).toBeGreaterThan(0);
+          const env = Object.fromEntries(args.slice(0, git).map(arg => arg.split('=', 2)));
+          return host.exec('git', args.slice(git + 1), { ...options, env });
+        }
+        return host.exec(command, args, options);
+      } };
+    } }) });
+    fixtures.push(f.dispose);
+    const { registry, cwd } = f;
+    const { sessionId: id, agentRuntime: runtime } = f.root;
+    await registry.sessionGit.bind(id, runtime);
+    const { snapshot } = await registry.attach(id, { principal: 'test', kind: 'tui' });
+    expect(snapshot.git).toBeUndefined();
+    expect(runtime.kind).toBe('daytona');
+    expect(runtime.watch).toBeUndefined();
+    const workspaces = createRegistryWorkspace(registry, undefined, new AbortController().signal);
+    const changed = vi.fn();
+    const viewer = workspaces.workspace.subscribe(id, changed);
+    const gitUpdated = Promise.withResolvers<void>();
+    const changes: unknown[] = [];
+    const off = registry.subscribe(id, event => {
+      if ('change' in event && event.change.type === 'git.updated') {
+        changes.push(event.change);
+        gitUpdated.resolve();
+      }
+    });
+    const commands = vi.spyOn(runtime, 'exec');
+    const reads = () => commands.mock.calls.filter(([command, args]) => command === 'env' && args.includes('--absolute-git-dir')).length;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await viewer.call('watch.start', {}, 'view');
+      await registry.sessionGit.bind(id, runtime);
+      expect(reads()).toBe(1);
+      expect(changes).toEqual([]);
+      expect(registry.sessionGit.get(id, cwd)).toBeUndefined();
+      await git(cwd, 'init', '--quiet', '--initial-branch=main');
+      await git(cwd, '-c', 'user.name=Watch Test', '-c', 'user.email=watch@example.test', '-c', 'commit.gpgsign=false', 'commit', '--quiet', '--allow-empty', '-m', 'base');
+      await vi.advanceTimersByTimeAsync(2_000);
+      await gitUpdated.promise;
+      await registry.sessionGit.bind(id, runtime);
+      expect(changed).toHaveBeenCalledExactlyOnceWith({ type: 'event', event: 'watch.changed', data: {} });
+      expect(reads()).toBe(2);
+      expect(changes).toEqual([{ type: 'git.updated', git: { repository: true, worktree: false, branch: 'main' } }]);
+    } finally { off(); await workspaces.close(); vi.useRealTimers(); }
+  });
+
+  it('coalesces 300 watch changes into the in-flight Git read and one follow-up', async () => {
+    const f = await serverFixture();
+    fixtures.push(f.dispose);
+    const { registry } = f;
+    const { root } = await repository();
+    const { sessionId: id, agentRuntime: runtime } = await registry.create({ cwd: root, target: { kind: 'new' }, model: offlineModel });
+    await registry.sessionGit.bind(id, runtime);
+    const watch = vi.spyOn(runtime, 'watch').mockResolvedValue(() => {});
+    const workspaces = createRegistryWorkspace(registry, undefined, new AbortController().signal);
+    const viewer = workspaces.workspace.subscribe(id, vi.fn());
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const run = runtime.exec.bind(runtime);
+    let reads = 0;
+    try {
+      await viewer.call('watch.start', {}, 'view');
+      await registry.sessionGit.bind(id, runtime);
+      vi.spyOn(runtime, 'exec').mockImplementation(async (command, args, options) => {
+        if (command === 'git' && args.includes('--absolute-git-dir') && ++reads === 1) {
+          entered.resolve();
+          await release.promise;
+        }
+        return run(command, args, options);
+      });
+      const notify = watch.mock.calls[0]![1];
+      await writeFile(join(root, 'burst.txt'), 'first');
+      notify();
+      await entered.promise;
+      for (let index = 1; index < 300; index++) {
+        await writeFile(join(root, 'burst.txt'), String(index));
+        notify();
+      }
+      expect(reads).toBe(1);
+      release.resolve();
+      await registry.sessionGit.bind(id, runtime);
+      expect(reads).toBe(2);
+    } finally { release.resolve(); await workspaces.close(); }
+  });
+
+  it.each(['close', 'move'] as const)('rejects new watcher reads and releases the folder on %s', async mode => {
+    const f = await serverFixture();
+    fixtures.push(f.dispose);
+    const { registry } = f;
+    const { root } = await repository();
+    const { sessionId: id, agentRuntime: runtime } = await registry.create({ cwd: root, target: { kind: 'new' }, model: offlineModel });
+    await registry.sessionGit.bind(id, runtime);
+    const watch = vi.spyOn(runtime, 'watch');
+    const workspaces = createRegistryWorkspace(registry, undefined, new AbortController().signal);
+    const viewer = workspaces.workspace.subscribe(id, vi.fn());
+    const entered = Promise.withResolvers<void>();
+    const aborted = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const run = runtime.exec.bind(runtime);
+    const order: string[] = [];
+    let reads = 0;
+    try {
+      await viewer.call('watch.start', {}, 'view');
+      await registry.sessionGit.bind(id, runtime);
+      const notify = watch.mock.calls[0]![1];
+      vi.spyOn(runtime, 'exec').mockImplementation(async (command, args, options) => {
+        if (command !== 'git' || !args.includes('--absolute-git-dir')) return run(command, args, options);
+        reads++;
+        options?.signal?.addEventListener('abort', () => { order.push('abort'); notify(); aborted.resolve(); }, { once: true });
+        entered.resolve();
+        await release.promise;
+        order.push('read settled');
+        return { stdout: '', stderr: '', code: 143, killed: true };
+      });
+      notify();
+      await entered.promise;
+      notify();
+      const finished = (mode === 'close' ? registry.close(id) : registry.requestMove(id, f.cwd, 'user')).then(() => { order.push('released'); });
+      try {
+        await Promise.race([aborted.promise, finished]);
+        expect(order).toEqual(['abort']);
+        await new Promise<void>(resolve => setImmediate(resolve));
+        expect(order).toEqual(['abort']);
+      } finally { release.resolve(); await finished; }
+      notify();
+      expect(order).toEqual(['abort', 'read settled', 'released']);
+      expect(reads).toBe(1);
+      await rm(root, { recursive: true });
+    } finally { release.resolve(); await workspaces.close(); }
   });
 
   it('does not start automatic Git metadata for child sessions', async () => {

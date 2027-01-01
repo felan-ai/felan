@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JsonLineDecoder, PROTOCOL_VERSION, PUBLICATION_LIMITS, ROW_SCHEMA_VERSION, encodeFrame, parsePublishedEvent, parsePublishedSession, type HostRegistration, type KnownSessionChange, type PublishedEvent, type PublishedSession, type RemoteCommandOutcome, type TextStreamEvent } from '@felan-ai/session-protocol';
 import { execFile } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { HostAgentRuntime } from '@felan-ai/agent-core';
@@ -192,6 +192,67 @@ describe('RemoteConnector publication', () => {
     } finally { release.resolve(); clock.mockRestore(); probe.mockRestore(); }
   }, 20_000);
 
+  it('publishes the branch on watch startup and after an external switch without waiting for another session event', async () => {
+    const f = await fixture();
+    const repository = join(f.directory, 'project');
+    await mkdir(repository);
+    await git(repository, 'init', '--quiet', '--initial-branch=main');
+    await git(repository, '-c', 'user.name=Watch Test', '-c', 'user.email=watch@example.test', '-c', 'commit.gpgsign=false', 'commit', '--quiet', '--allow-empty', '-m', 'base');
+    const binding = startedSession(await f.registry.create({ cwd: repository, target: { kind: 'new' }, model: offlineModel }));
+    const { sessionId: id, agentRuntime: runtime } = binding;
+    await f.registry.sessionGit.bind(id, runtime);
+    const { snapshot } = await f.registry.attach(id, { principal: 'test', kind: 'tui' });
+    expect(snapshot.git?.branch).toBe('main');
+    f.connector.setShared(id, true); await f.clock.tick(0);
+    const publications = () => f.platform.publications.filter(item => item.session.session === id);
+    expect(publications()).toMatchObject([{ session: { git: { branch: 'main' } } }]);
+    const events: ProjectionOutput[] = [];
+    const opened = Promise.withResolvers<void>();
+    const switched = Promise.withResolvers<number>();
+    let switchStartedAt = 0;
+    const off = f.registry.subscribe(id, event => {
+      events.push(event);
+      if (!('change' in event) || event.change.type !== 'git.updated' || !('git' in event.change)) return;
+      if (event.change.git.branch === 'before-watch') opened.resolve();
+      if (event.change.git.branch === 'other') switched.resolve(performance.now() - switchStartedAt);
+    });
+    const commands = vi.spyOn(runtime, 'exec');
+    const reads = () => commands.mock.calls.filter(([command, args]) => command === 'git' && args.includes('--absolute-git-dir')).length;
+    const watch = vi.spyOn(runtime, 'watch');
+    const viewer = (await f.server.getWorkspace()).subscribe(id, vi.fn());
+    try {
+      await git(repository, 'switch', '--quiet', '-c', 'before-watch');
+      expect(reads()).toBe(0);
+      expect(f.registry.sessionGit.get(id, repository)?.branch).toBe('main');
+      await viewer.call('watch.start', {}, 'view');
+      await opened.promise;
+      await f.registry.sessionGit.bind(id, runtime);
+      await f.clock.tick(0);
+
+      switchStartedAt = performance.now();
+      await git(repository, 'switch', '--quiet', '-c', 'other');
+      const elapsed = await switched.promise;
+      console.info(`External git switch to git.updated: ${elapsed.toFixed(1)} ms`);
+      await f.registry.sessionGit.bind(id, runtime);
+      await f.clock.tick(0);
+      const gitBlock = (branch: string) => ({ repository: true, worktree: false, branch });
+      expect(events).toEqual(['before-watch', 'other'].map((branch, index) => ({ v: 1, session: id, rev: snapshot.revision + index + 1,
+        change: { type: 'git.updated', git: gitBlock(branch) } })));
+      expect(publications().slice(1)).toMatchObject(['before-watch', 'other'].map(branch => ({ session: { git: gitBlock(branch) }, events: [] })));
+
+      await viewer.call('watch.stop', {}, 'view');
+      await f.registry.sessionGit.bind(id, runtime);
+      const before = reads();
+      await git(repository, 'switch', '--quiet', '-c', 'after-watch');
+      watch.mock.calls[0]![1]();
+      await f.registry.sessionGit.bind(id, runtime);
+      await f.clock.tick(0);
+      expect(reads()).toBe(before);
+      expect(events).toHaveLength(2);
+      expect(publications()).toHaveLength(3);
+    } finally { off(); await viewer.close(); }
+  }, 30_000);
+
   it('clears Git once on each path when a session moves outside a repository', async () => {
     const f = await fixture();
     const repository = join(f.directory, 'project');
@@ -343,6 +404,36 @@ describe('RemoteConnector publication', () => {
       expect(await f.registry.activeWork()).toBe(0);
     } finally { release.resolve(); vi.useRealTimers(); }
   });
+
+  it('does not send a Git event or publication when a plain folder watch starts or reports a change', async () => {
+    const f = await fixture();
+    const { id, cwd, registry } = f;
+    const runtime = f.root.agentRuntime;
+    const { snapshot } = await registry.attach(id, { principal: 'test', kind: 'tui' });
+    expect(snapshot.git).toBeUndefined();
+    f.connector.setShared(id, true); await f.clock.tick(0);
+    expect(f.platform.publications).toHaveLength(1);
+    const change = vi.fn();
+    const off = registry.subscribe(id, change);
+    const watch = vi.spyOn(runtime, 'watch').mockResolvedValue(() => {});
+    const exec = vi.spyOn(runtime, 'exec');
+    const reads = () => exec.mock.calls.filter(([command, args]) => command === 'git' && args.includes('--absolute-git-dir')).length;
+    const watchChanged = vi.fn();
+    const viewer = (await f.server.getWorkspace()).subscribe(id, watchChanged);
+    try {
+      await viewer.call('watch.start', {}, 'view');
+      await registry.sessionGit.bind(id, runtime);
+      await writeFile(join(cwd, 'changed.txt'), 'new');
+      watch.mock.calls[0]![1]();
+      await registry.sessionGit.bind(id, runtime);
+      await f.clock.tick(0);
+      expect(watchChanged).toHaveBeenCalledExactlyOnceWith({ type: 'event', event: 'watch.changed', data: {} });
+      expect(reads()).toBe(2);
+      expect(change).not.toHaveBeenCalled();
+      expect(registry.sessionGit.get(id, cwd)).toBeUndefined();
+      expect(f.platform.publications).toHaveLength(1);
+    } finally { off(); await viewer.close(); }
+  }, 20_000);
 
   it('acknowledges later publications and retains the session record', async () => {
     const f = await fixture(); f.connector.setShared(f.id, true); await f.clock.tick(0);

@@ -7,6 +7,7 @@ import { hasCode } from './paths.js';
 export function createRegistryWorkspace(registry: SessionRegistry, model: HostModel | undefined, signal: AbortSignal) {
   const workspace = new WorkspaceService({
     retainSession: session => registry.retainWorkspace(session),
+    onWatchActivity: (session, runtime) => registry.refreshWatchedGit(session, runtime),
     async lookup(session) {
       const metadata = registry.options.store.findSessionMetadata(session);
       if (!metadata || metadata.deletedAt !== undefined) throw workspaceError('not_found', 'Session is not registered.');

@@ -14,6 +14,7 @@ import { WorkspaceWatcher } from './watcher.js';
 interface WorkspaceServiceOptions {
   lookup(session: string): Promise<WorkspaceTarget | undefined>;
   retainSession?(session: string): () => void;
+  onWatchActivity?(session: string, runtime: AgentRuntime): void;
   ask?: WorkspaceModel;
   bindTerminalSession?: BindTerminalSession;
 }
@@ -66,7 +67,8 @@ export class WorkspaceService {
   constructor(private readonly options: WorkspaceServiceOptions) {
     this.terminals = new WorkspaceTerminals(options.bindTerminalSession);
     this.dispatch = { ...dispatch, ...this.terminals.handlers, ...this.browser.handlers };
-    this.watcher = new WorkspaceWatcher(session => this.options.lookup(session), session => this.emit(session, { type: 'event', event: 'watch.changed', data: {} }));
+    this.watcher = new WorkspaceWatcher(session => this.options.lookup(session),
+      session => this.emit(session, { type: 'event', event: 'watch.changed', data: {} }), options.onWatchActivity);
     this.ask = options.ask ?? (async () => { throw workspaceError('unavailable', 'The host model service is unavailable.'); });
   }
 

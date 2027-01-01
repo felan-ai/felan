@@ -1,3 +1,4 @@
+import type { AgentRuntime } from '@felan-ai/agent-core';
 import { folderFingerprint, openFolder, type WorkspaceTarget } from './paths.js';
 import { WorkspaceProcessScope } from './process-scope.js';
 
@@ -10,7 +11,8 @@ export class WorkspaceWatcher {
   private readonly watches = new Map<string, Watch>();
   private readonly retired = new Map<string, Promise<void>>();
 
-  constructor(private readonly lookup: (session: string) => Promise<WorkspaceTarget | undefined>, private readonly notify: (session: string) => void) {}
+  constructor(private readonly lookup: (session: string) => Promise<WorkspaceTarget | undefined>,
+    private readonly notify: (session: string) => void, private readonly onActivity?: (session: string, runtime: AgentRuntime) => void) {}
 
   async start(session: string, owner: object): Promise<void> {
     const watch = this.watches.get(session) ?? { owners: new Set<object>() };
@@ -74,11 +76,18 @@ export class WorkspaceWatcher {
   private bind(session: string, watch: Watch, lookup: () => Promise<WorkspaceTarget | undefined>): Binding {
     const processes = new WorkspaceProcessScope();
     const active = () => watch.binding === binding;
-    const changed = () => { if (active()) this.notify(session); };
+    const activity = (target: WorkspaceTarget | undefined) => {
+      if (target && active()) this.onActivity?.(session, target.runtime);
+    };
+    const changed = (target: WorkspaceTarget | undefined) => {
+      if (!active()) return;
+      this.notify(session);
+      activity(target);
+    };
     let last: string | null | undefined;
     const poll = async (target: WorkspaceTarget | undefined) => {
       const next = target ? await folderFingerprint({ ...target, processes }) : null;
-      if (last !== undefined && last !== next) changed();
+      if (last !== undefined && last !== next) changed(target);
       last = next;
     };
     const run = async (target: WorkspaceTarget | undefined, operation: () => Promise<void>) => {
@@ -108,10 +117,13 @@ export class WorkspaceWatcher {
         if (!active()) return;
         if (folder) {
           let close: Binding['closeNative'];
-          try { close = await runtime.watch(folder.root, changed); }
+          try { close = await runtime.watch(folder.root, () => changed(target)); }
           catch { /* Startup failure falls back to polling. */ }
           if (close) {
-            if (active()) binding.closeNative = close;
+            if (active()) {
+              binding.closeNative = close;
+              activity(target);
+            }
             else await close();
             return;
           }
@@ -120,6 +132,7 @@ export class WorkspaceWatcher {
       if (!active()) return;
       try { await poll(target); }
       catch { /* Metadata can fail while a session is moving or its runtime is being replaced. */ }
+      activity(target);
       schedule(target);
     }));
     const binding: Binding = { ready, processes };

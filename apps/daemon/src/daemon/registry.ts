@@ -1281,6 +1281,14 @@ export class SessionRegistry {
       ...(pendingCwd === undefined ? {} : { pendingCwd }), ...(git ? { git } : {}) } });
   }
 
+  refreshWatchedGit(id: string, runtime: AgentRuntime): void {
+    const entry = this.entries.get(id);
+    const move = this.relocations.get(id);
+    if (!entry || entry.binding.agentRuntime !== runtime || entry.disposing || this.closing.has(id) || this.stopping || this.failure
+      || move && !move.cwdPublished && move.fromCwd === runtime.cwd) return;
+    void this.sessionGit.refresh(id);
+  }
+
   gitForView(id: string, cwd: string): PublishedGit | undefined {
     const relocation = this.relocations.get(id);
     if (!relocation || relocation.cwdPublished || relocation.fromCwd === cwd) return this.sessionGit.getAndRefresh(id, cwd);

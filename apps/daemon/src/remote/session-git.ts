@@ -88,13 +88,15 @@ export class SessionGit {
     if (!entry || !binding) return;
     if (binding.pending) { binding.dirty = true; return binding.pending; }
     binding.pending = (async () => {
-      do {
-        binding.dirty = false;
-        try { await this.read(session, entry, binding); }
-        catch { /* Missing Git or an unavailable runtime must not block session admission or publication. */ }
-        binding.lastCheck = performance.now();
-      } while (entry.binding === binding && binding.dirty);
-    })().finally(() => { delete binding.pending; });
+      try {
+        do {
+          binding.dirty = false;
+          try { await this.read(session, entry, binding); }
+          catch { /* Missing Git or an unavailable runtime must not block session admission or publication. */ }
+          binding.lastCheck = performance.now();
+        } while (entry.binding === binding && binding.dirty);
+      } finally { delete binding.pending; }
+    })();
     return binding.pending;
   }
 
