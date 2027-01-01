@@ -266,6 +266,20 @@ describe.skipIf(!supported)('owner-only local daemon IPC and startup', () => {
     await expect(spawnDetachedDaemon({ target, entrypoint, timeoutMs: 100 })).rejects.toMatchObject({ code: 'readiness_timeout' });
   });
 
+  it('includes bounded child startup output and the failed phase for an isolated diagnostic launch', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 's103-trace-')); roots.push(directory);
+    const target = { kind: 'isolated' as const, directory, namespaceId: randomUUID() };
+    const entrypoint = join(directory, 'child.mjs');
+    await writeFile(entrypoint, `import {writeSync} from 'node:fs'; writeSync(2, 'x'.repeat(9000) + '\\nDaemon startup 23.0 ms: loading service modules\\n'); process.exit(7);`);
+    await expect(spawnDetachedDaemon({ target, entrypoint })).rejects.toThrow(/^Daemon child exited before authenticated readiness[^\n]*\.$/);
+    vi.stubEnv('FELAN_DAEMON_STARTUP_TRACE', '1');
+    try {
+      await expect(spawnDetachedDaemon({ target, entrypoint })).rejects.toThrow(
+        /After \d+ ms, waiting for the readiness frame\. Child output:[\s\S]*Daemon startup 23\.0 ms: loading service modules/,
+      );
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it('survives launcher/client exit, retains shared launch environment and requires live readiness', async () => {
     const directory = await mkdtemp(join(tmpdir(), 's103-det-')); roots.push(directory);
     const target = { kind: 'isolated' as const, directory, namespaceId: randomUUID() };

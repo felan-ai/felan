@@ -455,21 +455,12 @@ describe('RemoteConnector publication', () => {
     const f = await fixture();
     const folder = join(f.directory, 'another-folder');
     await mkdir(folder);
-    const entered = Promise.withResolvers<void>();
-    const release = Promise.withResolvers<void>();
-    const run = HostAgentRuntime.prototype.exec;
     const watch = vi.spyOn(HostAgentRuntime.prototype, 'watch');
-    const commands = vi.spyOn(HostAgentRuntime.prototype, 'exec').mockImplementation(async function (this: HostAgentRuntime, command, args, options) {
-      if (command === 'git' && options?.cwd === folder) {
-        entered.resolve();
-        await release.promise;
-      }
-      return run.call(this, command, args, options);
-    });
+    const commands = vi.spyOn(HostAgentRuntime.prototype, 'exec');
     const session = startedSession(await f.registry.create({ cwd: folder, target: { kind: 'new' }, model: offlineModel }));
     const id = session.sessionId;
     try {
-      await entered.promise;
+      await f.registry.sessionGit.bind(id, session.resources.cwd, session.agentRuntime);
       expect(f.registry.processes.blocksEviction(id)).toBe(false);
       const { snapshot } = await f.registry.attach(id, { principal: 'test', kind: 'tui' });
       expect(snapshot.git).toBeUndefined();
@@ -482,8 +473,6 @@ describe('RemoteConnector publication', () => {
       expect(f.platform.publications[0]!.session).not.toHaveProperty('git');
       const revision = f.store.sessionMetadata(id).revision;
       const refreshes = refresh.mock.calls.length;
-      release.resolve();
-      await f.registry.sessionGit.bind(id, session.resources.cwd, session.agentRuntime);
       await f.clock.tick(0);
       expect(f.registry.sessionGit.get(id, folder)).toBeUndefined();
       expect(f.store.sessionMetadata(id).revision).toBe(revision);
@@ -503,10 +492,10 @@ describe('RemoteConnector publication', () => {
       expect(f.platform.publications[1]).toMatchObject({ events: [{ change: tool }] });
       expect(f.platform.publications[1]!.session).not.toHaveProperty('git');
       expect(refresh).toHaveBeenCalledTimes(refreshes);
-      expect(commands.mock.calls.filter(([command, , options]) => command === 'git' && options?.cwd === folder)).toHaveLength(2);
+      expect(commands.mock.calls.filter(([command, , options]) => command === 'git' && options?.cwd === folder)).toHaveLength(0);
       expect(watch).not.toHaveBeenCalled();
       expect(await f.registry.activeWork()).toBe(0);
-    } finally { release.resolve(); vi.useRealTimers(); }
+    } finally { vi.useRealTimers(); }
   });
 
   it('does not send a Git event or publication when a plain folder watch starts or reports a change', async () => {
@@ -521,7 +510,7 @@ describe('RemoteConnector publication', () => {
     const off = registry.subscribe(id, change);
     const watch = vi.spyOn(runtime, 'watch').mockResolvedValue(() => {});
     const exec = vi.spyOn(runtime, 'exec');
-    const reads = () => exec.mock.calls.filter(([command, args]) => command === 'git' && args.includes('--absolute-git-dir')).length;
+    const inspect = vi.spyOn(runtime.files!, 'inspect');
     const watchChanged = vi.fn();
     const viewer = (await f.server.getWorkspace()).subscribe(id, watchChanged);
     try {
@@ -532,7 +521,8 @@ describe('RemoteConnector publication', () => {
       await registry.sessionGit.bind(id, cwd, runtime);
       await f.clock.tick(0);
       expect(watchChanged).toHaveBeenCalledExactlyOnceWith({ type: 'event', event: 'watch.changed', data: {} });
-      expect(reads()).toBe(2);
+      expect(inspect.mock.calls.filter(([path]) => path === join(cwd, '.git'))).toHaveLength(2);
+      expect(exec.mock.calls.filter(([command]) => command === 'git')).toHaveLength(0);
       expect(change).not.toHaveBeenCalled();
       expect(registry.sessionGit.get(id, cwd)).toBeUndefined();
       expect(f.platform.publications).toHaveLength(1);

@@ -9,7 +9,21 @@ export function publishedGitBranch(branch?: string): string | undefined {
   }
 }
 
+async function mayHaveHostRepository(folder: WorkspaceFolder): Promise<boolean> {
+  const { runtime, processes } = folder;
+  if (runtime.kind !== 'host' || !runtime.files || (runtime.getEnvironmentVariable?.('GIT_DIR') ?? process.env.GIT_DIR)) return true;
+  const { runtimePath, hasCode } = await import('./paths.js');
+  const paths = runtimePath(folder.root);
+  for (let directory = folder.root; ; directory = paths.dirname(directory)) {
+    processes?.signal.throwIfAborted();
+    try { await runtime.files.inspect(paths.join(directory, '.git')); return true; }
+    catch (error) { if (!hasCode(error, 'ENOENT', 'ENOTDIR')) return true; }
+    if (paths.dirname(directory) === directory) return false;
+  }
+}
+
 export async function readPublishedGit(folder: WorkspaceFolder): Promise<PublishedGit> {
+  if (!await mayHaveHostRepository(folder)) return { repository: false };
   const [{ findRepositoryGitDirs, gitOutput, optionalGitLine }, { runtimePath }] = await Promise.all([
     import('./git-process.js'), import('./paths.js'),
   ]);

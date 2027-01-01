@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import childProcess, { spawn } from 'node:child_process';
+import childProcess, { execFile, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { syncBuiltinESMExports } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -156,6 +156,7 @@ it('starts and restarts the actual daemon with a shared launch environment and r
     await runSuccessfully(['stop', '--force', ...args]);
     await vi.waitFor(async () => { const lock = await acquireDaemonOwnership(target); await lock.release(); }, { timeout: 5000 });
   });
+  vi.stubEnv('FELAN_DAEMON_STARTUP_TRACE', '1');
   vi.stubEnv('FELAN_DAEMON_TEST_LAUNCH', 'first');
   const io = output(); await runSuccessfully(['start', ...args], io);
   await runSuccessfully(['status', ...args], io);
@@ -194,21 +195,32 @@ it('starts and restarts the actual daemon with a shared launch environment and r
 it('runs the emitted foreground command until its daemon is explicitly stopped', async () => {
   const directory = await mkdtemp(join(tmpdir(), 's14f-')); cleanup.push(() => rm(directory, { recursive: true, force: true }));
   const args = ['--daemon-runtime', directory]; const target = clientDaemonTarget({ daemonRuntime: directory });
-  const child = spawn(process.execPath, [fileURLToPath(new URL('../dist/cli.js', import.meta.url)), 'daemon', 'foreground', ...args], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-  let text = ''; let finished = false;
-  child.stdout.on('data', bytes => { text = (text + String(bytes)).slice(-8192); });
-  child.stderr.on('data', bytes => { text = (text + String(bytes)).slice(-8192); });
+  const started = performance.now();
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../dist/cli.js', import.meta.url)), 'daemon', 'foreground', ...args], {
+    stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, FELAN_DAEMON_STARTUP_TRACE: '1' },
+  });
+  let stdout = ''; let stderr = ''; let finished = false;
+  child.stdout.on('data', bytes => { stdout = (stdout + String(bytes)).slice(-8192); });
+  child.stderr.on('data', bytes => { stderr = (stderr + String(bytes)).slice(-8192); });
+  const ready = () => /^Felan daemon [^\r\n]+: ready$/m.test(stdout);
+  const diagnostics = () => `Foreground ${finished ? 'exited' : 'not ready'} after ${Math.round(performance.now() - started)} ms.\nstdout:\n${stdout || '(none)'}\nstderr:\n${stderr || '(none)'}`;
   const exited = new Promise<number>(resolve => {
     child.once('exit', code => { finished = true; resolve(code ?? 1); });
-    child.once('error', () => { finished = true; resolve(1); });
+    child.once('error', error => { stderr = error.message; finished = true; resolve(1); });
   });
   cleanup.push(async () => {
-    await runSuccessfully(['stop', '--force', ...args]);
-    if (!finished) await exited;
+    if (!finished) {
+      if (ready()) await runSuccessfully(['stop', '--force', ...args]);
+      else if (process.platform === 'win32' && child.pid) {
+        // The isolated launcher does not forward signals on Windows. End its process tree if it never became ready.
+        const taskkill = join(process.env.SystemRoot!, 'System32', 'taskkill.exe');
+        await new Promise<void>(resolve => { execFile(taskkill, ['/T', '/F', '/PID', String(child.pid)], { timeout: 5000, windowsHide: true }, () => resolve()); });
+      } else child.kill('SIGTERM');
+      await exited;
+    }
     await vi.waitFor(async () => { const owner = await acquireDaemonOwnership(target); await owner.release(); }, { timeout: 5000 });
   });
-  await vi.waitFor(() => { if (finished) throw new Error(text || 'Foreground exited early'); expect(text).toContain('Felan daemon'); }, { timeout: 10_000 });
-  expect(finished).toBe(false);
+  await vi.waitFor(() => { if (!ready() || finished) throw new Error(diagnostics()); }, { timeout: 10_000 });
   await runSuccessfully(['stop', ...args]);
-  expect(await exited).toBe(0);
+  expect(await exited, diagnostics()).toBe(0);
 }, 20_000);

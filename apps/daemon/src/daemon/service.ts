@@ -39,8 +39,12 @@ export async function startDaemonService(target: DaemonTarget, options: {
   replacing?: DaemonIdentity;
   hostConfigPath?: string;
   manager?: HostManager;
+  trace?(phase: string): void;
 } = {}) {
+  const { trace } = options;
+  trace?.('acquiring ownership');
   const owner = await acquireForLaunch(target, options.replacing);
+  trace?.('ownership acquired');
   let sink: BoundedDaemonLogs | undefined;
   let store: DaemonControlStore | undefined;
   let sessionLifecycle: SessionLifecycle | undefined;
@@ -55,12 +59,15 @@ export async function startDaemonService(target: DaemonTarget, options: {
     const manager = options.manager ?? { packageName: '@felan-ai/daemon', version: DAEMON_VERSION, resolveFrom: new URL('../index.js', import.meta.url).href };
     const hostConfig = await loadHostConfig({ agentDir: owner.target.agentDir, ...(options.hostConfigPath ? { explicitPath: options.hostConfigPath } : {}),
       ...(manager.packagedDefaultPath ? { packagedDefaultPath: manager.packagedDefaultPath } : {}) });
+    trace?.('host configuration loaded');
     const loadedProviders = await createConfiguredProviders({ config: hostConfig.config, manager, requiredDaemonServices: [HOST_RUNTIME_SERVICE.key, SESSION_RUNTIME_SERVICE.key] });
+    trace?.('providers loaded');
     providers = loadedProviders;
     const composition = loadedProviders.composition;
     const log = new DaemonOperationalLog(sink);
     store = new DaemonControlStore(owner);
     await store.ownPersistedRoots();
+    trace?.('control store opened');
     const homeDir = target.kind === 'isolated' ? dirname(owner.target.runtimeDirectory) : undefined;
     const sessionRuntime = loadedProviders.services.get(SESSION_RUNTIME_SERVICE)!;
     const secretStorage = target.kind === 'isolated' && sessionRuntime.isolateSecretStorage
@@ -87,6 +94,7 @@ export async function startDaemonService(target: DaemonTarget, options: {
       wrapRuntime: (runtime, request) => registry!.wrapOpeningRuntime(runtime, request.rootSessionId),
       createLogger: root => agentLogs.create(root) });
     const models = await makeModels(owner.target.agentDir);
+    trace?.('model runtime created');
     let services: RegistryOptions['services'];
     registry = new SessionRegistry({ owner, store, lifecycle: sessionLifecycle, services: context => services(context),
       workspaceViewers: loadedProviders.workspaceViewers,
@@ -115,6 +123,7 @@ export async function startDaemonService(target: DaemonTarget, options: {
     services = createDaemonExecutionServices(registry, broker, sessionRuntime, host.prepareRoot?.bind(host));
     loadedProviders.maintenance.bind({ registry, agentDir: owner.target.agentDir, modelRuntime: models, configuration: host.configuration });
     await loadedProviders.activate();
+    trace?.('host services activated');
     try { liveSetup.startDependencyInstalls(); } catch { /* Optional dependency setup must not block startup. */ }
     let finish!: (action: HostAction) => void;
     const stopped = new Promise<HostAction>(resolve => { finish = resolve; });
@@ -198,7 +207,9 @@ export async function startDaemonService(target: DaemonTarget, options: {
       hold ??= setInterval(() => {}, 60_000);
       void liveRegistry.settleWriters().catch(() => {});
     });
-    await server.start(); connector?.start(); log.record('started');
+    await server.start();
+    trace?.('IPC listening');
+    connector?.start(); log.record('started');
     warming = liveRegistry.warmLegacySessions(warmup.signal).catch(() => { if (!warmup.signal.aborted) log.record('legacy_warmup_failed'); });
     restoring = liveRegistry.restoreRecovered();
     return { owner, registry: liveRegistry, server: liveServer, lifecycle, stopped,
