@@ -38,7 +38,89 @@ async function repository() {
   return { root, folder, git, put, commit };
 }
 
+function nonHostRuntime(host: HostAgentRuntime, statusEnv?: Readonly<Record<string, string>>) {
+  const exec = vi.fn<AgentRuntime['exec']>((command, args, options) => {
+    expect(command).toBe('node');
+    expect(options?.stdin).toBeUndefined();
+    return host.exec(process.execPath, args, args[3] === 'git-status' && statusEnv ? { ...options, env: statusEnv } : options);
+  });
+  return { kind: 'docker', cwd: host.cwd, exec } as unknown as AgentRuntime;
+}
+
 describe('workspace Git', { timeout: 40_000 }, () => {
+  it('reads real status and honors push remote precedence through the non-host runtime', async () => {
+    const { root, folder, git, put, commit } = await repository();
+    const nested = "nested 'work'";
+    const branch = "topic/it's-$literal";
+    await mkdir(join(root, nested));
+    await put(`${nested}/old.txt`, 'edits');
+    await commit();
+    await git('switch', '-c', branch);
+    await rename(join(root, nested, 'old.txt'), join(root, nested, 'new.txt'));
+    await git('add', '--all');
+    await put('different directory.txt', 'unstaged');
+    for (const remote of ['origin', 'tracking', 'default', 'branch']) await git('remote', 'add', remote, `https://example.test/${remote}`);
+    await git('config', `branch.${branch}.remote`, 'tracking');
+    await git('config', `branch.${branch}.merge`, 'refs/heads/main');
+    await git('update-ref', 'refs/remotes/tracking/main', 'HEAD');
+
+    const runtime = nonHostRuntime(folder.runtime);
+    const service = new WorkspaceService({ lookup: async () => ({ runtime, folder: join(root, nested) }) });
+    const status = () => service.call('session', 'git.status', {}, 'view');
+    try {
+      expect(await status()).toMatchObject({ available: true, repository: true, prefix: nested, branch, remote: 'tracking',
+        upstream: 'tracking/main', ahead: 0, behind: 0, changeCount: 2, changes: expect.arrayContaining([
+          { path: `${nested}/new.txt`, oldPath: `${nested}/old.txt`, status: 'renamed', staged: true },
+          { path: 'different directory.txt', status: 'untracked', staged: false },
+        ]) });
+      await git('config', 'remote.pushDefault', 'default');
+      expect(await status()).toMatchObject({ remote: 'default' });
+      await git('config', `branch.${branch}.pushRemote`, 'branch');
+      expect(await status()).toMatchObject({ remote: 'branch' });
+      await git('config', `branch.${branch}.pushRemote`, 'nonexistent');
+      expect(await status()).not.toHaveProperty('remote');
+      await git('config', `branch.${branch}.pushRemote`, '.');
+      expect(await status()).toMatchObject({ remote: 'origin' });
+      await git('switch', '--detach');
+      const detached = await status();
+      expect(detached).not.toHaveProperty('branch');
+      expect(detached).toMatchObject({ remote: 'default' });
+    } finally { await service.close(); }
+  });
+
+  it('distinguishes plain and missing folders and invalidates a replaced non-host cwd', async () => {
+    const { root, folder, put, commit } = await repository();
+    await put('tracked.txt', 'data');
+    await commit();
+    const nested = join(root, 'nested');
+    await mkdir(nested);
+    const plainTemp = await mkdtemp(join(tmpdir(), 'felan-workspace-plain-'));
+    tempPaths.push(plainTemp);
+    const plain = await realpath(plainTemp);
+    const runtime = nonHostRuntime(folder.runtime);
+    const service = new WorkspaceService({ lookup: async session => ({ runtime, folder: session === 'plain' ? plain : nested }) });
+    const status = (session: string) => service.call(session, 'git.status', {}, 'view');
+    vi.useFakeTimers({ toFake: ['performance'] });
+    try {
+      expect(await status('plain')).toEqual({ available: true, repository: false });
+      expect(await status('nested')).toMatchObject({ repository: true, prefix: 'nested' });
+      const relocated = join(root, 'relocated');
+      await rename(nested, relocated);
+      await symlink(relocated, nested, 'junction');
+      await expect(status('nested')).rejects.toMatchObject({ code: 'unavailable', message: 'The workspace folder changed.' });
+      expect(await status('nested')).toMatchObject({ repository: true, prefix: 'relocated' });
+      await rm(plain, { recursive: true });
+      expect(await status('plain')).toEqual({ available: false, reason: 'folder-missing' });
+    } finally { vi.useRealTimers(); await service.close(); }
+  });
+
+  it('rejects a repository override visible only inside the non-host runtime', async () => {
+    const { root, folder } = await repository();
+    const runtime = nonHostRuntime(folder.runtime, { GIT_INDEX_FILE: join(root, 'different-index') });
+    await expect(handlers['git.status']({ root, runtime }, {})).rejects.toMatchObject({ code: 'unavailable',
+      message: 'Git repository overrides are not supported for workspace requests.' });
+  });
+
   it('uses repository-relative paths for status, diff and commits from a nested session', async () => {
     const { root, folder, git, put, commit } = await repository();
     await mkdir(join(root, 'session dir'));
@@ -151,6 +233,7 @@ describe('workspace Git', { timeout: 40_000 }, () => {
     }
     const status = await handlers['git.status'](folder, {});
     expect(status).toMatchObject({ available: true, repository: true, changeCount: 2_001, truncated: true });
+    expect(await handlers['git.status']({ ...folder, runtime: nonHostRuntime(folder.runtime) }, {})).toEqual(status);
     if (status.available && status.repository) {
       expect(status.changes).toHaveLength(2_000);
       const omitted = Array.from({ length: 2_001 }, (_, i) => `new-${i}.txt`).find(path => !status.changes.some(change => change.path === path));

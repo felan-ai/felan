@@ -5,7 +5,9 @@ import { writeCommitMessage, type AskCommitMessage } from './commit-message.js';
 import { WorkspaceError, workspaceError } from './errors.js';
 import { MISSING_FILE, readWorkingFile } from './file-text.js';
 import { diffFingerprint, readGitFile, runHunk, type FileDiff, type HunkPreview } from './git-hunks.js';
-import { findRepository, git, gitLine, gitOutput, gitTarget, gitWriteTargets, optionalGitLine, pathBatches, validGitPath, withGitInput } from './git-process.js';
+import { findRepository, git, gitLine, gitOutput, gitTarget, gitWriteTargets, optionalGitLine, pathBatches, readRuntimeGitStatus,
+  validGitPath, withGitInput } from './git-process.js';
+import { GIT_BRANCH_HEAD, GIT_STATUS_ARGS } from './git-status-program.js';
 import { removeWorkspaceFile, type WorkspaceFolder } from './paths.js';
 
 interface GitContext { readonly caller: object; readonly session: string; readonly ask: AskCommitMessage }
@@ -67,17 +69,12 @@ function* statusChanges(records: string[]): Iterable<Change> {
   }
 }
 
-async function readStatus(repository: WorkspaceFolder) {
-  const { stdout, truncated } = await gitOutput(repository, ['status', '--porcelain=v2', '-z', '--branch', '--find-renames',
-    '--ignore-submodules=dirty', '--untracked-files=all', '--'], { allowPartial: true });
+function parseStatus({ stdout, truncated }: { stdout: string; truncated: boolean }) {
   const records = nulRecords(stdout);
-  const header = (name: string) => {
-    const prefix = `# branch.${name} `;
-    return records.find(record => record.startsWith(prefix))?.slice(prefix.length);
-  };
-  const branch = header('head');
-  const upstream = header('upstream');
-  const counts = /^\+(\d+) -(\d+)$/.exec(header('ab') ?? '');
+  const header = (prefix: string) => records.find(record => record.startsWith(prefix))?.slice(prefix.length);
+  const branch = header(GIT_BRANCH_HEAD);
+  const upstream = header('# branch.upstream ');
+  const counts = /^\+(\d+) -(\d+)$/.exec(header('# branch.ab ') ?? '');
   const changes: Change[] = [];
   let changeCount = 0;
   let bytes = 0;
@@ -89,6 +86,10 @@ async function readStatus(repository: WorkspaceFolder) {
   }
   return { branch: branch === '(detached)' ? undefined : branch, upstream, counts, changes,
     ...(!truncated && { changeCount }), ...((truncated || changeCount > changes.length) && { truncated: true as const }) };
+}
+
+async function readStatus(repository: WorkspaceFolder) {
+  return parseStatus(await gitOutput(repository, GIT_STATUS_ARGS, { allowPartial: true }));
 }
 
 function parseCommitFiles(output: string): CommitFile[] {
@@ -200,6 +201,18 @@ async function pushRemote(repository: WorkspaceFolder, branch: string | undefine
   if (configured && configured !== '.') return remotes.includes(configured) ? configured : undefined;
   if (remotes.includes('origin')) return 'origin';
   if (remotes.length === 1) return remotes[0];
+}
+
+async function workspaceStatus(folder: WorkspaceFolder) {
+  if (folder.runtime.kind !== 'host') {
+    const result = await readRuntimeGitStatus(folder);
+    if (result.kind !== 'status') return result;
+    return { kind: 'status' as const, prefix: result.prefix, remote: result.remote, status: parseStatus(result) };
+  }
+  const repository = await findRepository(folder);
+  if (!repository) return { kind: 'plain' as const };
+  const status = await readStatus(repository);
+  return { kind: 'status' as const, prefix: repository.prefix, remote: await pushRemote(repository, status.branch), status };
 }
 
 function pullRequestUrl(remote: string, branch: string): string | null {
@@ -361,11 +374,11 @@ function writesFor(runtime: AgentRuntime): Map<string, Promise<void>> {
 export const gitHandlers: GitHandlers = {
   async 'git.status'(folder) {
     if (!folder) return { available: false, reason: 'folder-missing' };
-    const repository = await findRepository(folder);
-    if (!repository) return { available: true, repository: false };
-    const { branch, upstream, counts, ...status } = await readStatus(repository);
-    const remote = await pushRemote(repository, branch);
-    return { available: true, repository: true, prefix: repository.prefix, ...status,
+    const result = await workspaceStatus(folder);
+    if (result.kind === 'missing') return { available: false, reason: 'folder-missing' };
+    if (result.kind === 'plain') return { available: true, repository: false };
+    const { prefix, remote, status: { branch, upstream, counts, ...status } } = result;
+    return { available: true, repository: true, prefix, ...status,
       ...(branch && { branch }), ...(upstream && { upstream }), ...(remote && { remote }),
       ...(counts && { ahead: Number(counts[1]), behind: Number(counts[2]) }) };
   },

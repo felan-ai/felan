@@ -155,6 +155,7 @@ function virtualFixture() {
     if (command !== 'node') throw new Error('Unexpected virtual command');
     const operation = args[3];
     expect(args[4]).toBe(root);
+    if (operation === 'git-status') return { stdout: '{"kind":"plain"}\n', stderr: '', code: 0, killed: false };
     const value = operation === 'root' ? root : operation === 'fingerprint' ? fingerprint :
       operation === 'list' ? fileNames.slice(0, WORKSPACE_LIMITS.directoryEntries).map(name => ({ name, path: name, type: 'file' })) :
       (JSON.parse(args[5]!) as string[]).map(name => ({ absolute: posix.join(root, name), ...(name === '.' ? { kind: 'directory' } :

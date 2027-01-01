@@ -7,7 +7,7 @@ const cwd = '/sandbox/repo';
 const entries = (n: number) => Array.from({ length: n }, (_, index) => `fixture-${String(index).padStart(4, '0')}.txt`);
 const dirs = new Map([['.', entries(5)], ['small', entries(50)], ['large', entries(600)]]);
 
-function fixture() {
+function fixture(status = output('{"kind":"status","prefix":"","truncated":false}\n# branch.head main\0')) {
   const calls: string[] = [];
   const exec: AgentRuntime['exec'] = async (command, args) => {
     if (command === 'node') {
@@ -15,17 +15,13 @@ function fixture() {
       calls.push(op);
       if (op === 'root') return output(JSON.stringify(args[4]));
       if (op === 'fingerprint') return output(JSON.stringify('a'.repeat(64)));
+      if (op === 'git-status') return status;
       if (op === 'list') {
         const [path] = JSON.parse(args[5]!) as [string];
         return output(JSON.stringify(dirs.get(path)!.map(name => ({ name, path: posix.join(path, name), type: 'file' }))));
       }
       if (op === 'paths') return output(JSON.stringify((JSON.parse(args[5]!) as string[]).map(path => ({ absolute: posix.join(args[4]!, path),
         ...(dirs.has(path) ? { kind: 'directory' } : { kind: 'file', identity: 'file', size: 2 }) }))));
-    }
-    if (command === 'env') {
-      if (args.includes('rev-parse')) { calls.push('rev-parse'); return output(`${args.includes('--show-prefix') ? '\n' : ''}${cwd}\n`); }
-      if (args.includes('status')) { calls.push('status'); return output('# branch.head main\0'); }
-      if (args.includes('remote')) { calls.push('remote'); return output(''); }
     }
     throw new Error('Unexpected runtime command');
   };
@@ -61,7 +57,7 @@ it('bounds runtime file reads and Git status and uses one command per watcher po
       expect(await files.service.call('session', 'files.read', { path: 'example.txt' }, 'view')).toMatchObject({ kind: 'text', content: 'ok' });
       expect(files.calls.splice(0)).toEqual([...(initial ? ['root'] : []), 'paths', 'readFile', 'paths']);
       expect(await git.service.call('session', 'git.status', {}, 'view')).toMatchObject({ repository: true, branch: 'main' });
-      expect(git.calls.splice(0)).toEqual([...(initial ? ['root'] : []), 'rev-parse', 'status', 'remote']);
+      expect(git.calls.splice(0)).toEqual([...(initial ? ['root'] : []), 'git-status']);
     }
     await files.service.call('session', 'watch.start', {}, 'view');
     expect(files.calls.splice(0)).toEqual(['fingerprint']);
@@ -70,6 +66,15 @@ it('bounds runtime file reads and Git status and uses one command per watcher po
     await vi.advanceTimersByTimeAsync(1);
     expect(files.calls.splice(0)).toEqual(['fingerprint']);
   } finally { await files.service.close(); await git.service.close(); vi.useRealTimers(); }
+});
+
+it('drops an incomplete status record and does not report a total when Git output was truncated', async () => {
+  const { service, calls } = fixture(output('{"kind":"status","prefix":"","truncated":true}\n# branch.head main\0? complete.txt\0? partial'));
+  try {
+    expect(await service.call('session', 'git.status', {}, 'view')).toEqual({ available: true, repository: true, prefix: '',
+      branch: 'main', changes: [{ path: 'complete.txt', status: 'untracked', staged: false }], truncated: true });
+    expect(calls).toEqual(['root', 'git-status']);
+  } finally { await service.close(); }
 });
 
 it('expires a cached folder after five seconds and invalidates it on rebind even at the same cwd', async () => {
