@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { HostAgentRuntime, type AgentRuntime } from '@felan-ai/agent-core';
@@ -6,6 +6,7 @@ import { WORKSPACE_LIMITS, type WorkspaceEvent } from '@felan-ai/session-protoco
 import { afterEach, expect, it, vi } from 'vitest';
 import { SessionServer } from '../src/daemon/server.js';
 import { WorkspaceService } from '../src/workspace/index.js';
+import { createRegistryWorkspace } from '../src/workspace/registry.js';
 import { TestHostConfiguration } from './fixtures/host-services.js';
 import { fixture, fixtures, realFixture } from './fixtures/registry.js';
 
@@ -77,9 +78,54 @@ it('bounds file reads, classifies bytes and resolves only paths inside the sessi
   expect(await service.call('session', 'files.list', { path: '.' }, 'view')).toMatchObject({ available: true, entries: [
     { name: 'alias', type: 'directory' }, { name: 'sub', type: 'directory' }, { name: 'bad-utf8' }, { name: 'binary' }, { name: 'large' }, { name: 'maximum' },
   ] });
+  vi.useFakeTimers({ toFake: ['performance'] });
+  for (const id of ['session', 'status', 'read', 'resolve']) await service.call(id, 'files.list', { path: '.' }, 'view');
   await rm(root, { recursive: true, force: true });
+  expect(await service.call('status', 'git.status', {}, 'view')).toEqual({ available: false, reason: 'folder-missing' });
+  expect(await service.call('read', 'files.read', { path: 'binary' }, 'view')).toEqual({ kind: 'missing' });
+  expect(await service.call('resolve', 'files.resolve', { paths: ['binary'] }, 'view')).toEqual([]);
   expect(await service.call('session', 'files.list', { path: '.' }, 'view')).toEqual({ available: false, reason: 'folder-missing' });
-  expect(await service.call('session', 'git.status', {}, 'view')).toEqual({ available: false, reason: 'folder-missing' });
+});
+
+it('rechecks containment in a runtime listing after a symlink is swapped inside the root cache window', async () => {
+  const { tmp, root, runtime: host } = await hostFixture();
+  const exec = vi.fn<AgentRuntime['exec']>((command, args, options) => {
+    expect(command).toBe('node');
+    return host.exec(process.execPath, args, options);
+  });
+  const runtime = { kind: 'docker', cwd: root, exec } as unknown as AgentRuntime;
+  const service = new WorkspaceService({ lookup: async () => ({ runtime, folder: root }) });
+  cleanups.push(() => service.close());
+  await mkdir(join(root, 'inside'));
+  await mkdir(join(tmp, 'outside'));
+  await writeFile(join(root, 'inside', 'visible.txt'), 'inside');
+  if (process.platform !== 'win32') await writeFile(join(root, 'a:b'), 'not a workspace path');
+  await writeFile(join(tmp, 'outside', 'secret.txt'), 'outside');
+  const alias = join(root, 'alias');
+  await symlink(join(root, 'inside'), alias, 'junction');
+  const list = (path: string) => service.call('session', 'files.list', { path }, 'view');
+  vi.useFakeTimers({ toFake: ['performance'] });
+  expect(await list('alias')).toEqual({ available: true, entries: [{ path: 'alias/visible.txt', name: 'visible.txt', type: 'file' }] });
+  await unlink(alias);
+  await symlink(join(tmp, 'outside'), alias, 'junction');
+  await expect(list('alias')).rejects.toMatchObject({ code: 'invalid_request' });
+  expect(await list('.')).toEqual({ available: true, entries: [{ path: 'inside', name: 'inside', type: 'directory' }] });
+  expect(exec.mock.calls.map(([, args]) => args[3])).toEqual(['root', 'list', 'list', 'list']);
+});
+
+it('lists the destination instead of a cached session folder after a move', async () => {
+  const { directory, cwd, registry, root } = await realFixture();
+  const destination = join(directory, 'destination');
+  await mkdir(destination);
+  await writeFile(join(cwd, 'before.txt'), 'before');
+  await writeFile(join(destination, 'after.txt'), 'after');
+  const workspaces = createRegistryWorkspace(registry, undefined, new AbortController().signal);
+  cleanups.push(workspaces.close);
+  const list = () => workspaces.workspace.call(root.sessionId, 'files.list', { path: '.' }, 'view');
+  vi.useFakeTimers({ toFake: ['performance'] });
+  expect(await list()).toMatchObject({ entries: [{ path: 'before.txt' }] });
+  await expect(registry.requestMove(root.sessionId, destination, 'user')).resolves.toBe('moved');
+  expect(await list()).toMatchObject({ entries: [{ path: 'after.txt' }] });
 });
 
 it('refuses Git metadata through direct paths and links in every Files view', async () => {
@@ -110,6 +156,7 @@ function virtualFixture() {
     const operation = args[3];
     expect(args[4]).toBe(root);
     const value = operation === 'root' ? root : operation === 'fingerprint' ? fingerprint :
+      operation === 'list' ? fileNames.slice(0, WORKSPACE_LIMITS.directoryEntries).map(name => ({ name, path: name, type: 'file' })) :
       (JSON.parse(args[5]!) as string[]).map(name => ({ absolute: posix.join(root, name), ...(name === '.' ? { kind: 'directory' } :
         { kind: 'file', identity: 'virtual', size: 8 }) }));
     return { stdout: JSON.stringify(value), stderr: '', code: 0, killed: false };
@@ -124,11 +171,11 @@ function virtualFixture() {
   return { root, runtime, service, lookup, exec, readFile, listFiles, setFingerprint: (next: string) => { fingerprint = next.repeat(64); } };
 }
 
-it('lists at most 5,000 files, finds paths, and reads through the four-method runtime', async () => {
-  const { service, root, listFiles, readFile } = virtualFixture();
+it('lists at most 5,000 files, finds paths, and reads without host filesystem methods', async () => {
+  const { service, root, exec, readFile } = virtualFixture();
   const listed = await service.call('session', 'files.list', { path: '.' }, 'view');
   expect(listed.available && listed.entries).toHaveLength(WORKSPACE_LIMITS.directoryEntries);
-  expect(listFiles).toHaveBeenCalledWith(root, expect.objectContaining({ limit: WORKSPACE_LIMITS.directoryEntries }));
+  expect(exec.mock.calls.map(([, args]) => args[3])).toEqual(['root', 'list']);
   expect(await service.call('session', 'files.find', { query: 'ENTRY-4321' }, 'view')).toEqual([{ name: 'entry-4321', path: 'entry-4321', type: 'file' }]);
   expect(await service.call('session', 'files.read', { path: 'entry-4321' }, 'view')).toEqual({ kind: 'text', content: 'virtual\n', language: 'plaintext' });
   expect(readFile).toHaveBeenCalledWith(`${root}/entry-4321`, { maxBytes: WORKSPACE_LIMITS.fileBytes });
@@ -283,7 +330,7 @@ it('closes a native watcher that opens after its view closes and awaits the rele
 
 it('aborts a viewer Git request and waits for it when the session closes', async () => {
   const { registry, root } = await realFixture();
-  await registry.sessionGit.bind(root.sessionId, root.agentRuntime);
+  await registry.sessionGit.bind(root.sessionId, root.resources.cwd, root.agentRuntime);
   const server = new SessionServer({ registry, models: root.runtime.session.modelRuntime, version: 'fixture',
     configuration: new TestHostConfiguration({ definitions: [], assertCurrent: () => registry.assertAdmission() }) });
   cleanups.push(() => server.close());

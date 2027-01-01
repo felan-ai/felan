@@ -26,6 +26,10 @@ const session = '019a0000-0000-7000-8000-000000000001';
 const requester = '019a0000-0000-7000-8000-000000000002';
 const terminal = 'term';
 const request = { type: 'request', id: 'list', method: 'files.list', params: { path: '.' } } as const;
+const readFile = { type: 'request', id: 'file', method: 'files.read', params: { path: 'file.txt' } } as const;
+const gitStatus = { type: 'request', id: 'status', method: 'git.status', params: {} } as const;
+const watchStart = { type: 'request', id: 'start', method: 'watch.start', params: {} } as const;
+const watchStop = { type: 'request', id: 'stop', method: 'watch.stop', params: {} } as const;
 const listTerminals = { type: 'request', id: 'terminals', method: 'terminal.list', params: {} } as const;
 const readTerminal = { type: 'request', id: 'read', method: 'terminal.read', params: { id: terminal } } as const;
 const terminalInfo = { id: terminal, session };
@@ -186,6 +190,94 @@ function diffResponse(): WorkspaceResult<'git.diff'> {
 }
 const diff = { type: 'request', id: 'diff', method: 'git.diff', params: { path: 'file.txt', staged: false } } as const;
 
+it.each([true, false])('runs two workspace reads while watch startup is pending, with watch first: %s', async watchFirst => {
+  const f = setup(); const stream = await f.open();
+  const watch = gate(); const list = gate(); const read = gate(); const status = gate(); const showDiff = gate();
+  const text = { kind: 'text', content: 'hello', language: 'plaintext' } as const;
+  const changes = { available: true, repository: false } as const;
+  const files: WorkspaceResult<'files.list'> = { available: true, entries: [] };
+  const compared = { original: { kind: 'missing' }, modified: text } as const;
+  stream.call.mockImplementation(async method => {
+    switch (method) {
+      case 'watch.start': await watch.promise; return null;
+      case 'files.list': await list.promise; return files;
+      case 'files.read': await read.promise; return text;
+      case 'git.status': await status.promise; return changes;
+      case 'git.diff': await showDiff.promise; return compared;
+      default: throw new Error(`Unexpected workspace call: ${method}`);
+    }
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  const socket = stream.socket(); socket.viewer(true);
+  const initial = watchFirst ? [watchStart, request, readFile] : [request, readFile, watchStart];
+  for (const frame of [...initial, gitStatus, diff]) socket.request(frame);
+  const methods = () => stream.call.mock.calls.map(([method]) => method);
+  const overlap = initial.map(({ method }) => method);
+  try {
+    expect(methods()).toEqual(overlap);
+    read.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(methods()).toEqual([...overlap, gitStatus.method]);
+    status.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(methods()).toEqual([...overlap, gitStatus.method, diff.method]);
+    showDiff.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(socket.frames).toEqual([
+      { type: 'response', re: readFile.id, method: readFile.method, outcome: 'accepted', result: text },
+      { type: 'response', re: gitStatus.id, method: gitStatus.method, outcome: 'accepted', result: changes },
+      { type: 'response', re: diff.id, method: diff.method, outcome: 'accepted', result: compared },
+    ]);
+    list.resolve(); watch.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(socket.frames.slice(3)).toEqual([
+      { type: 'response', re: request.id, method: request.method, outcome: 'accepted', result: files },
+      { type: 'response', re: watchStart.id, method: watchStart.method, outcome: 'accepted', result: null },
+    ]);
+  } finally { watch.resolve(); list.resolve(); read.resolve(); status.resolve(); showDiff.resolve(); }
+});
+
+it('keeps watch stop, Git mutations and terminal writes in order across concurrent reads', async () => {
+  const f = setup(); const stream = await f.open({ access: 'control' });
+  const watch = gate(); const list = gate(); const stop = gate(); const mutate = gate(); const status = gate(); const write = gate();
+  const action = { type: 'request', id: 'stage', method: 'git.action', params: { type: 'stage', paths: ['file.txt'] } } as const;
+  const firstKey = keyFrame(1, 'a'); const secondKey = keyFrame(2, 'b');
+  stream.call.mockImplementation(async (method, params) => {
+    switch (method) {
+      case 'watch.start': await watch.promise; return null;
+      case 'files.list': await list.promise; return { available: true, entries: [] };
+      case 'watch.stop': await stop.promise; return null;
+      case 'git.action': await mutate.promise; return null;
+      case 'git.status': await status.promise; return { available: true, repository: false };
+      case 'terminal.write': {
+        const { data } = params as WorkspaceRequest<'terminal.write'>['params'];
+        if (data === 'a') await write.promise;
+        stream.emit(terminalEvent(data === 'a' ? 0 : 1, data));
+        return null;
+      }
+      default: throw new Error(`Unexpected workspace call: ${method}`);
+    }
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  const socket = stream.socket(); socket.viewer(true);
+  const frames = [watchStart, request, watchStop, action, gitStatus, firstKey, secondKey];
+  for (const frame of frames) socket.request(frame);
+  const methods = frames.map(({ method, params }) => [method, params, 'control']);
+  try {
+    expect(stream.call.mock.calls).toEqual(methods.slice(0, 2));
+    watch.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stream.call.mock.calls).toEqual(methods.slice(0, 2));
+    for (const [index, pending] of [list, stop, mutate, status, write].entries()) {
+      pending.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(stream.call.mock.calls).toEqual(methods.slice(0, index + 3));
+    }
+    expect(socket.frames.map(frame => frame.type === 'response' ? frame.re : frame.type)).toEqual(frames.map(({ id }) => id));
+    expect(deliveredTerminal(socket)).toEqual([{ at: 0, id: terminal, offset: 0, data: 'a' }, { at: 0, id: terminal, offset: 1, data: 'b' }]);
+  } finally { watch.resolve(); list.resolve(); stop.resolve(); mutate.resolve(); status.resolve(); write.resolve(); }
+});
+
 it('joins the private topic with host auth and limits a view stream to view methods and events', async () => {
   const f = setup(); const stream = await f.open();
   await vi.advanceTimersByTimeAsync(0);
@@ -253,8 +345,8 @@ it('delivers a diff with a 16 MiB encoded result intact through acknowledged par
   expect(socket.unsubscribe).not.toHaveBeenCalled();
 }, 15_000);
 
-it('retains one response, limits unacknowledged bytes and closes a viewer that stops acknowledging', async () => {
-  const f = setup(); const stream = await f.open(); stream.call.mockResolvedValue(diffResponse());
+it('holds both read slots through a stalled response and closes a viewer that stops acknowledging', async () => {
+  const f = setup(); const stream = await f.open(); stream.call.mockResolvedValueOnce(diffResponse());
   await vi.advanceTimersByTimeAsync(0);
   const socket = stream.socket(); socket.acknowledge = false; socket.decode = false; socket.viewer(true); socket.request(diff);
   for (let index = 0; index < 20; index++) socket.request({ ...request, id: `list-${index}` });
@@ -263,15 +355,36 @@ it('retains one response, limits unacknowledged bytes and closes a viewer that s
     .reduce((sum, entry) => sum + Buffer.byteLength(JSON.stringify(entry.payload)), 0);
   expect(bytes).toBeGreaterThan(WORKSPACE_LIMITS.messageBytes);
   expect(bytes).toBeLessThanOrEqual(WORKSPACE_LIMITS.unacknowledgedBytes);
-  expect(stream.call).toHaveBeenCalledOnce();
+  expect(stream.call.mock.calls).toEqual([[diff.method, diff.params, 'view'], [request.method, request.params, 'view']]);
   const sent = socket.sent.length;
   await vi.advanceTimersByTimeAsync(5_000);
   expect(socket.unsubscribe).toHaveBeenCalledOnce();
   expect(stream.close).toHaveBeenCalledOnce();
   socket.request({ ...request, id: 'list-after-timeout' });
-  expect(stream.call).toHaveBeenCalledOnce();
+  expect(stream.call).toHaveBeenCalledTimes(2);
   expect(socket.sent).toHaveLength(sent);
 }, 15_000);
+
+it('drops late read completions and queued requests when the stream closes', async () => {
+  const f = setup(); const stream = await f.open();
+  const release = gate();
+  stream.call.mockImplementation(async method => {
+    await release.promise;
+    return method === 'files.read' ? { kind: 'missing' } : { available: true, entries: [] };
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  const socket = stream.socket(); socket.viewer(true);
+  for (const frame of [request, readFile, gitStatus]) socket.request(frame);
+  try {
+    expect(stream.call).toHaveBeenCalledTimes(2);
+    await f.manager.closeWorkspaceStreams(session);
+    expect(stream.close).toHaveBeenCalledOnce();
+    expect(socket.unsubscribe).toHaveBeenCalledOnce();
+  } finally { release.resolve(); }
+  await vi.advanceTimersByTimeAsync(0);
+  expect(stream.call).toHaveBeenCalledTimes(2);
+  expect(socket.sent).toEqual([]);
+});
 
 function largeResolveRequest(id: string): WorkspaceRequest {
   return { type: 'request', id, method: 'files.resolve', params: {
@@ -304,9 +417,9 @@ it.each(['whole message', 'declared frame size'] as const)('closes before dispat
 it.each(['count', 'bytes'] as const)('bounds queued requests by %s even while one request cannot finish', async limit => {
   const f = setup(); const stream = await f.open();
   const release = Promise.withResolvers<void>();
-  stream.call.mockImplementationOnce(async () => { await release.promise; return { available: true, entries: [] }; });
+  stream.call.mockImplementationOnce(async () => { await release.promise; return null; });
   await vi.advanceTimersByTimeAsync(0);
-  const socket = stream.socket(); socket.viewer(true); socket.request(request);
+  const socket = stream.socket(); socket.viewer(true); socket.request(watchStop);
   try {
     if (limit === 'count') {
       const maxQueuedRequests = 32;
@@ -329,7 +442,7 @@ it.each(['count', 'bytes'] as const)('bounds queued requests by %s even while on
     expect(stream.close).toHaveBeenCalledOnce();
   } finally { release.resolve(); }
   await vi.advanceTimersByTimeAsync(1_001);
-  expect(stream.call).toHaveBeenCalledExactlyOnceWith('files.list', { path: '.' }, 'view');
+  expect(stream.call).toHaveBeenCalledExactlyOnceWith(watchStop.method, watchStop.params, 'view');
   expect(socket.frames).toEqual([]);
 });
 

@@ -13,7 +13,7 @@ afterEach(async () => {
 
 async function fixture(interactionHoldSeconds?: number) {
   const f = await serverFixture({ now: () => Date.now() });
-  await f.registry.sessionGit.bind(f.root.sessionId, f.root.agentRuntime);
+  await f.registry.sessionGit.bind(f.root.sessionId, f.root.resources.cwd, f.root.agentRuntime);
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
   const broker = createRegistryInteractionBroker(f.registry, interactionHoldSeconds === undefined ? {} : { interactionHoldSeconds });
   const scope = { kind: 'session' as const, session: f.root.sessionId, root: f.root.sessionId };

@@ -704,7 +704,7 @@ describe('daemon session moves', { timeout: 20_000 }, () => {
       const spy = vi.spyOn(AgentSession.prototype, 'sendCustomMessage').mockImplementation(async function (this: AgentSession, message, options) {
         if (message.customType === 'felan.session-moved.v1') {
           const { sessionId, agentRuntime } = f.registry.binding(f.session)!;
-          await f.registry.sessionGit.bind(sessionId, agentRuntime);
+          await f.registry.sessionGit.bind(sessionId, f.store.sessionMetadata(sessionId).cwd, agentRuntime);
         }
         return send.call(this, message, options);
       });
@@ -767,7 +767,7 @@ describe('daemon session moves', { timeout: 20_000 }, () => {
       expect(state?.snapshot?.git).toBeUndefined();
       await enteredGit.promise;
       releaseGit.resolve();
-      await f.registry.sessionGit.bind(f.session, moved.agentRuntime);
+      await f.registry.sessionGit.bind(f.session, moved.resources.cwd, moved.agentRuntime);
       expect(events.at(-1)).toEqual({ v: 1, session: f.session, rev: state!.snapshot!.revision + 1, change: { type: 'git.updated', git: expectedGit } });
     }
     await vi.waitFor(() => expect(client.getAttachment(f.session)?.state.snapshot?.git).toEqual(expectedGit), WAIT);

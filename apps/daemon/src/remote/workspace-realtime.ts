@@ -2,7 +2,7 @@ import {
   encodeWorkspaceFrame, ProtocolValidationError, WORKSPACE_LIMITS, WORKSPACE_REALTIME_EVENTS, WorkspaceFrameDecoder,
   WorkspaceMethods, WorkspaceSendWindow, workspaceTopic, WORKSPACE_STREAM_TOKEN_LIFETIME_MS,
   type WorkspaceAccess, type WorkspaceAck, type WorkspaceDataMessage, type WorkspaceEvent, type WorkspaceFrame, type WorkspaceMessage,
-  type WorkspaceRequest, type WorkspaceResponse, type WorkspaceStreamConnection, type WorkspaceStreamEndpoint,
+  type WorkspaceMethod, type WorkspaceRequest, type WorkspaceResponse, type WorkspaceStreamConnection, type WorkspaceStreamEndpoint,
 } from '@felan-ai/session-protocol';
 import { commandError } from '../daemon/commands.js';
 import type { WorkspaceCloseReason, WorkspaceLog } from '../daemon/operational-log.js';
@@ -39,6 +39,7 @@ const terminalEchoPriorityMs = 250;
 const terminalOutputIntervalMs = 25;
 const inlineOutputWaitMs = 8;
 const ackTimeoutMs = 10_000;
+const maxConcurrentReads = 2;
 const maxQueuedRequests = 32;
 const maxQueuedEvents = 64;
 const maxTerminalBatchBytes = 64 * 1024;
@@ -147,11 +148,15 @@ export class WorkspaceRealtimeHost {
   }
 }
 
-type Outgoing = { messages: WorkspaceDataMessage[]; kind: 'response' | 'event' | 'browser'; priority: SendPriority; terminalOutput?: true };
+type Outgoing = { messages: WorkspaceDataMessage[]; kind: 'read-response' | 'serial-response' | 'event' | 'browser'; priority: SendPriority; terminalOutput?: true };
 
 type EventEntry = { event: WorkspaceEvent; bytes: number };
 
 function encodedBytes(value: unknown): number { return Buffer.byteLength(JSON.stringify(value)); }
+
+function isConcurrentRead(method: WorkspaceMethod): boolean {
+  return method === 'files.list' || method === 'files.read' || method === 'git.status' || method === 'git.diff';
+}
 
 class WorkspaceRealtimeStream {
   readonly #decoder = new WorkspaceFrameDecoder();
@@ -160,6 +165,7 @@ class WorkspaceRealtimeStream {
   readonly #outbound = new TrafficBudget(WORKSPACE_STREAM_MESSAGES_PER_SECOND);
   readonly #terminalBudget = new TrafficBudget(WORKSPACE_TERMINAL_MESSAGES_PER_SECOND);
   readonly #requests: { request: WorkspaceRequest; bytes: number }[] = [];
+  readonly #responses: WorkspaceResponse[] = [];
   readonly #events: EventEntry[] = [];
   #requestBytes = 0;
   #eventBytes = 0;
@@ -171,7 +177,8 @@ class WorkspaceRealtimeStream {
   #closed = false;
   #joined = false;
   #sending = false;
-  #working = false;
+  #serial: 'watch.start' | 'exclusive' | undefined;
+  #reads = 0;
   #nextStreamTokenAt = -Infinity;
   #nextBrowserAt = -Infinity;
   #terminalInput: { id: string; until: number } | undefined;
@@ -179,7 +186,6 @@ class WorkspaceRealtimeStream {
   #inlineOutputUntil = -Infinity;
   #nextTerminalOutputAt = -Infinity;
   #ack: WorkspaceAck | undefined;
-  #response: WorkspaceResponse | undefined;
   #browser: WorkspaceEvent<'browser.event'> | undefined;
   #outgoing: Outgoing | undefined;
   #idleTimer: TimerHandle | undefined;
@@ -252,8 +258,9 @@ class WorkspaceRealtimeStream {
     this.#subscription?.close();
     this.#subscription = undefined;
     this.#requests.length = 0;
+    this.#responses.length = 0;
     this.#events.length = 0;
-    this.#outgoing = this.#response = this.#browser = undefined;
+    this.#outgoing = this.#browser = undefined;
     const channel = this.#channel;
     this.#channel = undefined;
     if (channel) {
@@ -398,28 +405,43 @@ class WorkspaceRealtimeStream {
   #enqueue(request: WorkspaceRequest): void {
     const bytes = encodedBytes(request);
     if (this.#requests.length >= maxQueuedRequests ||
-      (this.#working || this.#requests.length) && this.#requestBytes + bytes > queueBytes) { void this.close('queue_full'); return; }
+      (this.#serial || this.#reads || this.#requests.length) && this.#requestBytes + bytes > queueBytes) { void this.close('queue_full'); return; }
     this.#requests.push({ request, bytes });
     this.#requestBytes += bytes;
-    void this.#process();
+    this.#process();
   }
 
-  async #process(): Promise<void> {
+  #process(): void {
     const subscription = this.#subscription;
-    if (this.#working || this.#closed || !subscription) return;
-    const entry = this.#requests.shift();
-    if (!entry) return;
-    this.#working = true;
-    this.#requestBytes -= entry.bytes;
-    const { id, method, params } = entry.request;
+    if (!subscription) return;
+    while (!this.#closed && this.#serial !== 'exclusive') {
+      const entry = this.#requests[0];
+      if (!entry) return;
+      const { method } = entry.request;
+      if (isConcurrentRead(method)) {
+        // Keep the slot until the last send so a stalled viewer cannot queue more large results.
+        if (this.#reads >= maxConcurrentReads) return;
+        this.#reads++;
+      } else {
+        if (this.#serial || this.#reads && method !== 'watch.start') return;
+        this.#serial = method === 'watch.start' ? method : 'exclusive';
+      }
+      this.#requests.shift();
+      this.#requestBytes -= entry.bytes;
+      void this.#call(subscription, entry.request);
+    }
+  }
+
+  async #call(subscription: WorkspaceSubscription, request: WorkspaceRequest): Promise<void> {
+    const { id, method, params } = request;
     const header = { type: 'response', re: id, method } as const;
     let response: WorkspaceResponse;
     try {
       if (this.options.access === 'view' && WorkspaceMethods[method].access === 'control') {
         throw new WorkspaceError('forbidden', 'This workspace method requires control access.');
       }
-      if (entry.request.method === 'terminal.write' && entry.request.params.data.length) {
-        const { id } = entry.request.params;
+      if (request.method === 'terminal.write' && request.params.data.length) {
+        const { id } = request.params;
         const now = this.clock.now();
         this.#terminalInput = { id, until: now + terminalEchoPriorityMs };
         this.#inlineOutputUntil = now + inlineOutputWaitMs;
@@ -435,10 +457,11 @@ class WorkspaceRealtimeStream {
           : { code: 'unavailable', message: 'The workspace operation could not finish.', retryable: true } };
     }
     if (this.#closed) return;
-    this.#inlineOutputUntil = -Infinity;
-    const request = entry.request;
-    this.#inlineReplyId = request.method === 'terminal.write' && request.params.inlineOutput && request.params.data.length ? request.params.id : undefined;
-    this.#response = response;
+    if (request.method === 'terminal.write') {
+      this.#inlineOutputUntil = -Infinity;
+      this.#inlineReplyId = request.params.inlineOutput && request.params.data.length ? request.params.id : undefined;
+    }
+    this.#responses.push(response);
     void this.#flush();
   }
 
@@ -474,7 +497,7 @@ class WorkspaceRealtimeStream {
 
   #tailRateLimited(tail: EventEntry): boolean {
     const now = this.clock.now();
-    const ahead = this.#events.length - 1 + (this.#outgoing?.messages.length ?? 0) + Number(!!this.#ack) + Number(!!this.#response);
+    const ahead = this.#events.length - 1 + (this.#outgoing?.messages.length ?? 0) + Number(!!this.#ack) + this.#responses.length;
     if (this.#isTerminalOutput(tail.event, now)) {
       return now < this.#nextTerminalOutputAt || now < this.#inlineOutputUntil ||
         this.#availableAt(WORKSPACE_LIMITS.messageBytes, now, 'terminal', ahead) > now;
@@ -493,8 +516,9 @@ class WorkspaceRealtimeStream {
   #nextPriority(now: number): SendPriority {
     if (this.#ack) return 'interactive';
     if (this.#outgoing) return this.#outgoing.priority;
-    if (this.#response) {
-      const { method } = this.#response;
+    const response = this.#responses[0];
+    if (response) {
+      const { method } = response;
       if (method === 'terminal.write' && this.options.access === 'control') return 'terminal';
       return method === 'terminal.resize' || method === 'browser.send' ? 'interactive' : 'regular';
     }
@@ -516,9 +540,8 @@ class WorkspaceRealtimeStream {
   }
 
   #nextFrame(now: number): { frame: WorkspaceFrame; kind: Outgoing['kind']; terminalOutput?: true } | undefined {
-    if (this.#response) {
-      const reply = this.#response;
-      this.#response = undefined;
+    const reply = this.#responses.shift();
+    if (reply) {
       const terminal = this.#inlineReplyId;
       this.#inlineReplyId = undefined;
       const index = terminal ? this.#terminalEventIndex(now) : -1;
@@ -526,9 +549,9 @@ class WorkspaceRealtimeStream {
       if (reply.method === 'terminal.write' && reply.outcome === 'accepted' && first &&
         first.bytes <= WORKSPACE_LIMITS.messageBytes - 1024 && first.event.event === 'terminal.data' && first.event.data.id === terminal) {
         this.#takeEvent(index);
-        return { frame: { ...reply, output: first.event.data }, kind: 'response', terminalOutput: true };
+        return { frame: { ...reply, output: first.event.data }, kind: 'serial-response', terminalOutput: true };
       }
-      return { frame: reply, kind: 'response' };
+      return { frame: reply, kind: isConcurrentRead(reply.method) ? 'read-response' : 'serial-response' };
     }
     const terminalIndex = this.#terminalEventIndex(now);
     const next = this.#takeEvent(Math.max(0, terminalIndex));
@@ -551,7 +574,7 @@ class WorkspaceRealtimeStream {
     if (this.#sendTimer) this.clock.clearTimeout(this.#sendTimer);
     this.#sendTimer = undefined;
     try {
-      while (!this.#closed && (this.#ack || this.#outgoing || this.#response || this.#events.length || this.#browser)) {
+      while (!this.#closed && (this.#ack || this.#outgoing || this.#responses.length || this.#events.length || this.#browser)) {
         const now = this.clock.now();
         const priority = this.#nextPriority(now);
         let message: WorkspaceMessage;
@@ -560,7 +583,7 @@ class WorkspaceRealtimeStream {
           if (!this.#outgoing) {
             // Wait before encoding so the newest browser image can replace one that has not started sending.
             if (priority !== 'terminal' && this.#window.unacknowledgedBytes + WORKSPACE_LIMITS.messageBytes > WORKSPACE_LIMITS.unacknowledgedBytes) return;
-            const outputAt = priority === 'terminal' && !this.#response ? Math.max(this.#nextTerminalOutputAt, this.#inlineOutputUntil) : now;
+            const outputAt = priority === 'terminal' && !this.#responses.length ? Math.max(this.#nextTerminalOutputAt, this.#inlineOutputUntil) : now;
             const available = Math.max(outputAt, this.#availableAt(WORKSPACE_LIMITS.messageBytes, now, priority));
             if (available > now) { this.#wakeAt(available); return; }
             const next = this.#nextFrame(now);
@@ -597,9 +620,10 @@ class WorkspaceRealtimeStream {
           await this.close('send_failed'); return;
         }
         if (this.#outgoing && !this.#outgoing.messages.length) {
-          const sentResponse = this.#outgoing.kind === 'response';
+          const { kind } = this.#outgoing;
           this.#outgoing = undefined;
-          if (sentResponse) { this.#working = false; void this.#process(); }
+          if (kind === 'read-response') { this.#reads--; this.#process(); }
+          else if (kind === 'serial-response') { this.#serial = undefined; this.#process(); }
         }
       }
     } catch { await this.close('send_failed'); }

@@ -6,10 +6,13 @@ import { workspaceError, WorkspaceError } from './errors.js';
 import { filesHandlers } from './files.js';
 import { gitHandlers } from './git.js';
 import type { WorkspaceContext, WorkspaceDispatch, WorkspaceHandler, WorkspaceModel } from './handlers.js';
-import { openFolder, type WorkspaceFolder, type WorkspaceTarget } from './paths.js';
+import { hasCode, openFolder, runtimePath, WorkspaceFolderMissing, type WorkspaceFolder, type WorkspaceTarget } from './paths.js';
 import { WorkspaceProcessScope } from './process-scope.js';
 import { WorkspaceTerminals, type BindTerminalSession } from './terminal.js';
 import { WorkspaceWatcher } from './watcher.js';
+
+const folderCacheMs = 5_000;
+type FolderResolution = { runtime: AgentRuntime; cwd: string; folder: string; expiresAt: number; resolved: Promise<WorkspaceFolder | undefined> };
 
 interface WorkspaceServiceOptions {
   lookup(session: string): Promise<WorkspaceTarget | undefined>;
@@ -60,6 +63,7 @@ export class WorkspaceService {
   private readonly terminals: WorkspaceTerminals;
   private readonly dispatch: WorkspaceDispatch;
   private readonly ask: WorkspaceModel;
+  private readonly folders = new Map<string, FolderResolution>();
   private readonly activeProcesses = new Map<string, { runtime: AgentRuntime; processes: WorkspaceProcessScope }>();
   private readonly releasedRuntimes = new WeakSet<AgentRuntime>();
   private closing: Promise<void> | undefined;
@@ -105,6 +109,7 @@ export class WorkspaceService {
   refresh(session: string): void { this.watcher.refresh(session); }
   rebind(session: string, runtime?: AgentRuntime): void {
     if (this.closing) return;
+    this.folders.delete(session);
     if (runtime) this.watcher.rebind(session, { runtime, folder: runtime.cwd });
     this.browser.rebind(session, runtime);
   }
@@ -134,10 +139,33 @@ export class WorkspaceService {
   }
 
   private async stopProcesses(session: string): Promise<void> {
+    this.folders.delete(session);
     const active = this.activeProcesses.get(session);
     if (!active) return;
     await active.processes.stop();
     if (this.activeProcesses.get(session) === active) this.activeProcesses.delete(session);
+  }
+
+  private async resolveFolder(session: string, target: WorkspaceTarget): Promise<WorkspaceFolder | undefined> {
+    const { runtime, folder } = target;
+    target.processes?.signal.throwIfAborted();
+    const cached = this.folders.get(session);
+    if (cached?.runtime === runtime && cached.cwd === runtime.cwd && cached.folder === folder && cached.expiresAt > performance.now()) {
+      const resolved = await cached.resolved;
+      target.processes?.signal.throwIfAborted();
+      return resolved?.invalidate ? { ...resolved, reused: true } : resolved;
+    }
+    const invalidate = () => { if (this.folders.get(session) === resolution) this.folders.delete(session); };
+    const resolution: FolderResolution = { runtime, cwd: runtime.cwd, folder, expiresAt: Infinity, resolved: openFolder(target).then(resolved => {
+      if (!resolved || /[\r\n]/.test(resolved.root) || runtimePath(resolved.root).relative(folder, resolved.root) !== '') {
+        invalidate();
+        return resolved;
+      }
+      resolution.expiresAt = performance.now() + folderCacheMs;
+      return { ...resolved, invalidate };
+    }, error => { invalidate(); throw error; }) };
+    this.folders.set(session, resolution);
+    return resolution.resolved;
   }
 
   private assertOpen(): void {
@@ -161,6 +189,7 @@ export class WorkspaceService {
     let target: Promise<WorkspaceTarget | undefined> | undefined;
     let folder: Promise<WorkspaceFolder | undefined> | undefined;
     const usesFolder = /^(?:files|git)\./.test(method);
+    const readOnly = WorkspaceMethods[method].access === 'view';
     const lookup = () => target ??= this.options.lookup(session).then(resolved => {
       this.assertOpen();
       if (!resolved) return;
@@ -174,7 +203,10 @@ export class WorkspaceService {
     });
     let result: WorkspaceResult<M>;
     try {
-      const call = async () => this.dispatch[method]({ session, caller: owner, lookup, folder: () => folder ??= lookup().then(resolved => resolved ? openFolder(resolved) : undefined),
+      const open = () => folder ??= lookup().then(resolved => {
+        if (resolved) return readOnly ? this.resolveFolder(session, resolved) : openFolder(resolved);
+      });
+      const dispatchRequest = () => this.dispatch[method]({ session, caller: owner, lookup, folder: open,
         browserSink: this.sinks.get(session)?.get(owner)?.listener,
         emit: event => this.emit(session, event), refresh: () => this.refresh(session), ask: this.ask, modelAvailable: this.options.ask !== undefined,
         watch: async enabled => {
@@ -183,7 +215,23 @@ export class WorkspaceService {
           return null;
         },
       }, input);
-      const runtime = WorkspaceMethods[method].access === 'view' && usesFolder ? (await lookup())?.runtime : undefined;
+      const call = async () => {
+        try { return await dispatchRequest(); }
+        catch (error) {
+          const cached = await folder?.catch(() => undefined);
+          if (!cached?.reused) throw error;
+          if (!(error instanceof WorkspaceFolderMissing)) {
+            if (cached.runtime.kind !== 'host' || !cached.runtime.files ||
+              !(error instanceof WorkspaceError && error.code === 'unavailable' || hasCode(error, 'ENOENT', 'ENOTDIR'))) throw error;
+            const current = await lookup();
+            if (!current || await openFolder(current)) throw error;
+          }
+          cached.invalidate?.();
+          folder = Promise.resolve(undefined);
+          return dispatchRequest();
+        }
+      };
+      const runtime = readOnly && usesFolder ? (await lookup())?.runtime : undefined;
       result = await (runtime?.passive ? runtime.passive(call) : call());
     } catch (error) {
       if (error instanceof WorkspaceError || error instanceof ProtocolValidationError) throw error;

@@ -2,8 +2,9 @@ import { posix } from 'node:path';
 import { WORKSPACE_LIMITS, type WorkspaceDirectoryEntry, type WorkspaceParams, type WorkspaceResult } from '@felan-ai/session-protocol';
 import { MISSING_FILE, readWorkingFile } from './file-text.js';
 import { findFiles } from './file-search.js';
+import { listIgnoreCommand } from './git-process.js';
 import { ignoredEntries } from './git.js';
-import { folderMissing, hasCode, inspectPaths, isWorkspacePath, resolveInside, type WorkspaceFolder } from './paths.js';
+import { folderMissing, hasCode, inspectPaths, isWorkspacePath, listRuntimeDirectory, resolveInside, type WorkspaceFolder } from './paths.js';
 
 const hidden = new Set(['.git', '.svn', '.hg', '.ds_store', 'thumbs.db']);
 const ignore = [...hidden, '.DS_Store', 'Thumbs.db'];
@@ -20,6 +21,11 @@ function fitEntries<T>(entries: T[]): T[] {
 
 async function list(folder: WorkspaceFolder | undefined, { path }: WorkspaceParams<'files.list'>): Promise<WorkspaceResult<'files.list'>> {
   if (!folder) return folderMissing;
+  if (folder.runtime.kind !== 'host') {
+    const result = await listRuntimeDirectory(folder, path, [...hidden], listIgnoreCommand(folder.runtime));
+    if (result.available) sortEntries(result.entries);
+    return result;
+  }
   const target = await resolveInside(folder, path);
   const entries: WorkspaceDirectoryEntry[] = [];
   if (target.kind !== 'directory') return { available: true, entries };
@@ -39,11 +45,15 @@ async function list(folder: WorkspaceFolder | undefined, { path }: WorkspacePara
   });
   const ignored = await ignoredEntries(folder, kept.map(entry => entry.path));
   for (const entry of kept) entries.push({ ...entry, ...(ignored.has(entry.path) ? { ignored: true as const } : {}) });
+  sortEntries(entries);
+  return { available: true, entries: fitEntries(entries) };
+}
+
+function sortEntries(entries: WorkspaceDirectoryEntry[]): void {
   entries.sort((a, b) => {
     if (a.type !== b.type) return a.type === 'directory' ? -1 : 1;
     return collator.compare(a.name, b.name) || (a.name < b.name ? -1 : a.name === b.name ? 0 : 1);
   });
-  return { available: true, entries: fitEntries(entries) };
 }
 
 export const filesHandlers = {

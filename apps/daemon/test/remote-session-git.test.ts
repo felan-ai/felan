@@ -58,7 +58,7 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
     });
     try {
       const session = await registry.create({ cwd: root, target: { kind: 'new' }, model: offlineModel });
-      await registry.sessionGit.bind(session.sessionId, session.agentRuntime);
+      await registry.sessionGit.bind(session.sessionId, session.resources.cwd, session.agentRuntime);
       expect(registry.sessionGit.get(session.sessionId, root)).toEqual({ repository: true, worktree: false, branch: 'main' });
       expect(traces).toHaveLength(3);
       expect(traces.join('\n')).not.toMatch(/run_command:.*(?:git --version|git hash-object)/);
@@ -125,7 +125,7 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
     fixtures.push(f.dispose);
     const { registry, cwd } = f;
     const { sessionId: id, agentRuntime: runtime } = f.root;
-    await registry.sessionGit.bind(id, runtime);
+    await registry.sessionGit.bind(id, registry.options.store.sessionMetadata(id).cwd, runtime);
     const { snapshot } = await registry.attach(id, { principal: 'test', kind: 'tui' });
     expect(snapshot.git).toBeUndefined();
     expect(runtime.kind).toBe('daytona');
@@ -146,7 +146,7 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       await viewer.call('watch.start', {}, 'view');
-      await registry.sessionGit.bind(id, runtime);
+      await registry.sessionGit.bind(id, registry.options.store.sessionMetadata(id).cwd, runtime);
       expect(reads()).toBe(1);
       expect(changes).toEqual([]);
       expect(registry.sessionGit.get(id, cwd)).toBeUndefined();
@@ -154,7 +154,7 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
       await git(cwd, '-c', 'user.name=Watch Test', '-c', 'user.email=watch@example.test', '-c', 'commit.gpgsign=false', 'commit', '--quiet', '--allow-empty', '-m', 'base');
       await vi.advanceTimersByTimeAsync(2_000);
       await gitUpdated.promise;
-      await registry.sessionGit.bind(id, runtime);
+      await registry.sessionGit.bind(id, registry.options.store.sessionMetadata(id).cwd, runtime);
       expect(changed).toHaveBeenCalledExactlyOnceWith({ type: 'event', event: 'watch.changed', data: {} });
       expect(reads()).toBe(2);
       expect(changes).toEqual([{ type: 'git.updated', git: { repository: true, worktree: false, branch: 'main' } }]);
@@ -167,7 +167,7 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
     const { registry } = f;
     const { root } = await repository();
     const { sessionId: id, agentRuntime: runtime } = await registry.create({ cwd: root, target: { kind: 'new' }, model: offlineModel });
-    await registry.sessionGit.bind(id, runtime);
+    await registry.sessionGit.bind(id, registry.options.store.sessionMetadata(id).cwd, runtime);
     const watch = vi.spyOn(runtime, 'watch').mockResolvedValue(() => {});
     const workspaces = createRegistryWorkspace(registry, undefined, new AbortController().signal);
     const viewer = workspaces.workspace.subscribe(id, vi.fn());
@@ -177,7 +177,7 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
     let reads = 0;
     try {
       await viewer.call('watch.start', {}, 'view');
-      await registry.sessionGit.bind(id, runtime);
+      await registry.sessionGit.bind(id, registry.options.store.sessionMetadata(id).cwd, runtime);
       vi.spyOn(runtime, 'exec').mockImplementation(async (command, args, options) => {
         if (command === 'git' && args.includes('--absolute-git-dir') && ++reads === 1) {
           entered.resolve();
@@ -195,7 +195,7 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
       }
       expect(reads).toBe(1);
       release.resolve();
-      await registry.sessionGit.bind(id, runtime);
+      await registry.sessionGit.bind(id, registry.options.store.sessionMetadata(id).cwd, runtime);
       expect(reads).toBe(2);
     } finally { release.resolve(); await workspaces.close(); }
   });
@@ -206,7 +206,7 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
     const { registry } = f;
     const { root } = await repository();
     const { sessionId: id, agentRuntime: runtime } = await registry.create({ cwd: root, target: { kind: 'new' }, model: offlineModel });
-    await registry.sessionGit.bind(id, runtime);
+    await registry.sessionGit.bind(id, registry.options.store.sessionMetadata(id).cwd, runtime);
     const watch = vi.spyOn(runtime, 'watch');
     const workspaces = createRegistryWorkspace(registry, undefined, new AbortController().signal);
     const viewer = workspaces.workspace.subscribe(id, vi.fn());
@@ -218,7 +218,7 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
     let reads = 0;
     try {
       await viewer.call('watch.start', {}, 'view');
-      await registry.sessionGit.bind(id, runtime);
+      await registry.sessionGit.bind(id, registry.options.store.sessionMetadata(id).cwd, runtime);
       const notify = watch.mock.calls[0]![1];
       vi.spyOn(runtime, 'exec').mockImplementation(async (command, args, options) => {
         if (command !== 'git' || !args.includes('--absolute-git-dir')) return run(command, args, options);
@@ -289,40 +289,43 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     const metadata = new SessionGit();
     const runtime = host(root);
+    const sessionCwd = join(parent, 'session');
     const watch = vi.spyOn(runtime, 'watch');
     const commands = vi.spyOn(runtime, 'exec');
     const branchReads = () => commands.mock.calls.filter(([, args]) => args.includes('symbolic-ref')).length;
     const changed = vi.fn();
-    metadata.observe(session => changed(session, metadata.get(session, runtime.cwd) ?? metadata.get(session, parent)));
+    metadata.observe(session => changed(session, metadata.get(session, sessionCwd) ?? metadata.get(session, parent)));
     try {
-      await metadata.bind('session', runtime);
+      await metadata.bind('session', sessionCwd, runtime);
       expect(branchReads()).toBe(1);
-      expect(metadata.get('session', root)?.branch).toBe('main');
+      expect(metadata.get('session', sessionCwd)?.branch).toBe('main');
       const initialCalls = commands.mock.calls.length;
       await vi.advanceTimersByTimeAsync(4_999);
-      expect(metadata.getAndRefresh('session', root)?.branch).toBe('main');
-      expect(metadata.bind('session', runtime)).toBeUndefined();
+      expect(metadata.getAndRefresh('session', sessionCwd)?.branch).toBe('main');
+      expect(metadata.bind('session', sessionCwd, runtime)).toBeUndefined();
       await vi.advanceTimersByTimeAsync(60 * 60 * 1_000);
-      expect(metadata.bind('session', runtime)).toBeUndefined();
+      expect(metadata.bind('session', sessionCwd, runtime)).toBeUndefined();
       expect(commands).toHaveBeenCalledTimes(initialCalls);
       expect(watch).not.toHaveBeenCalled();
 
       await git(root, 'symbolic-ref', 'HEAD', 'refs/heads/topic');
-      expect(metadata.getAndRefresh('session', root)?.branch).toBe('main');
-      expect(metadata.getAndRefresh('session', root)?.branch).toBe('main');
-      await metadata.bind('session', runtime);
+      expect(metadata.getAndRefresh('session', root)).toBeUndefined();
+      expect(commands).toHaveBeenCalledTimes(initialCalls);
+      expect(metadata.getAndRefresh('session', sessionCwd)?.branch).toBe('main');
+      expect(metadata.getAndRefresh('session', sessionCwd)?.branch).toBe('main');
+      await metadata.bind('session', sessionCwd, runtime);
       expect(branchReads()).toBe(2);
-      expect(metadata.getAndRefresh('session', root)?.branch).toBe('topic');
-      expect(metadata.bind('session', runtime)).toBeUndefined();
+      expect(metadata.getAndRefresh('session', sessionCwd)?.branch).toBe('topic');
+      expect(metadata.bind('session', sessionCwd, runtime)).toBeUndefined();
 
       await git(root, 'symbolic-ref', 'HEAD', 'refs/heads/tool');
       await metadata.refresh('session');
       expect(branchReads()).toBe(3);
-      expect(metadata.get('session', root)?.branch).toBe('tool');
+      expect(metadata.get('session', sessionCwd)?.branch).toBe('tool');
 
       const moved = host(parent);
-      await metadata.bind('session', moved);
-      expect(metadata.get('session', root)).toBeUndefined();
+      await metadata.bind('session', parent, moved);
+      expect(metadata.get('session', sessionCwd)).toBeUndefined();
       expect(metadata.get('session', parent)).toEqual({ repository: false });
       expect(changed.mock.calls).toEqual([
         ['session', { repository: true, worktree: false, branch: 'main' }],

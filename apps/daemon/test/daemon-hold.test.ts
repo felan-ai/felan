@@ -161,7 +161,7 @@ it('reopens admission and claims again when no stop arrives before the hold expi
 it('cancels the hold deadline once a stop replaces the hold', async () => {
   const f = await fixture();
   // The fake settlement clock cannot model in-flight Git I/O.
-  await f.registry.sessionGit.bind(f.root.sessionId, f.root.agentRuntime);
+  await f.registry.sessionGit.bind(f.root.sessionId, f.root.resources.cwd, f.root.agentRuntime);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   await f.server.requestManagement({ v: 1, id: requestIdNow(), op: 'host.restart', params: { expected: f.owner.identity, mode: 'hold' } });
   await f.server.requestManagement({ v: 1, id: requestIdNow(), op: 'host.restart', params: { expected: f.owner.identity, mode: 'drain' } });

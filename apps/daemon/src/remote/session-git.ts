@@ -8,10 +8,11 @@ const staleAfterMs = 5_000;
 
 interface SessionGitEntry {
   binding?: GitBinding;
-  snapshot?: { folder: string; git: PublishedGit };
+  snapshot?: { sessionCwd: string; git: PublishedGit };
 }
 
 interface GitBinding {
+  sessionCwd: string;
   runtime: AgentRuntime;
   processes: WorkspaceProcessScope;
   lastCheck: number;
@@ -27,17 +28,17 @@ export class SessionGit {
   private readonly retired = new Map<string, Promise<void>>();
   private closing: Promise<void> | undefined;
 
-  get(session: string, folder: string): PublishedGit | undefined {
+  get(session: string, sessionCwd: string): PublishedGit | undefined {
     const snapshot = this.entries.get(session)?.snapshot;
-    if (snapshot?.folder === folder) return { ...snapshot.git };
+    if (snapshot?.sessionCwd === sessionCwd) return { ...snapshot.git };
   }
 
-  getAndRefresh(session: string, folder: string): PublishedGit | undefined {
+  getAndRefresh(session: string, sessionCwd: string): PublishedGit | undefined {
     const binding = this.entries.get(session)?.binding;
-    if (binding?.runtime.cwd === folder && !binding.pending && performance.now() - binding.lastCheck >= staleAfterMs) {
+    if (binding?.sessionCwd === sessionCwd && !binding.pending && performance.now() - binding.lastCheck >= staleAfterMs) {
       void this.refresh(session);
     }
-    return this.get(session, folder);
+    return this.get(session, sessionCwd);
   }
 
   observe(listener: SessionGitListener): () => void {
@@ -45,13 +46,13 @@ export class SessionGit {
     return () => { this.listeners.delete(listener); };
   }
 
-  bind(session: string, runtime: AgentRuntime): Promise<void> | undefined {
+  bind(session: string, sessionCwd: string, runtime: AgentRuntime): Promise<void> | undefined {
     if (this.closing) return;
     const entry = this.entries.get(session) ?? {};
-    if (entry.binding?.runtime === runtime) return entry.binding.pending;
+    if (entry.binding?.runtime === runtime && entry.binding.sessionCwd === sessionCwd) return entry.binding.pending;
     this.unbind(session);
     this.entries.set(session, entry);
-    entry.binding = { runtime, processes: new WorkspaceProcessScope(), lastCheck: -Infinity };
+    entry.binding = { sessionCwd, runtime, processes: new WorkspaceProcessScope(), lastCheck: -Infinity };
     return this.refresh(session);
   }
 
@@ -101,7 +102,7 @@ export class SessionGit {
   }
 
   private async read(session: string, entry: SessionGitEntry, binding: GitBinding): Promise<void> {
-    const { runtime } = binding;
+    const { runtime, sessionCwd } = binding;
     const target = { runtime, folder: runtime.cwd, processes: binding.processes };
     const inspect = async () => {
       const { openFolder } = await import('../workspace/paths.js');
@@ -112,8 +113,8 @@ export class SessionGit {
     if (entry.binding !== binding) return;
     const previous = entry.snapshot;
     if (!git.repository && !previous) return;
-    entry.snapshot = { folder: target.folder, git };
-    if (!isDeepStrictEqual(previous?.git, git) || git.repository && previous?.folder !== target.folder) {
+    entry.snapshot = { sessionCwd, git };
+    if (!isDeepStrictEqual(previous?.git, git) || git.repository && previous?.sessionCwd !== sessionCwd) {
       for (const listener of this.listeners) listener(session);
     }
   }

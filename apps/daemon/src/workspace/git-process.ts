@@ -37,6 +37,11 @@ interface GitOptions {
   stdin?: Uint8Array;
 }
 
+export function listIgnoreCommand(runtime: WorkspaceFolder['runtime']) {
+  if (REPOSITORY_OVERRIDES.some(key => runtime.getEnvironmentVariable?.(key))) return;
+  return { args: [...GIT_ARGS, '--no-optional-locks', 'check-ignore', '--stdin', '-z'], env: GIT_READ_ENV, overrides: REPOSITORY_OVERRIDES };
+}
+
 export async function gitOutput(folder: WorkspaceFolder, args: readonly string[], options: GitOptions = {}) {
   if (REPOSITORY_OVERRIDES.some(key => folder.runtime.getEnvironmentVariable?.(key))) {
     throw workspaceError('unavailable', 'Git repository overrides are not supported for workspace requests.');
@@ -91,7 +96,23 @@ async function revParse(folder: WorkspaceFolder, ...args: string[]): Promise<str
 
 export async function findRepository(folder?: WorkspaceFolder): Promise<(WorkspaceFolder & { prefix: string }) | undefined> {
   if (!folder) return;
-  return repositoryAt(folder, await revParse(folder, '--show-toplevel'));
+  if (!folder.reused) return repositoryAt(folder, await revParse(folder, '--show-toplevel'));
+  // Check that Git resolved the cached cwd itself, not a new symlink to another folder in the same repository.
+  const location = await revParse(folder, '--show-prefix', '--show-toplevel');
+  if (location === undefined) return;
+  const split = location.indexOf('\n');
+  if (split < 0) {
+    folder.invalidate?.();
+    throw workspaceError('unavailable', 'Git did not identify the workspace folder.');
+  }
+  const windows = runtimePath(folder.root) === win32;
+  const nativeLine = (line: string) => windows ? line.replace(/\r$/, '') : line;
+  const repository = repositoryAt(folder, nativeLine(location.slice(split + 1)));
+  if (!repository || nativeLine(location.slice(0, split)) !== (repository.prefix ? `${repository.prefix}/` : '')) {
+    folder.invalidate?.();
+    throw workspaceError('unavailable', 'The workspace folder changed.');
+  }
+  return repository;
 }
 
 function repositoryAt(folder: WorkspaceFolder, root: string | undefined) {

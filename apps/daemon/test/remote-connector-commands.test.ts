@@ -346,19 +346,20 @@ it('retires the claimed workspace topic on unshare and drops queued and late tra
   try {
     request(1);
     request(2);
-    expect(call).toHaveBeenCalledExactlyOnceWith('files.list', { path: '.' }, 'view');
+    request(3);
+    expect(call.mock.calls).toEqual(Array.from({ length: 2 }, () => ['files.list', { path: '.' }, 'view']));
     f.connector.setShared(session, false);
     expect(f.platform.realtime.closeWorkspaceStreams).toHaveBeenCalledExactlyOnceWith(session);
     expect(close).toHaveBeenCalledOnce();
     expect(unsubscribe).toHaveBeenCalledOnce();
-    request(3);
+    request(4);
   } finally { release.resolve(); }
 
   const reopen = { ...row, id: requestId() };
   f.setRows([reopen]); f.notify(); await f.clock.tick();
   expect(f.platform.complete).toHaveBeenCalledWith(reopen.id, expect.objectContaining({ outcome: 'rejected', error: expect.objectContaining({ code: 'not_shared' }) }));
   expect(f.platform.realtime.openWorkspace).toHaveBeenCalledOnce();
-  expect(call).toHaveBeenCalledOnce();
+  expect(call).toHaveBeenCalledTimes(2);
   expect(send).not.toHaveBeenCalled();
   expect(f.server.submitRemote).not.toHaveBeenCalled();
 });

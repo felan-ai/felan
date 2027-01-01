@@ -326,6 +326,34 @@ describe('workspace Git', { timeout: 40_000 }, () => {
     ]) });
   });
 
+  it('checks ignored files in one runtime listing without runtime stdin', async () => {
+    const { root, folder, put } = await repository();
+    const nested = join(root, 'nested');
+    await mkdir(nested);
+    await put('.gitignore', '*.ignored\n');
+    await put('nested/visible.txt', 'data');
+    const ignored = process.platform === 'win32' ? '引.ignored' : '引\n.ignored';
+    await put(`nested/${ignored}`, 'data');
+    const exec = vi.fn<AgentRuntime['exec']>((command, args, options) => {
+      expect(command).toBe('node');
+      expect(options?.stdin).toBeUndefined();
+      return folder.runtime.exec(process.execPath, args, options);
+    });
+    const runtime = { kind: 'docker', cwd: root, exec } as unknown as AgentRuntime;
+    const service = new WorkspaceService({ lookup: async () => ({ runtime, folder: root }) });
+    try {
+      const list = () => service.call('session', 'files.list', { path: 'nested' }, 'view');
+      const result = await list();
+      expect(result.available && result.entries).toHaveLength(2);
+      expect(result).toMatchObject({ available: true, entries: expect.arrayContaining([
+        { name: 'visible.txt', path: 'nested/visible.txt', type: 'file' },
+        { name: ignored, path: `nested/${ignored}`, type: 'file', ignored: true },
+      ]) });
+      expect(await list()).toMatchObject({ available: true });
+      expect(exec.mock.calls.map(([, args]) => args[3])).toEqual(['root', 'list', 'list']);
+    } finally { await service.close(); }
+  });
+
   it('rejects a stale hunk even when a different subscription has read a newer diff', async () => {
     const { folder, git, put, commit } = await repository();
     const path = 'shared.txt';

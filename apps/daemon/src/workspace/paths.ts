@@ -1,16 +1,20 @@
 import { posix, win32 } from 'node:path';
 import type { AgentRuntime } from '@felan-ai/agent-core';
-import { parseSchema, ProtocolValidationError, WorkspacePathSchema } from '@felan-ai/session-protocol';
-import { workspaceError } from './errors.js';
+import { LIMITS, parseSchema, parseWorkspaceResult, ProtocolValidationError, WORKSPACE_LIMITS, WorkspacePathSchema } from '@felan-ai/session-protocol';
+import { WorkspaceError, workspaceError } from './errors.js';
 import type { WorkspaceProcessScope } from './process-scope.js';
 
-export interface WorkspaceFolder { runtime: AgentRuntime; root: string; processes?: WorkspaceProcessScope }
+export interface WorkspaceFolder { runtime: AgentRuntime; root: string; processes?: WorkspaceProcessScope; reused?: true; invalidate?(): void }
 export interface WorkspaceTarget { runtime: AgentRuntime; folder: string; processes?: WorkspaceProcessScope }
 export type WorkspacePath = { absolute: string } & (
   { kind: 'file'; size: number; identity: string } | { kind: 'directory' } | { kind: 'missing' } | { kind: 'outside' }
 );
 
 export const folderMissing = { available: false, reason: 'folder-missing' } as const;
+
+export class WorkspaceFolderMissing extends WorkspaceError {
+  constructor() { super('unavailable', 'The workspace folder is missing.'); }
+}
 
 export function hasCode(error: unknown, ...codes: string[]): boolean {
   return error instanceof Error && 'code' in error && typeof error.code === 'string' && codes.includes(error.code);
@@ -20,12 +24,16 @@ export function runtimePath(root: string) {
   return /^[a-z]:[/\\]|^\\\\/i.test(root) ? win32 : posix;
 }
 
+function hasGitMetadataSegment(segments: string[], windows: boolean): boolean {
+  return segments.some(segment => {
+    const name = segment.replace(/[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g, '');
+    return /^\.git$/i.test(name) || windows && /^(?:\.?git~[1-9]|\.git)(?:[. ]*|:.*)$/i.test(name);
+  });
+}
+
 export function isGitMetadataPath(root: string, path: string): boolean {
   const paths = runtimePath(root);
-  return paths.resolve(root, path).split(paths.sep).some(segment => {
-    const name = segment.replace(/[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g, '');
-    return /^\.git$/i.test(name) || paths === win32 && /^(?:\.?git~[1-9]|\.git)(?:[. ]*|:.*)$/i.test(name);
-  });
+  return hasGitMetadataSegment(paths.resolve(root, path).split(paths.sep), paths === win32);
 }
 
 export function isWorkspacePath(path: string): boolean {
@@ -70,6 +78,58 @@ function inspect(input) {
     if (lstat(ancestor)?.isSymbolicLink() || ancestor === root) return { kind: 'outside', absolute: target };
   }
 }
+const hasGitMetadataSegment = ${hasGitMetadataSegment.toString()};
+function isGitMetadata(path) {
+  return hasGitMetadataSegment(path.split(p.sep), process.platform === 'win32');
+}
+function list([input, hidden, checkIgnore], rootInfo) {
+  const target = inspect(input);
+  if (target.kind === 'outside' || isGitMetadata(target.absolute)) return false;
+  if (target.kind !== 'directory') return [];
+  const limit = ${WORKSPACE_LIMITS.directoryEntries};
+  const pathBytes = ${LIMITS.pathBytes};
+  const pathPattern = new RegExp(${JSON.stringify(Reflect.get(WorkspacePathSchema, 'pattern'))});
+  const names = [];
+  let dir;
+  try { dir = fs.opendirSync(target.absolute); }
+  catch (error) { if (missing(error)) return []; throw error; }
+  try {
+    for (let entry; (entry = dir.readSync()); ) {
+      const { name } = entry;
+      if (pathPattern.test(name) && !hidden.includes(name.toLowerCase())) names.push(name);
+      if (names.length === 2 * limit) { names.sort(); names.length = limit; }
+    }
+  } finally { dir.closeSync(); }
+  const results = [];
+  let bytes = 2;
+  for (const name of names.sort().slice(0, limit)) {
+    const path = p.posix.join(input, name);
+    if (!pathPattern.test(path) || Buffer.byteLength(path) > pathBytes) continue;
+    const item = inspect(path);
+    if ((item.kind !== 'file' && item.kind !== 'directory') || isGitMetadata(item.absolute)) continue;
+    const entry = { name, path, type: item.kind };
+    bytes += Buffer.byteLength(JSON.stringify(entry)) + 17;
+    if (bytes > ${WORKSPACE_LIMITS.frameBytes - 1024}) break;
+    results.push(entry);
+  }
+  function sameRoot() {
+    const info = lstat(root);
+    const canonical = real(root);
+    return info?.isDirectory() && info.dev === rootInfo.dev && info.ino === rootInfo.ino && canonical && !p.relative(root, canonical);
+  }
+  if (!sameRoot()) return null;
+  if (!results.length || !checkIgnore || checkIgnore.overrides.some(key => process.env[key])) return results;
+  const { spawnSync } = require('node:child_process');
+  const ignored = spawnSync('git', checkIgnore.args, { cwd: root, env: { ...process.env, ...checkIgnore.env },
+    input: results.map(entry => './' + entry.path).join('\0') + '\0', encoding: 'utf8',
+    maxBuffer: ${WORKSPACE_LIMITS.gitOutputBytes}, timeout: 8_000, windowsHide: true });
+  if (!sameRoot()) return null;
+  if (ignored.status === 0 || ignored.status === 1) {
+    const paths = new Set(ignored.stdout.split('\0').map(path => path.replace(/^\.\//, '')));
+    for (const entry of results) if (paths.has(entry.path)) entry.ignored = true;
+  }
+  return results;
+}
 function unlink([input, expected]) {
   const target = inspect(input);
   if (target.kind === 'missing' && expected === undefined) return true;
@@ -112,21 +172,22 @@ async function readPaths() {
 }
 async function main() {
   const paths = operation === 'paths' ? await readPaths() : undefined;
-  const result = !root || !lstat(root)?.isDirectory() ? null : operation === 'root' ? root :
+  const info = root && lstat(root);
+  const result = !info || !info.isDirectory() ? null : operation === 'root' ? root :
     operation === 'fingerprint' ? fingerprint() : p.relative(folder, root) ? null :
-    operation === 'unlink' ? unlink(JSON.parse(json)) : paths.map(inspect);
+    operation === 'unlink' ? unlink(JSON.parse(json)) : operation === 'list' ? list(JSON.parse(json), info) : paths.map(inspect);
   process.stdout.write(JSON.stringify(result));
 }
 void main();`;
 
-async function metadata(target: WorkspaceTarget, operation: 'root' | 'paths' | 'fingerprint' | 'unlink', paths?: string[]): Promise<unknown> {
+async function metadata(target: WorkspaceTarget, operation: 'root' | 'paths' | 'fingerprint' | 'unlink' | 'list', input?: unknown[]): Promise<unknown> {
   const { runtime, folder, processes } = target;
   processes?.signal.throwIfAborted();
-  const json = paths && JSON.stringify(paths);
+  const json = input && JSON.stringify(input);
   const piped = runtime.kind === 'host' && operation === 'paths' && json !== undefined;
   const args = ['-e', metadataProgram, '--', operation, folder, ...(json !== undefined && !piped ? [json] : [])];
   const command = runtime.kind === 'host' ? process.execPath : 'node';
-  const options = { cwd: runtime.cwd, timeout: 10_000, maxOutputBytes: piped ? 8 * 1024 * 1024 : 512 * 1024,
+  const options = { cwd: runtime.cwd, timeout: 10_000, maxOutputBytes: operation === 'list' ? WORKSPACE_LIMITS.frameBytes : piped ? 8 * 1024 * 1024 : 512 * 1024,
     ...(piped ? { stdin: Buffer.from(json) } : {}) };
   const result = await (processes ? processes.exec(runtime, command, args, options) : runtime.exec(command, args, options));
   if (result.code !== 0 || result.killed || result.truncated) throw workspaceError('unavailable', 'Workspace metadata is unavailable.');
@@ -152,6 +213,17 @@ export async function openFolder(target: WorkspaceTarget): Promise<WorkspaceFold
   if (root === null) return;
   if (typeof root !== 'string' || !runtimePath(root).isAbsolute(root)) throw workspaceError('unavailable', 'Workspace metadata is unavailable.');
   return { runtime, root, ...(processes ? { processes } : {}) };
+}
+
+export async function listRuntimeDirectory(folder: WorkspaceFolder, path: string, hidden: string[], checkIgnore?: {
+  args: string[]; env: Readonly<Record<string, string>>; overrides: string[];
+}) {
+  parseSchema(WorkspacePathSchema, path);
+  if (isGitMetadataPath(folder.root, path)) throw new ProtocolValidationError('invalid_request', 'Path must stay inside the workspace folder.');
+  const entries = await metadata({ ...folder, folder: folder.root }, 'list', [path, hidden, checkIgnore]);
+  if (entries === false) throw new ProtocolValidationError('invalid_request', 'Path must stay inside the workspace folder.');
+  if (entries === null) throw new WorkspaceFolderMissing();
+  return parseWorkspaceResult('files.list', { available: true, entries });
 }
 
 export async function folderFingerprint(target: WorkspaceTarget): Promise<string | null> {
@@ -188,7 +260,7 @@ export async function inspectPaths(folder: WorkspaceFolder, paths: readonly stri
     if (!batch.length) return;
     const value = await metadata({ ...folder, folder: folder.root }, 'paths', batch);
     if (!Array.isArray(value) || value.length !== batch.length || !value.every(pathInfo)) {
-      if (value === null) throw workspaceError('unavailable', 'The workspace folder is missing.');
+      if (value === null) throw new WorkspaceFolderMissing();
       throw workspaceError('unavailable', 'Workspace metadata is unavailable.');
     }
     const paths = runtimePath(folder.root);

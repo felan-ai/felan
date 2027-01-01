@@ -81,7 +81,7 @@ type MoveAuthor = 'user' | 'agent';
 type PrepareMoveRoot = (cwd: string) => Promise<RootPreparation>;
 type MoveState = 'pending' | 'moved';
 type MoveTarget = { cwd: string; by: MoveAuthor; extensionPaths: readonly string[]; validate?: () => void };
-type Relocation = { fromCwd: string; pendingCwd?: string; held: boolean; cwdPublished?: boolean };
+type Relocation = { fromCwd: string; fromRuntime: AgentRuntime; pendingCwd?: string; held: boolean; cwdPublished?: boolean };
 type RunTrigger = Parameters<AgentSession['sendCustomMessage']>[0];
 const restartTrigger: RunTrigger = { customType: RUN_CONTINUED_MESSAGE_TYPE, content: RUN_CONTINUED_TEXT, display: false };
 interface Entry {
@@ -1168,7 +1168,8 @@ export class SessionRegistry {
 
   private async relocate(stored: DeepReadonly<ControlSessionMetadata>, entry: Entry, move: MoveTarget, step?: ParkedStep): Promise<void> {
     const id = stored.id;
-    const relocation: Relocation = { fromCwd: stored.cwd, ...(entry.move ? { pendingCwd: move.cwd } : {}), held: step !== undefined };
+    const relocation: Relocation = { fromCwd: stored.cwd, fromRuntime: entry.binding.agentRuntime,
+      ...(entry.move ? { pendingCwd: move.cwd } : {}), held: step !== undefined };
     this.relocations.set(id, relocation);
     delete entry.move;
     let trigger: RunTrigger | undefined;
@@ -1285,13 +1286,16 @@ export class SessionRegistry {
     const entry = this.entries.get(id);
     const move = this.relocations.get(id);
     if (!entry || entry.binding.agentRuntime !== runtime || entry.disposing || this.closing.has(id) || this.stopping || this.failure
-      || move && !move.cwdPublished && move.fromCwd === runtime.cwd) return;
+      || move && !move.cwdPublished && move.fromRuntime === runtime) return;
     void this.sessionGit.refresh(id);
   }
 
   gitForView(id: string, cwd: string): PublishedGit | undefined {
     const relocation = this.relocations.get(id);
-    if (!relocation || relocation.cwdPublished || relocation.fromCwd === cwd) return this.sessionGit.getAndRefresh(id, cwd);
+    if (relocation && !relocation.cwdPublished) {
+      return relocation.fromCwd === cwd ? this.sessionGit.get(id, cwd) : undefined;
+    }
+    return this.sessionGit.getAndRefresh(id, cwd);
   }
 
   private takeGitUpdate(id: string, cwd: string): PublishedGit | undefined {
@@ -1873,7 +1877,10 @@ export class SessionRegistry {
       if (this.closing.has(binding.sessionId) || request.parentSessionId && this.closing.has(request.parentSessionId)) throw new RegistryOpeningCancelled('Session closed during activation.');
       // A restored root rediscovers jobs that outlived its previous runtime or daemon.
       if (restored && !binding.parentSessionId) await this.processes.refresh(binding.rootSessionId).catch(error => { this.fence(error); throw error; });
-      if (!binding.parentSessionId) void this.sessionGit.bind(binding.sessionId, binding.agentRuntime);
+      if (!binding.parentSessionId) {
+        const { cwd } = this.options.store.sessionMetadata(binding.sessionId);
+        void this.sessionGit.bind(binding.sessionId, cwd, binding.agentRuntime);
+      }
       projection.refresh();
       for (const resident of this.observers.values()) { try { resident?.(binding.sessionId); } catch {} }
       if (borrowed) this.copyClaims.delete(borrowed); return binding;

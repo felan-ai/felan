@@ -79,6 +79,19 @@ links. `git.diff` requires a path and a staged or unstaged side that
 `git.commitFiles` reports for that commit and uses the rename source from that
 list.
 
+Read-only file and Git calls can share a canonical folder resolution for up to
+five seconds. The runtime object, runtime cwd, and requested folder must match.
+Move, rebind, or close discards the resolution. A request still checks its paths
+against the canonical root. The runtime listing helper inspects the requested
+directory and its children together and pipes the entry names to Git in the
+runtime, so it does not need stdin support on `AgentRuntime.exec`.
+
+Each remote stream can run two file or Git reads alongside `watch.start`.
+Requests that need ordering, such as a Git action or `watch.stop`, wait for those
+calls and their replies. Without a native watch, each active watcher runs one
+fingerprint command two seconds after the previous check finishes. An unchanged
+fingerprint does not start a Git metadata read.
+
 Session Git metadata reports the branch, worktree status and divergence from
 upstream without refreshing the index. The daemon reads it when a root session
 opens or moves, after a tool finishes, when a workspace watch starts or reports
