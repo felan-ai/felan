@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { AgentRuntime } from '@felan-ai/agent-core';
 import type { PublishedGit } from '@felan-ai/session-protocol';
-import { WorkspaceProcessScope } from '../workspace/process-scope.js';
+import type { WorkspaceProcessScope } from '../workspace/process-scope.js';
 
 const staleAfterMs = 5_000;
 
@@ -13,7 +13,7 @@ interface SessionGitEntry {
 interface GitBinding {
   sessionCwd: string;
   runtime: AgentRuntime;
-  processes: WorkspaceProcessScope;
+  processes?: WorkspaceProcessScope;
   lastCheck: number;
   pending?: Promise<void>;
   dirty?: boolean;
@@ -51,7 +51,7 @@ export class SessionGit {
     if (entry.binding?.runtime === runtime && entry.binding.sessionCwd === sessionCwd) return entry.binding.pending;
     this.unbind(session);
     this.entries.set(session, entry);
-    entry.binding = { sessionCwd, runtime, processes: new WorkspaceProcessScope(), lastCheck: -Infinity };
+    entry.binding = { sessionCwd, runtime, lastCheck: -Infinity };
     return this.refresh(session);
   }
 
@@ -61,7 +61,7 @@ export class SessionGit {
     const previous = this.retired.get(session);
     if (!entry || !binding) return previous;
     delete entry.binding;
-    const stopped = binding.processes.stop();
+    const stopped = binding.processes?.stop();
     const settled = Promise.all([previous, stopped, binding.pending]).then(() => {
       if (this.retired.get(session) === settled) this.retired.delete(session);
     });
@@ -102,16 +102,18 @@ export class SessionGit {
 
   private async read(session: string, entry: SessionGitEntry, binding: GitBinding): Promise<void> {
     const { runtime, sessionCwd } = binding;
-    const target = { runtime, folder: runtime.cwd, processes: binding.processes };
     const inspect = async () => {
-      const [{ openFolder }, { readPublishedGit }] = await Promise.all([
-        import('../workspace/paths.js'), import('../workspace/git-metadata.js'),
+      if (entry.binding !== binding) return;
+      const [{ openFolder }, { readPublishedGit }, { WorkspaceProcessScope }] = await Promise.all([
+        import('../workspace/paths.js'), import('../workspace/git-metadata.js'), import('../workspace/process-scope.js'),
       ]);
-      const folder = await openFolder(target);
+      if (entry.binding !== binding) return;
+      const processes = binding.processes ??= new WorkspaceProcessScope();
+      const folder = await openFolder({ runtime, folder: runtime.cwd, processes });
       return folder ? readPublishedGit(folder) : { repository: false };
     };
     const git = await (runtime.passive ? runtime.passive(inspect) : inspect());
-    if (entry.binding !== binding) return;
+    if (!git || entry.binding !== binding) return;
     const previous = entry.snapshot;
     if (!git.repository && !previous) return;
     entry.snapshot = { sessionCwd, git };

@@ -11,7 +11,6 @@ import {
 import { wellFormed } from '../daemon/message-sanitize.js';
 import type { LoadedSkill } from '../daemon/projection.js';
 import { redact } from '../logger.js';
-import { publishedGitBranch } from '../workspace/git-metadata.js';
 
 export type PublishedChange = Extract<KnownSessionChange, { type: typeof PUBLISHED_CHANGE_TYPES[number] }>;
 export interface PublicationEntry { seq: number; rev: number; occurredAt: number; change: PublishedChange }
@@ -48,6 +47,12 @@ function boundedPrefix(value: string, bytes: number, encoded = false): string {
 
 function publishedFolder(cwd: string): string {
   return boundedPrefix(redact(win32.basename(cwd)), 256);
+}
+
+export function publishedGitBranch(branch?: string): string | undefined {
+  if (branch && !branch.startsWith('/') && !/[:\\\x00-\x20\x7f]/.test(branch) && Buffer.byteLength(branch) <= 1024 && redact(branch) === branch) {
+    return branch;
+  }
 }
 
 function publishedMove(change: PublishedChange): PublishedChange {

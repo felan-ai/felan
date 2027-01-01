@@ -71,6 +71,30 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
     } finally { commands.mockRestore(); }
   });
 
+  it('does not open a Git process scope if the binding is removed before the read starts', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'felan-session-git-'));
+    tempPaths.push(root);
+    const enter = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const runtime = host(root);
+    const exec = vi.spyOn(runtime, 'exec');
+    const canonical = vi.spyOn(runtime.files, 'canonicalPath');
+    const sessionGit = new SessionGit();
+    const pending = sessionGit.bind('test', root, Object.assign(runtime, {
+      async passive<T>(run: () => Promise<T>): Promise<T> {
+        enter.resolve();
+        await release.promise;
+        return run();
+      },
+    }));
+    await enter.promise;
+    const removed = sessionGit.remove('test');
+    release.resolve();
+    await Promise.all([pending, removed]);
+    expect(canonical).not.toHaveBeenCalled();
+    expect(exec).not.toHaveBeenCalled();
+  });
+
   it.each(['close', 'shutdown'] as const)('aborts and awaits a session Git read on %s', async mode => {
     const { registry, dispose } = await serverFixture({ composition: createTestSessionRuntime() });
     fixtures.push(dispose);

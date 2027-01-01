@@ -1,13 +1,7 @@
 import type { PublishedGit } from '@felan-ai/session-protocol';
-import { redact } from '../logger.js';
+import { publishedGitBranch } from '../remote/content.js';
 import { workspaceError } from './errors.js';
 import type { WorkspaceFolder } from './paths.js';
-
-export function publishedGitBranch(branch?: string): string | undefined {
-  if (branch && !branch.startsWith('/') && !/[:\\\x00-\x20\x7f]/.test(branch) && Buffer.byteLength(branch) <= 1024 && redact(branch) === branch) {
-    return branch;
-  }
-}
 
 async function mayHaveHostRepository(folder: WorkspaceFolder): Promise<boolean> {
   const { runtime, processes } = folder;
