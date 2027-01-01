@@ -37,6 +37,7 @@ interface Attempt {
   id: string;
   abort: AbortController;
   cancelDeadline: () => void;
+  cancelReconnectGrace?: () => void;
   cancelPoll?: () => void;
   closeChannel?: () => void;
   cancelRenewal?: () => void;
@@ -63,6 +64,7 @@ function wireRefusal(error: unknown): WorkspaceState {
 }
 
 const openTimeoutMs = 30_000;
+const reconnectGraceMs = 3_000;
 const pollMs = 1_000;
 const maxBusyRetries = 3;
 const renewalLeadMs = WORKSPACE_STREAM_TOKEN_LIFETIME_MS / 5;
@@ -105,7 +107,7 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
     return attempt.stream.send(request, signal);
   }
 
-  #open(): void {
+  #open(reconnect?: 'grace' | 'offline'): void {
     const attempt: Attempt = {
       id: commandId(this.clock.now()), abort: new AbortController(), accepted: false, present: false,
       cancelDeadline: this.clock.setTimeout(() => {
@@ -115,7 +117,13 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
       }, openTimeoutMs),
     };
     this.#attempt = attempt;
-    this.#handlers?.state('connecting');
+    if (reconnect === 'grace') {
+      // Report the outage before the open deadline without discarding a slow host reply.
+      attempt.cancelReconnectGrace = this.clock.setTimeout(() => {
+        if (this.#attempt === attempt) this.#handlers?.state('offline');
+      }, reconnectGraceMs);
+    }
+    if (reconnect !== 'offline') this.#handlers?.state('connecting');
     if (this.#attempt === attempt) void this.#submit(attempt);
   }
 
@@ -230,6 +238,7 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
   #ready(attempt: Attempt): void {
     if (this.#attempt !== attempt || !attempt.accepted || !attempt.present) return;
     attempt.cancelDeadline();
+    attempt.cancelReconnectGrace?.();
     this.#retryCount = 0;
     this.#busyRetryCount = 0;
     this.#handlers?.state('ready');
@@ -253,14 +262,15 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
     if (this.#attempt !== attempt) return;
     this.#retire();
     const retryBusy = state === 'busy' && this.#busyRetryCount < maxBusyRetries;
+    const firstOfflineRetry = state === 'offline' && reconnect && this.#retryCount === 0;
     if (retryBusy || reconnect) {
       const retries = retryBusy ? this.#busyRetryCount++ : this.#retryCount++;
       this.#cancelRetry = this.clock.setTimeout(() => {
         this.#cancelRetry = undefined;
-        this.#open();
+        this.#open(firstOfflineRetry ? 'grace' : state === 'offline' ? 'offline' : undefined);
       }, retryDelay(retries, this.retry));
     }
-    this.#handlers?.state(retryBusy ? 'connecting' : state);
+    this.#handlers?.state(retryBusy || firstOfflineRetry ? 'connecting' : state);
   }
 
   #retire(): void {
@@ -268,6 +278,7 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
     if (!attempt) return;
     this.#attempt = undefined;
     attempt.cancelDeadline();
+    attempt.cancelReconnectGrace?.();
     attempt.cancelPoll?.();
     attempt.cancelRenewal?.();
     attempt.cancelExpiry?.();

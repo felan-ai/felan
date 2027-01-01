@@ -345,12 +345,13 @@ describe('workspace over the database wire', () => {
       vi.setSystemTime(elapsed);
       databaseToken.mockResolvedValue({ token: 'test-refreshed-token', refreshAt: elapsed + 10_000, expiresAt: elapsed + 110_000 });
     }
-    const failed = expect(client.call('terminal.write', { id: terminal.id, data: 'command' })).rejects.toMatchObject({ code: 'offline', retryable: true });
+    const failed = expect(client.call('terminal.write', { id: terminal.id, data: 'command' })).rejects.toMatchObject({ code: 'connecting', retryable: true });
     lose(first);
     await failed;
-    expect(client.state).toBe('offline');
+    expect(client.state).toBe('connecting');
     await tick(19);
     expect(submitted).toHaveLength(1);
+    expect(client.state).toBe('connecting');
     await tick(1);
     const second = await ready(1);
     expect(database.removeChannel).toHaveBeenCalledWith(first);
@@ -365,10 +366,74 @@ describe('workspace over the database wire', () => {
     const [, catchup] = second.requests();
     expect(catchup).toMatchObject({ method: 'terminal.read' });
     respond(second, { re: catchup!.id, method: 'terminal.read', result: { ...terminal, offset: 4, output: 'cdefghnext' } });
-    await tick();
+    await tick(3_000);
     expect(output.mock.calls).toEqual(['🌍c', 'def', 'gh', 'next'].map((data, index) => [{ id: terminal.id, data, offset: [2, 5, 8, 10][index] }]));
-    expect(states).toEqual(['connecting', 'ready', 'offline', 'connecting', 'ready']);
+    expect(states).toEqual(['connecting', 'ready', 'connecting', 'ready']);
     detach();
+    client.close();
+  });
+
+  it('reports offline after three seconds when the first reconnect request hangs without aborting it early', async () => {
+    const { client, fetch, ready, states } = make();
+    client.connect();
+    await tick();
+    const first = await ready();
+    fetch.mockImplementationOnce(() => new Promise(() => {}));
+    first.lost();
+    await tick(20);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const signal = fetch.mock.calls[1]?.[1]?.signal;
+    expect(signal?.aborted).toBe(false);
+    await tick(2_999);
+    expect(states).toEqual(['connecting', 'ready', 'connecting']);
+    await tick(1);
+    expect(states).toEqual(['connecting', 'ready', 'connecting', 'offline']);
+    expect(signal?.aborted).toBe(false);
+    await tick(12_000);
+    expect(signal?.aborted).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+    client.close();
+  });
+
+  it('stays offline during further retries after the first reconnect fails', async () => {
+    const { client, channels, ready, states, submitted } = make();
+    client.connect();
+    await tick();
+    const first = await ready();
+    first.lost();
+    await tick(20);
+    expect(submitted).toHaveLength(2);
+    channels[1]!.lost();
+    expect(states).toEqual(['connecting', 'ready', 'connecting', 'offline']);
+    await tick(40);
+    expect(submitted).toHaveLength(3);
+    expect(states).toEqual(['connecting', 'ready', 'connecting', 'offline']);
+    await ready(2);
+    expect(states).toEqual(['connecting', 'ready', 'connecting', 'offline', 'ready']);
+    client.close();
+  });
+
+  it('reports offline when host presence is slow but accepts it before the open deadline', async () => {
+    const { client, channels, database, ready, states, submitted } = make();
+    client.connect();
+    await tick();
+    const first = await ready();
+    first.lost();
+    await tick(20);
+    expect(submitted).toHaveLength(2);
+    const channel = channels[1]!;
+    channel.subscribed();
+    await tick(2_999);
+    expect(channel.track).toHaveBeenCalledWith({ role: 'viewer' });
+    expect(states).toEqual(['connecting', 'ready', 'connecting']);
+    await tick(1);
+    expect(states).toEqual(['connecting', 'ready', 'connecting', 'offline']);
+    expect(database.removeChannel).not.toHaveBeenCalledWith(channel);
+    await tick(2_000);
+    channel.presence(true);
+    expect(states).toEqual(['connecting', 'ready', 'connecting', 'offline', 'ready']);
+    expect(submitted).toHaveLength(2);
     client.close();
   });
 
@@ -464,7 +529,7 @@ describe('workspace over the database wire', () => {
     channel.deliver({ type: 'frame', sequence: WORKSPACE_LIMITS.reorderMessages + 1, frame: { type: 'event', event: 'watch.changed', data: {} } });
     await failed;
     expect(event).not.toHaveBeenCalled();
-    expect(client.state).toBe('offline');
+    expect(client.state).toBe('connecting');
     await tick(20);
     await ready(1);
     expect(submitted).toHaveLength(2);
@@ -479,7 +544,7 @@ describe('workspace over the database wire', () => {
     channel.disconnectSocket();
     await expect(client.call('terminal.write', { id: 'terminal-1', data: 'command' })).rejects.toMatchObject({ retryable: true });
     expect(channel.send).not.toHaveBeenCalled();
-    expect(client.state).toBe('offline');
+    expect(client.state).toBe('connecting');
     client.close();
   });
 
