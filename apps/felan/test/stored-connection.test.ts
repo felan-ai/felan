@@ -115,7 +115,7 @@ it.each(['user', 'apiUrl', 'sign-out'] as const)('closes the old wire when it se
   await connection.close();
 });
 
-it('cancels a workspace open when the signed-in connection closes', async () => {
+it('forwards workspace features and cancels an open when the signed-in connection closes', async () => {
   const f = fixture();
   const started = Promise.withResolvers<AbortSignal>();
   f.fetcher.mockImplementation(async (_url, init) => new Promise((_resolve, reject) => {
@@ -129,9 +129,10 @@ it('cancels a workspace open when the signed-in connection closes', async () => 
   const wire = await connection.connect();
   if (!(wire instanceof DatabaseWire)) throw new Error('Expected a database wire');
   const workspace = new WorkspaceClient(wire.workspaceTransport({ session, access: 'view', capabilities: {
-    operations: [], interactionKinds: [], workspace: { access: 'view', views: ['files'] },
+    operations: [], interactionKinds: [], features: ['workspace.repositories'], workspace: { access: 'view', views: ['files', 'changes'] },
   } }));
   try {
+    expect(workspace.features).toEqual(['workspace.repositories']);
     workspace.connect();
     const signal = await started.promise;
     await connection.close();

@@ -59,6 +59,7 @@ class ConnectedWire extends DatabaseWire {
   override workspaceTransport(options: DatabaseWorkspaceOptions): WorkspaceTransport {
     const transport = super.workspaceTransport(options);
     return {
+      get features() { return transport.features; },
       connect: (handlers, signal) => {
         const lifetime = AbortSignal.any([signal, this.signal]);
         if (lifetime.aborted) { handlers.state('offline'); return; }

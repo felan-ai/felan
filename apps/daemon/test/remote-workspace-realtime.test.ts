@@ -27,6 +27,7 @@ const requester = '019a0000-0000-7000-8000-000000000002';
 const terminal = 'term';
 const request = { type: 'request', id: 'list', method: 'files.list', params: { path: '.' } } as const;
 const readFile = { type: 'request', id: 'file', method: 'files.read', params: { path: 'file.txt' } } as const;
+const gitRepositories = { type: 'request', id: 'repositories', method: 'git.repositories', params: {} } as const;
 const gitStatus = { type: 'request', id: 'status', method: 'git.status', params: {} } as const;
 const watchStart = { type: 'request', id: 'start', method: 'watch.start', params: {} } as const;
 const watchStop = { type: 'request', id: 'stop', method: 'watch.stop', params: {} } as const;
@@ -237,6 +238,83 @@ it.each([true, false])('runs two workspace reads while watch startup is pending,
   } finally { watch.resolve(); list.resolve(); read.resolve(); status.resolve(); showDiff.resolve(); }
 });
 
+it('lists Git repositories while another workspace read is pending', async () => {
+  const f = setup(); const stream = await f.open();
+  const list = gate();
+  const repositories = [{ path: 'example repo', name: 'example repo' }];
+  stream.call.mockImplementationOnce(async () => { await list.promise; return { available: true, entries: [] }; })
+    .mockResolvedValueOnce(repositories);
+  await vi.advanceTimersByTimeAsync(0);
+  const socket = stream.socket(); socket.viewer(true);
+  try {
+    socket.request(request);
+    socket.request(gitRepositories);
+    expect(stream.call.mock.calls.map(([method]) => method)).toEqual([request.method, gitRepositories.method]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(socket.frames).toEqual([{ type: 'response', re: gitRepositories.id, method: gitRepositories.method, outcome: 'accepted', result: repositories }]);
+  } finally { list.resolve(); }
+});
+
+it('allows terminal writes past repository discovery but not other pending reads', async () => {
+  const f = setup(); const stream = await f.open({ access: 'control' });
+  const list = gate(); const discover = gate();
+  const write = { type: 'request', id: 'write', method: 'terminal.write', params: { id: terminal, data: 'a' } } as const;
+  const action = { type: 'request', id: 'stage', method: 'git.action', params: { type: 'stage', paths: ['file.txt'] } } as const;
+  const requests = [request, gitRepositories, write, action];
+  const methods = requests.map(({ method }) => method);
+  const dispatched = () => stream.call.mock.calls.map(([method]) => method);
+  stream.call.mockImplementation(async method => {
+    switch (method) {
+      case 'files.list': await list.promise; return { available: true, entries: [] };
+      case 'git.repositories': await discover.promise; return [];
+      case 'terminal.write': case 'git.action': return null;
+      default: throw new Error(`Unexpected workspace call: ${method}`);
+    }
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  const socket = stream.socket(); socket.viewer(true);
+  try {
+    for (const frame of requests) socket.request(frame);
+    expect(dispatched()).toEqual(methods.slice(0, 2));
+    list.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(dispatched()).toEqual(methods.slice(0, 3));
+    expect(socket.frames.map(frame => frame.type === 'response' && frame.re)).toEqual([request.id, write.id]);
+    discover.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(dispatched()).toEqual(methods);
+    expect(socket.frames.map(frame => frame.type === 'response' && frame.re)).toEqual([request.id, write.id, gitRepositories.id, action.id]);
+  } finally { list.resolve(); discover.resolve(); }
+});
+
+it('keeps an inline terminal echo when a repository reply is queued first', async () => {
+  const f = setup(); const stream = await f.open({ access: 'control' });
+  await vi.advanceTimersByTimeAsync(0);
+  const socket = stream.socket(); socket.viewer(true);
+  const release = gate(); const send = socket.send.bind(socket);
+  vi.spyOn(socket, 'send').mockImplementationOnce(async message => { await release.promise; return send(message); });
+  const echo = { id: terminal, offset: 0, data: 'a' };
+  const write = keyFrame(1, echo.data);
+  stream.call.mockResolvedValueOnce([]).mockImplementationOnce(async () => {
+    stream.emit(terminalEvent(echo.offset, echo.data));
+    return null;
+  });
+  try {
+    stream.emit(watchEvent);
+    socket.request(gitRepositories);
+    socket.request(write);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stream.call.mock.calls.map(([method]) => method)).toEqual([gitRepositories.method, write.method]);
+    release.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(socket.frames).toEqual([
+      watchEvent,
+      { type: 'response', re: gitRepositories.id, method: gitRepositories.method, outcome: 'accepted', result: [] },
+      { type: 'response', re: write.id, method: write.method, outcome: 'accepted', result: null, output: echo },
+    ]);
+  } finally { release.resolve(); }
+});
+
 it('keeps watch stop, Git mutations and terminal writes in order across concurrent reads', async () => {
   const f = setup(); const stream = await f.open({ access: 'control' });
   const watch = gate(); const list = gate(); const stop = gate(); const mutate = gate(); const status = gate(); const write = gate();
@@ -290,6 +368,7 @@ it('joins the private topic with host auth and limits a view stream to view meth
   socket.request(listTerminals);
   socket.request(readTerminal);
   socket.request({ type: 'request', id: 'fetch', method: 'git.action', params: { type: 'fetch' } });
+  socket.request({ type: 'request', id: 'commit-message', method: 'git.commitMessage', params: { repository: 'example repo' } });
   socket.request({ type: 'request', id: 'input', method: 'browser.send', params: { id: 'browser', data: '{}' } });
   stream.emit(terminalEvent(0, 'private'));
   stream.emit(terminalExit);
@@ -301,9 +380,10 @@ it('joins the private topic with host auth and limits a view stream to view meth
     { type: 'response', re: listTerminals.id, method: 'terminal.list', outcome: 'rejected', error: expect.objectContaining({ code: 'forbidden' }) },
     { type: 'response', re: readTerminal.id, method: 'terminal.read', outcome: 'rejected', error: expect.objectContaining({ code: 'forbidden' }) },
     { type: 'response', re: 'fetch', method: 'git.action', outcome: 'rejected', error: expect.objectContaining({ code: 'forbidden' }) },
+    { type: 'response', re: 'commit-message', method: 'git.commitMessage', outcome: 'rejected', error: expect.objectContaining({ code: 'forbidden' }) },
     { type: 'response', re: 'input', method: 'browser.send', outcome: 'rejected', error: expect.objectContaining({ code: 'forbidden' }) },
   ]);
-  expect(socket.sent.at(-1)?.payload).toEqual({ type: 'ack', sequence: 6 });
+  expect(socket.sent.at(-1)?.payload).toEqual({ type: 'ack', sequence: 7 });
 });
 
 it('lets a control stream list and read terminals and receive terminal events', async () => {

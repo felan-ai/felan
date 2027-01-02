@@ -37,6 +37,7 @@ const dispatch: WorkspaceDispatch<Exclude<WorkspaceMethod, `terminal.${string}` 
   'files.read': withFolder<'files.read'>(filesHandlers['files.read']),
   'files.find': withFolder<'files.find'>(filesHandlers['files.find']),
   'files.resolve': withFolder<'files.resolve'>(filesHandlers['files.resolve']),
+  'git.repositories': withFolder<'git.repositories'>(gitHandlers['git.repositories']),
   'git.status': async (context, params) => {
     const result = await gitHandlers['git.status'](await context.folder(), params);
     return context.modelAvailable && result.available && result.repository ? { ...result, writesMessages: true } : result;

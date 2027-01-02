@@ -150,14 +150,15 @@ export class WorkspaceRealtimeHost {
   }
 }
 
-type Outgoing = { messages: WorkspaceDataMessage[]; kind: 'read-response' | 'serial-response' | 'event' | 'browser'; priority: SendPriority; terminalOutput?: true };
+type Outgoing = { messages: WorkspaceDataMessage[]; kind: 'read-response' | 'repository-list-response' | 'serial-response' | 'event' | 'browser'; priority: SendPriority; terminalOutput?: true };
 
 type EventEntry = { event: WorkspaceEvent; bytes: number };
 
 function encodedBytes(value: unknown): number { return Buffer.byteLength(JSON.stringify(value)); }
 
 function isConcurrentRead(method: WorkspaceMethod): boolean {
-  return method === 'files.list' || method === 'files.read' || method === 'git.status' || method === 'git.diff';
+  return method === 'files.list' || method === 'files.read' ||
+    method === 'git.repositories' || method === 'git.status' || method === 'git.diff';
 }
 
 class WorkspaceRealtimeStream {
@@ -181,6 +182,7 @@ class WorkspaceRealtimeStream {
   #sending = false;
   #serial: 'watch.start' | 'exclusive' | undefined;
   #reads = 0;
+  #repositoryReads = 0;
   #nextStreamTokenAt = -Infinity;
   #nextBrowserAt = -Infinity;
   #terminalInput: { id: string; until: number } | undefined;
@@ -424,8 +426,10 @@ class WorkspaceRealtimeStream {
         // Keep the slot until the last send so a stalled viewer cannot queue more large results.
         if (this.#reads >= maxConcurrentReads) return;
         this.#reads++;
+        if (method === 'git.repositories') this.#repositoryReads++;
       } else {
-        if (this.#serial || this.#reads && method !== 'watch.start') return;
+        const blockingReads = method === 'terminal.write' ? this.#reads - this.#repositoryReads : this.#reads;
+        if (this.#serial || blockingReads && method !== 'watch.start') return;
         this.#serial = method === 'watch.start' ? method : 'exclusive';
       }
       this.#requests.shift();
@@ -456,7 +460,7 @@ class WorkspaceRealtimeStream {
         ? { code: error.code, message: redact(error.message), retryable: error.retryable }
         : error instanceof ProtocolValidationError
           ? { code: 'invalid_request', message: 'Invalid workspace request.', retryable: false }
-          : { code: 'unavailable', message: 'The workspace operation could not finish.', retryable: true } };
+          : { code: 'unavailable', message: 'The workspace operation could not finish.', retryable: true } } as WorkspaceResponse;
     }
     if (this.#closed) return;
     if (request.method === 'terminal.write') {
@@ -552,13 +556,16 @@ class WorkspaceRealtimeStream {
   #nextFrame(now: number): { frame: WorkspaceFrame; kind: Outgoing['kind']; terminalOutput?: true } | undefined {
     const reply = this.#responses.shift();
     if (reply) {
-      const inline = this.#inlineOutput(now);
-      this.#inlineReplyId = undefined;
-      this.#inlineOutputUntil = -Infinity;
-      if (reply.method === 'terminal.write' && reply.outcome === 'accepted' && inline) {
-        this.#takeEvent(inline.index);
-        return { frame: { ...reply, output: inline.output }, kind: 'serial-response', terminalOutput: true };
+      if (reply.method === 'terminal.write') {
+        const inline = this.#inlineOutput(now);
+        this.#inlineReplyId = undefined;
+        this.#inlineOutputUntil = -Infinity;
+        if (reply.outcome === 'accepted' && inline) {
+          this.#takeEvent(inline.index);
+          return { frame: { ...reply, output: inline.output }, kind: 'serial-response', terminalOutput: true };
+        }
       }
+      if (reply.method === 'git.repositories') return { frame: reply, kind: 'repository-list-response' };
       return { frame: reply, kind: isConcurrentRead(reply.method) ? 'read-response' : 'serial-response' };
     }
     const terminalIndex = this.#terminalEventIndex(now);
@@ -591,7 +598,7 @@ class WorkspaceRealtimeStream {
           if (!this.#outgoing) {
             // Wait before encoding so the newest browser image can replace one that has not started sending.
             if (priority !== 'terminal' && this.#window.unacknowledgedBytes + WORKSPACE_LIMITS.messageBytes > WORKSPACE_LIMITS.unacknowledgedBytes) return;
-            if (this.#inlineReplyId && now < this.#inlineOutputUntil && !this.#inlineOutput(now)) {
+            if (this.#responses[0]?.method === 'terminal.write' && this.#inlineReplyId && now < this.#inlineOutputUntil && !this.#inlineOutput(now)) {
               this.#wakeAt(this.#inlineOutputUntil); return;
             }
             const outputAt = priority === 'terminal' && !this.#responses.length ? Math.max(this.#nextTerminalOutputAt, this.#inlineOutputUntil) : now;
@@ -633,8 +640,11 @@ class WorkspaceRealtimeStream {
         if (this.#outgoing && !this.#outgoing.messages.length) {
           const { kind } = this.#outgoing;
           this.#outgoing = undefined;
-          if (kind === 'read-response') { this.#reads--; this.#process(); }
-          else if (kind === 'serial-response') { this.#serial = undefined; this.#process(); }
+          if (kind === 'read-response' || kind === 'repository-list-response') {
+            this.#reads--;
+            if (kind === 'repository-list-response') this.#repositoryReads--;
+            this.#process();
+          } else if (kind === 'serial-response') { this.#serial = undefined; this.#process(); }
         }
       }
     } catch { await this.close('send_failed'); }

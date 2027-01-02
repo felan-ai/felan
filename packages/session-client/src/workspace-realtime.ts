@@ -87,6 +87,8 @@ export class WorkspaceRealtimeTransport implements WorkspaceTransport {
     private readonly options: DatabaseWorkspaceOptions, private readonly clock: SessionClock, private readonly retry: SessionRetryOptions,
     private readonly streamOptions?: WorkspaceStreamOptions) {}
 
+  get features(): readonly string[] | undefined { return this.options.capabilities.features; }
+
   connect(handlers: WorkspaceTransportHandlers, signal: AbortSignal): void {
     if (signal.aborted) return;
     if (this.#handlers) throw new WorkspaceError('busy', 'The workspace transport is already in use.', false);

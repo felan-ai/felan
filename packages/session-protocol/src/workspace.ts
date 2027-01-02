@@ -17,6 +17,7 @@ export const WORKSPACE_LIMITS = Object.freeze({
   reorderMessages: 64,
   terminalWriteBytes: 16 * KiB,
   directoryEntries: 5_000,
+  gitRepositories: 200,
   fileBytes: 2 * MiB,
   gitOutputBytes: 16 * MiB,
   terminalsPerSession: 20,
@@ -25,6 +26,8 @@ export const WORKSPACE_LIMITS = Object.freeze({
   browserInputBytes: 64 * KiB,
   frameBytes: 16 * MiB + KiB,
 });
+
+export const WORKSPACE_REPOSITORIES_FEATURE = 'workspace.repositories';
 
 export const WorkspaceAccessSchema = enumOf(['view', 'control'] as const);
 export const WorkspaceAccessSettingSchema = enumOf(['off', 'view', 'control'] as const);
@@ -51,7 +54,10 @@ export function workspaceTopic(channel: string): `workspace:${string}` {
 }
 
 export const WorkspacePathSchema = Type.String({ ...PathSchema, pattern: '^(?![A-Za-z]:)(?![\\s\\S]*(?:^|/)\\.\\.(?:/|$))[^/\\\\\u0000]+(?:/[^/\\\\\u0000]+)*$' });
+const repositoryPath = Type.String({ ...WorkspacePathSchema, pattern: '^(?![A-Za-z]:|\\.{1,2}(?![\\s\\S]))[^/\\\\\u0000]+(?![\\s\\S])' });
+const gitRepository = { repository: Type.Optional(repositoryPath) };
 const empty = Type.Object({}, { additionalProperties: false });
+const gitScope = Type.Object(gitRepository, { additionalProperties: false });
 const directoryEntries = { maxItems: WORKSPACE_LIMITS.directoryEntries };
 const folderMissing = Type.Object({ available: Type.Literal(false), reason: Type.Literal('folder-missing') });
 export const WorkspaceDirectoryEntrySchema = Type.Object({
@@ -82,13 +88,13 @@ export const WorkspaceGitStatusSchema = Type.Union([
   upstream: Type.Optional(refName), ahead: Type.Optional(CounterSchema), behind: Type.Optional(CounterSchema), remote: Type.Optional(refName) }),
 ]);
 export const WorkspaceGitActionSchema = Type.Union([
-  Type.Object({ type: enumOf(['stage', 'unstage', 'discard'] as const), paths: Type.Array(WorkspacePathSchema, { ...directoryEntries, minItems: 1 }) }),
-  Type.Object({ type: enumOf(['stage-hunk', 'unstage-hunk', 'discard-hunk'] as const), ...path, hunk: Type.Object({
+  Type.Object({ ...gitRepository, type: enumOf(['stage', 'unstage', 'discard'] as const), paths: Type.Array(WorkspacePathSchema, { ...directoryEntries, minItems: 1 }) }),
+  Type.Object({ ...gitRepository, type: enumOf(['stage-hunk', 'unstage-hunk', 'discard-hunk'] as const), ...path, hunk: Type.Object({
     originalStart: CounterSchema, originalLines: CounterSchema, modifiedStart: CounterSchema, modifiedLines: CounterSchema,
   }) }),
-  Type.Object({ type: Type.Literal('commit'), message: text(LIMITS.instructionsBytes), amend: Type.Optional(Type.Boolean()) }),
-  Type.Object({ type: enumOf(['push', 'pull', 'fetch'] as const) }),
-  Type.Object({ type: enumOf(['switch-branch', 'create-branch'] as const), branch: refName }),
+  Type.Object({ ...gitRepository, type: Type.Literal('commit'), message: text(LIMITS.instructionsBytes), amend: Type.Optional(Type.Boolean()) }),
+  Type.Object({ ...gitRepository, type: enumOf(['push', 'pull', 'fetch'] as const) }),
+  Type.Object({ ...gitRepository, type: enumOf(['switch-branch', 'create-branch'] as const), branch: refName }),
 ]);
 const terminalSize = { cols: Type.Integer({ minimum: 1, maximum: 65_535 }), rows: Type.Integer({ minimum: 1, maximum: 65_535 }) };
 const terminalInfo = {
@@ -127,19 +133,22 @@ export const WorkspaceMethods = deferMethods({
   'files.find': () => method('view', Type.Object({ query: text(LIMITS.pathBytes) }), Type.Array(WorkspaceDirectoryEntrySchema, directoryEntries)),
   'files.resolve': () => method('view', Type.Object({ paths: Type.Array(WorkspacePathSchema, directoryEntries) }),
     Type.Array(Type.Object({ input: WorkspacePathSchema, ...path, kind: WorkspaceDirectoryEntrySchema.properties.type }), directoryEntries)),
-  'git.status': () => method('view', empty, gitOutput(WorkspaceGitStatusSchema)),
-  'git.diff': () => method('view', Type.Object({ ...path, staged: Type.Boolean() }), gitOutput(diff)),
-  'git.log': () => method('view', Type.Object({ limit: Type.Integer({ minimum: 1, maximum: WORKSPACE_LIMITS.directoryEntries }) }), gitOutput(Type.Object({
+  'git.repositories': () => method('view', empty, Type.Array(Type.Object({ path: repositoryPath, name: text(LIMITS.pathBytes, 1) }), {
+    maxItems: WORKSPACE_LIMITS.gitRepositories,
+  })),
+  'git.status': () => method('view', gitScope, gitOutput(WorkspaceGitStatusSchema)),
+  'git.diff': () => method('view', Type.Object({ ...gitRepository, ...path, staged: Type.Boolean() }), gitOutput(diff)),
+  'git.log': () => method('view', Type.Object({ ...gitRepository, limit: Type.Integer({ minimum: 1, maximum: WORKSPACE_LIMITS.directoryEntries }) }), gitOutput(Type.Object({
     commits: Type.Array(Type.Object({ hash: revision, parents: Type.Array(revision), refs: Type.Array(Type.Object(gitRef)),
       subject: text(WORKSPACE_LIMITS.gitOutputBytes), message: text(WORKSPACE_LIMITS.gitOutputBytes), author: text(4096), time: CounterSchema,
       stats: Type.Optional(Type.Object({ files: CounterSchema, insertions: CounterSchema, deletions: CounterSchema })) })),
     more: Type.Boolean(), current: historyRef, upstream: historyRef, base: historyRef, mergeBase: Type.Optional(revision),
   }))),
-  'git.branches': () => method('view', empty, gitOutput(Type.Array(Type.Object({ name: refName, current: Type.Boolean(), remote: Type.Optional(Type.Literal(true)) })))),
-  'git.commitFiles': () => method('view', Type.Object({ commit: commitId }), gitOutput(Type.Array(Type.Object(gitFile)))),
-  'git.commitDiff': () => method('view', Type.Object({ commit: commitId, ...path, ...oldPath }), gitOutput(diff)),
-  'git.pullRequestUrl': () => method('view', empty, Type.Union([Type.String({ ...text(4096, 1), pattern: '^https?://[^\\s]+$' }), Type.Null()])),
-  'git.commitMessage': () => method('control', empty, text(LIMITS.instructionsBytes)),
+  'git.branches': () => method('view', gitScope, gitOutput(Type.Array(Type.Object({ name: refName, current: Type.Boolean(), remote: Type.Optional(Type.Literal(true)) })))),
+  'git.commitFiles': () => method('view', Type.Object({ ...gitRepository, commit: commitId }), gitOutput(Type.Array(Type.Object(gitFile)))),
+  'git.commitDiff': () => method('view', Type.Object({ ...gitRepository, commit: commitId, ...path, ...oldPath }), gitOutput(diff)),
+  'git.pullRequestUrl': () => method('view', gitScope, Type.Union([Type.String({ ...text(4096, 1), pattern: '^https?://[^\\s]+$' }), Type.Null()])),
+  'git.commitMessage': () => method('control', gitScope, text(LIMITS.instructionsBytes)),
   'git.action': () => method('control', WorkspaceGitActionSchema, Type.Null()),
   'watch.start': () => method('view', empty, Type.Null()),
   'watch.stop': () => method('view', empty, Type.Null()),

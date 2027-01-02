@@ -83,6 +83,7 @@ export class StoredSessions implements Sessions {
   openWorkspace(session: string, access: WorkspaceAccess = 'view'): WorkspaceClient {
     let stream: WorkspaceTransport | undefined;
     return new WorkspaceClient({
+      get features() { return stream?.features; },
       connect: (handlers, signal) => {
         const entry = this.attachments.get(session.toLowerCase());
         const state = entry?.reader?.state;

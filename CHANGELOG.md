@@ -1,5 +1,20 @@
 # Changelog
 
+## Workspace repositories release
+
+| Package | Previous | Release | Changes |
+| --- | --- | --- | --- |
+| `@felan-ai/session-protocol` | 0.8.1 | 0.8.2 | Adds the `git.repositories` view, the `workspace.repositories` capability, and optional repository selectors for Git methods. The wire version remains 1. |
+| `@felan-ai/session-client` | 0.1.5 | 0.1.6 | Adds client support for workspace repositories and updates the exact session-protocol dependency. |
+| `@felan-ai/agent-core` | 0.19.17 | 0.19.18 | Updates the exact session-protocol dependency. |
+| `@felan-ai/ext-ask-user` | 0.16.14 | 0.16.15 | Updates the exact session-protocol dependency. |
+| `@felan-ai/ext-fusion` | 0.8.14 | 0.8.15 | Updates the exact session-protocol dependency. |
+| `@felan-ai/ext-prompt-history` | 0.13.16 | 0.13.17 | Updates the exact session-protocol dependency. |
+| `@felan-ai/ext-background-bash` | 0.20.15 | 0.20.16 | Updates the exact session-protocol dependency. |
+| `@felan-ai/daemon` | 0.13.1 | 0.13.2 | Runs Changes in direct child Git worktrees and recognizes plain folders in cloud runtimes that combine stdout and stderr. |
+| `@felan-ai/voice-app` | 0.1.13 | 0.1.14 | Updates the exact session-protocol and ext-ask-user dependencies. |
+| `@felan-ai/felan` | 0.47.23 | 0.47.24 | Passes negotiated features to workspace clients and updates exact workspace dependencies. |
+
 ## Workspace views release
 
 | Package | Previous | Release | Changes |

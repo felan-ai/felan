@@ -50,7 +50,7 @@ export class WorkspaceSocketChannel {
         code: known ? error.code : 'unavailable',
         message: known ? diagnosticMessage(error) : 'The workspace operation could not finish.',
         retryable: error instanceof WorkspaceError && error.retryable,
-      } };
+      } } as WorkspaceResponse;
     }
     this.send(response);
   }
