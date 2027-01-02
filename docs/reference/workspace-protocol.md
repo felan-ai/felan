@@ -79,9 +79,11 @@ or the local `hello` reply's `features`. `WorkspaceClient.features` exposes the
 advertised features and the client rejects these calls locally if the flag is
 absent. The flag does not grant workspace access.
 
-`git.repositories` lists up to 200 direct child worktrees by directory name. It
-does not list the session folder itself or symbolic links. A child needs its
-own `.git` directory or Git's linked worktree metadata that points back to it.
+`git.repositories` checks up to 200 direct children with `.git` markers in
+directory name order. It returns the worktrees it verifies before the scan times
+out. It does not list the session folder itself or symbolic links. A worktree
+needs its own `.git` directory or Git's linked worktree metadata that points
+back to it.
 Pass an entry's `path` as `repository` to scope any other Git method to that
 worktree. Leave it out to use the Git repository of the session folder as before.
 

@@ -151,9 +151,9 @@ function virtualFixture() {
   const fileNames = Array.from({ length: WORKSPACE_LIMITS.directoryEntries + 1 }, (_, index) => `entry-${index.toString().padStart(4, '0')}`);
   let fingerprint = 'a'.repeat(64);
   const exec = vi.fn<AgentRuntime['exec']>(async (command, args) => {
-    if (command === 'env' && args.includes('git')) return { stdout: '', stderr: 'fatal: not a git repository', code: 128, killed: false };
     if (command !== 'node') throw new Error('Unexpected virtual command');
     const operation = args[3];
+    if (operation === 'git-command') return { stdout: '{"kind":"git-error","code":128,"killed":false}\nfatal: not a git repository', stderr: '', code: 0, killed: false };
     expect(args[4]).toBe(root);
     if (operation === 'git-status') return { stdout: '{"kind":"plain"}\n', stderr: '', code: 0, killed: false };
     const value = operation === 'root' ? root : operation === 'fingerprint' ? fingerprint :

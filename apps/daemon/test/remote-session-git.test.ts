@@ -51,7 +51,7 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
     const run = HostAgentRuntime.prototype.exec;
     const commands = vi.spyOn(HostAgentRuntime.prototype, 'exec').mockImplementation(async function (this: HostAgentRuntime, command, args, options) {
       if (command !== 'git' || options?.cwd !== root) return run.call(this, command, args, options);
-      expect(options.env).toEqual({ GIT_NO_LAZY_FETCH: '1', GIT_OPTIONAL_LOCKS: '0', GIT_ALLOW_PROTOCOL: '' });
+      expect(options.env).toEqual({ LC_ALL: 'C', GIT_NO_LAZY_FETCH: '1', GIT_OPTIONAL_LOCKS: '0', GIT_ALLOW_PROTOCOL: '' });
       const result = await run.call(this, command, args, { ...options, env: { ...options.env, GIT_TRACE: '1' } });
       traces.push(result.stderr);
       return result;
@@ -135,16 +135,7 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
     const f = await serverFixture({ createComposition: runtimeFactory => createTestSessionRuntime({ runtimeFactory: request => {
       const host = runtimeFactory(request);
       const { watch: _watch, files: _files, ...runtime } = host;
-      return { ...runtime, kind: 'daytona', exec(command, args, options) {
-        if (command === 'node') return host.exec(process.execPath, args, options);
-        if (command === 'env') {
-          const git = args.indexOf('git');
-          expect(git).toBeGreaterThan(0);
-          const env = Object.fromEntries(args.slice(0, git).map(arg => arg.split('=', 2)));
-          return host.exec('git', args.slice(git + 1), { ...options, env });
-        }
-        return host.exec(command, args, options);
-      } };
+      return { ...runtime, kind: 'daytona', exec: (command, args, options) => host.exec(command === 'node' ? process.execPath : command, args, options) };
     } }) });
     fixtures.push(f.dispose);
     const { registry, cwd } = f;
@@ -166,7 +157,7 @@ describe('session Git metadata', { timeout: 20_000 }, () => {
       }
     });
     const commands = vi.spyOn(runtime, 'exec');
-    const reads = () => commands.mock.calls.filter(([command, args]) => command === 'env' && args.includes('--absolute-git-dir')).length;
+    const reads = () => commands.mock.calls.filter(([, args]) => args[3] === 'git-command' && args.includes('--absolute-git-dir')).length;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       await viewer.call('watch.start', {}, 'view');

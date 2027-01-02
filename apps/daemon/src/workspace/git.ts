@@ -8,7 +8,7 @@ import { diffFingerprint, readGitFile, runHunk, type FileDiff, type HunkPreview 
 import { findRepository, findWorkspaceRepository, git, gitLine, gitOutput, gitTarget, gitWriteTargets, invalidRepository, listRepositories,
   optionalGitLine, pathBatches, readRuntimeGitStatus, resolveSelectedRepository, validGitPath, withGitInput } from './git-process.js';
 import { GIT_BRANCH_HEAD, GIT_STATUS_ARGS } from './git-status-program.js';
-import { removeWorkspaceFile, runtimePath, type WorkspaceFolder } from './paths.js';
+import { folderMissing, removeWorkspaceFile, runtimePath, WorkspaceFolderMissing, type WorkspaceFolder } from './paths.js';
 
 interface GitContext { readonly caller: object; readonly session: string; readonly ask: AskCommitMessage }
 
@@ -374,12 +374,16 @@ function writesFor(runtime: AgentRuntime): Map<string, Promise<void>> {
 export const gitHandlers: GitHandlers = {
   'git.repositories': listRepositories,
   async 'git.status'(folder, { repository }) {
+    if (!folder) return folderMissing;
     const selected = repository !== undefined;
-    if (selected) folder = await resolveSelectedRepository(folder, repository);
-    if (!folder) return { available: false, reason: 'folder-missing' };
-    const result = await workspaceStatus(folder, selected);
+    const target = selected ? await resolveSelectedRepository(folder, repository).catch((error: unknown) => {
+      if (!(error instanceof WorkspaceFolderMissing)) throw error;
+      folder.invalidate?.();
+    }) : folder;
+    if (!target) return folderMissing;
+    const result = await workspaceStatus(target, selected);
     if (selected && result.kind !== 'status') throw invalidRepository();
-    if (result.kind === 'missing') return { available: false, reason: 'folder-missing' };
+    if (result.kind === 'missing') return folderMissing;
     if (result.kind === 'plain') return { available: true, repository: false };
     const { prefix, remote, status: { branch, upstream, counts, ...status } } = result;
     return { available: true, repository: true, prefix, ...status,

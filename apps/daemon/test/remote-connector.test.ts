@@ -266,18 +266,20 @@ describe('RemoteConnector publication', () => {
       const exec: AgentRuntime['exec'] = async (command, args, options) => {
         expect(options?.cwd).toBe(runtimeCwd);
         const result = (stdout: string, code = 0, stderr = '') => ({ stdout, code, stderr, killed: false });
-        if (command === 'node') {
+        expect(command).toBe('node');
+        if (args[3] !== 'git-command') {
           expect(args.slice(3, 5)).toEqual(['root', runtimeCwd]);
           if (blockedDestination === sessionCwd) await releaseDestination.promise;
           return result(JSON.stringify(runtimeCwd));
         }
-        expect(command).toBe('env');
+        const output = (stdout: string) => result(`{"kind":"output","truncated":false}\n${stdout}`);
         const branch = branches.get(sessionCwd);
         if (args.includes('--absolute-git-dir')) {
-          return branch ? result(`${runtimeCwd}\n${runtimeCwd}/.git\n${runtimeCwd}/.git\n`) : result('', 128, 'not a git repository');
+          return branch ? output(`${runtimeCwd}\n${runtimeCwd}/.git\n${runtimeCwd}/.git\n`)
+            : result('{"kind":"git-error","code":128,"killed":false}\nnot a git repository');
         }
-        if (args.includes('symbolic-ref')) return result(`refs/heads/${branch}\n`);
-        if (args.includes('rev-list')) return result('', 128);
+        if (args.includes('symbolic-ref')) return output(`refs/heads/${branch}\n`);
+        if (args.includes('rev-list')) return output('');
         throw new Error('Unexpected Git command');
       };
       return { ...runtime, kind: 'daytona', cwd: runtimeCwd, exec, async watch(directory, notice) {

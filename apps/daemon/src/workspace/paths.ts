@@ -133,23 +133,37 @@ function list([input, hidden, checkIgnore], rootInfo) {
   }
   return results;
 }
-function worktree(name, policy) {
+const gitProbeBudget = 8_000;
+class GitProbeError extends Error {
+  constructor({ status, signal, error, stderr, stdout }) {
+    super();
+    this.gitError = { code: status ?? 1, killed: !!signal || error?.code === 'ETIMEDOUT',
+      diagnostics: stderr?.trim() ? stderr : stdout || error?.message || '' };
+  }
+}
+function worktreeMarker(path) {
+  const info = lstat(path);
+  if (info?.isDirectory() || info?.isFile()) return info;
+}
+function worktree(name, policy, deadline) {
   const candidate = inspect(name);
   if (candidate.kind !== 'directory' || p.relative(p.join(root, name), candidate.absolute) || isGitMetadata(candidate.absolute)) return;
   const marker = p.join(candidate.absolute, '.git');
-  const markerInfo = lstat(marker);
-  if (!markerInfo?.isDirectory() && !markerInfo?.isFile()) return;
+  const markerInfo = worktreeMarker(marker);
+  if (!markerInfo) return;
   const worktreeInfo = lstat(candidate.absolute);
   if (!worktreeInfo?.isDirectory()) return;
   const { spawnSync } = require('node:child_process');
   const env = { ...process.env, ...policy.env };
   const line = output => output.replace(process.platform === 'win32' ? /\r?\n$/ : /\n$/, '');
   const revParse = (...flags) => {
+    const timeout = deadline === undefined ? gitProbeBudget : Math.floor(deadline - performance.now());
+    if (timeout <= 0) return;
     const git = spawnSync('git', [...policy.args, 'rev-parse', '--path-format=absolute', ...flags], {
-      cwd: candidate.absolute, env, encoding: 'utf8', maxBuffer: ${3 * LIMITS.pathBytes + 1024}, timeout: 8_000, windowsHide: true,
+      cwd: candidate.absolute, env, encoding: 'utf8', maxBuffer: ${3 * LIMITS.pathBytes + 1024}, timeout, killSignal: 'SIGKILL', windowsHide: true,
     });
-    if (git.error) throw git.error;
-    return git.status === 0 ? line(git.stdout) : undefined;
+    if (git.error || git.status !== 0) throw new GitProbeError(git);
+    return line(git.stdout);
   };
   const flags = ['--show-toplevel', '--absolute-git-dir', '--git-common-dir'];
   const output = revParse(...flags);
@@ -184,24 +198,37 @@ function worktree(name, policy) {
 function repositories(policy) {
   const limit = ${WORKSPACE_LIMITS.gitRepositories};
   const pathPattern = new RegExp(${JSON.stringify(Reflect.get(WorkspacePathSchema, 'pattern'))});
+  const deadline = performance.now() + gitProbeBudget;
   const names = [];
   const dir = fs.opendirSync(root);
   try {
-    for (let entry; (entry = dir.readSync()); ) {
+    for (let entry; performance.now() < deadline && (entry = dir.readSync()); ) {
       const { name } = entry;
       if (names.length === limit && name >= names.at(-1)) continue;
-      if (!entry.isDirectory() || !pathPattern.test(name) || Buffer.byteLength(name) > ${LIMITS.pathBytes}) continue;
-      if (!worktree(name, policy)) continue;
+      if (!entry.isDirectory() || !pathPattern.test(name) || Buffer.byteLength(name) > ${LIMITS.pathBytes} || isGitMetadata(name)) continue;
+      try { if (!worktreeMarker(p.join(root, name, '.git'))) continue; }
+      catch { continue; }
       names.push(name);
       names.sort();
       if (names.length > limit) names.pop();
     }
   } finally { dir.closeSync(); }
-  return names.map(name => ({ path: name, name }));
+  const results = [];
+  for (const name of names) {
+    if (performance.now() >= deadline) break;
+    try { if (worktree(name, policy, deadline) && performance.now() <= deadline) results.push({ path: name, name }); }
+    catch { continue; }
+  }
+  return results;
 }
 function repositoryMetadata({ policy, name }, rootInfo) {
   if (policy.overrides.some(key => process.env[key])) return false;
-  const result = name === undefined ? repositories(policy) : worktree(name, policy) ?? { invalid: true };
+  let result;
+  try { result = name === undefined ? repositories(policy) : worktree(name, policy) ?? { invalid: true }; }
+  catch (error) {
+    if (!(error instanceof GitProbeError)) throw error;
+    result = { gitError: error.gitError };
+  }
   return sameRoot(rootInfo) ? result : null;
 }
 function unlink([input, expected]) {
