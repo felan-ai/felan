@@ -22,6 +22,7 @@ const methods = {
   'files.read': ['view', { path: file.path }, fileText],
   'files.find': ['view', { query: 'file' }, [file]],
   'files.resolve': ['view', { paths: [file.path] }, [{ input: file.path, path: file.path, kind: 'file' }]],
+  'git.repositories': ['view', {}, [{ path: 'example repo', name: 'example repo' }]],
   'git.status': ['view', {}, { available: true, repository: true, prefix: 'apps/desktop', branch: 'main', changes: [{ path: file.path, status: 'untracked', staged: false }] }],
   'git.diff': ['view', { path: file.path, staged: false }, diff],
   'git.log': ['view', { limit: 20 }, { commits: [{ hash, parents: [], refs: [], subject: 'Initial commit', message: '', author: 'Fixture', time: 1 }], more: false }],
@@ -77,6 +78,22 @@ describe('workspace methods', () => {
       expect(() => parseWorkspaceResult('files.find', [{ ...file, path }])).toThrow();
     }
     expect(() => parseWorkspaceParams('git.commitFiles', { commit: '--all' })).toThrow();
+  });
+
+  it('accepts a direct repository selector on every Git call except discovery', () => {
+    for (const [method, [, params]] of Object.entries(methods)) {
+      if (!method.startsWith('git.') || method === 'git.repositories') continue;
+      const request = { type: 'request', id: '1', method, params: { ...params, repository: 'example repo' } };
+      expect(parseWorkspaceFrame(request)).toEqual(request);
+      for (const repository of ['.', '..', 'a/b', '../repo', '/repo', 'a\\b', 'C:repo', null]) {
+        expect(() => parseWorkspaceFrame({ ...request, params: { ...request.params, repository } })).toThrow();
+      }
+    }
+    expect(() => parseWorkspaceParams('git.repositories', { repository: 'repo' })).toThrow();
+    expect(() => parseWorkspaceResult('git.repositories', [{ path: 'nested/repo', name: 'repo' }])).toThrow();
+    expect(() => parseWorkspaceResult('git.repositories', Array.from({ length: WORKSPACE_LIMITS.gitRepositories + 1 }, (_, index) => ({
+      path: `repo-${index}`, name: `repo-${index}`,
+    })))).toThrow();
   });
 
   it('uses a repository-relative Git prefix and reports missing folders without client-only reasons', () => {

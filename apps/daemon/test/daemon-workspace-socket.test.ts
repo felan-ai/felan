@@ -179,7 +179,9 @@ describe('daemon workspace channels over the local socket', { timeout: 30_000 },
     expect(await runtime.exec('git', ['init', '--quiet'], { cwd: f.cwd, timeout: 10_000 })).toMatchObject({ code: 0 });
     await writeFile(join(f.cwd, 'note.txt'), 'hello\n');
     const peer = await f.connect();
-    expect(peer.hello).toMatchObject({ outcome: 'accepted', result: { operations: expect.arrayContaining(['workspace.open', 'workspace.send', 'workspace.close']) } });
+    expect(peer.hello).toMatchObject({ outcome: 'accepted', result: {
+      operations: expect.arrayContaining(['workspace.open', 'workspace.send', 'workspace.close']), features: ['workspace.repositories'],
+    } });
     const revision = f.store.sessionMetadata(f.session).revision;
     const channel = await peer.open(f.session, 'view');
     expect(await peer.call(channel, 1, { type: 'request', id: 'list', method: 'files.list', params: { path: '.' } })).toMatchObject({

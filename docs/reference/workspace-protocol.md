@@ -67,14 +67,26 @@ commit message generation, and browser input also require `control`.
 | Workspace area | Methods |
 | --- | --- |
 | Files | `files.list`, `files.read`, `files.find`, `files.resolve` |
-| Changes | `git.status`, `git.diff`, `git.log`, `git.branches`, `git.commitFiles`, `git.commitDiff`, `git.pullRequestUrl`, `git.commitMessage`, `git.action` |
+| Changes | `git.repositories`, `git.status`, `git.diff`, `git.log`, `git.branches`, `git.commitFiles`, `git.commitDiff`, `git.pullRequestUrl`, `git.commitMessage`, `git.action` |
 | File and Git watches | `watch.start`, `watch.stop` |
 | Terminal | `terminal.open`, `terminal.list`, `terminal.read`, `terminal.write`, `terminal.resize`, `terminal.close` |
 | Browser | `browser.status`, `browser.attach`, `browser.detach`, `browser.send` |
 
 Paths in Files are relative to the session folder. Git paths are relative to the
-repository root. Files rejects paths into `.git`, including through symbolic
-links. `git.diff` requires a path and a staged or unstaged side that
+repository root. Before sending `git.repositories` or a `repository` parameter,
+check for `workspace.repositories` in the shared host's `capabilities.features`
+or the local `hello` reply's `features`. `WorkspaceClient.features` exposes the
+advertised features and the client rejects these calls locally if the flag is
+absent. The flag does not grant workspace access.
+
+`git.repositories` lists up to 200 direct child worktrees by directory name. It
+does not list the session folder itself or symbolic links. A child needs its
+own `.git` directory or Git's linked worktree metadata that points back to it.
+Pass an entry's `path` as `repository` to scope any other Git method to that
+worktree. Leave it out to use the Git repository of the session folder as before.
+
+Files rejects paths into `.git`, including through symbolic links. `git.diff`
+requires a path and a staged or unstaged side that
 `git.status` currently reports. `git.commitDiff` requires a path that
 `git.commitFiles` reports for that commit and uses the rename source from that
 list.

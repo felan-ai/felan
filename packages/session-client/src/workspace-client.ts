@@ -1,5 +1,5 @@
 import {
-  parseWorkspaceParams, parseWorkspaceResult, type WorkspaceEvent, type WorkspaceEventData, type WorkspaceEventName,
+  WORKSPACE_REPOSITORIES_FEATURE, parseWorkspaceParams, parseWorkspaceResult, type WorkspaceEvent, type WorkspaceEventData, type WorkspaceEventName,
   type WorkspaceMethod, type WorkspaceParams, type WorkspaceRequest, type WorkspaceResponse, type WorkspaceResult,
 } from '@felan-ai/session-protocol';
 import { systemClock, type SessionClock } from './clock.js';
@@ -13,6 +13,7 @@ export interface WorkspaceTransportHandlers {
 }
 
 export interface WorkspaceTransport {
+  readonly features?: readonly string[] | undefined;
   connect(handlers: WorkspaceTransportHandlers, signal: AbortSignal): void;
   send(request: WorkspaceRequest, signal: AbortSignal): void | Promise<void>;
 }
@@ -66,6 +67,7 @@ export class WorkspaceClient {
   }
 
   get state(): WorkspaceState { return this.#state; }
+  get features(): readonly string[] { return this.transport.features ?? []; }
 
   connect(): void {
     if (this.#connection) return;
@@ -117,6 +119,10 @@ export class WorkspaceClient {
       const parsed = parseWorkspaceParams(method, params);
       request = { type: 'request', id, method, params: method === 'terminal.write' ? { ...parsed, inlineOutput: true } : parsed } as WorkspaceRequest;
     } catch { throw new WorkspaceError('invalid_request', 'Invalid workspace request.', false); }
+    if ((request.method === 'git.repositories' || (request.method.startsWith('git.') && 'repository' in request.params)) &&
+        !this.features.includes(WORKSPACE_REPOSITORIES_FEATURE)) {
+      throw new WorkspaceError('unsupported_operation', 'The host does not support selecting a workspace repository.', false);
+    }
     const response = await new Promise<WorkspaceResponse>((resolve, reject) => {
       const abort = new AbortController();
       const cancel = this.#clock.setTimeout(() => {

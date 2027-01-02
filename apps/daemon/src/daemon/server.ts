@@ -2,7 +2,7 @@ import type { HostConfiguration, HostModel, HostSetup, HostSubscriptions, HostVo
 import { randomUUID } from 'node:crypto';
 import type { Socket } from 'node:net';
 import type { ModelRuntime } from '@felan-ai/agent-core';
-import { BootstrapHelloSchema, OriginSchema, ERROR_CODES, IdSchema, JsonLineDecoder, LIMITS, OPERATION_CATALOG, PresentationEventSchema, UI_CAPABILITIES, canonicalRequestPayload, isRemoteWorkspaceOperation, parseClientEnvelope, parseControlRequest, parseControlResponse, parseRemoteCommand,
+import { BootstrapHelloSchema, OriginSchema, ERROR_CODES, IdSchema, JsonLineDecoder, LIMITS, OPERATION_CATALOG, PresentationEventSchema, UI_CAPABILITIES, WORKSPACE_REPOSITORIES_FEATURE, canonicalRequestPayload, isRemoteWorkspaceOperation, parseClientEnvelope, parseControlRequest, parseControlResponse, parseRemoteCommand,
   parseSchema, type ClientEnvelope, type HostBlocked, type HostHeld, type Interaction, type Operation, type OperationParams, type OperationResult, type Origin, type Response } from '@felan-ai/session-protocol';
 import { AdmissionWithdrawn, OrderedAdmission, SAFETY_BYTES, deferredResponse, diagnosticMessage, type AdmittedCommand, type AdmissionHandler, type AdmissionOutcome } from './admission.js';
 import { accepted, commandError, SessionCommands, type RemoteControl, type RemoteWorkspaceAccess, type RootPreparation } from './commands.js';
@@ -506,7 +506,7 @@ export class SessionServer {
     const composition = await this.currentComposition();
     connection.out.send(accepted(request, { attachmentId: connection.id, principal: this.principal, daemonVersion: this.options.version, protocol: 1,
       identity: this.options.registry.options.owner.identity, ...(composition ? { composition } : {}), operations: this.available(connection.capabilities),
-      interactionKinds: connection.interactionKinds, capabilities: connection.capabilities }));
+      interactionKinds: connection.interactionKinds, capabilities: connection.capabilities, features: [WORKSPACE_REPOSITORIES_FEATURE] }));
     for (const interaction of this.options.broker?.pending?.() ?? []) this.sendInteraction(connection, interaction);
   }
 

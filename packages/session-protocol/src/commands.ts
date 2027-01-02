@@ -166,6 +166,7 @@ export const HelloResultSchema = Type.Object({
   operations: Type.Array(NameSchema, { uniqueItems: true }),
   interactionKinds: Type.Array(InteractionKindSchema, { maxItems: 32, uniqueItems: true }),
   capabilities: Type.Optional(Type.Array(UiCapabilitySchema, { maxItems: 32, uniqueItems: true })),
+  features: Type.Optional(Type.Array(IdSchema, { maxItems: 64, uniqueItems: true })),
 });
 const created = Type.Object({ sessionId: IdSchema });
 const run = Type.Object({ runId: IdSchema });

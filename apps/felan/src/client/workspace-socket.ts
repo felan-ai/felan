@@ -8,6 +8,7 @@ interface WorkspaceSocketChannel {
 }
 
 interface WorkspaceSocket {
+  readonly features?: readonly string[] | undefined;
   ready(): boolean;
   subscribe(listener: () => void): () => void;
   open(bind: (channel: WorkspaceSocketChannel) => void, receive: (message: WorkspaceMessage) => void): Promise<ResponseFor<'workspace.open'>>;
@@ -23,6 +24,8 @@ export class WorkspaceSocketTransport implements WorkspaceTransport {
   private attempt: SocketAttempt | undefined;
 
   constructor(private readonly socket: WorkspaceSocket) {}
+
+  get features(): readonly string[] | undefined { return this.socket.features; }
 
   connect(handlers: WorkspaceTransportHandlers, signal: AbortSignal): void {
     if (signal.aborted) return;

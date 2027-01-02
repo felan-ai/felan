@@ -362,7 +362,9 @@ export class SessionClient implements Sessions {
   }
 
   openWorkspace(session: string): WorkspaceClient {
+    const features = () => this.negotiated?.features;
     return new WorkspaceClient(new WorkspaceSocketTransport({
+      get features() { return features(); },
       ready: () => this.connectionState === 'ready',
       subscribe: listener => this.subscribe(listener),
       open: (bind, receive) => {

@@ -9,7 +9,7 @@ import { AutomationSourceSchema, ChannelProviderSchema, PromptSchema, validatePr
 import { UUID_V7_PATTERN } from './request-id.js';
 import { HostTokenRequestSchema } from './host-token-request.js';
 import { PublishedGitSchema } from './published-git.js';
-import { WorkspaceCapabilitiesSchema, WorkspaceOpenParamsSchema } from './workspace.js';
+import { WORKSPACE_REPOSITORIES_FEATURE, WorkspaceCapabilitiesSchema, WorkspaceOpenParamsSchema } from './workspace.js';
 import { ClientStoredRowSchema, StoredSequenceSchema as SequenceSchema, validateStoredRows, type ClientStoredRow } from './stored-rows.js';
 
 export { PublishedGitSchema, type PublishedGit } from './published-git.js';
@@ -52,7 +52,7 @@ export const RemoteWorktreeResultSchemas = {
   'host.worktrees.create': Type.Object({ ...ResultSchemas['host.worktrees.create'].properties, path: ProjectRelativePathSchema }),
 };
 
-export const REMOTE_FEATURES = ['sessions.create.instructions', 'sessions.create.session-id'] as const;
+export const REMOTE_FEATURES = ['sessions.create.instructions', 'sessions.create.session-id', WORKSPACE_REPOSITORIES_FEATURE] as const;
 
 export const PublishedEventSchema = Type.Object({
   schemaVersion: Type.Literal(ROW_SCHEMA_VERSION), session: UuidSchema, seq: SequenceSchema,

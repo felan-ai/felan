@@ -1,31 +1,32 @@
 export const GIT_STATUS_HEADER_BYTES = 64 * 1024;
 export const GIT_BRANCH_HEAD = '# branch.head ';
+export const GIT_NOT_WORK_TREE = /not a git repository|must be run in a work tree/i;
 export const GIT_STATUS_ARGS = ['status', '--porcelain=v2', '-z', '--branch', '--find-renames',
   '--ignore-submodules=dirty', '--untracked-files=all', '--'] as const;
 
 export function gitStatusProgram(policy: { args: string[]; env: Readonly<Record<string, string>>; overrides: string[]; limit: number }) {
   const config = { ...policy, statusArgs: GIT_STATUS_ARGS, branchHead: GIT_BRANCH_HEAD, headerBytes: GIT_STATUS_HEADER_BYTES };
-  return `const policy = ${JSON.stringify(config)};\n` + String.raw`
+  return `const policy = ${JSON.stringify(config)};\nconst notWorkTree = ${GIT_NOT_WORK_TREE};\n` + String.raw`
 const { spawn } = require('node:child_process');
 const { realpathSync, statSync } = require('node:fs');
 const p = require('node:path');
 const { StringDecoder } = require('node:string_decoder');
-const [, folder, reused] = process.argv.slice(1);
+const [, folder, mode] = process.argv.slice(1);
+const reused = mode === 'reused';
 const env = { ...process.env, ...policy.env };
 
 // Keep the NUL-delimited status body out of JSON so escaping cannot expand it past the capture limit.
-function send(fields, stdout = '', stderr = '') {
+function send(fields, stdout = '') {
   const header = JSON.stringify(fields) + '\n';
   if (Buffer.byteLength(header) > policy.headerBytes) throw new Error('Git status metadata exceeds its limit');
   process.stdout.write(header);
   if (stdout) process.stdout.write(stdout);
-  if (stderr) process.stderr.write(stderr);
 }
 
 class GitFailure extends Error {
-  constructor(fields, stdout, stderr) {
+  constructor(fields, stdout) {
     super();
-    Object.assign(this, { fields, stdout, stderr });
+    Object.assign(this, { fields, stdout });
   }
 }
 
@@ -58,7 +59,8 @@ function run(cwd, args, { partial = false, accept = 0, discovery = false } = {})
       const limited = truncated || overLimit;
       if (!killed && limited && !partial) reject(new GitFailure({ kind: 'capacity' }));
       else if (killed || (code !== 0 && code !== accept)) {
-        reject(new GitFailure({ kind: 'git-error', code, killed, discovery }, stderr.trim() ? '' : stdout, stderr));
+        if (discovery && !killed && code === 128 && notWorkTree.test(stderr)) reject(new GitFailure({ kind: 'plain' }));
+        else reject(new GitFailure({ kind: 'git-error', code, killed }, stderr.trim() || stdout));
       } else {
         const body = overLimit ? new StringDecoder('utf8').write(Buffer.from(stdout).subarray(0, policy.limit)) : stdout;
         resolve({ stdout: body, truncated: limited });
@@ -98,15 +100,16 @@ async function main() {
     if (['ENOENT', 'ENOTDIR', 'ENAMETOOLONG', 'ELOOP'].includes(error.code)) return send({ kind: 'missing' });
     throw error;
   }
-  const location = line((await run(folder, ['rev-parse', ...(reused === 'reused' ? ['--show-prefix'] : []), '--show-toplevel'], { discovery: true })).stdout);
-  const split = reused === 'reused' ? location.indexOf('\n') : -1;
-  if (reused === 'reused' && split < 0) return send({ kind: 'unidentified' });
+  const location = line((await run(folder, ['rev-parse', ...(reused ? ['--show-prefix'] : []), '--show-toplevel'], { discovery: true })).stdout);
+  const split = reused ? location.indexOf('\n') : -1;
+  if (reused && split < 0) return send({ kind: 'unidentified' });
   const nativeLine = value => process.platform === 'win32' ? value.replace(/\r$/, '') : value;
   const root = nativeLine(location.slice(split + 1));
   const relative = p.isAbsolute(root) && p.relative(root, folder);
   if (relative === false || p.isAbsolute(relative) || relative === '..' || relative.startsWith('..' + p.sep)) {
-    return send({ kind: reused === 'reused' ? 'changed' : 'plain' });
+    return send({ kind: reused ? 'changed' : 'plain' });
   }
+  if (mode === 'selected' && relative) return send({ kind: 'plain' });
   const prefix = relative.split(p.sep).join('/');
   if ((split >= 0 && nativeLine(location.slice(0, split)) !== (prefix ? prefix + '/' : '')) || p.relative(root, realpathSync.native(root))) {
     return send({ kind: 'changed' });
@@ -118,7 +121,7 @@ async function main() {
 }
 
 void main().catch(error => {
-  if (error instanceof GitFailure) send(error.fields, error.stdout, error.stderr);
+  if (error instanceof GitFailure) send(error.fields, error.stdout);
   else process.exitCode = 1;
 });`;
 }

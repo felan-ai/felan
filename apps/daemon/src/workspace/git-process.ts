@@ -1,24 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import { win32 } from 'node:path';
-import { LIMITS, ProtocolValidationError, WORKSPACE_LIMITS } from '@felan-ai/session-protocol';
+import { LIMITS, parseWorkspaceResult, ProtocolValidationError, WORKSPACE_LIMITS } from '@felan-ai/session-protocol';
 import { WorkspaceError, workspaceError } from './errors.js';
-import { GIT_STATUS_HEADER_BYTES, gitStatusProgram } from './git-status-program.js';
-import { inspectPaths, removeWorkspaceFile, resolveInside, runtimePath, type WorkspaceFolder, type WorkspacePath } from './paths.js';
+import { GIT_NOT_WORK_TREE, GIT_STATUS_HEADER_BYTES, gitStatusProgram } from './git-status-program.js';
+import { inspectPaths, inspectRuntimeRepositories, removeWorkspaceFile, resolveInside, runtimePath, WorkspaceFolderMissing,
+  type WorkspaceFolder, type WorkspacePath } from './paths.js';
 
 const GIT_ARGS = ['--no-pager', '--no-replace-objects', '-c', 'core.fsmonitor=false', '-c', 'core.untrackedCache=false',
   '-c', 'credential.interactive=false', '-c', 'protocol.ext.allow=never'];
 const GIT_READ_ENV = { GIT_NO_LAZY_FETCH: '1', GIT_OPTIONAL_LOCKS: '0', GIT_ALLOW_PROTOCOL: '' };
 const REPOSITORY_OVERRIDES = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY',
   'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_NAMESPACE'];
-const STATUS_PROGRAM = gitStatusProgram({ args: [...GIT_ARGS, '--no-optional-locks', '--literal-pathspecs'], env: GIT_READ_ENV,
-  overrides: REPOSITORY_OVERRIDES, limit: WORKSPACE_LIMITS.gitOutputBytes });
+const GIT_READ_POLICY = { args: [...GIT_ARGS, '--no-optional-locks', '--literal-pathspecs'], env: GIT_READ_ENV, overrides: REPOSITORY_OVERRIDES };
+const STATUS_PROGRAM = gitStatusProgram({ ...GIT_READ_POLICY, limit: WORKSPACE_LIMITS.gitOutputBytes });
 export const OBJECT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
 class GitError extends WorkspaceError {
   readonly notWorkTree: boolean;
 
-  constructor(exitCode: number, stderr: string, stdout: string, killed: boolean) {
-    const lines = (stderr.trim() || stdout).split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('hint:'));
+  constructor(exitCode: number, diagnostics: string, killed: boolean) {
+    const lines = diagnostics.split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('hint:'));
     const last = lines.at(-1);
     const rejection = last?.startsWith('error: failed to push some refs') ? lines.slice().reverse().find(line => /^!\s+\[.*rejected\]/.test(line)) : undefined;
     const message = killed ? 'The Git command did not finish in time.' : rejection ?? last ?? 'The Git command failed.';
@@ -26,7 +27,7 @@ class GitError extends WorkspaceError {
       .replace(/[^\s"'<>]+@([\w.-]+):[^\s"'<>]+/g, '[remote URL]')
       .replace(/\b(?:authorization\s*:\s*\S+\s+|(?:password|token|secret)\s*[:=]\s*)\S+/gi, '[redacted]')
       .replace(/[\x00-\x1f\x7f-\x9f]/g, ' ').slice(0, 1000), killed);
-    this.notWorkTree = exitCode === 128 && /not a git repository|must be run in a work tree/i.test(stderr);
+    this.notWorkTree = !killed && exitCode === 128 && GIT_NOT_WORK_TREE.test(diagnostics);
   }
 }
 
@@ -54,6 +55,19 @@ function assertNoRepositoryOverrides(folder: WorkspaceFolder) {
 const repositoryOverrideError = () => workspaceError('unavailable', 'Git repository overrides are not supported for workspace requests.');
 const gitCapacityError = () => workspaceError('request_capacity', 'Git output exceeded the workspace limit.');
 
+export async function listRepositories(folder?: WorkspaceFolder) {
+  if (!folder) return [];
+  return parseWorkspaceResult('git.repositories', await repositoryMetadata(folder));
+}
+
+async function repositoryMetadata(folder: WorkspaceFolder, repository?: string) {
+  assertNoRepositoryOverrides(folder);
+  const result = await inspectRuntimeRepositories(folder, GIT_READ_POLICY, repository);
+  if (result === false) throw repositoryOverrideError();
+  if (result === null) throw new WorkspaceFolderMissing();
+  return result;
+}
+
 export async function gitOutput(folder: WorkspaceFolder, args: readonly string[], options: GitOptions = {}) {
   assertNoRepositoryOverrides(folder);
   const maxOutputBytes = options.maxOutputBytes ?? WORKSPACE_LIMITS.gitOutputBytes;
@@ -74,7 +88,7 @@ export async function gitOutput(folder: WorkspaceFolder, args: readonly string[]
   const truncated = result.truncated === true || overLimit;
   if (!result.killed && truncated && !options.allowPartial) throw gitCapacityError();
   if (result.killed || (result.code !== 0 && result.code !== options.acceptCode)) {
-    throw new GitError(result.code, result.stderr, result.stdout, result.killed);
+    throw new GitError(result.code, result.stderr.trim() || result.stdout, result.killed);
   }
   return { stdout: overLimit ? Buffer.from(result.stdout).subarray(0, maxOutputBytes).toString('utf8') : result.stdout, truncated };
 }
@@ -82,14 +96,15 @@ export async function gitOutput(folder: WorkspaceFolder, args: readonly string[]
 type RuntimeGitStatus = { kind: 'missing' } | { kind: 'plain' }
   | { kind: 'status'; prefix: string; remote?: string; stdout: string; truncated: boolean };
 
-export async function readRuntimeGitStatus(folder: WorkspaceFolder): Promise<RuntimeGitStatus> {
+export async function readRuntimeGitStatus(folder: WorkspaceFolder, selected: boolean): Promise<RuntimeGitStatus> {
   assertNoRepositoryOverrides(folder);
   const { runtime, processes } = folder;
-  const args = ['-e', STATUS_PROGRAM, '--', 'git-status', folder.root, ...(folder.reused ? ['reused'] : [])];
+  const mode = selected ? 'selected' : folder.reused ? 'reused' : undefined;
+  const args = ['-e', STATUS_PROGRAM, '--', 'git-status', folder.root, ...(mode ? [mode] : [])];
   const limit = WORKSPACE_LIMITS.gitOutputBytes;
   const options = { cwd: runtime.cwd, timeout: 10_000, maxOutputBytes: limit + GIT_STATUS_HEADER_BYTES };
   const result = await (processes ? processes.exec(runtime, 'node', args, options) : runtime.exec('node', args, options));
-  if (result.killed) throw new GitError(result.code, '', '', true);
+  if (result.killed) throw new GitError(result.code, '', true);
   const unavailable = () => workspaceError('unavailable', 'Git status is unavailable.');
   const split = result.stdout.indexOf('\n');
   if (result.code !== 0 || split < 0 || Buffer.byteLength(result.stdout.slice(0, split + 1)) > GIT_STATUS_HEADER_BYTES) throw unavailable();
@@ -108,9 +123,7 @@ export async function readRuntimeGitStatus(folder: WorkspaceFolder): Promise<Run
     case 'capacity': throw gitCapacityError();
     case 'git-error': {
       if (typeof header.code !== 'number' || typeof header.killed !== 'boolean') throw unavailable();
-      const error = new GitError(header.code, result.stderr, stdout, header.killed);
-      if (header.discovery === true && !header.killed && error.notWorkTree) return { kind: 'plain' };
-      throw error;
+      throw new GitError(header.code, stdout, header.killed);
     }
     case 'status': {
       const { prefix, remote, truncated } = header;
@@ -207,6 +220,26 @@ function validatePath(folder: WorkspaceFolder, path: string): void {
   if (runtimePath(folder.root) === win32 && path.split('/').some(part => /[:"<>|?*]|[. ]$|^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)|^\.?git~[1-9]/i.test(part))) {
     throw new ProtocolValidationError('invalid_request', 'Choose a valid Windows file path.');
   }
+}
+
+export const invalidRepository = () => new ProtocolValidationError('invalid_request', 'Choose a Git worktree directly inside the session folder.');
+
+export async function resolveSelectedRepository(folder: WorkspaceFolder | undefined, repository: string) {
+  if (!folder) throw new WorkspaceFolderMissing();
+  if (repository.includes('/')) throw invalidRepository();
+  validatePath(folder, repository);
+  const target = await repositoryMetadata(folder, repository);
+  if (!target || typeof target !== 'object' || 'invalid' in target) throw invalidRepository();
+  if (!('root' in target) || typeof target.root !== 'string' || !('commonDir' in target) || typeof target.commonDir !== 'string' ||
+      !('identity' in target) || typeof target.identity !== 'string') throw workspaceError('unavailable', 'Git did not identify the repository.');
+  const { root, commonDir, identity } = target;
+  const paths = runtimePath(folder.root);
+  if (!paths.isAbsolute(root) || paths.relative(paths.join(folder.root, repository), root) || !paths.isAbsolute(commonDir)) throw invalidRepository();
+  return { runtime: folder.runtime, root, commonDir, identity, prefix: '', ...(folder.processes && { processes: folder.processes }) };
+}
+
+export async function findWorkspaceRepository(folder: WorkspaceFolder | undefined, repository?: string) {
+  return repository === undefined ? findRepository(folder) : resolveSelectedRepository(folder, repository);
 }
 
 function safeTarget(folder: WorkspaceFolder, path: string, target: WorkspacePath, forWrite: boolean) {

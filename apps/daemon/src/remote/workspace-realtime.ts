@@ -456,7 +456,7 @@ class WorkspaceRealtimeStream {
         ? { code: error.code, message: redact(error.message), retryable: error.retryable }
         : error instanceof ProtocolValidationError
           ? { code: 'invalid_request', message: 'Invalid workspace request.', retryable: false }
-          : { code: 'unavailable', message: 'The workspace operation could not finish.', retryable: true } };
+          : { code: 'unavailable', message: 'The workspace operation could not finish.', retryable: true } } as WorkspaceResponse;
     }
     if (this.#closed) return;
     if (request.method === 'terminal.write') {

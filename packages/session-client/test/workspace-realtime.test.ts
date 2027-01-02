@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CLIENT_API_PATHS, CLIENT_DATABASE_FUNCTIONS, PROTOCOL_VERSION, WORKSPACE_LIMITS, WORKSPACE_REALTIME_EVENTS, WORKSPACE_STREAM_PATHS, WorkspaceFrameDecoder,
   encodeWorkspaceFrame, workspaceTopic, type ClientCommandRequest, type HostCapabilities, type WorkspaceFrame, type WorkspaceMessage,
-  type WorkspaceRequest, type WorkspaceResponse, type WorkspaceStreamConnection,
+  type WorkspaceRequest, type WorkspaceResponse, type WorkspaceResult, type WorkspaceStreamConnection,
 } from '@felan-ai/session-protocol';
 import {
   DatabaseWire, WorkspaceClient, WorkspaceError, type DatabaseWireChannel, type DatabaseWireClient, type DatabaseWorkspaceOptions,
@@ -171,6 +171,20 @@ beforeEach(() => vi.useFakeTimers({ now: 0 }));
 afterEach(() => vi.useRealTimers());
 
 describe('workspace over the database wire', () => {
+  it('uses the published host features to call a selected repository over Realtime', async () => {
+    const { client, ready } = make({ capabilities: { ...capabilities, features: ['workspace.repositories'] } });
+    client.connect();
+    await tick();
+    const channel = await ready();
+    const pending = client.call('git.status', { repository: 'app' });
+    const [request] = channel.requests();
+    expect(request).toMatchObject({ method: 'git.status', params: { repository: 'app' } });
+    const result = { available: true, repository: true, prefix: '', changes: [] } satisfies WorkspaceResult<'git.status'>;
+    channel.host({ type: 'response', re: request!.id, method: 'git.status', outcome: 'accepted', result });
+    await expect(pending).resolves.toEqual(result);
+    client.close();
+  });
+
   it('uses the command ID as the private topic and waits for both host presence and acceptance before calls', async () => {
     const { client, database, channels, states, submitted } = make();
     client.connect();

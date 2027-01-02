@@ -5,10 +5,10 @@ import { writeCommitMessage, type AskCommitMessage } from './commit-message.js';
 import { WorkspaceError, workspaceError } from './errors.js';
 import { MISSING_FILE, readWorkingFile } from './file-text.js';
 import { diffFingerprint, readGitFile, runHunk, type FileDiff, type HunkPreview } from './git-hunks.js';
-import { findRepository, git, gitLine, gitOutput, gitTarget, gitWriteTargets, optionalGitLine, pathBatches, readRuntimeGitStatus,
-  validGitPath, withGitInput } from './git-process.js';
+import { findRepository, findWorkspaceRepository, git, gitLine, gitOutput, gitTarget, gitWriteTargets, invalidRepository, listRepositories,
+  optionalGitLine, pathBatches, readRuntimeGitStatus, resolveSelectedRepository, validGitPath, withGitInput } from './git-process.js';
 import { GIT_BRANCH_HEAD, GIT_STATUS_ARGS } from './git-status-program.js';
-import { removeWorkspaceFile, type WorkspaceFolder } from './paths.js';
+import { removeWorkspaceFile, runtimePath, type WorkspaceFolder } from './paths.js';
 
 interface GitContext { readonly caller: object; readonly session: string; readonly ask: AskCommitMessage }
 
@@ -203,14 +203,14 @@ async function pushRemote(repository: WorkspaceFolder, branch: string | undefine
   if (remotes.length === 1) return remotes[0];
 }
 
-async function workspaceStatus(folder: WorkspaceFolder) {
+async function workspaceStatus(folder: WorkspaceFolder, selected: boolean) {
   if (folder.runtime.kind !== 'host') {
-    const result = await readRuntimeGitStatus(folder);
+    const result = await readRuntimeGitStatus(folder, selected);
     if (result.kind !== 'status') return result;
     return { kind: 'status' as const, prefix: result.prefix, remote: result.remote, status: parseStatus(result) };
   }
   const repository = await findRepository(folder);
-  if (!repository) return { kind: 'plain' as const };
+  if (!repository || (selected && repository.prefix)) return { kind: 'plain' as const };
   const status = await readStatus(repository);
   return { kind: 'status' as const, prefix: repository.prefix, remote: await pushRemote(repository, status.branch), status };
 }
@@ -247,7 +247,7 @@ function previewKey(repository: WorkspaceFolder, path: string, staged: boolean, 
 }
 
 async function gitDiff(folder: WorkspaceFolder | undefined, change: WorkspaceParams<'git.diff'>, context?: GitContext): Promise<FileDiff> {
-  const repository = await findRepository(folder);
+  const repository = await findWorkspaceRepository(folder, change.repository);
   if (!repository) return MISSING_DIFF;
   const { path, staged } = change;
   await gitTarget(repository, path);
@@ -372,9 +372,13 @@ function writesFor(runtime: AgentRuntime): Map<string, Promise<void>> {
 }
 
 export const gitHandlers: GitHandlers = {
-  async 'git.status'(folder) {
+  'git.repositories': listRepositories,
+  async 'git.status'(folder, { repository }) {
+    const selected = repository !== undefined;
+    if (selected) folder = await resolveSelectedRepository(folder, repository);
     if (!folder) return { available: false, reason: 'folder-missing' };
-    const result = await workspaceStatus(folder);
+    const result = await workspaceStatus(folder, selected);
+    if (selected && result.kind !== 'status') throw invalidRepository();
     if (result.kind === 'missing') return { available: false, reason: 'folder-missing' };
     if (result.kind === 'plain') return { available: true, repository: false };
     const { prefix, remote, status: { branch, upstream, counts, ...status } } = result;
@@ -383,8 +387,8 @@ export const gitHandlers: GitHandlers = {
       ...(counts && { ahead: Number(counts[1]), behind: Number(counts[2]) }) };
   },
   'git.diff': gitDiff,
-  async 'git.log'(folder, { limit }) {
-    const repository = await findRepository(folder);
+  async 'git.log'(folder, { limit, repository: selected }) {
+    const repository = await findWorkspaceRepository(folder, selected);
     const revision = repository && await head(repository);
     if (!repository || !revision) return { commits: [], more: false };
     const branch = await currentBranch(repository);
@@ -415,8 +419,8 @@ export const gitHandlers: GitHandlers = {
     result.more = truncated || parsed.length > result.commits.length;
     return result;
   },
-  async 'git.branches'(folder) {
-    const repository = await findRepository(folder);
+  async 'git.branches'(folder, { repository: selected }) {
+    const repository = await findWorkspaceRepository(folder, selected);
     if (!repository) return [];
     const output = await gitLine(repository, ['for-each-ref', '--format=%(refname)%00%(HEAD)%00%(symref)', 'refs/heads', 'refs/remotes']);
     return output.split('\n').flatMap(line => {
@@ -426,12 +430,12 @@ export const gitHandlers: GitHandlers = {
       return [{ name: ref.slice('refs/remotes/'.length), current: false, remote: true as const }];
     });
   },
-  async 'git.commitFiles'(folder, { commit }) {
-    const repository = await findRepository(folder);
+  async 'git.commitFiles'(folder, { commit, repository: selected }) {
+    const repository = await findWorkspaceRepository(folder, selected);
     return repository ? readCommitFiles(repository, commit) : [];
   },
-  async 'git.commitDiff'(folder, { commit, path, oldPath }) {
-    const repository = await findRepository(folder);
+  async 'git.commitDiff'(folder, { commit, path, oldPath, repository: selected }) {
+    const repository = await findWorkspaceRepository(folder, selected);
     if (!repository) return MISSING_DIFF;
     const entry = (await readCommitFiles(repository, commit)).find(candidate => candidate.path === path);
     if (!entry || (oldPath !== undefined && oldPath !== (entry.oldPath ?? path))) {
@@ -445,8 +449,8 @@ export const gitHandlers: GitHandlers = {
     ]);
     return { original, modified };
   },
-  async 'git.pullRequestUrl'(folder) {
-    const repository = await findRepository(folder);
+  async 'git.pullRequestUrl'(folder, { repository: selected }) {
+    const repository = await findWorkspaceRepository(folder, selected);
     if (!repository) return null;
     const branch = await currentBranch(repository);
     if (!branch) return null;
@@ -454,19 +458,31 @@ export const gitHandlers: GitHandlers = {
     if (!remote) return null;
     return pullRequestUrl(await gitLine(repository, ['remote', 'get-url', '--push', '--', remote]), branch);
   },
-  async 'git.commitMessage'(folder, _params, context) {
+  async 'git.commitMessage'(folder, { repository: selected }, context) {
     const ask = context?.ask;
     if (!ask) throw workspaceError('unsupported_operation', 'The commit message writer is not available.');
-    const repository = await findRepository(folder);
+    const repository = await findWorkspaceRepository(folder, selected);
     if (!repository) throw workspaceError('unavailable', 'A Git repository is required.');
     return writeCommitMessage(repository, ask);
   },
   async 'git.action'(folder, action, context) {
-    const repository = await findRepository(folder);
+    const selected = action.repository === undefined ? undefined : await resolveSelectedRepository(folder, action.repository);
+    const repository = selected ?? await findRepository(folder);
     if (!repository) throw workspaceError('unavailable', 'A Git repository is required.');
     const writes = writesFor(repository.runtime);
-    const key = await gitLine(repository, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
-    const pending = (writes.get(key) ?? Promise.resolve()).catch(() => {}).then(() => runAction(repository, action, context));
+    const commonDir = selected?.commonDir ?? await gitLine(repository, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+    const paths = runtimePath(repository.root);
+    const key = paths.sep === '\\' ? paths.normalize(commonDir.replace(/\r$/, '')).toLowerCase() : paths.normalize(commonDir);
+    const previous = writes.get(key);
+    const pending = (previous ?? Promise.resolve()).catch(() => {}).then(async () => {
+      if (previous && selected && action.repository !== undefined) {
+        const current = await resolveSelectedRepository(folder, action.repository);
+        if (current.identity !== selected.identity || paths.relative(commonDir, current.commonDir)) {
+          throw workspaceError('stale_request', 'The Git repository changed before the action could run.');
+        }
+      }
+      await runAction(repository, action, context);
+    });
     writes.set(key, pending);
     try { await pending; } finally { if (writes.get(key) === pending) writes.delete(key); }
     return null;

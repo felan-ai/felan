@@ -14,7 +14,7 @@ import { FakeWire, host, opened, session } from './stored-wire-fixture.js';
 const disposals: Array<() => void | Promise<void>> = [];
 afterEach(async () => { for (const dispose of disposals.splice(0).reverse()) await dispose(); });
 
-async function fixture(supportsWorkspace = true) {
+async function fixture(supportsWorkspace = true, features?: string[]) {
   const fake = new FakeTransport();
   const directory = await mkdtemp(join(tmpdir(), 'workspace-client-'));
   disposals.push(() => rm(directory, { recursive: true, force: true }));
@@ -24,6 +24,7 @@ async function fixture(supportsWorkspace = true) {
   const hello = (request: Parameters<FakeTransport['onSend']>[0], connection: number) => fake.reply(request, {
     protocol: 1, attachmentId: 'attachment', principal: 'principal', daemonVersion: 'fixture', identity: identityFor(client.target, 'instance'),
     operations: ['attach', ...(supportsWorkspace ? ['workspace.open', 'workspace.send', 'workspace.close'] : [])], interactionKinds: [],
+    ...(features && { features }),
   }, connection);
   fake.onSend = hello;
   await client.connect();
@@ -75,6 +76,27 @@ it('routes a local workspace to the socket, delivers batched events and acknowle
   expect(changes).toHaveBeenCalledOnce();
   expect(client.status).toBe('ready');
   expect(fake.requests.at(-1)).toMatchObject({ op: 'workspace.close', params: { channel: 'local-channel' } });
+});
+
+it('uses features from the socket handshake to call repository discovery', async () => {
+  const { client, fake } = await fixture(true, ['workspace.repositories']);
+  fake.onSend = request => {
+    if (request.op === 'workspace.open') fake.reply(request, { channel: 'local-channel' });
+    if (request.op !== 'workspace.send') return;
+    fake.reply(request, {});
+    const message = request.params.message;
+    if (message.type !== 'frame' || message.frame.type !== 'request') return;
+    expect(message.frame).toMatchObject({ method: 'git.repositories', params: {} });
+    fake.frame({ v: 1, workspace: 'local-channel', message: { type: 'frame', sequence: 1, frame: {
+      type: 'response', re: message.frame.id, method: 'git.repositories', outcome: 'accepted', result: [{ path: 'app', name: 'app' }],
+    } } });
+  };
+  const workspace = client.openWorkspace(session);
+  disposals.push(() => workspace.close());
+  workspace.connect();
+  await vi.waitFor(() => expect(workspace.state).toBe('ready'));
+  expect(workspace.features).toEqual(['workspace.repositories']);
+  await expect(workspace.call('git.repositories', {})).resolves.toEqual([{ path: 'app', name: 'app' }]);
 });
 
 it('waits for the socket acknowledgement before sending the rest of a multipart request', async () => {

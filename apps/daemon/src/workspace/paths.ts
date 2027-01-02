@@ -82,6 +82,14 @@ const hasGitMetadataSegment = ${hasGitMetadataSegment.toString()};
 function isGitMetadata(path) {
   return hasGitMetadataSegment(path.split(p.sep), process.platform === 'win32');
 }
+function sameRoot(rootInfo) {
+  const info = lstat(root);
+  const canonical = real(root);
+  return info?.isDirectory() && info.dev === rootInfo.dev && info.ino === rootInfo.ino && canonical && !p.relative(root, canonical);
+}
+function identity(info) {
+  return JSON.stringify([info.dev, info.ino]);
+}
 function list([input, hidden, checkIgnore], rootInfo) {
   const target = inspect(input);
   if (target.kind === 'outside' || isGitMetadata(target.absolute)) return false;
@@ -112,23 +120,89 @@ function list([input, hidden, checkIgnore], rootInfo) {
     if (bytes > ${WORKSPACE_LIMITS.frameBytes - 1024}) break;
     results.push(entry);
   }
-  function sameRoot() {
-    const info = lstat(root);
-    const canonical = real(root);
-    return info?.isDirectory() && info.dev === rootInfo.dev && info.ino === rootInfo.ino && canonical && !p.relative(root, canonical);
-  }
-  if (!sameRoot()) return null;
+  if (!sameRoot(rootInfo)) return null;
   if (!results.length || !checkIgnore || checkIgnore.overrides.some(key => process.env[key])) return results;
   const { spawnSync } = require('node:child_process');
   const ignored = spawnSync('git', checkIgnore.args, { cwd: root, env: { ...process.env, ...checkIgnore.env },
     input: results.map(entry => './' + entry.path).join('\0') + '\0', encoding: 'utf8',
     maxBuffer: ${WORKSPACE_LIMITS.gitOutputBytes}, timeout: 8_000, windowsHide: true });
-  if (!sameRoot()) return null;
+  if (!sameRoot(rootInfo)) return null;
   if (ignored.status === 0 || ignored.status === 1) {
     const paths = new Set(ignored.stdout.split('\0').map(path => path.replace(/^\.\//, '')));
     for (const entry of results) if (paths.has(entry.path)) entry.ignored = true;
   }
   return results;
+}
+function worktree(name, policy) {
+  const candidate = inspect(name);
+  if (candidate.kind !== 'directory' || p.relative(p.join(root, name), candidate.absolute) || isGitMetadata(candidate.absolute)) return;
+  const marker = p.join(candidate.absolute, '.git');
+  const markerInfo = lstat(marker);
+  if (!markerInfo?.isDirectory() && !markerInfo?.isFile()) return;
+  const worktreeInfo = lstat(candidate.absolute);
+  if (!worktreeInfo?.isDirectory()) return;
+  const { spawnSync } = require('node:child_process');
+  const env = { ...process.env, ...policy.env };
+  const line = output => output.replace(process.platform === 'win32' ? /\r?\n$/ : /\n$/, '');
+  const revParse = (...flags) => {
+    const git = spawnSync('git', [...policy.args, 'rev-parse', '--path-format=absolute', ...flags], {
+      cwd: candidate.absolute, env, encoding: 'utf8', maxBuffer: ${3 * LIMITS.pathBytes + 1024}, timeout: 8_000, windowsHide: true,
+    });
+    if (git.error) throw git.error;
+    return git.status === 0 ? line(git.stdout) : undefined;
+  };
+  const flags = ['--show-toplevel', '--absolute-git-dir', '--git-common-dir'];
+  const output = revParse(...flags);
+  if (!output) return;
+  let paths = output.split(process.platform === 'win32' ? /\r?\n/ : '\n');
+  if (paths.length !== flags.length) paths = flags.map(flag => revParse(flag));
+  if (!paths.every(path => path && p.isAbsolute(path))) return;
+  const [top, gitDirOutput, commonOutput] = paths;
+  if (p.relative(candidate.absolute, top)) return;
+  const gitDir = real(gitDirOutput);
+  const commonDir = real(commonOutput);
+  if (!gitDir || !commonDir) return;
+  const gitInfo = lstat(gitDir);
+  const commonInfo = lstat(commonDir);
+  if (!gitInfo?.isDirectory() || !commonInfo?.isDirectory()) return;
+  if (markerInfo.isDirectory()) {
+    if (p.relative(marker, gitDir) || p.relative(marker, commonDir)) return;
+  } else {
+    // A linked worktree's private Git directory must point back to this checkout's .git file.
+    if (p.relative(p.join(commonDir, 'worktrees'), p.dirname(gitDir))) return;
+    const backlink = p.join(gitDir, 'gitdir');
+    const backlinkInfo = lstat(backlink);
+    if (!backlinkInfo?.isFile() || backlinkInfo.size > ${LIMITS.pathBytes + 1024}) return;
+    const linked = line(fs.readFileSync(backlink, 'utf8'));
+    if (!linked || p.relative(marker, p.resolve(gitDir, linked))) return;
+  }
+  const current = lstat(candidate.absolute);
+  const canonical = real(candidate.absolute);
+  if (!current?.isDirectory() || identity(current) !== identity(worktreeInfo) || !canonical || p.relative(candidate.absolute, canonical)) return;
+  return { root: candidate.absolute, commonDir, identity: JSON.stringify([identity(worktreeInfo), identity(gitInfo), identity(commonInfo)]) };
+}
+function repositories(policy) {
+  const limit = ${WORKSPACE_LIMITS.gitRepositories};
+  const pathPattern = new RegExp(${JSON.stringify(Reflect.get(WorkspacePathSchema, 'pattern'))});
+  const names = [];
+  const dir = fs.opendirSync(root);
+  try {
+    for (let entry; (entry = dir.readSync()); ) {
+      const { name } = entry;
+      if (names.length === limit && name >= names.at(-1)) continue;
+      if (!entry.isDirectory() || !pathPattern.test(name) || Buffer.byteLength(name) > ${LIMITS.pathBytes}) continue;
+      if (!worktree(name, policy)) continue;
+      names.push(name);
+      names.sort();
+      if (names.length > limit) names.pop();
+    }
+  } finally { dir.closeSync(); }
+  return names.map(name => ({ path: name, name }));
+}
+function repositoryMetadata({ policy, name }, rootInfo) {
+  if (policy.overrides.some(key => process.env[key])) return false;
+  const result = name === undefined ? repositories(policy) : worktree(name, policy) ?? { invalid: true };
+  return sameRoot(rootInfo) ? result : null;
 }
 function unlink([input, expected]) {
   const target = inspect(input);
@@ -176,19 +250,20 @@ async function main() {
   const info = root && lstat(root);
   const result = !info || !info.isDirectory() ? null : operation === 'root' ? root :
     operation === 'fingerprint' ? fingerprint() : p.relative(folder, root) ? null :
-    operation === 'unlink' ? unlink(JSON.parse(json)) : operation === 'list' ? list(JSON.parse(json), info) : paths.map(inspect);
+    operation === 'unlink' ? unlink(JSON.parse(json)) : operation === 'list' ? list(JSON.parse(json), info) :
+    operation === 'repositories' ? repositoryMetadata(JSON.parse(json), info) : paths.map(inspect);
   process.stdout.write(JSON.stringify(result));
 }
 void main();`;
 
-async function metadata(target: WorkspaceTarget, operation: 'root' | 'paths' | 'fingerprint' | 'unlink' | 'list', input?: unknown[]): Promise<unknown> {
+async function metadata(target: WorkspaceTarget, operation: 'root' | 'paths' | 'fingerprint' | 'unlink' | 'list' | 'repositories', input?: unknown): Promise<unknown> {
   const { runtime, folder, processes } = target;
   processes?.signal.throwIfAborted();
-  const json = input && JSON.stringify(input);
+  const json = input === undefined ? undefined : JSON.stringify(input);
   const piped = runtime.kind === 'host' && operation === 'paths' && json !== undefined;
   const args = ['-e', metadataProgram, '--', operation, folder, ...(json !== undefined && !piped ? [json] : [])];
   const command = runtime.kind === 'host' ? process.execPath : 'node';
-  const options = { cwd: runtime.cwd, timeout: 10_000, maxOutputBytes: operation === 'list' ? WORKSPACE_LIMITS.frameBytes : piped ? 8 * 1024 * 1024 : 512 * 1024,
+  const options = { cwd: runtime.cwd, timeout: 10_000, maxOutputBytes: operation === 'list' || operation === 'repositories' ? WORKSPACE_LIMITS.frameBytes : piped ? 8 * 1024 * 1024 : 512 * 1024,
     ...(piped ? { stdin: Buffer.from(json) } : {}) };
   const result = await (processes ? processes.exec(runtime, command, args, options) : runtime.exec(command, args, options));
   if (result.code !== 0 || result.killed || result.truncated) throw workspaceError('unavailable', 'Workspace metadata is unavailable.');
@@ -216,15 +291,21 @@ export async function openFolder(target: WorkspaceTarget): Promise<WorkspaceFold
   return { runtime, root, ...(processes ? { processes } : {}) };
 }
 
-export async function listRuntimeDirectory(folder: WorkspaceFolder, path: string, hidden: string[], checkIgnore?: {
+interface GitReadPolicy {
   args: string[]; env: Readonly<Record<string, string>>; overrides: string[];
-}) {
+}
+
+export async function listRuntimeDirectory(folder: WorkspaceFolder, path: string, hidden: string[], checkIgnore?: GitReadPolicy) {
   parseSchema(WorkspacePathSchema, path);
   if (isGitMetadataPath(folder.root, path)) throw new ProtocolValidationError('invalid_request', 'Path must stay inside the workspace folder.');
   const entries = await metadata({ ...folder, folder: folder.root }, 'list', [path, hidden, checkIgnore]);
   if (entries === false) throw new ProtocolValidationError('invalid_request', 'Path must stay inside the workspace folder.');
   if (entries === null) throw new WorkspaceFolderMissing();
   return parseWorkspaceResult('files.list', { available: true, entries });
+}
+
+export async function inspectRuntimeRepositories(folder: WorkspaceFolder, policy: GitReadPolicy, name?: string) {
+  return metadata({ ...folder, folder: folder.root }, 'repositories', { policy, name });
 }
 
 export async function folderFingerprint(target: WorkspaceTarget): Promise<string | null> {

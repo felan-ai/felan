@@ -13,10 +13,15 @@ afterEach(async () => {
   await Promise.all(tempPaths.splice(0).map(path => rm(path, { recursive: true, force: true })));
 });
 
-async function repository() {
+async function workspaceRoot() {
   const temp = await mkdtemp(join(tmpdir(), 'felan-workspace-git-'));
   tempPaths.push(temp);
-  const root = await realpath(temp);
+  return realpath(temp);
+}
+
+async function repository(directory?: string) {
+  if (directory) await mkdir(directory);
+  const root = directory ?? await workspaceRoot();
   const runtime = new HostAgentRuntime(root, { agentStorageRoot: root, sessionStorageRoot: root, pathAccess: 'host' });
   const folder = { root, runtime };
   const git = async (...args: string[]) => {
@@ -38,13 +43,23 @@ async function repository() {
   return { root, folder, git, put, commit };
 }
 
-function nonHostRuntime(host: HostAgentRuntime, statusEnv?: Readonly<Record<string, string>>) {
-  const exec = vi.fn<AgentRuntime['exec']>((command, args, options) => {
-    expect(command).toBe('node');
+function nonHostRuntime(host: HostAgentRuntime, statusEnv?: Readonly<Record<string, string>>, warnOnDiscovery = false) {
+  const exec = vi.fn<AgentRuntime['exec']>(async (command, args, options) => {
     expect(options?.stdin).toBeUndefined();
-    return host.exec(process.execPath, args, args[3] === 'git-status' && statusEnv ? { ...options, env: statusEnv } : options);
+    let result;
+    if (command === 'env') {
+      const git = args.indexOf('git');
+      const env = Object.fromEntries(args.slice(0, git).map(value => value.split('=', 2)));
+      result = await host.exec('git', args.slice(git + 1), { ...options, env });
+    } else {
+      result = await host.exec(command === 'node' ? process.execPath : command, args,
+        args[3] === 'git-status' && statusEnv ? { ...options, env: statusEnv } : options);
+    }
+    const warning = warnOnDiscovery && command === 'env' && result.code === 0 &&
+      (args.includes('--show-toplevel') || args.includes('--git-common-dir')) ? 'warning: Git diagnostic\n' : '';
+    return { ...result, stdout: result.stdout + result.stderr + warning, stderr: '' };
   });
-  return { kind: 'docker', cwd: host.cwd, exec } as unknown as AgentRuntime;
+  return { kind: 'docker', cwd: host.cwd, exec, readFile: host.readFile.bind(host), writeFile: host.writeFile.bind(host) } as unknown as AgentRuntime;
 }
 
 describe('workspace Git', { timeout: 40_000 }, () => {
@@ -88,7 +103,7 @@ describe('workspace Git', { timeout: 40_000 }, () => {
     } finally { await service.close(); }
   });
 
-  it('distinguishes plain and missing folders and invalidates a replaced non-host cwd', async () => {
+  it('distinguishes plain and missing folders with merged stderr and invalidates a replaced non-host cwd', async () => {
     const { root, folder, put, commit } = await repository();
     await put('tracked.txt', 'data');
     await commit();
@@ -103,6 +118,7 @@ describe('workspace Git', { timeout: 40_000 }, () => {
     vi.useFakeTimers({ toFake: ['performance'] });
     try {
       expect(await status('plain')).toEqual({ available: true, repository: false });
+      expect(await service.call('plain', 'git.branches', {}, 'view')).toEqual([]);
       expect(await status('nested')).toMatchObject({ repository: true, prefix: 'nested' });
       const relocated = join(root, 'relocated');
       await rename(nested, relocated);
@@ -112,6 +128,113 @@ describe('workspace Git', { timeout: 40_000 }, () => {
       await rm(plain, { recursive: true });
       expect(await status('plain')).toEqual({ available: false, reason: 'folder-missing' });
     } finally { vi.useRealTimers(); await service.close(); }
+  });
+
+  it.each(['host', 'merged runtime'] as const)('discovers and uses direct child worktrees on the %s', async mode => {
+    const root = await workspaceRoot();
+    const alpha = await repository(join(root, 'alpha repo'));
+    const zeta = await repository(join(root, 'zeta'));
+    const outside = await repository();
+    await mkdir(join(root, 'plain'));
+    await repository(join(root, 'plain', 'nested'));
+    await mkdir(join(alpha.root, 'inside'));
+    await writeFile(join(root, 'file.txt'), 'not a directory');
+    await symlink(outside.root, join(root, 'escape'), 'junction');
+    await symlink(alpha.root, join(root, 'alias'), 'junction');
+    await mkdir(join(root, 'redirected-file'));
+    await writeFile(join(root, 'redirected-file', '.git'), `gitdir: ${join(outside.root, '.git')}\n`);
+    await mkdir(join(root, 'redirected-link'));
+    await symlink(join(outside.root, '.git'), join(root, 'redirected-link', '.git'), 'junction');
+    const path = 'note.txt';
+    await alpha.put(path, 'alpha committed\n');
+    const commit = await alpha.commit('Alpha commit');
+    await alpha.put(path, 'alpha edited\n');
+    await alpha.git('remote', 'add', 'origin', 'https://github.com/example/alpha.git');
+    await alpha.git('worktree', 'add', '-b', 'linked', join(root, 'linked'));
+    await zeta.put(path, 'zeta\n');
+    await zeta.commit('Zeta commit');
+    const host = new HostAgentRuntime(root, { agentStorageRoot: root, sessionStorageRoot: root, pathAccess: 'host' });
+    const runtime = mode === 'host' ? host : nonHostRuntime(host, undefined, true);
+    const ask = vi.fn(async () => 'Edit alpha note');
+    const service = new WorkspaceService({ lookup: async session => ({ runtime, folder: session === 'alpha' ? alpha.root : root }), ask });
+    const selected = { repository: 'alpha repo' };
+    try {
+      expect(await service.call('all', 'git.repositories', {}, 'view')).toEqual([
+        { path: 'alpha repo', name: 'alpha repo' }, { path: 'linked', name: 'linked' }, { path: 'zeta', name: 'zeta' },
+      ]);
+      expect(await service.call('all', 'git.status', {}, 'view')).toEqual({ available: true, repository: false });
+      expect(await service.call('all', 'git.status', selected, 'view')).toMatchObject({ repository: true, prefix: '', branch: 'main',
+        changes: [{ path, status: 'modified', staged: false }] });
+      expect(await service.call('all', 'git.status', { repository: 'linked' }, 'view')).toMatchObject({ repository: true, prefix: '', branch: 'linked' });
+      expect(await service.call('all', 'git.diff', { ...selected, path, staged: false }, 'view')).toMatchObject({
+        original: { content: 'alpha committed\n' }, modified: { content: 'alpha edited\n' },
+      });
+      expect(await service.call('all', 'git.log', { ...selected, limit: 1 }, 'view')).toMatchObject({ commits: [{ hash: commit, subject: 'Alpha commit' }] });
+      expect(await service.call('all', 'git.branches', selected, 'view')).toEqual([{ name: 'linked', current: false }, { name: 'main', current: true }]);
+      expect(await service.call('all', 'git.commitFiles', { ...selected, commit }, 'view')).toEqual([{ path, status: 'added' }]);
+      expect(await service.call('all', 'git.commitDiff', { ...selected, commit, path }, 'view')).toMatchObject({
+        original: { kind: 'missing' }, modified: { content: 'alpha committed\n' },
+      });
+      expect(await service.call('all', 'git.pullRequestUrl', selected, 'view')).toBe('https://github.com/example/alpha/compare/main?expand=1');
+      await expect(service.call('all', 'git.action', { ...selected, type: 'stage', paths: [path] }, 'view')).rejects.toMatchObject({ code: 'forbidden' });
+      expect(await service.call('all', 'git.action', { ...selected, type: 'stage', paths: [path] }, 'control')).toBeNull();
+      expect(await alpha.git('diff', '--staged', '--name-only')).toBe(path);
+      expect(await zeta.git('diff', '--staged', '--name-only')).toBe('');
+      expect(await service.call('all', 'git.commitMessage', selected, 'control')).toBe('Edit alpha note');
+      expect(ask).toHaveBeenCalledWith(expect.objectContaining({ input: expect.stringContaining('+alpha edited') }));
+
+      for (const repository of [outside.root, '../outside', 'escape', 'alias', 'plain/nested', 'plain', 'file.txt', 'missing', '.git',
+        'redirected-file', 'redirected-link']) {
+        await expect(service.call('all', 'git.status', { repository }, 'view')).rejects.toMatchObject({ code: 'invalid_request' });
+        await expect(service.call('all', 'git.action', { repository, type: 'stage', paths: [path] }, 'control'))
+          .rejects.toMatchObject({ code: 'invalid_request' });
+      }
+      await expect(service.call('alpha', 'git.status', { repository: 'inside' }, 'view')).rejects.toMatchObject({ code: 'invalid_request' });
+      await expect(service.call('alpha', 'git.branches', { repository: 'inside' }, 'view')).rejects.toMatchObject({ code: 'invalid_request' });
+    } finally { await service.close(); }
+  });
+
+  it('shares the write queue with default Git calls and refuses a replaced selected checkout', async () => {
+    const root = await workspaceRoot();
+    const { root: child } = await repository(join(root, 'child'));
+    const { root: replacement } = await repository(join(root, 'replacement'));
+    await writeFile(join(replacement, 'second.txt'), 'keep unstaged');
+    const host = new HostAgentRuntime(root, { agentStorageRoot: root, sessionStorageRoot: root, pathAccess: 'host' });
+    const execute = host.exec.bind(host);
+    const firstStarted = Promise.withResolvers<void>();
+    const releaseFirst = Promise.withResolvers<void>();
+    const inspected = Promise.withResolvers<void>();
+    const secondStarted = vi.fn();
+    vi.spyOn(host, 'exec').mockImplementation(async (command, args, options) => {
+      if (command === 'git' && args.includes('add')) {
+        if (args.includes('first.txt')) {
+          firstStarted.resolve();
+          await releaseFirst.promise;
+          return { stdout: '', stderr: '', code: 0, killed: false };
+        }
+        secondStarted();
+      }
+      const result = await execute(command, args, options);
+      if (args[3] === 'repositories') inspected.resolve();
+      return result;
+    });
+    const service = new WorkspaceService({ lookup: async session => ({ runtime: host, folder: session === 'child' ? child : root }) });
+    const first = service.call('child', 'git.action', { type: 'stage', paths: ['first.txt'] }, 'control');
+    try {
+      await firstStarted.promise;
+      const second = service.call('parent', 'git.action', { repository: 'child', type: 'stage', paths: ['second.txt'] }, 'control');
+      const rejection = expect(second).rejects.toMatchObject({ code: 'stale_request' });
+      await inspected.promise;
+      await new Promise<void>(resolve => setImmediate(resolve));
+      expect(secondStarted).not.toHaveBeenCalled();
+      await rename(child, join(root, 'old'));
+      await rename(replacement, child);
+      releaseFirst.resolve();
+      await expect(first).resolves.toBeNull();
+      await rejection;
+      expect(secondStarted).not.toHaveBeenCalled();
+      expect(await execute('git', ['diff', '--staged', '--name-only'], { cwd: child })).toMatchObject({ code: 0, stdout: '' });
+    } finally { releaseFirst.resolve(); await service.close(); }
   });
 
   it('rejects a repository override visible only inside the non-host runtime', async () => {
