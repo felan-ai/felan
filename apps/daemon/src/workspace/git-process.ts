@@ -9,13 +9,13 @@ import { inspectPaths, inspectRuntimeRepositories, removeWorkspaceFile, resolveI
 
 const GIT_ARGS = ['--no-pager', '--no-replace-objects', '-c', 'core.fsmonitor=false', '-c', 'core.untrackedCache=false',
   '-c', 'credential.interactive=false', '-c', 'protocol.ext.allow=never'];
-const GIT_ENV = { LC_ALL: 'C' };
-const GIT_READ_ENV = { ...GIT_ENV, GIT_NO_LAZY_FETCH: '1', GIT_OPTIONAL_LOCKS: '0', GIT_ALLOW_PROTOCOL: '' };
+// Reads are classified by Git's message text, so they run untranslated. Writes keep the user's locale, which their hooks inherit.
+const GIT_READ_ENV = { LC_ALL: 'C', GIT_NO_LAZY_FETCH: '1', GIT_OPTIONAL_LOCKS: '0', GIT_ALLOW_PROTOCOL: '' };
 const REPOSITORY_OVERRIDES = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY',
   'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_NAMESPACE'];
 const GIT_READ_POLICY = { args: [...GIT_ARGS, '--no-optional-locks', '--literal-pathspecs'], env: GIT_READ_ENV, overrides: REPOSITORY_OVERRIDES };
 const STATUS_PROGRAM = gitStatusProgram({ ...GIT_READ_POLICY, limit: WORKSPACE_LIMITS.gitOutputBytes });
-const COMMAND_PROGRAM = gitCommandProgram({ env: GIT_ENV, readEnv: GIT_READ_ENV, overrides: REPOSITORY_OVERRIDES });
+const COMMAND_PROGRAM = gitCommandProgram({ env: {}, readEnv: GIT_READ_ENV, overrides: REPOSITORY_OVERRIDES });
 export const OBJECT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
 class GitError extends WorkspaceError {
@@ -95,7 +95,7 @@ export async function gitOutput(folder: WorkspaceFolder, args: readonly string[]
     if (output.truncated && !options.allowPartial) throw gitCapacityError();
     return output;
   }
-  const result = await exec('git', gitArgs, maxOutputBytes, options.write ? GIT_ENV : GIT_READ_ENV);
+  const result = await exec('git', gitArgs, maxOutputBytes, options.write ? undefined : GIT_READ_ENV);
   const output = boundedOutput(result.stdout, result.truncated === true, maxOutputBytes);
   if (!result.killed && output.truncated && !options.allowPartial) throw gitCapacityError();
   if (result.killed || (result.code !== 0 && result.code !== options.acceptCode)) {

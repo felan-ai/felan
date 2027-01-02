@@ -676,6 +676,8 @@ describe('workspace Git', { timeout: 40_000 }, () => {
         }
       } else {
         expect(args[1]).toContain('"readEnv":{"LC_ALL":"C","GIT_NO_LAZY_FETCH":"1","GIT_OPTIONAL_LOCKS":"0","GIT_ALLOW_PROTOCOL":""}');
+        // A write runs the user's hooks, so it must not force a locale on them.
+        expect(args[1]).toContain('"env":{}');
         expect(args).toContain('core.fsmonitor=false');
         if (args.includes('--show-toplevel')) stdout = `${root}\n`;
         else if (args.includes('status')) stdout = '1 .M N... 100644 100644 100644 abc abc file.txt\0';
