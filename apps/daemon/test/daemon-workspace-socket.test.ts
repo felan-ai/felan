@@ -1,8 +1,9 @@
 import { once } from 'node:events';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { Type } from 'typebox';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { encodeFrame, encodeWorkspaceFrame, JsonLineDecoder, LIMITS, parseServerEnvelope, WORKSPACE_LIMITS, WorkspaceFrameDecoder,
+import { encodeFrame, encodeWorkspaceFrame, JsonLineDecoder, LIMITS, parseSchema, parseServerEnvelope, WORKSPACE_LIMITS, WorkspaceFrameDecoder,
   type ClientEnvelope, type Operation, type Response, type WorkspaceAccess, type WorkspaceFrame, type WorkspaceMessage, type WorkspaceRequest } from '@felan-ai/session-protocol';
 import { connectLocalIpc, protocolTarget, type ResolvedDaemonTarget } from '../src/client.js';
 import { DaemonOperationalLog } from '../src/daemon/operational-log.js';
@@ -38,11 +39,13 @@ async function connect(target: ResolvedDaemonTarget) {
     return channels.get(channel)!;
   };
   let failure: unknown;
+  let rawHello: unknown;
   socket.on('error', error => { failure = error; });
   socket.on('data', chunk => {
     try {
       for (const data of decoder.push(chunk)) {
         const replyTo = data && typeof data === 'object' && 're' in data && typeof data.re === 'string' ? data.re : undefined;
+        if (replyTo === 'hello') rawHello = data;
         const envelope = parseServerEnvelope(data, replyTo ? operations.get(replyTo) : undefined);
         if ('re' in envelope) responses.set(envelope.re, envelope);
         if ('workspace' in envelope) {
@@ -82,7 +85,7 @@ async function connect(target: ResolvedDaemonTarget) {
   const nextResponse = (channel: string, id: string) => nextFrame(channel, `the workspace response to ${id}`, frame => frame.type === 'response' && frame.re === id);
   const nextAck = (channel: string, sequence: number) => waitFor(`the workspace acknowledgement for inbound message ${sequence}`,
     () => channelInbox(channel).messages.find(message => message.type === 'ack' && message.sequence === sequence));
-  return { socket, hello, send, sendMessage, sendRequest, channelInbox, nextFrame, nextResponse, nextAck, waitFor,
+  return { socket, hello, rawHello, send, sendMessage, sendRequest, channelInbox, nextFrame, nextResponse, nextAck, waitFor,
     open: async (session: string, access: WorkspaceAccess = 'control') => {
       const response = await send({ v: 1, id: requestId(), op: 'workspace.open', session, params: { access } });
       expect(response).toMatchObject({ outcome: 'accepted', result: { channel: expect.any(String) } });
@@ -103,6 +106,30 @@ function multipartResolveRequest(): WorkspaceRequest {
 }
 
 describe('daemon workspace channels over the local socket', { timeout: 30_000 }, () => {
+  it('lets the released hello schema read a reply that advertises workspace repositories', async () => {
+    // Keep the accepted reply and its nested schemas from session-protocol 0.8.1 independent of the current schemas.
+    const text = (bytes: number) => Type.String({ minLength: 1, maxLength: bytes, 'x-maxBytes': bytes });
+    const id = text(128);
+    const path = Type.String({ ...text(4096), pattern: '^(?:/|[a-zA-Z]:[\\\\/]|\\\\\\\\)[^\u0000]*$' });
+    const digest = Type.String({ pattern: '^[a-f0-9]{64}$' });
+    const schema = Type.Object({ v: Type.Literal(1), re: id, outcome: Type.Literal('accepted'), result: Type.Object({
+      attachmentId: id, principal: id, daemonVersion: text(128), protocol: Type.Literal(1),
+      identity: Type.Object({ namespaceId: id, instanceId: id, agentDir: path, rootSet: Type.Array(path, { minItems: 1, uniqueItems: true }) }),
+      composition: Type.Optional(Type.Object({
+        managerPackage: text(256), managerVersion: text(128), providerDigest: digest, configDigest: digest, restartRequired: Type.Optional(Type.Boolean()),
+      })),
+      operations: Type.Array(text(128), { uniqueItems: true }),
+      interactionKinds: Type.Array(Type.Enum(['select', 'confirm', 'input', 'editor', 'tool_approval', 'dependency', 'form']), { maxItems: 32, uniqueItems: true }),
+      capabilities: Type.Optional(Type.Array(Type.Enum(['ui.status', 'ui.progress', 'ui.document', 'ui.view', 'ui.action', 'native.events']), { maxItems: 32, uniqueItems: true })),
+    }) });
+    const f = await fixture();
+    const { rawHello } = await f.connect();
+    expect(rawHello).toMatchObject({ result: { features: ['workspace.repositories'] } });
+    const hello = parseSchema(schema, rawHello);
+    expect(hello.result.operations).toEqual(expect.arrayContaining(['workspace.open', 'workspace.send', 'workspace.close']));
+    expect(hello.result).not.toHaveProperty('features');
+  });
+
   it('starts without a workspace service and creates it once for concurrent opens', async () => {
     const f = await fixture();
     const observe = vi.spyOn(f.registry, 'observeWorkspaceDisposal');
